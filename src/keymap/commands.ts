@@ -1,0 +1,98 @@
+import type { useUiStore } from '@/stores/ui'
+import type { KnownCommands } from './schema'
+
+/** One named, bindable action. */
+export interface Command {
+  id: string
+  /** i18n key, always `cmd.<id>` */
+  labelKey: string
+  run: () => void | Promise<void>
+  /** false hides the command from dispatch (e.g. desktop-only actions on web) */
+  enabled?: () => boolean
+  /** may be registered as an OS-global shortcut */
+  globalCapable?: boolean
+}
+
+export interface CommandDeps {
+  router: { push(path: string): unknown }
+  settings: { sidebarCollapsed: boolean }
+  ui: ReturnType<typeof useUiStore>
+  timerControls: { toggle(): Promise<void>; stopAll(): Promise<void> }
+  desktop: boolean
+  /** whether any project exists yet, i.e. whether Add Task has anywhere to put a task */
+  hasProjects: () => boolean
+  openKeymapFile: () => void | Promise<void>
+  quit: () => void | Promise<void>
+  togglePanel: (id: string) => void
+}
+
+/**
+ * Run a command the same way regardless of caller: respects `enabled`, and
+ * never lets a throw or rejection escape uncaught. Shared by the in-app
+ * dispatcher and the OS-global shortcut handler, so neither can drift from
+ * the other's error handling.
+ */
+export function runCommand(command: Command | undefined, label: string): void {
+  if (!command || command.enabled?.() === false) return
+  try {
+    const result = command.run()
+    if (result) {
+      void Promise.resolve(result).catch((err) => {
+        console.error(`keymap: command "${label}" rejected`, err)
+      })
+    }
+  } catch (err) {
+    console.error(`keymap: command "${label}" threw`, err)
+  }
+}
+
+const NAV_ROUTES: Record<string, string> = {
+  'nav.tasks': '/',
+  'nav.dashboard': '/dashboard',
+  'nav.calendar': '/calendar',
+  'nav.history': '/history',
+  'nav.clients': '/clients',
+  'nav.workspaces': '/workspaces',
+  'nav.settings': '/settings',
+}
+
+/**
+ * Build the command registry. A pure factory so tests can pass fakes — this is
+ * the only keymap module that knows anything about the application.
+ */
+export function createCommands(deps: CommandDeps): Map<string, Command> {
+  const define = (
+    id: string,
+    run: Command['run'],
+    extra: Partial<Pick<Command, 'enabled' | 'globalCapable'>> = {},
+  ): [string, Command] => [id, { id, labelKey: `cmd.${id}`, run, ...extra }]
+
+  return new Map<string, Command>([
+    define('search.open', () => deps.ui.openSearch()),
+    define('task.new', () => deps.ui.openAddTask(), { enabled: () => deps.hasProjects() }),
+    define('timer.toggle', () => deps.timerControls.toggle(), { globalCapable: true }),
+    define('timer.stopAll', () => deps.timerControls.stopAll()),
+    define('sidebar.toggle', () => {
+      deps.settings.sidebarCollapsed = !deps.settings.sidebarCollapsed
+    }),
+    ...Object.entries(NAV_ROUTES).map(([id, path]) =>
+      define(id, () => {
+        deps.router.push(path)
+      }),
+    ),
+    // the Issues panel talks to Linear/GitHub over @tauri-apps/plugin-http and needs
+    // the OS credential store — neither exists on web, so the command must be
+    // unreachable there the same way app.quit is
+    define('nav.issues', () => deps.togglePanel('issues'), { enabled: () => deps.desktop }),
+    define('keymap.edit', () => deps.openKeymapFile()),
+    define('app.quit', () => deps.quit(), { enabled: () => deps.desktop }),
+  ])
+}
+
+/** The id sets `validateKeymap` needs. */
+export function knownCommands(commands: Map<string, Command>): KnownCommands {
+  return {
+    commands: new Set(commands.keys()),
+    globalCapable: new Set([...commands.values()].filter((c) => c.globalCapable).map((c) => c.id)),
+  }
+}

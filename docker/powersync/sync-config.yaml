@@ -1,0 +1,33 @@
+# Which rows each device receives. Sync Streams, not the legacy
+# `bucket_definitions`: the legacy format gains nothing here and loses the
+# per-stream status (`has_synced`, `last_synced_at`) the SDK only exposes for
+# streams. Verified against a running 1.26.1 service (streams need 1.20.0+).
+#
+# One stream, scoped to the signed-in user, over all eleven synced tables.
+# One person's history is small; splitting it would be premature.
+#
+# `SELECT *` on purpose. A column the client does not declare still arrives,
+# and lands in the local `_extra` column, which is what keeps an older app
+# from losing data a newer server added. `user_id` arrives that way too.
+#
+# `auth.user_id()` is the `sub` of the token the Rust API mints — the same id
+# it stamps into `user_id` on every row it writes.
+
+config:
+  edition: 3
+
+streams:
+  user_data:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM workspaces WHERE user_id = auth.user_id()
+      - SELECT * FROM clients WHERE user_id = auth.user_id()
+      - SELECT * FROM client_goals WHERE user_id = auth.user_id()
+      - SELECT * FROM projects WHERE user_id = auth.user_id()
+      - SELECT * FROM tasks WHERE user_id = auth.user_id()
+      - SELECT * FROM time_entries WHERE user_id = auth.user_id()
+      - SELECT * FROM task_links WHERE user_id = auth.user_id()
+      - SELECT * FROM tags WHERE user_id = auth.user_id()
+      - SELECT * FROM task_tags WHERE user_id = auth.user_id()
+      - SELECT * FROM saved_views WHERE user_id = auth.user_id()
+      - SELECT * FROM invoice_exports WHERE user_id = auth.user_id()

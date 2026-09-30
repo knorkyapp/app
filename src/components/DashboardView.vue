@@ -1,0 +1,234 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
+import { useClientsStore } from '@/stores/clients'
+import { useTasksStore } from '@/stores/tasks'
+import { useDashboardStats } from '@/composables/useDashboardStats'
+import StatsBar from '@/components/StatsBar.vue'
+import WorkGoalCard from '@/components/WorkGoalCard.vue'
+import ContributionGraph from '@/components/ContributionGraph.vue'
+import CalendarView from '@/components/CalendarView.vue'
+import ActivityBreakdown from '@/components/ActivityBreakdown.vue'
+import DayTasksModal from '@/components/DayTasksModal.vue'
+import TaskDrawer from '@/components/TaskDrawer.vue'
+import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
+import type { DayNode } from '@/utils/activityTree'
+
+// `clientId` = null aggregates all clients; a value filters to that one.
+const props = defineProps<{ clientId: string | null }>()
+
+const { t } = useI18n()
+const router = useRouter()
+const clients = useClientsStore()
+const tasks = useTasksStore()
+const client = computed(() =>
+  props.clientId ? (clients.lookup.get(props.clientId) ?? null) : null,
+)
+const hasGoal = computed(() => (client.value?.goals.length ?? 0) > 0)
+
+const { stats, daily, tasksForDay, calendarEvents, weekMs, monthMs } = useDashboardStats(
+  () => props.clientId,
+)
+
+// Activity view switch: contribution graph (default) or calendar
+const activityView = ref<'graph' | 'calendar'>('graph')
+// summary-calendar label for a block's distinct-task count
+const taskCountLabel = (n: number) =>
+  n === 1 ? t('dashboard.taskCountOne') : t('dashboard.taskCount', { n })
+
+function goFullCalendar() {
+  router.push({
+    path: '/calendar',
+    query: props.clientId ? { client: props.clientId } : {},
+  })
+}
+
+// day → tasks modal
+const openDay = ref<DayNode | null>(null)
+const dayRows = computed(() => (openDay.value ? tasksForDay(openDay.value.date) : []))
+
+// task info drawer (reused from the Tasks page)
+const drawerTaskId = ref<string | null>(null)
+const drawerTask = computed(() =>
+  drawerTaskId.value ? (tasks.lookup.get(drawerTaskId.value) ?? null) : null,
+)
+function openTaskDrawer(taskId: string) {
+  drawerTaskId.value = taskId
+  openDay.value = null // close the day modal when the drawer takes over
+}
+
+// navigate to the month report, carrying the current client scope. That page
+// links on to /report for anything the fixed monthly view cannot express.
+function goMonthReport(monthKey: string) {
+  router.push({
+    path: `/report/${monthKey}`,
+    query: props.clientId ? { client: props.clientId } : {},
+  })
+}
+
+const crumbs = computed(() =>
+  client.value
+    ? [
+        { label: t('nav.clients'), to: '/clients' },
+        { label: client.value.name, to: '/' },
+        { label: t('nav.dashboard') },
+      ]
+    : [{ label: t('nav.dashboard') }],
+)
+
+useBreadcrumbs(crumbs)
+
+// ensure the client name resolves even on a cold load
+clients.loadAll()
+</script>
+
+<template>
+  <section class="page stack">
+    <p v-if="clientId && !client" class="card muted">{{ $t('dashboard.noClient') }}</p>
+
+    <template v-else>
+      <header class="ov-head">
+        <h1>{{ client ? client.name : $t('nav.dashboard') }}</h1>
+        <StatsBar :stats="stats" />
+      </header>
+
+      <WorkGoalCard
+        v-if="client && hasGoal"
+        data-test="work-goal-card"
+        :goals="client.goals"
+        :week-ms="weekMs"
+        :month-ms="monthMs"
+        :daily="daily"
+      />
+
+      <div class="card stack">
+        <div class="activity-head">
+          <h2 class="activity-title">{{ $t('dashboard.activity') }}</h2>
+          <div class="view-switch" role="tablist">
+            <button
+              type="button"
+              class="seg"
+              :class="{ active: activityView === 'graph' }"
+              :aria-selected="activityView === 'graph'"
+              data-test="view-graph"
+              @click="activityView = 'graph'"
+            >
+              {{ $t('dashboard.viewGraph') }}
+            </button>
+            <button
+              type="button"
+              class="seg"
+              :class="{ active: activityView === 'calendar' }"
+              :aria-selected="activityView === 'calendar'"
+              data-test="view-calendar"
+              @click="activityView = 'calendar'"
+            >
+              {{ $t('dashboard.viewCalendar') }}
+            </button>
+          </div>
+        </div>
+        <ContributionGraph v-if="activityView === 'graph'" :daily="daily" />
+        <template v-else>
+          <CalendarView
+            :events="calendarEvents"
+            :clickable="false"
+            :summary="true"
+            :task-label="taskCountLabel"
+          />
+          <button
+            type="button"
+            class="full-cal-link"
+            data-test="open-full-calendar"
+            @click="goFullCalendar"
+          >
+            {{ $t('dashboard.fullCalendar') }}
+          </button>
+        </template>
+      </div>
+
+      <div class="card stack">
+        <h2 class="activity-title">{{ $t('dashboard.breakdown') }}</h2>
+        <ActivityBreakdown
+          :daily="daily"
+          :on-day-click="(day) => (openDay = day)"
+          :on-month-report="goMonthReport"
+        />
+      </div>
+    </template>
+
+    <DayTasksModal
+      v-if="openDay"
+      :day="openDay"
+      :rows="dayRows"
+      @select="openTaskDrawer"
+      @close="openDay = null"
+    />
+    <TaskDrawer v-if="drawerTask" :task="drawerTask" @close="drawerTaskId = null" />
+  </section>
+</template>
+
+<style scoped>
+/* Title block, same shape as the Tasks page scope bar: the name, and under it
+   the one number that qualifies it. No card — it is the page's top element. */
+.ov-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.ov-head h1 {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.activity-title {
+  font-size: 1rem;
+}
+.activity-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.view-switch {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px;
+  gap: 2px;
+}
+.seg {
+  padding: var(--space-1) var(--space-3);
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+.seg:hover {
+  color: var(--text);
+}
+.seg.active {
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 600;
+}
+.full-cal-link {
+  align-self: flex-end;
+  padding: var(--space-1) var(--space-2);
+  border: none;
+  background: transparent;
+  color: var(--primary);
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+.full-cal-link:hover {
+  text-decoration: underline;
+}
+</style>

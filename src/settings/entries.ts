@@ -1,0 +1,293 @@
+// The search index: one entry per individual setting. Adding a setting means
+// adding an entry here — registry.test.ts fails if a section has no entry or
+// an i18n key does not resolve, so the index cannot silently drift.
+
+import { NAMED_THEMES, THEME_LABELS, ACCENTS } from '@/styles/themes'
+import { FONTS, FONT_LABELS } from '@/styles/fonts'
+import { CLOCK_STYLES } from '@/styles/clock'
+
+export interface SettingEntry {
+  /** Matches the `id` prop on the setting's SettingRow. */
+  id: string
+  /** Must be a node id in SETTINGS_TREE. */
+  sectionId: string
+  labelKey: string
+  descKey?: string
+  /** Extra searchable i18n keys (translated before matching). */
+  keywordKeys?: string[]
+  /** Extra searchable literals — proper nouns that are never translated. */
+  keywords?: string[]
+  /** Rendered only under Tauri; excluded from search elsewhere. */
+  desktopOnly?: boolean
+  /** Rendered only in dev builds; excluded from search elsewhere. */
+  devOnly?: boolean
+}
+
+export const SETTING_ENTRIES: SettingEntry[] = [
+  {
+    id: 'theme',
+    sectionId: 'appearance',
+    labelKey: 'settings.themeMode',
+    keywordKeys: ['settings.light', 'settings.dark', 'settings.system'],
+    keywords: NAMED_THEMES.map((t) => THEME_LABELS[t]),
+  },
+  {
+    id: 'accent',
+    sectionId: 'appearance',
+    labelKey: 'settings.accent',
+    keywordKeys: [...ACCENTS.map((a) => `settings.accents.${a}`), 'settings.accents.custom'],
+  },
+  {
+    id: 'font',
+    sectionId: 'appearance',
+    labelKey: 'settings.font',
+    keywords: FONTS.map((f) => FONT_LABELS[f]),
+  },
+  {
+    id: 'indicator-color',
+    sectionId: 'indicators',
+    labelKey: 'settings.indicatorColor',
+    descKey: 'settings.indicatorColorDesc',
+  },
+  {
+    id: 'clock-style',
+    sectionId: 'indicators',
+    labelKey: 'settings.clockStyle',
+    descKey: 'settings.clockStyleDesc',
+    keywordKeys: CLOCK_STYLES.map((c) => `settings.clockStyles.${c}`),
+  },
+  {
+    id: 'locale',
+    sectionId: 'general',
+    labelKey: 'settings.language',
+    descKey: 'settings.languageDesc',
+    keywordKeys: ['settings.english', 'settings.german'],
+  },
+  {
+    id: 'date-format',
+    sectionId: 'datetime',
+    labelKey: 'settings.showDatesAs',
+    descKey: 'settings.dateFormatDesc',
+    keywords: ['ISO 8601', 'European', 'US'],
+  },
+  {
+    id: 'time-format',
+    sectionId: 'datetime',
+    labelKey: 'settings.showTimesAs',
+    descKey: 'settings.timeFormatDesc',
+    keywordKeys: ['settings.hour24', 'settings.hour12'],
+    keywords: ['12h', '24h', 'AM', 'PM'],
+  },
+  {
+    id: 'week-start',
+    sectionId: 'datetime',
+    labelKey: 'settings.weekStartsOn',
+    descKey: 'settings.weekStartDesc',
+    keywordKeys: ['settings.monday', 'settings.sunday'],
+  },
+  {
+    id: 'duration-format',
+    sectionId: 'datetime',
+    labelKey: 'settings.showDurationsAs',
+    descKey: 'settings.durationFormatDesc',
+    keywords: ['1h 30m', '1:30', '1.50', 'decimal'],
+  },
+  {
+    id: 'number-format',
+    sectionId: 'datetime',
+    labelKey: 'settings.numbersAndCurrency',
+    descKey: 'settings.numberFormatDesc',
+    keywords: ['1,234.56', '1.234,56', '€', '$', 'currency'],
+  },
+  {
+    id: 'idle-threshold',
+    sectionId: 'tracking',
+    labelKey: 'settings.remindAfter',
+    descKey: 'settings.idleDesc',
+  },
+  {
+    id: 'coarse-done-grouping',
+    sectionId: 'tasks',
+    labelKey: 'settings.coarseDoneGrouping',
+    descKey: 'settings.coarseDoneGroupingDesc',
+  },
+  {
+    id: 'show-archived',
+    sectionId: 'clients',
+    labelKey: 'settings.showArchived',
+  },
+  {
+    id: 'tags',
+    sectionId: 'tags',
+    labelKey: 'tags.title',
+  },
+  {
+    id: 'linear-token',
+    sectionId: 'integrations',
+    labelKey: 'integrations.token',
+    descKey: 'integrations.linearTokenDesc',
+    keywordKeys: ['integrations.linear'],
+    desktopOnly: true,
+  },
+  {
+    id: 'github-token',
+    sectionId: 'integrations',
+    labelKey: 'integrations.token',
+    descKey: 'integrations.githubTokenDesc',
+    keywordKeys: ['integrations.github'],
+    desktopOnly: true,
+  },
+  {
+    id: 'github-repos',
+    sectionId: 'integrations',
+    labelKey: 'integrations.repositories',
+    descKey: 'integrations.repositoriesDesc',
+    keywordKeys: ['integrations.github'],
+    desktopOnly: true,
+  },
+  {
+    id: 'lexware-token',
+    sectionId: 'integrations',
+    labelKey: 'integrations.token',
+    descKey: 'integrations.lexwareTokenDesc',
+    keywords: ['Lexware', 'Lexware Office', 'lexoffice', 'Rechnung', 'Invoice'],
+    desktopOnly: true,
+  },
+  {
+    id: 'strip-issue-reference',
+    sectionId: 'integrations',
+    labelKey: 'integrations.stripReference',
+    descKey: 'integrations.stripReferenceDesc',
+    keywordKeys: ['integrations.linear', 'integrations.github'],
+    desktopOnly: true,
+  },
+  {
+    id: 'keymap',
+    sectionId: 'keymap',
+    labelKey: 'keymap.title',
+  },
+  {
+    id: 'data-location',
+    sectionId: 'data',
+    labelKey: 'settings.dataLocation',
+    descKey: 'settings.dataLocationDesc',
+    desktopOnly: true,
+  },
+  {
+    id: 'sp-import',
+    sectionId: 'import',
+    labelKey: 'settings.import',
+    descKey: 'settings.importDesc',
+  },
+  {
+    id: 'backup-enabled',
+    sectionId: 'backup',
+    labelKey: 'settings.backupEnabled',
+    descKey: 'settings.backupEnabledDesc',
+    desktopOnly: true,
+  },
+  {
+    id: 'backup-folder',
+    sectionId: 'backup',
+    labelKey: 'settings.backupFolder',
+    descKey: 'settings.backupFolderDesc',
+    desktopOnly: true,
+  },
+  {
+    id: 'backup-interval',
+    sectionId: 'backup',
+    labelKey: 'settings.backupInterval',
+    descKey: 'settings.backupIntervalDesc',
+    desktopOnly: true,
+  },
+  {
+    id: 'backup-now',
+    sectionId: 'backup',
+    labelKey: 'settings.backupNow',
+    descKey: 'settings.backupNowDesc',
+    desktopOnly: true,
+  },
+  {
+    id: 'drop-all-data',
+    sectionId: 'danger',
+    labelKey: 'settings.dropAllData',
+    descKey: 'settings.dropAllDataDesc',
+  },
+  {
+    id: 'rebuild-db',
+    sectionId: 'danger',
+    labelKey: 'settings.rebuildDb',
+    descKey: 'settings.rebuildDbDesc',
+    devOnly: true,
+  },
+  // Sign in and out are what anybody searches for; the four server fields are
+  // there for the handful of people running their own backend.
+  {
+    id: 'sync-sign-in',
+    sectionId: 'account',
+    labelKey: 'settings.accountSignIn',
+    descKey: 'settings.accountSignInDesc',
+    keywords: ['Login', 'Anmelden', 'Sync', 'Register', 'Registrieren', 'Konto'],
+    desktopOnly: true,
+  },
+  {
+    id: 'sync-sign-out',
+    sectionId: 'account',
+    labelKey: 'settings.accountSignOut',
+    descKey: 'settings.accountSignOutDesc',
+    keywords: ['Logout', 'Abmelden'],
+    desktopOnly: true,
+  },
+  {
+    id: 'sync-resync',
+    sectionId: 'account',
+    labelKey: 'sync.resyncFromServer',
+    descKey: 'sync.resyncFromServerDesc',
+    keywords: ['Resync', 'Sync', 'Neu synchronisieren', 'Synchronisierung'],
+    desktopOnly: true,
+  },
+  {
+    id: 'sync-check',
+    sectionId: 'account',
+    labelKey: 'settings.accountCheck',
+    desktopOnly: true,
+  },
+  {
+    id: 'sync-mode',
+    sectionId: 'account',
+    labelKey: 'settings.accountUseOwnServer',
+    descKey: 'settings.accountUseOwnServerDesc',
+    keywords: ['Self-hosted', 'Selfhosting', 'Eigener Server', 'Docker'],
+    desktopOnly: true,
+  },
+  {
+    id: 'sync-login-url',
+    sectionId: 'account',
+    labelKey: 'settings.accountLoginServer',
+    descKey: 'settings.accountLoginServerDesc',
+    keywords: ['Logto', 'OIDC', 'Self-hosted'],
+    desktopOnly: true,
+  },
+  {
+    id: 'sync-api-url',
+    sectionId: 'account',
+    labelKey: 'settings.accountDataServer',
+    descKey: 'settings.accountDataServerDesc',
+    keywords: ['API', 'Self-hosted'],
+    desktopOnly: true,
+  },
+  {
+    id: 'sync-client-id',
+    sectionId: 'account',
+    labelKey: 'settings.accountAppId',
+    descKey: 'settings.accountAppIdDesc',
+    keywords: ['Logto', 'Client ID'],
+    desktopOnly: true,
+  },
+  {
+    id: 'sync-save',
+    sectionId: 'account',
+    labelKey: 'settings.accountSave',
+    desktopOnly: true,
+  },
+]

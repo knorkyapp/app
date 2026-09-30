@@ -1,0 +1,196 @@
+# Setting up sign-in with Logto
+
+**Most people never need this.** Knorky ships pointed at the hosted service:
+Settings → Account, press _Sign in or create an account_, done. Knorky also
+works offline forever with no account at all.
+
+This page is for running the login server yourself. It was written while doing
+it for the first time, so every step that went wrong is called out where it
+happens. The whole thing takes about ten minutes.
+
+Prerequisite: the stack is running — see [self-hosting.md](self-hosting.md).
+
+```sh
+docker compose up -d
+```
+
+## The two ports, and why it matters
+
+Logto serves two different things, and mixing them up is the first trap.
+
+| Port     | What it is                           | You use it for                   |
+| -------- | ------------------------------------ | -------------------------------- |
+| **3001** | The **login server** (OIDC provider) | The address you type into Knorky |
+| **3002** | The **admin console**                | Clicking through the setup below |
+
+You do the setup in 3002 and then type **3001** into Knorky. It is easy to
+carry the number you were just looking at across to the app.
+
+## 1. Create an admin account
+
+Open **http://localhost:3002**. The first visit asks you to create one.
+
+This is a one-time manual step. Logto's CLI can create its database schema but
+cannot create applications or users, so there is no way to script it.
+
+## 2. Create the application
+
+**Applications → Create application → Native.** Name it anything; `Knorky` is
+fine.
+
+Copy the **App ID** it gives you, a short random string such as
+`abc123exampleappid`. That goes into Knorky later.
+
+It is not a secret. A desktop app cannot keep one, which is exactly why the
+sign-in uses PKCE instead of relying on a client secret.
+
+## 3. Set the redirect URI
+
+In that application's settings, set **Redirect URI** to:
+
+```
+http://127.0.0.1:3737/callback
+```
+
+Two things about this line:
+
+- **Use `127.0.0.1`, not `localhost`.** Logto matches the host exactly, and
+  `localhost` is a different string. It gets rejected.
+- **The port number does not matter.** Knorky asks the operating system for a
+  free port on every sign-in, so it will not be 3737. Logto ignores the port
+  for a loopback IP address, as RFC 8252 requires for native apps. Verified in
+  practice: registering 3737 and arriving on a random high port works.
+
+Leave **Post sign-out redirect URI** empty. Knorky does not use it — signing
+out revokes the token directly instead of sending you through a browser.
+
+## 4. Create the API resource
+
+**API resources → Create API.**
+
+| Field          | Value                        |
+| -------------- | ---------------------------- |
+| Name           | anything, e.g. `Knorky Data` |
+| API identifier | `http://localhost:8080`      |
+
+The identifier must be **exactly your data server's address**. Knorky derives
+the token's audience from that address rather than asking you for it twice, so
+the two have to match character for character.
+
+> **The trap that cost us the most time.** Paste that value and you may get a
+> leading space with it. Logto stores the identifier verbatim — it does not
+> trim — so `" http://localhost:8080"` is a different identifier and sign-in
+> fails with an error that does not mention whitespace. Type it, or check it
+> afterwards. The identifier is read-only once created, so fixing it means
+> deleting the resource and making it again.
+
+**Do not create any permissions.** Knorky requests `openid profile email
+offline_access` and no API scopes. What binds the token to your data server is
+the resource identifier itself. Permissions are for subdividing access, and
+there is nothing here to subdivide.
+
+## 5. Add a sign-in method
+
+**Connectors → Email and SMS** if you want passwordless, or
+**Connectors → Social** for Google or GitHub, each configured by pasting a
+client id and secret.
+
+Passwordless email in Logto is a **six-digit code**, not a magic link. Logto
+has no magic link; that is an accepted trade-off.
+
+## 6. Fill in Knorky
+
+Settings → Account → **Use my own server**, tick it, then:
+
+| Field          | Value                        |
+| -------------- | ---------------------------- |
+| Login server   | `http://localhost:3001/oidc` |
+| Application ID | the App ID from step 2       |
+| Data server    | `http://localhost:8080`      |
+
+Two notes:
+
+- **The `/oidc` is required.** The field wants the OIDC _issuer_, and Logto
+  serves its provider under `/oidc`. `http://localhost:3001` on its own is not
+  the issuer and discovery will 404.
+- **3001, not 3002.** See the table at the top.
+
+Save, then **Sign in**. Your browser opens, you sign in or register, and the
+tab tells you to come back.
+
+The data server does not have to be running for this. Sign-in
+works regardless, because the login server is what issues the token. There is
+simply nothing to send it to afterwards.
+
+## Troubleshooting
+
+Every message below is one we actually saw, in the order we hit them.
+
+### Nothing happens when I press the button
+
+It is disabled, because nothing is filled in yet. The hint underneath says
+which part is missing. Open **Use my own server** and complete step 6.
+
+### `invalid_client — invalid client <your app id>`
+
+You pointed Knorky at **port 3002**. That is the admin console's own tenant,
+which has never heard of your application.
+
+The error itself proves it: look for `"iss":"http://localhost:3002/oidc"` in
+the response. Change the login server to `http://localhost:3001/oidc`.
+
+### `invalid_redirect_uri — redirect_uris must contain members`
+
+Step 3 is not saved. The application's redirect URI list is empty.
+
+### `invalid_redirect_uri — redirect_uri did not match any of the client's registered redirect_uris`
+
+It is saved but does not match. Almost always one of:
+
+- `localhost` instead of `127.0.0.1`
+- a different path than `/callback`
+
+The **port** is not a possible cause — that one really is ignored.
+
+### `invalid_target: resource indicator is missing, or unknown`
+
+Logto does not recognise the resource Knorky asked for. Either step 4 was not
+done, or the identifier does not match the Data server field exactly —
+check for a leading or trailing space, `http` versus `https`, and a trailing
+slash.
+
+To see what Logto actually stored, whitespace and all:
+
+```sh
+docker compose exec -T postgres psql -U knorky -d logto \
+  -tAc "SELECT '['||indicator||']' FROM resources;"
+```
+
+The square brackets are the point: they make a stray space visible.
+
+### The sign-in tab just says "Sign-in failed"
+
+That page is served by Knorky's own loopback listener, not by Logto. The real
+reason is in the app, on the Account screen, as a red line under the status.
+
+## Checking the result
+
+```sh
+# the application, and its redirect URIs
+docker compose exec -T postgres psql -U knorky -d logto \
+  -tAc "SELECT id, name, oidc_client_metadata FROM applications WHERE type='Native';"
+
+# your API resource, with whitespace visible
+docker compose exec -T postgres psql -U knorky -d logto \
+  -tAc "SELECT '['||indicator||']' FROM resources;"
+```
+
+A working setup looks like this:
+
+```
+abc123exampleappid | Knorky | {"redirectUris": ["http://127.0.0.1:3737/callback"], ...}
+[http://localhost:8080]
+```
+
+In Knorky, Settings → Account then shows **Signed in as …**, and
+**Check connection** confirms the server still agrees.

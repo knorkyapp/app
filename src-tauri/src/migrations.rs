@@ -1,0 +1,791 @@
+//! Versioned schema migrations.
+//!
+//! Re-running `schema.sql` on every open and patching drift with `ensure_*`
+//! helpers converges a development database, but it cannot express a data
+//! change, cannot be undone, and cannot tell whether a file is older or newer
+//! than the binary that opened it. Sync turns that last one into a
+//! correctness problem: two machines can hold databases written by two
+//! different app versions.
+
+use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior};
+
+/// How the runner reports a mismatch between the file and the app.
+///
+/// `Dev` is what an unreleased build uses: a failure tells the user to move
+/// the database file aside and restart, which is still the normal way to
+/// pick up a schema change before 0.0.1. `Release` is the same runner with a
+/// blunter message. **Neither mode ever destroys data on its own.**
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Mode {
+    Dev,
+    // Not constructed anywhere yet: `MIGRATION_MODE` stays `Dev` until the
+    // 0.0.1 release commit flips it. The match in `run` already handles this
+    // arm, so the variant has to exist now even though nothing builds it yet.
+    #[allow(dead_code)]
+    Release,
+}
+
+/// Flip to `Mode::Release` in the 0.0.1 commit, together with freezing
+/// `0001_initial`. See "Schema migrations" in docs/sync.md.
+pub const MIGRATION_MODE: Mode = Mode::Dev;
+
+/// Which edition of `src/storage/schema.sql` migration 1 builds.
+///
+/// **Bump this by one every time you change `schema.sql`.** Migration 1 applies
+/// the current schema file, so a database already recorded at version 1 will
+/// never see your edit — it would simply fail later with "no such column" in
+/// whichever query happened to need it. Bumping the revision turns that into a
+/// refusal at startup with instructions, which is the whole point.
+///
+/// At 0.0.1 the baseline is frozen into a real `0001_initial.sql`, real
+/// migrations take over, and this constant stops moving.
+pub const BASELINE_REVISION: i64 = 6;
+
+/// The revision recorded in the file, or `None` on a file that predates the
+/// mechanism (which can only be a developer's, since nothing has shipped).
+pub fn stored_baseline(conn: &Connection) -> Result<Option<i64>, String> {
+    if !table_exists(conn, "baseline_revision")? {
+        return Ok(None);
+    }
+    conn.query_row("SELECT max(revision) FROM baseline_revision", [], |r| {
+        r.get::<_, Option<i64>>(0)
+    })
+    .optional()
+    .map_err(|e| e.to_string())
+    .map(|outer| outer.flatten())
+}
+
+/// One step of one migration.
+///
+/// SQLite has no `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`, so a step that has
+/// to look before it leaps is Rust, not SQL. New migrations should prefer
+/// `Sql`; `Rust` exists for the baseline and for data transformations.
+pub enum Step {
+    // Not constructed by any real migration yet — `BASELINE` is `Rust`-only —
+    // but the runner (and its tests) already handle this arm, so it has to
+    // exist ahead of the first migration that needs plain SQL.
+    #[allow(dead_code)]
+    Sql(&'static str),
+    /// A Rust step. **The `&Connection` handed to it is the runner's open
+    /// transaction, not a fresh connection: the function must not start one of
+    /// its own.** SQLite rejects a nested `BEGIN` outright ("cannot start a
+    /// transaction within a transaction"), which fails the migration, rolls it
+    /// back, and leaves the file stuck at its old version — failing the same
+    /// way on every launch afterwards.
+    ///
+    /// This is easy to get wrong because `fn(&Connection)` is exactly the
+    /// signature of every transaction-opening helper in `db.rs`. A step that
+    /// needs its own atomic unit must use `SAVEPOINT` / `RELEASE` (see
+    /// `db::backfill_legacy_goals`), which nests and also works at the top
+    /// level.
+    Rust(fn(&Connection) -> Result<(), String>),
+}
+
+pub struct Migration {
+    pub version: i64,
+    pub name: &'static str,
+    pub steps: &'static [Step],
+}
+
+/// Migration 1 is the baseline schema, `db::apply_baseline_schema`. See that
+/// function's doc comment for why the ordering inside it matters.
+///
+/// ⚠ **THE BASELINE IS NOT FROZEN, AND A SECOND MIGRATION CANNOT BE ADDED UNTIL
+/// IT IS.** `db::apply_baseline_schema` applies `src/storage/schema.sql` as it
+/// looks *right now*, not as it looked when migration 1 was written. So the
+/// moment `schema.sql` grows a column and a `0002_*.sql` adds that same column
+/// with `ALTER TABLE ... ADD COLUMN`, a fresh install runs migration 1 (column
+/// created) and then migration 2 (`duplicate column name`) and refuses to open.
+///
+/// Before adding migration 2: freeze today's `schema.sql` into a literal
+/// `0001_initial.sql`, make migration 1 a `Step::Sql(include_str!(...))` of it,
+/// and delete the `ensure_*` helpers in `db.rs`. That is the 0.0.1 commit's
+/// job — see "Schema migrations" in docs/sync.md. The test
+/// `the_baseline_must_be_frozen_before_a_second_migration_is_added` fails the
+/// build if a second migration is added first.
+static BASELINE: &[Step] = &[Step::Rust(crate::db::apply_baseline_schema)];
+
+pub static MIGRATIONS: &[Migration] = &[Migration {
+    version: 1,
+    name: "initial",
+    steps: BASELINE,
+}];
+
+/// The highest version in a list. Written once and shared with `run`, so the
+/// app's idea of "latest" cannot drift from the runner's. `max` rather than
+/// `last`, so a list that is accidentally out of order still reports the
+/// version the file will actually end up at.
+fn latest_in(list: &[Migration]) -> i64 {
+    list.iter().map(|m| m.version).max().unwrap_or(0)
+}
+
+// Only the tests call this today. It stays public for `db.rs`'s tests, and for
+// a future "database is up to date" check outside of tests.
+#[allow(dead_code)]
+pub fn latest_version() -> i64 {
+    latest_in(MIGRATIONS)
+}
+
+/// The version recorded in the file, read without writing to it. A file with no
+/// `schema_version` table, or an empty one, is version 0 — which is also what a
+/// brand-new file reports, and is exactly right: neither has had a migration
+/// applied.
+///
+/// Deliberately read-only: the app may be pointed at any file the user picks,
+/// and creating `schema_version` in it before we know we are going to migrate
+/// would convert an unrelated SQLite database into a half-Knorky one. The table
+/// is created by `run`, inside the transaction of the first migration to apply.
+///
+/// `max(version)` rather than the first row: a hand-edited or half-written file
+/// can hold several rows, and the lowest one would re-run migrations the file
+/// has already seen.
+pub fn current_version(conn: &Connection) -> Result<i64, String> {
+    let present = conn
+        .query_row(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_version'",
+            [],
+            |r| r.get::<_, i64>(0),
+        )
+        .optional()
+        .map_err(|e| e.to_string())?
+        .is_some();
+    if !present {
+        return Ok(0);
+    }
+    let v: Option<i64> = conn
+        .query_row("SELECT max(version) FROM schema_version", [], |r| r.get(0))
+        .optional()
+        .map_err(|e| e.to_string())?
+        .flatten();
+    Ok(v.unwrap_or(0))
+}
+
+/// Is a table present? A read-only probe, like `current_version`'s: this runs
+/// before we know the file is ours, and creating anything here would convert an
+/// unrelated SQLite database into a half-Knorky one.
+fn table_exists(conn: &Connection, name: &str) -> Result<bool, String> {
+    Ok(conn
+        .query_row(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1",
+            [name],
+            |r| r.get::<_, i64>(0),
+        )
+        .optional()
+        .map_err(|e| e.to_string())?
+        .is_some())
+}
+
+fn ensure_version_table(conn: &Connection) -> Result<(), String> {
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)",
+        [],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// Apply every migration the file has not seen. Returns the version it ends at.
+pub fn migrate(conn: &Connection) -> Result<i64, String> {
+    // Refused here, before `run`, because by the time `run` has finished the
+    // damage is done: a file holding Knorky tables from before versioned
+    // migrations has no `schema_version` either, so `current_version` reports
+    // 0, migration 1's `CREATE TABLE IF NOT EXISTS` no-ops against every
+    // existing table, and the baseline stamp then certifies the old shape as
+    // current. The file opens and fails later with "no such column"
+    // mid-report — the exact failure this module exists to turn into a refusal.
+    //
+    // `clients` is the probe rather than the absence of `baseline_revision`
+    // alone: a brand-new or empty file has neither table and MUST be allowed
+    // through so migration 1 can create the schema and stamp it. Refusing on a
+    // missing `baseline_revision` alone would refuse every first run.
+    if table_exists(conn, "clients")? && !table_exists(conn, "baseline_revision")? {
+        return Err(baseline_message(None));
+    }
+
+    let version = run(conn, MIGRATIONS)?;
+    match stored_baseline(conn)? {
+        // A file that predates the mechanism, or one built from an older
+        // schema.sql. Both need the same cure: move the file aside and restart.
+        None => return Err(baseline_message(None)),
+        Some(found) if found != BASELINE_REVISION => return Err(baseline_message(Some(found))),
+        Some(_) => {}
+    }
+    Ok(version)
+}
+
+/// The runner proper, taking its list as an argument so it can be tested
+/// without the real migrations.
+fn run(conn: &Connection, list: &[Migration]) -> Result<i64, String> {
+    let latest = latest_in(list);
+    // A read-only probe, outside any transaction: this decides only whether to
+    // refuse, and refusing writes nothing, so nothing can race with it. Every
+    // read that a *write* depends on is taken again below, under the lock.
+    let probed = current_version(conn)?;
+
+    if probed > latest {
+        let tail = match MIGRATION_MODE {
+            // Not "rebuild from Settings → Danger": this message is shown on a
+            // screen that replaces the app shell, so Settings cannot be opened
+            // from it, and Rebuild acts on a throwaway in-memory connection
+            // rather than the file named on screen. Same cure as
+            // `baseline_message` and `failure_message`.
+            Mode::Dev => concat!(
+                "It was written by a newer build. Your data has not been changed. \
+                 Move the file shown below somewhere safe and start ",
+                crate::identity::app_name!(),
+                " again to begin with an empty database, or check out a newer revision."
+            ),
+            Mode::Release => concat!(
+                "It was written by a newer version of ",
+                crate::identity::app_name!(),
+                ". Please update ",
+                crate::identity::app_name!(),
+                "."
+            ),
+        };
+        return Err(format!(
+            "This database is at schema version {probed}, but this build \
+             understands version {latest}. {tail}"
+        ));
+    }
+
+    for m in list.iter().filter(|m| m.version > probed) {
+        // One transaction per migration: a failure leaves the file exactly as
+        // it was, so the next launch retries instead of compounding the damage.
+        //
+        // IMMEDIATE, not the default DEFERRED: the write lock is taken by the
+        // BEGIN itself, before the version is read below. Two Knorky processes
+        // can share one file (`db::open` waits for the lock rather than
+        // failing), and with a deferred transaction both would read the old
+        // version and both apply the same migration — which for a data
+        // migration means applying it twice.
+        let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)
+            .map_err(|e| e.to_string())?;
+        ensure_version_table(&tx)?;
+        // Re-read under the lock: the other process may have applied this very
+        // migration between the probe above and this BEGIN.
+        if current_version(&tx)? >= m.version {
+            drop(tx); // rolls back; nothing was written
+            continue;
+        }
+        for step in m.steps {
+            let outcome = match step {
+                Step::Sql(sql) => tx.execute_batch(sql).map_err(|e| e.to_string()),
+                Step::Rust(f) => f(&tx),
+            };
+            outcome.map_err(|e| failure_message(m, &e))?;
+        }
+        // DELETE then INSERT rather than UPDATE: a hand-edited file may hold no
+        // row at all, or several. This converges every shape on exactly one.
+        tx.execute("DELETE FROM schema_version", [])
+            .map_err(|e| e.to_string())?;
+        tx.execute(
+            "INSERT INTO schema_version (version) VALUES (?1)",
+            [m.version],
+        )
+        .map_err(|e| e.to_string())?;
+        tx.commit().map_err(|e| e.to_string())?;
+    }
+
+    Ok(latest)
+}
+
+fn baseline_message(found: Option<i64>) -> String {
+    let current = BASELINE_REVISION;
+    match (found, MIGRATION_MODE) {
+        (Some(found), _) if found > current => format!(
+            "This database was built from a newer edition of the schema \
+             (edition {found}; this build knows edition {current}). Update {app}.",
+            app = crate::identity::APP_NAME,
+        ),
+        // Not "rebuild from Settings → Danger": this message is shown on a screen
+        // that replaces the app shell, so Settings is unreachable from it, and the
+        // Rebuild button would act on a throwaway in-memory connection rather than
+        // on the file named underneath. Same cure as `failure_message` and `run`.
+        (found, Mode::Dev) => {
+            let had = found.map_or("no edition at all".to_string(), |f| format!("edition {f}"));
+            format!(
+                "This database was built from an older edition of the schema \
+                 ({had}; this build needs edition {current}). Your data has not \
+                 been changed. Before release the schema is not migrated: move \
+                 the file shown below somewhere safe and start {app} again to \
+                 begin with an empty database.",
+                app = crate::identity::APP_NAME,
+            )
+        }
+        (found, Mode::Release) => {
+            let had = found.map_or("none".to_string(), |f| f.to_string());
+            format!(
+                "This database's schema edition ({had}) does not match this build \
+                 ({current}). This should not happen in a released version — \
+                 please report it. Your data has not been changed."
+            )
+        }
+    }
+}
+
+/// What the user reads when a migration fails. The transaction has already
+/// rolled back by the time this is built, so "nothing was changed" is a
+/// statement of fact, not a hope.
+///
+/// Dev also logs it: before 0.0.1 the expected cure is to move the database
+/// file aside and restart, and the developer wants the failure in the log
+/// file too. Release must not suggest that — it deletes everything — so it
+/// names the migration and stops there.
+fn failure_message(m: &Migration, cause: &str) -> String {
+    let detail = format!(
+        "{app} could not update its database. Update {:04} ({}) failed: {cause}.",
+        m.version,
+        m.name,
+        app = crate::identity::APP_NAME,
+    );
+    match MIGRATION_MODE {
+        Mode::Dev => {
+            log::error!("{detail}");
+            format!(
+                "{detail} Your data has not been changed and the database was not \
+                 opened. Before release the schema is not migrated: move the file \
+                 shown below somewhere safe and start {app} again to begin with \
+                 an empty database.",
+                app = crate::identity::APP_NAME,
+            )
+        }
+        Mode::Release => format!(
+            "{detail} Your data has not been changed and the database was not \
+             opened. Please report this message."
+        ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rusqlite::Connection;
+
+    /// A migration list that exists only for these tests. The real list lives in
+    /// `MIGRATIONS`; the runner must not care which list it is handed.
+    static OK_STEPS: &[Step] = &[Step::Sql(
+        "CREATE TABLE IF NOT EXISTS probe (id TEXT PRIMARY KEY)",
+    )];
+    static PROBE2_STEPS: &[Step] = &[Step::Sql(
+        "CREATE TABLE IF NOT EXISTS probe2 (id TEXT PRIMARY KEY)",
+    )];
+    static PROBE3_STEPS: &[Step] = &[Step::Sql(
+        "CREATE TABLE IF NOT EXISTS probe3 (id TEXT PRIMARY KEY)",
+    )];
+
+    fn fails(_conn: &Connection) -> Result<(), String> {
+        Err("deliberate failure".into())
+    }
+
+    #[test]
+    fn a_fresh_database_reports_version_zero() {
+        let c = Connection::open_in_memory().unwrap();
+        assert_eq!(current_version(&c).unwrap(), 0);
+    }
+
+    #[test]
+    fn reading_the_version_does_not_write_to_the_file() {
+        // Pointing Knorky at someone else's SQLite file must not stamp it as a
+        // Knorky database just because the version was read.
+        let c = Connection::open_in_memory().unwrap();
+        c.execute_batch("CREATE TABLE somebody_elses (id TEXT PRIMARY KEY)")
+            .unwrap();
+
+        assert_eq!(current_version(&c).unwrap(), 0);
+
+        assert!(
+            !table_exists(&c, "schema_version"),
+            "reading the version must not create the table"
+        );
+    }
+
+    #[test]
+    fn applying_a_migration_records_its_version_and_runs_its_steps() {
+        let c = Connection::open_in_memory().unwrap();
+        let list = [Migration {
+            version: 1,
+            name: "probe",
+            steps: OK_STEPS,
+        }];
+
+        assert_eq!(run(&c, &list).unwrap(), 1);
+        assert_eq!(current_version(&c).unwrap(), 1);
+        assert!(table_exists(&c, "probe"));
+    }
+
+    #[test]
+    fn running_twice_is_a_no_op() {
+        let c = Connection::open_in_memory().unwrap();
+        let list = [Migration {
+            version: 1,
+            name: "probe",
+            steps: OK_STEPS,
+        }];
+
+        run(&c, &list).unwrap();
+        // A second run must not re-execute the step. If it did, this DROP would
+        // be undone and the table would exist again.
+        c.execute("DROP TABLE probe", []).unwrap();
+        assert_eq!(run(&c, &list).unwrap(), 1);
+        assert!(!table_exists(&c, "probe"));
+    }
+
+    #[test]
+    fn a_database_from_a_newer_version_is_refused_untouched() {
+        let c = Connection::open_in_memory().unwrap();
+        ensure_version_table(&c).unwrap();
+        c.execute("INSERT INTO schema_version (version) VALUES (9)", [])
+            .unwrap();
+        let list = [Migration {
+            version: 1,
+            name: "probe",
+            steps: OK_STEPS,
+        }];
+
+        let err = run(&c, &list).unwrap_err();
+        assert!(
+            err.contains("schema version 9"),
+            "message must name the file's version: {err}"
+        );
+        assert!(
+            err.contains("understands version 1"),
+            "message must name the app's version: {err}"
+        );
+        // Same pinned cure as `baseline_message` and `failure_message`: this
+        // screen replaces the app shell, so a pointer at Settings -> Danger
+        // would send the user somewhere they cannot reach.
+        match MIGRATION_MODE {
+            Mode::Dev => assert!(err.to_lowercase().contains("move the file"), "{err}"),
+            Mode::Release => {}
+        }
+        assert!(!err.contains("Settings"), "{err}");
+        assert!(!err.contains("Danger"), "{err}");
+        assert_eq!(
+            current_version(&c).unwrap(),
+            9,
+            "the file must be left alone"
+        );
+        assert!(!table_exists(&c, "probe"));
+    }
+
+    #[test]
+    fn a_failing_migration_rolls_back_and_leaves_the_version_alone() {
+        let c = Connection::open_in_memory().unwrap();
+        static STEPS: &[Step] = &[
+            Step::Sql("CREATE TABLE half (id TEXT PRIMARY KEY)"),
+            Step::Rust(fails),
+        ];
+        let list = [Migration {
+            version: 1,
+            name: "half_done",
+            steps: STEPS,
+        }];
+
+        let err = run(&c, &list).unwrap_err();
+        assert!(
+            err.contains("half_done"),
+            "message must name the migration: {err}"
+        );
+        assert!(
+            err.contains("0001"),
+            "message must name the migration number: {err}"
+        );
+        assert!(
+            !table_exists(&c, "half"),
+            "the first step must have rolled back"
+        );
+        assert_eq!(current_version(&c).unwrap(), 0);
+    }
+
+    #[test]
+    fn a_failing_migration_says_the_data_was_not_changed() {
+        // The user is not a programmer: the message has to say what happened to
+        // their data, in Dev as well as in Release.
+        static STEPS: &[Step] = &[Step::Rust(fails)];
+        let list = [Migration {
+            version: 2,
+            name: "broken",
+            steps: STEPS,
+        }];
+        let c = Connection::open_in_memory().unwrap();
+        ensure_version_table(&c).unwrap();
+        c.execute("INSERT INTO schema_version (version) VALUES (1)", [])
+            .unwrap();
+
+        let err = run(&c, &list).unwrap_err();
+
+        assert!(err.contains("broken"), "{err}");
+        assert!(
+            err.to_lowercase().contains("has not been changed"),
+            "the message must reassure the user about their data: {err}"
+        );
+        // Dev's cure is moving the file aside by hand: this message is shown on a
+        // screen that replaces the app, so Settings cannot be reached from it and
+        // the Rebuild button would act on the in-memory stand-in.
+        match MIGRATION_MODE {
+            Mode::Dev => assert!(err.to_lowercase().contains("move the file"), "{err}"),
+            Mode::Release => {}
+        }
+        // Negative as well as positive: "move the file" being present does not
+        // stop "or rebuild from Settings → Danger" being added beside it.
+        assert!(!err.contains("Settings"), "{err}");
+        assert!(!err.contains("Danger"), "{err}");
+    }
+
+    #[test]
+    fn a_step_runs_inside_the_migrations_transaction() {
+        // The contract documented on `Step::Rust`, pinned: a step sees an open
+        // transaction, so anything it does has to nest.
+        fn asserts_in_a_transaction(conn: &Connection) -> Result<(), String> {
+            if conn.is_autocommit() {
+                return Err("the step was handed a connection outside a transaction".into());
+            }
+            // A savepoint is the only nestable unit; a BEGIN here would fail.
+            conn.execute_batch("SAVEPOINT s; RELEASE s;")
+                .map_err(|e| e.to_string())
+        }
+        static STEPS: &[Step] = &[Step::Rust(asserts_in_a_transaction)];
+        let list = [Migration {
+            version: 1,
+            name: "nested",
+            steps: STEPS,
+        }];
+        let c = Connection::open_in_memory().unwrap();
+
+        run(&c, &list).unwrap();
+
+        assert_eq!(current_version(&c).unwrap(), 1);
+    }
+
+    #[test]
+    fn a_hand_edited_version_table_converges_to_one_row() {
+        let c = Connection::open_in_memory().unwrap();
+        ensure_version_table(&c).unwrap();
+        // Two *different* values, the lower one inserted first. With two equal
+        // values this test cannot tell `max(version)` apart from "whichever row
+        // happens to come back first", and that difference decides whether
+        // migration 2 — already applied, per the highest row — is run again.
+        c.execute("INSERT INTO schema_version (version) VALUES (1)", [])
+            .unwrap();
+        c.execute("INSERT INTO schema_version (version) VALUES (2)", [])
+            .unwrap();
+        let list = [
+            Migration {
+                version: 1,
+                name: "one",
+                steps: OK_STEPS,
+            },
+            Migration {
+                version: 2,
+                name: "two",
+                steps: PROBE2_STEPS,
+            },
+            Migration {
+                version: 3,
+                name: "three",
+                steps: PROBE3_STEPS,
+            },
+        ];
+
+        run(&c, &list).unwrap();
+
+        assert!(
+            !table_exists(&c, "probe2"),
+            "the file records version 2; reading the first row instead of the \
+             highest would re-run migration 2"
+        );
+        assert!(table_exists(&c, "probe3"), "migration 3 was still missing");
+
+        let rows: i64 = c
+            .query_row("SELECT count(*) FROM schema_version", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(rows, 1);
+        assert_eq!(current_version(&c).unwrap(), 3);
+    }
+
+    #[test]
+    fn migration_versions_are_strictly_increasing() {
+        // The runner applies the list in order and records the highest version
+        // it reaches. An out-of-order or duplicated version silently skips a
+        // migration on some files and not others.
+        let versions: Vec<i64> = MIGRATIONS.iter().map(|m| m.version).collect();
+        assert!(
+            versions.windows(2).all(|w| w[0] < w[1]),
+            "MIGRATIONS must be sorted by version with no duplicates: {versions:?}"
+        );
+        assert!(
+            versions.iter().all(|v| *v >= 1),
+            "versions start at 1; 0 means 'no migration applied': {versions:?}"
+        );
+    }
+
+    #[test]
+    fn the_baseline_must_be_frozen_before_a_second_migration_is_added() {
+        assert_eq!(
+            MIGRATIONS.len(),
+            1,
+            "STOP. Migration 1 applies `src/storage/schema.sql` as it looks \
+             right now, not as it looked when migration 1 was written. Adding \
+             migration 2 on top of that breaks every fresh install: migration 1 \
+             creates the new column from schema.sql, then migration 2's ALTER \
+             TABLE ... ADD COLUMN fails with 'duplicate column name' and the app \
+             refuses to open. Freeze today's schema.sql into a literal \
+             src-tauri/migrations/0001_initial.sql, make migration 1 a \
+             Step::Sql(include_str!(..)) of it, delete the ensure_* helpers in \
+             db.rs — then delete this test."
+        );
+    }
+
+    fn table_exists(conn: &Connection, name: &str) -> bool {
+        conn.query_row(
+            "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = ?1",
+            [name],
+            |r| r.get::<_, i64>(0),
+        )
+        .unwrap()
+            > 0
+    }
+
+    /// FNV-1a over the schema text, with `\r` skipped so a Windows checkout and a
+    /// Unix one agree. Hand-rolled because a hash is not worth a dependency.
+    fn schema_fingerprint() -> u64 {
+        let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+        for b in crate::db::SCHEMA.as_bytes().iter().filter(|b| **b != b'\r') {
+            hash ^= u64::from(*b);
+            hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+        hash
+    }
+
+    #[test]
+    fn schema_sql_and_the_baseline_revision_move_together() {
+        // A mechanism whose only trigger is a human remembering to increment a
+        // constant is half a mechanism, and what it fails to catch is a file
+        // silently missing a column, found later as "no such column" in the
+        // middle of a report. Changing schema.sql changes this fingerprint, and
+        // the two are then only green again together.
+        assert_eq!(
+            (schema_fingerprint(), BASELINE_REVISION),
+            (0x6257_0930_ba9c_6334, 6),
+            "src/storage/schema.sql changed: bump BASELINE_REVISION and this \
+             fingerprint in the same commit, so no database can be built from an \
+             edition of the schema that the revision does not name"
+        );
+    }
+
+    #[test]
+    fn a_fresh_database_records_the_current_baseline_revision() {
+        let c = Connection::open_in_memory().unwrap();
+        crate::db::init_for_test(&c).unwrap();
+        assert_eq!(stored_baseline(&c).unwrap(), Some(BASELINE_REVISION));
+    }
+
+    #[test]
+    fn a_database_built_from_an_older_schema_is_refused_with_a_cure_it_can_reach() {
+        let c = Connection::open_in_memory().unwrap();
+        crate::db::init_for_test(&c).unwrap();
+        // Simulate what a developer's file looks like after schema.sql gains a column:
+        // fully migrated, but built from the previous baseline.
+        c.execute(
+            "UPDATE baseline_revision SET revision = ?1",
+            [BASELINE_REVISION - 1],
+        )
+        .unwrap();
+
+        let err = migrate(&c).unwrap_err();
+
+        assert!(
+            err.to_lowercase().contains("move the file"),
+            "the message must name a cure the user can actually reach - the error \
+             screen replaces the shell, so Settings -> Danger is not one: {err}"
+        );
+        assert!(
+            err.contains(&(BASELINE_REVISION - 1).to_string()),
+            "the message must name the file's revision: {err}"
+        );
+        // Asserted negatively as well as positively: "move the file" being
+        // present does not stop a future edit from adding "or rebuild from
+        // Settings → Danger" beside it, which is the dead end this pins shut.
+        assert!(!err.contains("Settings"), "{err}");
+        assert!(!err.contains("Danger"), "{err}");
+    }
+
+    #[test]
+    fn a_database_that_predates_the_mechanism_is_refused_before_anything_is_written() {
+        let c = Connection::open_in_memory().unwrap();
+        // A file from before versioned migrations: application tables, no
+        // `schema_version`, no `baseline_revision`. `clients` carries every
+        // column the current schema has so that migration 1 would *succeed*
+        // against this file — that is the whole hazard. `client_goals` is the
+        // older shape, missing the timestamp columns, so the file that got
+        // stamped as current would then fail on the first client save with a
+        // goal.
+        c.execute_batch(
+            "CREATE TABLE clients (
+               id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, name TEXT NOT NULL,
+               color TEXT NOT NULL, icon TEXT NOT NULL DEFAULT '',
+               hourly_rate_cents INTEGER, currency TEXT NOT NULL DEFAULT 'EUR',
+               lexware_contact_id TEXT, tax_type TEXT NOT NULL DEFAULT 'net',
+               tax_rate_percentage REAL NOT NULL DEFAULT 19,
+               goal_min_minutes INTEGER, goal_desired_minutes INTEGER,
+               archived INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL,
+               updated_at TEXT NOT NULL, deleted_at TEXT);
+             CREATE TABLE client_goals (
+               id TEXT PRIMARY KEY, client_id TEXT NOT NULL REFERENCES clients(id),
+               label TEXT NOT NULL DEFAULT '', minutes INTEGER NOT NULL);",
+        )
+        .unwrap();
+
+        let err = migrate(&c).unwrap_err();
+
+        assert!(
+            err.to_lowercase().contains("move the file"),
+            "the message must name a cure the user can reach: {err}"
+        );
+        assert!(!err.contains("Settings"), "{err}");
+        assert!(!err.contains("Danger"), "{err}");
+        assert!(
+            !table_exists(&c, "baseline_revision"),
+            "the old shape must not be stamped as current"
+        );
+        assert!(
+            !table_exists(&c, "schema_version"),
+            "a file we refuse must be left exactly as it was"
+        );
+        let goal_columns: Vec<String> = c
+            .prepare("PRAGMA table_info(client_goals)")
+            .unwrap()
+            .query_map([], |r| r.get::<_, String>(1))
+            .unwrap()
+            .map(|r| r.unwrap())
+            .collect();
+        assert!(
+            !goal_columns.iter().any(|n| n == "updated_at"),
+            "CREATE TABLE IF NOT EXISTS cannot add the column, which is why the \
+             file has to be refused rather than migrated"
+        );
+    }
+
+    #[test]
+    fn a_database_built_from_a_newer_schema_is_refused_too() {
+        let c = Connection::open_in_memory().unwrap();
+        crate::db::init_for_test(&c).unwrap();
+        c.execute(
+            "UPDATE baseline_revision SET revision = ?1",
+            [BASELINE_REVISION + 1],
+        )
+        .unwrap();
+
+        let err = migrate(&c).unwrap_err();
+
+        assert!(err.contains("newer"), "{err}");
+    }
+
+    #[test]
+    fn a_matching_baseline_opens_without_complaint() {
+        let c = Connection::open_in_memory().unwrap();
+        crate::db::init_for_test(&c).unwrap();
+        assert!(migrate(&c).is_ok(), "a second open must be silent");
+    }
+}

@@ -1,0 +1,19 @@
+/// <reference types="vite/client" />
+/// <reference types="unplugin-vue-router/client" />
+
+declare module '*.vue' {
+  import type { DefineComponent } from 'vue'
+  const component: DefineComponent<object, object, unknown>
+  export default component
+}
+
+// vue-cal v4 ships no types
+declare module 'vue-cal' {
+  import type { DefineComponent } from 'vue'
+  const VueCal: DefineComponent<Record<string, unknown>>
+  export default VueCal
+}
+declare module 'vue-cal/dist/i18n/*' {
+  const locale: Record<string, unknown>
+  export default locale
+}

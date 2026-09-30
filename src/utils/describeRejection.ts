@@ -1,0 +1,149 @@
+import type { Rejection } from '@/stores/sync'
+import { SOURCE_NAME } from '@/integrations/issues/types'
+
+/** What `describeRejection` needs from the app: translation and formatting. */
+export interface DescribeDeps {
+  t: (key: string, named?: Record<string, unknown>) => string
+  /** A task's title, or null when the task is not on this device. */
+  taskTitle: (id: string) => string | null
+  /** A tag's name, or null when the tag is not on this device. */
+  tagName: (id: string) => string | null
+  /** A clock time, per the user's settings. */
+  time: (iso: string) => string
+  /** A calendar date, per the user's settings. */
+  date: (iso: string) => string
+}
+
+type Fields = Record<string, unknown>
+
+/** The i18n key naming a row of each table that has a name to show. */
+const NAMED: Record<string, { key: string; field: string }> = {
+  tasks: { key: 'sync.rejections.task', field: 'title' },
+  projects: { key: 'sync.rejections.project', field: 'name' },
+  clients: { key: 'sync.rejections.client', field: 'name' },
+  workspaces: { key: 'sync.rejections.workspace', field: 'name' },
+  tags: { key: 'sync.rejections.tag', field: 'name' },
+  saved_views: { key: 'sync.rejections.savedView', field: 'name' },
+}
+
+/** A JSON object column, or null for anything else — absent, unreadable, or
+ *  not an object. */
+export function parseObject(json: string | null): Fields | null {
+  if (json === null) return null
+  try {
+    const value: unknown = JSON.parse(json)
+    return value !== null && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Fields)
+      : null
+  } catch {
+    return null
+  }
+}
+
+function text(value: unknown): string | null {
+  return typeof value === 'string' && value !== '' ? value : null
+}
+
+/** "A time entry on “Build login” from 10:00 to 11:30 on 2026-09-28", or null. */
+function describeEntry(fields: Fields, deps: DescribeDeps): string | null {
+  const start = text(fields.start_time)
+  if (!start) return null
+  const taskId = text(fields.task_id)
+  const title = taskId ? deps.taskTitle(taskId) : null
+  const task = title
+    ? deps.t('sync.rejections.quoted', { text: title })
+    : deps.t('sync.rejections.unknownTask')
+  const end = text(fields.end_time)
+  const date = deps.date(start)
+  return end
+    ? deps.t('sync.rejections.entry', { task, start: deps.time(start), end: deps.time(end), date })
+    : deps.t('sync.rejections.entryOpen', { task, start: deps.time(start), date })
+}
+
+/** The task a joined row points at, quoted — or null when it is not here. */
+function quotedTask(fields: Fields, deps: DescribeDeps): string | null {
+  const taskId = text(fields.task_id)
+  const title = taskId ? deps.taskTitle(taskId) : null
+  return title ? deps.t('sync.rejections.quoted', { text: title }) : null
+}
+
+/** "The link from task “X” to Linear issue ZEI-1", or null. */
+function describeLink(fields: Fields, deps: DescribeDeps): string | null {
+  const identifier = text(fields.identifier)
+  const source = text(fields.source)
+  if (!identifier || !source) return null
+  const named = { source: SOURCE_NAME[source as keyof typeof SOURCE_NAME] ?? source, identifier }
+  const task = quotedTask(fields, deps)
+  return task
+    ? deps.t('sync.rejections.link', { ...named, task })
+    : deps.t('sync.rejections.linkUnknownTask', named)
+}
+
+/** "The tag “Y” on task “X”", or what of it is known. */
+function describeTaskTag(fields: Fields, deps: DescribeDeps): string {
+  const tagId = text(fields.tag_id)
+  const name = tagId ? deps.tagName(tagId) : null
+  const tag = name ? deps.t('sync.rejections.quoted', { text: name }) : null
+  const task = quotedTask(fields, deps)
+  if (tag && task) return deps.t('sync.rejections.taskTag', { tag, task })
+  if (tag) return deps.t('sync.rejections.taskTagUnknownTask', { tag })
+  if (task) return deps.t('sync.rejections.taskTagUnknownTag', { task })
+  return deps.t('sync.rejections.taskTagUnknown')
+}
+
+/** What the row was, in words — falling back to its table and id. */
+function subject(r: Rejection, fields: Fields, deps: DescribeDeps): string {
+  if (r.tableName === 'time_entries') {
+    const entry = describeEntry(fields, deps)
+    if (entry) return entry
+  }
+  if (r.tableName === 'task_links') {
+    const link = describeLink(fields, deps)
+    if (link) return link
+  }
+  if (r.tableName === 'task_tags') return describeTaskTag(fields, deps)
+  const named = NAMED[r.tableName]
+  const name = named ? text(fields[named.field]) : null
+  if (named && name)
+    return deps.t(named.key, { name: deps.t('sync.rejections.quoted', { text: name }) })
+  return deps.t('sync.rejections.row', { table: r.tableName, id: r.rowId })
+}
+
+/** The i18n key saying what happened to the row on this device. */
+function outcomeKey(r: Rejection): string {
+  // Code 0 is not the server's: the change was kept here when sync stopped
+  // (sign-out, resync or rebuild, forced) before it could upload.
+  if (r.code === 0) return 'sync.rejections.notUploaded'
+  if (r.op === 'DELETE') return 'sync.rejections.restored'
+  if (r.op === 'PATCH') return 'sync.rejections.reverted'
+  return 'sync.rejections.removed'
+}
+
+/**
+ * One refused change in plain words: what the row was and what became of it
+ * on this device. The local row (as it was when the refusal arrived) wins
+ * over the operation's data, which for an edit holds only what changed.
+ */
+export function describeRejection(r: Rejection, deps: DescribeDeps): string {
+  const fields = { ...parseObject(r.data), ...parseObject(r.localRow) }
+  return deps.t(outcomeKey(r), { what: subject(r, fields, deps), reason: r.reason })
+}
+
+/** Everything about a refused change, as JSON to copy: nothing is lost. */
+export function rejectionDetails(r: Rejection): string {
+  const column = (json: string | null) => parseObject(json) ?? json
+  return JSON.stringify(
+    {
+      table: r.tableName,
+      rowId: r.rowId,
+      op: r.op,
+      code: r.code,
+      reason: r.reason,
+      rejectedAt: r.rejectedAt,
+      data: column(r.data),
+      localRow: column(r.localRow),
+    },
+    null,
+    2,
+  )
+}

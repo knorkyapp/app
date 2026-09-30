@@ -1,0 +1,161 @@
+//! `POST /sync/upload` refuses a row whose parent this user does not have
+//! (`apply::parents`): `409 "its parent is missing"`, for that op alone. A
+//! parent earlier in the same batch counts; one refused earlier in the
+//! batch does not, so its children are refused with it instead of being
+//! kept as orphans.
+
+mod common;
+
+use common::tree::{client_put, project_put, task_put, workspace_put};
+use common::unique_user_id;
+use common::upload::{applied, new_id, patch, statuses, Harness};
+use serde_json::{json, Value};
+
+fn missing_parent() -> Value {
+    json!({ "status": "rejected", "code": 409, "reason": "its parent is missing" })
+}
+
+#[tokio::test]
+async fn a_child_whose_parent_is_missing_is_409_alone() {
+    let h = Harness::start().await;
+    let device = h.device(&unique_user_id("orphan"), "desktop");
+    let (orphan, fine) = (new_id("project"), new_id("project"));
+
+    let results = h
+        .upload_ok(
+            &device,
+            json!([
+                project_put(1, &orphan, &new_id("never-uploaded"), None),
+                project_put(2, &fine, &device.workspace, None),
+            ]),
+        )
+        .await;
+
+    assert_eq!(results, vec![missing_parent(), applied()]);
+    assert!(h.row("projects", &orphan).await.is_none());
+    assert!(h.row("projects", &fine).await.is_some());
+    assert_eq!(h.log("projects", &orphan).await[0]["status"], "rejected");
+}
+
+#[tokio::test]
+async fn a_parent_earlier_in_the_same_batch_counts() {
+    let h = Harness::start().await;
+    let device = h.device(&unique_user_id("same-batch"), "desktop");
+    let (workspace, client, project, task) = (
+        new_id("workspace"),
+        new_id("client"),
+        new_id("project"),
+        new_id("task"),
+    );
+
+    let results = h
+        .upload_ok(
+            &device,
+            json!([
+                workspace_put(1, &workspace),
+                client_put(2, &client, &workspace),
+                project_put(3, &project, &workspace, Some(&client)),
+                task_put(4, &task, &project),
+            ]),
+        )
+        .await;
+
+    assert_eq!(statuses(&results), ["applied"; 4]);
+    assert!(h.row("tasks", &task).await.is_some());
+}
+
+#[tokio::test]
+async fn the_children_of_a_refused_parent_are_refused_with_it() {
+    let h = Harness::start().await;
+    let device = h.device(&unique_user_id("refused-parent"), "desktop");
+    let (client, project, task) = (new_id("client"), new_id("project"), new_id("task"));
+    let mut refused = client_put(1, &client, &device.workspace);
+    refused["data"]["name"] = json!("Acme\u{0}");
+
+    let results = h
+        .upload_ok(
+            &device,
+            json!([
+                refused,
+                project_put(2, &project, &device.workspace, Some(&client)),
+                task_put(3, &task, &project),
+            ]),
+        )
+        .await;
+
+    assert_eq!(results[0]["status"], "rejected");
+    assert_eq!(
+        results[0]["code"], 400,
+        "the parent's own refusal: {}",
+        results[0]
+    );
+    assert_eq!(results[1..], [missing_parent(), missing_parent()]);
+    for (table, id) in [
+        ("clients", &client),
+        ("projects", &project),
+        ("tasks", &task),
+    ] {
+        assert!(
+            h.row(table, id).await.is_none(),
+            "{table} {id} is not stored"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_patch_moving_a_row_under_a_missing_parent_is_409_and_a_real_move_applies() {
+    let h = Harness::start().await;
+    let device = h.device(&unique_user_id("move"), "desktop");
+    let task = new_id("task");
+    h.upload_ok(&device, json!([task_put(1, &task, &device.project)]))
+        .await;
+    let other_project = new_id("project");
+    h.upload_ok(
+        &device,
+        json!([project_put(2, &other_project, &device.workspace, None)]),
+    )
+    .await;
+
+    let results = h
+        .upload_ok(
+            &device,
+            json!([
+                patch(3, "tasks", &task, json!({ "project_id": new_id("gone") })),
+                patch(4, "tasks", &task, json!({ "parent_id": new_id("gone") })),
+                patch(
+                    5,
+                    "tasks",
+                    &task,
+                    json!({ "project_id": other_project, "parent_id": null })
+                ),
+            ]),
+        )
+        .await;
+
+    assert_eq!(results, vec![missing_parent(), missing_parent(), applied()]);
+    assert_eq!(
+        h.row("tasks", &task).await.unwrap()["project_id"],
+        other_project.as_str()
+    );
+}
+
+#[tokio::test]
+async fn another_users_row_is_no_parent() {
+    let h = Harness::start().await;
+    let alice = h.device(&unique_user_id("parent-alice"), "desktop");
+    let mallory = h.device(&unique_user_id("parent-mallory"), "desktop");
+    let task = new_id("task");
+
+    let results = h
+        .upload_ok(&mallory, json!([task_put(1, &task, &alice.project)]))
+        .await;
+    // And once Alice's project does exist, it is still not Mallory's.
+    h.seed_fixture_parents(&alice).await;
+    let again = h
+        .upload_ok(&mallory, json!([task_put(2, &task, &alice.project)]))
+        .await;
+
+    assert_eq!(results, vec![missing_parent()]);
+    assert_eq!(again, vec![missing_parent()]);
+    assert!(h.row("tasks", &task).await.is_none());
+}

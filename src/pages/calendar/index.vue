@@ -1,0 +1,93 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { useI18n } from 'vue-i18n'
+import { useClientsStore } from '@/stores/clients'
+import { useTasksStore } from '@/stores/tasks'
+import { useDashboardStats } from '@/composables/useDashboardStats'
+import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
+import CalendarView from '@/components/CalendarView.vue'
+import TaskDrawer from '@/components/TaskDrawer.vue'
+
+const route = useRoute()
+const { t } = useI18n()
+const clients = useClientsStore()
+const tasks = useTasksStore()
+
+const scopeClientId = computed(() => {
+  const q = route.query.client
+  return typeof q === 'string' && q.length ? q : null
+})
+
+const { calendarEvents } = useDashboardStats(() => scopeClientId.value)
+
+// same summary behaviour as the Dashboard calendar: week = merged blocks (parallel
+// work → one "N tasks" block), month = per-day task count
+const taskCountLabel = (n: number) =>
+  n === 1 ? t('dashboard.taskCountOne') : t('dashboard.taskCount', { n })
+
+// task info sidebar (reused)
+const drawerTaskId = ref<string | null>(null)
+const drawerTask = computed(() =>
+  drawerTaskId.value ? (tasks.lookup.get(drawerTaskId.value) ?? null) : null,
+)
+function openTaskDrawer(taskId: string) {
+  drawerTaskId.value = taskId
+}
+
+const scopeClient = computed(() =>
+  scopeClientId.value ? (clients.lookup.get(scopeClientId.value) ?? null) : null,
+)
+
+const crumbs = computed(() => {
+  const base = scopeClient.value
+    ? [
+        { label: t('nav.clients'), to: '/clients' },
+        { label: scopeClient.value.name, to: '/' },
+        { label: t('nav.dashboard'), to: '/client' },
+      ]
+    : [{ label: t('nav.dashboard'), to: '/dashboard' }]
+  return [...base, { label: t('nav.calendar') }]
+})
+
+useBreadcrumbs(crumbs)
+
+clients.loadAll()
+</script>
+
+<template>
+  <section class="cal-page stack">
+    <header>
+      <h1>
+        {{ $t('nav.calendar')
+        }}<span v-if="scopeClient" class="scope muted"> · {{ scopeClient.name }}</span>
+      </h1>
+    </header>
+    <div class="card">
+      <CalendarView
+        :events="calendarEvents"
+        :clickable="true"
+        :summary="true"
+        :task-label="taskCountLabel"
+        height="calc(100vh - 220px)"
+        @select="openTaskDrawer"
+      />
+    </div>
+
+    <TaskDrawer v-if="drawerTask" :task="drawerTask" @close="drawerTaskId = null" />
+  </section>
+</template>
+
+<style scoped>
+.cal-page {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+.cal-page header h1 {
+  margin: 0;
+}
+.scope {
+  font-weight: 400;
+  font-size: 1rem;
+}
+</style>

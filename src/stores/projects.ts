@@ -1,0 +1,76 @@
+import { defineStore } from 'pinia'
+import { ref } from 'vue'
+import { getRepository } from '@/storage'
+import type { Project, NewProject } from '@/domain/types'
+
+export const useProjectsStore = defineStore('projects', () => {
+  const items = ref<Project[]>([])
+  const lookup = ref<Map<string, Project>>(new Map())
+  const loading = ref(false)
+  const error = ref<string | null>(null)
+
+  async function load() {
+    loading.value = true
+    error.value = null
+    try {
+      const repo = await getRepository()
+      items.value = await repo.listProjects()
+    } catch (e) {
+      error.value = (e as Error).message
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function loadAll() {
+    try {
+      const repo = await getRepository()
+      const all = await repo.listAllProjects()
+      lookup.value = new Map(all.map((p) => [p.id, p]))
+    } catch (e) {
+      error.value = (e as Error).message
+    }
+  }
+
+  async function create(input: NewProject): Promise<Project> {
+    error.value = null
+    try {
+      const repo = await getRepository()
+      const created = await repo.createProject(input)
+      await load()
+      return created
+    } catch (e) {
+      error.value = (e as Error).message
+      throw e
+    }
+  }
+
+  async function update(project: Project, baseline: Project) {
+    error.value = null
+    try {
+      const repo = await getRepository()
+      await repo.updateProject(
+        project,
+        baseline, // what the caller loaded - never `project`, or nothing is written
+      )
+      await load()
+    } catch (e) {
+      error.value = (e as Error).message
+      throw e
+    }
+  }
+
+  async function archive(id: string) {
+    error.value = null
+    try {
+      const repo = await getRepository()
+      await repo.archiveProject(id)
+      await load()
+    } catch (e) {
+      error.value = (e as Error).message
+      throw e
+    }
+  }
+
+  return { items, lookup, loading, error, load, loadAll, create, update, archive }
+})

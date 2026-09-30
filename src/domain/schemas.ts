@@ -1,0 +1,154 @@
+import { z } from 'zod'
+import { GROUP_DIMENSIONS, REPORT_MODES, TAX_TYPES } from './types'
+
+const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'color must be a #rrggbb hex value')
+const isoDateTime = z.string().datetime({ message: 'must be ISO-8601 UTC' })
+
+export const newWorkspaceSchema = z.object({
+  name: z.string().trim().min(1, 'name is required'),
+  color: hexColor,
+  icon: z.string().trim().max(8).default(''),
+  organizationId: z.string().min(1).nullable().default(null),
+  hourlyRateCents: z.number().int().nonnegative().nullable().default(null),
+  currency: z.string().trim().length(3).default('EUR'),
+  sortOrder: z.number().int().nonnegative().default(0),
+})
+
+export const newClientGoalSchema = z.object({
+  // An existing goal sends its id back so the save updates it in place; a
+  // brand-new row sends none. See `replace_goals` in db.rs.
+  //
+  // Normalised rather than rejected, because both layers underneath already read
+  // an empty id as "brand new" — `submitted_id` in db.rs and `submittedGoalId` in
+  // memoryAdapter.ts. Rejecting it here would be a third answer to one input,
+  // and would make the same payload throw in memory and succeed on the desktop.
+  id: z
+    .string()
+    .optional()
+    .transform((v) => (v ? v : undefined)),
+  label: z.string().trim().max(40).default(''),
+  minutes: z.number().int().positive(),
+})
+
+export const newClientSchema = z.object({
+  workspaceId: z.string().min(1),
+  name: z.string().trim().min(1, 'name is required'),
+  color: hexColor,
+  icon: z.string().trim().max(8).default(''),
+  hourlyRateCents: z.number().int().nonnegative().nullable().default(null),
+  currency: z.string().trim().length(3).default('EUR'),
+  lexwareContactId: z.string().min(1).nullable().default(null),
+  taxType: z.enum(TAX_TYPES).default('net'),
+  taxRatePercentage: z.number().min(0).max(100).default(19),
+  goals: z.array(newClientGoalSchema).default([]),
+})
+
+export const newProjectSchema = z.object({
+  workspaceId: z.string().min(1),
+  name: z.string().trim().min(1, 'name is required'),
+  color: hexColor,
+  clientId: z.string().min(1).nullable().default(null),
+  hourlyRateCents: z.number().int().nonnegative().nullable().default(null),
+})
+
+export const newTaskSchema = z.object({
+  projectId: z.string().min(1, 'projectId is required'),
+  title: z.string().trim().min(1, 'title is required'),
+  estimateMinutes: z.number().int().positive().nullable().default(null),
+  billable: z.boolean().default(true),
+  notes: z.string().default(''),
+})
+
+export const newTaskLinkSchema = z.object({
+  source: z.enum(['linear', 'github']),
+  externalId: z.string().min(1, 'externalId is required'),
+  identifier: z.string().trim().min(1, 'identifier is required'),
+  // zod's .url() alone accepts javascript: and other non-http schemes, and this
+  // value reaches a plain <a :href> in TaskDetails.vue with no CSP to fall back
+  // on — require https:// explicitly rather than trust the scheme is safe.
+  url: z.string().url('url must be absolute').startsWith('https://', 'url must use https'),
+})
+
+export const newEntrySchema = z
+  .object({
+    taskId: z.string().min(1, 'taskId is required'),
+    startTime: isoDateTime,
+    endTime: isoDateTime,
+    note: z.string().default(''),
+  })
+  .refine((v) => v.endTime > v.startTime, {
+    message: 'endTime must be after startTime',
+    path: ['endTime'],
+  })
+
+export const entryEditSchema = z
+  .object({
+    startTime: isoDateTime,
+    endTime: isoDateTime.nullable(),
+    note: z.string().default(''),
+    taskId: z.string().min(1).optional(),
+  })
+  .refine((v) => v.endTime === null || v.endTime > v.startTime, {
+    message: 'endTime must be after startTime',
+    path: ['endTime'],
+  })
+
+export const newTagSchema = z.object({
+  workspaceId: z.string().min(1),
+  name: z.string().trim().min(1, 'name is required').max(40),
+  color: hexColor,
+})
+
+export const entryQuerySchema = z
+  .object({
+    from: isoDateTime,
+    to: isoDateTime,
+    workspaceIds: z.array(z.string().min(1)).default([]),
+    clientIds: z.array(z.string().min(1)).default([]),
+    projectIds: z.array(z.string().min(1)).default([]),
+    taskIds: z.array(z.string().min(1)).default([]),
+    tagIds: z.array(z.string().min(1)).default([]),
+    billable: z.boolean().optional(),
+    text: z.string().default(''),
+    includeArchived: z.boolean().default(false),
+  })
+  // Unknown keys are preserved, not stripped. `saved_views.query_json` is one
+  // opaque column, so an older app that opens and saves a view written by a
+  // newer one is the only thing standing between a future filter and silent
+  // data loss. The report engine ignores what it does not recognise.
+  .passthrough()
+  .refine((v) => v.to > v.from, {
+    message: 'to must be after from',
+    path: ['to'],
+  })
+
+export const groupDimensionSchema = z.enum(GROUP_DIMENSIONS)
+
+export const savedViewGroupBySchema = z.array(groupDimensionSchema).min(1).max(2)
+
+export const reportModeSchema = z.enum(REPORT_MODES)
+
+export const newSavedViewSchema = z.object({
+  workspaceId: z.string().min(1),
+  name: z.string().trim().min(1, 'name is required').max(60),
+  query: entryQuerySchema,
+  groupBy: savedViewGroupBySchema,
+  mode: reportModeSchema,
+})
+
+export const newInvoiceExportSchema = z.object({
+  clientId: z.string().min(1),
+  month: z.string().regex(/^\d{4}-\d{2}$/, 'month must be YYYY-MM'),
+  provider: z.string().min(1).default('lexware'),
+  externalId: z.string().min(1),
+  totalCents: z.number().int(),
+  currency: z.string().trim().length(3),
+})
+
+export type NewWorkspaceInput = z.infer<typeof newWorkspaceSchema>
+export type NewClientInput = z.infer<typeof newClientSchema>
+export type NewProjectInput = z.infer<typeof newProjectSchema>
+export type NewTaskInput = z.infer<typeof newTaskSchema>
+export type NewTaskLinkInput = z.infer<typeof newTaskLinkSchema>
+export type NewEntryInput = z.infer<typeof newEntrySchema>
+export type EntryEditInput = z.infer<typeof entryEditSchema>

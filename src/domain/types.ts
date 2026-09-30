@@ -1,0 +1,278 @@
+// Entities (rows as the app sees them; camelCase, ISO-8601 UTC timestamps).
+
+export interface Workspace {
+  id: string
+  name: string
+  color: string
+  icon: string
+  organizationId: string | null
+  hourlyRateCents: number | null
+  currency: string
+  sortOrder: number
+  archived: boolean
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
+/** One work-hour target for a client. Monthly minutes; the UI shows hours. */
+export interface ClientGoal {
+  id: string
+  clientId: string
+  /** User-facing name. May be empty — the UI falls back to "Goal {n}". */
+  label: string
+  /** Monthly target, in minutes. Always > 0. */
+  minutes: number
+}
+
+/**
+ * What a form submits. `id` is absent for a goal the user has just added —
+ * the repository assigns one. An existing goal sends its id back so the save
+ * updates it in place instead of recreating it.
+ */
+export type NewClientGoal = Omit<ClientGoal, 'id' | 'clientId'> & { id?: string }
+
+/**
+ * The tax treatments the app offers. Lexware's own list is longer
+ * (intraCommunitySupply, constructionService13b, …); anything beyond these
+ * three is adjusted in the Lexware draft, which is why the draft exists.
+ */
+export const TAX_TYPES = ['net', 'gross', 'vatfree'] as const
+export type TaxType = (typeof TAX_TYPES)[number]
+
+export interface Client {
+  id: string
+  workspaceId: string
+  name: string
+  color: string
+  icon: string // short prefix shown before the name (a character or emoji)
+  hourlyRateCents: number | null
+  currency: string
+  /** The Lexware Office contact this client invoices as, or null when unlinked. */
+  lexwareContactId: string | null
+  taxType: TaxType
+  /** 0..100. Forced to 0 on export when `taxType` is 'vatfree'. */
+  taxRatePercentage: number
+  /** Work-hour targets, always sorted ascending by `minutes`. */
+  goals: ClientGoal[]
+  archived: boolean
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
+export interface Project {
+  id: string
+  workspaceId: string
+  clientId: string | null
+  name: string
+  color: string
+  hourlyRateCents: number | null
+  archived: boolean
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
+export interface Task {
+  id: string
+  projectId: string
+  /** Grouping: id of the task this one is nested under, or null for a top-level task. */
+  parentId: string | null
+  title: string
+  estimateMinutes: number | null
+  billable: boolean
+  done: boolean
+  notes: string
+  /**
+   * Tag ids carried by this task. Entries inherit them.
+   *
+   * Diffed against the baseline on update, not replaced wholesale: a save that
+   * did not touch the list leaves it alone entirely, and one that did adds and
+   * removes only the ids that differ. Order does not count as a change.
+   */
+  tagIds: string[]
+  sortOrder: number
+  hourlyRateCents: number | null // rate snapshotted at creation (frozen vs. later client changes)
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
+export interface TimeEntry {
+  id: string
+  taskId: string
+  note: string
+  startTime: string
+  endTime: string | null
+  /** Credited duration in ms. Equals endTime−startTime unless divided by parallel tracking. */
+  durationMs: number
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+  /** The device banking this entry's credited duration; null for an entry that
+   *  was never running (e.g. a manually typed, already-finished entry). */
+  ownerDeviceId: string | null
+  /** When the owner last banked. Null alongside ownerDeviceId: null. */
+  heartbeatAt: string | null
+}
+
+// Input DTOs (what callers pass when creating/updating).
+
+export interface NewWorkspace {
+  name: string
+  color: string
+  icon?: string
+  organizationId?: string | null
+  hourlyRateCents?: number | null
+  currency?: string
+  sortOrder?: number
+}
+
+export interface NewClient {
+  workspaceId: string
+  name: string
+  color: string
+  icon?: string
+  hourlyRateCents?: number | null
+  currency?: string
+  lexwareContactId?: string | null
+  taxType?: TaxType
+  taxRatePercentage?: number
+  goals?: NewClientGoal[]
+}
+
+/**
+ * A client as accepted on write. A goal that carries an id is updated in place;
+ * one without is inserted, and one the submission omits is soft-deleted. That is
+ * what lets a caller pass a client straight back in unchanged without its goals
+ * being recreated under new ids on every save, which would double a client's
+ * goals once two devices synced.
+ */
+export type ClientUpdate = Omit<Client, 'goals'> & { goals: NewClientGoal[] }
+
+export interface NewProject {
+  workspaceId: string
+  name: string
+  color: string
+  clientId?: string | null
+  hourlyRateCents?: number | null
+}
+
+export interface NewTask {
+  projectId: string
+  title: string
+  estimateMinutes?: number | null
+  billable?: boolean
+  notes?: string
+  tagIds?: string[]
+}
+
+// Filters & query inputs.
+
+export interface DateRange {
+  /** inclusive ISO-8601 UTC */
+  from: string
+  /** exclusive ISO-8601 UTC */
+  to: string
+}
+
+export interface TaskFilter {
+  projectId?: string
+  includeDone?: boolean
+}
+
+// Query results.
+
+export type SearchKind = 'client' | 'project' | 'task'
+
+export interface SearchResult {
+  kind: SearchKind
+  id: string
+  label: string
+  context: string
+}
+
+export interface Tag {
+  id: string
+  workspaceId: string
+  name: string
+  color: string
+  archived: boolean
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
+export interface NewTag {
+  workspaceId: string
+  name: string
+  color: string
+}
+
+/**
+ * Which entries a report covers.
+ *
+ * Every field beyond the inherited range is optional, so an existing
+ * `listEntries(range)` caller satisfies this type unchanged.
+ *
+ * Adapters MAY push any subset of this down to their storage as an
+ * optimisation, and MAY return a superset of the matching rows. They MUST NOT
+ * return fewer — `filterEntries` re-applies the whole query regardless, so a
+ * superset is corrected and a subset is silently wrong.
+ */
+export interface EntryQuery extends DateRange {
+  workspaceIds?: string[]
+  clientIds?: string[]
+  projectIds?: string[]
+  taskIds?: string[]
+  tagIds?: string[]
+  /** true = billable only, false = non-billable only, omitted = both. */
+  billable?: boolean
+  /** Case-insensitive substring over the entry note and the task title. */
+  text?: string
+  /** Include entries whose client or project is archived. Default false. */
+  includeArchived?: boolean
+}
+
+export const GROUP_DIMENSIONS = [
+  'client',
+  'project',
+  'task',
+  'tag',
+  'date',
+  'week',
+  'month',
+] as const
+export type GroupDimension = (typeof GROUP_DIMENSIONS)[number]
+
+/** Overview shows grouped totals; detailed shows the flat per-entry list. */
+export const REPORT_MODES = ['overview', 'detailed'] as const
+export type ReportMode = (typeof REPORT_MODES)[number]
+
+export interface SavedView {
+  id: string
+  workspaceId: string
+  name: string
+  query: EntryQuery
+  /** One or two dimensions; the second nests inside the first. */
+  groupBy: GroupDimension[]
+  /**
+   * Overview or detailed. Part of the view because a view is opened from
+   * places that have no report on screen to inherit a mode from (the sidebar),
+   * where "keep the current mode" has no meaning.
+   */
+  mode: ReportMode
+  sortOrder: number
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
+export interface NewSavedView {
+  workspaceId: string
+  name: string
+  query: EntryQuery
+  groupBy: GroupDimension[]
+  mode: ReportMode
+}

@@ -1,0 +1,391 @@
+/* Design tokens + base styles. Calm, modern, high-contrast.
+   Theming: a base (light/dark) sets surfaces/text/border; an accent sets --primary.
+   --primary-soft derives from --primary + --surface, so it adapts to both.
+   Dark base + accent values adapted from Super Productivity (MIT). */
+:root {
+  color-scheme: light;
+
+  /* base: light */
+  --bg: #f7f8fa;
+  --surface: #ffffff;
+  --surface-hover: #f0f2f5;
+  --border: #e3e6ea;
+  --text: #1c2128;
+  --text-muted: #6b7480;
+
+  /* accent (overridden by [data-accent]); soft tint derives from it */
+  --primary: #3257e8;
+  --primary-soft: color-mix(in srgb, var(--primary) 14%, var(--surface));
+  --on-primary: #ffffff; /* text on a --primary background (themes may darken it) */
+  --danger: #d23b3b;
+  --success: #1f9d57;
+
+  /* spacing scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* radius + typography */
+  --radius: 8px;
+  --radius-sm: 5px;
+  --radius-lg: 8px;
+  --gutter: var(--space-2);
+  --font: 'Iosevka', ui-monospace, 'Cascadia Code', 'SFMono-Regular', Menlo, Consolas, monospace;
+}
+
+/* base: dark */
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #15171c;
+  --surface: #1e2228;
+  --surface-hover: #282d35;
+  --border: #333a44;
+  --text: #e7eaef;
+  --text-muted: #98a2b1;
+}
+
+/* accent presets — each sets the primary; the soft tint is derived */
+[data-accent='blue'] {
+  --primary: #3257e8;
+}
+[data-accent='indigo'] {
+  --primary: #6366f1;
+}
+[data-accent='teal'] {
+  --primary: #0d9488;
+}
+[data-accent='green'] {
+  --primary: #16a34a;
+}
+[data-accent='orange'] {
+  --primary: #ea580c;
+}
+[data-accent='pink'] {
+  --primary: #db2777;
+}
+
+/* ---- named color schemes (full palettes; ports of community themes) ---- */
+
+/* Catppuccin Latte (MIT) */
+[data-theme='catppuccin-latte'] {
+  color-scheme: light;
+  --bg: #eff1f5;
+  --surface: #ffffff;
+  --surface-hover: #e6e9ef;
+  --border: #ccd0da;
+  --text: #4c4f69;
+  --text-muted: #6c6f85;
+  --primary: #8839ef;
+  --on-primary: #ffffff;
+  --danger: #d20f39;
+  --success: #40a02b;
+}
+/* Catppuccin Mocha (MIT) */
+[data-theme='catppuccin-mocha'] {
+  color-scheme: dark;
+  --bg: #181825;
+  --surface: #1e1e2e;
+  --surface-hover: #313244;
+  --border: #45475a;
+  --text: #cdd6f4;
+  --text-muted: #a6adc8;
+  --primary: #cba6f7;
+  --on-primary: #1e1e2e;
+  --danger: #f38ba8;
+  --success: #a6e3a1;
+}
+/* Nord (MIT) */
+[data-theme='nord'] {
+  color-scheme: dark;
+  --bg: #2e3440;
+  --surface: #3b4252;
+  --surface-hover: #434c5e;
+  --border: #4c566a;
+  --text: #eceff4;
+  --text-muted: #d8dee9;
+  --primary: #5e81ac;
+  --on-primary: #ffffff;
+  --danger: #bf616a;
+  --success: #a3be8c;
+}
+/* Dracula (MIT) */
+[data-theme='dracula'] {
+  color-scheme: dark;
+  --bg: #282a36;
+  --surface: #343746;
+  --surface-hover: #44475a;
+  --border: #44475a;
+  --text: #f8f8f2;
+  --text-muted: #9aa0c0;
+  --primary: #bd93f9;
+  --on-primary: #282a36;
+  --danger: #ff5555;
+  --success: #50fa7b;
+}
+/* Rosé Pine (MIT) */
+[data-theme='rose-pine'] {
+  color-scheme: dark;
+  --bg: #191724;
+  --surface: #1f1d2e;
+  --surface-hover: #26233a;
+  --border: #403d52;
+  --text: #e0def4;
+  --text-muted: #908caa;
+  --primary: #c4a7e7;
+  --on-primary: #191724;
+  --danger: #eb6f92;
+  --success: #9ccfd8;
+}
+/* Gruvbox Dark (MIT) */
+[data-theme='gruvbox-dark'] {
+  color-scheme: dark;
+  --bg: #282828;
+  --surface: #32302f;
+  --surface-hover: #3c3836;
+  --border: #504945;
+  --text: #ebdbb2;
+  --text-muted: #a89984;
+  --primary: #fe8019;
+  --on-primary: #282828;
+  --danger: #fb4934;
+  --success: #b8bb26;
+}
+/* Tokyo Night (MIT) */
+[data-theme='tokyo-night'] {
+  color-scheme: dark;
+  --bg: #1a1b26;
+  --surface: #24283b;
+  --surface-hover: #2f334d;
+  --border: #3b4261;
+  --text: #c0caf5;
+  --text-muted: #9aa5ce;
+  --primary: #7aa2f7;
+  --on-primary: #1a1b26;
+  --danger: #f7768e;
+  --success: #9ece6a;
+}
+/* Solarized Light (MIT) */
+[data-theme='solarized-light'] {
+  color-scheme: light;
+  --bg: #fdf6e3;
+  --surface: #ffffff;
+  --surface-hover: #eee8d5;
+  --border: #d9d2bf;
+  --text: #586e75;
+  --text-muted: #93a1a1;
+  --primary: #268bd2;
+  --on-primary: #ffffff;
+  --danger: #dc322f;
+  --success: #859900;
+}
+/* Arc Dark */
+[data-theme='arc-dark'] {
+  color-scheme: dark;
+  --bg: #2f343f;
+  --surface: #383c4a;
+  --surface-hover: #404552;
+  --border: #4b5162;
+  --text: #d3dae3;
+  --text-muted: #9aa1ac;
+  --primary: #5294e2;
+  --on-primary: #ffffff;
+  --danger: #f04a50;
+  --success: #5c9e6f;
+}
+/* Alabaster (MIT) — tonsky/vscode-theme-alabaster */
+[data-theme='alabaster'] {
+  color-scheme: light;
+  --bg: #f0f0f0;
+  --surface: #f7f7f7;
+  --surface-hover: #e6e6e6;
+  --border: #dddddd;
+  --text: #000000;
+  --text-muted: #777777;
+  --primary: #007acc;
+  --on-primary: #ffffff;
+  --danger: #aa3731;
+  --success: #448c27;
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#app {
+  margin: 0;
+  padding: 0;
+  /* Lock the document to the window: the app shell owns its own single scroll
+     region (.page-scroll). Without this, a hairline root overflow in the
+     webview adds a document scrollbar that narrows the full-width title bar. */
+  height: 100%;
+  overflow: hidden;
+}
+body {
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+h1 {
+  font-size: 1.5rem;
+  margin: 0 0 var(--space-4);
+}
+h2 {
+  font-size: 1.1rem;
+  margin: 0 0 var(--space-3);
+}
+.muted {
+  color: var(--text-muted);
+}
+
+/* shared primitives used across pages */
+.page {
+  max-width: 880px;
+  /* Below this a page stops being usable — cards, stat grids and tables squeeze
+     into columns too narrow to read. Holding the floor makes the page wider than
+     its column instead, so .page-scroll scrolls horizontally rather than the
+     layout collapsing. The scroll stays inside the content well; the sidebar,
+     panel and rail are unaffected. */
+  min-width: 480px;
+  margin: 0 auto;
+}
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-4);
+}
+/* a settings section: the detail pane is the card, so sections add no box */
+.section {
+  padding: 0;
+}
+.section > h2 {
+  margin: 0 0 var(--space-2);
+}
+.row {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+input,
+select {
+  font: inherit;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+}
+input:focus,
+select:focus {
+  outline: 2px solid var(--primary-soft);
+  border-color: var(--primary);
+}
+button {
+  font: inherit;
+  font-weight: 600;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--primary);
+  border-radius: var(--radius-sm);
+  background: var(--primary);
+  color: var(--on-primary);
+  cursor: pointer;
+}
+button:hover {
+  filter: brightness(1.05);
+}
+/* A disabled button must not look like a working one, or pressing it reads as
+   the app being broken rather than as the control being off. Applies to every
+   variant below, which all inherit this. */
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+button:disabled:hover {
+  filter: none;
+}
+button.secondary {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+}
+button.ghost {
+  background: transparent;
+  color: var(--text-muted);
+  border-color: transparent;
+  padding: var(--space-1) var(--space-2);
+}
+button.ghost:hover {
+  color: var(--danger);
+}
+/* outline: no fill, just a bordered outline (vs. secondary's surface fill) */
+button.outline {
+  background: transparent;
+  color: var(--text);
+  border-color: var(--border);
+}
+button.outline:hover {
+  background: var(--surface-hover);
+  filter: none;
+}
+/* Identity badge: a coloured disc carrying an entity's glyph. Global rather than
+   sidebar-scoped so a client looks the same wherever it is named — the sidebar
+   row and the page header show one badge, not two lookalikes. */
+.dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  line-height: 1;
+  color: #fff;
+}
+/* A small pill of metadata: an optional glyph plus a short label. Shared so the
+   issue badge, the last-worked date and the non-billable marker read as one
+   family instead of three near-identical local styles. Horizontal padding is
+   twice the vertical, per the project's pill rule. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.72rem;
+  line-height: 1;
+  color: var(--text-muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+/* only chips that go somewhere react to the pointer */
+a.chip:hover {
+  color: var(--text);
+  background: var(--surface-hover);
+}
+.chip > svg {
+  flex: none;
+  opacity: 0.75; /* the glyphs read heavier than the text beside them */
+}
+.swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  flex: 0 0 auto;
+}
+.error {
+  color: var(--danger);
+}

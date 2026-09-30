@@ -1,0 +1,262 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { createRouter, createMemoryHistory, type Router } from 'vue-router'
+import { createMemoryAdapter } from '@/storage/memoryAdapter'
+import { __setRepository, getRepository } from '@/storage'
+import { useTimerStore } from '@/stores/timer'
+import { useViewStore } from '@/stores/view'
+import { issueProvidersKey, type IssueProvider } from '@/integrations/issues/types'
+import { LOOKUP_DEBOUNCE_MS } from '@/integrations/issues/useIssueLookup'
+import TitleBar from './TitleBar.vue'
+
+const router: Router = createRouter({
+  history: createMemoryHistory(),
+  routes: [
+    { path: '/', component: { template: '<div />' } },
+    { path: '/settings', component: { template: '<div />' } },
+  ],
+})
+
+let taskId: string
+let clientId: string
+let wrapper: VueWrapper | null = null
+
+function mountBar() {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  return mount(TitleBar, { global: { plugins: [pinia, router] } })
+}
+
+describe('TitleBar', () => {
+  beforeEach(async () => {
+    setActivePinia(createPinia())
+    __setRepository(createMemoryAdapter())
+    localStorage.clear()
+    const repo = await getRepository()
+    const cust = await repo.createClient({ name: 'Acme', color: '#ff0000', workspaceId: 'w1' })
+    clientId = cust.id
+    const p = await repo.createProject({
+      name: 'Website',
+      color: '#00ff00',
+      clientId: cust.id,
+      workspaceId: 'w1',
+    })
+    taskId = (await repo.createTask({ projectId: p.id, title: 'Build' })).id
+  })
+
+  afterEach(async () => {
+    // Stop any running timers so the next test starts clean
+    const timer = useTimerStore()
+    if (timer.runningEntries.length > 0) await timer.stopAll()
+    wrapper?.unmount()
+    wrapper = null
+  })
+
+  it('shows the running task, stops via the toggle, and keeps it for restart', async () => {
+    wrapper = mountBar()
+    await flushPromises()
+
+    const timer = useTimerStore()
+    await timer.start(taskId, '')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Build')
+
+    await wrapper.find('[data-test="toggle-timer"]').trigger('click')
+    await flushPromises()
+    expect(timer.primaryEntry).toBeNull()
+    expect(timer.lastTaskId).toBe(taskId)
+    expect(wrapper.text()).toContain('Build') // still shown for restart
+
+    await wrapper.find('[data-test="toggle-timer"]').trigger('click')
+    await flushPromises()
+    expect(timer.primaryEntry).not.toBeNull()
+  })
+
+  it('creates a task through the Add Task modal', async () => {
+    wrapper = mountBar()
+    await flushPromises()
+
+    useViewStore().selectClient(clientId)
+    await flushPromises()
+
+    await wrapper.find('[data-test="open-add-task"]').trigger('click')
+    expect(wrapper.find('[data-test="task-title-input"]').exists()).toBe(true)
+    await wrapper.find('[data-test="task-title-input"]').setValue('Deploy')
+    await wrapper.find('[data-test="task-create"]').trigger('click')
+    await flushPromises()
+
+    const all = await (await getRepository()).listTasks({ includeDone: true })
+    expect(all.some((t) => t.title === 'Deploy')).toBe(true)
+  })
+
+  it('creates a task already linked to the issue its title names', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const providers: Record<'linear' | 'github', IssueProvider> = {
+        linear: {
+          id: 'linear',
+          configuration: async () => 'ready',
+          search: async () => [],
+          suggest: async () => [],
+          get: async () => null,
+          resolve: async () => [
+            {
+              source: 'linear',
+              externalId: 'uuid-1',
+              identifier: 'ENG-555',
+              title: 'Fix the thing',
+              url: 'https://linear.app/x/issue/ENG-555',
+              stateName: 'Todo',
+              kind: 'issue',
+            },
+          ],
+        },
+        github: {
+          id: 'github',
+          configuration: async () => 'noToken',
+          search: async () => [],
+          suggest: async () => [],
+          get: async () => null,
+          resolve: async () => [],
+        },
+      }
+      const pinia = createPinia()
+      setActivePinia(pinia)
+      wrapper = mount(TitleBar, {
+        global: { plugins: [pinia, router], provide: { [issueProvidersKey as symbol]: providers } },
+      })
+      await flushPromises()
+      useViewStore().selectClient(clientId)
+      await flushPromises()
+
+      await wrapper.find('[data-test="open-add-task"]').trigger('click')
+      await wrapper.find('[data-test="task-title-input"]').setValue('#ENG-555')
+      await vi.advanceTimersByTimeAsync(LOOKUP_DEBOUNCE_MS)
+      await flushPromises()
+      expect(wrapper.find('[data-test="task-issue-match"]').exists()).toBe(true)
+
+      await wrapper.find('[data-test="task-create"]').trigger('click')
+      await flushPromises()
+
+      // the task carries the issue's title, and the link exists in storage
+      const repo = await getRepository()
+      const created = (await repo.listTasks({ includeDone: true })).find(
+        (t) => t.title === 'Fix the thing',
+      )
+      expect(created).toBeDefined()
+      expect((await repo.getTaskLink(created!.id))?.identifier).toBe('ENG-555')
+      expect(wrapper.find('[data-test="task-title-input"]').exists()).toBe(false) // closed
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('links to the Settings page next to Add Task', async () => {
+    wrapper = mountBar()
+    await flushPromises()
+
+    const settings = wrapper.find('[data-test="titlebar-settings"]')
+    expect(settings.exists()).toBe(true)
+    expect(settings.attributes('href')).toContain('/settings')
+  })
+
+  it('opens the recent-tasks popup from the name and navigates via a task name', async () => {
+    wrapper = mountBar()
+    await flushPromises()
+
+    const timer = useTimerStore()
+    await timer.start(taskId, '')
+    await flushPromises()
+
+    // clicking the widget's active task opens the recent-tasks popup rather than navigating
+    await wrapper.find('[data-test="active-task"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-test="recent-toggle"]').exists()).toBe(true)
+
+    // clicking a task name in the popup navigates to that task
+    await wrapper.find('[data-test="recent-name"]').trigger('click')
+    await flushPromises()
+
+    const view = useViewStore()
+    expect(view.selectedClientId).toBe(clientId)
+    expect(view.selectedProjectId).not.toBe('all')
+  })
+
+  it('shows the day total, labelled, before any timer has run', async () => {
+    wrapper = mountBar()
+    await flushPromises()
+
+    // no task to play, so no player — but the total is in the bar regardless
+    expect(wrapper.find('[data-test="active-task"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="today-label"]').text()).toBe('Work today')
+    expect(wrapper.find('[data-test="today-total"]').text()).toMatch(/0s$/)
+  })
+
+  it("opens a popup of today's tasks when the total is clicked", async () => {
+    const repo = await getRepository()
+    const today = new Date()
+    const start = new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate(),
+      8,
+      0,
+      0,
+    ).toISOString()
+    const end = new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate(),
+      9,
+      0,
+      0,
+    ).toISOString()
+    await repo.createEntry({ taskId, startTime: start, endTime: end })
+
+    wrapper = mountBar()
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="today-pop"]').exists()).toBe(false)
+    await wrapper.find('[data-test="today-total"]').trigger('click')
+    await flushPromises()
+
+    const pop = wrapper.find('[data-test="today-pop"]')
+    expect(pop.exists()).toBe(true)
+    const rows = wrapper.findAll('[data-test="today-task"]')
+    expect(rows).toHaveLength(1)
+    expect(rows[0].text()).toContain('Build')
+    expect(rows[0].text()).toContain('1h 0m')
+  })
+
+  it('today-total reflects a finished 1-hour entry', async () => {
+    const repo = await getRepository()
+    // Use today's date so the entry falls within todayRange()
+    const today = new Date()
+    const startTime = new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate(),
+      8,
+      0,
+      0,
+    ).toISOString()
+    const endTime = new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate(),
+      9,
+      0,
+      0,
+    ).toISOString()
+    await repo.createEntry({ taskId, startTime, endTime })
+
+    wrapper = mountBar()
+    await flushPromises()
+
+    // The today total ([data-test="today-total"]) should reflect the 1h finished entry.
+    // NowPlaying's session clock ([data-test="task-total"]) shows the LIVE divided
+    // session time (starts near 0), NOT the lifetime total.
+    expect(wrapper.find('[data-test="today-total"]').text()).toMatch(/1[:.h]/)
+  })
+})

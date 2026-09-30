@@ -1,0 +1,58 @@
+import { describe, it, expect } from 'vitest'
+import { mount } from '@vue/test-utils'
+import ProjectForm from './ProjectForm.vue'
+import type { Project } from '@/domain/types'
+
+const project: Project = {
+  id: 'p1',
+  workspaceId: 'w1',
+  clientId: null,
+  name: 'Website',
+  color: '#3257e8',
+  hourlyRateCents: null,
+  archived: false,
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+  deletedAt: null,
+}
+
+describe('ProjectForm', () => {
+  it('previews the name with the glyph the sidebar derives', async () => {
+    const wrapper = mount(ProjectForm, { props: { initial: project } })
+    expect(wrapper.text()).toContain('Website')
+    await wrapper.find('[data-test="project-name-input"]').setValue('atlas')
+    expect(wrapper.find('.preview-dot').text()).toBe('A')
+  })
+
+  it('reports can-save only once something differs', async () => {
+    const wrapper = mount(ProjectForm, { props: { initial: project } })
+    expect(wrapper.emitted('can-save')?.at(-1)).toEqual([false])
+    await wrapper.find('[data-test="project-name-input"]').setValue('Website v2')
+    expect(wrapper.emitted('can-save')?.at(-1)).toEqual([true])
+    // back to the stored value -> nothing left to save
+    await wrapper.find('[data-test="project-name-input"]').setValue('Website')
+    expect(wrapper.emitted('can-save')?.at(-1)).toEqual([false])
+  })
+
+  it('refuses a blank name', async () => {
+    const wrapper = mount(ProjectForm, { props: { initial: project } })
+    await wrapper.find('[data-test="project-name-input"]').setValue('   ')
+    expect(wrapper.emitted('can-save')?.at(-1)).toEqual([false])
+    await wrapper.find('form').trigger('submit')
+    expect(wrapper.emitted('submit')).toBeUndefined()
+  })
+
+  it('ignores a non-positive rate', async () => {
+    const wrapper = mount(ProjectForm, { props: { initial: project } })
+    await wrapper.find('[data-test="project-name-input"]').setValue('Website v2')
+    await wrapper.find('[data-test="project-rate-input"]').setValue('0')
+    await wrapper.find('form').trigger('submit')
+    expect(wrapper.emitted('submit')?.[0][0]).toMatchObject({ hourlyRateCents: null })
+  })
+
+  it('cancels on escape in the name field', async () => {
+    const wrapper = mount(ProjectForm, { props: { initial: project } })
+    await wrapper.find('[data-test="project-name-input"]').trigger('keyup.escape')
+    expect(wrapper.emitted('cancel')).toHaveLength(1)
+  })
+})

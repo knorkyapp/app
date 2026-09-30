@@ -1,0 +1,111 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { mount, flushPromises } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryAdapter } from '@/storage/memoryAdapter'
+import { __setRepository, getRepository } from '@/storage'
+import EditTimeModal from './EditTimeModal.vue'
+import type { Task } from '@/domain/types'
+
+function makeTask(id: string): Task {
+  return {
+    id,
+    projectId: 'p1',
+    parentId: null,
+    title: 'Build',
+    estimateMinutes: null,
+    billable: true,
+    done: false,
+    notes: '',
+    tagIds: [],
+    sortOrder: 0,
+    hourlyRateCents: null,
+    createdAt: '2026-06-09T10:00:00.000Z',
+    updatedAt: '2026-06-09T10:00:00.000Z',
+    deletedAt: null,
+  }
+}
+
+/** Seconds of finished, today-dated tracked time for a task. */
+async function todayTrackedSeconds(taskId: string): Promise<number> {
+  const repo = await getRepository()
+  const today = new Date()
+  const key = `${today.getFullYear()}-${today.getMonth()}-${today.getDate()}`
+  let s = 0
+  for (const e of await repo.listEntriesByTask(taskId)) {
+    if (!e.endTime) continue
+    const d = new Date(e.startTime)
+    if (`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}` !== key) continue
+    s += (Date.parse(e.endTime) - Date.parse(e.startTime)) / 1000
+  }
+  return s
+}
+
+describe('EditTimeModal', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    __setRepository(createMemoryAdapter())
+  })
+  afterEach(() => __setRepository(null))
+
+  it("overrides today's total with the entered hours/minutes", async () => {
+    const repo = await getRepository()
+    const p = await repo.createProject({ name: 'Website', color: '#00ff00', workspaceId: 'w1' })
+    const task = await repo.createTask({ projectId: p.id, title: 'Build' })
+
+    const wrapper = mount(EditTimeModal, { props: { task: makeTask(task.id) } })
+    await flushPromises()
+
+    await wrapper.find('[data-test="edit-hours"]').setValue(2)
+    await wrapper.find('[data-test="edit-minutes"]').setValue(30)
+    await wrapper.find('[data-test="edit-apply"]').trigger('click')
+    await flushPromises()
+
+    expect(await todayTrackedSeconds(task.id)).toBe(2.5 * 3600)
+    expect(wrapper.emitted('saved')).toBeTruthy()
+  })
+
+  it('replaces existing logged time for today rather than adding to it', async () => {
+    const repo = await getRepository()
+    const p = await repo.createProject({ name: 'Website', color: '#00ff00', workspaceId: 'w1' })
+    const task = await repo.createTask({ projectId: p.id, title: 'Build' })
+    // an existing 1h session today
+    const now = Date.now()
+    await repo.createEntry({
+      taskId: task.id,
+      startTime: new Date(now - 3_600_000).toISOString(),
+      endTime: new Date(now).toISOString(),
+    })
+
+    const wrapper = mount(EditTimeModal, { props: { task: makeTask(task.id) } })
+    await flushPromises()
+
+    await wrapper.find('[data-test="edit-hours"]').setValue(3)
+    await wrapper.find('[data-test="edit-minutes"]').setValue(0)
+    await wrapper.find('[data-test="edit-apply"]').trigger('click')
+    await flushPromises()
+
+    expect(await todayTrackedSeconds(task.id)).toBe(3 * 3600) // not 4h
+  })
+
+  it('disables editing while the task timer is running', async () => {
+    const repo = await getRepository()
+    const p = await repo.createProject({ name: 'Website', color: '#00ff00', workspaceId: 'w1' })
+    const task = await repo.createTask({ projectId: p.id, title: 'Build' })
+    const running = await repo.startTimer(task.id, '', 'test-device')
+
+    const wrapper = mount(EditTimeModal, { props: { task: makeTask(task.id) } })
+    await flushPromises()
+
+    // inputs + apply disabled, hint shown
+    expect(wrapper.find('[data-test="edit-running-hint"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="edit-hours"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.find('[data-test="edit-apply"]').attributes('disabled')).toBeDefined()
+
+    // a click does nothing; the running timer is untouched and no entry was logged
+    await wrapper.find('[data-test="edit-apply"]').trigger('click')
+    await flushPromises()
+    expect((await repo.getRunningEntries())[0]?.id).toBe(running.id)
+    expect(await todayTrackedSeconds(task.id)).toBe(0)
+    expect(wrapper.emitted('saved')).toBeFalsy()
+  })
+})

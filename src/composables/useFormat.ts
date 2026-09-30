@@ -1,0 +1,37 @@
+import { computed } from 'vue'
+import { useSettingsStore } from '@/stores/settings'
+import { formatDuration } from '@/utils/duration'
+import { formatMoney } from '@/utils/money'
+import { formatTimeOfDay } from '@/utils/timeOfDay'
+import { resolveHourCycle, resolveNumberLocale, isTwelveHour } from '@/utils/formatLocale'
+
+/**
+ * The formatters a template needs, bound to the settings store. Everything is
+ * read through the store on each call, so a change on the settings page
+ * re-renders every duration, amount and clock time at once.
+ */
+export function useFormat() {
+  const settings = useSettingsStore()
+
+  const numberLocale = computed(() => resolveNumberLocale(settings.numberFormat))
+  const hourCycle = computed(() => resolveHourCycle(settings.timeFormat))
+  const weekStart = computed(() => settings.weekStart)
+  /** Does the clock read 12-hour (AM/PM) under the current setting + locale? */
+  const twelveHour = computed(() => isTwelveHour(hourCycle.value, settings.locale))
+
+  /** Totals and stored entry lengths. Running timers keep formatClock. */
+  const duration = (ms: number, opts: { seconds?: boolean } = {}): string =>
+    formatDuration(ms, {
+      style: settings.durationFormat,
+      seconds: opts.seconds,
+      locale: numberLocale.value,
+    })
+
+  const money = (cents: number, currency: string): string =>
+    formatMoney(cents, currency, numberLocale.value)
+
+  const time = (iso: string): string =>
+    formatTimeOfDay(iso, { hourCycle: hourCycle.value, locale: settings.locale })
+
+  return { duration, money, time, hourCycle, numberLocale, weekStart, twelveHour }
+}

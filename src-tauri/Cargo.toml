@@ -1,0 +1,108 @@
+[package]
+name = "app"
+version = "0.1.0"
+description = "Local-first desktop time tracker"
+authors = ["Daniil T."]
+license = "AGPL-3.0-or-later"
+repository = "https://github.com/dantio/Knorky"
+edition = "2021"
+rust-version = "1.77.2"
+
+[lib]
+name = "app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.6.2", features = [] }
+# Reads src/config/app-identity.json; see build.rs.
+serde_json = "1.0"
+
+[dependencies]
+serde_json = "1.0"
+serde = { version = "1.0", features = ["derive"] }
+log = "0.4"
+tauri = { version = "2.11.2", features = ["tray-icon"] }
+tauri-plugin-log = "2"
+tauri-plugin-store = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = { version = "2", features = ["watch"] }
+tauri-plugin-http = "2"
+# A plain <a target="_blank"> is swallowed by the webview — Tauri blocks new
+# windows — so the system browser has to be asked from Rust. Scoped in
+# capabilities/default.json to the hosts the app actually links to.
+tauri-plugin-opener = "2"
+rusqlite = { version = "0.39", features = ["bundled"] }
+# The local database runs under the PowerSync SDK: one writer, five read-only
+# readers, and the upload/download actors the sync connector drives. Pinned
+# exactly — 0.0.x is an experimental SDK. Its `reqwest` feature supplies the
+# HTTP client `PowerSyncEnvironment` requires even while nothing connects,
+# which is why `reqwest` itself is a direct dependency too. Building it needs
+# libclang for bindgen; see docs/building.md.
+powersync = { version = "=0.0.7", default-features = false, features = ["rusqlite", "tokio", "reqwest"] }
+reqwest = "0.13"
+# `powersync::BackendConnector` is an `#[async_trait]` trait; implementing it
+# (sync/connector.rs) needs the same macro. Already in the tree via powersync.
+async-trait = "0.1"
+# The sync controller merges the SDK's status stream with a table watch.
+# Already in the tree via powersync.
+futures-lite = "2"
+tokio = { version = "1", features = ["rt", "sync", "time", "macros"] }
+uuid = { version = "1", features = ["v4"] }
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+# Sign-in (src/auth). `base64` and `sha2` build the PKCE challenge, `rand`
+# the verifier and the `state`. `jsonwebtoken` verifies the id token — it is
+# here for ES384, which is what a self-hosted Logto actually signs with;
+# the algorithm itself is still read from the discovery document, never
+# hardcoded. See docs/self-hosting.md.
+base64 = "0.22"
+sha2 = "0.10"
+rand = "0.9"
+jsonwebtoken = "9"
+# None of these backends are on by default (verified against keyring 3.6.3's own
+# Cargo.toml): with no features, keyring silently selects its in-process `mock`
+# store, which reports success but persists nothing. That's exactly the silent
+# downgrade this list exists to prevent, so pin the real backend per platform
+# explicitly here. Do not "simplify" this list away.
+#   windows-native      -> Windows Credential Manager
+#   apple-native         -> macOS Keychain
+#   sync-secret-service  -> Linux/BSD Secret Service over D-Bus (no async runtime needed)
+#   crypto-rust          -> encrypts secrets in transit on the Secret Service D-Bus
+#                           session (pure Rust, no OpenSSL link); optional to compile
+#                           (falls back to plaintext-over-local-D-Bus without it) but
+#                           cheap to include, so we do
+keyring = { version = "3", features = [
+  "windows-native",
+  "apple-native",
+  "sync-secret-service",
+  "crypto-rust",
+] }
+
+[dev-dependencies]
+tempfile = "3"
+# The sync API, run in-process by the two-device end-to-end test
+# (`tests/sync_two_devices.rs`, `scripts/e2e-sync.ps1`). Its `test-support`
+# feature brings the mock OIDC issuer and `spawn_app`. A dev-dependency only:
+# it never reaches the app's own build.
+sync-api = { path = "../server", features = ["test-support"] }
+# The end-to-end test runs on a multi-threaded runtime: two devices' sync
+# actors and the in-process API all run at once, and each device reaches the
+# network through loopback proxies the test can cut.
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "net", "io-util"] }
+
+[target.'cfg(windows)'.dependencies]
+winapi = { version = "0.3", features = [
+  "winuser",
+  "sysinfoapi",
+  "shobjidl_core",
+  "commctrl",
+  "combaseapi",
+  "objbase",
+  "wingdi",
+  "winerror",
+  "minwindef",
+  "windef",
+  "guiddef",
+] }
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-global-shortcut = "2"

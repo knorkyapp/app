@@ -1,0 +1,42 @@
+# PowerSync service configuration. Mounted read-only at /config by
+# docker-compose.yml. Every secret arrives through `!env`, so nothing here
+# needs editing per machine.
+#
+# See "Running it locally" in docs/sync.md.
+
+replication:
+  connections:
+    - type: postgresql
+      # The `knorky` database, where the application tables live. PowerSync
+      # replicates only what the `powersync` publication names.
+      uri: !env PS_DATA_SOURCE_URI
+      # Postgres is only ever reached over a private network: compose's, or
+      # Railway's (WireGuard-encrypted, see docs/deploy-railway.md). Reaching
+      # it over the open internet would need TLS here.
+      sslmode: disable
+
+# Bucket storage: PowerSync's own database, never shared with `knorky`.
+storage:
+  type: postgresql
+  uri: !env PS_STORAGE_URI
+  sslmode: disable
+
+port: 8080
+
+sync_config:
+  path: sync-config.yaml
+
+client_auth:
+  # Tokens are minted by the Rust API (`GET /sync/token`), not by Logto, so
+  # the person-to-data mapping stays in code we control. The API publishes
+  # the matching public key here.
+  jwks_uri: !env PS_JWKS_URI
+  audience: ['powersync']
+
+telemetry:
+  disable_telemetry_sharing: true
+
+system:
+  logging:
+    level: info
+    format: text

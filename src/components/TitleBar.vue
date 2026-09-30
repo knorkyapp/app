@@ -1,0 +1,272 @@
+<script setup lang="ts">
+import { computed, onMounted } from 'vue'
+import { ListPlus, Minus, Settings, Square, X } from '@lucide/vue'
+import { useTimerStore } from '@/stores/timer'
+import { useTasksStore } from '@/stores/tasks'
+import { useEntriesStore } from '@/stores/entries'
+import { useProjectsStore } from '@/stores/projects'
+import { useClientsStore } from '@/stores/clients'
+import { useWorkspacesStore } from '@/stores/workspaces'
+import { useViewStore } from '@/stores/view'
+import { useUiStore } from '@/stores/ui'
+import { useWindowControls } from '@/composables/useWindowControls'
+import { useCommandRegistry } from '@/composables/useKeymap'
+import { useCreateTask, type NewTaskPayload } from '@/composables/useCreateTask'
+import { runCommand } from '@/keymap/commands'
+import { todayRange } from '@/utils/datetime'
+import TaskSearch from '@/components/TaskSearch.vue'
+import AppMenu from '@/components/AppMenu.vue'
+import TaskModal from '@/components/TaskModal.vue'
+import NowPlaying from '@/components/NowPlaying.vue'
+import TodayTotal from '@/components/TodayTotal.vue'
+
+const timer = useTimerStore()
+const tasks = useTasksStore()
+const entries = useEntriesStore()
+const projects = useProjectsStore()
+const clients = useClientsStore()
+const workspaces = useWorkspacesStore()
+const view = useViewStore()
+const ui = useUiStore()
+
+const { desktop, minimize, toggleMaximize, close } = useWindowControls()
+
+async function onTimerChanged() {
+  await Promise.all([entries.load(todayRange()), tasks.loadTotals(), tasks.loadAll()])
+}
+
+// global Add Task modal
+const scopedProjects = computed(() => {
+  const c = view.selectedClientId
+  return c ? projects.items.filter((p) => p.clientId === c) : []
+})
+const modalPreselect = computed(() => {
+  const sel = view.selectedProjectId
+  if (sel !== 'all' && scopedProjects.value.some((p) => p.id === sel)) return sel
+  return scopedProjects.value[0]?.id ?? ''
+})
+// the button and the task.new command (Ctrl+N) share this one guard via the
+// command's `enabled`, so they can never disagree about whether there's
+// anywhere to put a new task
+const { commands } = useCommandRegistry()
+const canAddTask = computed(() => commands.get('task.new')?.enabled?.() ?? true)
+function openTaskModal() {
+  runCommand(commands.get('task.new'), 'task.new')
+}
+const { createTask: createTaskFromDialog } = useCreateTask()
+async function createTask(payload: NewTaskPayload) {
+  if (!(await createTaskFromDialog(payload))) return // the toast said why; keep the dialog
+  ui.closeAddTask()
+  await tasks.loadAll()
+}
+
+onMounted(async () => {
+  await Promise.all([
+    timer.init(),
+    tasks.loadAll(),
+    tasks.loadTotals(),
+    projects.load(),
+    clients.load(),
+    entries.load(todayRange()),
+  ])
+})
+</script>
+
+<template>
+  <header class="titlebar" data-tauri-drag-region>
+    <!-- left: burger menu -->
+    <div class="tb-left" data-tauri-drag-region>
+      <AppMenu />
+    </div>
+
+    <!-- running-task player wrapped in a page-shaped box (same max-width, centered
+         over the content region) so it lines up with the page; overlaid so the
+         side controls don't shift. -->
+    <div class="tb-running">
+      <div class="tb-running-inner">
+        <NowPlaying @changed="onTimerChanged" />
+      </div>
+    </div>
+
+    <!-- right: today's total + search + add task + settings + window controls -->
+    <div class="tb-right">
+      <TodayTotal />
+      <TaskSearch />
+      <button
+        class="tb-icon-btn"
+        data-test="open-add-task"
+        :disabled="!canAddTask"
+        :title="!canAddTask ? $t('top.createProjectFirst') : $t('top.addATask')"
+        @click="openTaskModal"
+      >
+        <ListPlus :size="20" />
+      </button>
+
+      <RouterLink
+        to="/settings"
+        class="tb-icon-btn"
+        data-test="titlebar-settings"
+        :title="$t('nav.settings')"
+        :aria-label="$t('nav.settings')"
+      >
+        <Settings :size="20" />
+      </RouterLink>
+
+      <div v-if="desktop" class="wincontrols">
+        <button class="winbtn" :title="$t('window.minimize')" data-test="win-min" @click="minimize">
+          <Minus :size="16" />
+        </button>
+        <button
+          class="winbtn"
+          :title="$t('window.maximize')"
+          data-test="win-max"
+          @click="toggleMaximize"
+        >
+          <Square :size="13" />
+        </button>
+        <button
+          class="winbtn close"
+          :title="$t('window.close')"
+          data-test="win-close"
+          @click="close"
+        >
+          <X :size="16" />
+        </button>
+      </div>
+    </div>
+
+    <TaskModal
+      v-if="ui.addTaskOpen"
+      :clients="clients.items"
+      :projects="projects.items"
+      :workspaces="workspaces.items"
+      :preset-workspace-id="view.selectedWorkspaceId ?? undefined"
+      :preset-client-id="view.selectedClientId ?? undefined"
+      :preset-project-id="modalPreselect"
+      @create="createTask"
+      @close="ui.closeAddTask()"
+    />
+  </header>
+</template>
+
+<style scoped>
+.titlebar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  /* The bar is 50px, but the white top gutter below it (--gutter) blends in, so
+     the eye reads a ~58px band and the centered content looks high. Grow the bar
+     by --gutter and pull it back with a negative bottom margin: its white now
+     covers that gutter and its content centers across the whole visual band,
+     while the content well below stays exactly where it was. flex: 0 0 keeps the
+     height from being squeezed by content pressure (tall pages / scrollbar reflow).
+     position: relative (above) keeps the bar painting over the overlapped gutter. */
+  flex: 0 0 calc(50px + var(--gutter));
+  height: calc(50px + var(--gutter));
+  margin-bottom: calc(-1 * var(--gutter));
+  background: var(--surface);
+}
+.tb-left {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 100%;
+  min-width: 0;
+}
+.tb-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  height: 100%;
+}
+/* the running-task box overlays the content region (right of the sidebar) and
+   centers a page-width box inside it — same max-width + horizontal padding as the
+   page — so the widget lines up with the page content. Overlaid + pointer-events
+   so the burger and right-hand controls keep their positions and stay clickable. */
+.tb-running {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--sidebar-w, 220px);
+  right: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-6);
+  pointer-events: none;
+  transition: left 0.16s ease;
+}
+.tb-running-inner {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  max-width: 880px;
+  margin: 0 auto;
+}
+.tb-running-inner > * {
+  pointer-events: auto;
+}
+
+/* ---- round icon actions: add task, settings (borderless, lean) ---- */
+.tb-icon-btn {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 auto;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    background 0.12s ease,
+    color 0.12s ease;
+}
+.tb-icon-btn:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.tb-icon-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.tb-icon-btn.router-link-active {
+  color: var(--primary);
+}
+
+/* ---- window controls ---- */
+.wincontrols {
+  display: flex;
+  align-items: stretch;
+  height: 100%;
+}
+.winbtn {
+  width: 44px;
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition:
+    background 0.12s ease,
+    color 0.12s ease;
+}
+.winbtn:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.winbtn.close:hover {
+  background: #e11826;
+  color: #fff;
+}
+</style>

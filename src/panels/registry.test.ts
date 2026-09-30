@@ -1,0 +1,33 @@
+import { describe, it, expect } from 'vitest'
+import { ISSUES_PANEL_ID, PANEL_REGISTRY, resolvePanel } from './registry'
+
+describe('panel registry', () => {
+  it('resolves the issues panel', () => {
+    const def = resolvePanel('issues')
+    expect(def).not.toBeNull()
+    expect(def?.id).toBe('issues')
+    expect(def?.fullRoute).toBe('/issues')
+    expect(def?.titleKey).toBe('issues.title')
+    expect(def?.desktopOnly).toBe(true)
+    expect(def?.component).toBeTruthy()
+  })
+
+  it('exports the issues panel id for callers that toggle it directly', () => {
+    expect(ISSUES_PANEL_ID).toBe('issues')
+  })
+
+  it('returns null for an unknown id', () => {
+    expect(resolvePanel('nope')).toBeNull()
+  })
+
+  it('returns null for a non-string id', () => {
+    // vue-router gives string | string[] | null for a query value
+    expect(resolvePanel(undefined)).toBeNull()
+    expect(resolvePanel(null)).toBeNull()
+    expect(resolvePanel(['issues'])).toBeNull()
+  })
+
+  it('keys every definition by its own id', () => {
+    for (const [key, def] of Object.entries(PANEL_REGISTRY)) expect(def.id).toBe(key)
+  })
+})

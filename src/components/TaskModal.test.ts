@@ -1,0 +1,627 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { mount, flushPromises } from '@vue/test-utils'
+import { defineComponent, h } from 'vue'
+import { setActivePinia, createPinia } from 'pinia'
+import { createMemoryAdapter } from '@/storage/memoryAdapter'
+import { __setRepository } from '@/storage'
+import { useClientsStore } from '@/stores/clients'
+import { useProjectsStore } from '@/stores/projects'
+import { useWorkspacesStore } from '@/stores/workspaces'
+import type { Client, Project, Workspace } from '@/domain/types'
+import { useSettingsStore } from '@/stores/settings'
+import {
+  issueProvidersKey,
+  type ExternalIssue,
+  type IssueProvider,
+} from '@/integrations/issues/types'
+import { LOOKUP_DEBOUNCE_MS } from '@/integrations/issues/useIssueLookup'
+import TaskModal from './TaskModal.vue'
+
+function workspace(id: string, name: string): Workspace {
+  return {
+    id,
+    name,
+    color: '#3257e8',
+    icon: '',
+    organizationId: null,
+    hourlyRateCents: null,
+    currency: 'EUR',
+    sortOrder: 0,
+    archived: false,
+    createdAt: '',
+    updatedAt: '',
+    deletedAt: null,
+  }
+}
+function client(id: string, name: string, workspaceId = 'w1'): Client {
+  return {
+    id,
+    workspaceId,
+    name,
+    color: '#3257e8',
+    icon: '',
+    hourlyRateCents: null,
+    currency: 'EUR',
+    lexwareContactId: null,
+    taxType: 'net',
+    taxRatePercentage: 19,
+    goals: [],
+    archived: false,
+    createdAt: '',
+    updatedAt: '',
+    deletedAt: null,
+  }
+}
+function project(id: string, name: string, clientId: string | null, workspaceId = 'w1'): Project {
+  return {
+    id,
+    workspaceId,
+    name,
+    clientId,
+    color: '#1f9d57',
+    hourlyRateCents: null,
+    archived: false,
+    createdAt: '',
+    updatedAt: '',
+    deletedAt: null,
+  }
+}
+
+const workspaces = [workspace('w1', 'WS1')]
+const clients = [client('c1', 'Acme'), client('c2', 'Globex')]
+const projects = [
+  project('p1', 'Alpha', 'c1'),
+  project('p2', 'Beta', 'c1'),
+  project('p3', 'Gamma', 'c2'),
+]
+
+describe('TaskModal', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    __setRepository(createMemoryAdapter())
+  })
+
+  it('carries the full name on each pill’s tooltip, since a compact pill truncates', () => {
+    const wrapper = mount(TaskModal, {
+      props: { clients, projects, workspaces, presetClientId: 'c1', presetProjectId: 'p2' },
+    })
+    expect(wrapper.find('[data-test="task-client"]').attributes('title')).toBe('Acme')
+    expect(wrapper.find('[data-test="task-project"]').attributes('title')).toBe('Beta')
+  })
+
+  it('keeps the three scope pills on one row as siblings', () => {
+    const wrapper = mount(TaskModal, {
+      props: { clients, projects, workspaces, presetClientId: 'c1', presetProjectId: 'p2' },
+    })
+    const meta = wrapper.find('.meta')
+    for (const id of ['task-workspace', 'task-client', 'task-project']) {
+      expect(meta.find(`[data-test="${id}"]`).exists()).toBe(true)
+    }
+  })
+
+  it('preselects the given client + project and emits create', async () => {
+    const wrapper = mount(TaskModal, {
+      props: {
+        clients,
+        projects,
+        workspaces,
+        presetWorkspaceId: 'w1',
+        presetClientId: 'c1',
+        presetProjectId: 'p2',
+      },
+    })
+    expect(wrapper.find('[data-test="task-client"]').text()).toContain('Acme')
+    expect(wrapper.find('[data-test="task-project"]').text()).toContain('Beta')
+
+    await wrapper.find('[data-test="task-title-input"]').setValue('Do it')
+    await wrapper.find('[data-test="task-create"]').trigger('click')
+
+    expect(wrapper.emitted('create')?.[0]?.[0]).toEqual({ projectId: 'p2', title: 'Do it' })
+  })
+
+  it('preselects a preset client even when it has zero projects yet', async () => {
+    const projectless = client('c3', 'NoProj')
+    const wrapper = mount(TaskModal, {
+      props: {
+        clients: [...clients, projectless],
+        projects,
+        workspaces,
+        presetWorkspaceId: 'w1',
+        presetClientId: 'c3',
+      },
+    })
+    // stays on the preset client rather than falling through to clientOptions[0] (Acme)
+    expect(wrapper.find('[data-test="task-client"]').text()).toContain('NoProj')
+    expect(wrapper.find('[data-test="task-client"]').text()).not.toContain('Acme')
+  })
+
+  it('still preselects a preset client that already has projects', async () => {
+    const wrapper = mount(TaskModal, {
+      props: { clients, projects, workspaces, presetWorkspaceId: 'w1', presetClientId: 'c2' },
+    })
+    expect(wrapper.find('[data-test="task-client"]').text()).toContain('Globex')
+    expect(wrapper.find('[data-test="task-project"]').text()).toContain('Gamma')
+  })
+
+  it('defaults to the first client and their first project', async () => {
+    const wrapper = mount(TaskModal, {
+      props: { clients, projects, workspaces, presetWorkspaceId: 'w1' },
+    })
+    expect(wrapper.find('[data-test="task-client"]').text()).toContain('Acme')
+    expect(wrapper.find('[data-test="task-project"]').text()).toContain('Alpha')
+  })
+
+  it('switching client jumps to that client’s first project', async () => {
+    const wrapper = mount(TaskModal, {
+      props: { clients, projects, workspaces, presetWorkspaceId: 'w1', presetClientId: 'c1' },
+    })
+    expect(wrapper.find('[data-test="task-project"]').text()).toContain('Alpha')
+
+    await wrapper.find('[data-test="task-client"]').trigger('click')
+    const opts = wrapper.findAll('[data-test="task-client-opt"]')
+    await opts.find((o) => o.text().includes('Globex'))!.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="task-client"]').text()).toContain('Globex')
+    expect(wrapper.find('[data-test="task-project"]').text()).toContain('Gamma')
+  })
+
+  it('Shift+Enter breaks the line; Enter creates with the breaks kept', async () => {
+    const wrapper = mount(TaskModal, {
+      props: { clients, projects, workspaces, presetClientId: 'c1', presetProjectId: 'p1' },
+    })
+    const input = wrapper.find('[data-test="task-title-input"]')
+    await input.setValue('Build')
+    await input.trigger('keydown', { key: 'Enter', shiftKey: true })
+    expect(wrapper.emitted('create')).toBeUndefined()
+
+    await input.setValue('Build\nv2')
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(wrapper.emitted('create')?.[0]?.[0]).toMatchObject({ title: 'Build\nv2' })
+  })
+
+  it('does not emit create for a blank title', async () => {
+    const wrapper = mount(TaskModal, {
+      props: { clients, projects, workspaces, presetWorkspaceId: 'w1' },
+    })
+    await wrapper.find('[data-test="task-create"]').trigger('click')
+    expect(wrapper.emitted('create')).toBeUndefined()
+  })
+
+  it('emits close via the close button', async () => {
+    const wrapper = mount(TaskModal, {
+      props: { clients, projects, workspaces, presetWorkspaceId: 'w1' },
+    })
+    await wrapper.find('[data-test="task-close"]').trigger('click')
+    expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+
+  it('preselects the "no client" bucket + project for a preset client-less project', async () => {
+    const loose = project('p4', 'Freelance', null)
+    const wrapper = mount(TaskModal, {
+      props: {
+        clients,
+        projects: [...projects, loose],
+        workspaces,
+        presetWorkspaceId: 'w1',
+        presetProjectId: 'p4',
+      },
+    })
+    expect(wrapper.find('[data-test="task-client"]').text()).toContain('No client')
+    expect(wrapper.find('[data-test="task-project"]').text()).toContain('Freelance')
+
+    await wrapper.find('[data-test="task-title-input"]').setValue('Loose task')
+    await wrapper.find('[data-test="task-create"]').trigger('click')
+
+    expect(wrapper.emitted('create')?.[0]?.[0]).toEqual({ projectId: 'p4', title: 'Loose task' })
+  })
+
+  it('always lists a "no client" bucket in the client picker (with or without loose projects)', async () => {
+    const noneWrapper = mount(TaskModal, {
+      props: { clients, projects, workspaces, presetWorkspaceId: 'w1' },
+    })
+    await noneWrapper.find('[data-test="task-client"]').trigger('click')
+    expect(
+      noneWrapper
+        .findAll('[data-test="task-client-opt"]')
+        .some((o) => o.text().includes('No client')),
+    ).toBe(true)
+
+    const loose = project('p4', 'Freelance', null)
+    const withLoose = mount(TaskModal, {
+      props: { clients, projects: [...projects, loose], workspaces, presetWorkspaceId: 'w1' },
+    })
+    await withLoose.find('[data-test="task-client"]').trigger('click')
+    const opts = withLoose.findAll('[data-test="task-client-opt"]')
+    expect(opts.some((o) => o.text().includes('No client'))).toBe(true)
+
+    await opts.find((o) => o.text().includes('No client'))!.trigger('click')
+    await flushPromises()
+    expect(withLoose.find('[data-test="task-project"]').text()).toContain('Freelance')
+  })
+
+  it('scopes the client pill to the selected workspace', async () => {
+    const scopedWorkspaces = [workspace('w1', 'WS1'), workspace('w2', 'WS2')]
+    const scopedClients = [...clients, client('c3', 'Zeta', 'w2')]
+    const scopedProjects = [...projects, project('p5', 'Delta', 'c3', 'w2')]
+    const wrapper = mount(TaskModal, {
+      props: {
+        clients: scopedClients,
+        projects: scopedProjects,
+        workspaces: scopedWorkspaces,
+        presetWorkspaceId: 'w1',
+      },
+    })
+    await wrapper.find('[data-test="task-client"]').trigger('click')
+    const clientOpts = wrapper.findAll('[data-test="task-client-opt"]').map((n) => n.text())
+    expect(clientOpts).toContain('Acme')
+    expect(clientOpts).not.toContain('Zeta')
+  })
+})
+
+// Inline create hits the real stores (memory adapter), so the modal's props
+// must stay reactive to store.items — a small wrapper component mirrors how
+// the real page binds `:clients="clients.items"` etc.
+type CreatedPayload = { projectId: string; title: string }
+
+function mountWithStores(presets: {
+  presetWorkspaceId?: string
+  presetClientId?: string
+  presetProjectId?: string
+}) {
+  const created: CreatedPayload[] = []
+  const Wrapper = defineComponent({
+    setup() {
+      const clientsStore = useClientsStore()
+      const projectsStore = useProjectsStore()
+      const workspacesStore = useWorkspacesStore()
+      return () =>
+        h(TaskModal, {
+          clients: clientsStore.items,
+          projects: projectsStore.items,
+          workspaces: workspacesStore.items,
+          ...presets,
+          onCreate: (payload: CreatedPayload) => created.push(payload),
+          onClose: () => {},
+        })
+    },
+  })
+  const wrapper = mount(Wrapper)
+  return { wrapper, created }
+}
+
+describe('TaskModal inline create', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    __setRepository(createMemoryAdapter())
+  })
+
+  it('creates a client inline and selects it', async () => {
+    const ws = await useWorkspacesStore().create({ name: 'WS', color: '#3257e8' })
+    const { wrapper } = mountWithStores({ presetWorkspaceId: ws.id })
+
+    await wrapper.find('[data-test="task-client"]').trigger('click')
+    const opts = wrapper.findAll('[data-test="task-client-opt"]')
+    await opts.find((o) => o.text().includes('New client'))!.trigger('click')
+
+    const input = wrapper.find('[data-test="task-new-name"]')
+    expect(input.exists()).toBe(true)
+    await input.setValue('Nova')
+    await input.trigger('keydown.enter')
+    await flushPromises()
+
+    const stored = useClientsStore().items.find((c) => c.name === 'Nova')
+    expect(stored).toBeTruthy()
+    expect(stored?.workspaceId).toBe(ws.id)
+    expect(wrapper.find('[data-test="task-client"]').text()).toContain('Nova')
+
+    // client→project handoff: a brand-new client has no projects yet, so the
+    // project pill flips straight into create mode instead of an extra click
+    expect(wrapper.find('[data-test="task-new-name"]').exists()).toBe(true)
+  })
+
+  it('creates a project inline under the selected client', async () => {
+    const ws = await useWorkspacesStore().create({ name: 'WS', color: '#3257e8' })
+    const acme = await useClientsStore().create({
+      name: 'Acme',
+      color: '#3257e8',
+      workspaceId: ws.id,
+    })
+    const { wrapper, created } = mountWithStores({
+      presetWorkspaceId: ws.id,
+      presetClientId: acme.id,
+    })
+    expect(wrapper.find('[data-test="task-client"]').text()).toContain('Acme')
+
+    await wrapper.find('[data-test="task-project"]').trigger('click')
+    const opts = wrapper.findAll('[data-test="task-project-opt"]')
+    await opts.find((o) => o.text().includes('New project'))!.trigger('click')
+
+    const input = wrapper.find('[data-test="task-new-name"]')
+    expect(input.exists()).toBe(true)
+    await input.setValue('Site')
+    await input.trigger('keydown.enter')
+    await flushPromises()
+
+    const stored = useProjectsStore().items.find((p) => p.name === 'Site')
+    expect(stored).toBeTruthy()
+    expect(stored?.clientId).toBe(acme.id)
+    expect(stored?.workspaceId).toBe(ws.id)
+    expect(wrapper.find('[data-test="task-project"]').text()).toContain('Site')
+
+    await wrapper.find('[data-test="task-title-input"]').setValue('Do work')
+    await wrapper.find('[data-test="task-create"]').trigger('click')
+    expect(created).toHaveLength(1)
+    expect(created[0].projectId).toBe(stored!.id)
+    expect(created[0].projectId).not.toBe('__new_project__')
+  })
+
+  it('creates a loose project under "No client" (clientId: null)', async () => {
+    const ws = await useWorkspacesStore().create({ name: 'WS', color: '#3257e8' })
+    const { wrapper } = mountWithStores({ presetWorkspaceId: ws.id })
+
+    await wrapper.find('[data-test="task-client"]').trigger('click')
+    const clientOpts = wrapper.findAll('[data-test="task-client-opt"]')
+    await clientOpts.find((o) => o.text().includes('No client'))!.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-test="task-client"]').text()).toContain('No client')
+
+    await wrapper.find('[data-test="task-project"]').trigger('click')
+    const projectOpts = wrapper.findAll('[data-test="task-project-opt"]')
+    await projectOpts.find((o) => o.text().includes('New project'))!.trigger('click')
+
+    const input = wrapper.find('[data-test="task-new-name"]')
+    await input.setValue('Loose')
+    await input.trigger('keydown.enter')
+    await flushPromises()
+
+    const stored = useProjectsStore().items.find((p) => p.name === 'Loose')
+    expect(stored).toBeTruthy()
+    expect(stored?.clientId).toBeNull()
+    expect(stored?.workspaceId).toBe(ws.id)
+    expect(wrapper.find('[data-test="task-project"]').text()).toContain('Loose')
+  })
+
+  it('never leaks a sentinel id as the emitted projectId, even mid-create', async () => {
+    const ws = await useWorkspacesStore().create({ name: 'WS', color: '#3257e8' })
+    const { wrapper, created } = mountWithStores({ presetWorkspaceId: ws.id })
+
+    // pick "new project" but abandon it empty — Create must stay disabled and
+    // no sentinel should ever reach the emitted payload.
+    await wrapper.find('[data-test="task-client"]').trigger('click')
+    const clientOpts = wrapper.findAll('[data-test="task-client-opt"]')
+    await clientOpts.find((o) => o.text().includes('No client'))!.trigger('click')
+    await flushPromises()
+
+    await wrapper.find('[data-test="task-project"]').trigger('click')
+    const projectOpts = wrapper.findAll('[data-test="task-project-opt"]')
+    await projectOpts.find((o) => o.text().includes('New project'))!.trigger('click')
+    await wrapper.find('[data-test="task-new-name"]').trigger('keyup.escape')
+
+    await wrapper.find('[data-test="task-title-input"]').setValue('Whatever')
+    await wrapper.find('[data-test="task-create"]').trigger('click')
+    expect(created).toHaveLength(0)
+  })
+
+  it('inline creates are mutually exclusive — opening project-create abandons an open client draft', async () => {
+    const ws = await useWorkspacesStore().create({ name: 'WS', color: '#3257e8' })
+    const { wrapper } = mountWithStores({ presetWorkspaceId: ws.id })
+
+    await wrapper.find('[data-test="task-client"]').trigger('click')
+    const clientOpts = wrapper.findAll('[data-test="task-client-opt"]')
+    await clientOpts.find((o) => o.text().includes('New client'))!.trigger('click')
+    await wrapper.find('[data-test="task-new-name"]').setValue('Draft client')
+    expect(wrapper.findAll('[data-test="task-new-name"]')).toHaveLength(1)
+
+    await wrapper.find('[data-test="task-project"]').trigger('click')
+    const projectOpts = wrapper.findAll('[data-test="task-project-opt"]')
+    await projectOpts.find((o) => o.text().includes('New project'))!.trigger('click')
+
+    // exactly one input exists — the client draft was abandoned, not left open
+    // behind the project one
+    const inputs = wrapper.findAll('[data-test="task-new-name"]')
+    expect(inputs).toHaveLength(1)
+    expect((inputs[0].element as HTMLInputElement).value).toBe('')
+    // the client pill is back to a normal pill (not stuck in input mode)
+    expect(wrapper.find('[data-test="task-client"]').exists()).toBe(true)
+    expect(useClientsStore().items.some((c) => c.name === 'Draft client')).toBe(false)
+  })
+
+  it('exits inline-create on a store error without adding a client or emitting create', async () => {
+    const ws = await useWorkspacesStore().create({ name: 'WS', color: '#3257e8' })
+    const { wrapper, created } = mountWithStores({ presetWorkspaceId: ws.id })
+    vi.spyOn(useClientsStore(), 'create').mockRejectedValueOnce(new Error('boom'))
+
+    await wrapper.find('[data-test="task-client"]').trigger('click')
+    const opts = wrapper.findAll('[data-test="task-client-opt"]')
+    await opts.find((o) => o.text().includes('New client'))!.trigger('click')
+
+    const input = wrapper.find('[data-test="task-new-name"]')
+    await input.setValue('Boom Co')
+    await input.trigger('keydown.enter')
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="task-new-name"]').exists()).toBe(false)
+    expect(useClientsStore().items.some((c) => c.name === 'Boom Co')).toBe(false)
+    expect(created).toHaveLength(0)
+  })
+})
+
+// ---- the `#` lookup under the title ----
+
+function issue(over: Partial<ExternalIssue> = {}): ExternalIssue {
+  return {
+    source: 'linear',
+    externalId: 'uuid-1',
+    identifier: 'ENG-555',
+    title: 'Fix the thing',
+    url: 'https://linear.app/x/issue/ENG-555',
+    stateName: 'Todo',
+    kind: 'issue',
+    ...over,
+  }
+}
+
+function provider(id: IssueProvider['id'], over: Partial<IssueProvider> = {}): IssueProvider {
+  return {
+    id,
+    configuration: async () => 'ready',
+    search: async () => [],
+    suggest: async () => [],
+    get: async () => null,
+    resolve: async () => [],
+    ...over,
+  }
+}
+
+describe('TaskModal issue lookup', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    __setRepository(createMemoryAdapter())
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  })
+  afterEach(() => vi.useRealTimers())
+
+  function mountWith(providers: Record<'linear' | 'github', IssueProvider>) {
+    return mount(TaskModal, {
+      props: { clients, projects, workspaces, presetClientId: 'c1', presetProjectId: 'p1' },
+      global: { provide: { [issueProvidersKey as symbol]: providers } },
+    })
+  }
+
+  /** Types `title` and lets the lookup settle. */
+  async function type(wrapper: ReturnType<typeof mountWith>, title: string) {
+    await wrapper.find('[data-test="task-title-input"]').setValue(title)
+    await vi.advanceTimersByTimeAsync(LOOKUP_DEBOUNCE_MS)
+    await flushPromises()
+  }
+
+  const linearWith = (found: ExternalIssue[]) => ({
+    linear: provider('linear', { resolve: async () => found }),
+    github: provider('github'),
+  })
+
+  it('shows nothing for a plain title', async () => {
+    const wrapper = mountWith({ linear: provider('linear'), github: provider('github') })
+    await type(wrapper, 'Just words')
+    expect(wrapper.find('[data-test="task-issue-lookup"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="task-title-ghost"]').exists()).toBe(false)
+  })
+
+  it('looks the reference up while typing and shows the badge the card will carry', async () => {
+    const resolve = vi.fn(async () => [issue()])
+    const wrapper = mountWith({
+      linear: provider('linear', { resolve }),
+      github: provider('github'),
+    })
+
+    await wrapper.find('[data-test="task-title-input"]').setValue('Ship #ENG-555')
+    expect(wrapper.find('[data-test="task-issue-searching"]').exists()).toBe(true)
+    await vi.advanceTimersByTimeAsync(LOOKUP_DEBOUNCE_MS)
+    await flushPromises()
+
+    expect(resolve).toHaveBeenCalledWith('ENG-555', expect.any(AbortSignal))
+    const badge = wrapper.find('[data-test="task-issue-match"] [data-test="task-link-badge"]')
+    expect(badge.text()).toBe('ENG-555')
+    expect(badge.find('[data-test="linear-logo"]').exists()).toBe(true)
+    // with words of its own the title is not completed
+    expect(wrapper.find('[data-test="task-title-ghost"]').exists()).toBe(false)
+
+    await wrapper.find('[data-test="task-create"]').trigger('click')
+    const payload = wrapper.emitted('create')?.[0]?.[0] as { title: string; issue?: ExternalIssue }
+    expect(payload.issue?.externalId).toBe('uuid-1')
+    expect(payload.title).toBe('Ship') // the reference lives on the badge instead
+  })
+
+  it('ghosts the issue title behind a title that is only the reference, and Tab takes it', async () => {
+    const wrapper = mountWith(linearWith([issue()]))
+    await type(wrapper, '#ENG-555')
+
+    const ghost = wrapper.find('[data-test="task-title-ghost"]')
+    expect(ghost.find('.ghost-hint').text()).toBe('Fix the thing')
+
+    const input = wrapper.find('[data-test="task-title-input"]')
+    await input.trigger('keydown', { key: 'Tab' })
+    await flushPromises()
+    expect((input.element as HTMLTextAreaElement).value).toBe('Fix the thing')
+    expect(wrapper.find('[data-test="task-title-ghost"]').exists()).toBe(false)
+    // the badge stays although the reference left the title
+    expect(wrapper.find('[data-test="task-issue-match"]').exists()).toBe(true)
+
+    await input.trigger('keydown', { key: 'Enter' })
+    const payload = wrapper.emitted('create')?.[0]?.[0] as { title: string; issue?: ExternalIssue }
+    expect(payload).toMatchObject({ title: 'Fix the thing' })
+    expect(payload.issue?.externalId).toBe('uuid-1')
+  })
+
+  it('Enter on an un-taken ghost still creates, with the issue title', async () => {
+    const wrapper = mountWith(linearWith([issue()]))
+    await type(wrapper, '#ENG-555')
+    await wrapper.find('[data-test="task-title-input"]').trigger('keydown', { key: 'Enter' })
+    expect((wrapper.emitted('create')?.[0]?.[0] as { title: string }).title).toBe('Fix the thing')
+  })
+
+  it('clicking the badge creates the task right away', async () => {
+    const wrapper = mountWith(linearWith([issue()]))
+    await type(wrapper, 'Ship #ENG-555')
+    await wrapper.find('[data-test="task-issue-match"]').trigger('click')
+    const payload = wrapper.emitted('create')?.[0]?.[0] as { title: string; issue?: ExternalIssue }
+    expect(payload.title).toBe('Ship')
+    expect(payload.issue?.externalId).toBe('uuid-1')
+  })
+
+  it('keeps the reference in the title when the setting says so', async () => {
+    useSettingsStore().stripIssueReference = false
+    const wrapper = mountWith(linearWith([issue()]))
+    await type(wrapper, 'Ship #ENG-555')
+    await wrapper.find('[data-test="task-create"]').trigger('click')
+    expect((wrapper.emitted('create')?.[0]?.[0] as { title: string }).title).toBe('Ship #ENG-555')
+  })
+
+  it('lets the user drop the match and create a plain task', async () => {
+    const wrapper = mountWith(linearWith([issue()]))
+    await type(wrapper, 'Ship #ENG-555')
+    await wrapper.find('[data-test="task-issue-dismiss"]').trigger('click')
+    expect(wrapper.find('[data-test="task-issue-lookup"]').exists()).toBe(false)
+
+    await wrapper.find('[data-test="task-create"]').trigger('click')
+    const payload = wrapper.emitted('create')?.[0]?.[0] as { title: string; issue?: ExternalIssue }
+    expect(payload.issue).toBeUndefined()
+    expect(payload.title).toBe('Ship #ENG-555')
+  })
+
+  it('asks which one when several GitHub issues share the number, and a click creates', async () => {
+    const a = issue({ source: 'github', externalId: 'g1', identifier: 'web#2343', title: 'Web' })
+    const b = issue({ source: 'github', externalId: 'g2', identifier: 'api#2343', title: 'Api' })
+    const wrapper = mountWith({
+      linear: provider('linear'),
+      github: provider('github', { resolve: async () => [a, b] }),
+    })
+    await type(wrapper, 'Look at #2343')
+    const choices = wrapper.findAll('[data-test="task-issue-choice"]')
+    expect(choices).toHaveLength(2)
+    expect(choices[0].text()).toContain('web#2343')
+    expect(choices[1].text()).toContain('api#2343')
+
+    await choices[1].trigger('click')
+    const payload = wrapper.emitted('create')?.[0]?.[0] as { title: string; issue?: ExternalIssue }
+    expect(payload.issue?.externalId).toBe('g2')
+    expect(payload.title).toBe('Look at')
+  })
+
+  it('says so when the provider is not connected or knows no such issue', async () => {
+    const unset = mountWith({
+      linear: provider('linear', { configuration: async () => 'noToken' }),
+      github: provider('github'),
+    })
+    await type(unset, '#ENG-1')
+    expect(unset.find('[data-test="task-issue-note"]').text()).toContain('Connect Linear')
+
+    const missing = mountWith({ linear: provider('linear'), github: provider('github') })
+    await type(missing, '#ENG-1')
+    expect(missing.find('[data-test="task-issue-note"]').text()).toContain('no issue #ENG-1')
+    // still a valid plain task
+    await missing.find('[data-test="task-create"]').trigger('click')
+    expect(missing.emitted('create')).toHaveLength(1)
+  })
+})

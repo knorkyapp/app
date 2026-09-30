@@ -1,0 +1,128 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { DONE_FOLD_MS, DONE_HOLD_MS } from '@/utils/doneTransition'
+import TaskCard from './TaskCard.vue'
+import type { Tag, Task } from '@/domain/types'
+
+beforeEach(() => setActivePinia(createPinia()))
+
+function makeTask(over: Partial<Task> = {}): Task {
+  return {
+    id: 't1',
+    projectId: 'p1',
+    parentId: null,
+    title: 'Build',
+    estimateMinutes: null,
+    billable: true,
+    done: false,
+    notes: '',
+    tagIds: [],
+    sortOrder: 0,
+    hourlyRateCents: null,
+    createdAt: '2026-06-09T10:00:00.000Z',
+    updatedAt: '2026-06-09T10:00:00.000Z',
+    deletedAt: null,
+    ...over,
+  }
+}
+
+function makeTag(over: Partial<Tag> = {}): Tag {
+  return {
+    id: 'tag1',
+    workspaceId: 'w1',
+    name: 'Urgent',
+    color: '#d23b3b',
+    archived: false,
+    createdAt: '2026-06-09T10:00:00.000Z',
+    updatedAt: '2026-06-09T10:00:00.000Z',
+    deletedAt: null,
+    ...over,
+  }
+}
+
+function mountCard(props: Partial<InstanceType<typeof TaskCard>['$props']> = {}) {
+  return mount(TaskCard, {
+    props: {
+      task: makeTask(),
+      color: '#3257e8',
+      running: false,
+      anyRunning: false,
+      totalMs: 0,
+      ...props,
+    },
+  })
+}
+
+describe('TaskCard tags', () => {
+  it('shows a chip per tag the task carries', () => {
+    const wrapper = mountCard({
+      task: makeTask({ tagIds: ['tag1', 'tag2'] }),
+      tags: [makeTag(), makeTag({ id: 'tag2', name: 'Later', color: '#0ea5e9' })],
+    })
+
+    const chips = wrapper.findAll('[data-test="task-tag"]')
+    expect(chips).toHaveLength(2)
+    expect(chips.map((c) => c.text())).toEqual(['Urgent', 'Later'])
+  })
+
+  // the colour is the only thing telling two tags apart at this size
+  it('tints each chip with its own tag colour', () => {
+    const wrapper = mountCard({ tags: [makeTag()] })
+    expect(wrapper.find('[data-test="task-tag"]').attributes('style')).toContain('#d23b3b')
+  })
+
+  it('renders no chips when the task has no tags', () => {
+    const wrapper = mountCard()
+    expect(wrapper.findAll('[data-test="task-tag"]')).toHaveLength(0)
+    // the meta line stays, so an untagged card is the same height as a tagged one
+    expect(wrapper.find('[data-test="task-meta"]').exists()).toBe(true)
+  })
+})
+
+describe('TaskCard leaving the list', () => {
+  beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }))
+  afterEach(() => vi.useRealTimers())
+
+  it('holds after the done click, then folds, and only then tells the host', async () => {
+    const wrapper = mountCard()
+    await wrapper.find('[data-test="done"]').trigger('click')
+
+    // the hold: ticked, but still standing and not yet reported
+    const card = wrapper.find('[data-test="task-card"]')
+    expect(card.classes()).toContain('leaving')
+    expect(card.classes()).not.toContain('folding')
+    expect(wrapper.emitted('toggle-done')).toBeUndefined()
+
+    await vi.advanceTimersByTimeAsync(DONE_HOLD_MS)
+    expect(card.classes()).toContain('folding')
+    expect(wrapper.emitted('toggle-done')).toBeUndefined()
+
+    await vi.advanceTimersByTimeAsync(DONE_FOLD_MS)
+    expect(wrapper.emitted('toggle-done')).toHaveLength(1)
+  })
+
+  it('a second click during the hold takes it back', async () => {
+    const wrapper = mountCard()
+    await wrapper.find('[data-test="done"]').trigger('click')
+    await vi.advanceTimersByTimeAsync(DONE_HOLD_MS / 2)
+    await wrapper.find('[data-test="done"]').trigger('click')
+
+    const card = wrapper.find('[data-test="task-card"]')
+    expect(card.classes()).not.toContain('leaving')
+    await vi.advanceTimersByTimeAsync(DONE_HOLD_MS + DONE_FOLD_MS)
+    expect(wrapper.emitted('toggle-done')).toBeUndefined()
+  })
+
+  it('stands back up once the host has flipped the task', async () => {
+    const wrapper = mountCard()
+    await wrapper.find('[data-test="done"]').trigger('click')
+    await vi.advanceTimersByTimeAsync(DONE_HOLD_MS + DONE_FOLD_MS)
+    expect(wrapper.emitted('toggle-done')).toHaveLength(1)
+
+    await wrapper.setProps({ task: makeTask({ done: true }) })
+    const card = wrapper.find('[data-test="task-card"]')
+    expect(card.classes()).not.toContain('leaving')
+    expect(card.classes()).not.toContain('folding')
+  })
+})

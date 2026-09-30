@@ -1,0 +1,185 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { mount, flushPromises } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { useAccountStore } from '@/stores/account'
+import { useDeviceStore } from '@/stores/device'
+import { useSettingsStore } from '@/stores/settings'
+import { useSyncStore, type ChangeRecord, type SyncStatusView } from '@/stores/sync'
+import ChangeHistory from './ChangeHistory.vue'
+
+function record(over: Partial<ChangeRecord>): ChangeRecord {
+  return {
+    seq: 1,
+    deviceId: 'me',
+    operation: 'PATCH',
+    status: 'applied',
+    changed: {},
+    previous: {},
+    clientTime: null,
+    appliedAt: '2026-09-28T10:00:00.000Z',
+    ...over,
+  }
+}
+
+function setup(records: ChangeRecord[] | Error, opts: { signedIn?: boolean; state?: string } = {}) {
+  setActivePinia(createPinia())
+  useSettingsStore().dateFormat = 'iso'
+  const account = useAccountStore()
+  if (opts.signedIn !== false) account.account = { subject: 'u1' } as never
+  useDeviceStore().id = 'me'
+  const sync = useSyncStore()
+  sync.status = { state: opts.state ?? 'online' } as SyncStatusView
+  const history = vi.fn(async () => {
+    if (records instanceof Error) throw records
+    return records
+  })
+  sync.history = history
+  const wrapper = mount(ChangeHistory, { props: { table: 'tasks', rowId: 't1' } })
+  return { wrapper, history }
+}
+
+async function open(wrapper: ReturnType<typeof setup>['wrapper']) {
+  await wrapper.find('[data-test="change-history-toggle"]').trigger('click')
+  await flushPromises()
+}
+
+describe('ChangeHistory', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('lists edits as the server returned them, newest first, with readable fields and from/to values', async () => {
+    const { wrapper, history } = setup([
+      record({
+        seq: 2,
+        deviceId: 'other',
+        changed: { title: 'New name', done: 1 },
+        previous: { title: 'Old name', done: 0 },
+      }),
+      record({ seq: 1, changed: { estimate_minutes: 90 }, previous: { estimate_minutes: null } }),
+    ])
+    expect(history).not.toHaveBeenCalled() // collapsed: nothing fetched yet
+    await open(wrapper)
+    expect(history).toHaveBeenCalledWith('tasks', 't1')
+
+    const rows = wrapper.findAll('[data-test="change-row"]')
+    expect(rows).toHaveLength(2)
+    expect(rows[0]!.text()).toContain('another device')
+    expect(rows[0]!.text()).toContain('Title')
+    expect(rows[0]!.text()).toContain('Old name')
+    expect(rows[0]!.text()).toContain('New name')
+    expect(rows[0]!.text()).toContain('Done')
+    expect(rows[0]!.text()).not.toContain('title')
+    expect(rows[1]!.text()).toContain('this device')
+    expect(rows[1]!.text()).toContain('Estimate')
+    expect(rows[1]!.text()).toContain('empty')
+    expect(rows[1]!.text()).toContain('1h 30m')
+  })
+
+  it('falls back to the column name for a field it has no label for', async () => {
+    const { wrapper } = setup([
+      record({ changed: { mystery_col: 'x' }, previous: { mystery_col: 'y' } }),
+    ])
+    await open(wrapper)
+    expect(wrapper.text()).toContain('mystery_col')
+  })
+
+  it('says it needs a connection, not an error, when the fetch fails', async () => {
+    const { wrapper } = setup(new Error('offline'))
+    await open(wrapper)
+    expect(wrapper.find('[data-test="change-history-offline"]').text()).toBe('Needs a connection')
+    expect(wrapper.find('[data-test="change-row"]').exists()).toBe(false)
+  })
+
+  it('words a cascade as deleted because its parent was, and a refusal as refused', async () => {
+    const { wrapper } = setup([
+      record({ seq: 3, status: 'rejected', changed: { title: 'x' }, previous: { title: 'y' } }),
+      record({
+        seq: 2,
+        status: 'cascade',
+        changed: { deleted_at: 'now' },
+        previous: { deleted_at: null },
+      }),
+      record({ seq: 1, status: 'ignored', changed: { title: 'stale' }, previous: { title: 'a' } }),
+    ])
+    await open(wrapper)
+    const rows = wrapper.findAll('[data-test="change-row"]')
+    expect(rows).toHaveLength(2) // ignored is omitted
+    expect(rows[0]!.text()).toContain('Refused by the server')
+    expect(rows[1]!.text()).toContain('Deleted because what it belonged to was deleted')
+    expect(rows[1]!.find('[data-test="change-line"]').exists()).toBe(false)
+  })
+
+  it('is hidden when signed out', () => {
+    const { wrapper } = setup([], { signedIn: false })
+    expect(wrapper.find('[data-test="change-history"]').exists()).toBe(false)
+  })
+
+  it('is hidden when sync is off', () => {
+    const { wrapper } = setup([], { state: 'off' })
+    expect(wrapper.find('[data-test="change-history"]').exists()).toBe(false)
+  })
+  it('formats money and durations, shows a created row without a from, and words a delete', async () => {
+    const { wrapper } = setup([
+      record({
+        seq: 3,
+        operation: 'DELETE',
+        changed: { deleted_at: '2026-09-28T10:00:00.000Z' },
+        previous: { deleted_at: null },
+      }),
+      record({
+        seq: 2,
+        changed: { hourly_rate_cents: 12550 },
+        previous: { hourly_rate_cents: 10000 },
+      }),
+      record({
+        seq: 1,
+        operation: 'PUT',
+        changed: { title: 'Fresh', estimate_minutes: 45 },
+        previous: null,
+      }),
+    ])
+    await open(wrapper)
+    const rows = wrapper.findAll('[data-test="change-row"]')
+    expect(rows[0]!.find('[data-test="change-text"]').text()).toBe('Deleted')
+    expect(rows[1]!.text()).toMatch(/100[.,]00/)
+    expect(rows[1]!.text()).toMatch(/125[.,]50/)
+    expect(rows[2]!.text()).toContain('Fresh')
+    expect(rows[2]!.text()).toContain('45m')
+    expect(rows[2]!.find('.from').exists()).toBe(false)
+  })
+
+  it('shows only the new row when the row changes while a slow fetch is pending', async () => {
+    setActivePinia(createPinia())
+    useAccountStore().account = { subject: 'u1' } as never
+    useDeviceStore().id = 'me'
+    const sync = useSyncStore()
+    sync.status = { state: 'online' } as SyncStatusView
+    let releaseOld: (r: ChangeRecord[]) => void = () => {}
+    sync.history = vi.fn((_t: string, id: string) =>
+      id === 't1'
+        ? new Promise<ChangeRecord[]>((res) => (releaseOld = res))
+        : Promise.resolve([
+            record({ changed: { title: 'Second task' }, previous: { title: 'b' } }),
+          ]),
+    )
+    const wrapper = mount(ChangeHistory, { props: { table: 'tasks', rowId: 't1' } })
+    await open(wrapper)
+    await wrapper.setProps({ rowId: 't2' })
+    await flushPromises()
+    releaseOld([record({ changed: { title: 'First task' }, previous: { title: 'a' } })])
+    await flushPromises()
+    expect(wrapper.text()).toContain('Second task')
+    expect(wrapper.text()).not.toContain('First task')
+  })
+
+  it('refetches on a sync revision bump while open, and does not fetch while collapsed', async () => {
+    const { wrapper, history } = setup([])
+    useSyncStore().revision++
+    await flushPromises()
+    expect(history).not.toHaveBeenCalled()
+    await open(wrapper)
+    expect(history).toHaveBeenCalledTimes(1)
+    useSyncStore().revision++
+    await flushPromises()
+    expect(history).toHaveBeenCalledTimes(2)
+  })
+})

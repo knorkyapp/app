@@ -1,0 +1,241 @@
+import type {
+  Client,
+  ClientUpdate,
+  EntryQuery,
+  NewClient,
+  NewProject,
+  NewSavedView,
+  NewTag,
+  NewTask,
+  NewWorkspace,
+  Project,
+  SavedView,
+  SearchResult,
+  Tag,
+  Task,
+  TaskFilter,
+  TimeEntry,
+  Workspace,
+} from '@/domain/types'
+
+/** Injectable seams so adapters are deterministic under test. */
+export interface Clock {
+  nowIso(): string
+}
+
+export interface IdGen {
+  next(): string
+}
+
+export const systemClock: Clock = {
+  nowIso: () => new Date().toISOString(),
+}
+
+export const uuidGen: IdGen = {
+  next: () => crypto.randomUUID(),
+}
+
+/** Fields an entry edit may change. */
+export interface EntryPatch {
+  startTime: string
+  endTime: string | null
+  note: string
+  taskId?: string
+}
+
+/** A manually created (already finished) time entry. */
+export interface NewEntry {
+  taskId: string
+  startTime: string
+  endTime: string
+  note?: string
+}
+
+export type IssueSource = 'linear' | 'github'
+
+export interface TaskLink {
+  taskId: string
+  source: IssueSource
+  externalId: string
+  identifier: string
+  url: string
+  linkedAt: string
+}
+
+/** What a caller supplies; `linkedAt` is stamped by the adapter. */
+export interface NewTaskLink {
+  source: IssueSource
+  externalId: string
+  identifier: string
+  url: string
+}
+
+/**
+ * A saved view as it comes out of storage. `query` is `unknown` on purpose:
+ * query_json may have been written by a newer app version or hand-edited in the
+ * database file, so it is not a SavedView until the store has validated it.
+ */
+export interface StoredSavedView extends Omit<SavedView, 'query' | 'groupBy' | 'mode'> {
+  query: unknown
+  groupBy: string[]
+  /** unknown for the same reason as `query`, plus: rows written before saved
+   * views carried a mode have none at all. */
+  mode: unknown
+}
+
+export interface InvoiceExport {
+  id: string
+  clientId: string
+  month: string // "YYYY-MM"
+  provider: string // 'lexware'
+  externalId: string
+  totalCents: number
+  currency: string
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
+export interface NewInvoiceExport {
+  clientId: string
+  month: string
+  provider: string
+  externalId: string
+  totalCents: number
+  currency: string
+}
+
+export interface Repository {
+  // workspaces
+  listWorkspaces(): Promise<Workspace[]>
+  listAllWorkspaces(): Promise<Workspace[]> // includes archived (excludes soft-deleted)
+  createWorkspace(input: NewWorkspace): Promise<Workspace>
+  // `baseline` is the row the caller loaded before editing; only fields that
+  // differ from it are written, so a value another device changed in the
+  // meantime survives an edit to an unrelated field. Pass the loaded row
+  // itself, never `workspace` — that finds no differences and writes
+  // nothing. Same contract as `updateTask`.
+  updateWorkspace(workspace: Workspace, baseline: Workspace): Promise<Workspace>
+  archiveWorkspace(id: string): Promise<void>
+  deleteWorkspace(id: string): Promise<void> // permanent: cascade soft-delete of clients/projects/tasks/entries
+
+  // clients
+  listClients(): Promise<Client[]>
+  listAllClients(): Promise<Client[]> // includes archived (excludes soft-deleted)
+  createClient(input: NewClient): Promise<Client>
+  // `baseline` is the row the caller loaded before editing; only fields that
+  // differ from it are written, so a value another device changed in the
+  // meantime survives. Pass the loaded row itself, never `client` — that finds
+  // no differences and writes nothing. Same contract as `updateTask`.
+  updateClient(client: ClientUpdate, baseline: Client): Promise<Client>
+  archiveClient(id: string): Promise<void>
+  deleteClient(id: string): Promise<void> // permanent: cascade soft-delete of projects/tasks/entries
+
+  // tags
+  listTags(): Promise<Tag[]>
+  listAllTags(): Promise<Tag[]> // includes archived (excludes soft-deleted)
+  createTag(input: NewTag): Promise<Tag>
+  // Same baseline contract as `updateTask`: pass the row as loaded, never `tag`.
+  updateTag(tag: Tag, baseline: Tag): Promise<Tag>
+  archiveTag(id: string): Promise<void>
+  // soft delete (the row survives so sync can express it); drops its task_tags rows
+  deleteTag(id: string): Promise<void>
+
+  // saved views
+  listSavedViews(): Promise<StoredSavedView[]>
+  createSavedView(input: NewSavedView): Promise<StoredSavedView>
+  // Same baseline contract as `updateTask`: pass the view as loaded, never `view`.
+  updateSavedView(view: SavedView, baseline: SavedView): Promise<StoredSavedView>
+  deleteSavedView(id: string): Promise<void>
+
+  // invoice exports (what has already been billed)
+  listInvoiceExports(clientId?: string): Promise<InvoiceExport[]>
+  createInvoiceExport(input: NewInvoiceExport): Promise<InvoiceExport>
+
+  // projects
+  listProjects(): Promise<Project[]>
+  listAllProjects(): Promise<Project[]> // includes archived (excludes soft-deleted)
+  createProject(input: NewProject): Promise<Project>
+  // Same baseline contract as `updateTask`: pass the project as loaded, never
+  // `project` — that finds no differences and writes nothing. `workspaceId` is
+  // not diffed on the Rust side (a project cannot change workspace), so it is
+  // never part of what this writes either way.
+  updateProject(project: Project, baseline: Project): Promise<Project>
+  archiveProject(id: string): Promise<void>
+
+  // tasks
+  listTasks(filter?: TaskFilter): Promise<Task[]>
+  createTask(input: NewTask): Promise<Task>
+  // `baseline` is the row the caller loaded before editing; only fields that
+  // differ from it are written, so a value another device changed in the
+  // meantime survives. Pass the loaded row itself, never `task` — that finds
+  // no differences and writes nothing.
+  updateTask(task: Task, baseline: Task): Promise<Task>
+  // whole batch in one transaction / one IPC round trip; each pair is
+  // (edited, as-loaded), same rule as updateTask
+  updateTasks(pairs: Array<[Task, Task]>): Promise<Task[]>
+  setTaskDone(id: string, done: boolean): Promise<void>
+
+  // task links (external issue provenance)
+  createTaskFromIssue(input: NewTask, link: NewTaskLink): Promise<Task> // one transaction
+  linkTask(taskId: string, link: NewTaskLink): Promise<TaskLink> // an existing task, after the fact
+  getTaskLink(taskId: string): Promise<TaskLink | null>
+  getTaskLinkByExternal(source: IssueSource, externalId: string): Promise<TaskLink | null>
+  listTaskLinks(): Promise<TaskLink[]>
+
+  // time entries
+  createEntry(input: NewEntry): Promise<TimeEntry> // manual finished entry; does NOT touch a running timer
+  // `deviceId` names the owner that will bank this entry's credited duration.
+  // Mandatory: every caller has a real device identity to pass (see
+  // src/stores/device.ts), and a Repository double that accepted a missing one
+  // where the desktop requires it would silently diverge from production.
+  startTimer(taskId: string, note: string, deviceId: string): Promise<TimeEntry> // adds a running entry; does NOT stop others
+  // `deviceId` is unread by both adapters' business logic: stopping is a
+  // deliberate act, not a race, so any device may stop any timer (the one
+  // cross-device write the design makes on purpose). Stopping clears
+  // `ownerDeviceId`/`heartbeatAt`, since a finished entry has no owner. The
+  // parameter is optional and exists so a caller that carries a device
+  // identity passes it the way every other timer call does.
+  stopTimer(id: string, durationMs: number, deviceId?: string): Promise<TimeEntry> // close + persist credited duration
+  // `deviceId` names the calling device. For a *running* entry only its owner
+  // may bank the duration — refused otherwise, message included, by the Rust
+  // side (and mirrored here for the memory adapter) — because two devices
+  // writing this column from their own clocks would credit more time than
+  // elapsed once parallel tracking divides it. A finished entry has no owner
+  // and may be corrected by anyone; editing history is not banking.
+  setEntryDuration(id: string, durationMs: number, deviceId: string): Promise<TimeEntry>
+  getRunningEntries(): Promise<TimeEntry[]> // all open entries, oldest first
+  /**
+   * Entries for a query. An adapter MAY narrow beyond the date range as an
+   * optimisation and MAY return a superset of the matches — it MUST NOT return
+   * fewer. `filterEntries` in src/utils/report re-applies the whole query, so a
+   * superset is corrected and a subset is silently wrong.
+   */
+  listEntries(query: EntryQuery): Promise<TimeEntry[]>
+  listEntriesByTask(taskId: string): Promise<TimeEntry[]> // full history of one task, newest first
+  // `baseline` is the patch as the dialog was opened with; only fields that
+  // differ from it are written, so a note or task reassignment another device
+  // made survives an edit to the times. Same contract as `updateTask`.
+  updateEntry(id: string, patch: EntryPatch, baseline: EntryPatch): Promise<TimeEntry>
+  deleteEntry(id: string): Promise<void>
+  /** Take over banking an entry whose owner has gone silent for
+   *  `OWNER_SILENCE_MS`, or that nobody owns at all (a running entry predating
+   *  ownership, or a build without a device id — `createMemoryAdapter`'s
+   *  `setEntryOwner` test seam reproduces the shape). Refused, with the current
+   *  entry unchanged, while the owner is still beating — see
+   *  `claim_running_entry` in db.rs for the exact rule this mirrors on both
+   *  adapters. */
+  claimRunningEntry(id: string, deviceId: string): Promise<TimeEntry>
+
+  // search
+  search(query: string): Promise<SearchResult[]>
+
+  // maintenance
+  wipeAllData(): Promise<void> // Danger Zone: permanently delete ALL clients/projects/tasks/entries
+  /**
+   * Dev tool: drop & recreate all tables (repairs schema drift; deletes ALL
+   * data). While sync is on, changes waiting to upload refuse it with
+   * `PENDING:<n>` unless `force`, which keeps them in the not-saved list.
+   */
+  rebuildDatabase(force?: boolean): Promise<void>
+}

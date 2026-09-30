@@ -1,0 +1,6 @@
+# Only the Railway images build from the repo root (deploy/railway/*), and
+# they need nothing but the config they copy in. Everything else -- node
+# modules, Rust targets, `.env` -- stays out of the build context.
+*
+!docker/
+!deploy/

@@ -1,0 +1,422 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { flushPromises, mount } from '@vue/test-utils'
+import InvoiceExportModal from './InvoiceExportModal.vue'
+import { LexwareApiError } from '@/integrations/lexware/types'
+import { SecretUnavailableError } from '@/integrations/secrets'
+import type { Client } from '@/domain/types'
+import type { ClientReport } from '@/utils/monthReport'
+
+const getSecret = vi.fn()
+vi.mock('@/integrations/secrets', () => ({
+  getSecret: (...a: unknown[]) => getSecret(...a),
+  SecretUnavailableError: class extends Error {},
+}))
+
+const createDraftInvoice = vi.fn()
+vi.mock('@/integrations/lexware/invoices', () => ({
+  createDraftInvoice: (...a: unknown[]) => createDraftInvoice(...a),
+  invoiceUrl: (id: string) => `https://app.lexware.de/permalink/invoices/view/${id}`,
+}))
+
+const openExternal = vi.fn()
+vi.mock('@/utils/openExternal', () => ({ openExternal: (...a: unknown[]) => openExternal(...a) }))
+
+const record = vi.fn()
+const latestFor = vi.fn()
+// `load()` parks its failure in `error` rather than throwing, so the fake has
+// to be able to do the same — a getter, because the component reads it after
+// awaiting `load()`.
+const loadError = { value: null as string | null }
+vi.mock('@/stores/invoiceExports', () => ({
+  useInvoiceExportsStore: () => ({
+    load: vi.fn(),
+    record,
+    latestFor,
+    get error() {
+      return loadError.value
+    },
+  }),
+}))
+
+const client = (over: Partial<Client> = {}): Client =>
+  ({
+    id: 'c1',
+    workspaceId: 'w1',
+    name: 'Acme',
+    color: '#3257e8',
+    icon: '',
+    hourlyRateCents: 9500,
+    currency: 'EUR',
+    lexwareContactId: 'lex-1',
+    taxType: 'net',
+    taxRatePercentage: 19,
+    goals: [],
+    archived: false,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    deletedAt: null,
+    ...over,
+  }) as Client
+
+const report = (over: Partial<ClientReport> = {}): ClientReport => ({
+  clientId: 'c1',
+  clientName: 'Acme',
+  clientColor: '#3257e8',
+  ms: 7_200_000,
+  earnedCents: 19000,
+  currency: 'EUR',
+  tasks: [
+    {
+      taskId: 't1',
+      title: 'Build the thing',
+      projectName: 'P',
+      identifier: 'ENG-42',
+      ms: 7_200_000,
+      earnedCents: 19000,
+      rateCents: 9500,
+      firstStart: '2026-09-03T09:00:00.000Z',
+    },
+  ],
+  ...over,
+})
+
+// No $t stub: vitest.setup.ts installs the real i18n on every mount. Assertions
+// therefore go through `data-reason`, not translated copy — a test that pins
+// English wording breaks the moment the wording improves.
+const mountModal = (props: Record<string, unknown> = {}) =>
+  mount(InvoiceExportModal, {
+    props: { report: report(), client: client(), monthKey: '2026-09', ...props },
+    global: { stubs: { RouterLink: true } },
+  })
+
+describe('InvoiceExportModal', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.clearAllMocks()
+    getSecret.mockResolvedValue('key-1')
+    latestFor.mockReturnValue(null)
+    loadError.value = null
+  })
+
+  it('previews one line per task with its hours and rate', async () => {
+    const wrapper = mountModal()
+    await flushPromises()
+    const rows = wrapper.findAll('[data-test="invoice-line"]')
+    expect(rows).toHaveLength(1)
+    expect(rows[0].text()).toContain('Build the thing')
+    expect(rows[0].text()).toContain('ENG-42')
+    expect(wrapper.find('[data-test="invoice-send"]').attributes('disabled')).toBeUndefined()
+  })
+
+  it('shows neither the blocked notice nor the preview before the key check resolves', () => {
+    // No `await flushPromises()`: this asserts the state exactly as it is
+    // right after mount, while `onMounted`'s `exports.load()` / `getSecret()`
+    // chain is still pending. Treating this window as "not blocked" would let
+    // the preview compute a draft from a client that has not cleared any of
+    // the checks yet.
+    const wrapper = mountModal()
+    expect(wrapper.find('[data-test="invoice-blocked"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="invoice-send"]').exists()).toBe(false)
+  })
+
+  it('blocks when no API key is stored, and points at settings', async () => {
+    getSecret.mockResolvedValue(null)
+    const wrapper = mountModal()
+    await flushPromises()
+    const blocked = wrapper.find('[data-test="invoice-blocked"]')
+    expect(blocked.attributes('data-reason')).toBe('noKey')
+    expect(wrapper.find('[data-test="invoice-fix-key"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="invoice-send"]').exists()).toBe(false)
+  })
+
+  it('blocks when the client has no Lexware contact, and points at the client', async () => {
+    const wrapper = mountModal({ client: client({ lexwareContactId: null }) })
+    await flushPromises()
+    expect(wrapper.find('[data-test="invoice-blocked"]').attributes('data-reason')).toBe(
+      'noContact',
+    )
+    expect(wrapper.find('[data-test="invoice-fix-contact"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="invoice-send"]').exists()).toBe(false)
+  })
+
+  it('blocks a non-EUR report before the API can refuse it', async () => {
+    const wrapper = mountModal({ report: report({ currency: 'USD' }) })
+    await flushPromises()
+    expect(wrapper.find('[data-test="invoice-blocked"]').attributes('data-reason')).toBe('currency')
+    expect(createDraftInvoice).not.toHaveBeenCalled()
+  })
+
+  it('blocks a month with nothing tracked', async () => {
+    const wrapper = mountModal({ report: report({ tasks: [], ms: 0, earnedCents: 0 }) })
+    await flushPromises()
+    expect(wrapper.find('[data-test="invoice-blocked"]').attributes('data-reason')).toBe('empty')
+  })
+
+  it('warns when this client-month was already invoiced and needs a confirmation', async () => {
+    latestFor.mockReturnValue({
+      id: 'e1',
+      clientId: 'c1',
+      month: '2026-09',
+      provider: 'lexware',
+      externalId: 'inv-old',
+      totalCents: 19000,
+      currency: 'EUR',
+      createdAt: '2026-09-30T10:00:00.000Z',
+    })
+    const wrapper = mountModal()
+    await flushPromises()
+    expect(wrapper.find('[data-test="invoice-already"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="invoice-send"]').attributes('disabled')).toBeDefined()
+    await wrapper.find('[data-test="invoice-confirm-again"]').setValue(true)
+    expect(wrapper.find('[data-test="invoice-send"]').attributes('disabled')).toBeUndefined()
+  })
+
+  it('sends the draft, records it once, and offers the permalink', async () => {
+    createDraftInvoice.mockResolvedValue({ id: 'inv-1', resourceUri: 'x' })
+    record.mockResolvedValue({ externalId: 'inv-1' })
+    const wrapper = mountModal()
+    await flushPromises()
+    await wrapper.find('[data-test="invoice-send"]').trigger('click')
+    await flushPromises()
+
+    expect(createDraftInvoice).toHaveBeenCalledTimes(1)
+    expect(record).toHaveBeenCalledTimes(1)
+    expect(record.mock.calls[0][0]).toMatchObject({
+      clientId: 'c1',
+      month: '2026-09',
+      provider: 'lexware',
+      externalId: 'inv-1',
+      currency: 'EUR',
+    })
+    await wrapper.find('[data-test="invoice-open"]').trigger('click')
+    expect(openExternal).toHaveBeenCalledWith(
+      'https://app.lexware.de/permalink/invoices/view/inv-1',
+    )
+  })
+
+  it('keeps the modal open and genuinely retryable after a failure, recording nothing', async () => {
+    createDraftInvoice.mockRejectedValueOnce(new LexwareApiError('notFound', 'gone', 404))
+    const wrapper = mountModal()
+    await flushPromises()
+    await wrapper.find('[data-test="invoice-send"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="invoice-error"]').attributes('data-kind')).toBe('notFound')
+    expect(record).not.toHaveBeenCalled()
+    expect(wrapper.emitted('close')).toBeUndefined()
+
+    // A button that merely `exists()` could still be permanently disabled if
+    // `busy` were never reset — assert it is actually pressable, then press
+    // it again for real, with the call now succeeding.
+    const sendButton = wrapper.find('[data-test="invoice-send"]')
+    expect(sendButton.exists()).toBe(true)
+    expect(sendButton.attributes('disabled')).toBeUndefined()
+
+    createDraftInvoice.mockResolvedValueOnce({ id: 'inv-2', resourceUri: 'x' })
+    record.mockResolvedValueOnce({ externalId: 'inv-2' })
+    await wrapper.find('[data-test="invoice-send"]').trigger('click')
+    await flushPromises()
+
+    expect(createDraftInvoice).toHaveBeenCalledTimes(2)
+    expect(record).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('[data-test="invoice-open"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="invoice-error"]').exists()).toBe(false)
+  })
+
+  it('treats a created invoice with a failed local record as sent, not failed', async () => {
+    // `exports.record` rethrows by design. If the draft was already accepted
+    // by Lexware and only the local bookkeeping failed, that must not be
+    // reported as an ordinary send failure — the draft is real, sending again
+    // would duplicate it, and the "already invoiced" guard silently won't
+    // catch it later since nothing was recorded. The screen must say so.
+    createDraftInvoice.mockResolvedValue({ id: 'inv-1', resourceUri: 'x' })
+    record.mockRejectedValue(new Error('disk full'))
+    const wrapper = mountModal()
+    await flushPromises()
+    await wrapper.find('[data-test="invoice-send"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="invoice-send"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="invoice-open"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="invoice-record-failed"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="invoice-error"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="invoice-sent"]').exists()).toBe(false)
+  })
+
+  it('hides the already-invoiced banner once the new send has succeeded', async () => {
+    latestFor.mockReturnValue({
+      id: 'e1',
+      clientId: 'c1',
+      month: '2026-09',
+      provider: 'lexware',
+      externalId: 'inv-old',
+      totalCents: 19000,
+      currency: 'EUR',
+      createdAt: '2026-09-30T10:00:00.000Z',
+    })
+    createDraftInvoice.mockResolvedValue({ id: 'inv-2', resourceUri: 'x' })
+    record.mockResolvedValue({ externalId: 'inv-2' })
+    const wrapper = mountModal()
+    await flushPromises()
+    expect(wrapper.find('[data-test="invoice-already"]').exists()).toBe(true)
+
+    await wrapper.find('[data-test="invoice-confirm-again"]').setValue(true)
+    await wrapper.find('[data-test="invoice-send"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="invoice-already"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="invoice-sent"]').exists()).toBe(true)
+  })
+
+  it('reports a 2xx it could not read as created, not as a failed send', async () => {
+    // A 2xx means the invoice exists. Calling that a failure re-enables the
+    // button, and the next press creates a second real invoice that nothing
+    // would ever warn about.
+    createDraftInvoice.mockRejectedValue(
+      new LexwareApiError('createdUnverifiable', 'unreadable body'),
+    )
+    const wrapper = mountModal()
+    await flushPromises()
+    await wrapper.find('[data-test="invoice-send"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="invoice-created-unverifiable"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="invoice-error"]').exists()).toBe(false)
+    // Retired, and with no id there is no permalink to offer either.
+    expect(wrapper.find('[data-test="invoice-send"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="invoice-open"]').exists()).toBe(false)
+    expect(record).not.toHaveBeenCalled()
+  })
+
+  it('falls back to the generic message when the failure is not a Lexware error', async () => {
+    createDraftInvoice.mockRejectedValue(new TypeError('boom'))
+    const wrapper = mountModal()
+    await flushPromises()
+    await wrapper.find('[data-test="invoice-send"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="invoice-error"]').attributes('data-kind')).toBe('unknown')
+    // Nothing reached Lexware, so this one stays retryable.
+    expect(wrapper.find('[data-test="invoice-send"]').attributes('disabled')).toBeUndefined()
+  })
+
+  it('asks for confirmation when it could not check whether this month was invoiced', async () => {
+    // `load()` swallows its failure into `error`. Ignoring that presents a
+    // failed read as a clean "never invoiced" month — one click to a duplicate.
+    loadError.value = 'database is locked'
+    const wrapper = mountModal()
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="invoice-history-unknown"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="invoice-send"]').attributes('disabled')).toBeDefined()
+    await wrapper.find('[data-test="invoice-confirm-again"]').setValue(true)
+    expect(wrapper.find('[data-test="invoice-send"]').attributes('disabled')).toBeUndefined()
+  })
+
+  it('says so when there is no credential store, instead of showing an empty modal', async () => {
+    getSecret.mockRejectedValue(new SecretUnavailableError('no credential store'))
+    const wrapper = mountModal()
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="invoice-key-error"]').attributes('data-kind')).toBe(
+      'unavailable',
+    )
+    // Not "no key is stored": we never got to find out.
+    expect(wrapper.find('[data-test="invoice-blocked"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="invoice-send"]').exists()).toBe(false)
+  })
+
+  it('falls back to the generic message when the key read fails some other way', async () => {
+    getSecret.mockRejectedValue(new Error('keychain is locked'))
+    const wrapper = mountModal()
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="invoice-key-error"]').attributes('data-kind')).toBe('unknown')
+  })
+
+  it('previews the lines that will actually be sent, and sums to the printed total', async () => {
+    // The mapper drops a line whose hours round to 0.00. Showing it anyway
+    // prints a row Lexware never sees and a money column that does not add up.
+    const wrapper = mountModal({
+      report: report({
+        ms: 8_898_000,
+        earnedCents: 26_089,
+        tasks: [
+          {
+            taskId: 't1',
+            title: 'Build the thing',
+            projectName: 'P',
+            identifier: 'ENG-42',
+            ms: 5_555_000,
+            earnedCents: 14_659,
+            rateCents: 9500,
+            firstStart: '2026-09-03T09:00:00.000Z',
+          },
+          {
+            // Rounds to 0.93 h at an odd rate, so the line total only lands on
+            // the printed sum if the row is rounded the way the mapper rounds.
+            taskId: 't2',
+            title: 'Fix the other thing',
+            projectName: 'P',
+            identifier: null,
+            ms: 3_333_000,
+            earnedCents: 11_429,
+            rateCents: 12_345,
+            firstStart: '2026-09-03T09:00:00.000Z',
+          },
+          {
+            taskId: 't3',
+            title: 'Ten seconds of nothing',
+            projectName: 'P',
+            identifier: null,
+            ms: 10_000,
+            earnedCents: 26,
+            rateCents: 9500,
+            firstStart: '2026-09-03T09:00:00.000Z',
+          },
+        ],
+      }),
+    })
+    await flushPromises()
+
+    const rows = wrapper.findAll('[data-test="invoice-line"]')
+    expect(rows).toHaveLength(2)
+    expect(wrapper.text()).not.toContain('Ten seconds of nothing')
+
+    const summed = rows.reduce(
+      (total, row) => total + Number(row.find('td[data-cents]').attributes('data-cents')),
+      0,
+    )
+    expect(summed).toBe(
+      Number(wrapper.find('[data-test="invoice-total"]').attributes('data-cents')),
+    )
+  })
+
+  it('shows the rounding notice only when the two totals disagree', async () => {
+    const agreeing = mountModal()
+    await flushPromises()
+    expect(agreeing.find('[data-test="invoice-rounding"]').exists()).toBe(false)
+
+    const drifting = mountModal({
+      report: report({
+        earnedCents: 14660,
+        ms: 5_555_000,
+        tasks: [
+          {
+            taskId: 't1',
+            title: 'Odd',
+            projectName: 'P',
+            identifier: null,
+            ms: 5_555_000,
+            earnedCents: 14660,
+            rateCents: 9500,
+            firstStart: '2026-09-03T09:00:00.000Z',
+          },
+        ],
+      }),
+    })
+    await flushPromises()
+    expect(drifting.find('[data-test="invoice-rounding"]').exists()).toBe(true)
+  })
+})

@@ -1,0 +1,421 @@
+import { getSecret } from '@/integrations/secrets'
+import {
+  type ExternalIssue,
+  IssueApiError,
+  type IssueKind,
+  type IssueProvider,
+  type SuggestOptions,
+  type TokenCheck,
+} from './types'
+import { loadRepos } from './githubRepos'
+import { type Transport, tauriTransport } from '@/integrations/transport'
+import { APP_NAME } from '@/config/app'
+
+export const GITHUB_ENDPOINT = 'https://api.github.com'
+export const GITHUB_ACCOUNT = 'github'
+/**
+ * The classic token form, with the scope it needs already ticked.
+ *
+ * Deliberately not the fine-grained form: a fine-grained token is bound to the
+ * single resource owner chosen when it is created, so it cannot see a repository
+ * owned by another person's account at all — and GitHub documents that outside
+ * collaborators must use a classic token for organization repositories. Tracking
+ * work on someone else's repository is the ordinary case here, and a token that
+ * silently cannot see it looks like the app is broken.
+ */
+export const GITHUB_TOKEN_URL = `https://github.com/settings/tokens/new?scopes=repo&description=${encodeURIComponent(APP_NAME)}`
+
+// Both search calls ask for the same page size Linear does, so the two lists
+// feel the same length.
+const PAGE_SIZE = 25
+
+/** What a GitHub search hit and a single issue both carry. */
+interface GithubNode {
+  number: number
+  title: string
+  html_url: string
+  /** 'open' | 'closed' — the machine value, not a display name */
+  state: string
+  draft?: boolean
+  /** present only on pull requests; that is how the two are told apart */
+  pull_request?: { merged_at: string | null } | null
+  /** https://api.github.com/repos/{owner}/{repo} */
+  repository_url?: string
+  body?: string | null
+  updated_at?: string | null
+  assignee?: { login: string } | null
+  assignees?: { login: string }[] | null
+  labels?: ({ name: string } | string)[] | null
+}
+
+/** `owner/repo#123` — the externalId. Stable, unambiguous, and enough on its own
+ *  to fetch the issue again later, which GitHub's numeric node id is not. */
+function issueKey(repo: string, number: number): string {
+  return `${repo}#${number}`
+}
+
+const KEY_PATTERN = /^([A-Za-z0-9._-]+\/[A-Za-z0-9._-]+)#(\d+)$/
+
+export function parseIssueKey(key: string): { repo: string; number: string } | null {
+  const match = KEY_PATTERN.exec(key)
+  return match ? { repo: match[1], number: match[2] } : null
+}
+
+/** The owning repository, read off whichever URL the payload carries. */
+function repoOf(node: GithubNode): string | null {
+  const api = /\/repos\/([A-Za-z0-9._-]+\/[A-Za-z0-9._-]+)$/.exec(node.repository_url ?? '')
+  if (api) return api[1]
+  const html = /^https:\/\/[^/]+\/([A-Za-z0-9._-]+\/[A-Za-z0-9._-]+)\/(?:issues|pull)\//.exec(
+    node.html_url ?? '',
+  )
+  return html ? html[1] : null
+}
+
+function kindOf(node: GithubNode): IssueKind {
+  return node.pull_request ? 'pull' : 'issue'
+}
+
+/** GitHub's `state` is a machine value, so unlike Linear's workspace-defined
+ *  state names it is ours to render. Merged and draft are states users think in
+ *  even though the API keeps them in separate fields. */
+function stateOf(node: GithubNode): string {
+  if (node.pull_request?.merged_at) return 'Merged'
+  if (node.state === 'closed') return 'Closed'
+  if (node.draft) return 'Draft'
+  return 'Open'
+}
+
+function toIssue(node: GithubNode, repo: string): ExternalIssue {
+  return {
+    source: 'github',
+    externalId: issueKey(repo, node.number),
+    // just the repo name: `owner/repo#123` does not fit a 280px panel row, and
+    // the owner is rarely what distinguishes two issues on screen
+    identifier: `${repo.split('/')[1]}#${node.number}`,
+    title: node.title,
+    url: node.html_url,
+    stateName: stateOf(node),
+    kind: kindOf(node),
+  }
+}
+
+/** Search hits that carry no resolvable repository are dropped: without one
+ *  there is no externalId to store and no way to fetch the issue again, so the
+ *  row could not be added as a task anyway. Real payloads always have one. */
+function toIssues(nodes: GithubNode[]): ExternalIssue[] {
+  const out: ExternalIssue[] = []
+  for (const node of nodes) {
+    const repo = repoOf(node)
+    if (repo) out.push(toIssue(node, repo))
+  }
+  return out
+}
+
+function headers(token: string): Record<string, string> {
+  return {
+    Authorization: `Bearer ${token}`,
+    Accept: 'application/vnd.github+json',
+    // Pinning the version means a future default cannot reshape these payloads
+    // underneath us without a code change.
+    'X-GitHub-Api-Version': '2022-11-28',
+  }
+}
+
+/** Seconds until the limit lifts. GitHub says it two ways and neither is always
+ *  present: `retry-after` is already a delta, `x-ratelimit-reset` is an absolute
+ *  Unix timestamp in *seconds* (Linear's equivalent header is in milliseconds —
+ *  they are not interchangeable). Null when it says neither, because inventing a
+ *  number would be a lie the app has no basis for. */
+function retryDelay(response: { headers: { get(name: string): string | null } }): number | null {
+  const after = response.headers.get('retry-after')
+  if (after !== null && Number.isFinite(Number(after)))
+    return Math.max(0, Math.round(Number(after)))
+  const reset = response.headers.get('x-ratelimit-reset')
+  if (reset === null || !Number.isFinite(Number(reset))) return null
+  return Math.max(0, Math.round(Number(reset) - Date.now() / 1000))
+}
+
+/** A 403 is GitHub's answer to both "your token may not" and "you have asked too
+ *  often" — the rate-limit headers are what tell them apart. */
+function isRateLimited(response: {
+  status: number
+  headers: { get(name: string): string | null }
+}): boolean {
+  if (response.status === 429) return true
+  return (
+    response.status === 403 &&
+    (response.headers.get('retry-after') !== null ||
+      response.headers.get('x-ratelimit-remaining') === '0')
+  )
+}
+
+interface ExecuteOptions {
+  /** 404/410 answers with null instead of throwing — used by `get`, where a
+   *  deleted issue is an answer rather than a failure. */
+  missingAsNull?: boolean
+}
+
+/** One GET, with every failure mode GitHub can produce already normalised into
+ *  an IssueApiError. Shared by search, suggest and get so a change to the
+ *  rate-limit or auth handling can't drift apart. */
+async function execute<T>(
+  transport: Transport,
+  path: string,
+  signal?: AbortSignal,
+  options: ExecuteOptions = {},
+): Promise<T | null> {
+  const token = await getSecret(GITHUB_ACCOUNT)
+  if (!token) throw new IssueApiError('auth', 'No GitHub token configured')
+
+  let response
+  try {
+    response = await transport(`${GITHUB_ENDPOINT}${path}`, {
+      method: 'GET',
+      headers: headers(token),
+      signal,
+    })
+  } catch (err) {
+    // As with Linear: the real plugin-http transport does not throw a
+    // DOMException on cancellation, so the caller-owned signal is the only
+    // reliable way to tell an abort from a genuine network failure.
+    if (signal?.aborted) throw err
+    throw new IssueApiError('network', (err as Error).message)
+  }
+
+  if (isRateLimited(response)) {
+    throw new IssueApiError('rateLimit', 'GitHub rate limit reached', retryDelay(response))
+  }
+  if (response.status === 401 || response.status === 403) {
+    throw new IssueApiError('auth', 'GitHub rejected the token')
+  }
+  if (options.missingAsNull && (response.status === 404 || response.status === 410)) return null
+  if (!response.ok) throw new IssueApiError('api', `GitHub returned ${response.status}`)
+
+  return (await response.json()) as T
+}
+
+/** One repository the stored token can reach, for the settings picker. */
+export interface GithubRepoSummary {
+  fullName: string
+  updatedAt: string | null
+  private: boolean
+}
+
+interface RepoNode {
+  full_name?: string
+  updated_at?: string | null
+  private?: boolean
+}
+
+// A settings screen is no place to page through thousands of org repositories,
+// so the sweep is capped. Sorted by last push, the useful ones are on page one;
+// anything past the cap can still be typed in by hand.
+const REPO_PAGE_SIZE = 100
+const REPO_PAGE_LIMIT = 3
+
+/**
+ * The repositories the token can reach, most recently updated first. Not part
+ * of IssueProvider: Linear has no equivalent question, because its key already
+ * carries the workspace.
+ *
+ * `affiliation` is left at GitHub's default (owner, collaborator, organization
+ * member), which is exactly "repositories I have something to do with". A
+ * fine-grained token narrows this by itself, to the repositories it was granted.
+ */
+export async function listRepos(
+  signal?: AbortSignal,
+  transport: Transport = tauriTransport,
+): Promise<GithubRepoSummary[]> {
+  const found: GithubRepoSummary[] = []
+  for (let page = 1; page <= REPO_PAGE_LIMIT; page += 1) {
+    const params = new URLSearchParams({
+      per_page: String(REPO_PAGE_SIZE),
+      page: String(page),
+      sort: 'updated',
+      direction: 'desc',
+    })
+    const nodes = await execute<RepoNode[]>(transport, `/user/repos?${params.toString()}`, signal)
+    if (!nodes?.length) break
+    for (const node of nodes) {
+      // a repository with no full name is one we could not name in a query
+      if (node.full_name) {
+        found.push({
+          fullName: node.full_name,
+          updatedAt: node.updated_at ?? null,
+          private: node.private === true,
+        })
+      }
+    }
+    // a short page is the last page — asking for the next one would be a round
+    // trip for a certainly empty answer
+    if (nodes.length < REPO_PAGE_SIZE) break
+  }
+  return found
+}
+
+/**
+ * Whether the stored token can actually read this repository.
+ *
+ * `listRepos` is not the whole truth: it answers "repositories I have something
+ * to do with", and a token can often read more than that (any public one) or
+ * less (a fine-grained token sees only its own resource owner). So a repository
+ * typed in by hand gets asked about directly, rather than assumed present
+ * because it exists on the web.
+ *
+ * False means GitHub says no such repository *for this token*. Anything else —
+ * a rejected token, a rate limit — throws, because "cannot tell" is not "no".
+ */
+export async function canAccessRepo(
+  fullName: string,
+  signal?: AbortSignal,
+  transport: Transport = tauriTransport,
+): Promise<boolean> {
+  // Re-checked here rather than trusted: this value reaches a URL path, and the
+  // callers parse it from something the user typed.
+  if (!/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(fullName)) return false
+  const found = await execute<{ full_name?: string }>(transport, `/repos/${fullName}`, signal, {
+    missingAsNull: true,
+  })
+  return found !== null
+}
+
+/** The repo scope, as search qualifiers. Repeated `repo:` terms are OR'd by
+ *  GitHub, which is exactly "any of the repositories I configured". */
+function repoScope(repos: string[]): string {
+  return repos.map((r) => `repo:${r}`).join(' ')
+}
+
+function searchPath(q: string, sorted: boolean): string {
+  const params = new URLSearchParams({
+    q,
+    per_page: String(PAGE_SIZE),
+    // GitHub's issue search moved to the advanced syntax in 2025; asking for it
+    // explicitly keeps this on the supported path rather than a legacy default.
+    advanced_search: 'true',
+  })
+  if (sorted) {
+    params.set('sort', 'updated')
+    params.set('order', 'desc')
+  }
+  return `/search/issues?${params.toString()}`
+}
+
+export function createGithubProvider(transport: Transport = tauriTransport): IssueProvider {
+  return {
+    id: 'github',
+
+    // Both halves are required: a token with no repositories has nothing to
+    // search, and searching all of GitHub instead would be a different feature.
+    // Which half is missing is the caller's to report — saving a token and then
+    // being told to connect GitHub is not a diagnosis anyone can act on.
+    async configuration() {
+      if ((await getSecret(GITHUB_ACCOUNT)) === null) return 'noToken'
+      return (await loadRepos()).length === 0 ? 'noScope' : 'ready'
+    },
+
+    async search(query: string, signal?: AbortSignal) {
+      const repos = await loadRepos()
+      if (repos.length === 0) return []
+      // The term goes in unquoted so a user's own qualifiers ("label:bug",
+      // "author:dana") still work — the box searches GitHub, not a substring.
+      const data = await execute<{ items?: GithubNode[] }>(
+        transport,
+        searchPath(`${query} ${repoScope(repos)}`, false),
+        signal,
+      )
+      return toIssues(data?.items ?? [])
+    },
+
+    async suggest(options: SuggestOptions, signal?: AbortSignal) {
+      const repos = await loadRepos()
+      if (repos.length === 0) return []
+      const terms = [repoScope(repos)]
+      // assignee:@me resolves against the token's own user, so no configured
+      // username is needed — the same trick as Linear's `viewer`.
+      if (options.assignedToMe) terms.push('assignee:@me')
+      if (options.openOnly) terms.push('is:open')
+      const data = await execute<{ items?: GithubNode[] }>(
+        transport,
+        searchPath(terms.join(' '), true),
+        signal,
+      )
+      return toIssues(data?.items ?? [])
+    },
+
+    // A number, not a search term: GitHub's search would happily return every
+    // issue whose text contains "2343", and none of them is issue 2343. Asked
+    // of each configured repository, because a bare number does not say which
+    // one it belongs to — the caller picks when more than one answers.
+    async resolve(reference: string, signal?: AbortSignal) {
+      const number = reference.trim()
+      if (!/^\d+$/.test(number)) return []
+      const found: ExternalIssue[] = []
+      for (const repo of await loadRepos()) {
+        // the issues endpoint serves pull requests too, so one call covers both
+        const node = await execute<GithubNode>(
+          transport,
+          `/repos/${repo}/issues/${number}`,
+          signal,
+          { missingAsNull: true },
+        )
+        if (node) found.push(toIssue(node, repo))
+      }
+      return found
+    },
+
+    async get(externalId: string, signal?: AbortSignal) {
+      const key = parseIssueKey(externalId)
+      // An id that cannot name an issue names no issue — the panel's "no longer
+      // exists" is a truer answer than an error offering a retry that can never
+      // succeed.
+      if (!key) return null
+      // The issues endpoint serves pull requests too, so one call covers both.
+      const node = await execute<GithubNode>(
+        transport,
+        `/repos/${key.repo}/issues/${key.number}`,
+        signal,
+        { missingAsNull: true },
+      )
+      if (!node) return null
+      return {
+        ...toIssue(node, key.repo),
+        description: node.body ?? null,
+        // `assignees` first: GitHub is removing the singular `assignee` field,
+        // which was only ever the first of this array anyway. The fallback keeps
+        // working against API versions that still send it.
+        assigneeName: node.assignees?.[0]?.login ?? node.assignee?.login ?? null,
+        // GitHub's nearest thing to Linear's team; the detail view labels it
+        // "Repository" rather than "Team" for this source.
+        teamName: key.repo,
+        // GitHub has no priority field — labels are where projects put one, and
+        // those are already rendered.
+        priorityLabel: null,
+        labels: (node.labels ?? []).map((l) => (typeof l === 'string' ? l : l.name)),
+        updatedAt: node.updated_at ?? null,
+      }
+    },
+  }
+}
+
+/** Validate a token before storing it: an unvalidated key produces a panel that
+ *  silently returns nothing. Takes the token directly — it is not stored yet. */
+export async function verifyToken(
+  token: string,
+  transport: Transport = tauriTransport,
+): Promise<TokenCheck> {
+  try {
+    const response = await transport(`${GITHUB_ENDPOINT}/user`, {
+      method: 'GET',
+      headers: headers(token),
+    })
+    if (response.status === 401 || response.status === 403) {
+      return { ok: false, message: 'Authentication failed' }
+    }
+    if (!response.ok) return { ok: false, message: `GitHub returned ${response.status}` }
+    const body = (await response.json()) as { login?: string }
+    if (!body.login) return { ok: false, message: 'Unexpected response from GitHub' }
+    return { ok: true, name: body.login }
+  } catch (err) {
+    return { ok: false, message: (err as Error).message }
+  }
+}

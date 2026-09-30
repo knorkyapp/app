@@ -1,0 +1,184 @@
+<script setup lang="ts">
+import { PanelLeftClose, PanelLeftOpen, History, Check, TriangleAlert } from '@lucide/vue'
+import { useSettingsStore } from '@/stores/settings'
+import { useUiStore } from '@/stores/ui'
+import { useBreadcrumbsStore } from '@/stores/breadcrumbs'
+import Breadcrumbs from '@/components/Breadcrumbs.vue'
+import SyncIndicator from '@/components/SyncIndicator.vue'
+
+const settings = useSettingsStore()
+const ui = useUiStore()
+const crumbs = useBreadcrumbsStore()
+</script>
+
+<template>
+  <footer class="statusbar">
+    <button
+      class="sb-item"
+      data-test="toggle-sidebar"
+      :title="settings.sidebarCollapsed ? $t('nav.expand') : $t('nav.collapse')"
+      @click="settings.sidebarCollapsed = !settings.sidebarCollapsed"
+    >
+      <component :is="settings.sidebarCollapsed ? PanelLeftOpen : PanelLeftClose" :size="14" />
+    </button>
+
+    <!-- where you are, published by whichever page is on screen -->
+    <Breadcrumbs v-if="crumbs.items.length" :items="crumbs.items" class="sb-crumbs" />
+
+    <span v-if="ui.pendingChord" class="sb-chord" data-test="statusbar-chord">
+      {{ ui.pendingChord }}
+    </span>
+
+    <span class="sb-spacer" />
+
+    <!-- transient note about work that finished; clears itself, see ui.flashStatus -->
+    <Transition name="sb-flash">
+      <span
+        v-if="ui.statusFlash"
+        class="sb-flash"
+        :class="ui.statusFlash.tone"
+        role="status"
+        aria-live="polite"
+        data-test="statusbar-flash"
+      >
+        <component
+          :is="ui.statusFlash.tone === 'error' ? TriangleAlert : Check"
+          :size="13"
+          aria-hidden="true"
+        />
+        {{ ui.statusFlash.message }}
+      </span>
+    </Transition>
+
+    <!-- only while signed in with sync on; renders nothing otherwise -->
+    <SyncIndicator />
+
+    <RouterLink
+      to="/history"
+      class="sb-item"
+      data-test="statusbar-history"
+      :title="$t('nav.history')"
+      :aria-label="$t('nav.history')"
+    >
+      <History :size="14" />
+    </RouterLink>
+  </footer>
+</template>
+
+<style scoped>
+.statusbar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  /* Mirror of the TitleBar centering trick: the white bottom gutter above this
+     bar blends in, so its 26px of centered content reads low. Grow the bar by
+     --gutter and pull it back up with a negative top margin — its white now
+     covers that gutter and its content centers across the full visual band,
+     while the content well above stays put. flex: 0 0 keeps the height from
+     being squeezed by content pressure; position: relative keeps the bar
+     painting over the overlapped gutter. */
+  flex: 0 0 calc(26px + var(--gutter));
+  height: calc(26px + var(--gutter));
+  margin-top: calc(-1 * var(--gutter));
+  padding: 0 var(--space-2);
+  background: var(--surface);
+}
+/* Every item in the bar shares one 20px box and one line-height, so an icon
+   button, a text chip and the trail all centre on the same line instead of each
+   sitting wherever its own inherited line-height (1.5, from body) puts it. */
+.sb-item,
+.sb-crumbs,
+.sb-chord,
+.sb-flash {
+  height: 20px;
+  line-height: 1;
+}
+.sb-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--space-1);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background 0.12s ease,
+    color 0.12s ease;
+}
+.sb-item:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+/* the trail yields before the bar's controls do: it is the only part that can
+   be arbitrarily long, and it ellipsises rather than pushing them off the end */
+.sb-crumbs {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+/* pushes History to the far (right) end of the bar */
+.sb-spacer {
+  flex: 1 1 auto;
+}
+.sb-item.router-link-active {
+  color: var(--primary);
+}
+.sb-chord {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+/* Borrows the chord chip's treatment on purpose. Muted text with no ground of
+   its own goes unnoticed here, in the far corner from whatever the user just
+   clicked. A tinted chip with an icon is the least this can be and still be
+   noticed. */
+.sb-flash {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sb-flash.error {
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+  color: var(--danger);
+}
+.sb-flash-enter-active,
+.sb-flash-leave-active {
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease;
+}
+.sb-flash-enter-from,
+.sb-flash-leave-to {
+  opacity: 0;
+  transform: translateY(4px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sb-flash-enter-active,
+  .sb-flash-leave-active {
+    transition: opacity 0.18s ease;
+  }
+  .sb-flash-enter-from,
+  .sb-flash-leave-to {
+    transform: none;
+  }
+}
+</style>

@@ -1,0 +1,171 @@
+import { describe, it, expect, beforeEach } from 'vitest'
+import { mount, flushPromises } from '@vue/test-utils'
+import { createPinia, setActivePinia, type Pinia } from 'pinia'
+import { useTasksStore } from '@/stores/tasks'
+import { useProjectsStore } from '@/stores/projects'
+import { useClientsStore } from '@/stores/clients'
+import TaskPickerModal from './TaskPickerModal.vue'
+import type { Client, Project, Task } from '@/domain/types'
+
+function task(id: string, title: string, done = false): Task {
+  return {
+    id,
+    projectId: 'p1',
+    parentId: null,
+    title,
+    estimateMinutes: null,
+    billable: true,
+    done,
+    notes: '',
+    tagIds: [] as string[],
+    sortOrder: 0,
+    hourlyRateCents: null,
+    createdAt: '',
+    updatedAt: '',
+    deletedAt: null,
+  }
+}
+
+const fixtureClient = {
+  id: 'c1',
+  workspaceId: 'w1',
+  name: 'Acme',
+  color: '#3257e8',
+  icon: '',
+  hourlyRateCents: null,
+  currency: 'EUR',
+  lexwareContactId: null,
+  taxType: 'net',
+  taxRatePercentage: 19,
+  goals: [],
+  archived: false,
+  createdAt: '',
+  updatedAt: '',
+  deletedAt: null,
+} as Client
+
+const fixtureProject = {
+  id: 'p1',
+  workspaceId: 'w1',
+  clientId: 'c1',
+  name: 'Website',
+  color: '#1f9d57',
+  hourlyRateCents: null,
+  archived: false,
+  createdAt: '',
+  updatedAt: '',
+  deletedAt: null,
+} as Project
+
+// "Archive" is done and declared in the middle, so the active-first sort has to
+// actually move it to the end — insertion order alone would not put it there.
+const tasks = [task('t1', 'Build login'), task('t2', 'Deploy'), task('t3', 'Archive', true)]
+
+function seed(): Pinia {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  useClientsStore().lookup = new Map([[fixtureClient.id, fixtureClient]])
+  useProjectsStore().lookup = new Map([[fixtureProject.id, fixtureProject]])
+  useTasksStore().lookup = new Map(tasks.map((t) => [t.id, t]))
+  return pinia
+}
+
+async function mountPicker(selectedIds: string[] = []) {
+  const pinia = seed()
+  const wrapper = mount(TaskPickerModal, {
+    props: { selectedIds },
+    global: { plugins: [pinia] },
+  })
+  await flushPromises()
+  return wrapper
+}
+
+const titles = (w: Awaited<ReturnType<typeof mountPicker>>) =>
+  w.findAll('[data-test="task-picker-result"]').map((r) => r.text())
+
+describe('TaskPickerModal', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+
+  it('lists tasks before anything is typed, so it opens browsable', async () => {
+    const wrapper = await mountPicker()
+    expect(wrapper.findAll('[data-test="task-picker-result"]')).toHaveLength(3)
+  })
+
+  it('sorts done tasks last', async () => {
+    const wrapper = await mountPicker()
+    expect(titles(wrapper).at(-1)).toContain('Archive')
+  })
+
+  it('shows each task with its client and project for disambiguation', async () => {
+    const wrapper = await mountPicker()
+    expect(titles(wrapper)[0]).toContain('Acme · Website')
+  })
+
+  it('emits the id and closes when a result is clicked', async () => {
+    const wrapper = await mountPicker()
+    await wrapper.findAll('[data-test="task-picker-result"]')[1].trigger('click')
+
+    expect(wrapper.emitted('select')?.[0]).toEqual(['t2'])
+    expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+
+  it('picks the highlighted result on Enter, not always the first', async () => {
+    const wrapper = await mountPicker()
+    const input = wrapper.find('[data-test="task-picker-input"]')
+
+    await input.trigger('keydown', { key: 'ArrowDown' })
+    await input.trigger('keydown', { key: 'Enter' })
+
+    expect(wrapper.emitted('select')?.[0]).toEqual(['t2'])
+  })
+
+  it('clamps the highlight at the ends rather than wrapping', async () => {
+    const wrapper = await mountPicker()
+    const input = wrapper.find('[data-test="task-picker-input"]')
+
+    // already at the top; ArrowUp must not jump to the bottom of the list
+    await input.trigger('keydown', { key: 'ArrowUp' })
+    await input.trigger('keydown', { key: 'Enter' })
+
+    expect(wrapper.emitted('select')?.[0]).toEqual(['t1'])
+  })
+
+  it('resets the highlight when the query changes', async () => {
+    const wrapper = await mountPicker()
+    const input = wrapper.find('[data-test="task-picker-input"]')
+
+    await input.trigger('keydown', { key: 'ArrowDown' }) // highlight index 1
+    // "e" matches Deploy and Archive but not "Build login", so the result set
+    // shrinks to two: Deploy (active) first, Archive (done) second.
+    await input.setValue('e')
+    await flushPromises()
+    await input.trigger('keydown', { key: 'Enter' })
+
+    // With the reset, Enter takes index 0 = Deploy. Without it the stale
+    // index 1 would pick Archive instead.
+    expect(wrapper.emitted('select')?.[0]).toEqual(['t2'])
+  })
+
+  it('closes on Escape and on a scrim click', async () => {
+    const onEscape = await mountPicker()
+    await onEscape.find('[data-test="task-picker-input"]').trigger('keyup', { key: 'Escape' })
+    expect(onEscape.emitted('close')).toHaveLength(1)
+
+    const onScrim = await mountPicker()
+    await onScrim.find('[data-test="task-picker"]').trigger('click')
+    expect(onScrim.emitted('close')).toHaveLength(1)
+  })
+
+  it('says so when everything is already picked, rather than showing a blank box', async () => {
+    const wrapper = await mountPicker(['t1', 't2', 't3'])
+    expect(wrapper.findAll('[data-test="task-picker-result"]')).toHaveLength(0)
+    expect(wrapper.find('[data-test="task-picker-empty"]').text()).toContain('No tasks left')
+  })
+
+  it('distinguishes "no match" from "nothing left to pick"', async () => {
+    const wrapper = await mountPicker()
+    await wrapper.find('[data-test="task-picker-input"]').setValue('zzzz')
+    await flushPromises()
+    expect(wrapper.find('[data-test="task-picker-empty"]').text()).toContain('No task matches')
+  })
+})

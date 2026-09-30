@@ -1,0 +1,62 @@
+# sync-api
+
+The sync service: verifies the Logto sign-in, mints PowerSync tokens, applies
+uploaded changes to Postgres, and reads the change log back. See
+[`docs/sync.md`](../docs/sync.md) for how sync works, including the "Upload
+protocol" and the "Conflict rules".
+
+## Running it
+
+```sh
+cargo run                 # same as `cargo run -- serve`
+cargo run -- gen-key      # prints a fresh SYNC_SIGNING_KEY on stdout
+cargo run -- healthcheck  # exit 0 if 127.0.0.1:8080/health answers 200; the container healthcheck
+```
+
+Debug builds also have `mint-dev-token <sub>`, which prints a PowerSync token
+for `sub` signed with `SYNC_SIGNING_KEY`, for poking at PowerSync without a
+Logto sign-in.
+
+`serve` runs pending migrations against `DATABASE_URL` and then listens on
+`BIND`. It refuses to start if a required environment variable is missing,
+naming the variable in the error.
+
+Inside `docker compose` (see the repo root `docker-compose.yml`), this is the
+`api` service.
+
+## Testing
+
+Tests run against the Postgres started by `docker compose` (service
+`knorky-postgres-1`), not a separate test database server. Only
+`tests/schema_consistency.rs` uses `#[sqlx::test]`'s throwaway
+database-per-test; every other test writes uniquely-named rows (see
+`tests/common/mod.rs`'s `unique_user_id`) straight into the shared `postgres`
+database and never cleans them up — row-count assertions must not assume the
+database starts empty.
+
+```sh
+DATABASE_URL=postgres://knorky:<POSTGRES_PASSWORD>@127.0.0.1:5432/postgres cargo test
+```
+
+`<POSTGRES_PASSWORD>` is the value of `POSTGRES_PASSWORD` in the repo's
+`.env` (gitignored, never commit it). The `knorky` user is Postgres's
+superuser in this compose setup, which is what lets it create and drop
+databases on demand.
+
+```sh
+cargo clippy --all-targets -- -D warnings
+```
+
+## Environment variables
+
+| Variable               | What it is for                                                                                                                                                                                                                                                                                        |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`         | The Postgres connection the service writes to.                                                                                                                                                                                                                                                        |
+| `BIND`                 | The address the HTTP server listens on. Defaults to `0.0.0.0:8080`.                                                                                                                                                                                                                                   |
+| `OIDC_ISSUER`          | The Logto issuer that signs access tokens; compared verbatim against the token's `iss`.                                                                                                                                                                                                               |
+| `OIDC_FETCH_BASE`      | Optional. Replaces the issuer's origin when _fetching_ Logto's discovery document and JWKS — `iss` is still checked against `OIDC_ISSUER`. Needed inside docker compose, where the service reaches Logto by its service name.                                                                         |
+| `API_RESOURCE`         | The audience Logto access tokens must carry.                                                                                                                                                                                                                                                          |
+| `SYNC_SIGNING_KEY`     | A base64-encoded PKCS#8 PEM P-256 private key. Signs the PowerSync tokens this service mints. Generate one with `cargo run -- gen-key`.                                                                                                                                                               |
+| `POWERSYNC_PUBLIC_URL` | The PowerSync endpoint returned to clients in `GET /sync/token`.                                                                                                                                                                                                                                      |
+| `POWERSYNC_AUDIENCE`   | The `aud` claim minted PowerSync tokens carry; must match `docker/powersync/service.yaml`. Defaults to `powersync`.                                                                                                                                                                                   |
+| `TRUST_PROXY_HEADER`   | Optional, `1`/`true` or `0`/`false` (default). Rate-limits by the client address a reverse proxy forwards (`X-Forwarded-For`) instead of the TCP peer. Turn it on only behind a proxy that sets that header itself, such as Railway's edge; anywhere else a client could forge it to dodge the limit. |

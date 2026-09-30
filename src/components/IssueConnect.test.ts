@@ -1,0 +1,277 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { mount, flushPromises } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryAdapter } from '@/storage/memoryAdapter'
+import { __setRepository, getRepository } from '@/storage'
+import { useTaskLinksStore } from '@/stores/taskLinks'
+import {
+  issueProvidersKey,
+  IssueApiError,
+  type ExternalIssue,
+  type IssueProvider,
+} from '@/integrations/issues/types'
+import IssueConnect from './IssueConnect.vue'
+import type { Task } from '@/domain/types'
+
+const linearIssue: ExternalIssue = {
+  source: 'linear',
+  externalId: 'uuid-1',
+  identifier: 'ENG-555',
+  title: 'Fix login',
+  url: 'https://linear.app/acme/issue/ENG-555',
+  stateName: 'Todo',
+  kind: 'issue',
+}
+
+function ghIssue(repo: string): ExternalIssue {
+  return {
+    source: 'github',
+    externalId: `${repo}#2343`,
+    identifier: `${repo.split('/')[1]}#2343`,
+    title: 'Bump the parser',
+    url: `https://github.com/${repo}/issues/2343`,
+    stateName: 'Open',
+    kind: 'issue',
+  }
+}
+
+function provider(id: IssueProvider['id'], over: Partial<IssueProvider> = {}): IssueProvider {
+  return {
+    id,
+    configuration: async () => 'ready',
+    search: async () => [],
+    suggest: async () => [],
+    get: async () => null,
+    resolve: async () => [],
+    ...over,
+  }
+}
+
+async function seedTask(title: string): Promise<Task> {
+  const repo = await getRepository()
+  const project = await repo.createProject({ name: 'Web', color: '#00ff00', workspaceId: 'w1' })
+  return repo.createTask({ projectId: project.id, title })
+}
+
+function mountConnect(task: Task, providers: Record<'linear' | 'github', IssueProvider>) {
+  return mount(IssueConnect, {
+    props: { task },
+    global: { provide: { [issueProvidersKey as symbol]: providers } },
+  })
+}
+
+describe('IssueConnect', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    __setRepository(createMemoryAdapter())
+  })
+  afterEach(() => __setRepository(null))
+
+  it('offers Linear for a title naming a Linear issue', async () => {
+    const task = await seedTask('Fix login #ENG-555')
+    const wrapper = mountConnect(task, {
+      linear: provider('linear'),
+      github: provider('github'),
+    })
+    expect(wrapper.find('[data-test="issue-connect"]').text()).toBe('Connect #ENG-555 to Linear')
+  })
+
+  it('offers GitHub for a title naming a bare number', async () => {
+    const task = await seedTask('Bump the parser #2343')
+    const wrapper = mountConnect(task, {
+      linear: provider('linear'),
+      github: provider('github'),
+    })
+    expect(wrapper.find('[data-test="issue-connect"]').text()).toBe('Connect #2343 to GitHub')
+  })
+
+  it('renders nothing when the title names no issue', async () => {
+    const task = await seedTask('Fix login')
+    const wrapper = mountConnect(task, {
+      linear: provider('linear'),
+      github: provider('github'),
+    })
+    expect(wrapper.find('[data-test="issue-connect"]').exists()).toBe(false)
+  })
+
+  // nothing is fetched until the button is pressed: a title is not a promise
+  // that the issue exists, and every task on screen would otherwise cost a request
+  it('asks the provider only once the offer is taken', async () => {
+    const resolve = vi.fn(async () => [linearIssue])
+    const task = await seedTask('Fix login #ENG-555')
+    const wrapper = mountConnect(task, {
+      linear: provider('linear', { resolve }),
+      github: provider('github'),
+    })
+    await flushPromises()
+    expect(resolve).not.toHaveBeenCalled()
+
+    await wrapper.find('[data-test="issue-connect"]').trigger('click')
+    await flushPromises()
+    expect(resolve).toHaveBeenCalledWith('ENG-555', expect.any(AbortSignal))
+  })
+
+  it('stores the link when exactly one issue answers', async () => {
+    const task = await seedTask('Fix login #ENG-555')
+    const wrapper = mountConnect(task, {
+      linear: provider('linear', { resolve: async () => [linearIssue] }),
+      github: provider('github'),
+    })
+    await wrapper.find('[data-test="issue-connect"]').trigger('click')
+    await flushPromises()
+
+    const repo = await getRepository()
+    expect(await repo.getTaskLink(task.id)).toMatchObject({
+      source: 'linear',
+      externalId: 'uuid-1',
+      identifier: 'ENG-555',
+      url: 'https://linear.app/acme/issue/ENG-555',
+    })
+    // the store is what the badge beside this button reads
+    expect(useTaskLinksStore().linkFor(task.id)).toMatchObject({ identifier: 'ENG-555' })
+  })
+
+  // the same number exists in every configured repository, so picking one for
+  // the user would silently link the wrong issue
+  it('asks which one when several repositories answer', async () => {
+    const task = await seedTask('Bump the parser #2343')
+    const wrapper = mountConnect(task, {
+      linear: provider('linear'),
+      github: provider('github', {
+        resolve: async () => [ghIssue('acme/web'), ghIssue('acme/api')],
+      }),
+    })
+    await wrapper.find('[data-test="issue-connect"]').trigger('click')
+    await flushPromises()
+
+    const choices = wrapper.findAll('[data-test="issue-connect-choice"]')
+    expect(choices).toHaveLength(2)
+    const repo = await getRepository()
+    expect(await repo.getTaskLink(task.id)).toBeNull()
+
+    await choices[1].trigger('click')
+    await flushPromises()
+    expect(await repo.getTaskLink(task.id)).toMatchObject({ externalId: 'acme/api#2343' })
+    expect(wrapper.find('[data-test="issue-connect-choice"]').exists()).toBe(false)
+  })
+
+  it('says so when the provider knows of no such issue', async () => {
+    const task = await seedTask('Fix login #ENG-555')
+    const wrapper = mountConnect(task, {
+      linear: provider('linear', { resolve: async () => [] }),
+      github: provider('github'),
+    })
+    await wrapper.find('[data-test="issue-connect"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-test="issue-connect-error"]').text()).toBe(
+      'Linear has no issue #ENG-555.',
+    )
+  })
+
+  // "no such issue" over a provider that was never connected sends the user
+  // looking at Linear for a problem that is in Settings
+  it('reports an unconnected provider rather than searching it', async () => {
+    const resolve = vi.fn(async () => [])
+    const task = await seedTask('Fix login #ENG-555')
+    const wrapper = mountConnect(task, {
+      linear: provider('linear', { configuration: async () => 'noToken', resolve }),
+      github: provider('github'),
+    })
+    await wrapper.find('[data-test="issue-connect"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-test="issue-connect-error"]').text()).toBe(
+      'Connect Linear to search issues.',
+    )
+    expect(resolve).not.toHaveBeenCalled()
+  })
+
+  it('reports a connected GitHub with no repositories as the missing half it is', async () => {
+    const task = await seedTask('Bump the parser #2343')
+    const wrapper = mountConnect(task, {
+      linear: provider('linear'),
+      github: provider('github', { configuration: async () => 'noScope' }),
+    })
+    await wrapper.find('[data-test="issue-connect"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-test="issue-connect-error"]').text()).toContain(
+      'no repositories are configured',
+    )
+  })
+
+  it('describes a provider failure in the words the Issues panel uses', async () => {
+    const task = await seedTask('Fix login #ENG-555')
+    const wrapper = mountConnect(task, {
+      linear: provider('linear', {
+        resolve: async () => {
+          throw new IssueApiError('auth', 'nope')
+        },
+      }),
+      github: provider('github'),
+    })
+    await wrapper.find('[data-test="issue-connect"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-test="issue-connect-error"]').text()).toBe(
+      'Linear rejected the token.',
+    )
+  })
+
+  it('reports a link that storage refuses', async () => {
+    const task = await seedTask('Fix login #ENG-555')
+    const other = await seedTask('Also #ENG-555')
+    // the issue already belongs to another task — one issue, one task
+    await useTaskLinksStore().link(other.id, {
+      source: 'linear',
+      externalId: 'uuid-1',
+      identifier: 'ENG-555',
+      url: 'https://linear.app/acme/issue/ENG-555',
+    })
+
+    const wrapper = mountConnect(task, {
+      linear: provider('linear', { resolve: async () => [linearIssue] }),
+      github: provider('github'),
+    })
+    await wrapper.find('[data-test="issue-connect"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-test="issue-connect-error"]').text()).toMatch(/already linked/i)
+  })
+
+  // what the link means for the task's own title is the caller's business:
+  // this offer unmounts the moment the badge replaces it
+  it('announces the issue it connected', async () => {
+    const task = await seedTask('Fix login #ENG-555')
+    const wrapper = mountConnect(task, {
+      linear: provider('linear', { resolve: async () => [linearIssue] }),
+      github: provider('github'),
+    })
+    await wrapper.find('[data-test="issue-connect"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.emitted('connected')).toEqual([[linearIssue]])
+  })
+
+  it('announces nothing when the link was refused', async () => {
+    const task = await seedTask('Fix login #ENG-555')
+    const wrapper = mountConnect(task, {
+      linear: provider('linear', { resolve: async () => [] }),
+      github: provider('github'),
+    })
+    await wrapper.find('[data-test="issue-connect"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.emitted('connected')).toBeUndefined()
+  })
+
+  // the drawer is reused for whichever task is open
+  it('drops a stale message when the task changes', async () => {
+    const task = await seedTask('Fix login #ENG-555')
+    const wrapper = mountConnect(task, {
+      linear: provider('linear', { resolve: async () => [] }),
+      github: provider('github'),
+    })
+    await wrapper.find('[data-test="issue-connect"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-test="issue-connect-error"]').exists()).toBe(true)
+
+    await wrapper.setProps({ task: { ...task, id: 'other', title: 'Something else #ENG-9' } })
+    await flushPromises()
+    expect(wrapper.find('[data-test="issue-connect-error"]').exists()).toBe(false)
+  })
+})

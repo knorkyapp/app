@@ -1,0 +1,132 @@
+//! The router and its layers.
+//!
+//! - `tower_http::request_id` stamps every request with an `x-request-id`
+//!   (a fresh UUID, or the caller's own value if it already sent one),
+//!   propagated onto the response unchanged.
+//! - `tower_http::trace` logs that request id alongside method, path,
+//!   status and latency — never headers, so `Authorization` is never
+//!   logged.
+//! - A 4 MiB request body limit (`tower_http::limit`), applied to every
+//!   route including `/health`.
+//! - A request timeout: 120 s for `POST /sync/upload`, 30 s for everything
+//!   else. Through Docker Desktop's port forwarding on Windows, a round trip
+//!   to Postgres that takes ~0.05 ms in-compose takes ~55 ms, which turns a
+//!   500-op upload into ~64 s, so upload alone gets the longer budget.
+//! - `tower_governor`, keyed by peer IP: 30 requests/s, burst 120 (a
+//!   reconnecting device drains its queued ops in bursts). `/health` is
+//!   exempt — it's polled far more often than any one device syncs, by
+//!   docker compose and by whoever is watching the service from outside.
+//!   With `TRUST_PROXY_HEADER` on, keyed by the proxy-forwarded client
+//!   address instead (`SmartIpKeyExtractor`), since behind a proxy every
+//!   peer is the proxy.
+//!
+//! Both `serve` and `test_support::spawn_app` must run this router through
+//! `into_make_service_with_connect_info::<SocketAddr>()`: the governor's
+//! default key extractor reads the peer IP from `ConnectInfo`, and without
+//! it every request fails with "Unable to extract key".
+
+use std::time::Duration;
+
+use axum::extract::Request;
+use axum::http::StatusCode;
+use axum::routing::{get, post};
+use axum::Router;
+use tower_governor::governor::GovernorConfigBuilder;
+use tower_governor::key_extractor::SmartIpKeyExtractor;
+use tower_governor::GovernorLayer;
+use tower_http::limit::RequestBodyLimitLayer;
+use tower_http::request_id::{MakeRequestUuid, PropagateRequestIdLayer, SetRequestIdLayer};
+use tower_http::timeout::TimeoutLayer;
+use tower_http::trace::TraceLayer;
+use tracing::Span;
+
+use crate::routes::{health, history, status, sync_token, upload};
+use crate::AppState;
+
+/// The largest request body any route accepts.
+const MAX_BODY_BYTES: usize = 4 * 1024 * 1024;
+
+/// Sustained rate and burst capacity for the per-IP rate limit.
+const RATE_LIMIT_PER_SECOND: u64 = 30;
+const RATE_LIMIT_BURST: u32 = 120;
+
+const UPLOAD_TIMEOUT: Duration = Duration::from_secs(120);
+const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// The header `SetRequestIdLayer`/`PropagateRequestIdLayer` are configured
+/// for below. `tower_http::request_id::X_REQUEST_ID` is the same value but
+/// private to that crate, so `make_span` needs its own copy to read it back.
+const REQUEST_ID_HEADER: &str = "x-request-id";
+
+pub fn router(state: AppState) -> Router {
+    // Every route but upload: the default 30 s timeout.
+    let other_routes = Router::new()
+        .route("/sync/status", get(status::status))
+        .route("/sync/token", get(sync_token::token))
+        .route("/sync/history", get(history::history))
+        .route("/.well-known/jwks.json", get(sync_token::jwks))
+        .layer(TimeoutLayer::with_status_code(
+            StatusCode::REQUEST_TIMEOUT,
+            DEFAULT_TIMEOUT,
+        ));
+
+    // Upload alone: the 120 s timeout its slower round trips need (see the
+    // module docs above).
+    let upload_route = Router::new()
+        .route("/sync/upload", post(upload::upload))
+        .layer(TimeoutLayer::with_status_code(
+            StatusCode::REQUEST_TIMEOUT,
+            UPLOAD_TIMEOUT,
+        ));
+
+    // Both, rate-limited together — everything except `/health`. The two
+    // key extractors are different types, hence a layer per branch.
+    let governed = other_routes.merge(upload_route);
+    let mut limit = GovernorConfigBuilder::default();
+    limit
+        .period(Duration::from_nanos(1_000_000_000 / RATE_LIMIT_PER_SECOND))
+        .burst_size(RATE_LIMIT_BURST);
+    const NON_ZERO: &str = "the rate limit's period and burst size are both non-zero";
+    let governed = if state.trust_proxy_header {
+        governed.layer(GovernorLayer::new(
+            limit
+                .key_extractor(SmartIpKeyExtractor)
+                .finish()
+                .expect(NON_ZERO),
+        ))
+    } else {
+        governed.layer(GovernorLayer::new(limit.finish().expect(NON_ZERO)))
+    };
+
+    Router::new()
+        .route("/health", get(health::health))
+        .merge(governed)
+        .layer(RequestBodyLimitLayer::new(MAX_BODY_BYTES))
+        // Propagate first (innermost): by the time a response reaches this
+        // layer, `SetRequestIdLayer` (outermost, below) has already stamped
+        // the request, so the id it copies onto the response is always the
+        // one this same request carried.
+        .layer(PropagateRequestIdLayer::x_request_id())
+        .layer(TraceLayer::new_for_http().make_span_with(make_span))
+        // Outermost: assigns the id (or keeps the caller's own) before
+        // anything else — including `make_span` above — sees the request.
+        .layer(SetRequestIdLayer::x_request_id(MakeRequestUuid))
+        .with_state(state)
+}
+
+/// One span per request: method, path and the request id `SetRequestIdLayer`
+/// has already stamped onto it — never headers in general, so
+/// `Authorization` is never logged.
+fn make_span(request: &Request) -> Span {
+    let request_id = request
+        .headers()
+        .get(REQUEST_ID_HEADER)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or_default();
+    tracing::info_span!(
+        "request",
+        method = %request.method(),
+        path = %request.uri().path(),
+        request_id,
+    )
+}

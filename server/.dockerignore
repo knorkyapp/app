@@ -1,0 +1,6 @@
+# Keeps the build context small and stops it from invalidating the
+# `cargo build` layer for changes that can't affect the binary.
+target
+tests
+README.md
+*.md

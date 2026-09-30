@@ -1,0 +1,87 @@
+import { describe, it, expect, beforeEach } from 'vitest'
+import { setActivePinia, createPinia } from 'pinia'
+import { createMemoryAdapter } from '@/storage/memoryAdapter'
+import { __setRepository } from '@/storage'
+import { useWorkspacesStore } from './workspaces'
+
+describe('workspacesStore', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    __setRepository(createMemoryAdapter())
+  })
+
+  it('loads an empty list initially', async () => {
+    const store = useWorkspacesStore()
+    await store.load()
+    expect(store.items).toEqual([])
+    expect(store.loading).toBe(false)
+  })
+
+  it('creates a workspace and reflects it in items', async () => {
+    const store = useWorkspacesStore()
+    await store.create({ name: 'Acme', color: '#ff0000' })
+    expect(store.items).toHaveLength(1)
+    expect(store.items[0].name).toBe('Acme')
+  })
+
+  it('captures validation errors instead of throwing through load', async () => {
+    const store = useWorkspacesStore()
+    await expect(store.create({ name: '', color: 'red' })).rejects.toThrow()
+    expect(store.error).not.toBeNull()
+    expect(store.items).toHaveLength(0)
+  })
+
+  it('archives a workspace (drops from items)', async () => {
+    const store = useWorkspacesStore()
+    await store.create({ name: 'Acme', color: '#ff0000' })
+    await store.archive(store.items[0].id)
+    expect(store.items).toHaveLength(0)
+  })
+
+  it('loadAll fills the lookup including archived', async () => {
+    const store = useWorkspacesStore()
+    await store.create({ name: 'Active', color: '#ff0000' })
+    await store.create({ name: 'Gone', color: '#00ff00' })
+    await store.archive(store.items[1] ? store.items[1].id : store.items[0].id)
+    await store.loadAll()
+    expect(store.lookup.size).toBe(2) // archived still present in lookup
+  })
+
+  it('remove() permanently deletes a workspace (gone from allItems)', async () => {
+    const store = useWorkspacesStore()
+    const w = await store.create({ name: 'Acme', color: '#ff0000' })
+    await store.remove(w!.id)
+    await store.loadAll()
+    expect(store.items).toHaveLength(0)
+    expect(store.allItems).toHaveLength(0)
+  })
+
+  it('allItems lists active first then archived', async () => {
+    const store = useWorkspacesStore()
+    const active = await store.create({ name: 'Active', color: '#ff0000' })
+    const gone = await store.create({ name: 'Gone', color: '#00ff00' })
+    await store.archive(gone!.id)
+
+    expect(store.items.map((w) => w.name)).toEqual(['Active']) // active only
+    expect(store.allItems.map((w) => w.name)).toEqual(['Active', 'Gone']) // archived last
+    expect(store.allItems.find((w) => w.id === active!.id)?.archived).toBe(false)
+    expect(store.allItems.find((w) => w.id === gone!.id)?.archived).toBe(true)
+  })
+
+  describe('ensureDefault', () => {
+    it('creates a default workspace when none exists', async () => {
+      const store = useWorkspacesStore()
+      const w = await store.ensureDefault()
+      expect(w.name).toBe('My Workspace')
+      expect(store.allItems).toHaveLength(1)
+    })
+
+    it('returns the existing workspace when one is already present', async () => {
+      const store = useWorkspacesStore()
+      const created = await store.create({ name: 'Existing', color: '#00ff00' })
+      const w = await store.ensureDefault()
+      expect(w.id).toBe(created!.id)
+      expect(store.allItems).toHaveLength(1)
+    })
+  })
+})

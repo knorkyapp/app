@@ -1,0 +1,271 @@
+import { describe, it, expect } from 'vitest'
+import { createMemoryAdapter } from '@/storage/memoryAdapter'
+import {
+  parseSuperProductivity,
+  importSuperProductivity,
+  type LinkResolver,
+} from './superProductivityImport'
+
+// Trimmed synthetic SP export: one project (Acme) with a section (Frontend),
+// a live task in that section, and an archived done task with no section.
+const raw = {
+  data: {
+    project: {
+      ids: ['p1', 'pEmpty'],
+      entities: {
+        p1: { id: 'p1', title: 'Acme', theme: { primary: '#66BB6A' }, taskIds: ['t1', 't2'] },
+        pEmpty: { id: 'pEmpty', title: 'Inbox', theme: { primary: '#29a1aa' }, taskIds: [] },
+      },
+    },
+    issueProvider: {
+      ids: ['ip1', 'ip2'],
+      entities: {
+        ip1: { id: 'ip1', issueProviderKey: 'LINEAR' },
+        ip2: { id: 'ip2', issueProviderKey: 'GITHUB', repoFullname: 'acme/web' },
+      },
+    },
+    section: {
+      ids: ['s1'],
+      entities: {
+        s1: {
+          id: 's1',
+          title: 'Frontend',
+          contextId: 'p1',
+          contextType: 'PROJECT',
+          taskIds: ['t1'],
+        },
+      },
+    },
+    task: {
+      ids: ['t1'],
+      entities: {
+        t1: {
+          id: 't1',
+          title: 'Build UI',
+          projectId: 'p1',
+          isDone: false,
+          timeSpentOnDay: { '2026-04-22': 3_600_000 },
+          // SP keeps only the provider's own key — no identifier, no url
+          issueType: 'LINEAR',
+          issueProviderId: 'ip1',
+          issueId: '00000000-0000-4000-8000-000000000042',
+        },
+      },
+    },
+    archiveOld: {
+      task: {
+        ids: ['t2'],
+        entities: {
+          t2: {
+            id: 't2',
+            title: 'Old bug',
+            projectId: 'p1',
+            isDone: true,
+            timeSpentOnDay: { '2025-08-07': 1_800_000, '2025-08-08': 0 },
+          },
+        },
+      },
+    },
+  },
+}
+
+describe('parseSuperProductivity', () => {
+  it('maps projects→clients, sections+fallback→projects, tasks and time', () => {
+    const plan = parseSuperProductivity(raw)
+
+    // empty project (Inbox) skipped; Acme imported with its theme color
+    expect(plan.clients).toEqual([{ key: 'p1', name: 'Acme', color: '#66bb6a' }])
+
+    // section project + a fallback project (named after the client) for the section-less task
+    expect(plan.projects).toEqual([
+      { key: 's1', clientKey: 'p1', name: 'Frontend', color: '#66bb6a' },
+      { key: 'fallback:p1', clientKey: 'p1', name: 'Acme', color: '#66bb6a' },
+    ])
+
+    expect(plan.tasks).toEqual([
+      { key: 't1', projectKey: 's1', title: 'Build UI', done: false },
+      { key: 't2', projectKey: 'fallback:p1', title: 'Old bug', done: true },
+    ])
+
+    // one entry per day with ms>0 (the 0ms day is skipped), 1h => start+1h
+    expect(plan.entries).toHaveLength(2)
+    const t1Entry = plan.entries.find((e) => e.taskKey === 't1')!
+    expect(Date.parse(t1Entry.endTime) - Date.parse(t1Entry.startTime)).toBe(3_600_000)
+    expect(plan.entries.some((e) => e.taskKey === 't2')).toBe(true)
+  })
+
+  it('falls back to a default color for invalid/missing theme colors', () => {
+    const plan = parseSuperProductivity({
+      data: {
+        project: { ids: ['p1'], entities: { p1: { id: 'p1', title: 'X', taskIds: ['t1'] } } },
+        task: {
+          ids: ['t1'],
+          entities: { t1: { id: 't1', title: 'a', projectId: 'p1', timeSpentOnDay: {} } },
+        },
+      },
+    })
+    expect(plan.clients[0].color).toBe('#3257e8')
+  })
+
+  it('throws a friendly error for non-SP input', () => {
+    expect(() => parseSuperProductivity({})).toThrow(/Super Productivity/)
+    expect(() => parseSuperProductivity({ data: {} })).toThrow(/Super Productivity/)
+  })
+})
+
+describe('importSuperProductivity (memory adapter)', () => {
+  it('writes clients, projects, tasks (with done) and time entries, all tagged with the given workspace', async () => {
+    const repo = createMemoryAdapter()
+    const summary = await importSuperProductivity(repo, raw, 'w1')
+
+    expect(summary).toEqual({
+      clients: 1,
+      projects: 2,
+      tasks: 2,
+      entries: 2,
+      links: 0,
+      linksSkipped: 1, // no resolver passed: t1's Linear issue cannot be looked up
+    })
+
+    const clients = await repo.listClients()
+    expect(clients.map((c) => c.name)).toEqual(['Acme'])
+    expect(clients.every((c) => c.workspaceId === 'w1')).toBe(true)
+
+    const projects = await repo.listProjects()
+    expect(projects).toHaveLength(2)
+    expect(projects.every((p) => p.workspaceId === 'w1')).toBe(true)
+
+    const tasks = await repo.listTasks({ includeDone: true })
+    expect(tasks).toHaveLength(2)
+    expect(tasks.filter((t) => t.done).map((t) => t.title)).toEqual(['Old bug'])
+
+    // both tasks got their day entries
+    const total = (await Promise.all(tasks.map((t) => repo.listEntriesByTask(t.id)))).flat()
+    expect(total).toHaveLength(2)
+  })
+})
+
+// SP records `issueType`/`issueId` and nothing else, so these tests cover both
+// what is read out of the backup and what happens when the provider cannot fill
+// in the missing identifier and url.
+describe('issue links', () => {
+  const issueBackup = (task: Record<string, unknown>) => ({
+    data: {
+      project: { ids: ['p1'], entities: { p1: { id: 'p1', title: 'Acme' } } },
+      issueProvider: {
+        ids: ['ip1', 'ip2'],
+        entities: {
+          ip1: { id: 'ip1', issueProviderKey: 'LINEAR' },
+          ip2: { id: 'ip2', issueProviderKey: 'GITHUB', repoFullname: 'acme/web' },
+        },
+      },
+      task: { ids: [String(task.id)], entities: { [String(task.id)]: task } },
+    },
+  })
+
+  it('plans a linear link from the task issue fields', () => {
+    const plan = parseSuperProductivity(raw)
+    expect(plan.links).toEqual([
+      {
+        taskKey: 't1',
+        source: 'linear',
+        externalId: '00000000-0000-4000-8000-000000000042',
+      },
+    ])
+  })
+
+  it('prepends the provider repository to a github issue number', () => {
+    const plan = parseSuperProductivity(
+      issueBackup({
+        id: 'g1',
+        title: 'Gh',
+        projectId: 'p1',
+        issueType: 'GITHUB',
+        issueProviderId: 'ip2',
+        issueId: 42, // SP stores github numbers unquoted
+      }),
+    )
+    expect(plan.links).toEqual([{ taskKey: 'g1', source: 'github', externalId: 'acme/web#42' }])
+  })
+
+  it('skips a github task whose provider has no repository', () => {
+    const plan = parseSuperProductivity(
+      issueBackup({
+        id: 'g2',
+        title: 'Gh',
+        projectId: 'p1',
+        issueType: 'GITHUB',
+        issueProviderId: 'ip1', // linear provider: carries no repoFullname
+        issueId: 42,
+      }),
+    )
+    expect(plan.links).toEqual([])
+  })
+
+  it('links only the first of two tasks sharing one issue', () => {
+    const dup = {
+      data: {
+        project: { ids: ['p1'], entities: { p1: { id: 'p1', title: 'Acme' } } },
+        task: {
+          ids: ['a', 'b'],
+          entities: {
+            a: { id: 'a', title: 'A', projectId: 'p1', issueType: 'LINEAR', issueId: 'uuid-1' },
+            b: { id: 'b', title: 'B', projectId: 'p1', issueType: 'LINEAR', issueId: 'uuid-1' },
+          },
+        },
+      },
+    }
+    expect(parseSuperProductivity(dup).links).toEqual([
+      { taskKey: 'a', source: 'linear', externalId: 'uuid-1' },
+    ])
+  })
+
+  it('writes the resolved identifier and url as a task link', async () => {
+    const repo = createMemoryAdapter()
+    const resolve: LinkResolver = async (link) => ({
+      identifier: 'ENG-214',
+      url: `https://linear.app/acme/issue/ENG-214/${link.externalId}`,
+    })
+
+    const summary = await importSuperProductivity(repo, raw, 'w1', resolve)
+    expect(summary.links).toBe(1)
+    expect(summary.linksSkipped).toBe(0)
+
+    const links = await repo.listTaskLinks()
+    expect(links).toHaveLength(1)
+    expect(links[0].source).toBe('linear')
+    expect(links[0].externalId).toBe('00000000-0000-4000-8000-000000000042')
+    expect(links[0].identifier).toBe('ENG-214')
+
+    // the link belongs to the task the issue came from, not just any task
+    const tasks = await repo.listTasks({ includeDone: true })
+    const linked = tasks.find((t) => t.id === links[0].taskId)!
+    expect(linked.title).toBe('Build UI')
+  })
+
+  it('still imports the task when the issue cannot be resolved', async () => {
+    const repo = createMemoryAdapter()
+    const summary = await importSuperProductivity(repo, raw, 'w1', async () => null)
+
+    expect(summary.tasks).toBe(2)
+    expect(summary.links).toBe(0)
+    expect(summary.linksSkipped).toBe(1)
+    expect(await repo.listTaskLinks()).toEqual([])
+  })
+
+  it('still imports the task when the link write is rejected', async () => {
+    const repo = createMemoryAdapter()
+    // an issue a previous import already linked makes createTaskFromIssue throw
+    const resolve: LinkResolver = async () => ({
+      identifier: 'ENG-214',
+      url: 'https://linear.app/acme/issue/ENG-214',
+    })
+    await importSuperProductivity(repo, raw, 'w1', resolve)
+    const summary = await importSuperProductivity(repo, raw, 'w1', resolve)
+
+    expect(summary.tasks).toBe(2)
+    expect(summary.links).toBe(0)
+    expect(summary.linksSkipped).toBe(1)
+    expect(await repo.listTaskLinks()).toHaveLength(1) // still just the first import's
+  })
+})

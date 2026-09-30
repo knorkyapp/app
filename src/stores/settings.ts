@@ -1,0 +1,312 @@
+import { defineStore } from 'pinia'
+import { ref, watch } from 'vue'
+import type { DateFormat } from '@/utils/datetime'
+import {
+  isTimeFormat,
+  isDurationFormat,
+  isNumberFormat,
+  isWeekStart,
+  type TimeFormat,
+  type DurationFormat,
+  type NumberFormat,
+  type WeekStart,
+} from '@/utils/formatLocale'
+import { settingsPersistence } from '@/utils/settingsPersistence'
+import { i18n, detectLocale, type Locale } from '@/i18n'
+import { isAccent, isBaseMode, isTheme, type Accent, type Theme } from '@/styles/themes'
+import { isFont, FONT_STACKS, DEFAULT_FONT, type FontChoice } from '@/styles/fonts'
+import { isClockStyle, DEFAULT_CLOCK_STYLE, type ClockStyle } from '@/styles/clock'
+import { settingKey } from '@/config/app'
+
+const IDLE_KEY = settingKey('idleThresholdMinutes')
+const DATE_KEY = settingKey('dateFormat')
+const TIME_FORMAT_KEY = settingKey('timeFormat')
+const DURATION_FORMAT_KEY = settingKey('durationFormat')
+const NUMBER_FORMAT_KEY = settingKey('numberFormat')
+const WEEK_START_KEY = settingKey('weekStart')
+const LOCALE_KEY = settingKey('locale')
+const ARCHIVED_KEY = settingKey('showArchivedClients')
+const THEME_KEY = settingKey('theme')
+const ACCENT_KEY = settingKey('accent')
+const CUSTOM_ACCENT_KEY = settingKey('customAccent')
+const INDICATOR_COLOR_KEY = settingKey('indicatorColor')
+const SIDEBAR_COLLAPSED_KEY = settingKey('sidebarCollapsed')
+const SIDEBAR_WIDTH_KEY = settingKey('sidebarWidth')
+const RIGHT_PANEL_WIDTH_KEY = settingKey('rightPanelWidth')
+/** The expanded sidebar's width when dragged: its default and the range. */
+export const SIDEBAR_DEFAULT_WIDTH = 220
+export const SIDEBAR_MIN_WIDTH = 180
+export const SIDEBAR_MAX_WIDTH = 480
+/** The icons-only sidebar; fixed, it is not resizable. */
+export const SIDEBAR_COLLAPSED_WIDTH = 60
+/**
+ * Floor only, mirroring MIN_WIDTH in SidePanel.vue. There is deliberately no
+ * ceiling here: how wide the panel may get depends on the window, so SidePanel
+ * caps it live — a width stored on a wide monitor must survive being read back
+ * on a narrow one rather than being discarded as out of range.
+ */
+const PANEL_MIN_WIDTH = 280
+const FONT_KEY = settingKey('font')
+const CLOCK_STYLE_KEY = settingKey('clockStyle')
+const CLIENT_ORDER_KEY = settingKey('clientOrder')
+const COARSE_DONE_GROUPING_KEY = settingKey('coarseDoneGrouping')
+const COLLAPSED_WORKSPACES_KEY = settingKey('collapsedWorkspaceIds')
+const COLLAPSED_VIEW_GROUPS_KEY = settingKey('collapsedViewGroupIds')
+const WORKSPACE_ORDER_KEY = settingKey('workspaceOrder')
+const STRIP_ISSUE_REFERENCE_KEY = settingKey('stripIssueReference')
+const WORK_GOAL_KEY = settingKey('workGoalId')
+
+const DEFAULT_INDICATOR_COLOR = '#2ea043'
+const isHexColor = (v: unknown): v is string => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v)
+
+export const useSettingsStore = defineStore('settings', () => {
+  const idleThresholdMinutes = ref(5)
+  const dateFormat = ref<DateFormat>('iso')
+  const timeFormat = ref<TimeFormat>('auto') // clock times: locale default, 24 h or 12 h
+  const durationFormat = ref<DurationFormat>('hm') // totals: "1h 30m", "1:30" or "1.50"
+  const numberFormat = ref<NumberFormat>('auto') // separators for amounts and decimal hours
+  const weekStart = ref<WeekStart>('monday') // first day of the week everywhere weeks are drawn
+  const locale = ref<Locale>(detectLocale())
+  const showArchivedClients = ref(false)
+  const theme = ref<Theme>('light')
+  const accent = ref<Accent>('blue')
+  const customAccent = ref('#3257e8')
+  const indicatorColor = ref(DEFAULT_INDICATOR_COLOR) // running badge (tray/taskbar)
+  const sidebarCollapsed = ref(false) // icons-only sidebar
+  const sidebarWidth = ref(SIDEBAR_DEFAULT_WIDTH) // the expanded sidebar, dragged
+  const rightPanelWidth = ref(380)
+  const font = ref<FontChoice>(DEFAULT_FONT)
+  const clockStyle = ref<ClockStyle>(DEFAULT_CLOCK_STYLE) // how the live clocks are drawn
+  const clientOrder = ref<string[]>([]) // sidebar client order (ids); missing ids sort last
+  const coarseDoneGrouping = ref(true) // done tasks grouped into broad ranges vs. granular relative dates
+  const collapsedWorkspaceIds = ref<string[]>([]) // sidebar workspace sections collapsed by the user (ids)
+  // workspace ids whose saved-view group in the sidebar is folded away. Keyed by
+  // workspace, not by group, because a workspace has exactly one such group.
+  const collapsedViewGroupIds = ref<string[]>([])
+  const workspaceOrder = ref<string[]>([]) // sidebar workspace order (ids); missing ids sort last
+  // once an issue is connected, the badge says what the "#ENG-555" in the title said
+  const stripIssueReference = ref(true)
+  // Which goal of the selected client the work-goal card measures against —
+  // the bar in the collapsed card and the month plan in the expanded one.
+  // null = "whichever is the next unreached one", which is what an untouched
+  // card shows. An id from another client simply never matches, so switching
+  // client falls back to that default without clearing the pick.
+  const workGoalId = ref<string | null>(null)
+  let loaded = false
+
+  function applyFont() {
+    if (typeof document === 'undefined') return
+    document.documentElement.style.setProperty('--font', FONT_STACKS[font.value])
+  }
+
+  const prefersDark = () =>
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-color-scheme: dark)').matches
+
+  function applyTheme() {
+    if (typeof document === 'undefined') return
+    const el = document.documentElement
+    const base = isBaseMode(theme.value)
+    // base modes resolve 'system' to light/dark; named themes apply their id directly
+    el.dataset.theme = base
+      ? theme.value === 'system'
+        ? prefersDark()
+          ? 'dark'
+          : 'light'
+        : theme.value
+      : theme.value
+    if (base) {
+      // accent: preset via [data-accent], or a free color via inline --primary
+      el.dataset.accent = accent.value
+      if (accent.value === 'custom') el.style.setProperty('--primary', customAccent.value)
+      else el.style.removeProperty('--primary')
+    } else {
+      // a named theme owns its full palette
+      delete el.dataset.accent
+      el.style.removeProperty('--primary')
+    }
+  }
+
+  // follow the OS when in system mode
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+      if (theme.value === 'system') applyTheme()
+    })
+  }
+
+  // write-through on change — only after the initial load so defaults don't overwrite stored values
+  watch(idleThresholdMinutes, (v) => {
+    if (loaded && Number.isFinite(v) && v > 0) void settingsPersistence.set(IDLE_KEY, v)
+  })
+  watch(dateFormat, (v) => {
+    if (loaded) void settingsPersistence.set(DATE_KEY, v)
+  })
+  watch(timeFormat, (v) => {
+    if (loaded) void settingsPersistence.set(TIME_FORMAT_KEY, v)
+  })
+  watch(durationFormat, (v) => {
+    if (loaded) void settingsPersistence.set(DURATION_FORMAT_KEY, v)
+  })
+  watch(numberFormat, (v) => {
+    if (loaded) void settingsPersistence.set(NUMBER_FORMAT_KEY, v)
+  })
+  watch(weekStart, (v) => {
+    if (loaded) void settingsPersistence.set(WEEK_START_KEY, v)
+  })
+  watch(locale, (v) => {
+    i18n.global.locale.value = v // keep the active language in sync
+    if (loaded) void settingsPersistence.set(LOCALE_KEY, v)
+  })
+  watch(showArchivedClients, (v) => {
+    if (loaded) void settingsPersistence.set(ARCHIVED_KEY, v)
+  })
+  watch(theme, (v) => {
+    applyTheme()
+    if (loaded) void settingsPersistence.set(THEME_KEY, v)
+  })
+  watch(accent, (v) => {
+    applyTheme()
+    if (loaded) void settingsPersistence.set(ACCENT_KEY, v)
+  })
+  watch(customAccent, (v) => {
+    if (accent.value === 'custom') applyTheme()
+    if (loaded) void settingsPersistence.set(CUSTOM_ACCENT_KEY, v)
+  })
+  watch(indicatorColor, (v) => {
+    if (loaded) void settingsPersistence.set(INDICATOR_COLOR_KEY, v)
+  })
+  watch(sidebarCollapsed, (v) => {
+    if (loaded) void settingsPersistence.set(SIDEBAR_COLLAPSED_KEY, v)
+  })
+  watch(sidebarWidth, (v) => {
+    if (loaded) void settingsPersistence.set(SIDEBAR_WIDTH_KEY, v)
+  })
+  watch(rightPanelWidth, (v) => {
+    if (loaded) void settingsPersistence.set(RIGHT_PANEL_WIDTH_KEY, v)
+  })
+  watch(font, (v) => {
+    applyFont()
+    if (loaded) void settingsPersistence.set(FONT_KEY, v)
+  })
+  watch(clockStyle, (v) => {
+    if (loaded) void settingsPersistence.set(CLOCK_STYLE_KEY, v)
+  })
+  watch(clientOrder, (v) => {
+    if (loaded) void settingsPersistence.set(CLIENT_ORDER_KEY, v)
+  })
+  watch(coarseDoneGrouping, (v) => {
+    if (loaded) void settingsPersistence.set(COARSE_DONE_GROUPING_KEY, v)
+  })
+  watch(collapsedWorkspaceIds, (v) => {
+    if (loaded) void settingsPersistence.set(COLLAPSED_WORKSPACES_KEY, v)
+  })
+  watch(collapsedViewGroupIds, (v) => {
+    if (loaded) void settingsPersistence.set(COLLAPSED_VIEW_GROUPS_KEY, v)
+  })
+  watch(workspaceOrder, (v) => {
+    if (loaded) void settingsPersistence.set(WORKSPACE_ORDER_KEY, v)
+  })
+  watch(stripIssueReference, (v) => {
+    if (loaded) void settingsPersistence.set(STRIP_ISSUE_REFERENCE_KEY, v)
+  })
+  watch(workGoalId, (v) => {
+    if (loaded) void settingsPersistence.set(WORK_GOAL_KEY, v)
+  })
+
+  /** Load persisted settings (call once on app startup). */
+  async function load() {
+    if (loaded) return
+    const idle = await settingsPersistence.get<number>(IDLE_KEY)
+    if (typeof idle === 'number' && idle > 0) idleThresholdMinutes.value = idle
+    const df = await settingsPersistence.get<DateFormat>(DATE_KEY)
+    if (df === 'iso' || df === 'eu' || df === 'us') dateFormat.value = df
+    const tf = await settingsPersistence.get<string>(TIME_FORMAT_KEY)
+    if (isTimeFormat(tf)) timeFormat.value = tf
+    const dfmt = await settingsPersistence.get<string>(DURATION_FORMAT_KEY)
+    if (isDurationFormat(dfmt)) durationFormat.value = dfmt
+    const nf = await settingsPersistence.get<string>(NUMBER_FORMAT_KEY)
+    if (isNumberFormat(nf)) numberFormat.value = nf
+    const ws = await settingsPersistence.get<string>(WEEK_START_KEY)
+    if (isWeekStart(ws)) weekStart.value = ws
+    const loc = await settingsPersistence.get<Locale>(LOCALE_KEY)
+    if (loc === 'en' || loc === 'de') locale.value = loc
+    const arch = await settingsPersistence.get<boolean>(ARCHIVED_KEY)
+    if (typeof arch === 'boolean') showArchivedClients.value = arch
+    const th = await settingsPersistence.get<string>(THEME_KEY)
+    if (isTheme(th)) theme.value = th
+    const ac = await settingsPersistence.get<string>(ACCENT_KEY)
+    if (isAccent(ac)) accent.value = ac
+    const custom = await settingsPersistence.get<string>(CUSTOM_ACCENT_KEY)
+    if (isHexColor(custom)) customAccent.value = custom
+    const indicator = await settingsPersistence.get<string>(INDICATOR_COLOR_KEY)
+    if (isHexColor(indicator)) indicatorColor.value = indicator
+    const collapsed = await settingsPersistence.get<boolean>(SIDEBAR_COLLAPSED_KEY)
+    if (typeof collapsed === 'boolean') sidebarCollapsed.value = collapsed
+    const sw = await settingsPersistence.get<number>(SIDEBAR_WIDTH_KEY)
+    if (typeof sw === 'number' && sw >= SIDEBAR_MIN_WIDTH && sw <= SIDEBAR_MAX_WIDTH) {
+      sidebarWidth.value = sw
+    }
+    const width = await settingsPersistence.get<number>(RIGHT_PANEL_WIDTH_KEY)
+    if (typeof width === 'number' && Number.isFinite(width) && width >= PANEL_MIN_WIDTH) {
+      rightPanelWidth.value = width
+    }
+    const ft = await settingsPersistence.get<string>(FONT_KEY)
+    if (isFont(ft)) font.value = ft
+    const cs = await settingsPersistence.get<string>(CLOCK_STYLE_KEY)
+    if (isClockStyle(cs)) clockStyle.value = cs
+    const co = await settingsPersistence.get<unknown>(CLIENT_ORDER_KEY)
+    if (Array.isArray(co) && co.every((x) => typeof x === 'string')) {
+      clientOrder.value = co as string[]
+    }
+    const cdg = await settingsPersistence.get<boolean>(COARSE_DONE_GROUPING_KEY)
+    if (typeof cdg === 'boolean') coarseDoneGrouping.value = cdg
+    const cw = await settingsPersistence.get<unknown>(COLLAPSED_WORKSPACES_KEY)
+    if (Array.isArray(cw) && cw.every((x) => typeof x === 'string')) {
+      collapsedWorkspaceIds.value = cw as string[]
+    }
+    const cvg = await settingsPersistence.get<unknown>(COLLAPSED_VIEW_GROUPS_KEY)
+    if (Array.isArray(cvg) && cvg.every((x) => typeof x === 'string')) {
+      collapsedViewGroupIds.value = cvg as string[]
+    }
+    const wo = await settingsPersistence.get<unknown>(WORKSPACE_ORDER_KEY)
+    if (Array.isArray(wo) && wo.every((x) => typeof x === 'string')) {
+      workspaceOrder.value = wo as string[]
+    }
+    const sir = await settingsPersistence.get<boolean>(STRIP_ISSUE_REFERENCE_KEY)
+    if (typeof sir === 'boolean') stripIssueReference.value = sir
+    const wg = await settingsPersistence.get<string>(WORK_GOAL_KEY)
+    if (typeof wg === 'string') workGoalId.value = wg
+    loaded = true
+    applyTheme() // reflect the loaded values even when they equal the defaults
+    applyFont()
+  }
+
+  return {
+    idleThresholdMinutes,
+    dateFormat,
+    timeFormat,
+    durationFormat,
+    numberFormat,
+    weekStart,
+    locale,
+    showArchivedClients,
+    theme,
+    accent,
+    customAccent,
+    indicatorColor,
+    sidebarCollapsed,
+    sidebarWidth,
+    rightPanelWidth,
+    font,
+    clockStyle,
+    clientOrder,
+    coarseDoneGrouping,
+    collapsedWorkspaceIds,
+    collapsedViewGroupIds,
+    workspaceOrder,
+    stripIssueReference,
+    workGoalId,
+    load,
+  }
+})

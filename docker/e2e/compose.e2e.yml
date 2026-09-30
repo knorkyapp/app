@@ -1,0 +1,18 @@
+# The two-device end-to-end test (`src-tauri/tests/sync_two_devices.rs`)
+# runs the sync API in-process on the host, on 127.0.0.1:18080, with a
+# signing key of its own. PowerSync must trust the tokens *that* API mints,
+# so this override points only powersync's key set at it; nothing else
+# changes. Applied and undone by `scripts/e2e-sync.ps1` — never leave it up:
+# with it, PowerSync refuses every token the compose `api` service mints.
+#
+# Docker Desktop forwards `host.docker.internal` to the host's loopback, so
+# the test API stays bound to 127.0.0.1 (verified on Windows). On Linux,
+# `host-gateway` reaches the host's bridge address instead, and the test API
+# would have to listen there.
+
+services:
+  powersync:
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    environment:
+      PS_JWKS_URI: http://host.docker.internal:18080/.well-known/jwks.json

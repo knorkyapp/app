@@ -1,0 +1,656 @@
+# Sync architecture
+
+The app stores everything in a local SQLite file, and that stays the default.
+Sync is optional: an install that never signs in never talks to a server and
+works offline forever. Signing in adds a second copy of the data on a server,
+so the same account can be used on several desktops and survive a dead disk.
+
+This document describes how sync works today. For running the backend, see
+[self-hosting.md](self-hosting.md), [logto-setup.md](logto-setup.md) and
+[deploy-railway.md](deploy-railway.md). For building the app, see
+[building.md](building.md).
+
+## Scope
+
+- **One person, many devices.** No shared workspaces, no team members.
+- **A running timer is visible everywhere.** A task running on one machine
+  shows as running, and counting up, on the others.
+- **Offline is normal.** A laptop offline for weeks syncs without losing work.
+- **Old apps keep working.** A build older than the server keeps syncing and
+  does not destroy data it does not understand.
+
+## The pieces
+
+| Piece       | Where                                  | Job                                                                                           |
+| ----------- | -------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Desktop app | `src-tauri/src/sync/`                  | Owns the SQLite file, queues local writes, uploads them, applies downloads.                   |
+| Sync API    | `server/` (Rust, Axum, sqlx)           | Verifies sign-ins, mints PowerSync tokens, applies uploads to Postgres, keeps the change log. |
+| PowerSync   | `journeyapps/powersync-service:1.26.1` | Replicates Postgres to devices over `/sync/stream`.                                           |
+| Postgres    | Postgres 17, `wal_level = logical`     | The server copy.                                                                              |
+| Logto       | `svhd/logto:1.43.0`                    | Accounts. Any OpenID Connect provider that supports the `resource` parameter can replace it.  |
+
+Rust owns everything that talks to the network. The frontend never sees a
+token; it calls Tauri commands (`sync_prepare`, `sync_enable`, `sync_disable`,
+`sync_reset`, `sync_status`, `sync_rejections`, `sync_history`, …) and listens
+for two events: a status event and a "changes arrived, reload" event.
+
+## How data moves
+
+**Writing.**
+
+1. The app writes to its own SQLite tables, online or not.
+2. A generated trigger records the change in PowerSync's upload queue
+   (`ps_crud`). An update records only the columns that changed.
+3. When connected, the connector (`sync/connector.rs`) takes one local
+   transaction off the queue and posts it to `POST /sync/upload`.
+4. The API applies each operation to Postgres under the
+   [conflict rules](#conflict-rules) and answers with one result per
+   operation.
+5. The connector completes the transaction, and the queue moves on.
+
+**Reading.** PowerSync replicates the `powersync` publication out of Postgres
+and sends each device the rows of its own user. The SDK applies them to the
+local tables through the statements in `sync/schema.rs`. The controller then
+emits the "applied" event, and the frontend reloads its stores.
+
+PowerSync never writes to Postgres. All writes go through the API, so the
+write path stays in code this project controls.
+
+### Why Sync Streams
+
+The rules file (`docker/powersync/sync-config.yaml`) uses Sync Streams, not the
+legacy `bucket_definitions`. One stream, `user_data`, with
+`auto_subscribe: true` and one `SELECT * … WHERE user_id = auth.user_id()` per
+table. The Rust client syncs an auto-subscribed stream with no subscription
+code, and the SDK reports `has_synced` and `last_synced_at` only for streams.
+The status indicator depends on both.
+
+`SELECT *` is deliberate: columns this build does not know still arrive (see
+[Version skew](#version-skew)).
+
+PowerSync does not check the rules against the database. A misspelled table
+syncs nothing, silently. `server/tests/schema_consistency.rs` asserts that the
+rules, the publication and the API's `SYNCED_TABLES` name the same eleven
+tables.
+
+## The local database
+
+The eleven synced tables are PowerSync **raw tables**: ordinary SQLite tables
+owned by the app. `src/storage/schema.sql` stays the canonical DDL, every query
+in `db.rs` runs unchanged, and foreign keys stay enforced. Every `REFERENCES`
+clause is `DEFERRABLE INITIALLY DEFERRED`, because downloaded rows arrive in an
+order the app does not control.
+
+The synced tables, parents first: `workspaces`, `clients`, `client_goals`,
+`projects`, `tasks`, `time_entries`, `task_links`, `tags`, `task_tags`,
+`saved_views`, `invoice_exports`. Settings in `settings.json` do not sync,
+and neither does the device id.
+
+- **The connection.** `db::open()` opens a PowerSync connection pool: one
+  writer and five read-only readers. Commands take `reader()` or `writer()`.
+  A write on a reader fails loudly.
+- **Triggers exist only while sync is on.** `sync/triggers.rs` generates three
+  per table (`sync_crud_<table>_insert|update|delete`) with
+  `powersync_create_raw_table_crud_trigger`. Signing in installs them; signing
+  out removes them. Without them a write queues nothing, so a signed-out
+  device builds no queue. `installed()` is how the app tells whether sync is
+  on.
+- **`ignore_empty_updates`** is set on every table, so a no-op `UPDATE` queues
+  nothing.
+- **`_extra`** is a local-only column on every synced table. It holds, as JSON,
+  every server column this build does not declare. It is never uploaded.
+- **Applying a server row** uses `INSERT … ON CONFLICT(id) DO UPDATE`, never
+  `INSERT OR REPLACE`. REPLACE deletes first, and that delete would fire
+  `ON DELETE CASCADE`. A column the server row lacks falls back to the
+  `schema.sql` default.
+- **`sync_rejections`** is a local table with no triggers. See
+  [Rejected changes](#rejected-changes).
+
+## Running it locally
+
+`docker-compose.yml` runs the whole backend:
+
+```sh
+cp .env.example .env                   # set POSTGRES_PASSWORD
+docker compose build api
+docker compose run --rm api gen-key    # put the output in .env as SYNC_SIGNING_KEY
+docker compose up -d
+```
+
+| Service     | Host address                             | Notes                                                                                                                                                            |
+| ----------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `postgres`  | `127.0.0.1:5432`                         | `wal_level = logical`. `docker/postgres-init/` creates three databases on first start: Logto's, the application's, and PowerSync's bucket storage. Named volume. |
+| `logto`     | `localhost:3001`, admin `localhost:3002` | Its own database: Logto takes over the `public` schema. Seeded idempotently on start.                                                                            |
+| `api`       | `localhost:8080`                         | Runs its migrations before it listens, so a healthy `api` means the `powersync` publication exists.                                                              |
+| `powersync` | `localhost:8090`                         | Waits for `api` to be healthy. Listens on 8080 inside the container; 8080 on the host is the API.                                                                |
+
+Everything binds to loopback. Images are pinned to exact tags.
+
+`SYNC_SIGNING_KEY` is checked by the API binary, not by compose, so
+`docker compose up -d postgres logto` works without it. Without it the `api`
+container restart-loops, and `powersync` never starts.
+
+Configure Logto by hand the first time: [logto-setup.md](logto-setup.md).
+
+**Replication slots.** A stopped PowerSync service leaves its replication slot
+behind, and an idle slot makes Postgres keep WAL forever. If you stop it for
+good, drop the slot:
+
+```sql
+SELECT pg_drop_replication_slot(slot_name)
+  FROM pg_replication_slots WHERE slot_name LIKE 'powersync%';
+```
+
+**Tests.**
+
+- Server: `cargo test --manifest-path server/Cargo.toml` with `DATABASE_URL`
+  pointing at the compose Postgres (see `server/README.md`). Most tests write
+  uniquely named rows into the shared database; `schema_consistency.rs` gets a
+  throwaway one.
+- Desktop: `cargo test --manifest-path src-tauri/Cargo.toml`. The connector
+  and controller tests run against real PowerSync databases in temp files and
+  a mock API.
+- End to end: `scripts/e2e-sync.ps1` runs `src-tauri/tests/sync_two_devices.rs`
+  against the real PowerSync service, with the API in-process on port 18080.
+  It applies `docker/e2e/compose.e2e.yml` for the run and removes it after.
+  Never leave that override up: with it, PowerSync refuses the compose API's
+  tokens.
+
+## Accounts and tokens
+
+Two kinds of token are involved.
+
+**The sign-in (Logto access token).** The desktop signs in with Authorization
+Code and PKCE in the system browser, redirecting to `http://127.0.0.1:<port>`
+on a port the OS picks. It requests `openid profile email offline_access` and
+a `resource`.
+
+- `offline_access` matters. Without it the refresh token dies with the Logto
+  session, whatever its own lifetime says.
+- The `resource` (RFC 8707) is derived from the API address; the two always
+  hold the same string. Without it Logto issues an opaque token the API cannot
+  verify.
+- The refresh token lives in the OS keychain. Logto rotates it on every
+  refresh, so the new token is saved before it is used.
+- Access tokens are cached in memory and refreshed 60 s before they expire.
+- Sign-out revokes the refresh token at the provider's revocation endpoint
+  (best effort) and drops the local tokens. It does not use the end-session
+  endpoint: the post-logout redirect has no loopback port exception.
+
+The API verifies the access token itself (`server/src/auth/oidc.rs`):
+
+- `iss` must equal `OIDC_ISSUER` exactly, and `aud` must equal `API_RESOURCE`.
+- Keys come from the issuer's discovery document and are cached by `kid`. An
+  unknown `kid` triggers at most one refetch per 10 s.
+- The algorithm comes from the matched key, allow-listed to ES256, ES384 and
+  RS256. Never from the token header, and never hardcoded: a self-hosted Logto
+  signs with ES384.
+- `OIDC_FETCH_BASE` replaces the issuer's origin for fetching only. Inside
+  compose the API reaches Logto as `http://logto:3001` while tokens say
+  `http://localhost:3001/oidc`.
+- If the issuer cannot be reached, the API answers `503` with `Retry-After`,
+  not `401`. An outage is not a rejected sign-in.
+
+The verified `sub` becomes `user_id` on every row the API writes. The client
+never sends `user_id`.
+
+**The PowerSync token.** `GET /sync/token` mints one for the caller:
+
+- ES256, five-minute lifetime, `sub` = the Logto `sub`, `aud` =
+  `POWERSYNC_AUDIENCE` (default `powersync`).
+- `kid` = the first 16 hex characters of SHA-256 over the public key's
+  uncompressed SEC1 point, so the same key always has the same `kid`.
+- The answer also carries the PowerSync endpoint (`POWERSYNC_PUBLIC_URL`).
+- PowerSync verifies it against `GET /.well-known/jwks.json`.
+
+Minting here rather than pointing PowerSync at Logto keeps the mapping from
+person to data in this project's code.
+
+Every API call from the desktop sends the cached access token. A `401` earns
+one forced refresh and one retry.
+
+## Upload protocol
+
+The current version is 1. The server holds it in
+`server/src/routes/upload.rs` (`PROTOCOL_VERSION`), the client in
+`src-tauri/src/sync/http.rs` (`PROTOCOL`).
+
+**Request.** `POST /sync/upload`
+
+| Header            | Value                                                                |
+| ----------------- | -------------------------------------------------------------------- |
+| `Authorization`   | `Bearer <Logto access token>`                                        |
+| `X-Sync-Protocol` | `1`                                                                  |
+| `X-Sync-Device`   | The app's device id, the same value it writes into `owner_device_id` |
+| `X-Sync-Client`   | PowerSync's client id for this database (`powersync_client_id()`)    |
+
+```json
+{
+  "ops": [
+    {
+      "opId": 42,
+      "op": "PATCH",
+      "table": "tasks",
+      "id": "…",
+      "data": { "title": "…", "updated_at": "…" },
+      "metadata": null
+    }
+  ]
+}
+```
+
+- `opId` is the `ps_crud` id. The API dedupes on it.
+- `op` is `PUT`, `PATCH` or `DELETE`. A `PATCH` names only the columns that
+  changed. `data` is `null` for a delete.
+- `metadata` is `null`, `"backfill"` (first sign-in, see
+  [First sign-in](#first-sign-in)) or `"restore"` (an explicit undelete; the
+  app does not send one yet).
+
+**Response.** `200` with one result per op, in op order:
+
+```json
+{
+  "results": [
+    { "status": "applied" },
+    { "status": "ignored", "reason": "deleted rows stay deleted" },
+    { "status": "rejected", "code": 409, "reason": "its parent is missing" }
+  ]
+}
+```
+
+| Whole-request status | Meaning                                                      | Client does                                                                                   |
+| -------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| `400`                | Missing header, or a body that is not `{"ops": [...]}`       | Keeps the ops queued and reports an upload error. This is a client bug, not the user's fault. |
+| `401`                | Bad token                                                    | One forced refresh, one retry; then "sign in again".                                          |
+| `413`                | More than 500 ops, or a body over 4 MiB                      | Splits the chunk in half and retries.                                                         |
+| `426`                | Unsupported protocol                                         | Pauses sync (see [Version skew](#version-skew)).                                              |
+| `429`, `5xx`         | Rate limit, or a database failure that is not the op's fault | Retries the whole transaction later.                                                          |
+
+Per-op results:
+
+| Result         | When                                                                                                                                                                      |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rejected 400` | Unknown table or column, a value of the wrong type, `data` naming `id`, a NUL character, or any other database refusal of the op itself.                                  |
+| `rejected 403` | The row id belongs to another user.                                                                                                                                       |
+| `rejected 409` | A unique index refused it, or a foreign key points at a row this user does not have (`its parent is missing`).                                                            |
+| `ignored`      | Nothing to write: `no such row`, `deleted rows stay deleted`, `entry already stopped`, `server copy is newer`, `already present`, or `already recorded` for a re-sent op. |
+
+**How the API applies a batch.** One transaction per request, one savepoint per
+op. A rejected op rolls back alone and the rest apply. Table and column names
+are checked against the schema read from `information_schema` at startup;
+values are always bound parameters. Validation is strict: booleans are `0`/`1`,
+timestamps are strings, and a JSON `true` is refused rather than coerced.
+
+The API never writes a whole row. A `PUT` is
+`INSERT … ON CONFLICT (id) DO UPDATE SET <sent columns>`, guarded by `user_id`.
+A `PATCH` is `UPDATE … SET <sent columns>`. Both also set `server_updated_at`.
+A stale client therefore cannot blank a column it did not send.
+
+Database errors are sorted by SQLSTATE. Connection, transaction, deadlock,
+lock, resource and internal errors fail the whole request with `500`, so the
+client retries. Anything else is the op's own fault and rejects it.
+
+**Re-sending is safe.** Before applying, the API looks up this client's op ids
+in the change log. An op already applied or ignored, with the same operation
+and data, is answered from the log and not written again. A previously
+rejected op is evaluated again.
+
+**The client side.** The connector sends one local transaction in chunks of at
+most 500 ops and 1 MiB, and splits further on `413`. A single op still too
+large is refused on its own. It completes the transaction only after every
+chunk has per-op answers. If any chunk fails, nothing is completed and the SDK
+sends the whole transaction again later. An answer with the wrong number of
+results counts as a retryable failure.
+
+The API also limits each client IP to 30 requests/s with a burst of 120
+(`/health` is exempt). Behind a proxy, set `TRUST_PROXY_HEADER=1` so the limit
+keys on the forwarded address. Uploads time out after 120 s, other routes after
+30 s.
+
+## Conflict rules
+
+The API applies each op in this order: validate, lock the caller's current row
+`FOR UPDATE`, apply the rules below, check parents, write, log, cascade.
+
+1. **Different columns merge.** One device edits a task's title, another its
+   notes; both survive. This holds because the app writes patches, not whole
+   rows.
+2. **Same column: the later arrival wins.** Order is by arrival at the server,
+   not by device clocks. A laptop that was offline for weeks will overwrite a
+   newer edit made elsewhere. The change log keeps the overwritten value.
+3. **Deleting wins.** A `PUT` or `PATCH` cannot clear a stored `deleted_at`.
+   That key is dropped and the rest of the op applies. An op left with only
+   `updated_at` is ignored. Only a `"restore"` op may undelete.
+4. **A stop beats a late heartbeat.** A `time_entries` op that sets
+   `heartbeat_at` or `owner_device_id` on an entry that has already stopped is
+   ignored. A duration correction on a finished entry still applies.
+5. **A back-fill never overwrites newer data.** A `"backfill"` `PUT` on a row
+   the server already has applies only if its `updated_at` is strictly newer
+   (`linked_at` for `task_links`). A `task_tags` row that exists is left alone.
+6. **A row landing under a deleted ancestor is written deleted**, with the
+   ancestor's `deleted_at`. This covers a `PUT`, and a `PATCH` that moves the
+   row by changing a parent key. The ancestor chain is task → project →
+   client → workspace. A task written deleted this way takes its live time
+   entries with it.
+7. **A missing parent is refused.** Postgres has no foreign keys, so the API
+   checks each foreign key the local schema declares. A row pointing at a
+   parent this user does not have is rejected `409`. Without this, every device
+   that downloaded the orphan would fail its own deferred foreign-key check.
+8. **Deleting a parent cascades.** When `deleted_at` goes from null to set on a
+   workspace, client or project, the API soft-deletes that user's live
+   descendants, as the app's own delete does. This catches children created by
+   a device that was offline at the time.
+
+Postgres has no foreign keys on purpose: a stale device can legitimately send
+a child whose parent was deleted elsewhere, and an enforced constraint would
+fail that batch forever. The per-user unique indexes on `task_links` and
+`task_tags` do exist, mirroring the local ones. If Postgres accepted a pair the
+local index refuses, the next checkpoint would fail on every device.
+
+### The change log
+
+Every op is recorded in `sync_change_log`: who, which device and client, table,
+row, operation, status (`applied`, `ignored`, `rejected` or `cascade`), the
+columns as sent (`changed`), and the same columns as they were before
+(`previous`; the whole row for a delete). `previous` is what makes
+"later arrival wins" recoverable.
+
+One exception: a heartbeat-only patch on a running entry (only
+`duration_ms`, `heartbeat_at`, `owner_device_id`, `updated_at`) is applied
+but not logged. One running timer would otherwise write about 5,800 rows a
+day.
+
+`GET /sync/history?table=<t>&rowId=<id>` returns a row's log, newest first, at
+most 200 entries, only the caller's. The task details panel shows it as
+_Change history_.
+
+The change log is not in the `powersync` publication, so it never replicates
+to devices.
+
+## Running timers across devices
+
+Each running entry has an owner: `owner_device_id` is the device that started
+it, and `heartbeat_at` is when the owner last banked it.
+
+- Only the owner writes `duration_ms` and `heartbeat_at`, every 15 s.
+- Every device shows the entry running, computed from `duration_ms` plus the
+  time since `heartbeat_at`.
+- Any device may stop it. That is one write, not a repeating race.
+- After 120 s without a heartbeat (eight missed beats), another device may
+  claim it. If two claim at once, the later write wins and the loser stops
+  banking at its next beat.
+- Idle and gap handling act only on entries this device owns.
+
+## Rejected changes
+
+PowerSync applies a downloaded checkpoint only when the upload queue is empty.
+One permanently rejected op left in the queue would stop downloads as well as
+uploads, forever. The SDK even reports that state as connected and
+downloading, with no download error; only `upload_error` is set.
+
+So the connector never leaves a rejected op in the queue. It records it, then
+completes the transaction.
+
+Completing has a side effect. The next checkpoint makes the device match the
+server: a rejected insert is deleted locally, and a rejected edit is rolled
+back. The user sees their change disappear. That is why rejected changes are
+kept in `sync_rejections`, and why they are written **before** `complete()`,
+in the same `upload_data()` call:
+
+- Each row stores the table, row id, operation, the op's data, the code and the
+  reason, and a JSON snapshot of the whole local row as it was at that moment.
+  A `PATCH` alone names only the changed columns and a `DELETE` only the id, so
+  the snapshot is often the only full copy left.
+- An identical undismissed rejection is not recorded twice. That covers a
+  crash between recording and completing.
+- A rejected `409` insert is taken off the device at once, not left for the
+  checkpoint. The checkpoint brings the winning row, and applying it while the
+  loser is still there would trip the same local unique index and fail every
+  checkpoint after it. The row's local descendants go with it; each is
+  recorded too (`its parent was refused`), and their queued ops are dropped.
+- `sync_rejections` has no triggers, so recording never queues an upload.
+
+The UI lists them under Settings → Account, _Changes the server did not save_,
+and shows a count in the status bar. The wording says the change was removed
+from this device, because that is what the user saw. Each entry can be
+dismissed or copied as JSON.
+
+Changes that were never sent land in the same table with code `0`. See
+[Leaving sync](#leaving-sync-resyncing-and-rebuilding).
+
+### Sync status
+
+The controller (`sync/controller.rs`) turns the SDK's status into one of:
+`off`, `connecting`, `online`, `offline`, `paused`, `signin`, `stuck`,
+`switched`. Network errors, `5xx` and `429` count as `offline` however long they
+last. A refused sign-in is `signin`. Any other error that lasts 120 s is
+`stuck`, and the UI offers _Resync from the server_. Upload errors are judged
+by whether the queue shrinks, since the SDK clears `upload_error` during each
+retry.
+
+## Version skew
+
+Two directions, and a way out.
+
+**An old app receives a newer server's columns.** PowerSync's protocol is
+schemaless, and the rules select `*`. A column this build does not declare
+lands in `_extra` through PowerSync's `PendingStatementValue::Rest`. A local
+edit cannot strip it: the local table is the real row, and the upload names
+only the columns that changed.
+
+**An old app writes.** The API writes only the columns it was sent, so an old
+app cannot null a column added after it shipped.
+
+**Rules for changing the Postgres schema.**
+
+1. Additive only, while any supported app version might still send the column.
+2. Every new column has a default. Older apps will not send it.
+3. Retiring a column takes two releases: stop writing it, wait, then drop it.
+
+**Rules for changing a synced table locally.**
+
+- Adding a column to a raw table gives existing rows `NULL`, not the synced
+  value. The migration that adds a column must fill it from `_extra` in the
+  same step.
+- The triggers bake in each table's column list when they are created. The
+  controller reinstalls them at every launch (`SyncController::resume`), so a
+  new column is uploaded and diffed after an update.
+
+**The protocol version is the escape hatch.** It travels in `X-Sync-Protocol`.
+It is not the local `schema_version`, which also changes for harmless local
+changes like an index and must never lock a device out.
+
+When the API answers `426`, the connector pauses sync and the pause is saved in
+`settings.json`. A relaunch does not reconnect, fail and show the banner again.
+The status reads `paused` and tells the user to update the app.
+
+`server/tests/schema_consistency.rs` guards this. It fingerprints the synced
+columns of `schema.sql` (minus `_extra` and `sync_rejections`) and pins the
+fingerprint to the protocol number both sides use. Change a synced column
+without bumping `PROTOCOL_VERSION` and `PROTOCOL` together, and updating the
+test's expected values, and the build fails. The fingerprint cannot tell a
+safe additive change from an unsafe one, on purpose: it makes a person decide.
+The same file checks that Postgres mirrors every app column.
+
+## First sign-in
+
+After signing in, the frontend calls `sync_prepare`. It returns:
+
+- `alreadyEnabled`: triggers are installed, so this device already syncs.
+- `localRows`: synced rows on this device (see below).
+- `serverHasData`: from `GET /sync/status`. Asked only when sync is not already
+  on, so a device offline at launch can still connect.
+- `switchedFrom`: the account that turned sync on here, if it is not the one
+  signing in.
+
+`decideFirstRun` in `src/stores/account.ts` picks one of three choices:
+
+| Situation                                          | Choice                                                         |
+| -------------------------------------------------- | -------------------------------------------------------------- |
+| Another account turned sync on here, local rows    | Ask: _Keep the server's copy_ or _Cancel_ only                 |
+| Another account turned sync on here, no local rows | Discard                                                        |
+| Sync already on                                    | Connect                                                        |
+| No local rows, account has data                    | Discard                                                        |
+| No local rows, account empty                       | Upload                                                         |
+| Local rows, account has data                       | Ask: _Upload and merge_, _Keep the server's copy_, or _Cancel_ |
+| Local rows, account empty                          | Upload                                                         |
+
+- **Connect** installs the triggers without a back-fill. It refuses if the
+  device holds rows the account does not have.
+- **Upload** installs the triggers and queues every local row, in one
+  savepoint. Each row becomes a `PUT` with `"backfill"` metadata, in table
+  order, and tasks shallowest first, so the server never sees a child before
+  its parent. Soft-deleted rows are included: a tombstone is how the server
+  learns about a delete made before sign-in. The server's back-fill rule keeps
+  newer server data. Creating triggers does not queue existing rows, which is
+  why the back-fill exists.
+- **Discard** wipes the synced tables while no triggers exist, so nothing
+  uploads, then installs the triggers. `sync_rejections` is kept. If another
+  account's sync is still on, it is signed out first and its waiting changes
+  are kept as rejections.
+
+Merging is never silent. Ids do not collide, so merging two sets of data
+leaves duplicates, like two default workspaces. The dialog says so, and
+_Keep the server's copy_ asks for a second confirmation.
+
+The account that turned sync on is saved in `settings.json`. At launch, if a
+different account is signed in, the controller does not connect the old
+triggers and queue with the new account's token. The status reads `switched`
+and the user chooses.
+
+### The auto-created Default workspace
+
+The app needs at least one workspace. On launch, `App.vue` calls
+`ensureDefault()`, which creates a workspace named _My Workspace_ when none
+exists. So a brand-new install is not empty.
+
+`local_row_count` (`sync/backfill.rs`) counts that workspace as zero when it is
+the only synced row and is untouched: same name, no hourly rate, and
+`updated_at` equal to `created_at`. Renamed or given a rate, it counts.
+
+So a fresh install signing into an account with data takes **Discard**. The
+account's workspaces arrive without a local default beside them. A fresh
+install signing into an empty account takes **Upload**, and the default
+becomes the account's first workspace. After an account switch, even an
+untouched default belongs to the previous account and is never uploaded.
+
+`ensureDefault()` must not run while the first sync is still pending, or it
+would create a default just before the account's own workspaces arrive.
+`App.vue` asks `sync_first_sync_pending`, a plain database read that does not
+race the controller's start-up. It is true while triggers are installed and
+either no full checkpoint has been applied yet (`ps_sync_state`), or a failed
+rebuild left the device needing a resync. The default is created once the
+answer turns false.
+
+## Leaving sync, resyncing and rebuilding
+
+Nothing in the upload queue is dropped silently.
+
+- **Sign out** disconnects, removes the triggers and runs
+  `powersync_clear(0)`, which forgets PowerSync's server state. Local rows
+  stay. If changes are waiting, it refuses with `PENDING:<n>`. The UI then
+  offers _Upload first_ or _Sign out anyway_; the latter copies each waiting
+  change into `sync_rejections` with code `0`.
+- **Resync from the server** is the cure for a stuck device. It clears
+  PowerSync's state, keeps the triggers and rows, and connects again. Forced,
+  a waiting insert is queued again as a back-fill of the row as it is now; a
+  waiting edit or delete is kept with code `0`, because the server's copy
+  replaces it.
+- **Rebuild database** while signed in also clears PowerSync's state.
+  Otherwise the empty tables would believe they are fully synced and never
+  download again. If that clear fails after the tables are dropped, a
+  needs-resync flag is saved in `settings.json`, sync stays off, and the status
+  reads `stuck` until a resync.
+- **Wipe all data** is refused while triggers are installed. Each delete would
+  otherwise upload and erase the account on every device.
+
+## Schema migrations
+
+Local migrations live in `src-tauri/src/migrations.rs`. Server migrations live
+in `server/migrations/` and are run by sqlx when the API starts.
+
+**The local runner.**
+
+- The file's version is in a `schema_version` table. A file without it is
+  version 0.
+- Each migration runs in its own `BEGIN IMMEDIATE` transaction and bumps the
+  version in that transaction. A failure rolls back and leaves the file as it
+  was. `IMMEDIATE` stops two processes sharing one file from applying the same
+  migration twice.
+- A file newer than the build is refused, with both versions in the message.
+- Nothing is ever destroyed automatically. Rebuilding stays a button the user
+  presses.
+
+**Dev and Release mode.** `MIGRATION_MODE` is `Dev` until the first release.
+Both modes run the same migrations and refuse in the same cases; they differ
+only in what they tell the user. `Dev` says to move the database file aside
+and start again, and logs the failure. `Release` names the failed migration
+and asks for a report, because moving the file aside loses everything.
+
+**The baseline is not frozen yet.** Migration 1 (`initial`) is a Rust step,
+`db::apply_baseline_schema`. It applies `src/storage/schema.sql` as it is now,
+runs the `ensure_*` repair helpers, and stamps `BASELINE_REVISION` into a
+`baseline_revision` table. Consequences:
+
+- **Bump `BASELINE_REVISION` every time you change `schema.sql`.** A file at
+  version 1 never re-runs migration 1. A mismatched stamp is refused at start-up
+  with instructions, instead of failing later with "no such column".
+- A file that has app tables but no `baseline_revision` predates the mechanism
+  and is refused.
+- **Freeze the baseline before adding a second migration.** Otherwise a fresh
+  install creates a new column from `schema.sql` in migration 1, then fails on
+  `ALTER TABLE … ADD COLUMN` in migration 2 with "duplicate column name". To
+  freeze: copy today's `schema.sql` into `src-tauri/migrations/0001_initial.sql`,
+  make migration 1 a `Step::Sql(include_str!(...))` of it, delete the
+  `ensure_*` helpers in `db.rs`, and flip `MIGRATION_MODE` to `Release` in the
+  same change. The test
+  `the_baseline_must_be_frozen_before_a_second_migration_is_added` fails the
+  build until this is done; delete it as part of the freeze.
+
+A migration step written in Rust receives the runner's open transaction. It
+must not start its own; use `SAVEPOINT` for an inner unit of work.
+
+Changing a synced table touches three places: a local migration (filling a new
+column from `_extra`), a server migration (additive, with a default), and the
+protocol fingerprint in `server/tests/schema_consistency.rs`.
+
+## Known SDK workarounds
+
+The client uses the `powersync` crate directly, pinned at `=0.0.7`, not the
+Tauri plugin. The plugin makes JavaScript open the database; the crate lets
+Rust own it, which the app already did. The SDK is alpha: treat any version
+bump as its own change, with the full test suite.
+
+`src-tauri/src/sync/connection.rs` works around two defects of 0.0.7. Remove
+both once the SDK is upgraded past them.
+
+**1. The connector slot.** The SDK keeps whatever connector it was first given.
+`disconnect()` only stops the running download iteration; the download actor
+then waits its retry delay and reconnects by itself with the options it kept.
+It accepts new options only while idle, so a `connect()` that arrives while it
+is running or waiting is ignored. A fresh connector per connection therefore
+cannot work: after a stop and a start, the download side may still use the old
+one while the upload side has moved on.
+
+Instead, each database handle has one connector for its whole life
+(`Connection`). What that connector talks through is swappable: an `ApiSlot`.
+Every halt empties the slot before disconnecting, so the SDK's own reconnect
+reaches nothing and both connector calls fail with "sync is off on this
+device". Every start fills the slot, then disconnects and connects again with
+the same options. If the SDK ignores that connect, its own retry picks up the
+same connector, now with a filled slot.
+
+**2. The upload nudge.** `connect()` does not upload a change queued while
+disconnected. The upload actor starts watching the queue only once connected,
+and otherwise uploads only when the download side has just opened a stream,
+which never happens while fetching credentials fails. After connecting,
+`nudge_uploads` runs a no-op update on the oldest `ps_crud` row. That fires the
+SDK's change notification, and the waiting change goes out without another
+local write.
+
+Related constraints of the same SDK:
+
+- `powersync_sqlite_nostd` runs `bindgen`, so building needs `libclang`. See
+  [building.md](building.md).
+- `rusqlite` must be 0.39 with `bundled`, the version the SDK links against.
+- Reads and writes are async only, so every database command is async.

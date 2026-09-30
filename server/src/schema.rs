@@ -1,0 +1,88 @@
+//! The Postgres mirror's shape, read back from `information_schema` at
+//! startup. Every write path checks table and column names against this
+//! before touching Postgres — identifiers never come from the request.
+
+use std::collections::HashMap;
+
+use sqlx::{PgPool, Row};
+
+/// The eleven tables PowerSync replicates, in the app's own order
+/// (`src/storage/schema.sql`).
+pub const SYNCED_TABLES: [&str; 11] = [
+    "workspaces",
+    "clients",
+    "client_goals",
+    "projects",
+    "tasks",
+    "time_entries",
+    "task_links",
+    "tags",
+    "task_tags",
+    "saved_views",
+    "invoice_exports",
+];
+
+/// A coarse type class, enough to reject a value of the wrong shape. Postgres
+/// distinguishes many numeric types; the app only ever writes text, integers
+/// or floats (see the SQLite -> Postgres mapping in the migrations).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ColumnType {
+    Text,
+    Integer,
+    Real,
+}
+
+/// `table -> column -> type`, excluding `user_id` and `server_updated_at`:
+/// both are stamped by the service, never supplied by the client, so they are
+/// not part of the surface a PUT/PATCH can name.
+pub type Columns = HashMap<&'static str, HashMap<String, ColumnType>>;
+
+/// Loads the current shape of the eleven synced tables from
+/// `information_schema.columns`. Run once at startup; the schema does not
+/// change while the service is running.
+pub async fn load(pool: &PgPool) -> Result<Columns, sqlx::Error> {
+    let mut columns: Columns = SYNCED_TABLES
+        .iter()
+        .map(|&table| (table, HashMap::new()))
+        .collect();
+
+    let rows = sqlx::query(
+        "SELECT table_name, column_name, data_type \
+         FROM information_schema.columns \
+         WHERE table_schema = 'public' \
+           AND table_name = ANY($1) \
+           AND column_name NOT IN ('user_id', 'server_updated_at')",
+    )
+    .bind(&SYNCED_TABLES[..])
+    .fetch_all(pool)
+    .await?;
+
+    for row in rows {
+        let table_name: String = row.try_get("table_name")?;
+        let column_name: String = row.try_get("column_name")?;
+        let data_type: String = row.try_get("data_type")?;
+
+        let Some(&table) = SYNCED_TABLES.iter().find(|&&t| t == table_name) else {
+            continue;
+        };
+        let Some(column_type) = column_type_from_pg(&data_type) else {
+            continue;
+        };
+
+        columns
+            .entry(table)
+            .or_default()
+            .insert(column_name, column_type);
+    }
+
+    Ok(columns)
+}
+
+fn column_type_from_pg(data_type: &str) -> Option<ColumnType> {
+    match data_type {
+        "text" | "character varying" => Some(ColumnType::Text),
+        "bigint" | "integer" | "smallint" => Some(ColumnType::Integer),
+        "double precision" | "real" | "numeric" => Some(ColumnType::Real),
+        _ => None,
+    }
+}

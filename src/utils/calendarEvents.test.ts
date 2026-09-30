@@ -1,0 +1,119 @@
+import { describe, it, expect } from 'vitest'
+import { buildCalendarEvents, mergeOverlappingEvents, buildDayCountEvents } from './calendarEvents'
+import type { TimeEntry } from '@/domain/types'
+
+function entry(taskId: string, startLocal: string, hours: number, finished = true): TimeEntry {
+  const start = new Date(startLocal)
+  const end = new Date(start.getTime() + hours * 3_600_000)
+  return {
+    id: Math.random().toString(36),
+    taskId,
+    note: '',
+    startTime: start.toISOString(),
+    endTime: finished ? end.toISOString() : null,
+    durationMs: hours * 3_600_000,
+    createdAt: start.toISOString(),
+    updatedAt: start.toISOString(),
+    deletedAt: null,
+    ownerDeviceId: null,
+    heartbeatAt: null,
+  }
+}
+
+const titleOf = (id: string) => ({ t1: 'Build', t2: 'Design' })[id] ?? 'Task'
+
+describe('buildCalendarEvents', () => {
+  it('maps finished entries to events with Date start/end and resolved titles', () => {
+    const events = buildCalendarEvents([entry('t1', '2026-07-13T09:00', 2)], () => true, titleOf)
+    expect(events).toHaveLength(1)
+    expect(events[0].taskId).toBe('t1')
+    expect(events[0].title).toBe('Build')
+    expect(events[0].start).toBeInstanceOf(Date)
+    expect(events[0].end.getTime() - events[0].start.getTime()).toBe(2 * 3_600_000)
+  })
+
+  it('excludes running entries', () => {
+    const events = buildCalendarEvents(
+      [entry('t1', '2026-07-13T09:00', 1, false)],
+      () => true,
+      titleOf,
+    )
+    expect(events).toEqual([])
+  })
+
+  it('applies the keep (client scope) filter', () => {
+    const events = buildCalendarEvents(
+      [entry('t1', '2026-07-13T09:00', 1), entry('t2', '2026-07-13T11:00', 1)],
+      (id) => id === 't1',
+      titleOf,
+    )
+    expect(events.map((e) => e.taskId)).toEqual(['t1'])
+  })
+})
+
+// test labeler: just render the distinct-task count as a plain number
+const countLabel = (n: number) => String(n)
+
+describe('mergeOverlappingEvents', () => {
+  it('collapses parallel (overlapping) sessions into a single block, titled with the task count', () => {
+    const events = buildCalendarEvents(
+      [
+        entry('t1', '2026-07-13T09:00', 2), // 09:00–11:00
+        entry('t2', '2026-07-13T09:00', 2), // 09:00–11:00 in parallel
+      ],
+      () => true,
+      titleOf,
+    )
+    const merged = mergeOverlappingEvents(events, countLabel)
+    expect(merged).toHaveLength(1)
+    expect(merged[0].start.getHours()).toBe(9)
+    expect(merged[0].end.getHours()).toBe(11)
+    expect(merged[0].title).toBe('2') // 2 distinct tasks
+  })
+
+  it('merges overlapping and touching ranges but keeps gaps separate', () => {
+    const events = buildCalendarEvents(
+      [
+        entry('t1', '2026-07-13T09:00', 1), // 09–10
+        entry('t2', '2026-07-13T10:00', 1), // 10–11 (touches -> merges)
+        entry('t1', '2026-07-13T09:30', 1), // 09:30–10:30 (overlaps -> merges)
+        entry('t1', '2026-07-13T14:00', 1), // 14–15 (gap -> separate)
+      ],
+      () => true,
+      titleOf,
+    )
+    const merged = mergeOverlappingEvents(events, countLabel)
+    expect(merged).toHaveLength(2)
+    expect(merged[0].end.getHours()).toBe(11) // 09–11 continuous
+    expect(merged[0].title).toBe('2') // t1 + t2 distinct -> count
+    expect(merged[0].taskId).toBe('') // multi-task -> not clickable
+    expect(merged[1].start.getHours()).toBe(14)
+    expect(merged[1].title).toBe('Build') // single task -> keeps its name
+    expect(merged[1].taskId).toBe('t1') // single task -> clickable
+  })
+
+  it('returns [] for no events', () => {
+    expect(mergeOverlappingEvents([], countLabel)).toEqual([])
+  })
+})
+
+describe('buildDayCountEvents', () => {
+  it('yields one labeled all-day event per day (distinct-task count)', () => {
+    const events = buildCalendarEvents(
+      [
+        entry('t1', '2026-07-13T09:00', 1),
+        entry('t1', '2026-07-13T14:00', 1), // same task+day
+        entry('t2', '2026-07-13T11:00', 1), // 2nd distinct task that day
+        entry('t1', '2026-07-14T09:00', 1), // other day
+      ],
+      () => true,
+      titleOf,
+    )
+    const days = buildDayCountEvents(events, (n) => `${n} tasks`)
+    expect(days).toHaveLength(2) // 13th and 14th
+    const d13 = days.find((d) => d.start.getDate() === 13)!
+    expect(d13.title).toBe('2 tasks') // t1 + t2 distinct
+    const d14 = days.find((d) => d.start.getDate() === 14)!
+    expect(d14.title).toBe('1 tasks')
+  })
+})

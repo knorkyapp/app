@@ -1,0 +1,296 @@
+import { defineStore } from 'pinia'
+import { ref } from 'vue'
+import { getRepository } from '@/storage'
+import type { Repository } from '@/storage/Repository'
+import type { Task, NewTask } from '@/domain/types'
+
+/**
+ * Groups are ONE level deep: a top-level task plus its direct children. The
+ * `parentId` column and every consumer stay tree-capable, but layout writes
+ * funnel through `clampToGroupRoot`, which re-points a parent that is itself
+ * a child at that child's root — no chain can be persisted. Lifting the
+ * single-level rule later means removing those call sites.
+ */
+function groupRootOf(tasks: Map<string, Task>, id: string): string {
+  const seen = new Set<string>()
+  let t = tasks.get(id)
+  while (t?.parentId && tasks.has(t.parentId) && !seen.has(t.id)) {
+    seen.add(t.id)
+    t = tasks.get(t.parentId)
+  }
+  return t?.id ?? id
+}
+
+/** The parent a row may sit under: null stays null, a child resolves to its root. */
+function clampToGroupRoot(tasks: Map<string, Task>, parentId: string | null): string | null {
+  return parentId ? groupRootOf(tasks, parentId) : null
+}
+export const useTasksStore = defineStore('tasks', () => {
+  const items = ref<Task[]>([])
+  const lookup = ref<Map<string, Task>>(new Map())
+  const totals = ref<Map<string, number>>(new Map()) // taskId -> total tracked seconds (finished entries)
+  const todayTotals = ref<Map<string, number>>(new Map()) // taskId -> tracked seconds today (finished)
+  const lastWorked = ref<Map<string, string>>(new Map()) // taskId -> ISO start of most recent session
+  const loading = ref(false)
+  const error = ref<string | null>(null)
+  const projectId = ref<string | null>(null)
+
+  async function load(forProjectId: string, includeDone = false) {
+    projectId.value = forProjectId
+    loading.value = true
+    error.value = null
+    try {
+      const repo = await getRepository()
+      items.value = await repo.listTasks({ projectId: forProjectId, includeDone })
+    } catch (e) {
+      error.value = (e as Error).message
+    } finally {
+      loading.value = false
+    }
+  }
+
+  /** Load every task (including done) into `lookup`, keyed by id — for resolving titles in Timer/History. */
+  async function loadAll() {
+    try {
+      const repo = await getRepository()
+      const all = await repo.listTasks({ includeDone: true })
+      lookup.value = new Map(all.map((t) => [t.id, t]))
+    } catch (e) {
+      error.value = (e as Error).message
+    }
+  }
+
+  /** Sum finished entry durations (seconds) per task across all time, into `totals`. */
+  async function loadTotals() {
+    try {
+      const repo = await getRepository()
+      const all = await repo.listEntries({
+        from: '1970-01-01T00:00:00.000Z',
+        to: '2999-12-31T00:00:00.000Z',
+      })
+      const m = new Map<string, number>()
+      const today = new Map<string, number>()
+      const lw = new Map<string, string>()
+      const now = new Date()
+      const y = now.getFullYear()
+      const mo = now.getMonth()
+      const d = now.getDate()
+      for (const e of all) {
+        if (e.endTime) {
+          const secs = Math.round(e.durationMs / 1000)
+          m.set(e.taskId, (m.get(e.taskId) ?? 0) + secs)
+          const s = new Date(e.startTime)
+          if (s.getFullYear() === y && s.getMonth() === mo && s.getDate() === d) {
+            today.set(e.taskId, (today.get(e.taskId) ?? 0) + secs)
+          }
+        }
+        const prev = lw.get(e.taskId)
+        if (!prev || e.startTime > prev) lw.set(e.taskId, e.startTime)
+      }
+      totals.value = m
+      todayTotals.value = today
+      lastWorked.value = lw
+    } catch (e) {
+      error.value = (e as Error).message
+    }
+  }
+
+  async function reload() {
+    if (projectId.value) await load(projectId.value)
+  }
+
+  async function update(next: Task, baseline: Task) {
+    error.value = null
+    try {
+      const repo = await getRepository()
+      // groups are one level deep: a parent that is itself somebody's child is
+      // re-pointed at that child's root rather than forming a chain
+      await repo.updateTask(
+        { ...next, parentId: clampToGroupRoot(lookup.value, next.parentId) },
+        baseline, // what the caller loaded - never `next`, or nothing is written
+      )
+      await loadAll()
+      await reload()
+    } catch (e) {
+      error.value = (e as Error).message
+      throw e
+    }
+  }
+
+  /** Persist a new task ordering: assigns sortOrder = position for each id. */
+  async function reorder(orderedIds: string[]) {
+    error.value = null
+    try {
+      const repo = await getRepository()
+      const dirty: Array<[Task, Task]> = []
+      for (let i = 0; i < orderedIds.length; i++) {
+        const t = lookup.value.get(orderedIds[i])
+        // `t` came straight out of `lookup`, so it is a genuine loaded row: this
+        // is the one shape where passing the source object as the baseline is
+        // correct rather than vacuous.
+        if (t && t.sortOrder !== i) dirty.push([{ ...t, sortOrder: i }, t])
+      }
+      // same batching as saveLayout — one IPC round trip, one transaction
+      if (dirty.length) await repo.updateTasks(dirty)
+      await loadAll()
+      await reload()
+    } catch (e) {
+      error.value = (e as Error).message
+      throw e
+    }
+  }
+
+  /** Siblings sharing a parent (null = top level), ordered by sortOrder. */
+  function siblingsOf(parentId: string | null): Task[] {
+    return [...lookup.value.values()]
+      .filter((t) => t.parentId === parentId)
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+  }
+
+  /** Write only the rows whose grouping/order actually differ from what is loaded. */
+  async function saveLayout(
+    repo: Repository,
+    wanted: { id: string; parentId: string | null; sortOrder: number }[],
+  ) {
+    const dirty: Array<[Task, Task]> = []
+    for (const w of wanted) {
+      const cur = lookup.value.get(w.id)
+      if (!cur) continue
+      const parentId = clampToGroupRoot(lookup.value, w.parentId)
+      if (cur.parentId !== parentId || cur.sortOrder !== w.sortOrder)
+        dirty.push([{ ...cur, parentId, sortOrder: w.sortOrder }, cur])
+    }
+    // one round trip for the whole layout: a drag rewrites many rows, and
+    // per-row IPC + autocommit fsyncs are what made ungroup/reorder crawl
+    if (dirty.length) await repo.updateTasks(dirty)
+  }
+
+  /**
+   * Drag & drop within a project's task list. Groups are ONE level deep: a
+   * top-level task plus its direct children. `group` adds the dragged task to
+   * the target's group — the target resolves to its root, so dropping onto a
+   * child joins that child's group; `before`/`after` make it a sibling of the
+   * target, which is plain reordering, moving between groups, and leaving a
+   * group in one operation. A dragged group head dissolves into the destination
+   * group (its children become siblings there) instead of nesting deeper.
+   */
+  async function move(dragId: string, targetId: string, zone: 'before' | 'after' | 'group') {
+    const drag = lookup.value.get(dragId)
+    const target = lookup.value.get(targetId)
+    if (!drag || !target || drag.id === target.id) return
+    if (drag.projectId !== target.projectId) return // groups never cross projects
+
+    // the group a card belongs to is rooted at its top-level ancestor — a full
+    // walk, so a pre-existing deeper chain collapses onto its root here instead
+    // of gaining another level (dangling ids count as their own root)
+
+    let parentId: string | null
+    let siblings: Task[]
+    if (zone === 'group') {
+      parentId = groupRootOf(lookup.value, targetId)
+      if (parentId === dragId) return // already in the target's group
+      siblings = siblingsOf(parentId).filter((t) => t.id !== dragId)
+      siblings.push(drag) // a new child joins at the end of the group
+    } else {
+      parentId = target.parentId
+      siblings = siblingsOf(parentId).filter((t) => t.id !== dragId)
+      const at = Math.max(
+        siblings.findIndex((t) => t.id === targetId),
+        0,
+      )
+      siblings.splice(at + (zone === 'after' ? 1 : 0), 0, drag)
+    }
+    // a dragged group head keeps its children with it; landing inside another
+    // group flattens them into siblings there, keeping the one-level invariant
+    const brought = parentId === null ? [] : siblingsOf(dragId)
+    if (brought.length) siblings.splice(siblings.indexOf(drag) + 1, 0, ...brought)
+
+    error.value = null
+    try {
+      const repo = await getRepository()
+      const movedLists = drag.parentId !== parentId
+      const wanted = siblings.map((t, i) => ({ id: t.id, parentId, sortOrder: i }))
+      // leaving one sibling list closes the gap it left behind
+      const oldList = movedLists
+        ? siblingsOf(drag.parentId)
+            .filter((t) => t.id !== dragId)
+            .map((t, i) => ({ id: t.id, parentId: drag.parentId, sortOrder: i }))
+        : []
+      await saveLayout(repo, [...oldList, ...wanted])
+      await loadAll()
+      await reload()
+    } catch (e) {
+      error.value = (e as Error).message
+      throw e
+    }
+  }
+
+  /** Pull a task out of its group; it lands on top of the top-level list. */
+  async function ungroup(id: string) {
+    const t = lookup.value.get(id)
+    if (!t?.parentId) return
+    error.value = null
+    try {
+      const repo = await getRepository()
+      const wanted = [
+        ...siblingsOf(t.parentId)
+          .filter((x) => x.id !== id)
+          .map((s, i) => ({ id: s.id, parentId: s.parentId, sortOrder: i })),
+        { id, parentId: null as string | null, sortOrder: 0 },
+        ...siblingsOf(null).map((s, i) => ({ id: s.id, parentId: s.parentId, sortOrder: i + 1 })),
+      ]
+      await saveLayout(repo, wanted)
+      await loadAll()
+      await reload()
+    } catch (e) {
+      error.value = (e as Error).message
+      throw e
+    }
+  }
+
+  async function create(input: NewTask) {
+    error.value = null
+    try {
+      const repo = await getRepository()
+      await repo.createTask(input)
+      if (!projectId.value) projectId.value = input.projectId
+      await reload()
+    } catch (e) {
+      error.value = (e as Error).message
+      throw e
+    }
+  }
+
+  async function toggleDone(id: string, done: boolean) {
+    error.value = null
+    try {
+      const repo = await getRepository()
+      await repo.setTaskDone(id, done)
+      await reload()
+    } catch (e) {
+      error.value = (e as Error).message
+      throw e
+    }
+  }
+
+  return {
+    items,
+    lookup,
+    totals,
+    todayTotals,
+    lastWorked,
+    loading,
+    error,
+    projectId,
+    load,
+    loadAll,
+    loadTotals,
+    reload,
+    create,
+    update,
+    reorder,
+    move,
+    ungroup,
+    toggleDone,
+  }
+})

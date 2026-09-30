@@ -1,0 +1,49 @@
+import { useWorkspacesStore } from './workspaces'
+import { useClientsStore } from './clients'
+import { useProjectsStore } from './projects'
+import { useTasksStore } from './tasks'
+import { useTagsStore } from './tags'
+import { useTaskLinksStore } from './taskLinks'
+import { useSavedViewsStore } from './savedViews'
+import { useInvoiceExportsStore } from './invoiceExports'
+import { useEntriesStore } from './entries'
+
+/**
+ * Re-reads every store that mirrors a table PowerSync can write to from
+ * another device, after `<slug>://sync-applied` says a checkpoint landed.
+ *
+ * There is no per-row diff on this side: PowerSync's own bucket download
+ * already applied the change to SQLite, so "another device's edit is now
+ * visible" is exactly "re-run the same loads every store already runs after
+ * its own writes". Each store decides for itself what "reload" means for its
+ * shape (`load()` + `loadAll()` for the active/all-including-archived split,
+ * `reload()` for a store that remembers what was last asked for).
+ */
+export async function reloadSynced(): Promise<void> {
+  const workspaces = useWorkspacesStore()
+  const clients = useClientsStore()
+  const projects = useProjectsStore()
+  const tasks = useTasksStore()
+  const tags = useTagsStore()
+  const taskLinks = useTaskLinksStore()
+  const savedViews = useSavedViewsStore()
+  const invoiceExports = useInvoiceExportsStore()
+  const entries = useEntriesStore()
+
+  await Promise.all([
+    workspaces.load(),
+    workspaces.loadAll(),
+    clients.load(),
+    clients.loadAll(),
+    projects.load(),
+    projects.loadAll(),
+    tasks.loadAll(),
+    tasks.reload(),
+    tags.load(),
+    tags.loadAll(),
+    taskLinks.loadAll(),
+    savedViews.load(),
+    invoiceExports.load(),
+    entries.reload(),
+  ])
+}

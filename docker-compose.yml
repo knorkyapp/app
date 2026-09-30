@@ -1,0 +1,157 @@
+# Knorky's optional sync backend, for local development and self-hosting.
+#
+# An install that never signs in never needs any of this. See "Running it
+# locally" in docs/sync.md.
+#
+# Accounts alone need `postgres` and `logto`. Sync adds `api` and
+# `powersync`: the api mints the tokens PowerSync verifies and its
+# migrations create the `powersync` publication PowerSync replicates from,
+# so `powersync` waits on api's own healthcheck, not just on postgres --
+# api only reports healthy once those migrations have run. Their databases
+# are created up front: the init script only runs when the volume is
+# created, so adding a database later would silently skip every existing
+# developer's volume.
+#
+#   cp .env.example .env    # then edit POSTGRES_PASSWORD and SYNC_SIGNING_KEY
+#   docker compose up -d
+#   open http://localhost:3002    (first run asks you to create an admin account)
+
+name: knorky
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    # `wal_level = logical` is what lets PowerSync replicate out of Postgres.
+    # It is set even for accounts alone: it costs nothing and avoids a restart
+    # once sync is turned on.
+    command:
+      - postgres
+      - -c
+      - wal_level=logical
+      - -c
+      - max_replication_slots=5
+      - -c
+      - max_wal_senders=5
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-knorky}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      # The bootstrap database. The three real ones are created by the init
+      # script below.
+      POSTGRES_DB: postgres
+    volumes:
+      # Named, unlike Logto's own demo compose file, which ships without one
+      # and loses every account when the container is recreated.
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres-init:/docker-entrypoint-initdb.d:ro
+    ports:
+      # Loopback only. This is a development database; it has no business
+      # listening on the network.
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-knorky} -d postgres']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  logto:
+    # Pinned on purpose. `latest` on an identity server that releases monthly
+    # is not what anyone wants.
+    image: svhd/logto:1.43.0
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # `--swe` is "skip when exists", so this is idempotent across restarts.
+    entrypoint: ['sh', '-c', 'npm run cli db seed -- --swe && npm start']
+    environment:
+      TRUST_PROXY_HEADER: 1
+      # Logto's own database. It must not share one with the application
+      # tables: it takes ownership of the `public` schema and grants its own
+      # role full access to everything in it.
+      DB_URL: postgres://${POSTGRES_USER:-knorky}:${POSTGRES_PASSWORD}@postgres:5432/logto
+      # ENDPOINT is also the OIDC token issuer. Changing it after the first
+      # real user invalidates every token ever issued. Pick the final public
+      # URL before launch.
+      ENDPOINT: ${LOGTO_ENDPOINT:-http://localhost:3001}
+      ADMIN_ENDPOINT: ${LOGTO_ADMIN_ENDPOINT:-http://localhost:3002}
+    ports:
+      - '127.0.0.1:${LOGTO_PORT:-3001}:3001'
+      - '127.0.0.1:${LOGTO_ADMIN_PORT:-3002}:3002'
+
+  api:
+    build: ./server
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-knorky}:${POSTGRES_PASSWORD}@postgres:5432/knorky
+      OIDC_ISSUER: ${LOGTO_ENDPOINT:-http://localhost:3001}/oidc
+      OIDC_FETCH_BASE: http://logto:3001
+      API_RESOURCE: ${API_RESOURCE:-http://localhost:8080}
+      # Required by the binary (`Config::from_env` fails fast naming it),
+      # not by compose. A `${VAR:?...}` here would be evaluated for every
+      # service, so `docker compose up -d postgres logto` would fail for an
+      # accounts-only setup that has no key yet. Run
+      # `docker compose run --rm api gen-key` and put the output in `.env`
+      # as SYNC_SIGNING_KEY.
+      SYNC_SIGNING_KEY: ${SYNC_SIGNING_KEY:-}
+      POWERSYNC_PUBLIC_URL: ${POWERSYNC_PUBLIC_URL:-http://localhost:8090}
+      BIND: 0.0.0.0:8080
+      # `tracing_subscriber::fmt::init()` reads this; unset, it logs nothing
+      # at all. `sync_api=info` keeps this service's own logs visible if the
+      # general level is lowered. `tower_http=debug` is what prints one line
+      # per request: `app.rs`'s `TraceLayer` uses `tower_http`'s default
+      # on_request/on_response, which log at DEBUG.
+      RUST_LOG: ${RUST_LOG:-info,sync_api=info,tower_http=debug}
+    ports:
+      - '127.0.0.1:${API_PORT:-8080}:8080'
+    healthcheck:
+      # The image is `debian:bookworm-slim` with no `curl`/`wget` on
+      # purpose (see the Dockerfile) -- `sync-api healthcheck` is this
+      # binary's own subcommand, checking its own `/health`. `/health` only
+      # answers once migrations have run (they run before `serve` binds the
+      # listener), so this becoming healthy is also `powersync`'s signal
+      # below that the `powersync` publication now exists.
+      test: ['CMD', '/usr/local/bin/sync-api', 'healthcheck']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  powersync:
+    # Pinned for the same reason as Logto. 1.20.0 is the floor for Sync
+    # Streams, which docker/powersync/sync-config.yaml is written in.
+    image: journeyapps/powersync-service:1.26.1
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      # Not just "started" -- the api's migrations create the `powersync`
+      # publication this service replicates from, and api's own healthcheck
+      # only turns healthy once those migrations have run (see api's
+      # healthcheck above). Without the publication PowerSync only logs
+      # PSYNC_S1141 and retries forever.
+      api:
+        condition: service_healthy
+    # `unified` runs the replication worker and the sync API in one process.
+    command: ['start', '-r', 'unified']
+    volumes:
+      - ./docker/powersync:/config:ro
+    environment:
+      POWERSYNC_CONFIG_PATH: /config/service.yaml
+      # Replicates out of `knorky`; keeps its buckets in `powersync`. The
+      # init script created both, so nothing needs recreating.
+      PS_DATA_SOURCE_URI: postgresql://${POSTGRES_USER:-knorky}:${POSTGRES_PASSWORD}@postgres:5432/knorky
+      PS_STORAGE_URI: postgresql://${POSTGRES_USER:-knorky}:${POSTGRES_PASSWORD}@postgres:5432/powersync
+      # The Rust API's key set, reached by service name inside the compose
+      # network. It verifies the tokens that API mints.
+      PS_JWKS_URI: ${POWERSYNC_JWKS_URI:-http://api:8080/.well-known/jwks.json}
+    ports:
+      # 8080 on the host belongs to the Rust API — it is also the OAuth
+      # resource identifier configured in Logto — so PowerSync takes 8090.
+      - '127.0.0.1:${POWERSYNC_PORT:-8090}:8080'
+
+volumes:
+  postgres-data:

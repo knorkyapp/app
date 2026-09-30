@@ -1,0 +1,40 @@
+import { defineConfig } from 'vite'
+import VueRouter from 'unplugin-vue-router/vite'
+import vue from '@vitejs/plugin-vue'
+import VueDevTools from 'vite-plugin-vue-devtools'
+import { fileURLToPath, URL } from 'node:url'
+import { readFileSync } from 'node:fs'
+
+// Read, not imported: the Vite config is its own TypeScript project, and
+// src/config/app.ts imports this same file for the app itself.
+const APP_NAME: string = JSON.parse(
+  readFileSync(new URL('./src/config/app-identity.json', import.meta.url), 'utf8'),
+).name
+
+export default defineConfig({
+  plugins: [
+    // VueRouter must be registered BEFORE the vue plugin.
+    VueRouter({ routesFolder: 'src/pages', dts: './typed-router.d.ts' }),
+    vue(),
+    // Dev server only (the plugin is `apply: 'serve'`), so `vite build` never sees it.
+    // Hold Ctrl+Shift and hover to name the component under the cursor; click opens
+    // that SFC in the editor. Shift+Alt+D toggles the full panel (tree, Pinia, router).
+    VueDevTools(),
+    // index.html's <title> is the app's name, from the one place it lives.
+    {
+      name: 'app-name',
+      transformIndexHtml: (html) => html.replaceAll('%APP_NAME%', APP_NAME),
+    },
+  ],
+  resolve: {
+    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+  },
+  server: {
+    port: 1420,
+    strictPort: true,
+    headers: {
+      'Cross-Origin-Opener-Policy': 'same-origin',
+      'Cross-Origin-Embedder-Policy': 'require-corp',
+    },
+  },
+})

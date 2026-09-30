@@ -1,0 +1,219 @@
+-- Canonical schema. Shared by the Rust (rusqlite) desktop adapter and,
+-- later, the SQLite-WASM web adapter. All timestamps are ISO-8601 UTC strings.
+-- Money is integer cents. Booleans are INTEGER 0/1. Soft delete via deleted_at.
+--
+-- A column added after this point must be nullable or have a default: rows
+-- written by an older app arrive without it.
+
+CREATE TABLE IF NOT EXISTS workspaces (
+  id                TEXT PRIMARY KEY,
+  name              TEXT NOT NULL,
+  color             TEXT NOT NULL,
+  icon              TEXT NOT NULL DEFAULT '',
+  organization_id   TEXT,
+  hourly_rate_cents INTEGER,
+  currency          TEXT NOT NULL DEFAULT 'EUR',
+  sort_order        INTEGER NOT NULL DEFAULT 0,
+  archived          INTEGER NOT NULL DEFAULT 0,
+  created_at        TEXT NOT NULL,
+  updated_at        TEXT NOT NULL,
+  deleted_at        TEXT,
+  -- Server columns this app version does not know, as JSON. Never read by
+  -- the app; see the sync spec, Version skew.
+  _extra            TEXT
+);
+
+CREATE TABLE IF NOT EXISTS clients (
+  id                TEXT PRIMARY KEY,
+  workspace_id      TEXT NOT NULL REFERENCES workspaces(id) DEFERRABLE INITIALLY DEFERRED,
+  name              TEXT NOT NULL,
+  color             TEXT NOT NULL,
+  icon              TEXT NOT NULL DEFAULT '',
+  hourly_rate_cents INTEGER,
+  currency          TEXT NOT NULL DEFAULT 'EUR',
+  lexware_contact_id  TEXT,
+  tax_type            TEXT NOT NULL DEFAULT 'net',
+  tax_rate_percentage REAL NOT NULL DEFAULT 19,
+  -- DEAD: superseded by the client_goals table. Kept only so the one-time
+  -- backfill in db.rs can SELECT them against a freshly created database.
+  -- Removing them needs a migration system, which this project does not have.
+  goal_min_minutes     INTEGER,
+  goal_desired_minutes INTEGER,
+  archived          INTEGER NOT NULL DEFAULT 0,
+  created_at        TEXT NOT NULL,
+  updated_at        TEXT NOT NULL,
+  deleted_at        TEXT,
+  _extra            TEXT
+);
+
+CREATE TABLE IF NOT EXISTS client_goals (
+  id         TEXT PRIMARY KEY,
+  client_id  TEXT NOT NULL REFERENCES clients(id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
+  label      TEXT NOT NULL DEFAULT '',
+  minutes    INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT,
+  _extra     TEXT
+);
+
+CREATE TABLE IF NOT EXISTS projects (
+  id                TEXT PRIMARY KEY,
+  workspace_id      TEXT NOT NULL REFERENCES workspaces(id) DEFERRABLE INITIALLY DEFERRED,
+  client_id         TEXT REFERENCES clients(id) DEFERRABLE INITIALLY DEFERRED,
+  name              TEXT NOT NULL,
+  color             TEXT NOT NULL,
+  hourly_rate_cents INTEGER,
+  archived          INTEGER NOT NULL DEFAULT 0,
+  created_at        TEXT NOT NULL,
+  updated_at        TEXT NOT NULL,
+  deleted_at        TEXT,
+  _extra            TEXT
+);
+
+CREATE TABLE IF NOT EXISTS tasks (
+  id                TEXT PRIMARY KEY,
+  project_id        TEXT NOT NULL REFERENCES projects(id) DEFERRABLE INITIALLY DEFERRED,
+  parent_id         TEXT REFERENCES tasks(id) DEFERRABLE INITIALLY DEFERRED,
+  title             TEXT NOT NULL,
+  estimate_minutes  INTEGER,
+  billable          INTEGER NOT NULL DEFAULT 1,
+  done              INTEGER NOT NULL DEFAULT 0,
+  notes             TEXT NOT NULL DEFAULT '',
+  sort_order        INTEGER NOT NULL DEFAULT 0,
+  hourly_rate_cents INTEGER,
+  created_at        TEXT NOT NULL,
+  updated_at        TEXT NOT NULL,
+  deleted_at        TEXT,
+  _extra            TEXT
+);
+
+CREATE TABLE IF NOT EXISTS time_entries (
+  id                TEXT PRIMARY KEY,
+  task_id           TEXT NOT NULL REFERENCES tasks(id) DEFERRABLE INITIALLY DEFERRED,
+  note              TEXT NOT NULL DEFAULT '',
+  start_time        TEXT NOT NULL,
+  end_time          TEXT,
+  duration_ms       INTEGER NOT NULL DEFAULT 0,
+  created_at        TEXT NOT NULL,
+  updated_at        TEXT NOT NULL,
+  deleted_at        TEXT,
+  -- Which device is banking this entry's credited duration. Every device shows
+  -- a running entry and counts it up; only the owner writes duration_ms, or two
+  -- devices would write the same column from their own clocks and, under
+  -- parallel tracking, credit more time than actually elapsed.
+  owner_device_id   TEXT,
+  -- When the owner last banked. A stale heartbeat is how another device knows
+  -- it may take over — a closed laptop lid otherwise freezes the clock.
+  heartbeat_at      TEXT,
+  _extra            TEXT
+);
+
+-- A task's link to an issue in an external tracker. `id` is derived from the
+-- pair below, never random: two devices linking the same task to the same
+-- source must produce the same id, so the second write is an update rather
+-- than a duplicate. PowerSync also requires a single text `id` on every
+-- synced table, which this satisfies at the same time.
+CREATE TABLE IF NOT EXISTS task_links (
+  id          TEXT PRIMARY KEY,
+  task_id     TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
+  source      TEXT NOT NULL,
+  external_id TEXT NOT NULL,
+  identifier  TEXT NOT NULL,
+  url         TEXT NOT NULL,
+  linked_at   TEXT NOT NULL,
+  _extra      TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_task_links_pair ON task_links(task_id, source);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_task_links_external
+  ON task_links(source, external_id);
+
+CREATE TABLE IF NOT EXISTS tags (
+  id           TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) DEFERRABLE INITIALLY DEFERRED,
+  name         TEXT NOT NULL,
+  color        TEXT NOT NULL,
+  archived     INTEGER NOT NULL DEFAULT 0,
+  created_at   TEXT NOT NULL,
+  updated_at   TEXT NOT NULL,
+  deleted_at   TEXT,
+  _extra       TEXT
+);
+
+-- `id` is derived from the pair below, never random: two devices tagging the
+-- same task with the same tag must produce the same id, so the second write is
+-- an update rather than a duplicate. PowerSync also requires a single text `id`
+-- on every synced table, which this satisfies at the same time.
+CREATE TABLE IF NOT EXISTS task_tags (
+  id      TEXT PRIMARY KEY,
+  task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
+  tag_id  TEXT NOT NULL REFERENCES tags(id)  ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
+  _extra  TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_task_tags_pair ON task_tags(task_id, tag_id);
+
+CREATE TABLE IF NOT EXISTS saved_views (
+  id           TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) DEFERRABLE INITIALLY DEFERRED,
+  name         TEXT NOT NULL,
+  query_json   TEXT NOT NULL,
+  group_by     TEXT NOT NULL,
+  -- 'overview' | 'detailed'. Defaulted so a database written before saved
+  -- views carried a mode gains the column with the only value those rows
+  -- could have meant (see ensure_saved_view_mode_column in db.rs).
+  mode         TEXT NOT NULL DEFAULT 'overview',
+  sort_order   INTEGER NOT NULL DEFAULT 0,
+  created_at   TEXT NOT NULL,
+  updated_at   TEXT NOT NULL,
+  deleted_at   TEXT,
+  _extra       TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_entries_start ON time_entries(start_time);
+CREATE INDEX IF NOT EXISTS idx_tasks_project ON tasks(project_id);
+CREATE INDEX IF NOT EXISTS idx_projects_client ON projects(client_id);
+CREATE INDEX IF NOT EXISTS idx_workspaces_sort ON workspaces(sort_order);
+CREATE INDEX IF NOT EXISTS idx_clients_workspace ON clients(workspace_id);
+CREATE INDEX IF NOT EXISTS idx_projects_workspace ON projects(workspace_id);
+CREATE INDEX IF NOT EXISTS idx_client_goals_client ON client_goals(client_id);
+CREATE INDEX IF NOT EXISTS idx_tasks_parent ON tasks(parent_id);
+CREATE INDEX IF NOT EXISTS idx_tags_workspace        ON tags(workspace_id);
+CREATE INDEX IF NOT EXISTS idx_task_tags_tag         ON task_tags(tag_id);
+CREATE INDEX IF NOT EXISTS idx_saved_views_workspace ON saved_views(workspace_id);
+
+-- What has already been billed. No unique key on (client_id, month): a second
+-- invoice for the same month is legitimate (a correction, a forgotten task).
+-- The guard against an accidental repeat is a confirmation in the UI.
+CREATE TABLE IF NOT EXISTS invoice_exports (
+  id           TEXT PRIMARY KEY,
+  client_id    TEXT NOT NULL REFERENCES clients(id) DEFERRABLE INITIALLY DEFERRED,
+  month        TEXT NOT NULL,
+  provider     TEXT NOT NULL DEFAULT 'lexware',
+  external_id  TEXT NOT NULL,
+  total_cents  INTEGER NOT NULL,
+  currency     TEXT NOT NULL,
+  created_at   TEXT NOT NULL,
+  updated_at   TEXT NOT NULL,
+  deleted_at   TEXT,
+  _extra       TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_invoice_exports_client_month
+  ON invoice_exports(client_id, month);
+
+-- Operations the server refused permanently, recorded before the upload
+-- queue is told to forget them. After that the next checkpoint removes the
+-- change from this device (a rejected insert is deleted, a rejected edit is
+-- rolled back), so this row is the only copy of what was lost.
+-- See docs/2026-09-28-sync-service-findings.md.
+CREATE TABLE IF NOT EXISTS sync_rejections (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  table_name   TEXT NOT NULL,
+  row_id       TEXT NOT NULL,
+  op           TEXT NOT NULL,            -- PUT | PATCH | DELETE
+  data         TEXT,                     -- the operation's columns, JSON
+  local_row    TEXT,                     -- the whole row as this device had it, JSON
+  code         INTEGER NOT NULL,         -- 400 | 403 | 409
+  reason       TEXT NOT NULL,
+  rejected_at  TEXT NOT NULL,
+  dismissed_at TEXT
+);
