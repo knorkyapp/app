@@ -100,7 +100,7 @@ dependencies = [
  "base64 0.22.1",
  "chrono",
  "futures-lite",
- "jsonwebtoken 9.3.1",
+ "jsonwebtoken",
  "keyring",
  "log",
  "powersync",
@@ -3065,21 +3065,6 @@ dependencies = [
 
 [[package]]
 name = "jsonwebtoken"
-version = "9.3.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5a87cc7a48537badeae96744432de36f4be2b4a34a05a5ef32e9dd8a1c169dde"
-dependencies = [
- "base64 0.22.1",
- "js-sys",
- "pem",
- "ring",
- "serde",
- "serde_json",
- "simple_asn1",
-]
-
-[[package]]
-name = "jsonwebtoken"
 version = "11.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e75fe14a82d81e5f5af639997db37d8b96045938a7ac6ab18cdbe1c7467e05e1"
@@ -6022,7 +6007,7 @@ dependencies = [
  "axum",
  "base64 0.23.1",
  "chrono",
- "jsonwebtoken 11.1.0",
+ "jsonwebtoken",
  "p256 0.14.0",
  "p384",
  "rand_core 0.6.4",
@@ -6534,7 +6519,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.2",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",
