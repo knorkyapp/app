@@ -38,7 +38,7 @@
     "@tauri-apps/plugin-opener": "^2.5.4",
     "@tauri-apps/plugin-store": "^2.4.3",
     "markdown-it": "^15.0.0",
-    "pinia": "^2.2.0",
+    "pinia": "^3.0.4",
     "vue": "^3.5.0",
     "vue-cal": "^4.10.2",
     "vue-i18n": "^11.4.5",
