@@ -43,7 +43,7 @@
     "vue-cal": "^4.10.2",
     "vue-i18n": "^11.4.5",
     "vue-router": "^5.1.0",
-    "zod": "^3.23.0"
+    "zod": "^4.6.5"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.0.0",
