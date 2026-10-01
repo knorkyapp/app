@@ -104,7 +104,7 @@ dependencies = [
  "keyring",
  "log",
  "powersync",
- "rand 0.9.5",
+ "rand 0.10.2",
  "reqwest 0.13.5",
  "rusqlite",
  "serde",

@@ -56,7 +56,7 @@ chrono = { version = "0.4", default-features = false, features = ["clock"] }
 # hardcoded. See docs/self-hosting.md.
 base64 = "0.22"
 sha2 = "0.10"
-rand = "0.9"
+rand = "0.10"
 jsonwebtoken = "9"
 # None of these backends are on by default (verified against keyring 3.6.3's own
 # Cargo.toml): with no features, keyring silently selects its in-process `mock`
