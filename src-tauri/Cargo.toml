@@ -55,7 +55,7 @@ chrono = { version = "0.4", default-features = false, features = ["clock"] }
 # the algorithm itself is still read from the discovery document, never
 # hardcoded. See docs/self-hosting.md.
 base64 = "0.22"
-sha2 = "0.10"
+sha2 = "0.11"
 rand = "0.9"
 jsonwebtoken = "9"
 # None of these backends are on by default (verified against keyring 3.6.3's own
