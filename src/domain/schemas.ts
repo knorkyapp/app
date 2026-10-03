@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { GROUP_DIMENSIONS, REPORT_MODES, TAX_TYPES } from './types'
 
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'color must be a #rrggbb hex value')
-const isoDateTime = z.string().datetime({ message: 'must be ISO-8601 UTC' })
+const isoDateTime = z.iso.datetime({ error: 'must be ISO-8601 UTC' })
 
 export const newWorkspaceSchema = z.object({
   name: z.string().trim().min(1, 'name is required'),
@@ -63,10 +63,10 @@ export const newTaskLinkSchema = z.object({
   source: z.enum(['linear', 'github']),
   externalId: z.string().min(1, 'externalId is required'),
   identifier: z.string().trim().min(1, 'identifier is required'),
-  // zod's .url() alone accepts javascript: and other non-http schemes, and this
+  // zod's z.url() alone accepts javascript: and other non-http schemes, and this
   // value reaches a plain <a :href> in TaskDetails.vue with no CSP to fall back
   // on — require https:// explicitly rather than trust the scheme is safe.
-  url: z.string().url('url must be absolute').startsWith('https://', 'url must use https'),
+  url: z.url({ error: 'url must be absolute' }).startsWith('https://', 'url must use https'),
 })
 
 export const newEntrySchema = z

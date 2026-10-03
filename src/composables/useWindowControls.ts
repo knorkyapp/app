@@ -1,14 +1,7 @@
 import { isTauri } from '@/storage'
 
 export type ResizeDir =
-  | 'East'
-  | 'North'
-  | 'NorthEast'
-  | 'NorthWest'
-  | 'South'
-  | 'SouthEast'
-  | 'SouthWest'
-  | 'West'
+  'East' | 'North' | 'NorthEast' | 'NorthWest' | 'South' | 'SouthEast' | 'SouthWest' | 'West'
 
 async function win() {
   const { getCurrentWindow } = await import('@tauri-apps/api/window')
