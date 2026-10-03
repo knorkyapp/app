@@ -64,7 +64,10 @@ jobs:
           --health-cmd "pg_isready -U ci -d postgres"
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
+      # The tests' own database. The query macros don't use it: they read the
+      # committed `server/.sqlx/`, like every other build of the server.
       DATABASE_URL: postgres://ci:ci@127.0.0.1:5432/postgres
+      SQLX_OFFLINE: 'true'
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -73,6 +76,19 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: server
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: sqlx-cli@0.9.0
       - run: cargo fmt --manifest-path server/Cargo.toml --check
+      # `server/.sqlx/` must match the queries in the code. Checked against a
+      # separate, freshly migrated database so the tests' one is untouched.
+      - name: Check that server/.sqlx is up to date
+        working-directory: server
+        env:
+          DATABASE_URL: postgres://ci:ci@127.0.0.1:5432/sqlx_prepare
+        run: |
+          sqlx database create
+          sqlx migrate run --source migrations
+          cargo sqlx prepare --check -- --all-targets
       - run: cargo clippy --manifest-path server/Cargo.toml --all-targets -- -D warnings
       - run: cargo test --manifest-path server/Cargo.toml

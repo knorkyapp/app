@@ -36,6 +36,11 @@ cargo clippy --manifest-path server/Cargo.toml --all-targets -- -D warnings
 cargo test --manifest-path server/Cargo.toml
 ```
 
+The server's static SQL is checked at compile time against the query data
+in `server/.sqlx/`. If you add or change one of those queries, run
+`cargo sqlx prepare` and commit the updated `.sqlx/`. See "Queries and
+`.sqlx/`" in [server/README.md](server/README.md).
+
 ## Guidelines
 
 - Add or update tests for any change in behaviour.

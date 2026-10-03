@@ -23,6 +23,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY Cargo.toml Cargo.lock ./
 COPY migrations ./migrations
 COPY src ./src
+# The query macros check their SQL against the committed `.sqlx/` data, so
+# the build needs no database. Offline is forced so a `DATABASE_URL` passed
+# in as a build argument can't make it try to connect.
+COPY .sqlx ./.sqlx
+ENV SQLX_OFFLINE=true
 
 RUN cargo build --release --locked
 

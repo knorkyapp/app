@@ -89,19 +89,19 @@ pub async fn apply_op(
     ctx: &OpContext<'_>,
     op: &UploadOp,
 ) -> Result<OpResult, sqlx::Error> {
-    sqlx::query("SAVEPOINT op").execute(&mut *conn).await?;
+    sqlx::query!("SAVEPOINT op").execute(&mut *conn).await?;
     match run(conn, ctx, op).await {
         Ok(result) => {
-            sqlx::query("RELEASE SAVEPOINT op")
+            sqlx::query!("RELEASE SAVEPOINT op")
                 .execute(&mut *conn)
                 .await?;
             Ok(result)
         }
         Err(Failure::Rejected { code, reason }) => {
-            sqlx::query("ROLLBACK TO SAVEPOINT op")
+            sqlx::query!("ROLLBACK TO SAVEPOINT op")
                 .execute(&mut *conn)
                 .await?;
-            sqlx::query("RELEASE SAVEPOINT op")
+            sqlx::query!("RELEASE SAVEPOINT op")
                 .execute(&mut *conn)
                 .await?;
             let entry = Entry {

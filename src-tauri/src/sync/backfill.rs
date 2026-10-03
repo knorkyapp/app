@@ -9,10 +9,11 @@
 //! `PUT` apart from an ordinary one. Raw-table triggers never set metadata;
 //! only this module does.
 
-use rusqlite::Connection;
+use rusqlite::{params_from_iter, Connection};
+use sea_query::{Asterisk, Expr, Func, Query};
 
 use super::schema::{table_columns, SYNCED_TABLES};
-use crate::db::with_savepoint;
+use crate::db::{sql, with_savepoint};
 
 const SAVEPOINT: &str = "sync_backfill";
 
@@ -77,6 +78,10 @@ fn queue_table(conn: &Connection, table: &str, ids: Option<&str>) -> Result<usiz
     // schema.sql, never user input, so building SQL by formatting them in
     // is safe — every *value* still goes through `json_object`, read by
     // SQLite itself rather than interpolated as text, and `ids` is bound.
+    //
+    // Plain SQL, not `sea_query`: a recursive CTE ahead of an INSERT into
+    // PowerSync's `powersync_crud` virtual table, with `json_object` over a
+    // generated column list, would be custom expressions nearly throughout.
     let columns: Vec<String> = table_columns(table)
         .into_iter()
         .filter(|c| c != "id" && c != EXTRA_COLUMN)
@@ -97,7 +102,10 @@ fn queue_table(conn: &Connection, table: &str, ids: Option<&str>) -> Result<usiz
         ("", "")
     };
     let sql = format!(
-        "{with} INSERT INTO powersync_crud (op, id, type, data, metadata)          SELECT 'PUT', id, '{table}', json_object({pairs}), 'backfill' FROM {table} {only} {order}"
+        "{with}
+         INSERT INTO powersync_crud (op, id, type, data, metadata)
+         SELECT 'PUT', id, '{table}', json_object({pairs}), 'backfill'
+         FROM {table} {only} {order}"
     );
     let queued = match ids {
         Some(ids) => conn.execute(&sql, [ids]),
@@ -108,10 +116,20 @@ fn queue_table(conn: &Connection, table: &str, ids: Option<&str>) -> Result<usiz
 
 /// Every task's depth below a top-level task (or below a parent that is not
 /// on this device). Bounded, so a parent cycle cannot recurse for ever.
-const TASK_DEPTH: &str = "WITH RECURSIVE task_depth(id, depth) AS (        SELECT id, 0 FROM tasks WHERE parent_id IS NULL OR parent_id NOT IN (SELECT id FROM tasks)        UNION ALL SELECT tasks.id, task_depth.depth + 1 FROM tasks        JOIN task_depth ON tasks.parent_id = task_depth.id WHERE task_depth.depth < 1000)";
+const TASK_DEPTH: &str = "WITH RECURSIVE task_depth(id, depth) AS (
+           SELECT id, 0 FROM tasks
+           WHERE parent_id IS NULL OR parent_id NOT IN (SELECT id FROM tasks)
+           UNION ALL
+           SELECT tasks.id, task_depth.depth + 1 FROM tasks
+           JOIN task_depth ON tasks.parent_id = task_depth.id
+           WHERE task_depth.depth < 1000
+         )";
 
 /// Shallowest first; a task in a cycle, which has no depth, goes last.
-const TASK_ORDER: &str = "ORDER BY coalesce((SELECT max(depth) FROM task_depth        WHERE task_depth.id = tasks.id), 1000000), rowid";
+const TASK_ORDER: &str = "ORDER BY coalesce(
+           (SELECT max(depth) FROM task_depth WHERE task_depth.id = tasks.id),
+           1000000
+         ), rowid";
 
 /// The name `App.vue`'s `ensureDefault` (`src/stores/workspaces.ts`) gives the
 /// workspace it seeds on every fresh install before anything else runs. Kept
@@ -152,8 +170,13 @@ fn is_untouched_seed_workspace(conn: &Connection) -> Result<bool, String> {
 pub fn local_row_count(conn: &Connection) -> Result<i64, String> {
     let mut total = 0i64;
     for table in SYNCED_TABLES {
+        let count = Query::select()
+            .expr(Func::count(Expr::col(Asterisk)))
+            .from(table)
+            .to_owned();
+        let (sql, params) = sql::build(&count)?;
         let n: i64 = conn
-            .query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0))
+            .query_row(&sql, params_from_iter(params), |r| r.get(0))
             .map_err(|e| e.to_string())?;
         total += n;
     }

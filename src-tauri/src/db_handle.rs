@@ -267,7 +267,7 @@ mod tests {
     use super::*;
     use crate::models::NewWorkspace;
 
-    /// The same values `db.rs`'s `sample_workspace` fixture uses.
+    /// The same values `db::tests`' `sample_workspace` fixture uses.
     fn sample_workspace() -> NewWorkspace {
         NewWorkspace {
             name: "WS".into(),

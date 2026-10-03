@@ -77,7 +77,7 @@ tables.
 
 The eleven synced tables are PowerSync **raw tables**: ordinary SQLite tables
 owned by the app. `src/storage/schema.sql` stays the canonical DDL, every query
-in `db.rs` runs unchanged, and foreign keys stay enforced. Every `REFERENCES`
+in `src-tauri/src/db/` runs unchanged, and foreign keys stay enforced. Every `REFERENCES`
 clause is `DEFERRABLE INITIALLY DEFERRED`, because downloaded rows arrive in an
 order the app does not control.
 
@@ -602,7 +602,7 @@ runs the `ensure_*` repair helpers, and stamps `BASELINE_REVISION` into a
   `ALTER TABLE … ADD COLUMN` in migration 2 with "duplicate column name". To
   freeze: copy today's `schema.sql` into `src-tauri/migrations/0001_initial.sql`,
   make migration 1 a `Step::Sql(include_str!(...))` of it, delete the
-  `ensure_*` helpers in `db.rs`, and flip `MIGRATION_MODE` to `Release` in the
+  `ensure_*` helpers in `db/schema.rs`, and flip `MIGRATION_MODE` to `Release` in the
   same change. The test
   `the_baseline_must_be_frozen_before_a_second_migration_is_added` fails the
   build until this is done; delete it as part of the freeze.

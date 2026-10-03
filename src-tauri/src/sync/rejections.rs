@@ -11,10 +11,12 @@
 //! rejection never queues an upload.
 
 use powersync::{CrudEntry, UpdateType};
-use rusqlite::{params, Connection, OptionalExtension as _};
+use rusqlite::{params, params_from_iter, Connection, OptionalExtension as _};
+use sea_query::{Expr, ExprTrait, Order, Query};
 use serde::Serialize;
 
 use super::schema::{table_columns, SYNCED_TABLES};
+use crate::db::sql;
 
 /// The column every synced table carries for server fields this build does
 /// not know. It is not the user's data, so a snapshot leaves it out.
@@ -126,14 +128,29 @@ pub fn record_with_snapshots(
 
 /// Newest first. Dismissed ones only when asked for.
 pub fn list(conn: &Connection, include_dismissed: bool) -> Result<Vec<Rejection>, String> {
-    let sql = format!(
-        "SELECT id, table_name, row_id, op, data, local_row, code, reason, rejected_at, dismissed_at \
-         FROM sync_rejections {} ORDER BY id DESC",
-        if include_dismissed { "" } else { "WHERE dismissed_at IS NULL" }
-    );
+    let mut select = Query::select();
+    select
+        .columns([
+            "id",
+            "table_name",
+            "row_id",
+            "op",
+            "data",
+            "local_row",
+            "code",
+            "reason",
+            "rejected_at",
+            "dismissed_at",
+        ])
+        .from("sync_rejections")
+        .order_by("id", Order::Desc);
+    if !include_dismissed {
+        select.and_where(Expr::col("dismissed_at").is_null());
+    }
+    let (sql, params) = sql::build(&select)?;
     let mut stmt = conn.prepare(&sql).map_err(|e| e.to_string())?;
     let rows = stmt
-        .query_map([], |r| {
+        .query_map(params_from_iter(params), |r| {
             Ok(Rejection {
                 id: r.get(0)?,
                 table_name: r.get(1)?,
@@ -183,13 +200,20 @@ pub fn dismiss_backfilled(conn: &Connection, reason: &str) -> Result<usize, Stri
     let mut dismissed = 0;
     for table in SYNCED_TABLES {
         // `table` is one of the schema's own names.
-        dismissed += conn
-            .execute(
-                &format!(
-                    "UPDATE sync_rejections SET dismissed_at = ?1                      WHERE dismissed_at IS NULL AND code = 0 AND reason = ?3 AND table_name = ?2                      AND row_id IN (SELECT id FROM {table})"
-                ),
-                params![now, table, reason],
+        let update = Query::update()
+            .table("sync_rejections")
+            .value("dismissed_at", now.as_str())
+            .and_where(Expr::col("dismissed_at").is_null())
+            .and_where(Expr::col("code").eq(0))
+            .and_where(Expr::col("reason").eq(reason))
+            .and_where(Expr::col("table_name").eq(table))
+            .and_where(
+                Expr::col("row_id").in_subquery(Query::select().column("id").from(table).take()),
             )
+            .to_owned();
+        let (sql, params) = sql::build(&update)?;
+        dismissed += conn
+            .execute(&sql, params_from_iter(params))
             .map_err(|e| e.to_string())?;
     }
     Ok(dismissed)
@@ -266,7 +290,12 @@ pub fn withdraw_conflicts(
         }
         // Children before their parents: the reverse of the order found.
         for (table, id) in subtree.iter().rev() {
-            conn.execute(&format!("DELETE FROM {table} WHERE id = ?1"), [id])
+            let delete = Query::delete()
+                .from_table(*table)
+                .and_where(Expr::col("id").eq(id.as_str()))
+                .to_owned();
+            let (sql, params) = sql::build(&delete)?;
+            conn.execute(&sql, params_from_iter(params))
                 .map_err(|e| format!("removing the refused {} {}: {e}", entry.table, entry.id))?;
         }
     }
@@ -319,13 +348,13 @@ fn record_descendant(conn: &Connection, table: &str, id: &str) -> Result<(), Str
 /// The row `id` of `table` and every row pointing at it, all the way down,
 /// the row itself first and every parent before its children. Every name
 /// comes from [`FOREIGN_KEYS`].
-fn with_descendants<'a>(
+fn with_descendants(
     conn: &Connection,
-    table: &'a str,
+    table: &'static str,
     id: &str,
-) -> Result<Vec<(&'a str, String)>, String> {
+) -> Result<Vec<(&'static str, String)>, String> {
     let mut pending = vec![(table, id.to_string())];
-    let mut ordered: Vec<(&str, String)> = Vec::new();
+    let mut ordered: Vec<(&'static str, String)> = Vec::new();
     while let Some((table, id)) = pending.pop() {
         if ordered.iter().any(|(t, i)| *t == table && *i == id) {
             continue; // a `parent_id` cycle
@@ -334,11 +363,15 @@ fn with_descendants<'a>(
             .iter()
             .filter(|(_, _, parent)| *parent == table)
         {
-            let mut stmt = conn
-                .prepare(&format!("SELECT id FROM {child} WHERE {column} = ?1"))
-                .map_err(|e| e.to_string())?;
+            let children = Query::select()
+                .column("id")
+                .from(*child)
+                .and_where(Expr::col(*column).eq(id.as_str()))
+                .to_owned();
+            let (sql, params) = sql::build(&children)?;
+            let mut stmt = conn.prepare(&sql).map_err(|e| e.to_string())?;
             let ids = stmt
-                .query_map([&id], |r| r.get::<_, String>(0))
+                .query_map(params_from_iter(params), |r| r.get::<_, String>(0))
                 .map_err(|e| e.to_string())?
                 .collect::<Result<Vec<_>, _>>()
                 .map_err(|e| e.to_string())?;
@@ -354,7 +387,9 @@ fn with_descendants<'a>(
 /// rejection is still recorded for rather than failing the whole batch.
 pub fn snapshot_row(conn: &Connection, table: &str, id: &str) -> Result<Option<String>, String> {
     // Only names from the schema ever reach the SQL; `table` is checked
-    // against the synced tables first.
+    // against the synced tables first. Plain SQL, not `sea_query`, for the
+    // same reason as the back-fill's: `json_object` over a generated column
+    // list would be one custom function call with every argument spelled out.
     if !SYNCED_TABLES.contains(&table) {
         return Ok(None);
     }

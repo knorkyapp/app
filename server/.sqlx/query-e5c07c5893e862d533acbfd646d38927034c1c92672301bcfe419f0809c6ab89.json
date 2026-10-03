@@ -1,0 +1,90 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT op_id, table_name, row_id, operation, status, changed FROM sync_change_log WHERE user_id = $1 AND client_id = $2 AND op_id = ANY($3) AND status <> 'cascade'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "op_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "sync_change_log",
+            "name": "op_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "table_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sync_change_log",
+            "name": "table_name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "row_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sync_change_log",
+            "name": "row_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "operation",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sync_change_log",
+            "name": "operation"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "status",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sync_change_log",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "changed",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "sync_change_log",
+            "name": "changed"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "e5c07c5893e862d533acbfd646d38927034c1c92672301bcfe419f0809c6ab89"
+}

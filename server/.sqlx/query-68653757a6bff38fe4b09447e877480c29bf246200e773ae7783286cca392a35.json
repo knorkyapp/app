@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO sync_change_log (user_id, device_id, client_id, op_id, table_name, row_id, operation, status, changed, previous, client_time) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) ON CONFLICT (user_id, client_id, op_id, table_name, row_id, (status = 'cascade')) DO UPDATE SET device_id = EXCLUDED.device_id, operation = EXCLUDED.operation, status = EXCLUDED.status, changed = EXCLUDED.changed, previous = EXCLUDED.previous, client_time = EXCLUDED.client_time, applied_at = now() WHERE sync_change_log.status = 'rejected' AND EXCLUDED.status <> 'rejected'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Int8",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Jsonb",
+        "Jsonb",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "68653757a6bff38fe4b09447e877480c29bf246200e773ae7783286cca392a35"
+}
