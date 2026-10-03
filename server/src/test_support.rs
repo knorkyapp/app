@@ -19,9 +19,9 @@ use jsonwebtoken::jwk::{
 };
 use jsonwebtoken::{encode, Algorithm, EncodingKey, Header};
 use p384::ecdsa::SigningKey;
+use p384::elliptic_curve::Generate;
 use p384::pkcs8::EncodePrivateKey;
 use p384::SecretKey;
-use rand_core::OsRng;
 use serde::Serialize;
 use serde_json::json;
 use tokio::task::JoinHandle;
@@ -192,7 +192,7 @@ impl MockIssuer {
             .expect("the mock issuer's key lock was poisoned");
         key.signing_key
             .verifying_key()
-            .to_encoded_point(false)
+            .to_sec1_point(false)
             .as_bytes()
             .to_vec()
     }
@@ -267,7 +267,7 @@ impl MockIssuer {
 }
 
 fn generate_key(generation: usize) -> MockKey {
-    let secret = SecretKey::random(&mut OsRng);
+    let secret = SecretKey::generate();
     let signing_key = SigningKey::from(&secret);
     MockKey {
         kid: format!("mock-key-{generation}"),
@@ -327,7 +327,7 @@ async fn jwks(State(state): State<MockState>) -> Json<JwkSet> {
         .key
         .read()
         .expect("the mock issuer's key lock was poisoned");
-    let point = key.signing_key.verifying_key().to_encoded_point(false);
+    let point = key.signing_key.verifying_key().to_sec1_point(false);
     let x = URL_SAFE_NO_PAD.encode(
         point
             .x()

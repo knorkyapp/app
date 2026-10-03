@@ -54,10 +54,10 @@ chrono = { version = "0.4", default-features = false, features = ["clock"] }
 # here for ES384, which is what a self-hosted Logto actually signs with;
 # the algorithm itself is still read from the discovery document, never
 # hardcoded. See docs/self-hosting.md.
-base64 = "0.22"
-sha2 = "0.10"
-rand = "0.9"
-jsonwebtoken = "9"
+base64 = "0.23"
+sha2 = "0.11"
+rand = "0.10"
+jsonwebtoken = { version = "11", features = ["rust_crypto"] }
 # None of these backends are on by default (verified against keyring 3.6.3's own
 # Cargo.toml): with no features, keyring silently selects its in-process `mock`
 # store, which reports success but persists nothing. That's exactly the silent
