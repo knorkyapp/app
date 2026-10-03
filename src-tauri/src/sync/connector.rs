@@ -968,7 +968,8 @@ mod tests {
             insert_workspace(c, "w1", "refused parent");
             for id in ["c1", "c2"] {
                 c.execute(
-                    "INSERT INTO clients (id, workspace_id, name, color, created_at, updated_at)                      VALUES (?1, 'w1', ?1, '#000000', 't0', 't0')",
+                    "INSERT INTO clients (id, workspace_id, name, color, created_at, updated_at)
+                     VALUES (?1, 'w1', ?1, '#000000', 't0', 't0')",
                     [id],
                 )
                 .unwrap();

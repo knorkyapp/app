@@ -389,7 +389,7 @@ struct AppliedMove {
 /// process (see the sync controller's `powersync` canary test).
 ///
 /// Pure over paths — no `AppHandle` — so it is testable with a real temp
-/// file, the same way `db.rs`'s and `db_handle.rs`'s own tests are; see
+/// file, the same way the `db` module's and `db_handle.rs`'s own tests are; see
 /// `deferred_move_tests`. The caller (`run`'s `setup`) owns everything
 /// `AppHandle`-shaped: reading `target` from a `commands::DbPathStore` in the
 /// first place, and persisting the outcome on it once this returns
@@ -405,7 +405,7 @@ async fn apply_pending_move(
     // `set_db_path` scheduled it: a `knorky.db` (or a stale `-wal`/`-shm`)
     // can appear in the chosen folder at any point between scheduling and
     // this launch, and `db::relocate`'s `rename` would otherwise silently
-    // replace or merge with it. `move_one` (`db.rs`) refuses the same thing
+    // replace or merge with it. `move_one` (`db/relocate.rs`) refuses the same thing
     // independently — belt and braces — but the user-facing message and the
     // decision to never touch `current` at all belong here, before anything
     // is attempted.
@@ -567,7 +567,7 @@ mod deferred_move_tests {
     /// connection rather than `db::open`, which would spawn actors that hold
     /// the file open across the move. These tests are about where the file
     /// ends up and what `apply_pending_move` reports; that data survives a
-    /// move is `db.rs`'s `relocate` tests' job.
+    /// move is the `db` module's `relocate` tests' job.
     fn seed(path: &std::path::Path) {
         rusqlite::Connection::open(path).unwrap();
     }
@@ -642,7 +642,7 @@ mod deferred_move_tests {
     /// A `knorky.db` appears in the chosen folder sometime between
     /// `set_db_path` scheduling the move and this launch applying it.
     ///
-    /// `move_one`'s own check (`db.rs`) would refuse this too, so this test
+    /// `move_one`'s own check (`db/relocate.rs`) would refuse this too, so this test
     /// pins the user-visible outcome rather than `apply_pending_move`'s
     /// re-check; `a_stale_wal_sidecar_at_the_target_also_blocks_the_move`
     /// pins the re-check.
@@ -699,7 +699,7 @@ mod deferred_move_tests {
 
     /// What `handle_relocate_result` does with `stuck_at_target: true`. The
     /// `RelocateError` is built by hand rather than through a real
-    /// `relocate` call; `db.rs`'s
+    /// `relocate` call; the `db` tests'
     /// `after_open_refused_reports_stuck_when_the_move_back_also_fails`
     /// covers producing it.
     #[tokio::test]

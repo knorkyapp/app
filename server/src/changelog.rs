@@ -70,7 +70,7 @@ pub async fn record(
     entry: &Entry<'_>,
 ) -> Result<(), sqlx::Error> {
     let changed = as_logged(entry.changed);
-    sqlx::query(
+    sqlx::query!(
         "INSERT INTO sync_change_log \
            (user_id, device_id, client_id, op_id, table_name, row_id, operation, status, changed, previous, client_time) \
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) \
@@ -79,18 +79,18 @@ pub async fn record(
            changed = EXCLUDED.changed, previous = EXCLUDED.previous, client_time = EXCLUDED.client_time, \
            applied_at = now() \
          WHERE sync_change_log.status = 'rejected' AND EXCLUDED.status <> 'rejected'",
+        ctx.user_id,
+        ctx.device_id,
+        ctx.client_id,
+        entry.op_id,
+        entry.table,
+        entry.row_id,
+        entry.operation,
+        entry.status.as_str(),
+        changed,
+        entry.previous,
+        client_time(&changed),
     )
-    .bind(ctx.user_id)
-    .bind(ctx.device_id)
-    .bind(ctx.client_id)
-    .bind(entry.op_id)
-    .bind(entry.table)
-    .bind(entry.row_id)
-    .bind(entry.operation)
-    .bind(entry.status.as_str())
-    .bind(&changed)
-    .bind(&entry.previous)
-    .bind(client_time(&changed))
     .execute(&mut *conn)
     .await?;
     Ok(())
@@ -138,20 +138,20 @@ async fn try_record(
     ctx: &OpContext<'_>,
     entry: &Entry<'_>,
 ) -> Result<bool, sqlx::Error> {
-    sqlx::query("SAVEPOINT log").execute(&mut *conn).await?;
+    sqlx::query!("SAVEPOINT log").execute(&mut *conn).await?;
     let stored = match record(conn, ctx, entry).await {
         Ok(()) => true,
         Err(sqlx::Error::Database(db)) if !db.code().is_some_and(|code| is_transient(&code)) => {
             let message = db.message().lines().next().unwrap_or_default().to_string();
             tracing::warn!(user = ctx.user_id, error = %message, "upload: the change log refused a row");
-            sqlx::query("ROLLBACK TO SAVEPOINT log")
+            sqlx::query!("ROLLBACK TO SAVEPOINT log")
                 .execute(&mut *conn)
                 .await?;
             false
         }
         Err(err) => return Err(err),
     };
-    sqlx::query("RELEASE SAVEPOINT log")
+    sqlx::query!("RELEASE SAVEPOINT log")
         .execute(&mut *conn)
         .await?;
     Ok(stored)
@@ -187,24 +187,24 @@ pub async fn already_logged(
     ctx: &OpContext<'_>,
     op_ids: &[i64],
 ) -> Result<AlreadyLogged, sqlx::Error> {
-    let rows: Vec<(i64, String, String, String, String, Value)> = sqlx::query_as(
+    let rows = sqlx::query!(
         "SELECT op_id, table_name, row_id, operation, status, changed FROM sync_change_log \
          WHERE user_id = $1 AND client_id = $2 AND op_id = ANY($3) AND status <> 'cascade'",
+        ctx.user_id,
+        ctx.client_id,
+        op_ids,
     )
-    .bind(ctx.user_id)
-    .bind(ctx.client_id)
-    .bind(op_ids)
     .fetch_all(&mut *conn)
     .await?;
     let logged = rows
         .into_iter()
-        .map(|(op_id, table, row_id, operation, status, changed)| {
+        .map(|row| {
             (
-                (op_id, table, row_id),
+                (row.op_id, row.table_name, row.row_id),
                 Logged {
-                    operation,
-                    status,
-                    changed,
+                    operation: row.operation,
+                    status: row.status,
+                    changed: row.changed,
                 },
             )
         })

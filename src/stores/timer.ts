@@ -41,7 +41,7 @@ export function ownedByThisDevice(e: TimeEntry): boolean {
   return device.id !== null && e.ownerDeviceId === device.id
 }
 
-/** Must match `OWNER_SILENCE_MS` in db.rs: eight missed 15-second beats. */
+/** Must match `OWNER_SILENCE_MS` in the Rust `db` module: eight missed 15-second beats. */
 const OWNER_SILENCE_MS = 120_000
 
 function isStale(heartbeatAt: string | null, now: number): boolean {
@@ -54,7 +54,7 @@ function isStale(heartbeatAt: string | null, now: number): boolean {
  *  `rebalance` expects and must stay silent about, because losing ownership
  *  mid-beat (another device claimed the entry between this device's read and
  *  its write) is normal. Matched by the wording every adapter uses for it (see
- *  `set_entry_duration` in db.rs and its mirror in memoryAdapter.ts), not
+ *  `set_entry_duration` in the Rust `db` module and its mirror in memoryAdapter.ts), not
  *  merely "any error", so a genuine failure (a full disk, a lost connection)
  *  is never mistaken for it and swallowed along with it. */
 function isOwnerRefusal(err: unknown): boolean {

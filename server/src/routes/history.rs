@@ -77,7 +77,6 @@ pub async fn history(
 }
 
 /// One `sync_change_log` row, shaped for the query below.
-#[derive(sqlx::FromRow)]
 struct LogRow {
     seq: i64,
     device_id: String,
@@ -97,16 +96,17 @@ async fn fetch(
     table: &str,
     row_id: &str,
 ) -> Result<Vec<Value>, sqlx::Error> {
-    let rows: Vec<LogRow> = sqlx::query_as(
+    let rows = sqlx::query_as!(
+        LogRow,
         "SELECT seq, device_id, operation, status, changed, previous, client_time, applied_at \
          FROM sync_change_log \
          WHERE user_id = $1 AND table_name = $2 AND row_id = $3 \
          ORDER BY seq DESC LIMIT $4",
+        user_id,
+        table,
+        row_id,
+        MAX_CHANGES,
     )
-    .bind(user_id)
-    .bind(table)
-    .bind(row_id)
-    .bind(MAX_CHANGES)
     .fetch_all(pool)
     .await?;
 

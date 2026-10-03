@@ -223,7 +223,7 @@ export interface Repository {
    *  ownership, or a build without a device id — `createMemoryAdapter`'s
    *  `setEntryOwner` test seam reproduces the shape). Refused, with the current
    *  entry unchanged, while the owner is still beating — see
-   *  `claim_running_entry` in db.rs for the exact rule this mirrors on both
+   *  `claim_running_entry` in db/entries.rs for the exact rule this mirrors on both
    *  adapters. */
   claimRunningEntry(id: string, deviceId: string): Promise<TimeEntry>
 

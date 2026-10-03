@@ -1,0 +1,115 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT seq, device_id, operation, status, changed, previous, client_time, applied_at FROM sync_change_log WHERE user_id = $1 AND table_name = $2 AND row_id = $3 ORDER BY seq DESC LIMIT $4",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "seq",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "sync_change_log",
+            "name": "seq"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "device_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sync_change_log",
+            "name": "device_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "operation",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sync_change_log",
+            "name": "operation"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "status",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sync_change_log",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "changed",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "sync_change_log",
+            "name": "changed"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "previous",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "sync_change_log",
+            "name": "previous"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "client_time",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "sync_change_log",
+            "name": "client_time"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "applied_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "sync_change_log",
+            "name": "applied_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "2bde041af9a43b2acf9bd7821d1a508fbfb6550645972531ff902900dd623bbb"
+}

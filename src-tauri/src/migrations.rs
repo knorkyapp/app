@@ -74,7 +74,7 @@ pub enum Step {
     /// way on every launch afterwards.
     ///
     /// This is easy to get wrong because `fn(&Connection)` is exactly the
-    /// signature of every transaction-opening helper in `db.rs`. A step that
+    /// signature of every transaction-opening helper in `db/`. A step that
     /// needs its own atomic unit must use `SAVEPOINT` / `RELEASE` (see
     /// `db::backfill_legacy_goals`), which nests and also works at the top
     /// level.
@@ -99,7 +99,7 @@ pub struct Migration {
 ///
 /// Before adding migration 2: freeze today's `schema.sql` into a literal
 /// `0001_initial.sql`, make migration 1 a `Step::Sql(include_str!(...))` of it,
-/// and delete the `ensure_*` helpers in `db.rs`. That is the 0.0.1 commit's
+/// and delete the `ensure_*` helpers in `db/schema.rs`. That is the 0.0.1 commit's
 /// job — see "Schema migrations" in docs/sync.md. The test
 /// `the_baseline_must_be_frozen_before_a_second_migration_is_added` fails the
 /// build if a second migration is added first.
@@ -119,7 +119,7 @@ fn latest_in(list: &[Migration]) -> i64 {
     list.iter().map(|m| m.version).max().unwrap_or(0)
 }
 
-// Only the tests call this today. It stays public for `db.rs`'s tests, and for
+// Only the tests call this today. It stays public for the `db` tests, and for
 // a future "database is up to date" check outside of tests.
 #[allow(dead_code)]
 pub fn latest_version() -> i64 {
@@ -633,7 +633,7 @@ mod tests {
              refuses to open. Freeze today's schema.sql into a literal \
              src-tauri/migrations/0001_initial.sql, make migration 1 a \
              Step::Sql(include_str!(..)) of it, delete the ensure_* helpers in \
-             db.rs — then delete this test."
+             db/schema.rs — then delete this test."
         );
     }
 

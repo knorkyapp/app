@@ -47,6 +47,32 @@ databases on demand.
 cargo clippy --all-targets -- -D warnings
 ```
 
+## Queries and `.sqlx/`
+
+Static SQL goes through sqlx's compile-time-checked macros (`query!`,
+`query_as!`, `query_scalar!`). Their SQL is checked against a real
+database: the one in `DATABASE_URL` if set, or else the query data
+committed in `.sqlx/`. CI, the Docker image and the desktop crate (which
+builds this one for its tests) always use `.sqlx/`. `SQLX_OFFLINE=true`
+makes a local build use it too, e.g. when `DATABASE_URL` points to a
+database without the migrations yet. SQL built at runtime from a table or
+column name (`src/apply/write.rs` and friends) cannot use the macros and
+stays on `sqlx::query(AssertSqlSafe(..))`.
+
+After adding or changing a macro query, regenerate `.sqlx/` against a
+migrated database and commit the result. This needs `sqlx-cli` 0.9
+(`cargo install sqlx-cli --version 0.9.0 --no-default-features --features postgres,rustls --locked`):
+
+```sh
+export DATABASE_URL=postgres://knorky:<POSTGRES_PASSWORD>@127.0.0.1:5432/sqlx_prepare
+sqlx database create
+sqlx migrate run --source migrations
+cargo sqlx prepare -- --all-targets
+```
+
+CI runs `cargo sqlx prepare --check -- --all-targets` and fails when `.sqlx/`
+is out of date.
+
 ## Environment variables
 
 | Variable               | What it is for                                                                                                                                                                                                                                                                                        |

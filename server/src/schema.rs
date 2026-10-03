@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 
-use sqlx::{PgPool, Row};
+use sqlx::PgPool;
 
 /// The eleven tables PowerSync replicates, in the app's own order
 /// (`src/storage/schema.sql`).
@@ -46,21 +46,25 @@ pub async fn load(pool: &PgPool) -> Result<Columns, sqlx::Error> {
         .map(|&table| (table, HashMap::new()))
         .collect();
 
-    let rows = sqlx::query(
-        "SELECT table_name, column_name, data_type \
-         FROM information_schema.columns \
-         WHERE table_schema = 'public' \
-           AND table_name = ANY($1) \
-           AND column_name NOT IN ('user_id', 'server_updated_at')",
+    // `information_schema` columns are domains over `name`/`text` that
+    // Postgres reports as nullable; none of these three is ever NULL.
+    let rows = sqlx::query!(
+        r#"
+        SELECT table_name AS "table_name!: String",
+               column_name AS "column_name!: String",
+               data_type AS "data_type!: String"
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = ANY($1)
+          AND column_name NOT IN ('user_id', 'server_updated_at')
+        "#,
+        &SYNCED_TABLES[..] as &[&str],
     )
-    .bind(&SYNCED_TABLES[..])
     .fetch_all(pool)
     .await?;
 
     for row in rows {
-        let table_name: String = row.try_get("table_name")?;
-        let column_name: String = row.try_get("column_name")?;
-        let data_type: String = row.try_get("data_type")?;
+        let (table_name, column_name, data_type) = (row.table_name, row.column_name, row.data_type);
 
         let Some(&table) = SYNCED_TABLES.iter().find(|&&t| t == table_name) else {
             continue;

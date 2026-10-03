@@ -226,7 +226,7 @@ describe('memoryAdapter — clients', () => {
   it('honours a goal id it has never seen rather than assigning a new one', async () => {
     // A goal that arrived by sync, or from a restored backup, and was then edited
     // offline must not be given a fresh identity by the save that carries it.
-    // `replace_goals` in db.rs treats an unknown id the same way.
+    // `replace_goals` in db/clients.rs treats an unknown id the same way.
     const repo = createMemoryAdapter()
     const ws = await repo.createWorkspace({ name: 'WS', color: '#123456' })
     const created = await repo.createClient({
@@ -252,7 +252,7 @@ describe('memoryAdapter — clients', () => {
   })
 
   it('reads an empty goal id as "brand new", like both repositories do', async () => {
-    // `submittedGoalId` here and `submitted_id` in db.rs both normalise '', so
+    // `submittedGoalId` here and `submitted_id` in db/clients.rs both normalise '', so
     // the schema must accept it too, or one payload would throw in memory and
     // save on the desktop.
     const repo = createMemoryAdapter()
@@ -402,13 +402,13 @@ describe('memoryAdapter — clients', () => {
     expect(saved.updatedAt).not.toBe(loaded.updatedAt)
   })
 
-  // Counterparts of db.rs's `a_stale_save_carrying_a_removed_goal_is_not_refused`
+  // Counterparts of db/tests/client_goals.rs's `a_stale_save_carrying_a_removed_goal_is_not_refused`
   // and `a_goal_id_belonging_to_another_client_touches_neither`. Every store and
   // page test runs against this double, so a divergence here would certify
   // behaviour the desktop does not have, such as breaking the "deleting wins"
   // conflict rule.
   it('the same goals in a different order are not a change', async () => {
-    // Mirrors `same_goal_set` in db.rs: the form can hand the same goals back in
+    // Mirrors `same_goal_set` in db/clients.rs: the form can hand the same goals back in
     // a different order, and that is not an edit.
     const { repo, tick } = fixtures()
     const ws = await seedWorkspace(repo)
@@ -615,7 +615,7 @@ describe('memoryAdapter — updateTask writes only what changed', () => {
 
   it('the same tags in a different order are not a change', async () => {
     // TagPicker hands back the order the user clicked in: remove a tag and put
-    // it back and the same set arrives reversed. Mirrors `same_id_set` in db.rs.
+    // it back and the same set arrives reversed. Mirrors `same_id_set` in db/tasks.rs.
     const { repo, tick } = fixtures()
     const ws = await seedWorkspace(repo)
     const project = await repo.createProject({ workspaceId: ws, name: 'P', color: '#00ff00' })
@@ -1201,7 +1201,7 @@ describe('memoryAdapter — createTask guards & sortOrder', () => {
     // the reverse of the insertion order — which is what a plain
     // `a.sortOrder - b.sortOrder` returns, because Array#sort is stable.
     // createdAt is set at creation time, via a clock that ticks backward, rather
-    // than through updateTask: like db.rs, updateTask does not let a caller
+    // than through updateTask: like the Rust `db` module, updateTask does not let a caller
     // rewrite createdAt — it is not one of the columns the diff tracks.
     //
     // Ids ascend (id-1, id-2, …), so `second` (created after `first`) holds the
@@ -1370,7 +1370,7 @@ describe('parallel running timers', () => {
     expect(e.durationMs).toBe(90 * 60_000)
   })
 
-  // Mirrors db.rs's `only_the_owner_may_bank_a_running_entry`.
+  // Mirrors the Rust `db` module's `only_the_owner_may_bank_a_running_entry`.
   it('refuses a non-owner banking a running entry', async () => {
     const { repo, taskId } = await setup()
     const a = await repo.startTimer(taskId, 'a', 'device-a')
@@ -1385,10 +1385,10 @@ describe('parallel running timers', () => {
   // `isOwnerRefusal` in stores/timer.ts tells a normal handover from a genuine
   // failure by matching this exact wording (there is no error code). A
   // "contains owner" check like the test above would let this string and
-  // db.rs's `set_entry_duration` drift apart unnoticed. This pins the literal,
-  // and db.rs's `only_the_owner_may_bank_a_running_entry_pins_its_wording`
+  // the Rust `db` module's `set_entry_duration` drift apart unnoticed. This pins the literal,
+  // and the Rust `db` module's `only_the_owner_may_bank_a_running_entry_pins_its_wording`
   // pins the same literal on the Rust side, so changing either alone fails.
-  it("the owner-refusal wording is pinned exactly, matching db.rs's", async () => {
+  it("the owner-refusal wording is pinned exactly, matching the Rust `db` module's", async () => {
     const { repo, taskId } = await setup()
     const a = await repo.startTimer(taskId, 'a', 'device-a')
     await repo.setEntryDuration(a.id, 60_000, 'device-a')
@@ -1401,7 +1401,7 @@ describe('parallel running timers', () => {
   })
 
   it('refuses to bank a NULL-owner running entry — claim it first', async () => {
-    // Mirrors db.rs: a permitted NULL-owner write also refreshes `heartbeatAt`,
+    // Mirrors the Rust `db` module: a permitted NULL-owner write also refreshes `heartbeatAt`,
     // which would make an unclaimed (possibly abandoned) entry look alive and
     // block the very claim (`claimRunningEntry`) meant to rescue it. So this is
     // refused here too, not left to the timer store's `ownedByThisDevice` to
@@ -1476,7 +1476,7 @@ describe('parallel running timers', () => {
   })
 })
 
-// Mirrors db.rs's `claim_running_entry` exactly, including its edge cases.
+// Mirrors the Rust `db` module's `claim_running_entry` exactly, including its edge cases.
 describe('memoryAdapter — claimRunningEntry', () => {
   it('claims an entry that has no heartbeat at all', async () => {
     const { repo, taskId } = await setup()
@@ -1663,7 +1663,7 @@ describe('memoryAdapter — tags & saved views', () => {
 
     expect(task.tagIds).toEqual([])
 
-    // sorted, like db.rs's `ORDER BY tag_id` — these ids are uuids, so the
+    // sorted, like the Rust `db` module's `ORDER BY tag_id` — these ids are uuids, so the
     // submitted order is not the stored one
     const expected = [urgent.id, later.id].sort()
     const tagged = await repo.updateTask({ ...task, tagIds: [urgent.id, later.id] }, task)
@@ -1709,7 +1709,7 @@ describe('memoryAdapter — tags & saved views', () => {
    * an `updateTask` that stored the submitted array wholesale would leave the
    * rest of the frontend suite green.
    */
-  it('returns tag ids in the order db.rs reads them in, not the submitted one', async () => {
+  it('returns tag ids in the order the Rust `db` module reads them in, not the submitted one', async () => {
     const { repo } = fixtures() // ascending ids, so "wrong order" is expressible
     const ws = await repo.createWorkspace({ name: 'W', color: '#111111' })
     const project = await repo.createProject({ workspaceId: ws.id, name: 'P', color: '#222222' })
@@ -1740,7 +1740,7 @@ describe('memoryAdapter — tags & saved views', () => {
   })
 
   it('keeps one row when the same tag id arrives twice in one save', async () => {
-    // db.rs dedupes here rather than refusing the save on a duplicated derived
+    // The Rust `db` module dedupes here rather than refusing the save on a duplicated derived
     // pair id; the double must store the same single row.
     const { repo } = fixtures()
     const ws = await repo.createWorkspace({ name: 'W', color: '#111111' })

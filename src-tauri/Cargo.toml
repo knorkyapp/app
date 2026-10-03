@@ -6,7 +6,7 @@ authors = ["Daniil T."]
 license = "AGPL-3.0-or-later"
 repository = "https://github.com/dantio/Knorky"
 edition = "2021"
-rust-version = "1.77.2"
+rust-version = "1.96"
 
 [lib]
 name = "app_lib"
@@ -32,6 +32,12 @@ tauri-plugin-http = "2"
 # capabilities/default.json to the hosts the app actually links to.
 tauri-plugin-opener = "2"
 rusqlite = { version = "0.39", features = ["bundled"] }
+# A query builder for the few statements whose shape is only known at runtime:
+# the partial UPDATE an edit form saves through, sync's per-table queries.
+# Not an ORM; static SQL stays plain strings. Bound through `db::sql` rather
+# than `sea-query-rusqlite`, which brings its own rusqlite — and two
+# libsqlite3-sys versions cannot link into one binary.
+sea-query = { version = "1.0.2", default-features = false, features = ["backend-sqlite"] }
 # The local database runs under the PowerSync SDK: one writer, five read-only
 # readers, and the upload/download actors the sync connector drives. Pinned
 # exactly — 0.0.x is an experimental SDK. Its `reqwest` feature supplies the
