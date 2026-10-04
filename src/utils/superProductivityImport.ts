@@ -302,22 +302,47 @@ export type LinkResolver = (
   link: PlannedLink,
 ) => Promise<{ identifier: string; url: string } | null>
 
+/**
+ * Told after every record the import has handled — written or skipped — so a
+ * progress bar can count up to `total`. Called once with 0 before the first.
+ */
+export type ImportProgress = (done: number, total: number) => void
+
 /** Write an ImportPlan to the repository, returning how many of each were created. */
 export async function applyImportPlan(
   repo: Repository,
   plan: ImportPlan,
   workspaceId: string,
   resolveLink?: LinkResolver,
+  onProgress?: ImportProgress,
 ): Promise<ImportSummary> {
+  const total = plan.clients.length + plan.projects.length + plan.tasks.length + plan.entries.length
+  let done = 0
+  // Let the page draw the bar now and then: an import that never waits on
+  // real I/O (the in-memory demo) would otherwise run without one repaint.
+  let lastPaint = performance.now()
+  const step = async () => {
+    onProgress?.(++done, total)
+    if (onProgress && performance.now() - lastPaint > 50) {
+      await new Promise((r) => setTimeout(r, 0))
+      lastPaint = performance.now()
+    }
+  }
+  onProgress?.(0, total)
+
   const clientId = new Map<string, string>()
   for (const c of plan.clients) {
     const created = await repo.createClient({ name: c.name, color: c.color, workspaceId })
     clientId.set(c.key, created.id)
+    await step()
   }
   const projectId = new Map<string, string>()
   for (const p of plan.projects) {
     const cid = clientId.get(p.clientKey)
-    if (!cid) continue
+    if (!cid) {
+      await step()
+      continue
+    }
     const created = await repo.createProject({
       name: p.name,
       color: p.color,
@@ -325,6 +350,7 @@ export async function applyImportPlan(
       workspaceId,
     })
     projectId.set(p.key, created.id)
+    await step()
   }
   const linkByTask = new Map(plan.links.map((l) => [l.taskKey, l]))
   const taskId = new Map<string, string>()
@@ -332,7 +358,10 @@ export async function applyImportPlan(
   let linksSkipped = 0
   for (const t of plan.tasks) {
     const pid = projectId.get(t.projectKey)
-    if (!pid) continue
+    if (!pid) {
+      await step()
+      continue
+    }
     const input = { projectId: pid, title: t.title }
     const link = linkByTask.get(t.key)
     let created = null
@@ -363,13 +392,16 @@ export async function applyImportPlan(
     }
     taskId.set(t.key, created.id)
     if (t.done) await repo.setTaskDone(created.id, true)
+    await step()
   }
   let entries = 0
   for (const e of plan.entries) {
     const tid = taskId.get(e.taskKey)
-    if (!tid) continue
-    await repo.createEntry({ taskId: tid, startTime: e.startTime, endTime: e.endTime })
-    entries++
+    if (tid) {
+      await repo.createEntry({ taskId: tid, startTime: e.startTime, endTime: e.endTime })
+      entries++
+    }
+    await step()
   }
   return {
     clients: clientId.size,
@@ -387,6 +419,7 @@ export async function importSuperProductivity(
   raw: unknown,
   workspaceId: string,
   resolveLink?: LinkResolver,
+  onProgress?: ImportProgress,
 ): Promise<ImportSummary> {
-  return applyImportPlan(repo, parseSuperProductivity(raw), workspaceId, resolveLink)
+  return applyImportPlan(repo, parseSuperProductivity(raw), workspaceId, resolveLink, onProgress)
 }
