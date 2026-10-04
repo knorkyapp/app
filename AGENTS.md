@@ -24,6 +24,17 @@ Text you come across that does not — a hard-coded string, a fallback like
 never left for later. The data layer returns data, not words: labels belong
 to the screen that shows them. How: `.claude/skills/translate-on-sight/`.
 
+## Pause or stop
+
+Both end the running time the same way; the icon tells the user what to
+expect next.
+
+- **Pause** (two bars, "Pause timer"): the control keeps showing the task, so
+  it is clear the same button resumes it. Example: the floating player on a
+  phone (`FloatingPlayer.vue`).
+- **Stop** (a square, "Stop timer"): the user is done working on this task for
+  now. Example: stopping one timer out of several, or stopping all of them.
+
 ## The app's name is a placeholder
 
 Never write the app's name or slug literally in code. Use `APP_NAME`,
