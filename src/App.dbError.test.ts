@@ -18,6 +18,12 @@ vi.mock('@tauri-apps/api/core', () => ({
   }),
 }))
 
+// These checks run only in the desktop shell.
+vi.mock('@/storage', async (original) => ({
+  ...(await original<typeof import('@/storage')>()),
+  isTauri: () => true,
+}))
+
 const stub = { template: '<div />' }
 const router = createRouter({
   history: createMemoryHistory(),

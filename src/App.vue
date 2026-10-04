@@ -88,13 +88,17 @@ interface DbMoveResultView {
 }
 const dbMoveResult = ref<DbMoveResultView | null>(null)
 onMounted(async () => {
+  // The web app opens no database file, so there is nothing to ask about.
+  if (!isTauri()) {
+    dbError.value = null
+    return
+  }
   try {
     dbError.value = await invoke<string | null>('db_error')
   } catch (e) {
-    // A web build has no such command, which is expected and not an error.
-    // Anything else — a dropped handler, a broken IPC — must not be read as
-    // "the database is fine" without a trace, or the shell mounts silently
-    // over the stand-in.
+    // Anything — a dropped handler, a broken IPC — must not be read as "the
+    // database is fine" without a trace, or the shell mounts silently over
+    // the stand-in.
     if (!/not found/i.test(String(e))) {
       console.error('could not ask the backend whether the database opened', e)
     }
