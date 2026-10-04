@@ -347,16 +347,25 @@ describe('Settings › Account', () => {
     expect(wrapper.find('[data-test="account-switched"]').exists()).toBe(false)
   })
 
-  /**
-   * On web the whole flow is impossible, so the section says so instead of
-   * rendering controls that would fail when used.
-   */
   it('offers signing in on the web too', async () => {
     tauri = false
     const wrapper = await mountPage()
 
     expect(wrapper.find('[data-test="sync-sign-in"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="sync-advanced"]').exists()).toBe(true)
+  })
+
+  /** The web app wipes the browser's copy on sign-out; the desktop keeps it. */
+  it.each([
+    [true, 'settings.accountSignOutDesc'],
+    [false, 'settings.accountSignOutDescWeb'],
+  ])('describes what sign-out keeps (desktop: %s)', async (desktop, key) => {
+    tauri = desktop
+    answers.auth_status = SIGNED_IN
+    const wrapper = await mountPage()
+
+    expect(wrapper.find('[data-test="sync-sign-out"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain(wrapper.vm.$t(key))
   })
 
   describe('sync', () => {
