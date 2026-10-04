@@ -5,6 +5,7 @@ import { routes } from 'vue-router/auto-routes'
 import { i18n } from './i18n'
 import { installPanelGuard } from './router/panelGuard'
 import App from './App.vue'
+import { isTauri } from './storage'
 import '@fontsource/iosevka/400.css'
 import '@fontsource/iosevka/500.css'
 import '@fontsource/iosevka/600.css'
@@ -21,4 +22,14 @@ const router = createRouter({
 })
 installPanelGuard(router)
 
-createApp(App).use(createPinia()).use(router).use(i18n).mount('#app')
+async function start(): Promise<void> {
+  // The web app comes back from the sign-in page here: finish the sign-in
+  // before anything opens the database it is about to use.
+  if (!isTauri()) {
+    const { handleSignInCallback } = await import('./platform/webSyncBackend')
+    await handleSignInCallback()
+  }
+  createApp(App).use(createPinia()).use(router).use(i18n).mount('#app')
+}
+
+void start()
