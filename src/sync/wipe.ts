@@ -1,0 +1,39 @@
+import { triggersInstalled } from './triggers'
+import type { SyncSql } from './sql'
+
+/**
+ * What a wipe returns when sync's CRUD triggers are installed. The settings
+ * page matches on this prefix and explains that signing out comes first.
+ */
+export const SYNC_ACTIVE_WIPE =
+  'SYNC_ACTIVE: sign out before deleting all data — while signed in, this would delete it on every device'
+
+/**
+ * Deletes every row of every synced table — and, with `withRejections`, the
+ * not-saved list too. A hard delete, run in the caller's write transaction.
+ *
+ * Refused while the CRUD triggers are installed: a wipe would queue a DELETE
+ * for every row, and once uploaded that deletes the same data on every other
+ * device of the account.
+ */
+export async function wipeData(db: SyncSql, withRejections: boolean): Promise<void> {
+  if (await triggersInstalled(db)) throw new Error(SYNC_ACTIVE_WIPE)
+  // invoice_exports before clients: it references clients(id) without
+  // ON DELETE CASCADE, so deleting the clients first fails the foreign key.
+  for (const table of [
+    'invoice_exports',
+    'time_entries',
+    'task_tags',
+    'task_links',
+    'tasks',
+    'projects',
+    'client_goals',
+    'clients',
+    'saved_views',
+    'tags',
+    'workspaces',
+  ]) {
+    await db.execute(`DELETE FROM ${table}`)
+  }
+  if (withRejections) await db.execute('DELETE FROM sync_rejections')
+}
