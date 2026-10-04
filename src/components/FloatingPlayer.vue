@@ -1,16 +1,15 @@
 <script setup lang="ts">
-import { computed, reactive } from 'vue'
-import { useTimerStore, ownedByThisDevice } from '@/stores/timer'
+import { computed, reactive, ref } from 'vue'
 import { useTasksStore } from '@/stores/tasks'
 import { useTimerControls } from '@/composables/useTimerControls'
-import { useElapsed } from '@/composables/useElapsed'
 import { useGoToTask } from '@/composables/useGoToTask'
-import LiveClock from '@/components/LiveClock.vue'
+import { useAnimatedWidth } from '@/composables/useAnimatedWidth'
 
 // The phone's timer: a bar floating at the foot of the screen, with the
-// play/stop button and the task it acts on — the same task and the same action
-// as the title bar's player on a wide screen (useTimerControls).
-const timer = useTimerStore()
+// play/pause button and the task it acts on — the same task and the same action
+// as the title bar's player on a wide screen (useTimerControls). Pause, not
+// stop: the bar keeps the task, so the same button plainly resumes it (see
+// "Pause or stop" in AGENTS.md).
 const tasks = useTasksStore()
 const controls = reactive(useTimerControls())
 const goToTask = useGoToTask()
@@ -19,20 +18,17 @@ const title = computed(() =>
   controls.displayId ? (tasks.lookup.get(controls.displayId)?.title ?? null) : null,
 )
 
-// This device's running entry for the shown task, for the clock.
-const entry = computed(() =>
-  timer.runningEntries.find((e) => ownedByThisDevice(e) && e.taskId === controls.displayId),
-)
-const { elapsedMs } = useElapsed(() => (entry.value ? 0 : null))
-const sessionMs = computed(() => {
-  void elapsedMs.value // tick
-  return entry.value ? timer.liveCreditedFor(entry.value.id, Date.now()) : 0
-})
+// A new task (or +N) changes the bar's width: grow and shrink smoothly.
+const root = ref<HTMLElement | null>(null)
+useAnimatedWidth(root, () => [title.value, controls.extraCount])
+
+const label = computed(() => (controls.anyOwnedRunning ? 'top.pauseTimer' : 'tasks.startTimer'))
 </script>
 
 <template>
   <div
     v-if="title"
+    ref="root"
     class="floating-player"
     :class="{ running: controls.anyOwnedRunning }"
     data-test="floating-player"
@@ -41,14 +37,22 @@ const sessionMs = computed(() => {
       type="button"
       class="toggle"
       data-test="floating-player-toggle"
-      :title="controls.anyOwnedRunning ? $t('top.stopTimer') : $t('tasks.startTimer')"
-      :aria-label="controls.anyOwnedRunning ? $t('top.stopTimer') : $t('tasks.startTimer')"
+      :title="$t(label)"
+      :aria-label="$t(label)"
       @click="controls.toggle()"
     >
-      <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
-        <rect v-if="controls.anyOwnedRunning" x="7" y="7" width="10" height="10" rx="2.5" />
+      <svg
+        v-if="controls.anyOwnedRunning"
+        class="glyph"
+        viewBox="0 0 24 24"
+        aria-hidden="true"
+        data-test="floating-player-pause"
+      >
+        <rect x="7" y="6.5" width="3.6" height="11" rx="1.4" />
+        <rect x="13.4" y="6.5" width="3.6" height="11" rx="1.4" />
+      </svg>
+      <svg v-else class="glyph" viewBox="0 0 24 24" aria-hidden="true">
         <polygon
-          v-else
           points="9,6.5 17.5,12 9,17.5"
           stroke="currentColor"
           stroke-width="2.4"
@@ -68,7 +72,6 @@ const sessionMs = computed(() => {
     <span v-if="controls.extraCount > 0" class="extra" data-test="floating-player-extra"
       >+{{ controls.extraCount }}</span
     >
-    <span v-if="entry" class="clock"><LiveClock :ms="sessionMs" /></span>
   </div>
 </template>
 
@@ -89,6 +92,7 @@ const sessionMs = computed(() => {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 999px;
+  overflow: hidden; /* the name must not spill out while the width animates */
   box-shadow: 0 6px 24px rgba(20, 30, 50, 0.18);
 }
 .floating-player.running {
@@ -136,10 +140,5 @@ const sessionMs = computed(() => {
   color: var(--primary);
   font-size: 0.75rem;
   font-weight: 600;
-}
-.clock {
-  flex: none;
-  color: var(--primary);
-  font-variant-numeric: tabular-nums;
 }
 </style>

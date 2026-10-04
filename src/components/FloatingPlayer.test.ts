@@ -74,7 +74,19 @@ describe('FloatingPlayer', () => {
     expect(w.find('[data-test="floating-player"]').classes()).toContain('running')
   })
 
-  it('stops the running task', async () => {
+  /** Pause, not stop: the bar keeps the task, and the same button resumes it. */
+  it('offers to pause the running task, and shows no clock', async () => {
+    await useDeviceStore().load()
+    await useTimerStore().start(alpha, '')
+    const w = await mountIt()
+
+    const toggle = w.find('[data-test="floating-player-toggle"]')
+    expect(toggle.attributes('aria-label')).toBe('Pause timer')
+    expect(w.find('[data-test="floating-player-pause"]').exists()).toBe(true)
+    expect(w.find('.clock').exists()).toBe(false)
+  })
+
+  it('pauses the running task, keeping it ready to resume', async () => {
     await useDeviceStore().load()
     await useTimerStore().start(alpha, '')
     const w = await mountIt()
@@ -83,6 +95,10 @@ describe('FloatingPlayer', () => {
     await flushPromises()
 
     expect(useTimerStore().runningEntries).toHaveLength(0)
+    expect(w.find('[data-test="floating-player-name"]').text()).toBe('Alpha')
+    expect(w.find('[data-test="floating-player-toggle"]').attributes('aria-label')).toBe(
+      'Start timer',
+    )
   })
 
   it('opens the task when its name is tapped', async () => {
