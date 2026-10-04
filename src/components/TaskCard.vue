@@ -203,11 +203,11 @@ function onCardClick(e: MouseEvent) {
 </template>
 
 <style scoped>
-/* Two lines, one fixed height: the title, and under it the tag line (TaskTitle)
-   — reserved whether or not there are tags, so every card is as tall as the
-   next. Nothing inside may wrap, except the rename editor, which grows the row
-   by `--grow` (set from JS, so the height has two real endpoints and can be
-   animated) and gives it back on exit. */
+/* One fixed height for every card: the title, and under it the tag line when
+   there is one (TaskTitle) — without it the title sits in the middle. Nothing
+   inside may wrap, except the rename editor, which grows the row by `--grow`
+   (set from JS, so the height has two real endpoints and can be animated) and
+   gives it back on exit. */
 .task {
   --c: var(--primary); /* project color, overridden inline */
   --row-h: 48px;

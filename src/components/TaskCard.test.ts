@@ -75,8 +75,9 @@ describe('TaskCard tags', () => {
   it('renders no chips when the task has no tags', () => {
     const wrapper = mountCard()
     expect(wrapper.findAll('[data-test="task-tag"]')).toHaveLength(0)
-    // the meta line stays, so an untagged card is the same height as a tagged one
-    expect(wrapper.find('[data-test="task-meta"]').exists()).toBe(true)
+    // no empty meta line: the title sits in the middle of the card instead (the
+    // card's height is fixed either way)
+    expect(wrapper.find('[data-test="task-meta"]').exists()).toBe(false)
   })
 })
 
