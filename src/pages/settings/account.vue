@@ -4,6 +4,7 @@ import { useAccountStore, type SelfHostedConfig } from '@/stores/account'
 import { useSyncStore } from '@/stores/sync'
 import { useSyncStatusLabel } from '@/composables/useSyncStatusLabel'
 import { needsResync } from '@/utils/syncErrors'
+import { isTauri } from '@/storage'
 import SettingRow from '@/components/settings/SettingRow.vue'
 import SyncFirstRunDialog from '@/components/SyncFirstRunDialog.vue'
 import SyncPendingDialog from '@/components/SyncPendingDialog.vue'
@@ -15,6 +16,10 @@ const sync = useSyncStore()
 const syncLabel = useSyncStatusLabel()
 /** Sync is on for this device (a status arrived and it is not `off`). */
 const syncOn = computed(() => syncLabel.value !== null && !syncLabel.value.off)
+
+/** The web app deletes the account's data from the browser on sign-out;
+ *  the desktop keeps it. */
+const signOutDescKey = isTauri() ? 'settings.accountSignOutDesc' : 'settings.accountSignOutDescWeb'
 
 /** What the status line adds under the label: a translated reason when only
  *  a resync can help, otherwise Rust's own message for a state that needs
@@ -204,7 +209,7 @@ async function save() {
       <SettingRow
         id="sync-sign-out"
         label-key="settings.accountSignOut"
-        desc-key="settings.accountSignOutDesc"
+        :desc-key="signOutDescKey"
         as="div"
       >
         <button

@@ -568,6 +568,8 @@ const en = {
     accountVia: 'Signed in via {server}.',
     accountSignOut: 'Sign out',
     accountSignOutDesc: 'Signs this machine out. Your data stays on this machine.',
+    accountSignOutDescWeb:
+      'Signs this browser out and deletes the account’s data from it. Changes not yet uploaded are lost.',
     accountSignedInAs: 'Signed in as {who}',
     accountSignedOut: 'Not signed in',
     accountNotConfigured: 'Fill in your server details below first.',
@@ -1473,6 +1475,8 @@ const de: typeof en = {
     accountVia: 'Angemeldet über {server}.',
     accountSignOut: 'Abmelden',
     accountSignOutDesc: 'Meldet dieses Gerät ab. Deine Daten bleiben auf diesem Gerät.',
+    accountSignOutDescWeb:
+      'Meldet diesen Browser ab und löscht die Daten des Kontos darin. Noch nicht hochgeladene Änderungen gehen verloren.',
     accountSignedInAs: 'Angemeldet als {who}',
     accountSignedOut: 'Nicht angemeldet',
     accountNotConfigured: 'Trage zuerst unten deine Serverdaten ein.',
