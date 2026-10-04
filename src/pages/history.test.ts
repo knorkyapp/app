@@ -1,8 +1,9 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
+import { i18n } from '@/i18n'
 import History from './history.vue'
 
 async function seed() {
@@ -144,5 +145,30 @@ describe('History page: inline entry editor', () => {
     expect(saved.id).toBe(entry.id)
     expect(saved.startTime).toBe(entry.startTime)
     expect(saved.durationMs).toBe(1_800_000)
+  })
+})
+
+describe('History page: in German', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    __setRepository(createMemoryAdapter())
+    i18n.global.locale.value = 'de'
+  })
+  afterEach(() => {
+    i18n.global.locale.value = 'en'
+  })
+
+  it('labels the entry editor in the app language', async () => {
+    await seedBanked()
+    const wrapper = mount(History, { global: { plugins: [createPinia()] } })
+    await flushPromises()
+    const edit = wrapper.findAll('button').find((b) => b.text() === i18n.global.t('common.edit'))
+    await edit!.trigger('click')
+    await flushPromises()
+
+    const labels = wrapper
+      .findAll('form.edit [aria-label]')
+      .map((el) => el.attributes('aria-label'))
+    expect(labels).toEqual(expect.arrayContaining(['Beginn', 'Ende', 'Aufgabe']))
   })
 })

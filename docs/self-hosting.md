@@ -217,8 +217,10 @@ VITE_KNORKY_API_URL=https://api.example.com \
 pnpm build
 ```
 
-All three or none. A build with only some of them behaves as if it had none,
-because a half-configured build fails later and much less clearly.
+All three or none. A build without them signs in to the hosted service,
+whose addresses are built in (`src/config/hosted.ts`). A build with only some
+of them offers only "use my own server", because a half-configured build
+fails later and much less clearly.
 
 ## Check that it works
 

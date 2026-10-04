@@ -83,8 +83,8 @@ function enrich(entry: TimeEntry): Row {
   const durationMs = entry.endTime ? Date.parse(entry.endTime) - Date.parse(entry.startTime) : 0
   return {
     entry,
-    taskTitle: task?.title ?? 'Task',
-    projectName: project?.name ?? '(no project)',
+    taskTitle: task?.title ?? t('common.unnamedTask'),
+    projectName: project?.name ?? t('common.noProject'),
     projectId: project?.id ?? null,
     clientName: client?.name ?? '—',
     clientId: client?.id ?? null,
@@ -247,9 +247,13 @@ onMounted(async () => {
             </div>
             <!-- edit -->
             <form v-else class="row edit" @submit.prevent="saveEdit(r.entry.id)">
-              <input v-model="draft.start" type="datetime-local" aria-label="Start" />
-              <input v-model="draft.end" type="datetime-local" aria-label="End" />
-              <select v-model="draft.taskId" aria-label="Task">
+              <input
+                v-model="draft.start"
+                type="datetime-local"
+                :aria-label="$t('history.start')"
+              />
+              <input v-model="draft.end" type="datetime-local" :aria-label="$t('history.end')" />
+              <select v-model="draft.taskId" :aria-label="$t('history.task')">
                 <!-- `task`, not `t`: the script holds i18n's `t` -->
                 <option v-for="task in tasks.lookup.values()" :key="task.id" :value="task.id">
                   {{ task.title }}

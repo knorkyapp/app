@@ -66,11 +66,7 @@ describe('settings registry', () => {
     expect(SETTINGS_TREE[0].id).toBe('account')
   })
 
-  /**
-   * Account is first but desktop-only, so it cannot also be where /settings
-   * lands: on web that would open a page whose only content is "not available
-   * here". The default has to be a section that exists everywhere.
-   */
+  /** Where /settings lands has to exist everywhere, the web app included. */
   it('lands on a section that is not desktop-only', () => {
     const landing = findNodeByPath(DEFAULT_SETTINGS_PATH)
     expect(landing, `${DEFAULT_SETTINGS_PATH} is not in the tree`).not.toBeNull()

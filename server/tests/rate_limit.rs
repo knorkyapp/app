@@ -74,8 +74,20 @@ async fn without_a_trusted_proxy_the_forwarded_header_is_ignored() {
 
     exhaust(&client, addr, "203.0.113.1").await;
 
-    assert_eq!(
-        get_as(&client, addr, "203.0.113.2").await,
-        StatusCode::TOO_MANY_REQUESTS
+    // The other address shares the drained bucket, so a burst from it is
+    // refused. Not just the next request: the bucket refills one slot every
+    // ~33 ms, and a slow CI runner can take that long between two requests.
+    // A burst of FOLLOW_UPS only all passes if each one waits a refill —
+    // while a wrongly separate bucket of 120 would let every one through.
+    const FOLLOW_UPS: usize = 10;
+    let mut refused = 0;
+    for _ in 0..FOLLOW_UPS {
+        if get_as(&client, addr, "203.0.113.2").await == StatusCode::TOO_MANY_REQUESTS {
+            refused += 1;
+        }
+    }
+    assert!(
+        refused > 0,
+        "{FOLLOW_UPS} requests from another forwarded address all passed: the header was trusted"
     );
 }

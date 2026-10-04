@@ -6,6 +6,7 @@ import { __setRepository, getRepository } from '@/storage'
 import { useTimerStore } from '@/stores/timer'
 import { useTasksStore } from '@/stores/tasks'
 import { formatHoursMinutes } from '@/utils/duration'
+import { i18n } from '@/i18n'
 import TodayTotal from './TodayTotal.vue'
 
 let activePinia: ReturnType<typeof createPinia>
@@ -64,6 +65,7 @@ describe('TodayTotal', () => {
   })
 
   afterEach(async () => {
+    i18n.global.locale.value = 'en'
     setActivePinia(activePinia)
     const timer = useTimerStore()
     if (timer.runningEntries.length > 0) await timer.stopAll()
@@ -147,5 +149,26 @@ describe('TodayTotal', () => {
     expect(rows).toHaveLength(2)
     expect(rows[0].text()).toContain('Alpha')
     expect(rows[0].text()).toContain(formatHoursMinutes(end.getTime() - start1.getTime()))
+  })
+
+  /** A task that is gone still has time today; its row says so in the app's language. */
+  it('names a task it cannot find in the app language', async () => {
+    i18n.global.locale.value = 'de'
+    wrapper = mountIt()
+    await flushPromises()
+
+    const end = new Date()
+    const repo = await getRepository()
+    await repo.createEntry({
+      taskId: taskId1,
+      startTime: clampedStart(600_000, end).toISOString(),
+      endTime: end.toISOString(),
+      note: '',
+    })
+    // The tasks list is never loaded, so the task is unknown here.
+    await wrapper.find('[data-test="today-total"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="today-task"]').text()).toContain('Aufgabe')
   })
 })
