@@ -16,10 +16,10 @@ export const newWorkspaceSchema = z.object({
 
 export const newClientGoalSchema = z.object({
   // An existing goal sends its id back so the save updates it in place; a
-  // brand-new row sends none. See `replace_goals` in db/clients.rs.
+  // brand-new row sends none. See `replaceGoals` in sql/clients.ts.
   //
   // Normalised rather than rejected, because both layers underneath already read
-  // an empty id as "brand new" — `submitted_id` in db/clients.rs and `submittedGoalId` in
+  // an empty id as "brand new" — `submittedId` in sql/clients.ts and `submittedGoalId` in
   // memoryAdapter.ts. Rejecting it here would be a third answer to one input,
   // and would make the same payload throw in memory and succeed on the desktop.
   id: z

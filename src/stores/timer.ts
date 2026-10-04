@@ -6,6 +6,7 @@ import { liveCreditedMs, speedFor, type RunningSegment } from '@/utils/parallelT
 import { useTasksStore } from './tasks'
 import { useDeviceStore } from './device'
 import { settingKey } from '@/config/app'
+import { OWNER_SILENCE_MS } from '@/storage/sql/entries'
 
 const LAST_KEY = settingKey('lastTaskId')
 const LAST_SET_KEY = settingKey('lastRunningTaskIds')
@@ -41,9 +42,6 @@ export function ownedByThisDevice(e: TimeEntry): boolean {
   return device.id !== null && e.ownerDeviceId === device.id
 }
 
-/** Must match `OWNER_SILENCE_MS` in the Rust `db` module: eight missed 15-second beats. */
-const OWNER_SILENCE_MS = 120_000
-
 function isStale(heartbeatAt: string | null, now: number): boolean {
   // No heartbeat at all means nothing has ever banked it, so it is free.
   if (!heartbeatAt) return true
@@ -54,7 +52,7 @@ function isStale(heartbeatAt: string | null, now: number): boolean {
  *  `rebalance` expects and must stay silent about, because losing ownership
  *  mid-beat (another device claimed the entry between this device's read and
  *  its write) is normal. Matched by the wording every adapter uses for it (see
- *  `set_entry_duration` in the Rust `db` module and its mirror in memoryAdapter.ts), not
+ *  `setEntryDuration` in storage/sql/entries.ts and its mirror in memoryAdapter.ts), not
  *  merely "any error", so a genuine failure (a full disk, a lost connection)
  *  is never mistaken for it and swallowed along with it. */
 function isOwnerRefusal(err: unknown): boolean {

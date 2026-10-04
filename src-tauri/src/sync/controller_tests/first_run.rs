@@ -151,7 +151,7 @@ async fn upload_local_queues_one_backfill_put_per_row() {
     assert!(h.triggers_installed().await);
     // Writes after enabling are queued by the triggers.
     h.write(|c| {
-        db::create_workspace(c, workspace("Later")).unwrap();
+        workspace(c, "Later");
     })
     .await;
     assert_eq!(h.queue_len().await, rows + 1);
@@ -282,7 +282,7 @@ async fn set_only_the_icon(h: &Harness, icon: &str) {
 async fn resume_reinstalls_the_triggers_so_a_newer_column_is_uploaded() {
     let h = harness(false).await;
     h.write(|c| {
-        db::create_workspace(c, workspace("WS")).unwrap();
+        workspace(c, "WS");
     })
     .await;
     install_triggers_from_an_older_build(&h).await;
