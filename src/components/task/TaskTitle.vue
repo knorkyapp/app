@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { fitEditor } from '@/utils/editorFit'
 import { firstLine, isCommitEnter } from '@/utils/textarea'
 import IssueBadge from '@/components/IssueBadge.vue'
@@ -19,6 +19,11 @@ const emit = defineEmits<{
   /** Extra height the card takes on so the whole title fits while edited. */
   grow: [px: number]
 }>()
+/** Anything for the line under the title: non-billable, an issue, tags. */
+const hasMeta = computed(
+  () => !props.task.billable || !!props.issue || (props.tags?.length ?? 0) > 0,
+)
+
 /** Renaming; the card does not drag meanwhile. */
 const editing = defineModel<boolean>('editing', { default: false })
 
@@ -112,10 +117,9 @@ function onEditKeydown(e: KeyboardEvent) {
       >{{ firstLine(task.title) }}</span
     >
 
-    <!-- Rendered even with nothing in it: the tag line is what would otherwise
-         make a tagged row taller than a plain one, so its height is reserved on
-         every card and the list keeps one rhythm. -->
-    <div class="task-meta" data-test="task-meta">
+    <!-- Only with something in it: the card's height is fixed either way, so a
+         card without it centres its title instead of leaving an empty line. -->
+    <div v-if="hasMeta" class="task-meta" data-test="task-meta">
       <span v-if="!task.billable" class="chip">{{ $t('tasks.nonBillable') }}</span>
       <IssueBadge v-if="issue" :link="issue" />
       <span
@@ -188,9 +192,8 @@ function onEditKeydown(e: KeyboardEvent) {
 }
 
 /* ---- meta line: issue badge, tags, non-billable ---- */
-/* A fixed height, held even when empty — that reservation is what keeps every
-   card the same height. Overflow is clipped rather than wrapped for the same
-   reason: a second tag line would grow the card. */
+/* A fixed height, and overflow clipped rather than wrapped: a second tag line
+   would not fit the card's fixed height. */
 .task-meta {
   display: flex;
   align-items: center;
