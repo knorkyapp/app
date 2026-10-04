@@ -158,6 +158,9 @@ export default defineRailway(() => {
       PORT: '8080',
       [buildEnv('LOGIN_URL')]: `${AUTH}/oidc`,
       [buildEnv('API_URL')]: API,
+      // The web app's own Logto application (a single-page app, not the
+      // desktop's native one). An App ID is public: it is in every page.
+      [buildEnv('CLIENT_ID')]: 'tx14xodgepblns8o77a25',
     },
   })
 
