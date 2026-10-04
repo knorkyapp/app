@@ -24,4 +24,6 @@ private/
 # Local agent entry point; the shared instructions live in AGENTS.md.
 CLAUDE.md
 CLAUDE.local.md
-.claude/
+# Local agent state, except the skills: those are shared like AGENTS.md.
+.claude/*
+!.claude/skills/
