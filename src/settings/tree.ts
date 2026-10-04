@@ -27,9 +27,7 @@ const node = (
 
 export const SETTINGS_TREE: SettingNode[] = [
   // First, because it is the one section about the person rather than the app.
-  // Signing in needs a loopback listener and the OS credential store, so a
-  // browser tab hides it and Appearance becomes the first thing shown there.
-  node('account', 'settings.account', undefined, true),
+  node('account', 'settings.account'),
   node('appearance', 'settings.appearance', [node('indicators', 'settings.nav.indicators')]),
   node('general', 'settings.nav.general', [node('datetime', 'settings.nav.datetime')]),
   node('tracking', 'settings.nav.tracking'),
@@ -54,11 +52,9 @@ export const SETTINGS_TREE: SettingNode[] = [
 /**
  * The section shown when the user opens /settings.
  *
- * Deliberately not the first node in the tree. Account is first because it is
- * the one section about the person rather than the app, but it is also
- * desktop-only — landing there on web would open a page whose only content is
- * "not available here". Appearance works everywhere and is what people
- * actually open Settings for.
+ * Deliberately not the first node in the tree: Account is first because it is
+ * the one section about the person rather than the app, but Appearance is what
+ * people actually open Settings for.
  */
 export const DEFAULT_SETTINGS_PATH = '/settings/appearance'
 

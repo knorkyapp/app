@@ -88,4 +88,10 @@ describe('searchSettings', () => {
       ...searchSettings('data file', en(), { desktop: false, dev: true }).entries,
     ]).not.toContain('data-location')
   })
+
+  it('finds signing in on the web too', () => {
+    const web = { desktop: false, dev: false }
+    expect([...searchSettings('login', en(), web).entries]).toContain('sync-sign-in')
+    expect([...searchSettings('login', en(), web).sections]).toContain('account')
+  })
 })

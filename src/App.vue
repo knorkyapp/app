@@ -40,6 +40,7 @@ import ToastHost from '@/components/ToastHost.vue'
 import { useToastsStore } from '@/stores/toasts'
 import WorkspaceMenu from '@/components/WorkspaceMenu.vue'
 import SidebarSavedViews from '@/components/SidebarSavedViews.vue'
+import SidebarAccount from '@/components/SidebarAccount.vue'
 import ProjectModal from '@/components/ProjectModal.vue'
 import { useWindowControls } from '@/composables/useWindowControls'
 import type { Client, Workspace } from '@/domain/types'
@@ -757,6 +758,7 @@ const sidebarWidth = computed(() => {
             </div>
           </div>
         </div>
+        <SidebarAccount :collapsed="settings.sidebarCollapsed" />
         <!-- the seam to the content: drag (or arrow keys) to set the width -->
         <div
           v-if="!settings.sidebarCollapsed"
