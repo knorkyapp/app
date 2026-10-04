@@ -136,6 +136,7 @@ fn config(
         powersync_public_url: powersync_url.to_string(),
         powersync_audience: POWERSYNC_AUDIENCE.to_string(),
         trust_proxy_header: false,
+        cors_allowed_origins: Vec::new(),
     }
 }
 
