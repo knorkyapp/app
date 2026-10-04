@@ -28,6 +28,7 @@ import RightBar from '@/components/RightBar.vue'
 import ToastHost from '@/components/ToastHost.vue'
 import WindowResizeGrips from '@/components/WindowResizeGrips.vue'
 import AppSidebar from '@/components/sidebar/AppSidebar.vue'
+import FloatingPlayer from '@/components/FloatingPlayer.vue'
 
 const clients = useClientsStore()
 const view = useViewStore()
@@ -118,6 +119,8 @@ onMounted(async () => {
       <RightBar v-if="!isPhone" />
     </div>
     <StatusBar />
+    <!-- a phone's timer floats at the foot instead of sitting in the title bar -->
+    <FloatingPlayer v-if="isPhone" />
     <IdleDialog
       v-if="prompt"
       :away-seconds="prompt.awaySeconds"
@@ -186,7 +189,8 @@ onMounted(async () => {
     grid-template-columns: 1fr auto;
   }
   .page-scroll {
-    padding: var(--space-3) var(--space-2);
+    /* the bottom keeps the last row clear of the floating player */
+    padding: var(--space-3) var(--space-2) 72px;
   }
 }
 </style>

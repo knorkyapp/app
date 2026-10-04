@@ -97,7 +97,7 @@ onMounted(async () => {
     <!-- running-task player wrapped in a page-shaped box (same max-width, centered
          over the content region) so it lines up with the page; overlaid so the
          side controls don't shift. -->
-    <div class="tb-running">
+    <div v-if="!sidebarMode.isPhone.value" class="tb-running">
       <div class="tb-running-inner">
         <NowPlaying @changed="onTimerChanged" />
       </div>
@@ -285,23 +285,12 @@ onMounted(async () => {
   color: #fff;
 }
 
-/* A phone: no room to overlay the player across the bar. It takes the space
-   between the burger and the actions instead, and gives way first. */
+/* A phone: the player floats at the foot instead (FloatingPlayer), so the bar
+   holds the burger and the actions, a little tighter. */
 @media (max-width: 640px) {
   .titlebar {
     gap: var(--space-1);
     padding: 0 var(--space-1);
-  }
-  .tb-running {
-    position: static;
-    flex: 1 1 auto;
-    min-width: 0;
-    padding: 0;
-  }
-  /* The player keeps a 200px floor on a wide bar; here it takes what is left. */
-  .tb-running-inner > :deep(*) {
-    min-width: 0;
-    width: 100%;
   }
   .tb-right {
     gap: 0;
