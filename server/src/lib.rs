@@ -38,6 +38,9 @@ pub struct AppState {
     /// Rate-limit by the proxy-forwarded client address; see
     /// `Config::trust_proxy_header`.
     pub trust_proxy_header: bool,
+    /// Web origins a browser may call the API from; see
+    /// `Config::cors_allowed_origins`.
+    pub cors_allowed_origins: Vec<String>,
 }
 
 /// Connects to Postgres, runs pending migrations, loads the schema, and
@@ -99,5 +102,6 @@ async fn build_state(config: &Config) -> Result<AppState, String> {
         powersync_public_url: config.powersync_public_url.clone(),
         powersync_audience: config.powersync_audience.clone(),
         trust_proxy_header: config.trust_proxy_header,
+        cors_allowed_origins: config.cors_allowed_origins.clone(),
     })
 }
