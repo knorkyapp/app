@@ -3,6 +3,13 @@ import { mount, flushPromises, RouterLinkStub } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { useSyncStore, type SyncStatusView } from '@/stores/sync'
 import { settingKey } from '@/config/app'
+import { __setSyncBackend } from '@/platform'
+import { createDesktopSyncBackend } from '@/platform/desktopSyncBackend'
+
+// These tests drive the stores against the desktop's Rust commands (`invoke`
+// is mocked below), so they use the desktop's sync backend rather than the
+// signed-out stand-in every test starts with.
+beforeEach(() => __setSyncBackend(createDesktopSyncBackend()))
 
 let answers: Record<string, unknown | (() => unknown)> = {}
 let calls: Array<{ cmd: string; args?: Record<string, unknown> }> = []
@@ -344,13 +351,12 @@ describe('Settings › Account', () => {
    * On web the whole flow is impossible, so the section says so instead of
    * rendering controls that would fail when used.
    */
-  it('on web, explains it is desktop-only and renders no controls', async () => {
+  it('offers signing in on the web too', async () => {
     tauri = false
     const wrapper = await mountPage()
 
-    expect(wrapper.find('[data-test="account-desktop-only"]').exists()).toBe(true)
-    expect(wrapper.find('[data-test="sync-sign-in"]').exists()).toBe(false)
-    expect(wrapper.find('[data-test="sync-advanced"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="sync-sign-in"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="sync-advanced"]').exists()).toBe(true)
   })
 
   describe('sync', () => {

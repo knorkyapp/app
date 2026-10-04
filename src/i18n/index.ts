@@ -571,7 +571,6 @@ const en = {
     accountSignedInAs: 'Signed in as {who}',
     accountSignedOut: 'Not signed in',
     accountNotConfigured: 'Fill in your server details below first.',
-    accountDesktopOnly: 'Signing in is only available in the desktop app.',
     accountCheck: 'Check connection',
     accountSwitched: 'A different account signed in here',
     accountSwitchedDesc:
@@ -1477,7 +1476,6 @@ const de: typeof en = {
     accountSignedInAs: 'Angemeldet als {who}',
     accountSignedOut: 'Nicht angemeldet',
     accountNotConfigured: 'Trage zuerst unten deine Serverdaten ein.',
-    accountDesktopOnly: 'Die Anmeldung ist nur in der Desktop-App verfügbar.',
     accountCheck: 'Verbindung prüfen',
     accountSwitched: 'Hier hat sich ein anderes Konto angemeldet',
     accountSwitchedDesc:

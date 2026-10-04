@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
-import { isTauri } from '@/storage'
+import { getSyncBackend } from '@/platform'
 import { settingsPersistence } from '@/utils/settingsPersistence'
 import { hostedConfig, resourceFor } from '@/config/hosted'
 import { pendingCount } from '@/utils/syncErrors'
@@ -30,9 +30,8 @@ const ACCOUNT_LABELS_KEY = settingKey('sync.accountLabels')
  */
 export type SyncMode = 'hosted' | 'self'
 
-/** Who is signed in. Deliberately carries no token — the refresh token never
- *  leaves Rust, because anything the frontend holds can reach a devtools
- *  console or a log. */
+/** Who is signed in. Deliberately carries no token: what the screens hold
+ *  can reach a devtools console or a log. */
 export interface Account {
   endpoint: string
   subject: string
@@ -104,9 +103,9 @@ export function decideFirstRun(prepared: Prepared, switched: boolean): FirstRunD
  * The optional sync account.
  *
  * An install that never signs in never calls any of this, and the app works
- * fully without it. Sign-in is desktop-only for now: the flow needs a
- * loopback listener and the OS credential store, neither of which a browser
- * tab has.
+ * fully without it. The platform's sync backend (`@/platform`) does the
+ * signing in: the desktop through its loopback listener, the web app by
+ * leaving for the sign-in page and coming back (`completedSignIn`).
  */
 export const useAccountStore = defineStore('account', () => {
   const account = ref<Account | null>(null)
@@ -168,17 +167,10 @@ export const useAccountStore = defineStore('account', () => {
       effective.value.clientId !== '' &&
       effective.value.apiUrl !== '',
   )
-  /** Sign-in needs a loopback listener and a keychain; a browser tab has neither. */
-  const available = computed(() => isTauri())
   /** What to show as the signed-in identity. */
   const label = computed(
     () => account.value?.email ?? account.value?.name ?? account.value?.subject ?? null,
   )
-
-  async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
-    const { invoke: call } = await import('@tauri-apps/api/core')
-    return call<T>(cmd, args)
-  }
 
   /**
    * Reads who is signed in again. The sync connector's token source clears a
@@ -186,9 +178,9 @@ export const useAccountStore = defineStore('account', () => {
    * account shown here finds out, once sync says it needs a sign-in.
    */
   async function reloadSession(): Promise<void> {
-    if (!available.value || !loaded.value) return
+    if (!loaded.value) return
     try {
-      account.value = await invoke<Account | null>('auth_status')
+      account.value = await (await getSyncBackend()).authStatus()
     } catch {
       // Unreadable credential store: leave what is shown alone.
     }
@@ -233,13 +225,31 @@ export const useAccountStore = defineStore('account', () => {
     mode.value = storedMode === 'self' || !hostedAvailable.value ? 'self' : 'hosted'
     lastSubject.value = subject ?? null
     loaded.value = true
-    if (!available.value) return
+    const backend = await getSyncBackend()
     try {
-      account.value = await invoke<Account | null>('auth_status')
+      account.value = await backend.authStatus()
     } catch {
       // No bridge, or the credential store is unreadable. Not signed in is the
       // honest answer, and it is also the safe one.
       account.value = null
+    }
+    // The web app comes back from the sign-in page as a fresh page load: the
+    // rest of the sign-in runs now.
+    let completed: Account | null = null
+    try {
+      completed = await backend.completedSignIn()
+    } catch (e) {
+      error.value = String(e)
+    }
+    if (completed) {
+      busy.value = true
+      try {
+        await afterSignIn(completed)
+      } catch (e) {
+        error.value = String(e)
+      } finally {
+        busy.value = false
+      }
     }
   }
 
@@ -260,34 +270,38 @@ export const useAccountStore = defineStore('account', () => {
     ])
   }
 
-  function args() {
+  function config() {
     const { loginUrl, clientId, resource, apiUrl } = effective.value
-    // Rust names it `endpoint`; it is the login server either way. `apiUrl` is
-    // stored on the session alongside `resource` — the sync connector runs in
-    // the background and cannot ask the frontend for an address later.
-    return { config: { endpoint: loginUrl, clientId, resource, apiUrl } }
+    // The session stores `apiUrl` alongside `resource`: sync runs in the
+    // background and cannot ask the screens for an address later.
+    return { endpoint: loginUrl, clientId, resource, apiUrl }
   }
 
-  /** Opens the system browser and waits. Resolves once the account is stored. */
+  /** Records who signed in, notices an account switch, and starts the first sync. */
+  async function afterSignIn(signedInAs: Account): Promise<void> {
+    // Compared before it is recorded, or the switch is never visible.
+    if (lastSubject.value !== null && lastSubject.value !== signedInAs.subject) {
+      switchedAccount.value = { previous: lastSubject.value, current: signedInAs.subject }
+    }
+    account.value = signedInAs
+    lastSubject.value = signedInAs.subject
+    await settingsPersistence.set(LAST_SUBJECT_KEY, signedInAs.subject)
+    const shown = signedInAs.email ?? signedInAs.name
+    if (shown) {
+      accountLabels.value = { ...accountLabels.value, [signedInAs.subject]: shown }
+      await settingsPersistence.set(ACCOUNT_LABELS_KEY, accountLabels.value)
+    }
+    await startSync()
+  }
+
+  /** Opens the sign-in page and waits — on the web, leaves for it. Resolves
+   *  once the account is stored. */
   async function signIn(): Promise<void> {
     if (busy.value) return
     busy.value = true
     error.value = null
     try {
-      const signedInAs = await invoke<Account>('auth_sign_in', args())
-      // Compared before it is recorded, or the switch is never visible.
-      if (lastSubject.value !== null && lastSubject.value !== signedInAs.subject) {
-        switchedAccount.value = { previous: lastSubject.value, current: signedInAs.subject }
-      }
-      account.value = signedInAs
-      lastSubject.value = signedInAs.subject
-      await settingsPersistence.set(LAST_SUBJECT_KEY, signedInAs.subject)
-      const shown = signedInAs.email ?? signedInAs.name
-      if (shown) {
-        accountLabels.value = { ...accountLabels.value, [signedInAs.subject]: shown }
-        await settingsPersistence.set(ACCOUNT_LABELS_KEY, accountLabels.value)
-      }
-      await startSync()
+      await afterSignIn(await (await getSyncBackend()).signIn(config()))
     } catch (e) {
       error.value = String(e)
       // Left as it was. A failed sign-in must not appear to sign the user out
@@ -317,10 +331,10 @@ export const useAccountStore = defineStore('account', () => {
    * leave the account alone: being offline is not being signed out.
    */
   async function refresh(): Promise<void> {
-    if (!available.value || !signedIn.value || busy.value) return
+    if (!signedIn.value || busy.value) return
     busy.value = true
     try {
-      account.value = await invoke<Account | null>('auth_refresh', args())
+      account.value = await (await getSyncBackend()).refresh(config())
     } catch (e) {
       const message = String(e)
       if (message.includes('the sign-in server refused')) {
@@ -428,7 +442,7 @@ export const useAccountStore = defineStore('account', () => {
     }
     signOutPending.value = null
     try {
-      await invoke<void>('auth_sign_out', args())
+      await (await getSyncBackend()).signOut(config())
       account.value = null
     } catch (e) {
       error.value = String(e)
@@ -460,7 +474,6 @@ export const useAccountStore = defineStore('account', () => {
     error,
     signedIn,
     configured,
-    available,
     label,
     lastSubject,
     switchedAccount,

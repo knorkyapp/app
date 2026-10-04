@@ -1,0 +1,50 @@
+import type { SessionView } from '@/auth/session'
+import type { ChangeRecord } from '@/sync/api'
+import type { FirstRunChoice, Prepared } from '@/sync/controller'
+import type { Rejection } from '@/sync/rejections'
+import type { SyncStatusView } from '@/sync/status'
+
+/** Where to sign in, as the account settings provide it. */
+export interface SignInConfig {
+  endpoint: string
+  clientId: string
+  resource: string
+  apiUrl: string
+}
+
+/**
+ * Everything the account and sync screens ask of the platform: signing in
+ * and out, and turning sync on and off. The desktop answers through its Rust
+ * commands for now; the browser runs the shared TypeScript sign-in and sync
+ * (`src/auth`, `src/sync`). The screens cannot tell the two apart.
+ */
+export interface SyncBackend {
+  authStatus(): Promise<SessionView | null>
+  /**
+   * Signs in. The desktop resolves once the user is back from the browser;
+   * the web app leaves the page for the sign-in server and comes back through
+   * `completedSignIn`.
+   */
+  signIn(config: SignInConfig): Promise<SessionView>
+  /** The sign-in the web app just came back from, once; `null` otherwise. */
+  completedSignIn(): Promise<SessionView | null>
+  refresh(config: SignInConfig): Promise<SessionView | null>
+  signOut(config: SignInConfig): Promise<void>
+
+  prepare(): Promise<Prepared>
+  enable(choice: FirstRunChoice): Promise<void>
+  /** Sign-out's sync half; `PENDING:<n>` unless `force`. */
+  disable(force: boolean): Promise<void>
+  /** Resync from the server; `PENDING:<n>` unless `force`. */
+  reset(force: boolean): Promise<void>
+  status(): Promise<SyncStatusView>
+  firstSyncPending(): Promise<boolean>
+  rejections(includeDismissed: boolean): Promise<Rejection[]>
+  dismissRejection(id: number): Promise<void>
+  history(table: string, rowId: string): Promise<ChangeRecord[]>
+
+  /** Subscribes to status changes; resolves to the unsubscribe. */
+  onStatus(handler: (view: SyncStatusView) => void): Promise<() => void>
+  /** Subscribes to "another device's changes have landed". */
+  onApplied(handler: () => void): Promise<() => void>
+}
