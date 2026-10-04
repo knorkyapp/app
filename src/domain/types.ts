@@ -190,7 +190,9 @@ export interface SearchResult {
   kind: SearchKind
   id: string
   label: string
-  context: string
+  /** A task's project name. Null otherwise: what kind of thing it is, the
+   *  screen says, in the reader's language. */
+  context: string | null
 }
 
 export interface Tag {

@@ -13,6 +13,10 @@ export function detectLocale(): Locale {
 const en = {
   common: {
     create: 'Create',
+    // Shown in place of a name that is gone, e.g. a deleted task's.
+    unnamedTask: 'Task',
+    unnamedClient: 'Client',
+    noProject: '(no project)',
     save: 'Save',
     saved: 'Saved',
     cancel: 'Cancel',
@@ -98,7 +102,9 @@ const en = {
   },
   nav: {
     tasks: 'Tasks',
+    breadcrumb: 'Breadcrumb',
     dashboard: 'Dashboard',
+    signIn: 'Sign in',
     calendar: 'Calendar',
     history: 'History',
     settings: 'Settings',
@@ -418,6 +424,9 @@ const en = {
   },
   history: {
     title: 'History',
+    start: 'Start',
+    end: 'End',
+    task: 'Task',
     from: 'From',
     to: 'To',
     client: 'Client',
@@ -460,6 +469,7 @@ const en = {
     system: 'System',
     accent: 'Accent',
     accents: {
+      customColor: 'Custom accent color',
       blue: 'Blue',
       indigo: 'Indigo',
       teal: 'Teal',
@@ -924,6 +934,10 @@ const en = {
 const de: typeof en = {
   common: {
     create: 'Erstellen',
+    // Shown in place of a name that is gone, e.g. a deleted task's.
+    unnamedTask: 'Aufgabe',
+    unnamedClient: 'Kunde',
+    noProject: '(kein Projekt)',
     save: 'Speichern',
     saved: 'Gespeichert',
     cancel: 'Abbrechen',
@@ -1007,7 +1021,9 @@ const de: typeof en = {
   },
   nav: {
     tasks: 'Aufgaben',
+    breadcrumb: 'Navigationspfad',
     dashboard: 'Dashboard',
+    signIn: 'Anmelden',
     calendar: 'Kalender',
     history: 'Verlauf',
     settings: 'Einstellungen',
@@ -1324,6 +1340,9 @@ const de: typeof en = {
   },
   history: {
     title: 'Verlauf',
+    start: 'Beginn',
+    end: 'Ende',
+    task: 'Aufgabe',
     from: 'Von',
     to: 'Bis',
     client: 'Kunde',
@@ -1364,6 +1383,7 @@ const de: typeof en = {
     system: 'System',
     accent: 'Akzent',
     accents: {
+      customColor: 'Eigene Akzentfarbe',
       blue: 'Blau',
       indigo: 'Indigo',
       teal: 'Türkis',

@@ -334,7 +334,11 @@ const groups = computed(() => {
 const scopeLabel = computed(() => {
   const c = view.selectedClientId
   if (!c) return null
-  return clients.items.find((x) => x.id === c)?.name ?? clients.lookup.get(c)?.name ?? 'Client'
+  return (
+    clients.items.find((x) => x.id === c)?.name ??
+    clients.lookup.get(c)?.name ??
+    t('common.unnamedClient')
+  )
 })
 
 // scopebar heading: client name, or the loose project's name labelled as a

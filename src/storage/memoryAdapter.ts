@@ -1128,12 +1128,12 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       const results: SearchResult[] = []
       for (const c of live(clients.values())) {
         if (c.name.toLowerCase().includes(q)) {
-          results.push({ kind: 'client', id: c.id, label: c.name, context: 'Client' })
+          results.push({ kind: 'client', id: c.id, label: c.name, context: null })
         }
       }
       for (const p of live(projects.values())) {
         if (p.name.toLowerCase().includes(q)) {
-          results.push({ kind: 'project', id: p.id, label: p.name, context: 'Project' })
+          results.push({ kind: 'project', id: p.id, label: p.name, context: null })
         }
       }
       for (const t of live(tasks.values())) {
@@ -1143,7 +1143,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
             kind: 'task',
             id: t.id,
             label: t.title,
-            context: proj ? proj.name : 'Task',
+            context: proj ? proj.name : null,
           })
         }
       }

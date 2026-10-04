@@ -34,7 +34,7 @@ function submit() {
 <template>
   <div class="overlay" @click.self="emit('close')">
     <div class="dialog card stack" role="dialog" aria-modal="true">
-      <h2>{{ title ?? 'New project' }}</h2>
+      <h2>{{ title ?? $t('tasks.newProject') }}</h2>
       <form class="stack" @submit.prevent="submit">
         <label class="field">
           <span class="lbl">{{ $t('project.name') }}</span>
@@ -57,14 +57,14 @@ function submit() {
               :class="{ sel: color === c }"
               :style="{ background: c }"
               :data-test="`color-${c}`"
-              :aria-label="`Color ${c}`"
+              :aria-label="`${$t('project.color')} ${c}`"
               @click="color = c"
             />
           </div>
         </div>
         <div class="choices">
           <button type="button" data-test="project-create" @click="submit">
-            {{ submitLabel ?? 'Create' }}
+            {{ submitLabel ?? $t('common.create') }}
           </button>
           <button type="button" class="secondary" @click="emit('close')">
             {{ $t('common.cancel') }}
