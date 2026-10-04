@@ -122,6 +122,26 @@ The data server does not have to be running for this. Sign-in
 works regardless, because the login server is what issues the token. There is
 simply nothing to send it to afterwards.
 
+## The web app
+
+The web app signs in through its own Logto application. A browser page
+cannot use the desktop's native one: its redirect goes to the web app's own
+address, not to `127.0.0.1`.
+
+1. **Applications → Create application → Single page app.** Name it, e.g.
+   `Knorky Web`, and copy its **App ID**.
+2. **Redirect URI:** the web app's address plus `/auth/callback`, e.g.
+   `https://app.knorky.com/auth/callback`, or
+   `http://localhost:1420/auth/callback` for the dev server.
+3. **CORS allowed origins:** the web app's origin, e.g.
+   `https://app.knorky.com`. The browser calls Logto's token endpoint
+   directly; if the sign-in fails with a CORS error in the browser console,
+   this is the setting that is missing.
+4. The API resource from step 4 is shared; nothing to add there.
+
+Build the web app with that App ID in `VITE_KNORKY_CLIENT_ID` (see
+[deploy-railway.md](deploy-railway.md)).
+
 ## Troubleshooting
 
 Every message below is one we actually saw, in the order we hit them.
