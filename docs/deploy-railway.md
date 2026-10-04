@@ -125,16 +125,22 @@ add the domain back when you need it.
 
 ## 6. Point the app at it
 
-Either per install — **Settings → Account → Use my own server** with
-`https://auth.knorky.com/oidc`, the Logto application ID, and
-`https://api.knorky.com` — or bake it into a release build:
+Nothing to do for the hosted service: its addresses and its Logto App ID are
+built into the app (`src/config/hosted.ts`), and every build without the
+`VITE_` variables uses them. One Logto application serves the desktop and the
+web app, with both return addresses registered:
+`http://127.0.0.1:3737/callback` and `https://app.knorky.com/auth/callback`.
+
+A deployment at other addresses sets all three variables when it builds:
 
 ```sh
-VITE_KNORKY_LOGIN_URL=https://auth.knorky.com/oidc \
+VITE_KNORKY_LOGIN_URL=https://auth.example.com/oidc \
 VITE_KNORKY_CLIENT_ID=<Logto app ID> \
-VITE_KNORKY_API_URL=https://api.knorky.com \
+VITE_KNORKY_API_URL=https://api.example.com \
 pnpm tauri build
 ```
+
+Or per install: **Settings → Account → Use my own server**.
 
 ## Adding the web app to a running deployment
 
@@ -181,8 +187,8 @@ before.
   log forever and fills the volume.
 - **Redeploying postgres restarts the database.** Its watch patterns limit
   that to changes under `deploy/railway/postgres/` and `docker/postgres-init/`.
-- **A web app built before its variables were set** has no service address
-  built in: **Settings → Account** says so and offers only "use my own
-  server". Set the `VITE_` variables, then redeploy the web service.
+- **A build with only some of the `VITE_` variables** has no service at all:
+  **Settings → Account** says so and offers only "use my own server". Set all
+  three or none.
 - **The init script only runs on an empty volume**, as in compose. A database
   added to it later must be created by hand on an existing deployment.

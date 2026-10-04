@@ -41,13 +41,16 @@ describe('hosted config', () => {
   })
 
   /**
-   * A build made before the hosted service exists has none of these. Answering
-   * `null` is what makes the app say "you need your own server" instead of
-   * offering a Sign in button that fails with a network error.
+   * A build made without any of these — every release build, and anyone
+   * running from source — signs in to the hosted service.
    */
-  it('answers null when the build supplied nothing', () => {
+  it('uses the hosted service when the build supplied nothing', () => {
     set({})
-    expect(hostedConfig()).toBeNull()
+    expect(hostedConfig()).toEqual({
+      loginUrl: 'https://auth.knorky.com/oidc',
+      clientId: 'tx14xodgepblns8o77a25',
+      apiUrl: 'https://api.knorky.com',
+    })
   })
 
   /**
