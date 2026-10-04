@@ -75,6 +75,10 @@ screenshots. The signed-out web app keeps it only until the page reloads.
 Signed in, it would sync into the account, so it asks for
 `__seedDemo({ force: true })` first. Release builds do not contain it.
 
+For the phone layout, open `/src/dev/phone.html` on the dev server
+(`http://localhost:1420/src/dev/phone.html`): the app in a phone-sized frame,
+with a choice of sizes and a button that adds the sample data.
+
 ## Verify a change
 
 All four must pass before a change is done:

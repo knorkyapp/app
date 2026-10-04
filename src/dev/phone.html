@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Phone preview</title>
+    <!-- Dev server only (http://localhost:1420/src/dev/phone.html): the app in
+         a phone-sized frame, so its phone layout applies for real. Release
+         builds take only index.html, so this never ships. -->
+    <style>
+      body {
+        margin: 0;
+        padding: 12px;
+        display: flex;
+        gap: 12px;
+        align-items: flex-start;
+        background: #6b7280;
+        font:
+          14px system-ui,
+          sans-serif;
+      }
+      iframe {
+        flex: none;
+        border: 0;
+        border-radius: 12px;
+        background: #fff;
+      }
+      .tools {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        color: #fff;
+      }
+      button,
+      select {
+        font: inherit;
+        padding: 6px 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <iframe id="phone" src="/#/" width="390" height="844"></iframe>
+    <div class="tools">
+      <select id="size">
+        <option value="390x844">iPhone 14 · 390 × 844</option>
+        <option value="360x780">Small Android · 360 × 780</option>
+        <option value="430x932">iPhone Pro Max · 430 × 932</option>
+      </select>
+      <button id="seed">Add sample data</button>
+      <span id="note"></span>
+    </div>
+    <script>
+      const frame = document.getElementById('phone')
+      const note = document.getElementById('note')
+      document.getElementById('size').addEventListener('change', (e) => {
+        const [w, h] = e.target.value.split('x')
+        frame.width = w
+        frame.height = h
+      })
+      document.getElementById('seed').addEventListener('click', async () => {
+        note.textContent = (await frame.contentWindow.__seedDemo?.()) ?? 'App not ready yet.'
+      })
+    </script>
+  </body>
+</html>

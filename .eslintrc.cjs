@@ -29,7 +29,6 @@ module.exports = {
       files: [
         'src/pages/index.vue',
         'src/components/WorkGoalCard.vue',
-        'src/components/TaskCard.vue',
         'src/components/TaskModal.vue',
         'src/components/NowPlaying.vue',
         'src/components/issues/IssuesView.vue',
