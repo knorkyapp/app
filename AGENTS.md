@@ -22,7 +22,7 @@ All user-facing text goes through `src/i18n/index.ts`, in English and German.
 Text you come across that does not — a hard-coded string, a fallback like
 `?? 'Task'`, a title or aria-label — is translated in the same piece of work,
 never left for later. The data layer returns data, not words: labels belong
-to the screen that shows them.
+to the screen that shows them. How: `.claude/skills/translate-on-sight/`.
 
 ## The app's name is a placeholder
 
