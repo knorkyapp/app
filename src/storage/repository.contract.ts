@@ -1020,6 +1020,30 @@ export function repositoryContract(name: string, createRepo: RepositoryFactory):
       const all = await repo.search('c')
       expect(all.length).toBeGreaterThan(0)
     })
+
+    /** Data only: words like "Client" are the screen's to translate. */
+    it('gives a task its project as context, and nothing else any', async () => {
+      const { repo } = fixtures()
+      const workspaceId = await seedWorkspace(repo)
+      const cust = await repo.createClient({
+        workspaceId,
+        name: 'Acme Searchable',
+        color: '#000000',
+      })
+      const proj = await repo.createProject({
+        workspaceId,
+        name: 'Searchable Site',
+        color: '#00ff00',
+        clientId: cust.id,
+      })
+      await repo.createTask({ projectId: proj.id, title: 'Searchable copy' })
+
+      const hits = await repo.search('searchable')
+      const context = (kind: string) => hits.find((h) => h.kind === kind)?.context
+      expect(context('task')).toBe('Searchable Site')
+      expect(context('project')).toBeNull()
+      expect(context('client')).toBeNull()
+    })
   })
 
   describe(`${name} — updateEntry`, () => {

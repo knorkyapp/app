@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { Plus, Square } from '@lucide/vue'
 import { ownedByThisDevice, useTimerStore } from '@/stores/timer'
 import { useTasksStore } from '@/stores/tasks'
@@ -18,6 +19,7 @@ const emit = defineEmits<{ changed: [] }>()
 
 const timer = useTimerStore()
 const tasks = useTasksStore()
+const { t } = useI18n()
 const projects = useProjectsStore()
 const view = useViewStore()
 const settings = useSettingsStore()
@@ -95,7 +97,7 @@ onUnmounted(() => {
 })
 
 function titleFor(taskId: string): string {
-  return tasks.lookup.get(taskId)?.title ?? 'Task'
+  return tasks.lookup.get(taskId)?.title ?? t('common.unnamedTask')
 }
 
 // A claimed entry this device does not own: shown and stoppable like any

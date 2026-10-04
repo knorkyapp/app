@@ -83,8 +83,8 @@ function enrich(entry: TimeEntry): Row {
   const durationMs = entry.endTime ? Date.parse(entry.endTime) - Date.parse(entry.startTime) : 0
   return {
     entry,
-    taskTitle: task?.title ?? 'Task',
-    projectName: project?.name ?? '(no project)',
+    taskTitle: task?.title ?? t('common.unnamedTask'),
+    projectName: project?.name ?? t('common.noProject'),
     projectId: project?.id ?? null,
     clientName: client?.name ?? '—',
     clientId: client?.id ?? null,

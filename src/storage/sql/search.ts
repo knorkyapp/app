@@ -27,19 +27,19 @@ export async function search(ctx: SqlContext, query: string): Promise<SearchResu
       kind: 'client',
       id: str(r, 'id'),
       label: str(r, 'name'),
-      context: 'Client',
+      context: null,
     })),
     ...projects.map((r): SearchResult => ({
       kind: 'project',
       id: str(r, 'id'),
       label: str(r, 'name'),
-      context: 'Project',
+      context: null,
     })),
     ...tasks.map((r): SearchResult => ({
       kind: 'task',
       id: str(r, 'id'),
       label: str(r, 'title'),
-      context: optStr(r, 'project_name') ?? 'Task',
+      context: optStr(r, 'project_name'),
     })),
   ]
 }

@@ -13,6 +13,10 @@ export function detectLocale(): Locale {
 const en = {
   common: {
     create: 'Create',
+    // Shown in place of a name that is gone, e.g. a deleted task's.
+    unnamedTask: 'Task',
+    unnamedClient: 'Client',
+    noProject: '(no project)',
     save: 'Save',
     saved: 'Saved',
     cancel: 'Cancel',
@@ -925,6 +929,10 @@ const en = {
 const de: typeof en = {
   common: {
     create: 'Erstellen',
+    // Shown in place of a name that is gone, e.g. a deleted task's.
+    unnamedTask: 'Aufgabe',
+    unnamedClient: 'Kunde',
+    noProject: '(kein Projekt)',
     save: 'Speichern',
     saved: 'Gespeichert',
     cancel: 'Abbrechen',
