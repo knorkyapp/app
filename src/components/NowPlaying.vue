@@ -294,7 +294,7 @@ async function stopEverything() {
           >
             <Plus :size="14" />
           </button>
-          <span class="pop-total" data-test="recent-total" title="Total tracked">
+          <span class="pop-total" data-test="recent-total" :title="$t('tasks.totalTracked')">
             <span class="sigma">Σ</span>{{ fmt.duration(t.total) }}
           </span>
         </li>

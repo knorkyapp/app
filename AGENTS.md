@@ -16,6 +16,14 @@ Files that were over the limits before the rule are listed in `.eslintrc.cjs`,
 where they only warn. When a change touches one of them, split it in the same
 piece of work and remove it from that list. Never add a file to it.
 
+## Every word the app shows is translated
+
+All user-facing text goes through `src/i18n/index.ts`, in English and German.
+Text you come across that does not — a hard-coded string, a fallback like
+`?? 'Task'`, a title or aria-label — is translated in the same piece of work,
+never left for later. The data layer returns data, not words: labels belong
+to the screen that shows them.
+
 ## The app's name is a placeholder
 
 Never write the app's name or slug literally in code. Use `APP_NAME`,

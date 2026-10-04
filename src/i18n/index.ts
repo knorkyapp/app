@@ -102,6 +102,7 @@ const en = {
   },
   nav: {
     tasks: 'Tasks',
+    breadcrumb: 'Breadcrumb',
     dashboard: 'Dashboard',
     signIn: 'Sign in',
     calendar: 'Calendar',
@@ -423,6 +424,9 @@ const en = {
   },
   history: {
     title: 'History',
+    start: 'Start',
+    end: 'End',
+    task: 'Task',
     from: 'From',
     to: 'To',
     client: 'Client',
@@ -465,6 +469,7 @@ const en = {
     system: 'System',
     accent: 'Accent',
     accents: {
+      customColor: 'Custom accent color',
       blue: 'Blue',
       indigo: 'Indigo',
       teal: 'Teal',
@@ -1016,6 +1021,7 @@ const de: typeof en = {
   },
   nav: {
     tasks: 'Aufgaben',
+    breadcrumb: 'Navigationspfad',
     dashboard: 'Dashboard',
     signIn: 'Anmelden',
     calendar: 'Kalender',
@@ -1334,6 +1340,9 @@ const de: typeof en = {
   },
   history: {
     title: 'Verlauf',
+    start: 'Beginn',
+    end: 'Ende',
+    task: 'Aufgabe',
     from: 'Von',
     to: 'Bis',
     client: 'Kunde',
@@ -1374,6 +1383,7 @@ const de: typeof en = {
     system: 'System',
     accent: 'Akzent',
     accents: {
+      customColor: 'Eigene Akzentfarbe',
       blue: 'Blau',
       indigo: 'Indigo',
       teal: 'Türkis',

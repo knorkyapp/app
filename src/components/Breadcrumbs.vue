@@ -8,7 +8,7 @@ defineProps<{ items: Crumb[] }>()
 </script>
 
 <template>
-  <nav class="breadcrumbs" aria-label="Breadcrumb" data-test="breadcrumbs">
+  <nav class="breadcrumbs" :aria-label="$t('nav.breadcrumb')" data-test="breadcrumbs">
     <template v-for="(it, i) in items" :key="i">
       <RouterLink v-if="it.to && i < items.length - 1" :to="it.to" class="crumb">
         {{ it.label }}
