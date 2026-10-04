@@ -1,0 +1,70 @@
+import { LogtoTokens } from '@/auth/tokens'
+import { syncTarget } from '@/auth/session'
+import { useDeviceStore } from '@/stores/device'
+import { SyncController, type SyncEvents, type SyncSession } from '../controller'
+import { rebuildTables } from '../rebuild'
+import type { SyncStatusView } from '../status'
+import type { WebDatabase } from './webDatabase'
+import { browserSessionStore, browserSyncMarkers, hasStoredSession } from './webStorage'
+
+/**
+ * The web app's signed-in half, built once per tab: the browser database,
+ * the access-token source and the sync controller. Signed out, there is none
+ * — the web app then runs on the memory adapter, and a sign-in reloads the
+ * page into this.
+ */
+export interface WebRuntime extends WebDatabase {
+  controller: SyncController
+  tokens: LogtoTokens
+  /** Status and "changes landed" events, for the sync backend to forward. */
+  events: EventTarget
+}
+
+export const STATUS_EVENT = 'sync-status'
+export const APPLIED_EVENT = 'sync-applied'
+
+let runtime: Promise<WebRuntime | null> | null = null
+
+/** The session's subject and API, as the controller needs them. */
+export async function currentSyncSession(): Promise<SyncSession | null> {
+  const session = await browserSessionStore.load()
+  if (!session) return null
+  return { subject: session.subject, apiUrl: syncTarget(session).apiUrl }
+}
+
+async function build(): Promise<WebRuntime | null> {
+  if (!hasStoredSession()) return null
+  const device = useDeviceStore()
+  await device.load()
+  // Loaded only once someone is signed in: the signed-out app never needs
+  // PowerSync's SDK, its workers or its WASM.
+  const { openWebDatabase } = await import('./webDatabase')
+  const { db, columns } = await openWebDatabase()
+  const events = new EventTarget()
+  const syncEvents: SyncEvents = {
+    status: (view: SyncStatusView) =>
+      events.dispatchEvent(new CustomEvent(STATUS_EVENT, { detail: view })),
+    applied: () => events.dispatchEvent(new Event(APPLIED_EVENT)),
+  }
+  const tokens = new LogtoTokens(browserSessionStore)
+  const controller = new SyncController({
+    db,
+    columns,
+    markers: browserSyncMarkers(),
+    events: syncEvents,
+    deviceId: device.id!,
+    rebuildTables,
+  })
+  // At launch, as the desktop does: reconnect when sync was on. Not awaited:
+  // an offline start must not hold up the app.
+  void currentSyncSession()
+    .then((session) => controller.resume(session, tokens))
+    .catch((err) => console.error('sync: could not resume', err))
+  return { db, columns, controller, tokens, events }
+}
+
+/** The runtime, or `null` while signed out. Built on first use. */
+export function webRuntime(): Promise<WebRuntime | null> {
+  runtime ??= build()
+  return runtime
+}

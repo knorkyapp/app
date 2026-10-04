@@ -4,6 +4,7 @@ import { useAccountStore, type SelfHostedConfig } from '@/stores/account'
 import { useSyncStore } from '@/stores/sync'
 import { useSyncStatusLabel } from '@/composables/useSyncStatusLabel'
 import { needsResync } from '@/utils/syncErrors'
+import { isTauri } from '@/storage'
 import SettingRow from '@/components/settings/SettingRow.vue'
 import SyncFirstRunDialog from '@/components/SyncFirstRunDialog.vue'
 import SyncPendingDialog from '@/components/SyncPendingDialog.vue'
@@ -15,6 +16,10 @@ const sync = useSyncStore()
 const syncLabel = useSyncStatusLabel()
 /** Sync is on for this device (a status arrived and it is not `off`). */
 const syncOn = computed(() => syncLabel.value !== null && !syncLabel.value.off)
+
+/** The web app deletes the account's data from the browser on sign-out;
+ *  the desktop keeps it. */
+const signOutDescKey = isTauri() ? 'settings.accountSignOutDesc' : 'settings.accountSignOutDescWeb'
 
 /** What the status line adds under the label: a translated reason when only
  *  a resync can help, otherwise Rust's own message for a state that needs
@@ -70,238 +75,228 @@ async function save() {
     <h2>{{ $t('settings.account') }}</h2>
     <p class="muted intro">{{ $t('settings.accountIntro') }}</p>
 
-    <p v-if="!account.available" class="muted" data-test="account-desktop-only">
-      {{ $t('settings.accountDesktopOnly') }}
+    <p class="status" data-test="account-status">
+      <template v-if="account.signedIn">
+        {{ $t('settings.accountSignedInAs', { who: account.label }) }}
+      </template>
+      <template v-else>{{ $t('settings.accountSignedOut') }}</template>
     </p>
 
-    <template v-else>
-      <p class="status" data-test="account-status">
-        <template v-if="account.signedIn">
-          {{ $t('settings.accountSignedInAs', { who: account.label }) }}
-        </template>
-        <template v-else>{{ $t('settings.accountSignedOut') }}</template>
-      </p>
-
-      <!-- Louder than an error, because nothing has gone wrong yet and that is
+    <!-- Louder than an error, because nothing has gone wrong yet and that is
            exactly why it is worth reading. -->
-      <div v-if="account.switchedAccount" class="switched" data-test="account-switched">
-        <strong>{{ $t('settings.accountSwitched') }}</strong>
-        <p>
-          {{ $t('settings.accountSwitchedDesc', { previous: account.switchedAccount.previous }) }}
-        </p>
-        <p class="actions">
-          <RouterLink to="/settings/danger" data-test="account-switched-delete">
-            {{ $t('settings.accountSwitchedDelete') }}
-          </RouterLink>
-          <button
-            type="button"
-            data-test="account-switched-ack"
-            @click="account.acknowledgeSwitch()"
-          >
-            {{ $t('settings.accountSwitchedAck') }}
-          </button>
-        </p>
-      </div>
-
-      <p v-if="account.error" class="error" data-test="account-error">
-        {{ account.error }}
-        <button type="button" class="link" @click="account.dismissError()">×</button>
+    <div v-if="account.switchedAccount" class="switched" data-test="account-switched">
+      <strong>{{ $t('settings.accountSwitched') }}</strong>
+      <p>
+        {{ $t('settings.accountSwitchedDesc', { previous: account.switchedAccount.previous }) }}
       </p>
+      <p class="actions">
+        <RouterLink to="/settings/danger" data-test="account-switched-delete">
+          {{ $t('settings.accountSwitchedDelete') }}
+        </RouterLink>
+        <button type="button" data-test="account-switched-ack" @click="account.acknowledgeSwitch()">
+          {{ $t('settings.accountSwitchedAck') }}
+        </button>
+      </p>
+    </div>
 
-      <!-- Signed out: one button, and nothing to fill in. -->
-      <template v-if="!account.signedIn">
-        <p class="primary-action">
-          <button
-            type="button"
-            class="primary"
-            data-test="sync-sign-in"
-            :disabled="!account.configured || account.busy"
-            @click="account.signIn()"
-          >
-            {{ account.busy ? $t('settings.accountSigningIn') : $t('settings.accountSignIn') }}
-          </button>
-        </p>
-        <p class="muted hint" data-test="sync-hint">
-          <template v-if="account.busy">{{ $t('settings.accountSigningInDesc') }}</template>
-          <template v-else-if="account.mode === 'hosted'">
-            {{ $t('settings.accountSignInDesc') }}
-          </template>
-          <template v-else-if="account.configured">
-            {{ $t('settings.accountSignInOwnDesc', { server: account.effective.loginUrl }) }}
-          </template>
-          <!-- This build has no service address, so the only way to sign in is
+    <p v-if="account.error" class="error" data-test="account-error">
+      {{ account.error }}
+      <button type="button" class="link" @click="account.dismissError()">×</button>
+    </p>
+
+    <!-- Signed out: one button, and nothing to fill in. -->
+    <template v-if="!account.signedIn">
+      <p class="primary-action">
+        <button
+          type="button"
+          class="primary"
+          data-test="sync-sign-in"
+          :disabled="!account.configured || account.busy"
+          @click="account.signIn()"
+        >
+          {{ account.busy ? $t('settings.accountSigningIn') : $t('settings.accountSignIn') }}
+        </button>
+      </p>
+      <p class="muted hint" data-test="sync-hint">
+        <template v-if="account.busy">{{ $t('settings.accountSigningInDesc') }}</template>
+        <template v-else-if="account.mode === 'hosted'">
+          {{ $t('settings.accountSignInDesc') }}
+        </template>
+        <template v-else-if="account.configured">
+          {{ $t('settings.accountSignInOwnDesc', { server: account.effective.loginUrl }) }}
+        </template>
+        <!-- This build has no service address, so the only way to sign in is
                the section below. The explanation sits here, next to the
                disabled button, rather than inside a disclosure nobody has a
                reason to open. -->
-          <template v-else-if="!account.hostedAvailable">
-            {{ $t('settings.accountNoHosted') }}
-          </template>
-          <template v-else>{{ $t('settings.accountNotConfigured') }}</template>
-        </p>
-        <p v-if="!account.configured && !account.busy" class="muted hint">
-          <button
-            type="button"
-            class="ghost inline"
-            data-test="sync-open-advanced"
-            @click="openAdvanced()"
-          >
-            {{ $t('settings.accountOwnServer') }}
-          </button>
-        </p>
-      </template>
-
-      <!-- Signed in: the everyday controls, and which server it was. -->
-      <template v-else>
-        <p class="muted hint" data-test="sync-server">
-          {{ $t('settings.accountVia', { server: account.effective.loginUrl }) }}
-        </p>
-        <div class="sync-status" data-test="sync-status-line">
-          <template v-if="syncOn && syncLabel">
-            <p class="sync-label" :class="syncLabel.tone">
-              <SyncStatusDot :tone="syncLabel.tone" />{{ syncLabel.text }}
-            </p>
-            <p v-if="syncDetail" class="muted hint">
-              {{ syncDetail.translated ? $t(syncDetail.text) : syncDetail.text }}
-            </p>
-          </template>
-          <template v-else>
-            <p class="sync-label">{{ $t('sync.off') }}</p>
-            <p class="muted hint">{{ $t('sync.turnOnDesc') }}</p>
-            <p class="primary-action">
-              <button
-                type="button"
-                data-test="sync-turn-on"
-                :disabled="account.busy"
-                @click="account.turnOnSync()"
-              >
-                {{ $t('sync.turnOn') }}
-              </button>
-            </p>
-          </template>
-        </div>
-        <SettingRow
-          v-if="syncOn"
-          id="sync-resync"
-          label-key="sync.resyncFromServer"
-          desc-key="sync.resyncFromServerDesc"
-          as="div"
+        <template v-else-if="!account.hostedAvailable">
+          {{ $t('settings.accountNoHosted') }}
+        </template>
+        <template v-else>{{ $t('settings.accountNotConfigured') }}</template>
+      </p>
+      <p v-if="!account.configured && !account.busy" class="muted hint">
+        <button
+          type="button"
+          class="ghost inline"
+          data-test="sync-open-advanced"
+          @click="openAdvanced()"
         >
-          <button
-            type="button"
-            class="secondary"
-            data-test="sync-resync"
-            :disabled="sync.resyncBusy"
-            @click="sync.resync()"
-          >
-            {{ $t('sync.resyncFromServer') }}
-          </button>
-        </SettingRow>
-        <p v-if="sync.resyncError" class="error" data-test="sync-resync-error">
-          {{ sync.resyncError }}
-        </p>
-        <SyncRejections />
-        <SettingRow id="sync-check" label-key="settings.accountCheck" as="div">
-          <button
-            type="button"
-            data-test="sync-check"
-            :disabled="account.busy"
-            @click="account.refresh()"
-          >
-            {{ $t('settings.accountCheck') }}
-          </button>
-        </SettingRow>
-        <SettingRow
-          id="sync-sign-out"
-          label-key="settings.accountSignOut"
-          desc-key="settings.accountSignOutDesc"
-          as="div"
-        >
-          <button
-            type="button"
-            data-test="sync-sign-out"
-            :disabled="account.busy"
-            @click="account.signOut()"
-          >
-            {{ $t('settings.accountSignOut') }}
-          </button>
-        </SettingRow>
-      </template>
+          {{ $t('settings.accountOwnServer') }}
+        </button>
+      </p>
+    </template>
 
-      <!-- Everything below here exists for people running their own server.
+    <!-- Signed in: the everyday controls, and which server it was. -->
+    <template v-else>
+      <p class="muted hint" data-test="sync-server">
+        {{ $t('settings.accountVia', { server: account.effective.loginUrl }) }}
+      </p>
+      <div class="sync-status" data-test="sync-status-line">
+        <template v-if="syncOn && syncLabel">
+          <p class="sync-label" :class="syncLabel.tone">
+            <SyncStatusDot :tone="syncLabel.tone" />{{ syncLabel.text }}
+          </p>
+          <p v-if="syncDetail" class="muted hint">
+            {{ syncDetail.translated ? $t(syncDetail.text) : syncDetail.text }}
+          </p>
+        </template>
+        <template v-else>
+          <p class="sync-label">{{ $t('sync.off') }}</p>
+          <p class="muted hint">{{ $t('sync.turnOnDesc') }}</p>
+          <p class="primary-action">
+            <button
+              type="button"
+              data-test="sync-turn-on"
+              :disabled="account.busy"
+              @click="account.turnOnSync()"
+            >
+              {{ $t('sync.turnOn') }}
+            </button>
+          </p>
+        </template>
+      </div>
+      <SettingRow
+        v-if="syncOn"
+        id="sync-resync"
+        label-key="sync.resyncFromServer"
+        desc-key="sync.resyncFromServerDesc"
+        as="div"
+      >
+        <button
+          type="button"
+          class="secondary"
+          data-test="sync-resync"
+          :disabled="sync.resyncBusy"
+          @click="sync.resync()"
+        >
+          {{ $t('sync.resyncFromServer') }}
+        </button>
+      </SettingRow>
+      <p v-if="sync.resyncError" class="error" data-test="sync-resync-error">
+        {{ sync.resyncError }}
+      </p>
+      <SyncRejections />
+      <SettingRow id="sync-check" label-key="settings.accountCheck" as="div">
+        <button
+          type="button"
+          data-test="sync-check"
+          :disabled="account.busy"
+          @click="account.refresh()"
+        >
+          {{ $t('settings.accountCheck') }}
+        </button>
+      </SettingRow>
+      <SettingRow
+        id="sync-sign-out"
+        label-key="settings.accountSignOut"
+        :desc-key="signOutDescKey"
+        as="div"
+      >
+        <button
+          type="button"
+          data-test="sync-sign-out"
+          :disabled="account.busy"
+          @click="account.signOut()"
+        >
+          {{ $t('settings.accountSignOut') }}
+        </button>
+      </SettingRow>
+    </template>
+
+    <!-- Everything below here exists for people running their own server.
            Always starts collapsed, including for an install that already uses
            one: the section is a place to go when something needs changing, not
            something to scroll past every visit. The hint under the button
            points anyone who still needs to fill it in. -->
-      <details v-if="!account.signedIn" ref="advanced" class="advanced" data-test="sync-advanced">
-        <summary data-test="sync-advanced-toggle">{{ $t('settings.accountOwnServer') }}</summary>
+    <details v-if="!account.signedIn" ref="advanced" class="advanced" data-test="sync-advanced">
+      <summary data-test="sync-advanced-toggle">{{ $t('settings.accountOwnServer') }}</summary>
 
-        <p class="muted hint">{{ $t('settings.accountOwnServerDesc') }}</p>
+      <p class="muted hint">{{ $t('settings.accountOwnServerDesc') }}</p>
 
-        <p v-if="!account.hostedAvailable" class="muted hint" data-test="sync-no-hosted">
-          {{ $t('settings.accountNoHosted') }}
-        </p>
+      <p v-if="!account.hostedAvailable" class="muted hint" data-test="sync-no-hosted">
+        {{ $t('settings.accountNoHosted') }}
+      </p>
+      <SettingRow
+        v-else
+        id="sync-mode"
+        label-key="settings.accountUseOwnServer"
+        desc-key="settings.accountUseOwnServerDesc"
+      >
+        <input
+          type="checkbox"
+          data-test="sync-mode"
+          :checked="account.mode === 'self'"
+          @change="account.setMode(account.mode === 'self' ? 'hosted' : 'self')"
+        />
+      </SettingRow>
+
+      <template v-if="account.mode === 'self'">
         <SettingRow
-          v-else
-          id="sync-mode"
-          label-key="settings.accountUseOwnServer"
-          desc-key="settings.accountUseOwnServerDesc"
+          id="sync-login-url"
+          label-key="settings.accountLoginServer"
+          desc-key="settings.accountLoginServerDesc"
+          layout="stacked"
         >
           <input
-            type="checkbox"
-            data-test="sync-mode"
-            :checked="account.mode === 'self'"
-            @change="account.setMode(account.mode === 'self' ? 'hosted' : 'self')"
+            v-model="draft.loginUrl"
+            data-test="sync-login-url"
+            type="url"
+            inputmode="url"
+            placeholder="http://localhost:3001/oidc"
           />
         </SettingRow>
 
-        <template v-if="account.mode === 'self'">
-          <SettingRow
-            id="sync-login-url"
-            label-key="settings.accountLoginServer"
-            desc-key="settings.accountLoginServerDesc"
-            layout="stacked"
-          >
-            <input
-              v-model="draft.loginUrl"
-              data-test="sync-login-url"
-              type="url"
-              inputmode="url"
-              placeholder="http://localhost:3001/oidc"
-            />
-          </SettingRow>
+        <SettingRow
+          id="sync-client-id"
+          label-key="settings.accountAppId"
+          desc-key="settings.accountAppIdDesc"
+          layout="stacked"
+        >
+          <input v-model="draft.clientId" data-test="sync-client-id" />
+        </SettingRow>
 
-          <SettingRow
-            id="sync-client-id"
-            label-key="settings.accountAppId"
-            desc-key="settings.accountAppIdDesc"
-            layout="stacked"
-          >
-            <input v-model="draft.clientId" data-test="sync-client-id" />
-          </SettingRow>
+        <SettingRow
+          id="sync-api-url"
+          label-key="settings.accountDataServer"
+          desc-key="settings.accountDataServerDesc"
+          layout="stacked"
+        >
+          <input
+            v-model="draft.apiUrl"
+            data-test="sync-api-url"
+            type="url"
+            inputmode="url"
+            placeholder="http://localhost:8080"
+          />
+        </SettingRow>
 
-          <SettingRow
-            id="sync-api-url"
-            label-key="settings.accountDataServer"
-            desc-key="settings.accountDataServerDesc"
-            layout="stacked"
-          >
-            <input
-              v-model="draft.apiUrl"
-              data-test="sync-api-url"
-              type="url"
-              inputmode="url"
-              placeholder="http://localhost:8080"
-            />
-          </SettingRow>
-
-          <SettingRow id="sync-save" label-key="settings.accountSave" as="div">
-            <button type="button" data-test="sync-save" @click="save()">
-              {{ saved ? $t('settings.accountSaved') : $t('settings.accountSave') }}
-            </button>
-          </SettingRow>
-        </template>
-      </details>
-    </template>
+        <SettingRow id="sync-save" label-key="settings.accountSave" as="div">
+          <button type="button" data-test="sync-save" @click="save()">
+            {{ saved ? $t('settings.accountSaved') : $t('settings.accountSave') }}
+          </button>
+        </SettingRow>
+      </template>
+    </details>
 
     <SyncFirstRunDialog
       v-if="account.firstRun"

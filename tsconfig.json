@@ -17,6 +17,6 @@
     "baseUrl": ".",
     "paths": { "@/*": ["src/*"] }
   },
-  "include": ["src/**/*.ts", "src/**/*.vue", "./typed-router.d.ts"],
+  "include": ["src/**/*.ts", "src/**/*.vue", "./typed-router.d.ts", ".railway/**/*.ts"],
   "references": [{ "path": "./tsconfig.node.json" }]
 }

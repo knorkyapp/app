@@ -1,76 +1,19 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { isTauri } from '@/storage'
+import { getSyncBackend } from '@/platform'
 import { reloadSynced } from './reloadSynced'
 import { useTimerStore } from './timer'
 import { pendingCount } from '@/utils/syncErrors'
-import { APP_SLUG } from '@/config/app'
+export { SYNC_STATUS_EVENT, SYNC_APPLIED_EVENT } from '@/platform/events'
 
-/** Emitted by `src-tauri/src/sync/controller.rs`, which builds the same names. */
-export const SYNC_STATUS_EVENT = `${APP_SLUG}://sync-status`
-export const SYNC_APPLIED_EVENT = `${APP_SLUG}://sync-applied`
-
-/** Mirrors `sync::status::SyncState` (`src-tauri/src/sync/status.rs`). */
-export type SyncStateName =
-  | 'off'
-  | 'connecting'
-  | 'online'
-  | 'offline'
-  | 'paused'
-  | 'signin'
-  | 'stuck'
-  /** Sync here was turned on by another account; `message` names it. */
-  | 'switched'
-
-/** Mirrors `sync::controller::SyncStatusView`, the shape `sync_status` returns
- *  and `<slug>://sync-status` carries. */
-export interface SyncStatusView {
-  state: SyncStateName
-  uploading: boolean
-  downloading: boolean
-  lastSyncedAt: string | null
-  pending: number
-  rejections: number
-  message: string | null
-}
-
-/** Mirrors `sync::controller::Prepared`, what `sync_prepare` returns. */
-export interface Prepared {
-  alreadyEnabled: boolean
-  localRows: number
-  serverHasData: boolean
-  /** The account sync is on for here when it is not the one signed in. */
-  switchedFrom: string | null
-}
-
-/** The wire values `sync_enable` accepts. */
-export type FirstRunChoice = 'connect' | 'upload' | 'discard'
-
-/** Mirrors `sync::rejections::Rejection`, one entry of `sync_rejections`. */
-export interface Rejection {
-  id: number
-  tableName: string
-  rowId: string
-  op: string
-  data: string | null
-  localRow: string | null
-  code: number
-  reason: string
-  rejectedAt: string
-  dismissedAt: string | null
-}
-
-/** Mirrors `sync::http::ChangeRecord`, one entry of `sync_history`. */
-export interface ChangeRecord {
-  seq: number
-  deviceId: string
-  operation: string
-  status: string
-  changed: unknown
-  previous: unknown | null
-  clientTime: string | null
-  appliedAt: string
-}
+export type { SyncState as SyncStateName, SyncStatusView } from '@/sync/status'
+export type { Prepared, FirstRunChoice } from '@/sync/controller'
+export type { Rejection } from '@/sync/rejections'
+export type { ChangeRecord } from '@/sync/api'
+import type { SyncStatusView } from '@/sync/status'
+import type { Prepared, FirstRunChoice } from '@/sync/controller'
+import type { Rejection } from '@/sync/rejections'
+import type { ChangeRecord } from '@/sync/api'
 
 /**
  * How long to wait, after the *last* `<slug>://sync-applied` event in a
@@ -94,13 +37,11 @@ export const RELOAD_DEBOUNCE_MS = 500
 export const RELOAD_MAX_WAIT_MS = 2000
 
 /**
- * The desktop-only sync store: the status the UI shows, the changes the
- * server refused, and the plumbing that keeps every other store's data fresh
- * when another device's changes arrive.
- *
- * Every action is a no-op outside Tauri: sync itself is desktop-only (see
- * `docs/sync.md`), and the rest of the app must keep working on a build with
- * no Tauri bridge at all.
+ * The sync store: the status the UI shows, the changes the server refused,
+ * and the plumbing that keeps every other store's data fresh when another
+ * device's changes arrive. The platform's sync backend (`@/platform`) does
+ * the work: the desktop's Rust commands, or the shared TypeScript stack in
+ * the browser.
  */
 export const useSyncStore = defineStore('sync', () => {
   const status = ref<SyncStatusView | null>(null)
@@ -131,11 +72,6 @@ export const useSyncStore = defineStore('sync', () => {
   // than only ever measuring from the latest one.
   let burstStartedAt: number | null = null
 
-  async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
-    const { invoke: call } = await import('@tauri-apps/api/core')
-    return call<T>(cmd, args)
-  }
-
   /**
    * Whether the launch-time `ensureDefault` gate (`App.vue`) must still
    * wait: sync is on for this device but has not yet caught up with the
@@ -149,14 +85,12 @@ export const useSyncStore = defineStore('sync', () => {
    * answers `false`).
    */
   async function firstSyncPending(): Promise<boolean> {
-    if (!isTauri()) return false
-    return invoke<boolean>('sync_first_sync_pending')
+    return (await getSyncBackend()).firstSyncPending()
   }
 
   /** Refused changes, newest first. `includeDismissed` mirrors the command. */
   async function loadRejections(includeDismissed = false): Promise<void> {
-    if (!isTauri()) return
-    rejections.value = await invoke<Rejection[]>('sync_rejections', { includeDismissed })
+    rejections.value = await (await getSyncBackend()).rejections(includeDismissed)
   }
 
   /** Reload every store that mirrors a synced table, then let the timer store
@@ -215,15 +149,15 @@ export const useSyncStore = defineStore('sync', () => {
    * default of zero.
    */
   async function load(): Promise<void> {
-    if (!isTauri() || subscribed) return
-    const { listen } = await import('@tauri-apps/api/event')
-    const unlistenStatus = await listen<SyncStatusView>(SYNC_STATUS_EVENT, (event) => {
+    if (subscribed) return
+    const backend = await getSyncBackend()
+    const unlistenStatus = await backend.onStatus((view) => {
       const previousRejections = status.value?.rejections ?? 0
-      status.value = event.payload
-      if (event.payload.rejections > previousRejections) void loadRejections()
+      status.value = view
+      if (view.rejections > previousRejections) void loadRejections()
     })
     try {
-      await listen(SYNC_APPLIED_EVENT, () => {
+      await backend.onApplied(() => {
         scheduleReload()
       })
     } catch (e) {
@@ -231,33 +165,29 @@ export const useSyncStore = defineStore('sync', () => {
       throw e
     }
     subscribed = true
-    status.value = await invoke<SyncStatusView>('sync_status')
+    status.value = await backend.status()
     await loadRejections()
   }
 
   /** What the first-sign-in flow needs to decide whether to ask the user. */
-  async function prepare(): Promise<Prepared | undefined> {
-    if (!isTauri()) return undefined
-    return invoke<Prepared>('sync_prepare')
+  async function prepare(): Promise<Prepared> {
+    return (await getSyncBackend()).prepare()
   }
 
   /** Turns sync on after a first sign-in. */
   async function enable(choice: FirstRunChoice): Promise<void> {
-    if (!isTauri()) return
-    await invoke<void>('sync_enable', { choice })
+    await (await getSyncBackend()).enable(choice)
   }
 
   /** Sign-out's sync half. `force` copies pending changes into the rejections
    *  list instead of refusing — see `sync_disable`'s `PENDING:<n>` error. */
   async function disable(force: boolean): Promise<void> {
-    if (!isTauri()) return
-    await invoke<void>('sync_disable', { force })
+    await (await getSyncBackend()).disable(force)
   }
 
   /** Resync from the server. Same `force`/`PENDING:<n>` convention as `disable`. */
   async function reset(force: boolean): Promise<void> {
-    if (!isTauri()) return
-    await invoke<void>('sync_reset', { force })
+    await (await getSyncBackend()).reset(force)
   }
 
   /**
@@ -288,15 +218,13 @@ export const useSyncStore = defineStore('sync', () => {
 
   /** Marks a rejection as seen. */
   async function dismiss(id: number): Promise<void> {
-    if (!isTauri()) return
-    await invoke<void>('sync_dismiss_rejection', { id })
+    await (await getSyncBackend()).dismissRejection(id)
     rejections.value = rejections.value.filter((r) => r.id !== id)
   }
 
   /** One row's change history from the server, newest first. */
   async function history(table: string, rowId: string): Promise<ChangeRecord[]> {
-    if (!isTauri()) return []
-    return invoke<ChangeRecord[]>('sync_history', { table, rowId })
+    return (await getSyncBackend()).history(table, rowId)
   }
 
   return {

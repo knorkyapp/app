@@ -1,10 +1,14 @@
-# Deploying the sync backend to Railway
+# Deploying to Railway
 
 The same four services as `docker-compose.yml` — **postgres**, **logto**,
-**api**, **powersync** — as four Railway services in one project, each built
-from this repository. The per-service files live in `deploy/railway/`; this
-page is everything that cannot live in a file: service settings, variables,
-domains, and the Logto setup.
+**api**, **powersync** — plus **web**, the web app, as five Railway services
+in one project, each built from this repository.
+
+One file declares the whole project: [`.railway/railway.ts`](../.railway/railway.ts)
+— services, build settings, the volume, domains and variables. Railway's
+CLI compares it with the live project and applies the difference. The
+Dockerfiles it builds live in `deploy/railway/`. This page is what the file
+cannot do: secrets, DNS, the GitHub connection, and the Logto setup.
 
 Read [self-hosting.md](self-hosting.md) first for what each service does.
 
@@ -20,115 +24,65 @@ substitutes their own domain throughout.
 | api                     | `https://api.knorky.com`        | It is the API resource registered in Logto, and every desktop build that has it baked in. |
 | powersync               | `https://sync.knorky.com`       | Handed to devices by the api; changeable, but every signed-in device reconnects.          |
 | logto admin (port 3002) | `https://auth-admin.knorky.com` | Only you use it. Can be removed after setup.                                              |
+| web                     | `https://app.knorky.com`        | Registered in Logto as the web app's redirect, and allowed by the api's CORS.             |
 
-Add them under Railway → service → Settings → Networking → Custom Domain,
-and create the DNS records Railway shows you. Railway's generated
-`*.up.railway.app` names work too, but they tie the issuer to Railway
-forever.
+The file declares them as custom domains. Create the DNS records Railway
+shows for each under the service's **Settings → Networking**. Railway's
+generated `*.up.railway.app` names work too, but they tie the issuer to
+Railway forever.
 
-## 1. Create the project and services
+## 1. Get the Railway CLI ready
 
-Push this repository to GitHub, then in Railway: **New project → Empty
-project**. Add four services with **+ Create → GitHub Repo**, all pointing at
-this repository, and rename them **exactly** `postgres`, `logto`, `api`,
-`powersync` — the variables below reference them by name.
+The file needs Railway's CLI 5.42.1 or newer. The SDK it imports is a dev
+dependency, so `pnpm install` brings it.
 
-For each service, under **Settings**:
-
-| Service   | Root Directory        | Config file path                         |
-| --------- | --------------------- | ---------------------------------------- |
-| postgres  | _(empty — repo root)_ | `/deploy/railway/postgres/railway.json`  |
-| logto     | _(empty — repo root)_ | `/deploy/railway/logto/railway.json`     |
-| api       | `/server`             | `/deploy/railway/api/railway.json`       |
-| powersync | _(empty — repo root)_ | `/deploy/railway/powersync/railway.json` |
-
-The config file path is always from the repo root, whatever the root
-directory is. The api is the only one built from `server/` — its existing
-`Dockerfile` is used unchanged.
-
-**postgres needs a volume.** Right-click the service → **Attach volume**, mount
-path `/var/lib/postgresql/data`. Without one, every redeploy starts with empty
-databases.
-
-Do **not** give postgres a public domain or TCP proxy. Nothing outside the
-project needs it; use `railway connect postgres` for a shell.
-
-## 2. Variables
-
-Paste each block into the service's **Variables → Raw Editor**. `${{…}}` are
-Railway references and resolve on their own; fill in only the two secrets.
-
-**postgres**
-
-```
-POSTGRES_USER=knorky
-POSTGRES_PASSWORD=<a long random string, e.g. `openssl rand -hex 32`>
-POSTGRES_DB=postgres
+```sh
+railway login
+railway link          # pick the project and its environment
 ```
 
-**logto**
+The SDK runs `railway --version` itself, so the CLI must be on the `PATH` of
+the shell that runs it.
 
-```
-PORT=3001
-ADMIN_PORT=3002
-TRUST_PROXY_HEADER=1
-DB_URL=postgres://${{postgres.POSTGRES_USER}}:${{postgres.POSTGRES_PASSWORD}}@${{postgres.RAILWAY_PRIVATE_DOMAIN}}:5432/logto
-ENDPOINT=https://auth.knorky.com
-ADMIN_ENDPOINT=https://auth-admin.knorky.com
-```
+## 2. Plan and apply
 
-**api**
+A self-hoster first changes `DOMAIN` and `REPO` at the top of the file.
 
-```
-PORT=8080
-BIND=[::]:8080
-TRUST_PROXY_HEADER=1
-DATABASE_URL=postgresql://${{postgres.POSTGRES_USER}}:${{postgres.POSTGRES_PASSWORD}}@${{postgres.RAILWAY_PRIVATE_DOMAIN}}:5432/knorky
-OIDC_ISSUER=${{logto.ENDPOINT}}/oidc
-API_RESOURCE=https://api.knorky.com
-POWERSYNC_PUBLIC_URL=https://sync.knorky.com
-SYNC_SIGNING_KEY=<output of gen-key, see below>
-RUST_LOG=info,sync_api=info,tower_http=debug
+```sh
+railway config plan    # what would change; changes nothing
+railway config apply   # shows the plan again and asks before changing anything
 ```
 
-**powersync**
+On a new, empty project the first apply creates all five services, the
+volume and the domains. On a running project the plan must show only what
+you meant to change. **Railway warns that an apply can delete what the file
+leaves out**, so the file must always list every service and the volume.
 
-```
-PORT=8080
-PS_DATA_SOURCE_URI=postgresql://${{postgres.POSTGRES_USER}}:${{postgres.POSTGRES_PASSWORD}}@${{postgres.RAILWAY_PRIVATE_DOMAIN}}:5432/knorky
-PS_STORAGE_URI=postgresql://${{postgres.POSTGRES_USER}}:${{postgres.POSTGRES_PASSWORD}}@${{postgres.RAILWAY_PRIVATE_DOMAIN}}:5432/powersync
-PS_JWKS_URI=http://${{api.RAILWAY_PRIVATE_DOMAIN}}:8080/.well-known/jwks.json
-```
+The services build from the repository's `main` branch: give Railway's
+GitHub app access to the repository. If a service ends up without a source,
+connect it under **Settings → Source**. Each service redeploys when a push to
+`main` touches one of its watch paths.
 
-Why the less obvious ones are there:
+## 3. Secrets
 
-- **`SYNC_SIGNING_KEY`** — generate a fresh one for production, never reuse
-  the local `.env` one: `docker compose run --rm api gen-key`.
-- **`BIND=[::]:8080`** — Railway's private network is IPv6-only in projects
-  created before 16 October 2025. `[::]` accepts IPv6 and IPv4 alike (checked
-  in a container: the loopback IPv4 healthcheck still answers).
-- **`TRUST_PROXY_HEADER=1` on api** — every request reaches the api from
-  Railway's edge proxy, so without it all users share one rate limit. Railway
-  strips any client-sent `X-Forwarded-For` and sets its own, so the header
-  cannot be forged here. Never set this on an api reachable without a proxy.
-- **`TRUST_PROXY_HEADER=1` on logto** — Logto's own switch of the same name,
-  already set in compose.
-- **`PORT`** — tells Railway which port to health-check and route to.
-- **No `OIDC_FETCH_BASE`** — the api reaches Logto at its public address,
-  which is also what the issuer is checked against.
+Two values are secrets and stay out of the file, which keeps whatever
+Railway holds (`preserve()`). Set them once under each service's
+**Variables**:
 
-## 3. Domains
+- **postgres `POSTGRES_PASSWORD`** — a long random string, e.g.
+  `openssl rand -hex 32`. The other services reach it through a `${{…}}`
+  reference.
+- **api `SYNC_SIGNING_KEY`** — generate a fresh one for production, never
+  reuse the local `.env` one: `docker compose run --rm api gen-key`.
 
-Under each service's **Settings → Networking**:
+Everything else is in the file, with a comment where the reason is not
+obvious. Two more, explained in "Adding the web app" below:
+`CORS_ALLOWED_ORIGINS` on the api, and the web app's
+`VITE_KNORKY_CLIENT_ID`. The web app's `VITE_` variables are read when it is
+**built**: change one and redeploy, a restart is not enough.
 
-| Service   | Domain                  | Target port |
-| --------- | ----------------------- | ----------- |
-| logto     | `auth.knorky.com`       | 3001        |
-| logto     | `auth-admin.knorky.com` | 3002        |
-| api       | `api.knorky.com`        | 8080        |
-| powersync | `sync.knorky.com`       | 8080        |
-
-Railway terminates HTTPS at its edge; each service speaks plain HTTP inside.
+The api has no `OIDC_FETCH_BASE`: it reaches Logto at its public address,
+which is also what the issuer is checked against.
 
 ## 4. Deploy and check
 
@@ -159,9 +113,15 @@ with the production addresses:
   user's own machine, not on Railway);
 - set up an email connector, or nobody can receive a sign-in code.
 
-Once it works, consider removing the `auth-admin.knorky.com` domain. The
-admin console needs no public address between setup sessions; add the domain
-back when you need it.
+The web app needs an application of its own in Logto — a single-page app,
+not the desktop's native one. Create it as described under "The web app" in
+[logto-setup.md](logto-setup.md), with the redirect URI
+`https://app.knorky.com/auth/callback`, and put its App ID in the web
+service's `VITE_KNORKY_CLIENT_ID` in `.railway/railway.ts`.
+
+Once it works, consider removing the `auth-admin.knorky.com` domain from
+the file. The admin console needs no public address between setup sessions;
+add the domain back when you need it.
 
 ## 6. Point the app at it
 
@@ -176,15 +136,53 @@ VITE_KNORKY_API_URL=https://api.knorky.com \
 pnpm tauri build
 ```
 
+## Adding the web app to a running deployment
+
+A deployment set up before the web app existed has four services and no
+CORS setting. Add the web app in this order, so that each step finds what it
+needs:
+
+1. **api: add `CORS_ALLOWED_ORIGINS: 'https://app.knorky.com'`** to the
+   api's `env` in the file — the web app's exact origin, no trailing slash —
+   and apply. It needs an api build from after the web app was added. If the
+   deployment shows **Needs approval**, approve it under the service's
+   **Deployments**. Check it from your own machine:
+
+   ```sh
+   curl -si -X OPTIONS https://api.knorky.com/health \
+     -H 'Origin: https://app.knorky.com' \
+     -H 'Access-Control-Request-Method: GET' | grep -i access-control-allow-origin
+   ```
+
+   It must print `access-control-allow-origin: https://app.knorky.com`.
+
+2. **Logto: create the web app's application**, as in step 5. Note its App
+   ID.
+3. **web: add its App ID** as `VITE_KNORKY_CLIENT_ID` to the web service's
+   `env` in the file, and apply. Connect the service to the repository once
+   its build files are on `main`. Create the DNS record Railway shows for
+   `app.knorky.com`.
+4. **Check it:** open `https://app.knorky.com`, sign in under **Settings →
+   Account**, and create a client. It must appear in a second browser, or on
+   the desktop app signed in to the same account.
+
+Nothing changes for desktop installs: they keep signing in and syncing as
+before.
+
 ## Things that will bite
 
 - **Never delete the postgres volume.** It holds every account and every
-  synced row.
+  synced row. Keep it in `.railway/railway.ts`: an apply without it can delete it.
+- **Change settings in the file, not the dashboard.** A dashboard change
+  shows up in the next plan as something the apply would undo.
 - **Removing the powersync service for good?** Drop its replication slot first
   (see the end of [self-hosting.md](self-hosting.md)); run the SQL through
   `railway connect postgres`. An abandoned slot keeps Postgres's write-ahead
   log forever and fills the volume.
 - **Redeploying postgres restarts the database.** Its watch patterns limit
   that to changes under `deploy/railway/postgres/` and `docker/postgres-init/`.
+- **A web app built before its variables were set** has no service address
+  built in: **Settings → Account** says so and offers only "use my own
+  server". Set the `VITE_` variables, then redeploy the web service.
 - **The init script only runs on an empty volume**, as in compose. A database
   added to it later must be created by hand on an existing deployment.

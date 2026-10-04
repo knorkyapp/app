@@ -7,24 +7,39 @@ export function isTauri(): boolean {
 }
 
 let instance: Repository | null = null
+let pending: Promise<Repository> | null = null
 
 /**
  * Resolves the process-wide repository.
- * - Desktop (Tauri): the SQLite-backed desktop adapter.
- * - Web / tests: the in-memory adapter (there is no persistent web adapter yet).
+ * - Desktop (Tauri): the SQL data layer on the local SQLite file.
+ * - Web, signed in: the same SQL data layer on PowerSync's browser database,
+ *   synced with the account.
+ * - Web signed out, and tests: the in-memory adapter — a demo that keeps
+ *   nothing once the page closes.
  */
 export async function getRepository(): Promise<Repository> {
   if (instance) return instance
+  pending ??= open()
+  instance = await pending
+  return instance
+}
+
+async function open(): Promise<Repository> {
   if (isTauri()) {
     const { createDesktopAdapter } = await import('./desktopAdapter')
-    instance = createDesktopAdapter()
-  } else {
-    instance = createMemoryAdapter()
+    return createDesktopAdapter()
   }
-  return instance
+  const { hasStoredSession } = await import('@/sync/web/webStorage')
+  if (hasStoredSession()) {
+    const { createWebAdapter } = await import('./webAdapter')
+    const web = await createWebAdapter()
+    if (web) return web
+  }
+  return createMemoryAdapter()
 }
 
 /** Test-only: override or reset the singleton repository (for store/component test isolation). */
 export function __setRepository(repo: Repository | null): void {
   instance = repo
+  pending = null
 }

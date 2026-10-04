@@ -65,7 +65,7 @@ async fn disable_with_an_empty_queue_needs_no_force() {
     assert!(!h.triggers_installed().await);
     // A write after sign-out queues nothing.
     h.write(|c| {
-        db::create_workspace(c, workspace("Offline")).unwrap();
+        workspace(c, "Offline");
     })
     .await;
     assert_eq!(h.queue_len().await, 0);
@@ -105,7 +105,7 @@ async fn forced_reset_keeps_the_triggers_and_rows_and_forgets_the_server() {
     assert!(h.rejections().await.is_empty());
     // Still syncing: a new write is queued.
     h.write(|c| {
-        db::create_workspace(c, workspace("After reset")).unwrap();
+        workspace(c, "After reset");
     })
     .await;
     assert_eq!(h.queue_len().await, pending + 1);
@@ -133,15 +133,15 @@ async fn a_forced_reset_queues_a_waiting_insert_again_and_keeps_a_waiting_edit()
     h.enable(FirstRunChoice::Connect).await.unwrap();
     let (synced, inserted) = h
         .write(|c| {
-            let synced = db::create_workspace(c, workspace("On the server")).unwrap();
+            let synced = workspace(c, "On the server");
             c.execute("DELETE FROM ps_crud", []).unwrap(); // as if uploaded
             c.execute(
                 "UPDATE workspaces SET name = 'Edited here' WHERE id = ?1",
-                [&synced.id],
+                [&synced],
             )
             .unwrap();
-            let inserted = db::create_workspace(c, workspace("Only here")).unwrap();
-            (synced.id, inserted.id)
+            let inserted = workspace(c, "Only here");
+            (synced, inserted)
         })
         .await;
     assert_eq!(h.queue_len().await, 2, "a PATCH and a PUT");
@@ -353,10 +353,10 @@ async fn a_forced_reset_keeps_a_waiting_insert_whose_row_is_gone() {
     let h = harness(false).await;
     h.enable(FirstRunChoice::Connect).await.unwrap();
     h.write(|c| {
-        let ws = db::create_workspace(c, workspace("Queued, then lost")).unwrap();
+        let ws = workspace(c, "Queued, then lost");
         // Gone without a queued delete, as a withdrawal or a rebuild leaves it.
         triggers::remove(c).unwrap();
-        c.execute("DELETE FROM workspaces WHERE id = ?1", [&ws.id])
+        c.execute("DELETE FROM workspaces WHERE id = ?1", [&ws])
             .unwrap();
         triggers::install(c).unwrap();
     })
@@ -387,8 +387,8 @@ async fn a_forced_reset_records_nothing_for_an_insert_deleted_here() {
     let h = harness(false).await;
     h.enable(FirstRunChoice::Connect).await.unwrap();
     h.write(|c| {
-        let ws = db::create_workspace(c, workspace("Briefly")).unwrap();
-        c.execute("DELETE FROM workspaces WHERE id = ?1", [&ws.id])
+        let ws = workspace(c, "Briefly");
+        c.execute("DELETE FROM workspaces WHERE id = ?1", [&ws])
             .unwrap();
     })
     .await;
