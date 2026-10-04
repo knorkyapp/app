@@ -30,3 +30,21 @@ export function installDemoSeed(): void {
     return 'Demo data added.'
   }
 }
+
+/**
+ * A phone has no console to type `__seedDemo()` into: opening the dev server
+ * with `?seed` in the address (`http://<host>:1420/?seed`) adds the demo data
+ * once, then drops `?seed` so a reload does not add it again.
+ */
+export async function seedFromUrl(): Promise<void> {
+  const params = new URLSearchParams(window.location.search)
+  if (!params.has('seed')) return
+  params.delete('seed')
+  const query = params.toString()
+  window.history.replaceState(
+    null,
+    '',
+    `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`,
+  )
+  console.info(await window.__seedDemo?.())
+}
