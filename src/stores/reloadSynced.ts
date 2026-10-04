@@ -39,6 +39,7 @@ export async function reloadSynced(): Promise<void> {
     projects.loadAll(),
     tasks.loadAll(),
     tasks.reload(),
+    tasks.loadTotals(), // time entries from elsewhere change the totals
     tags.load(),
     tags.loadAll(),
     taskLinks.loadAll(),

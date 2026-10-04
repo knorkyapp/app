@@ -36,6 +36,8 @@ describe('reloadSynced', () => {
       vi.spyOn(projects, 'loadAll').mockResolvedValue(undefined),
       vi.spyOn(tasks, 'loadAll').mockResolvedValue(undefined),
       vi.spyOn(tasks, 'reload').mockResolvedValue(undefined),
+      // Time entries from elsewhere change the per-task and "work today" totals.
+      vi.spyOn(tasks, 'loadTotals').mockResolvedValue(undefined),
       vi.spyOn(tags, 'load').mockResolvedValue(undefined),
       vi.spyOn(tags, 'loadAll').mockResolvedValue(undefined),
       vi.spyOn(taskLinks, 'loadAll').mockResolvedValue(undefined),
