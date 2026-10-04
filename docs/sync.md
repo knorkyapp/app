@@ -77,7 +77,7 @@ tables.
 
 The eleven synced tables are PowerSync **raw tables**: ordinary SQLite tables
 owned by the app. `src/storage/schema.sql` stays the canonical DDL, every query
-in `src-tauri/src/db/` runs unchanged, and foreign keys stay enforced. Every `REFERENCES`
+in `src/storage/sql/` runs on them unchanged, and foreign keys stay enforced. Every `REFERENCES`
 clause is `DEFERRABLE INITIALLY DEFERRED`, because downloaded rows arrive in an
 order the app does not control.
 
@@ -87,8 +87,11 @@ The synced tables, parents first: `workspaces`, `clients`, `client_goals`,
 and neither does the device id.
 
 - **The connection.** `db::open()` opens a PowerSync connection pool: one
-  writer and five read-only readers. Commands take `reader()` or `writer()`.
-  A write on a reader fails loudly.
+  writer and five read-only readers. The app's queries are written once, in
+  TypeScript (`src/storage/sql/`), and reach the pool through the SQL bridge
+  (`src-tauri/src/sql_bridge.rs`): a read runs on a reader, and every write
+  runs in a transaction that holds the writer until it commits. A write on a
+  reader fails loudly.
 - **Triggers exist only while sync is on.** `sync/triggers.rs` generates three
   per table (`sync_crud_<table>_insert|update|delete`) with
   `powersync_create_raw_table_crud_trigger`. Signing in installs them; signing

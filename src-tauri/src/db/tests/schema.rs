@@ -2,6 +2,31 @@
 
 use super::*;
 
+use crate::test_rows::{self as rows, text};
+
+/// Live goal minutes of every client, ascending.
+fn goal_minutes(c: &Connection) -> Vec<i64> {
+    let mut stmt = c
+        .prepare("SELECT minutes FROM client_goals WHERE deleted_at IS NULL ORDER BY minutes")
+        .unwrap();
+    let minutes = stmt.query_map([], |r| r.get(0)).unwrap();
+    minutes.map(|m| m.unwrap()).collect()
+}
+
+/// Live goal labels, in the same order as `goal_minutes`.
+fn goal_labels(c: &Connection) -> Vec<String> {
+    let mut stmt = c
+        .prepare("SELECT label FROM client_goals WHERE deleted_at IS NULL ORDER BY minutes")
+        .unwrap();
+    let labels = stmt.query_map([], |r| r.get(0)).unwrap();
+    labels.map(|l| l.unwrap()).collect()
+}
+
+fn count(c: &Connection, table: &str) -> i64 {
+    c.query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0))
+        .unwrap()
+}
+
 // ---- deferred foreign keys and the `_extra` / sync_rejections schema ----
 
 #[test]
@@ -126,55 +151,48 @@ fn init_adds_parent_id_to_a_pre_grouping_database() {
 #[test]
 fn backfill_converts_legacy_goal_columns_into_rows_once() {
     let c = mem();
-    let ws = make_workspace(&c);
-    let created = create_client(&c, sample_client(&ws)).unwrap();
+    let ws = rows::workspace(&c);
+    let created = rows::client(&c, &ws);
     // simulate a database written before goals became a list
     c.execute(
         "UPDATE clients SET goal_min_minutes = 3600, goal_desired_minutes = 4800 WHERE id = ?1",
-        [&created.id],
+        [&created],
     )
     .unwrap();
 
     backfill_legacy_goals(&c).unwrap();
 
-    let listed = list_clients(&c).unwrap();
-    assert_eq!(
-        listed[0]
-            .goals
-            .iter()
-            .map(|g| g.minutes)
-            .collect::<Vec<_>>(),
-        vec![3600, 4800]
-    );
-    assert_eq!(listed[0].goals[0].label, "");
+    assert_eq!(goal_minutes(&c), vec![3600, 4800]);
+    assert_eq!(goal_labels(&c)[0], "");
 
     // the source columns are cleared, so a second run is a no-op
     backfill_legacy_goals(&c).unwrap();
-    assert_eq!(list_clients(&c).unwrap()[0].goals.len(), 2);
+    assert_eq!(goal_minutes(&c).len(), 2);
 }
 
 #[test]
 fn backfill_leaves_a_client_that_already_has_goals_alone() {
     let c = mem();
-    let ws = make_workspace(&c);
-    let mut input = sample_client(&ws);
-    input.goals = vec![NewClientGoal {
-        id: None,
-        label: "mine".into(),
-        minutes: 1200,
-    }];
-    let created = create_client(&c, input).unwrap();
+    let ws = rows::workspace(&c);
+    let created = rows::client(&c, &ws);
+    rows::insert(
+        &c,
+        "client_goals",
+        &[
+            ("client_id", text(&created)),
+            ("label", text("mine")),
+            ("minutes", rusqlite::types::Value::Integer(1200)),
+        ],
+    );
     c.execute(
         "UPDATE clients SET goal_min_minutes = 3600 WHERE id = ?1",
-        [&created.id],
+        [&created],
     )
     .unwrap();
 
     backfill_legacy_goals(&c).unwrap();
 
-    let listed = list_clients(&c).unwrap();
-    assert_eq!(listed[0].goals.len(), 1);
-    assert_eq!(listed[0].goals[0].minutes, 1200);
+    assert_eq!(goal_minutes(&c), vec![1200]);
 }
 
 #[test]
@@ -185,11 +203,11 @@ fn backfill_legacy_goals_is_atomic_per_client() {
     // for a client, so the failure comes from SQLite itself rather than a
     // mocked DB layer.
     let c = mem();
-    let ws = make_workspace(&c);
-    let created = create_client(&c, sample_client(&ws)).unwrap();
+    let ws = rows::workspace(&c);
+    let created = rows::client(&c, &ws);
     c.execute(
         "UPDATE clients SET goal_min_minutes = 3600, goal_desired_minutes = 4800 WHERE id = ?1",
-        [&created.id],
+        [&created],
     )
     .unwrap();
 
@@ -209,7 +227,7 @@ fn backfill_legacy_goals_is_atomic_per_client() {
     let goal_count: i64 = c
         .query_row(
             "SELECT COUNT(*) FROM client_goals WHERE client_id = ?1",
-            [&created.id],
+            [&created],
             |r| r.get(0),
         )
         .unwrap();
@@ -221,7 +239,7 @@ fn backfill_legacy_goals_is_atomic_per_client() {
     let (min, desired): (Option<i64>, Option<i64>) = c
         .query_row(
             "SELECT goal_min_minutes, goal_desired_minutes FROM clients WHERE id = ?1",
-            [&created.id],
+            [&created],
             |r| Ok((r.get(0)?, r.get(1)?)),
         )
         .unwrap();
@@ -233,15 +251,7 @@ fn backfill_legacy_goals_is_atomic_per_client() {
     c.execute_batch("DROP TRIGGER fail_second_goal_insert;")
         .unwrap();
     backfill_legacy_goals(&c).unwrap();
-    let listed = list_clients(&c).unwrap();
-    assert_eq!(
-        listed[0]
-            .goals
-            .iter()
-            .map(|g| g.minutes)
-            .collect::<Vec<_>>(),
-        vec![3600, 4800]
-    );
+    assert_eq!(goal_minutes(&c), vec![3600, 4800]);
 }
 
 /// A database written before saved views carried a mode has the column
@@ -251,7 +261,7 @@ fn backfill_legacy_goals_is_atomic_per_client() {
 fn legacy_saved_views_gain_the_mode_column() {
     let conn = Connection::open_in_memory().unwrap();
     init(&conn).unwrap();
-    let ws = create_workspace(&conn, new_workspace_fixture()).unwrap();
+    let ws = rows::workspace(&conn);
 
     // reproduce the pre-mode shape: drop the column back off the table
     conn.execute_batch("ALTER TABLE saved_views DROP COLUMN mode")
@@ -259,15 +269,16 @@ fn legacy_saved_views_gain_the_mode_column() {
     conn.execute(
         "INSERT INTO saved_views (id, workspace_id, name, query_json, group_by, sort_order, created_at, updated_at, deleted_at)
          VALUES ('legacy', ?1, 'Old view', '{}', 'client', 0, '2026-01-01', '2026-01-01', NULL)",
-        [&ws.id],
+        [&ws],
     )
     .unwrap();
 
     ensure_saved_view_mode_column(&conn).unwrap();
 
-    let views = list_saved_views(&conn).unwrap();
-    assert_eq!(views.len(), 1);
-    assert_eq!(views[0].mode, "overview");
+    let mode: String = conn
+        .query_row("SELECT mode FROM saved_views", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(mode, "overview");
 }
 
 #[test]
@@ -277,7 +288,7 @@ fn a_fresh_database_lands_at_the_latest_version() {
         crate::migrations::current_version(&c).unwrap(),
         crate::migrations::latest_version()
     );
-    assert_eq!(list_all_workspaces(&c).unwrap().len(), 0);
+    assert_eq!(count(&c, "workspaces"), 0);
 }
 
 #[test]
@@ -285,8 +296,8 @@ fn opening_a_current_database_a_second_time_is_a_no_op() {
     // The common path: the file this build itself wrote, opened again. It must
     // neither re-run anything nor lose a row.
     let c = mem();
-    let ws = make_workspace(&c);
-    create_client(&c, sample_client(&ws)).unwrap();
+    let ws = rows::workspace(&c);
+    rows::client(&c, &ws);
 
     init(&c).unwrap();
 
@@ -294,7 +305,7 @@ fn opening_a_current_database_a_second_time_is_a_no_op() {
         crate::migrations::current_version(&c).unwrap(),
         crate::migrations::latest_version()
     );
-    assert_eq!(list_all_clients(&c).unwrap().len(), 1, "data must survive");
+    assert_eq!(count(&c, "clients"), 1, "data must survive");
 }
 
 #[test]
@@ -306,8 +317,8 @@ fn a_database_with_every_table_but_no_baseline_is_refused_untouched() {
     // So it is refused, and nothing is written to it.
     let c = Connection::open_in_memory().unwrap();
     c.execute_batch(SCHEMA).unwrap();
-    let ws = make_workspace(&c);
-    create_client(&c, sample_client(&ws)).unwrap();
+    let ws = rows::workspace(&c);
+    rows::client(&c, &ws);
 
     let err = init(&c).unwrap_err();
 
@@ -320,7 +331,7 @@ fn a_database_with_every_table_but_no_baseline_is_refused_untouched() {
         0,
         "a refused file must not be stamped"
     );
-    assert_eq!(list_all_clients(&c).unwrap().len(), 1, "data must survive");
+    assert_eq!(count(&c, "clients"), 1, "data must survive");
 }
 
 /// A database that already has its tables and its
@@ -348,30 +359,25 @@ fn a_legacy_goal_column_is_backfilled_by_migration_one() {
     // permanently unopenable, failing identically on every launch.
     let c = Connection::open_in_memory().unwrap();
     stamped_but_unmigrated(&c);
-    let ws = make_workspace(&c);
-    let created = create_client(&c, sample_client(&ws)).unwrap();
+    let ws = rows::workspace(&c);
+    let created = rows::client(&c, &ws);
     c.execute(
         "UPDATE clients SET goal_min_minutes = 3600, goal_desired_minutes = 4800 WHERE id = ?1",
-        [&created.id],
+        [&created],
     )
     .unwrap();
 
     init(&c).unwrap();
 
-    let listed = list_clients(&c).unwrap();
     assert_eq!(
-        listed[0]
-            .goals
-            .iter()
-            .map(|g| g.minutes)
-            .collect::<Vec<_>>(),
+        goal_minutes(&c),
         vec![3600, 4800],
         "migration 1 must convert the legacy columns into client_goals rows"
     );
     let (min, desired): (Option<i64>, Option<i64>) = c
         .query_row(
             "SELECT goal_min_minutes, goal_desired_minutes FROM clients WHERE id = ?1",
-            [&created.id],
+            [&created],
             |r| Ok((r.get(0)?, r.get(1)?)),
         )
         .unwrap();

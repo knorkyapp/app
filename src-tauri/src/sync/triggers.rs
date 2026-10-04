@@ -101,7 +101,7 @@ mod tests {
     use std::collections::BTreeSet;
 
     use crate::db::{self, Opened};
-    use crate::models::NewWorkspace;
+    use crate::test_rows::{self as rows, text};
 
     /// A real database under PowerSync — `ps_crud` exists only there. The
     /// directory is returned so it outlives the database.
@@ -109,18 +109,6 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let opened = db::open(dir.path().join("z.db")).await.unwrap();
         (dir, opened)
-    }
-
-    fn sample_workspace() -> NewWorkspace {
-        NewWorkspace {
-            name: "WS".into(),
-            color: "#123456".into(),
-            icon: String::new(),
-            organization_id: None,
-            hourly_rate_cents: None,
-            currency: "EUR".into(),
-            sort_order: 0,
-        }
     }
 
     fn crud_count(conn: &Connection) -> i64 {
@@ -138,8 +126,8 @@ mod tests {
     }
 
     /// Create a workspace and empty the upload queue, so only what follows counts.
-    fn workspace_with_empty_queue(conn: &Connection) -> crate::models::Workspace {
-        let ws = db::create_workspace(conn, sample_workspace()).unwrap();
+    fn workspace_with_empty_queue(conn: &Connection) -> String {
+        let ws = rows::workspace(conn);
         conn.execute("DELETE FROM ps_crud", []).unwrap();
         ws
     }
@@ -173,7 +161,7 @@ mod tests {
         let (_dir, opened) = open_db().await;
         let conn = opened.db.writer().await.unwrap();
         assert!(!installed(&conn).unwrap());
-        db::create_workspace(&conn, sample_workspace()).unwrap();
+        rows::workspace(&conn);
         assert_eq!(crud_count(&conn), 0);
     }
 
@@ -182,14 +170,14 @@ mod tests {
         let (_dir, opened) = open_db().await;
         let conn = opened.db.writer().await.unwrap();
         install(&conn).unwrap();
-        let ws = db::create_workspace(&conn, sample_workspace()).unwrap();
+        let ws = rows::workspace(&conn);
         let data: String = conn
             .query_row("SELECT data FROM ps_crud", [], |r| r.get(0))
             .unwrap();
         let v: serde_json::Value = serde_json::from_str(&data).unwrap();
         assert_eq!(v["op"], "PUT");
         assert_eq!(v["type"], "workspaces");
-        assert_eq!(v["id"], ws.id.as_str());
+        assert_eq!(v["id"], ws.as_str());
         assert!(v["data"].get("_extra").is_none(), "{data}");
     }
 
@@ -198,11 +186,9 @@ mod tests {
         let (_dir, opened) = open_db().await;
         let conn = opened.db.writer().await.unwrap();
         install(&conn).unwrap();
-        let baseline = workspace_with_empty_queue(&conn);
-        let mut edited = baseline.clone();
-        edited.name = "Renamed".into();
+        let ws = workspace_with_empty_queue(&conn);
 
-        db::update_workspace(&conn, edited, baseline).unwrap();
+        rows::update(&conn, "workspaces", &ws, &[("name", text("Renamed"))]);
 
         assert_eq!(crud_count(&conn), 1);
         let data: String = conn
@@ -263,7 +249,7 @@ mod tests {
         install(&conn).unwrap();
         remove(&conn).unwrap();
         assert!(!installed(&conn).unwrap());
-        db::create_workspace(&conn, sample_workspace()).unwrap();
+        rows::workspace(&conn);
         assert_eq!(crud_count(&conn), 0);
         // Idempotent: removing again is not an error.
         remove(&conn).unwrap();

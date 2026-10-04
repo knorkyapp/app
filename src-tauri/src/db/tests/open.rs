@@ -83,14 +83,20 @@ async fn relocating_moves_the_file_and_opens_it_there() {
     {
         let c = Connection::open(&from).unwrap();
         init(&c).unwrap();
-        let ws = make_workspace(&c);
-        create_client(&c, sample_client(&ws)).unwrap();
+        let ws = crate::test_rows::workspace(&c);
+        crate::test_rows::client(&c, &ws);
     }
 
     let moved = relocate(&from, &to).await.unwrap();
 
-    let clients = list_all_clients(&moved.db.reader().await.unwrap()).unwrap();
-    assert_eq!(clients.len(), 1, "data must travel");
+    let clients: i64 = moved
+        .db
+        .reader()
+        .await
+        .unwrap()
+        .query_row("SELECT count(*) FROM clients", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(clients, 1, "data must travel");
     assert!(!from.exists());
     drop(moved);
     std::fs::remove_file(&from).ok();

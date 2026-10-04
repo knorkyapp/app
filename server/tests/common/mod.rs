@@ -56,6 +56,7 @@ pub fn test_config(issuer: &str, audience: &str, fetch_base: Option<&str>) -> Co
         powersync_public_url: "http://127.0.0.1:8090".to_string(),
         powersync_audience: "powersync".to_string(),
         trust_proxy_header: false,
+        cors_allowed_origins: Vec::new(),
     }
 }
 

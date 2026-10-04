@@ -1,0 +1,611 @@
+[
+  {
+    "clear": null,
+    "delete": {
+      "params": ["Id"],
+      "sql": "DELETE FROM workspaces WHERE id = ?"
+    },
+    "ignore_empty_update": true,
+    "include_metadata": false,
+    "insert_only": false,
+    "local_only": false,
+    "name": "workspaces",
+    "put": {
+      "params": [
+        "Id",
+        {
+          "Column": "name"
+        },
+        {
+          "Column": "color"
+        },
+        {
+          "Column": "icon"
+        },
+        {
+          "Column": "organization_id"
+        },
+        {
+          "Column": "hourly_rate_cents"
+        },
+        {
+          "Column": "currency"
+        },
+        {
+          "Column": "sort_order"
+        },
+        {
+          "Column": "archived"
+        },
+        {
+          "Column": "created_at"
+        },
+        {
+          "Column": "updated_at"
+        },
+        {
+          "Column": "deleted_at"
+        },
+        "Rest"
+      ],
+      "sql": "INSERT INTO workspaces (id, name, color, icon, organization_id, hourly_rate_cents, currency, sort_order, archived, created_at, updated_at, deleted_at, _extra) VALUES (?, ?, ?, COALESCE(?, ''), ?, ?, COALESCE(?, 'EUR'), COALESCE(?, 0), COALESCE(?, 0), ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, color = excluded.color, icon = excluded.icon, organization_id = excluded.organization_id, hourly_rate_cents = excluded.hourly_rate_cents, currency = excluded.currency, sort_order = excluded.sort_order, archived = excluded.archived, created_at = excluded.created_at, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at, _extra = excluded._extra"
+    },
+    "synced_columns": [
+      "name",
+      "color",
+      "icon",
+      "organization_id",
+      "hourly_rate_cents",
+      "currency",
+      "sort_order",
+      "archived",
+      "created_at",
+      "updated_at",
+      "deleted_at"
+    ],
+    "table_name": "workspaces"
+  },
+  {
+    "clear": null,
+    "delete": {
+      "params": ["Id"],
+      "sql": "DELETE FROM clients WHERE id = ?"
+    },
+    "ignore_empty_update": true,
+    "include_metadata": false,
+    "insert_only": false,
+    "local_only": false,
+    "name": "clients",
+    "put": {
+      "params": [
+        "Id",
+        {
+          "Column": "workspace_id"
+        },
+        {
+          "Column": "name"
+        },
+        {
+          "Column": "color"
+        },
+        {
+          "Column": "icon"
+        },
+        {
+          "Column": "hourly_rate_cents"
+        },
+        {
+          "Column": "currency"
+        },
+        {
+          "Column": "lexware_contact_id"
+        },
+        {
+          "Column": "tax_type"
+        },
+        {
+          "Column": "tax_rate_percentage"
+        },
+        {
+          "Column": "goal_min_minutes"
+        },
+        {
+          "Column": "goal_desired_minutes"
+        },
+        {
+          "Column": "archived"
+        },
+        {
+          "Column": "created_at"
+        },
+        {
+          "Column": "updated_at"
+        },
+        {
+          "Column": "deleted_at"
+        },
+        "Rest"
+      ],
+      "sql": "INSERT INTO clients (id, workspace_id, name, color, icon, hourly_rate_cents, currency, lexware_contact_id, tax_type, tax_rate_percentage, goal_min_minutes, goal_desired_minutes, archived, created_at, updated_at, deleted_at, _extra) VALUES (?, ?, ?, ?, COALESCE(?, ''), ?, COALESCE(?, 'EUR'), ?, COALESCE(?, 'net'), COALESCE(?, 19), ?, ?, COALESCE(?, 0), ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET workspace_id = excluded.workspace_id, name = excluded.name, color = excluded.color, icon = excluded.icon, hourly_rate_cents = excluded.hourly_rate_cents, currency = excluded.currency, lexware_contact_id = excluded.lexware_contact_id, tax_type = excluded.tax_type, tax_rate_percentage = excluded.tax_rate_percentage, goal_min_minutes = excluded.goal_min_minutes, goal_desired_minutes = excluded.goal_desired_minutes, archived = excluded.archived, created_at = excluded.created_at, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at, _extra = excluded._extra"
+    },
+    "synced_columns": [
+      "workspace_id",
+      "name",
+      "color",
+      "icon",
+      "hourly_rate_cents",
+      "currency",
+      "lexware_contact_id",
+      "tax_type",
+      "tax_rate_percentage",
+      "goal_min_minutes",
+      "goal_desired_minutes",
+      "archived",
+      "created_at",
+      "updated_at",
+      "deleted_at"
+    ],
+    "table_name": "clients"
+  },
+  {
+    "clear": null,
+    "delete": {
+      "params": ["Id"],
+      "sql": "DELETE FROM client_goals WHERE id = ?"
+    },
+    "ignore_empty_update": true,
+    "include_metadata": false,
+    "insert_only": false,
+    "local_only": false,
+    "name": "client_goals",
+    "put": {
+      "params": [
+        "Id",
+        {
+          "Column": "client_id"
+        },
+        {
+          "Column": "label"
+        },
+        {
+          "Column": "minutes"
+        },
+        {
+          "Column": "created_at"
+        },
+        {
+          "Column": "updated_at"
+        },
+        {
+          "Column": "deleted_at"
+        },
+        "Rest"
+      ],
+      "sql": "INSERT INTO client_goals (id, client_id, label, minutes, created_at, updated_at, deleted_at, _extra) VALUES (?, ?, COALESCE(?, ''), ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET client_id = excluded.client_id, label = excluded.label, minutes = excluded.minutes, created_at = excluded.created_at, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at, _extra = excluded._extra"
+    },
+    "synced_columns": ["client_id", "label", "minutes", "created_at", "updated_at", "deleted_at"],
+    "table_name": "client_goals"
+  },
+  {
+    "clear": null,
+    "delete": {
+      "params": ["Id"],
+      "sql": "DELETE FROM projects WHERE id = ?"
+    },
+    "ignore_empty_update": true,
+    "include_metadata": false,
+    "insert_only": false,
+    "local_only": false,
+    "name": "projects",
+    "put": {
+      "params": [
+        "Id",
+        {
+          "Column": "workspace_id"
+        },
+        {
+          "Column": "client_id"
+        },
+        {
+          "Column": "name"
+        },
+        {
+          "Column": "color"
+        },
+        {
+          "Column": "hourly_rate_cents"
+        },
+        {
+          "Column": "archived"
+        },
+        {
+          "Column": "created_at"
+        },
+        {
+          "Column": "updated_at"
+        },
+        {
+          "Column": "deleted_at"
+        },
+        "Rest"
+      ],
+      "sql": "INSERT INTO projects (id, workspace_id, client_id, name, color, hourly_rate_cents, archived, created_at, updated_at, deleted_at, _extra) VALUES (?, ?, ?, ?, ?, ?, COALESCE(?, 0), ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET workspace_id = excluded.workspace_id, client_id = excluded.client_id, name = excluded.name, color = excluded.color, hourly_rate_cents = excluded.hourly_rate_cents, archived = excluded.archived, created_at = excluded.created_at, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at, _extra = excluded._extra"
+    },
+    "synced_columns": [
+      "workspace_id",
+      "client_id",
+      "name",
+      "color",
+      "hourly_rate_cents",
+      "archived",
+      "created_at",
+      "updated_at",
+      "deleted_at"
+    ],
+    "table_name": "projects"
+  },
+  {
+    "clear": null,
+    "delete": {
+      "params": ["Id"],
+      "sql": "DELETE FROM tasks WHERE id = ?"
+    },
+    "ignore_empty_update": true,
+    "include_metadata": false,
+    "insert_only": false,
+    "local_only": false,
+    "name": "tasks",
+    "put": {
+      "params": [
+        "Id",
+        {
+          "Column": "project_id"
+        },
+        {
+          "Column": "parent_id"
+        },
+        {
+          "Column": "title"
+        },
+        {
+          "Column": "estimate_minutes"
+        },
+        {
+          "Column": "billable"
+        },
+        {
+          "Column": "done"
+        },
+        {
+          "Column": "notes"
+        },
+        {
+          "Column": "sort_order"
+        },
+        {
+          "Column": "hourly_rate_cents"
+        },
+        {
+          "Column": "created_at"
+        },
+        {
+          "Column": "updated_at"
+        },
+        {
+          "Column": "deleted_at"
+        },
+        "Rest"
+      ],
+      "sql": "INSERT INTO tasks (id, project_id, parent_id, title, estimate_minutes, billable, done, notes, sort_order, hourly_rate_cents, created_at, updated_at, deleted_at, _extra) VALUES (?, ?, ?, ?, ?, COALESCE(?, 1), COALESCE(?, 0), COALESCE(?, ''), COALESCE(?, 0), ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET project_id = excluded.project_id, parent_id = excluded.parent_id, title = excluded.title, estimate_minutes = excluded.estimate_minutes, billable = excluded.billable, done = excluded.done, notes = excluded.notes, sort_order = excluded.sort_order, hourly_rate_cents = excluded.hourly_rate_cents, created_at = excluded.created_at, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at, _extra = excluded._extra"
+    },
+    "synced_columns": [
+      "project_id",
+      "parent_id",
+      "title",
+      "estimate_minutes",
+      "billable",
+      "done",
+      "notes",
+      "sort_order",
+      "hourly_rate_cents",
+      "created_at",
+      "updated_at",
+      "deleted_at"
+    ],
+    "table_name": "tasks"
+  },
+  {
+    "clear": null,
+    "delete": {
+      "params": ["Id"],
+      "sql": "DELETE FROM time_entries WHERE id = ?"
+    },
+    "ignore_empty_update": true,
+    "include_metadata": false,
+    "insert_only": false,
+    "local_only": false,
+    "name": "time_entries",
+    "put": {
+      "params": [
+        "Id",
+        {
+          "Column": "task_id"
+        },
+        {
+          "Column": "note"
+        },
+        {
+          "Column": "start_time"
+        },
+        {
+          "Column": "end_time"
+        },
+        {
+          "Column": "duration_ms"
+        },
+        {
+          "Column": "created_at"
+        },
+        {
+          "Column": "updated_at"
+        },
+        {
+          "Column": "deleted_at"
+        },
+        {
+          "Column": "owner_device_id"
+        },
+        {
+          "Column": "heartbeat_at"
+        },
+        "Rest"
+      ],
+      "sql": "INSERT INTO time_entries (id, task_id, note, start_time, end_time, duration_ms, created_at, updated_at, deleted_at, owner_device_id, heartbeat_at, _extra) VALUES (?, ?, COALESCE(?, ''), ?, ?, COALESCE(?, 0), ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET task_id = excluded.task_id, note = excluded.note, start_time = excluded.start_time, end_time = excluded.end_time, duration_ms = excluded.duration_ms, created_at = excluded.created_at, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at, owner_device_id = excluded.owner_device_id, heartbeat_at = excluded.heartbeat_at, _extra = excluded._extra"
+    },
+    "synced_columns": [
+      "task_id",
+      "note",
+      "start_time",
+      "end_time",
+      "duration_ms",
+      "created_at",
+      "updated_at",
+      "deleted_at",
+      "owner_device_id",
+      "heartbeat_at"
+    ],
+    "table_name": "time_entries"
+  },
+  {
+    "clear": null,
+    "delete": {
+      "params": ["Id"],
+      "sql": "DELETE FROM task_links WHERE id = ?"
+    },
+    "ignore_empty_update": true,
+    "include_metadata": false,
+    "insert_only": false,
+    "local_only": false,
+    "name": "task_links",
+    "put": {
+      "params": [
+        "Id",
+        {
+          "Column": "task_id"
+        },
+        {
+          "Column": "source"
+        },
+        {
+          "Column": "external_id"
+        },
+        {
+          "Column": "identifier"
+        },
+        {
+          "Column": "url"
+        },
+        {
+          "Column": "linked_at"
+        },
+        "Rest"
+      ],
+      "sql": "INSERT INTO task_links (id, task_id, source, external_id, identifier, url, linked_at, _extra) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET task_id = excluded.task_id, source = excluded.source, external_id = excluded.external_id, identifier = excluded.identifier, url = excluded.url, linked_at = excluded.linked_at, _extra = excluded._extra"
+    },
+    "synced_columns": ["task_id", "source", "external_id", "identifier", "url", "linked_at"],
+    "table_name": "task_links"
+  },
+  {
+    "clear": null,
+    "delete": {
+      "params": ["Id"],
+      "sql": "DELETE FROM tags WHERE id = ?"
+    },
+    "ignore_empty_update": true,
+    "include_metadata": false,
+    "insert_only": false,
+    "local_only": false,
+    "name": "tags",
+    "put": {
+      "params": [
+        "Id",
+        {
+          "Column": "workspace_id"
+        },
+        {
+          "Column": "name"
+        },
+        {
+          "Column": "color"
+        },
+        {
+          "Column": "archived"
+        },
+        {
+          "Column": "created_at"
+        },
+        {
+          "Column": "updated_at"
+        },
+        {
+          "Column": "deleted_at"
+        },
+        "Rest"
+      ],
+      "sql": "INSERT INTO tags (id, workspace_id, name, color, archived, created_at, updated_at, deleted_at, _extra) VALUES (?, ?, ?, ?, COALESCE(?, 0), ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET workspace_id = excluded.workspace_id, name = excluded.name, color = excluded.color, archived = excluded.archived, created_at = excluded.created_at, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at, _extra = excluded._extra"
+    },
+    "synced_columns": [
+      "workspace_id",
+      "name",
+      "color",
+      "archived",
+      "created_at",
+      "updated_at",
+      "deleted_at"
+    ],
+    "table_name": "tags"
+  },
+  {
+    "clear": null,
+    "delete": {
+      "params": ["Id"],
+      "sql": "DELETE FROM task_tags WHERE id = ?"
+    },
+    "ignore_empty_update": true,
+    "include_metadata": false,
+    "insert_only": false,
+    "local_only": false,
+    "name": "task_tags",
+    "put": {
+      "params": [
+        "Id",
+        {
+          "Column": "task_id"
+        },
+        {
+          "Column": "tag_id"
+        },
+        "Rest"
+      ],
+      "sql": "INSERT INTO task_tags (id, task_id, tag_id, _extra) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET task_id = excluded.task_id, tag_id = excluded.tag_id, _extra = excluded._extra"
+    },
+    "synced_columns": ["task_id", "tag_id"],
+    "table_name": "task_tags"
+  },
+  {
+    "clear": null,
+    "delete": {
+      "params": ["Id"],
+      "sql": "DELETE FROM saved_views WHERE id = ?"
+    },
+    "ignore_empty_update": true,
+    "include_metadata": false,
+    "insert_only": false,
+    "local_only": false,
+    "name": "saved_views",
+    "put": {
+      "params": [
+        "Id",
+        {
+          "Column": "workspace_id"
+        },
+        {
+          "Column": "name"
+        },
+        {
+          "Column": "query_json"
+        },
+        {
+          "Column": "group_by"
+        },
+        {
+          "Column": "mode"
+        },
+        {
+          "Column": "sort_order"
+        },
+        {
+          "Column": "created_at"
+        },
+        {
+          "Column": "updated_at"
+        },
+        {
+          "Column": "deleted_at"
+        },
+        "Rest"
+      ],
+      "sql": "INSERT INTO saved_views (id, workspace_id, name, query_json, group_by, mode, sort_order, created_at, updated_at, deleted_at, _extra) VALUES (?, ?, ?, ?, ?, COALESCE(?, 'overview'), COALESCE(?, 0), ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET workspace_id = excluded.workspace_id, name = excluded.name, query_json = excluded.query_json, group_by = excluded.group_by, mode = excluded.mode, sort_order = excluded.sort_order, created_at = excluded.created_at, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at, _extra = excluded._extra"
+    },
+    "synced_columns": [
+      "workspace_id",
+      "name",
+      "query_json",
+      "group_by",
+      "mode",
+      "sort_order",
+      "created_at",
+      "updated_at",
+      "deleted_at"
+    ],
+    "table_name": "saved_views"
+  },
+  {
+    "clear": null,
+    "delete": {
+      "params": ["Id"],
+      "sql": "DELETE FROM invoice_exports WHERE id = ?"
+    },
+    "ignore_empty_update": true,
+    "include_metadata": false,
+    "insert_only": false,
+    "local_only": false,
+    "name": "invoice_exports",
+    "put": {
+      "params": [
+        "Id",
+        {
+          "Column": "client_id"
+        },
+        {
+          "Column": "month"
+        },
+        {
+          "Column": "provider"
+        },
+        {
+          "Column": "external_id"
+        },
+        {
+          "Column": "total_cents"
+        },
+        {
+          "Column": "currency"
+        },
+        {
+          "Column": "created_at"
+        },
+        {
+          "Column": "updated_at"
+        },
+        {
+          "Column": "deleted_at"
+        },
+        "Rest"
+      ],
+      "sql": "INSERT INTO invoice_exports (id, client_id, month, provider, external_id, total_cents, currency, created_at, updated_at, deleted_at, _extra) VALUES (?, ?, ?, COALESCE(?, 'lexware'), ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET client_id = excluded.client_id, month = excluded.month, provider = excluded.provider, external_id = excluded.external_id, total_cents = excluded.total_cents, currency = excluded.currency, created_at = excluded.created_at, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at, _extra = excluded._extra"
+    },
+    "synced_columns": [
+      "client_id",
+      "month",
+      "provider",
+      "external_id",
+      "total_cents",
+      "currency",
+      "created_at",
+      "updated_at",
+      "deleted_at"
+    ],
+    "table_name": "invoice_exports"
+  }
+]

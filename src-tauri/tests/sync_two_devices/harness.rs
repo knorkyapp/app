@@ -27,8 +27,6 @@ use app_lib::sync::controller::{
 };
 use app_lib::sync::http::{AccountStatus, Api, ChangeRecord};
 use rusqlite::Connection;
-use serde::de::DeserializeOwned;
-use serde_json::Value;
 use sync_api::test_support::{fresh_signing_key, spawn_app, MockIssuer};
 use sync_api::Config;
 use tempfile::TempDir;
@@ -138,6 +136,7 @@ fn config(
         powersync_public_url: powersync_url.to_string(),
         powersync_audience: POWERSYNC_AUDIENCE.to_string(),
         trust_proxy_header: false,
+        cors_allowed_origins: Vec::new(),
     }
 }
 
@@ -582,9 +581,4 @@ pub async fn drained(device: &Device, devices: &[&Device]) -> Duration {
         || async { Ok(device.pending().await? == 0) },
     )
     .await
-}
-
-/// A model input, from JSON: the DTOs take their defaults from serde.
-pub fn input<T: DeserializeOwned>(value: Value) -> T {
-    serde_json::from_value(value).expect("a valid input")
 }

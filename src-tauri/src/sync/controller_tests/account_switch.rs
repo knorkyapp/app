@@ -88,7 +88,7 @@ async fn discarding_for_another_account_signs_the_previous_one_out_first() {
     assert!(h.triggers_installed().await);
     assert!(h.controller.inner.lock().await.connected);
     h.write(|c| {
-        db::create_workspace(c, workspace("user-2's")).unwrap();
+        workspace(c, "user-2's");
     })
     .await;
     assert_eq!(h.queue_len().await, 1);

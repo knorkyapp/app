@@ -42,6 +42,10 @@ pub struct Config {
     /// forge the header to dodge the limit, so it is off unless
     /// `TRUST_PROXY_HEADER` says otherwise.
     pub trust_proxy_header: bool,
+    /// Web origins a browser may call this API from (`CORS_ALLOWED_ORIGINS`,
+    /// comma-separated, e.g. `https://app.example.com`). Empty — the default —
+    /// allows none: the desktop app is not a browser page and needs no CORS.
+    pub cors_allowed_origins: Vec<String>,
 }
 
 impl Config {
@@ -94,8 +98,35 @@ impl Config {
             )?,
             powersync_audience: get("POWERSYNC_AUDIENCE").unwrap_or_else(|| DEFAULT_POWERSYNC_AUDIENCE.to_string()),
             trust_proxy_header: parse_flag("TRUST_PROXY_HEADER", get("TRUST_PROXY_HEADER"))?,
+            cors_allowed_origins: parse_origins(get("CORS_ALLOWED_ORIGINS"))?,
         })
     }
+}
+
+/// `CORS_ALLOWED_ORIGINS`: a comma-separated list of exact origins. Each must
+/// be an http(s) origin and nothing more — a path, a trailing slash or a `*`
+/// fails fast, because a browser compares the origin as an exact string and
+/// a near miss would only show up as a CORS error in someone's console.
+fn parse_origins(value: Option<String>) -> Result<Vec<String>, String> {
+    let Some(value) = value else {
+        return Ok(Vec::new());
+    };
+    value
+        .split(',')
+        .map(str::trim)
+        .filter(|origin| !origin.is_empty())
+        .map(|origin| {
+            let url = reqwest::Url::parse(origin)
+                .map_err(|err| format!("CORS_ALLOWED_ORIGINS: {origin:?} is not a URL: {err}"))?;
+            let exact = url.origin().ascii_serialization();
+            if !matches!(url.scheme(), "http" | "https") || exact != origin {
+                return Err(format!(
+                    "CORS_ALLOWED_ORIGINS: {origin:?} must be an origin like https://app.example.com,                      with no path or trailing slash"
+                ));
+            }
+            Ok(exact)
+        })
+        .collect()
 }
 
 /// An on/off variable: unset is off. Anything but the four spellings below
@@ -235,5 +266,50 @@ mod tests {
             config.oidc_fetch_base,
             Some("http://logto:3001".to_string())
         );
+    }
+
+    fn with_origins(origins: Option<&str>) -> Result<Config, String> {
+        let mut vars: HashMap<&str, &str> = HashMap::new();
+        vars.insert("DATABASE_URL", "postgres://example/db");
+        vars.insert("OIDC_ISSUER", "https://example.test/oidc");
+        vars.insert("API_RESOURCE", "https://example.test");
+        vars.insert("SYNC_SIGNING_KEY", "unused-in-this-test");
+        vars.insert("POWERSYNC_PUBLIC_URL", "https://example.test:8090");
+        if let Some(origins) = origins {
+            vars.insert("CORS_ALLOWED_ORIGINS", origins);
+        }
+        Config::from_source(|name| vars.get(name).map(|v| v.to_string()))
+    }
+
+    #[test]
+    fn cors_is_off_unless_origins_are_named() {
+        assert!(with_origins(None).unwrap().cors_allowed_origins.is_empty());
+        assert!(with_origins(Some(" "))
+            .unwrap()
+            .cors_allowed_origins
+            .is_empty());
+    }
+
+    #[test]
+    fn cors_origins_are_read_as_a_comma_separated_list() {
+        let config = with_origins(Some("https://app.example.com, http://localhost:1420")).unwrap();
+        assert_eq!(
+            config.cors_allowed_origins,
+            vec!["https://app.example.com", "http://localhost:1420"]
+        );
+    }
+
+    #[test]
+    fn a_cors_origin_with_a_path_slash_or_wildcard_fails_fast() {
+        for bad in [
+            "https://app.example.com/",
+            "https://app.example.com/app",
+            "*",
+            "app.example.com",
+            "ftp://app.example.com",
+        ] {
+            let err = with_origins(Some(bad)).unwrap_err();
+            assert!(err.starts_with("CORS_ALLOWED_ORIGINS"), "{bad}: {err}");
+        }
     }
 }

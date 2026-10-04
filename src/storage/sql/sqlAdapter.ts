@@ -1,0 +1,104 @@
+import { systemClock, uuidGen, type Clock, type IdGen, type Repository } from '../Repository'
+import type { SqlContext } from './common'
+import type { SqlExecutor } from './executor'
+import * as clients from './clients'
+import * as entries from './entries'
+import * as invoiceExports from './invoiceExports'
+import * as projects from './projects'
+import * as savedViews from './savedViews'
+import * as search from './search'
+import * as tags from './tags'
+import * as taskLinks from './taskLinks'
+import * as tasks from './tasks'
+import * as workspaces from './workspaces'
+
+/**
+ * The Danger-zone resets. They stay with the host, not in SQL here: they drop
+ * or empty every table and must coordinate with sync (refused while signed
+ * in, sync disconnected first), which only the host can do.
+ */
+export type Maintenance = Pick<Repository, 'wipeAllData' | 'rebuildDatabase'>
+
+export interface SqlAdapterDeps {
+  clock?: Clock
+  ids?: IdGen
+}
+
+/**
+ * The repository over SQL: every read and write the app makes, written once.
+ * The desktop runs it on its SQLite file through Rust; tests run it on Node's
+ * SQLite. Input is validated with the shared Zod schemas inside each write.
+ */
+export function createSqlAdapter(
+  db: SqlExecutor,
+  maintenance: Maintenance,
+  deps: SqlAdapterDeps = {},
+): Repository {
+  const ctx: SqlContext = { db, clock: deps.clock ?? systemClock, ids: deps.ids ?? uuidGen }
+  return {
+    listWorkspaces: () => workspaces.listWorkspaces(ctx),
+    listAllWorkspaces: () => workspaces.listAllWorkspaces(ctx),
+    createWorkspace: (input) => workspaces.createWorkspace(ctx, input),
+    updateWorkspace: (w, baseline) => workspaces.updateWorkspace(ctx, w, baseline),
+    archiveWorkspace: (id) => workspaces.archiveWorkspace(ctx, id),
+    deleteWorkspace: (id) => workspaces.deleteWorkspace(ctx, id),
+
+    listClients: () => clients.listClients(ctx),
+    listAllClients: () => clients.listAllClients(ctx),
+    createClient: (input) => clients.createClient(ctx, input),
+    updateClient: (c, baseline) => clients.updateClient(ctx, c, baseline),
+    archiveClient: (id) => clients.archiveClient(ctx, id),
+    deleteClient: (id) => clients.deleteClient(ctx, id),
+
+    listTags: () => tags.listTags(ctx),
+    listAllTags: () => tags.listAllTags(ctx),
+    createTag: (input) => tags.createTag(ctx, input),
+    updateTag: (t, baseline) => tags.updateTag(ctx, t, baseline),
+    archiveTag: (id) => tags.archiveTag(ctx, id),
+    deleteTag: (id) => tags.deleteTag(ctx, id),
+
+    listSavedViews: () => savedViews.listSavedViews(ctx),
+    createSavedView: (input) => savedViews.createSavedView(ctx, input),
+    updateSavedView: (v, baseline) => savedViews.updateSavedView(ctx, v, baseline),
+    deleteSavedView: (id) => savedViews.deleteSavedView(ctx, id),
+
+    listInvoiceExports: (clientId) => invoiceExports.listInvoiceExports(ctx, clientId),
+    createInvoiceExport: (input) => invoiceExports.createInvoiceExport(ctx, input),
+
+    listProjects: () => projects.listProjects(ctx),
+    listAllProjects: () => projects.listAllProjects(ctx),
+    createProject: (input) => projects.createProject(ctx, input),
+    updateProject: (p, baseline) => projects.updateProject(ctx, p, baseline),
+    archiveProject: (id) => projects.archiveProject(ctx, id),
+
+    listTasks: (filter) => tasks.listTasks(ctx, filter),
+    createTask: (input) => tasks.createTask(ctx, input),
+    updateTask: (t, baseline) => tasks.updateTask(ctx, t, baseline),
+    updateTasks: (pairs) => tasks.updateTasks(ctx, pairs),
+    setTaskDone: (id, done) => tasks.setTaskDone(ctx, id, done),
+
+    createTaskFromIssue: (input, link) => taskLinks.createTaskFromIssue(ctx, input, link),
+    linkTask: (taskId, link) => taskLinks.linkTask(ctx, taskId, link),
+    getTaskLink: (taskId) => taskLinks.getTaskLink(ctx, taskId),
+    getTaskLinkByExternal: (source, externalId) =>
+      taskLinks.getTaskLinkByExternal(ctx, source, externalId),
+    listTaskLinks: () => taskLinks.listTaskLinks(ctx),
+
+    createEntry: (input) => entries.createEntry(ctx, input),
+    startTimer: (taskId, note, deviceId) => entries.startTimer(ctx, taskId, note, deviceId),
+    stopTimer: (id, durationMs) => entries.stopTimer(ctx, id, durationMs),
+    setEntryDuration: (id, durationMs, deviceId) =>
+      entries.setEntryDuration(ctx, id, durationMs, deviceId),
+    getRunningEntries: () => entries.getRunningEntries(ctx),
+    listEntries: (query) => entries.listEntries(ctx, query),
+    listEntriesByTask: (taskId) => entries.listEntriesByTask(ctx, taskId),
+    updateEntry: (id, patch, baseline) => entries.updateEntry(ctx, id, patch, baseline),
+    deleteEntry: (id) => entries.deleteEntry(ctx, id),
+    claimRunningEntry: (id, deviceId) => entries.claimRunningEntry(ctx, id, deviceId),
+
+    search: (query) => search.search(ctx, query),
+
+    wipeAllData: () => maintenance.wipeAllData(),
+    rebuildDatabase: (force) => maintenance.rebuildDatabase(force),
+  }
+}

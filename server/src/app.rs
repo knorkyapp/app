@@ -20,6 +20,10 @@
 //!   address instead (`SmartIpKeyExtractor`), since behind a proxy every
 //!   peer is the proxy.
 //!
+//! - CORS (`tower_http::cors`), only for the origins `CORS_ALLOWED_ORIGINS`
+//!   names — the web app's own address. Outermost, so a browser's preflight
+//!   is answered before the rate limit counts it.
+//!
 //! Both `serve` and `test_support::spawn_app` must run this router through
 //! `into_make_service_with_connect_info::<SocketAddr>()`: the governor's
 //! default key extractor reads the peer IP from `ConnectInfo`, and without
@@ -28,12 +32,13 @@
 use std::time::Duration;
 
 use axum::extract::Request;
-use axum::http::StatusCode;
+use axum::http::{header, HeaderName, HeaderValue, Method, StatusCode};
 use axum::routing::{get, post};
 use axum::Router;
 use tower_governor::governor::GovernorConfigBuilder;
 use tower_governor::key_extractor::SmartIpKeyExtractor;
 use tower_governor::GovernorLayer;
+use tower_http::cors::{AllowOrigin, CorsLayer};
 use tower_http::limit::RequestBodyLimitLayer;
 use tower_http::request_id::{MakeRequestUuid, PropagateRequestIdLayer, SetRequestIdLayer};
 use tower_http::timeout::TimeoutLayer;
@@ -57,6 +62,34 @@ const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
 /// for below. `tower_http::request_id::X_REQUEST_ID` is the same value but
 /// private to that crate, so `make_span` needs its own copy to read it back.
 const REQUEST_ID_HEADER: &str = "x-request-id";
+
+/// How long a browser may cache a preflight answer.
+const CORS_MAX_AGE: Duration = Duration::from_secs(600);
+
+/// CORS for exactly these origins, or none when the list is empty: what the
+/// web app calls, with the headers the upload protocol sends.
+fn cors(origins: &[String]) -> Option<CorsLayer> {
+    if origins.is_empty() {
+        return None;
+    }
+    let origins: Vec<HeaderValue> = origins
+        .iter()
+        .filter_map(|origin| HeaderValue::from_str(origin).ok())
+        .collect();
+    Some(
+        CorsLayer::new()
+            .allow_origin(AllowOrigin::list(origins))
+            .allow_methods([Method::GET, Method::POST])
+            .allow_headers([
+                header::AUTHORIZATION,
+                header::CONTENT_TYPE,
+                HeaderName::from_static("x-sync-protocol"),
+                HeaderName::from_static("x-sync-device"),
+                HeaderName::from_static("x-sync-client"),
+            ])
+            .max_age(CORS_MAX_AGE),
+    )
+}
 
 pub fn router(state: AppState) -> Router {
     // Every route but upload: the default 30 s timeout.
@@ -98,7 +131,8 @@ pub fn router(state: AppState) -> Router {
         governed.layer(GovernorLayer::new(limit.finish().expect(NON_ZERO)))
     };
 
-    Router::new()
+    let cors = cors(&state.cors_allowed_origins);
+    let router = Router::new()
         .route("/health", get(health::health))
         .merge(governed)
         .layer(RequestBodyLimitLayer::new(MAX_BODY_BYTES))
@@ -111,7 +145,11 @@ pub fn router(state: AppState) -> Router {
         // Outermost: assigns the id (or keeps the caller's own) before
         // anything else — including `make_span` above — sees the request.
         .layer(SetRequestIdLayer::x_request_id(MakeRequestUuid))
-        .with_state(state)
+        .with_state(state);
+    match cors {
+        Some(layer) => router.layer(layer),
+        None => router,
+    }
 }
 
 /// One span per request: method, path and the request id `SetRequestIdLayer`

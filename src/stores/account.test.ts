@@ -1,6 +1,13 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { settingKey } from '@/config/app'
+import { __setSyncBackend } from '@/platform'
+import { createDesktopSyncBackend } from '@/platform/desktopSyncBackend'
+
+// These tests drive the stores against the desktop's Rust commands (`invoke`
+// is mocked below), so they use the desktop's sync backend rather than the
+// signed-out stand-in every test starts with.
+beforeEach(() => __setSyncBackend(createDesktopSyncBackend()))
 
 type Answer = unknown | (() => unknown)
 
@@ -282,14 +289,33 @@ describe('account store', () => {
    * whole flow is unavailable — and must present as unavailable rather than
    * as a sign-in that fails when clicked.
    */
-  it('is unavailable outside the desktop shell, and does not call Rust', async () => {
-    tauri = false
+  it('finishes a sign-in the web app came back from, on load', async () => {
+    const backend = createDesktopSyncBackend()
+    __setSyncBackend({ ...backend, completedSignIn: async () => SIGNED_IN })
     const account = await freshStore()
 
     await account.load()
 
-    expect(account.available).toBe(false)
-    expect(calls).toHaveLength(0)
+    expect(account.signedIn).toBe(true)
+    expect(account.lastSubject).toBe('user-1')
+    // and the first sync started, as after a sign-in on the desktop
+    expect(calls.map((c) => c.cmd)).toContain('sync_prepare')
+  })
+
+  it('shows why a sign-in the web app came back from failed', async () => {
+    const backend = createDesktopSyncBackend()
+    __setSyncBackend({
+      ...backend,
+      completedSignIn: async () => {
+        throw new Error('the sign-in redirect did not match this attempt')
+      },
+    })
+    const account = await freshStore()
+
+    await account.load()
+
+    expect(account.signedIn).toBe(false)
+    expect(account.error).toContain('did not match this attempt')
   })
 
   it('treats an unreadable credential store as signed out rather than failing to load', async () => {

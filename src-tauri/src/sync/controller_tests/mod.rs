@@ -14,10 +14,10 @@ use std::sync::atomic::AtomicUsize;
 use serde_json::{json, Value};
 
 use crate::db;
-use crate::models::{NewClient, NewProject, NewTask, NewWorkspace};
 use crate::sync::schema::{raw_table, table_columns, SYNCED_TABLES};
 use crate::sync::status::SyncState;
 use crate::sync::test_support::{FakeTokens, MockApi};
+use crate::test_rows::{self as rows, text};
 
 // ---- doubles ----
 
@@ -264,66 +264,23 @@ impl Harness {
     }
 }
 
-fn workspace(name: &str) -> NewWorkspace {
-    NewWorkspace {
-        name: name.into(),
-        color: "#123456".into(),
-        icon: String::new(),
-        organization_id: None,
-        hourly_rate_cents: None,
-        currency: "EUR".into(),
-        sort_order: 0,
-    }
+/// A workspace named `name`; returns its id.
+fn workspace(c: &Connection, name: &str) -> String {
+    rows::insert(c, "workspaces", &[("name", text(name))])
 }
 
 /// A workspace, a client, a project and a task: four synced rows.
 fn seed_rows(c: &Connection) -> i64 {
-    let ws = db::create_workspace(c, workspace("Consulting")).unwrap();
-    let client = db::create_client(
-        c,
-        NewClient {
-            workspace_id: ws.id.clone(),
-            name: "Acme".into(),
-            color: "#ff0000".into(),
-            icon: String::new(),
-            hourly_rate_cents: None,
-            currency: "EUR".into(),
-            lexware_contact_id: None,
-            tax_type: "net".into(),
-            tax_rate_percentage: 19.0,
-            goals: vec![],
-        },
-    )
-    .unwrap();
-    let project = db::create_project(
-        c,
-        NewProject {
-            workspace_id: ws.id.clone(),
-            name: "Website".into(),
-            color: "#00ff00".into(),
-            client_id: Some(client.id),
-            hourly_rate_cents: None,
-        },
-    )
-    .unwrap();
-    db::create_task(
-        c,
-        NewTask {
-            project_id: project.id,
-            title: "Ship it".into(),
-            estimate_minutes: None,
-            billable: true,
-            notes: String::new(),
-            tag_ids: vec![],
-        },
-    )
-    .unwrap();
+    let ws = workspace(c, "Consulting");
+    let client = rows::client(c, &ws);
+    let project = rows::project(c, &ws, Some(&client));
+    rows::task(c, &project);
     4
 }
 
 /// The workspace `App.vue`'s `ensureDefault` creates on a fresh install.
 fn seed_default_workspace(c: &Connection) {
-    db::create_workspace(c, workspace("My Workspace")).unwrap();
+    workspace(c, "My Workspace");
 }
 
 /// Sync on after an upload-and-merge of four rows, which are all still

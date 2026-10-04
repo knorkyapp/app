@@ -1,0 +1,121 @@
+// A task's link to the issue it was created from.
+
+import type { NewTask, Task } from '@/domain/types'
+import { newTaskLinkSchema } from '@/domain/schemas'
+import type { IssueSource, NewTaskLink, TaskLink } from '../Repository'
+import type { SqlRow } from './executor'
+import { exists, first, pairId, str, type SqlContext } from './common'
+import { insertTask, validateTask } from './tasks'
+
+function mapTaskLink(row: SqlRow): TaskLink {
+  return {
+    taskId: str(row, 'task_id'),
+    source: str(row, 'source') as IssueSource,
+    externalId: str(row, 'external_id'),
+    identifier: str(row, 'identifier'),
+    url: str(row, 'url'),
+    linkedAt: str(row, 'linked_at'),
+  }
+}
+
+const INSERT_LINK = `INSERT INTO task_links (id, task_id, source, external_id, identifier, url, linked_at)
+  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`
+
+/** SQLite's constraint messages, said in terms of links. */
+function linkError(err: unknown, taskId: string, identifier: string): Error {
+  const message = err instanceof Error ? err.message : String(err)
+  if (message.includes('UNIQUE') || message.includes('PRIMARY KEY')) {
+    return new Error(`issue ${identifier} is already linked to a task`)
+  }
+  if (message.includes('FOREIGN KEY')) return new Error(`task ${taskId} not found`)
+  return err instanceof Error ? err : new Error(message)
+}
+
+/**
+ * Create a task and its issue link in ONE transaction: a failed link must not
+ * leave an orphan task behind. The unique index on (source, external_id) is
+ * what rejects a second task for the same issue.
+ */
+export async function createTaskFromIssue(
+  ctx: SqlContext,
+  input: NewTask,
+  link: NewTaskLink,
+): Promise<Task> {
+  const t = validateTask(input)
+  const l = newTaskLinkSchema.parse(link)
+  return ctx.db.transaction(async (tx) => {
+    const task = await insertTask(ctx, tx, t)
+    try {
+      await tx.run(INSERT_LINK, [
+        pairId(task.id, l.source),
+        task.id,
+        l.source,
+        l.externalId,
+        l.identifier,
+        l.url,
+        ctx.clock.nowIso(),
+      ])
+    } catch (err) {
+      throw linkError(err, task.id, l.identifier)
+    }
+    return task
+  })
+}
+
+/**
+ * Link a task that already exists — the same row `createTaskFromIssue`
+ * writes, made after the fact. The unique index on (task_id, source) refuses
+ * a second issue for the task; the one on (source, external_id) refuses a
+ * second task for the issue.
+ */
+export async function linkTask(
+  ctx: SqlContext,
+  taskId: string,
+  link: NewTaskLink,
+): Promise<TaskLink> {
+  const l = newTaskLinkSchema.parse(link)
+  return ctx.db.transaction(async (tx) => {
+    // Checked here because the foreign key is deferred: inside a transaction
+    // it fires only at COMMIT, with SQLite's generic message. Any task row
+    // counts, as it does for the foreign key.
+    if (!(await exists(tx, 'SELECT 1 FROM tasks WHERE id = ?', [taskId]))) {
+      throw new Error(`task ${taskId} not found`)
+    }
+    const linkedAt = ctx.clock.nowIso()
+    try {
+      await tx.run(INSERT_LINK, [
+        pairId(taskId, l.source),
+        taskId,
+        l.source,
+        l.externalId,
+        l.identifier,
+        l.url,
+        linkedAt,
+      ])
+    } catch (err) {
+      throw linkError(err, taskId, l.identifier)
+    }
+    return { taskId, ...l, linkedAt }
+  })
+}
+
+export async function getTaskLink(ctx: SqlContext, taskId: string): Promise<TaskLink | null> {
+  const row = await first(ctx.db, 'SELECT * FROM task_links WHERE task_id = ?', [taskId])
+  return row ? mapTaskLink(row) : null
+}
+
+export async function getTaskLinkByExternal(
+  ctx: SqlContext,
+  source: IssueSource,
+  externalId: string,
+): Promise<TaskLink | null> {
+  const row = await first(ctx.db, 'SELECT * FROM task_links WHERE source = ? AND external_id = ?', [
+    source,
+    externalId,
+  ])
+  return row ? mapTaskLink(row) : null
+}
+
+export async function listTaskLinks(ctx: SqlContext): Promise<TaskLink[]> {
+  return (await ctx.db.all('SELECT * FROM task_links')).map(mapTaskLink)
+}

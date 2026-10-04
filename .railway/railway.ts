@@ -1,0 +1,167 @@
+/**
+ * The hosted deployment on Railway: five services built from this repository,
+ * and the volume that holds every account. `railway config plan` shows what
+ * would change; `railway config apply` changes it. See docs/deploy-railway.md.
+ *
+ * An apply can delete what this file leaves out: never remove the postgres
+ * service or its volume from it.
+ *
+ * Secrets stay on Railway: `preserve()` keeps the value already set there,
+ * and none is ever written here.
+ */
+import { defineRailway, github, preserve, project, service, volume } from 'railway/iac'
+import identity from '../src/config/app-identity.json' with { type: 'json' }
+
+/** The hosted addresses. Fixed for good, whatever the app is called: the
+ *  sign-in address issues every token, and every desktop build has the API
+ *  address built in. */
+const DOMAIN = 'knorky.com'
+const AUTH = `https://auth.${DOMAIN}`
+const AUTH_ADMIN = `https://auth-admin.${DOMAIN}`
+const API = `https://api.${DOMAIN}`
+const SYNC = `https://sync.${DOMAIN}`
+const WEB = `https://app.${DOMAIN}`
+
+const REPO = 'dantio/Knorky'
+const REGION = 'europe-west4-drams3a'
+
+/** A Railway reference to another service's variable, resolved by Railway. */
+const ref = (svc: string, name: string) => '${{' + svc + '.' + name + '}}'
+
+/** A database on the shared Postgres, over the private network. */
+const pgUrl = (scheme: string, db: string) =>
+  `${scheme}://${ref('postgres', 'POSTGRES_USER')}:${ref('postgres', 'POSTGRES_PASSWORD')}` +
+  `@${ref('postgres', 'RAILWAY_PRIVATE_DOMAIN')}:5432/${db}`
+
+/** The web app's build-time variables, named as `buildEnvName` in src/config/app.ts. */
+const buildEnv = (name: string) => `VITE_${identity.slug.toUpperCase()}_${name}`
+
+/** Railway rebuilds a service only when a push touches one of these. */
+const dockerfile = (dockerfilePath: string, watchPatterns: string[]) => ({
+  buildEnvironment: 'V3' as const,
+  builder: 'DOCKERFILE' as const,
+  dockerfilePath,
+  watchPatterns,
+})
+
+export default defineRailway(() => {
+  const repo = github(REPO, { checkSuites: false })
+
+  const postgresVolume = volume('postgres-volume', {
+    alerts: { usage: { '80': {}, '95': {}, '100': {} } },
+    allowOnlineResize: true,
+    region: REGION,
+    sizeMB: 50000,
+  })
+
+  // No public domain: nothing outside the project needs the database.
+  const postgres = service('postgres', {
+    source: repo,
+    build: dockerfile('deploy/railway/postgres/Dockerfile', [
+      '/deploy/railway/postgres/**',
+      '/docker/postgres-init/**',
+    ]),
+    replicas: { [REGION]: 1 },
+    volumeMounts: { '/var/lib/postgresql/data': postgresVolume },
+    env: {
+      POSTGRES_USER: identity.slug,
+      POSTGRES_PASSWORD: preserve(),
+      POSTGRES_DB: 'postgres',
+    },
+  })
+
+  const logto = service('logto', {
+    source: repo,
+    build: dockerfile('deploy/railway/logto/Dockerfile', ['/deploy/railway/logto/**']),
+    replicas: { [REGION]: 1 },
+    domains: [
+      { domain: `auth.${DOMAIN}`, port: 3001 },
+      // Only for setting Logto up; can be removed between setup sessions.
+      { domain: `auth-admin.${DOMAIN}`, port: 3002 },
+    ],
+    env: {
+      PORT: '3001',
+      ADMIN_PORT: '3002',
+      TRUST_PROXY_HEADER: '1',
+      DB_URL: pgUrl('postgres', 'logto'),
+      ENDPOINT: AUTH,
+      ADMIN_ENDPOINT: AUTH_ADMIN,
+    },
+  })
+
+  const api = service('api', {
+    source: github(REPO, { checkSuites: false, rootDirectory: '/server' }),
+    build: dockerfile('Dockerfile', ['/server/**']),
+    // The first boot runs the migrations before it answers.
+    healthcheck: '/health',
+    healthcheckTimeout: 300,
+    replicas: { [REGION]: 1 },
+    domains: [`api.${DOMAIN}`],
+    env: {
+      PORT: '8080',
+      // The private network is IPv6-only in older projects; this accepts both.
+      BIND: '[::]:8080',
+      // Every request comes through Railway's edge, which sets the header
+      // itself, so it cannot be forged. Without it all users share one
+      // rate limit.
+      TRUST_PROXY_HEADER: '1',
+      DATABASE_URL: pgUrl('postgresql', identity.slug),
+      OIDC_ISSUER: `${ref('logto', 'ENDPOINT')}/oidc`,
+      API_RESOURCE: API,
+      POWERSYNC_PUBLIC_URL: SYNC,
+      SYNC_SIGNING_KEY: preserve(),
+      RUST_LOG: 'info,sync_api=info,tower_http=debug',
+      // The web app's exact origin: without it the browser blocks every
+      // request the web app makes. PowerSync already allows any origin.
+      CORS_ALLOWED_ORIGINS: WEB,
+    },
+  })
+
+  const powersync = service('powersync', {
+    source: repo,
+    build: dockerfile('deploy/railway/powersync/Dockerfile', [
+      '/deploy/railway/powersync/**',
+      '/docker/powersync/**',
+    ]),
+    healthcheck: '/probes/readiness',
+    healthcheckTimeout: 300,
+    replicas: { [REGION]: 1 },
+    domains: [`sync.${DOMAIN}`],
+    env: {
+      PORT: '8080',
+      PS_DATA_SOURCE_URI: pgUrl('postgresql', identity.slug),
+      PS_STORAGE_URI: pgUrl('postgresql', 'powersync'),
+      PS_JWKS_URI: `http://${ref('api', 'RAILWAY_PRIVATE_DOMAIN')}:8080/.well-known/jwks.json`,
+    },
+  })
+
+  // The `VITE_` variables are read at build time: a change needs a rebuild.
+  const web = service('web', {
+    source: repo,
+    build: dockerfile('deploy/railway/web/Dockerfile', [
+      '/src/**',
+      '/deploy/railway/web/**',
+      '/index.html',
+      '/package.json',
+      '/pnpm-lock.yaml',
+      '/pnpm-workspace.yaml',
+      '/tsconfig.json',
+      '/tsconfig.node.json',
+      '/typed-router.d.ts',
+      '/vite.config.ts',
+    ]),
+    healthcheck: '/',
+    healthcheckTimeout: 300,
+    replicas: { [REGION]: 1 },
+    domains: [`app.${DOMAIN}`],
+    env: {
+      PORT: '8080',
+      [buildEnv('LOGIN_URL')]: `${AUTH}/oidc`,
+      [buildEnv('API_URL')]: API,
+    },
+  })
+
+  return project(identity.name, {
+    resources: [postgres, postgresVolume, logto, api, powersync, web],
+  })
+})

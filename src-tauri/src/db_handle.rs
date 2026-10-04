@@ -265,19 +265,21 @@ fn failed() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::NewWorkspace;
 
-    /// The same values `db::tests`' `sample_workspace` fixture uses.
-    fn sample_workspace() -> NewWorkspace {
-        NewWorkspace {
-            name: "WS".into(),
-            color: "#123456".into(),
-            icon: String::new(),
-            organization_id: None,
-            hourly_rate_cents: None,
-            currency: "EUR".into(),
-            sort_order: 0,
-        }
+    /// A workspace row, as a write through the handle would leave it.
+    fn add_workspace(c: &Connection) -> Result<String, String> {
+        Ok(crate::test_rows::workspace(c))
+    }
+
+    /// The ids of every workspace — a read through the handle.
+    fn workspace_ids(c: &Connection) -> Result<Vec<String>, String> {
+        let mut stmt = c
+            .prepare("SELECT id FROM workspaces")
+            .map_err(|e| e.to_string())?;
+        let ids = stmt
+            .query_map([], |r| r.get(0))
+            .map_err(|e| e.to_string())?;
+        ids.collect::<Result<_, _>>().map_err(|e| e.to_string())
     }
 
     async fn open_in(dir: &tempfile::TempDir, name: &str) -> AppDb {
@@ -306,12 +308,9 @@ mod tests {
     async fn write_and_read_see_the_same_file() {
         let dir = tempfile::tempdir().unwrap();
         let db = open_in(&dir, "z.db").await;
-        let ws = db
-            .write(|c| crate::db::create_workspace(c, sample_workspace()))
-            .await
-            .unwrap();
-        let all = db.read(crate::db::list_workspaces).await.unwrap();
-        assert!(all.iter().any(|w| w.id == ws.id));
+        let ws = db.write(add_workspace).await.unwrap();
+        let all = db.read(workspace_ids).await.unwrap();
+        assert!(all.contains(&ws));
     }
 
     #[tokio::test]
@@ -320,9 +319,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let from = dir.path().join("z.db");
         let db = AppDb::new(crate::db::open(&from).await.unwrap());
-        db.write(|c| crate::db::list_workspaces(c).map(|_| ()))
-            .await
-            .unwrap();
+        db.write(|c| workspace_ids(c).map(|_| ())).await.unwrap();
         db.close().await.unwrap();
         std::fs::rename(&from, dir.path().join("moved.db"))
             .expect("file still held open after close()");
@@ -333,7 +330,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let db = open_in(&dir, "z.db").await;
         db.close().await.unwrap();
-        assert!(db.read(crate::db::list_workspaces).await.is_err());
+        assert!(db.read(workspace_ids).await.is_err());
     }
 
     /// Length of `path` plus `suffix` (e.g. "-wal"), or `None` when absent.
@@ -356,12 +353,9 @@ mod tests {
         let from = dir.path().join("z.db");
         let to = dir.path().join("moved.db");
         let db = AppDb::new(crate::db::open(&from).await.unwrap());
-        db.read(crate::db::list_workspaces).await.unwrap();
-        let ws = db
-            .write(|c| crate::db::create_workspace(c, sample_workspace()))
-            .await
-            .unwrap();
-        db.read(crate::db::list_workspaces).await.unwrap();
+        db.read(workspace_ids).await.unwrap();
+        let ws = db.write(add_workspace).await.unwrap();
+        db.read(workspace_ids).await.unwrap();
         db.close().await.unwrap();
 
         assert!(
@@ -373,9 +367,9 @@ mod tests {
         std::fs::rename(&from, &to).unwrap();
         db.install(crate::db::open(&to).await.unwrap()).await;
 
-        let all = db.read(crate::db::list_workspaces).await.unwrap();
+        let all = db.read(workspace_ids).await.unwrap();
         assert!(
-            all.iter().any(|w| w.id == ws.id),
+            all.contains(&ws),
             "the workspace written before close() must be in the moved file"
         );
     }
@@ -393,7 +387,7 @@ mod tests {
             .await
             .is_ok());
         db.close().await.unwrap();
-        assert!(db.read(crate::db::list_workspaces).await.is_err());
+        assert!(db.read(workspace_ids).await.is_err());
     }
 
     #[tokio::test]
@@ -418,7 +412,7 @@ mod tests {
         let db = AppDb::new(crate::db::open_stand_in());
         db.close().await.unwrap();
         db.mark_failed().await;
-        let err = db.read(crate::db::list_workspaces).await.unwrap_err();
+        let err = db.read(workspace_ids).await.unwrap_err();
         assert!(err.contains("restart"), "{err}");
         assert!(!err.contains("moment"), "{err}");
     }
@@ -441,17 +435,13 @@ mod tests {
     async fn disconnect_leaves_the_handle_open_and_usable() {
         let dir = tempfile::tempdir().unwrap();
         let db = open_in(&dir, "z.db").await;
-        db.write(|c| crate::db::create_workspace(c, sample_workspace()).map(|_| ()))
-            .await
-            .unwrap();
+        db.write(|c| add_workspace(c).map(|_| ())).await.unwrap();
 
         db.disconnect().await.unwrap();
 
         // unlike close(), the file stays mounted: reads and writes still work
-        assert_eq!(db.read(crate::db::list_workspaces).await.unwrap().len(), 1);
-        db.write(|c| crate::db::create_workspace(c, sample_workspace()).map(|_| ()))
-            .await
-            .unwrap();
+        assert_eq!(db.read(workspace_ids).await.unwrap().len(), 1);
+        db.write(|c| add_workspace(c).map(|_| ())).await.unwrap();
     }
 
     #[tokio::test]
@@ -475,6 +465,6 @@ mod tests {
         db.close().await.unwrap();
         db.install(crate::db::open(dir.path().join("z.db")).await.unwrap())
             .await;
-        assert!(db.read(crate::db::list_workspaces).await.is_ok());
+        assert!(db.read(workspace_ids).await.is_ok());
     }
 }

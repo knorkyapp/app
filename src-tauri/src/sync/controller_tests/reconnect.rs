@@ -150,8 +150,7 @@ async fn a_change_queued_while_halted_uploads_on_restart_without_another_write()
     let h = harness_with(uploads_only()).await;
     h.enable(FirstRunChoice::Connect).await.unwrap();
     halt(&h).await;
-    h.write(|c| db::create_workspace(c, workspace("queued while halted")).unwrap())
-        .await;
+    h.write(|c| workspace(c, "queued while halted")).await;
     assert_eq!(h.queue_len().await, 1);
 
     restart(&h).await;

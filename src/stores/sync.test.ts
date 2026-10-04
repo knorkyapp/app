@@ -6,6 +6,14 @@ import {
   SYNC_APPLIED_EVENT,
   SYNC_STATUS_EVENT,
 } from './sync'
+import { __setSyncBackend } from '@/platform'
+import { createDesktopSyncBackend } from '@/platform/desktopSyncBackend'
+import { signedOutBackend } from '@/platform/testing/signedOutBackend'
+
+// These tests drive the stores against the desktop's Rust commands (`invoke`
+// is mocked below), so they use the desktop's sync backend rather than the
+// signed-out stand-in every test starts with.
+beforeEach(() => __setSyncBackend(createDesktopSyncBackend()))
 
 type Handler<T = unknown> = (event: { payload: T }) => void
 type Answer = unknown | (() => unknown)
@@ -93,22 +101,20 @@ describe('sync store', () => {
    * action must resolve quietly rather than reach for `invoke`, which would
    * throw or hang without a bridge to answer it.
    */
-  it('is a no-op outside Tauri', async () => {
-    tauri = false
+  it('signed out, reads nothing and refuses what needs an account', async () => {
+    __setSyncBackend(signedOutBackend())
     const sync = await freshStore()
 
     await sync.load()
-    expect(await sync.prepare()).toBeUndefined()
+    expect(sync.status?.state).toBe('off')
     expect(await sync.firstSyncPending()).toBe(false)
-    await sync.enable('connect')
-    await sync.disable(false)
-    await sync.reset(false)
     await sync.loadRejections()
-    await sync.dismiss(1)
+    expect(sync.rejections).toEqual([])
     expect(await sync.history('tasks', 'row-1')).toEqual([])
+    await expect(sync.prepare()).rejects.toThrow('not signed in')
+    await expect(sync.enable('connect')).rejects.toThrow('not signed in')
 
     expect(calls).toHaveLength(0)
-    expect(sync.status).toBeNull()
   })
 
   it('subscribes to both events, then asks for the current status, then loads rejections', async () => {

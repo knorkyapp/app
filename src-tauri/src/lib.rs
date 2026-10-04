@@ -9,8 +9,10 @@ pub mod db_handle;
 pub mod identity;
 mod idle;
 mod migrations;
-pub mod models;
+mod sql_bridge;
 pub mod sync;
+#[cfg(test)]
+mod test_rows;
 #[cfg(windows)]
 mod thumbbar;
 mod tray;
@@ -952,6 +954,7 @@ pub fn run() {
             // signs in never calls into it, but every command takes the state
             // and Tauri panics on unmanaged state.
             app.manage(auth::AuthState::default());
+            app.manage(sql_bridge::SqlTransactions::default());
             // Resume sync at launch, now that the database is open, the
             // device id is settled, and sync's and auth's state are both
             // mounted. Spawned rather than awaited: `setup` must return
@@ -986,56 +989,11 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            commands::list_workspaces,
-            commands::list_all_workspaces,
-            commands::create_workspace,
-            commands::update_workspace,
-            commands::archive_workspace,
-            commands::delete_workspace,
-            commands::list_clients,
-            commands::list_all_clients,
-            commands::create_client,
-            commands::update_client,
-            commands::archive_client,
-            commands::delete_client,
-            commands::list_projects,
-            commands::list_all_projects,
-            commands::create_project,
-            commands::update_project,
-            commands::archive_project,
-            commands::list_tasks,
-            commands::create_task,
-            commands::update_task,
-            commands::update_tasks,
-            commands::set_task_done,
-            commands::create_task_from_issue,
-            commands::link_task,
-            commands::get_task_link,
-            commands::get_task_link_by_external,
-            commands::list_task_links,
-            commands::create_entry,
-            commands::start_timer,
-            commands::stop_timer,
-            commands::set_entry_duration,
-            commands::claim_running_entry,
-            commands::get_running_entries,
-            commands::list_entries,
-            commands::list_entries_by_task,
-            commands::update_entry,
-            commands::delete_entry,
-            commands::search,
-            commands::list_tags,
-            commands::list_all_tags,
-            commands::create_tag,
-            commands::update_tag,
-            commands::archive_tag,
-            commands::delete_tag,
-            commands::list_saved_views,
-            commands::create_saved_view,
-            commands::update_saved_view,
-            commands::delete_saved_view,
-            commands::list_invoice_exports,
-            commands::create_invoice_export,
+            sql_bridge::sql_query,
+            sql_bridge::sql_begin,
+            sql_bridge::sql_run,
+            sql_bridge::sql_commit,
+            sql_bridge::sql_rollback,
             commands::set_overlay_badge,
             commands::set_tray_running,
             commands::quit_app,

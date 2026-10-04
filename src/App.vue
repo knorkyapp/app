@@ -91,14 +91,15 @@ onMounted(async () => {
   try {
     dbError.value = await invoke<string | null>('db_error')
   } catch (e) {
-    // A web build has no such command, which is expected and not an error.
-    // Anything else — a dropped handler, a broken IPC — must not be read as
-    // "the database is fine" without a trace, or the shell mounts silently
-    // over the stand-in.
+    dbError.value = null
+    // The web app has no backend and opens no database file: nothing to ask.
+    if (!isTauri()) return
+    // On the desktop, anything — a dropped handler, a broken IPC — must not be
+    // read as "the database is fine" without a trace, or the shell mounts
+    // silently over the stand-in.
     if (!/not found/i.test(String(e))) {
       console.error('could not ask the backend whether the database opened', e)
     }
-    dbError.value = null
   }
   if (dbError.value) {
     dbPath.value = await invoke<string>('get_db_path').catch(() => '')
