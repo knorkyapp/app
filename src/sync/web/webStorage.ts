@@ -46,6 +46,29 @@ export const browserSessionStore: SessionStore = {
 /** Whether a session is stored, without loading anything else. */
 export const hasStoredSession = (): boolean => read(localStorage, SESSION_KEY) !== null
 
+const storedSubject = (): string | null => read<Session>(localStorage, SESSION_KEY)?.subject ?? null
+
+/**
+ * Calls `onChange` when another tab signs in, signs out, or signs in as
+ * someone else. All tabs share one browser database, so a tab still showing
+ * the old account must not stay open on it. A token refresh in another tab
+ * rewrites the session too, for the same account, and does not count.
+ * Returns the function that stops watching.
+ */
+export function watchSessionInOtherTabs(onChange: () => void): () => void {
+  let subject = storedSubject()
+  const listener = (e: StorageEvent) => {
+    // A null key means the other tab cleared all storage.
+    if (e.key !== SESSION_KEY && e.key !== null) return
+    const next = storedSubject()
+    if (next === subject) return
+    subject = next
+    onChange()
+  }
+  window.addEventListener('storage', listener)
+  return () => window.removeEventListener('storage', listener)
+}
+
 /** Kept for the tab only: a sign-in started in one tab ends in the same tab. */
 export const pendingSignIn = {
   load: (): PendingSignIn | null => read(sessionStorage, PENDING_KEY),

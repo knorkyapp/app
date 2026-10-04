@@ -28,6 +28,10 @@ async function start(): Promise<void> {
   if (!isTauri()) {
     const { handleSignInCallback } = await import('./platform/webSyncBackend')
     await handleSignInCallback()
+    // A sign-in or sign-out in another tab changes which database this tab
+    // should be on: start over, as the signing tab does.
+    const { watchSessionInOtherTabs } = await import('./sync/web/webStorage')
+    watchSessionInOtherTabs(() => window.location.reload())
   }
   createApp(App).use(createPinia()).use(router).use(i18n).mount('#app')
 }
