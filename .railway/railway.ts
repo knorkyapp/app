@@ -20,6 +20,7 @@ const AUTH = `https://auth.${DOMAIN}`
 const AUTH_ADMIN = `https://auth-admin.${DOMAIN}`
 const API = `https://api.${DOMAIN}`
 const SYNC = `https://sync.${DOMAIN}`
+const WEB = `https://app.${DOMAIN}`
 
 const REPO = 'dantio/Knorky'
 const REGION = 'europe-west4-drams3a'
@@ -90,7 +91,7 @@ export default defineRailway(() => {
 
   const api = service('api', {
     source: github(REPO, { checkSuites: false, rootDirectory: '/server' }),
-    build: dockerfile('Dockerfile', ['/server/**', '/deploy/railway/api/**']),
+    build: dockerfile('Dockerfile', ['/server/**']),
     // The first boot runs the migrations before it answers.
     healthcheck: '/health',
     healthcheckTimeout: 300,
@@ -110,6 +111,9 @@ export default defineRailway(() => {
       POWERSYNC_PUBLIC_URL: SYNC,
       SYNC_SIGNING_KEY: preserve(),
       RUST_LOG: 'info,sync_api=info,tower_http=debug',
+      // The web app's exact origin: without it the browser blocks every
+      // request the web app makes. PowerSync already allows any origin.
+      CORS_ALLOWED_ORIGINS: WEB,
     },
   })
 
@@ -131,9 +135,9 @@ export default defineRailway(() => {
     },
   })
 
-  // Not connected to the repository yet: its build files reach `main` with
-  // the web app's branch. The `VITE_` variables are read at build time.
+  // The `VITE_` variables are read at build time: a change needs a rebuild.
   const web = service('web', {
+    source: repo,
     build: dockerfile('deploy/railway/web/Dockerfile', [
       '/src/**',
       '/deploy/railway/web/**',
