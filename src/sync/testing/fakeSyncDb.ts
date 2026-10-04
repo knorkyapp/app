@@ -42,6 +42,11 @@ export function syncSqlOver(raw: DatabaseSync): SyncSql {
 export async function openFakeSyncDb(): Promise<FakeSyncDb> {
   const { db: raw } = openNodeDatabase()
   raw.exec('CREATE TABLE ps_crud (id INTEGER PRIMARY KEY AUTOINCREMENT, data TEXT, tx_id INTEGER)')
+  // PowerSync's write-only virtual table the back-fill inserts into; a plain
+  // table here, so a test can read back what was queued, in order.
+  raw.exec(
+    'CREATE TABLE powersync_crud (seq INTEGER PRIMARY KEY AUTOINCREMENT, op, id, type, data, metadata)',
+  )
   const sql = syncSqlOver(raw)
   const columns = await readColumns(sql)
 
