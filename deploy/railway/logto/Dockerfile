@@ -1,4 +1,4 @@
-# Logto for Railway. Built from the repo root (see railway.json).
+# Logto for Railway. Built from the repo root (see .railway/railway.ts).
 #
 # Only here because Railway's config file cannot name an image or override
 # its entrypoint; this is docker-compose.yml's `logto` service, pinned to

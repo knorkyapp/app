@@ -1,4 +1,4 @@
-# Postgres for Railway. Built from the repo root (see railway.json).
+# Postgres for Railway. Built from the repo root (see .railway/railway.ts).
 #
 # Railway's own Postgres template cannot run with `wal_level = logical` --
 # the image rewrites `postgresql.auto.conf`, so `ALTER SYSTEM` reverts -- and
