@@ -1,9 +1,10 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
-import { createRouter, createWebHashHistory } from 'vue-router'
+import { createRouter } from 'vue-router'
 import { routes } from 'vue-router/auto-routes'
 import { i18n } from './i18n'
 import { installPanelGuard } from './router/panelGuard'
+import { appHistory } from './router/history'
 import App from './App.vue'
 import { isTauri } from './storage'
 import '@fontsource/iosevka/400.css'
@@ -18,7 +19,7 @@ import './styles/tokens.css'
 import './styles/phone.css'
 
 const router = createRouter({
-  history: createWebHashHistory(), // hash history: robust under tauri:// and static hosting
+  history: appHistory(), // the desktop keeps `#/…`, the web app uses real paths
   routes,
 })
 installPanelGuard(router)
