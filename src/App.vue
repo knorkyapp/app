@@ -15,6 +15,7 @@ import { useTimerSafety } from '@/composables/useTimerSafety'
 import { useDesktopTaskbar } from '@/composables/useDesktopTaskbar'
 import { useFirstSyncGate } from '@/composables/useFirstSyncGate'
 import { useSidebarWidth } from '@/composables/useSidebarWidth'
+import { useIsPhone } from '@/composables/useIsPhone'
 import { useTrayIndicator } from '@/composables/useTrayIndicator'
 import { useKeymap } from '@/composables/useKeymap'
 import { useBackupScheduler } from '@/composables/useBackupScheduler'
@@ -46,6 +47,7 @@ useTimerSafety()
 const taskbar = useDesktopTaskbar()
 const firstSync = useFirstSyncGate()
 const sidebar = useSidebarWidth()
+const isPhone = useIsPhone()
 
 // Running indicator badge on the taskbar overlay and the system tray.
 useTrayIndicator()
@@ -112,7 +114,8 @@ onMounted(async () => {
         </div>
       </main>
       <SidePanel />
-      <RightBar />
+      <!-- a phone has no room for the rail: the status bar carries its buttons -->
+      <RightBar v-if="!isPhone" />
     </div>
     <StatusBar />
     <IdleDialog
@@ -175,5 +178,15 @@ onMounted(async () => {
      don't (short Tasks views) lay out identically. */
   scrollbar-gutter: stable;
   padding: var(--space-6);
+}
+/* A phone: the sidebar slides in over the content instead of taking a
+   column, the rail is gone, and the page keeps a thin margin. */
+@media (max-width: 640px) {
+  .app {
+    grid-template-columns: 1fr auto;
+  }
+  .page-scroll {
+    padding: var(--space-3) var(--space-2);
+  }
 }
 </style>
