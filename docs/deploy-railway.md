@@ -1,10 +1,10 @@
-# Deploying the sync backend to Railway
+# Deploying to Railway
 
 The same four services as `docker-compose.yml` — **postgres**, **logto**,
-**api**, **powersync** — as four Railway services in one project, each built
-from this repository. The per-service files live in `deploy/railway/`; this
-page is everything that cannot live in a file: service settings, variables,
-domains, and the Logto setup.
+**api**, **powersync** — plus **web**, the web app, as five Railway services
+in one project, each built from this repository. The per-service files live
+in `deploy/railway/`; this page is everything that cannot live in a file:
+service settings, variables, domains, and the Logto setup.
 
 Read [self-hosting.md](self-hosting.md) first for what each service does.
 
@@ -20,6 +20,7 @@ substitutes their own domain throughout.
 | api                     | `https://api.knorky.com`        | It is the API resource registered in Logto, and every desktop build that has it baked in. |
 | powersync               | `https://sync.knorky.com`       | Handed to devices by the api; changeable, but every signed-in device reconnects.          |
 | logto admin (port 3002) | `https://auth-admin.knorky.com` | Only you use it. Can be removed after setup.                                              |
+| web                     | `https://app.knorky.com`        | Registered in Logto as the web app's redirect, and allowed by the api's CORS.             |
 
 Add them under Railway → service → Settings → Networking → Custom Domain,
 and create the DNS records Railway shows you. Railway's generated
@@ -29,22 +30,25 @@ forever.
 ## 1. Create the project and services
 
 Push this repository to GitHub, then in Railway: **New project → Empty
-project**. Add four services with **+ Create → GitHub Repo**, all pointing at
+project**. Add five services with **+ Create → GitHub Repo**, all pointing at
 this repository, and rename them **exactly** `postgres`, `logto`, `api`,
-`powersync` — the variables below reference them by name.
+`powersync`, `web` — the variables below reference them by name.
 
-For each service, under **Settings**:
+Railway no longer accepts a custom config file path on new projects (it
+answers that "Config as Code" is deprecated), so the `railway.json` files in
+`deploy/railway/` are a record of the settings rather than something Railway
+reads. Enter them under each service's **Settings**:
 
-| Service   | Root Directory        | Config file path                         |
-| --------- | --------------------- | ---------------------------------------- |
-| postgres  | _(empty — repo root)_ | `/deploy/railway/postgres/railway.json`  |
-| logto     | _(empty — repo root)_ | `/deploy/railway/logto/railway.json`     |
-| api       | `/server`             | `/deploy/railway/api/railway.json`       |
-| powersync | _(empty — repo root)_ | `/deploy/railway/powersync/railway.json` |
+| Service   | Root directory | Dockerfile path                       | Health check        | Watch paths                                                                                               |
+| --------- | -------------- | ------------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------- |
+| postgres  | _(repo root)_  | `deploy/railway/postgres/Dockerfile`  | —                   | `/deploy/railway/postgres/**`, `/docker/postgres-init/**`                                                 |
+| logto     | _(repo root)_  | `deploy/railway/logto/Dockerfile`     | —                   | `/deploy/railway/logto/**`                                                                                |
+| api       | `/server`      | `Dockerfile`                          | `/health`           | `/server/**`                                                                                              |
+| powersync | _(repo root)_  | `deploy/railway/powersync/Dockerfile` | `/probes/readiness` | `/deploy/railway/powersync/**`, `/docker/powersync/**`                                                    |
+| web       | _(repo root)_  | `deploy/railway/web/Dockerfile`       | `/`                 | `/src/**`, `/deploy/railway/web/**`, `/package.json`, `/pnpm-lock.yaml`, `/index.html`, `/vite.config.ts` |
 
-The config file path is always from the repo root, whatever the root
-directory is. The api is the only one built from `server/` — its existing
-`Dockerfile` is used unchanged.
+Every service restarts on failure, up to 10 times. The api is the only one
+built from `server/` — its existing `Dockerfile` is used unchanged.
 
 **postgres needs a volume.** Right-click the service → **Attach volume**, mount
 path `/var/lib/postgresql/data`. Without one, every redeploy starts with empty
@@ -89,7 +93,20 @@ API_RESOURCE=https://api.knorky.com
 POWERSYNC_PUBLIC_URL=https://sync.knorky.com
 SYNC_SIGNING_KEY=<output of gen-key, see below>
 RUST_LOG=info,sync_api=info,tower_http=debug
+CORS_ALLOWED_ORIGINS=https://app.knorky.com
 ```
+
+**web**
+
+```
+PORT=8080
+VITE_KNORKY_LOGIN_URL=https://auth.knorky.com/oidc
+VITE_KNORKY_CLIENT_ID=<the Logto web application's ID, see step 5>
+VITE_KNORKY_API_URL=https://api.knorky.com
+```
+
+The three `VITE_` variables are read when the web app is **built**: change
+one and redeploy, a restart is not enough.
 
 **powersync**
 
@@ -114,6 +131,9 @@ Why the less obvious ones are there:
 - **`TRUST_PROXY_HEADER=1` on logto** — Logto's own switch of the same name,
   already set in compose.
 - **`PORT`** — tells Railway which port to health-check and route to.
+- **`CORS_ALLOWED_ORIGINS` on api** — the web app's exact origin, no
+  trailing slash. Without it every request the web app makes is blocked by
+  the browser. The PowerSync service already allows any origin.
 - **No `OIDC_FETCH_BASE`** — the api reaches Logto at its public address,
   which is also what the issuer is checked against.
 
@@ -127,6 +147,7 @@ Under each service's **Settings → Networking**:
 | logto     | `auth-admin.knorky.com` | 3002        |
 | api       | `api.knorky.com`        | 8080        |
 | powersync | `sync.knorky.com`       | 8080        |
+| web       | `app.knorky.com`        | 8080        |
 
 Railway terminates HTTPS at its edge; each service speaks plain HTTP inside.
 
@@ -158,6 +179,12 @@ with the production addresses:
 - the redirect URI stays `http://127.0.0.1:3737/callback` (that is on the
   user's own machine, not on Railway);
 - set up an email connector, or nobody can receive a sign-in code.
+
+The web app needs an application of its own in Logto — a single-page app,
+not the desktop's native one. Create it as described under "The web app" in
+[logto-setup.md](logto-setup.md), with the redirect URI
+`https://app.knorky.com/auth/callback`, and put its App ID in the web
+service's `VITE_KNORKY_CLIENT_ID`.
 
 Once it works, consider removing the `auth-admin.knorky.com` domain. The
 admin console needs no public address between setup sessions; add the domain
