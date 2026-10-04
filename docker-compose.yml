@@ -98,6 +98,8 @@ services:
       # as SYNC_SIGNING_KEY.
       SYNC_SIGNING_KEY: ${SYNC_SIGNING_KEY:-}
       POWERSYNC_PUBLIC_URL: ${POWERSYNC_PUBLIC_URL:-http://localhost:8090}
+      # The web app on the Vite dev server (`pnpm dev`).
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:1420}
       BIND: 0.0.0.0:8080
       # `tracing_subscriber::fmt::init()` reads this; unset, it logs nothing
       # at all. `sync_api=info` keeps this service's own logs visible if the
