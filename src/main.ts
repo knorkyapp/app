@@ -15,6 +15,7 @@ import '@fontsource/fira-code/500.css'
 import '@fontsource/fira-code/600.css'
 import '@fontsource/fira-code/700.css'
 import './styles/tokens.css'
+import './styles/phone.css'
 
 const router = createRouter({
   history: createWebHashHistory(), // hash history: robust under tauri:// and static hosting

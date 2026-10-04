@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
-import { ListPlus, Minus, Settings, Square, X } from '@lucide/vue'
+import { ListPlus, Menu, Minus, Settings, Square, X } from '@lucide/vue'
 import { useTimerStore } from '@/stores/timer'
 import { useTasksStore } from '@/stores/tasks'
 import { useEntriesStore } from '@/stores/entries'
@@ -10,6 +10,7 @@ import { useWorkspacesStore } from '@/stores/workspaces'
 import { useViewStore } from '@/stores/view'
 import { useUiStore } from '@/stores/ui'
 import { useWindowControls } from '@/composables/useWindowControls'
+import { useSidebarMode } from '@/composables/useSidebarMode'
 import { useCommandRegistry } from '@/composables/useKeymap'
 import { useCreateTask, type NewTaskPayload } from '@/composables/useCreateTask'
 import { runCommand } from '@/keymap/commands'
@@ -28,6 +29,9 @@ const clients = useClientsStore()
 const workspaces = useWorkspacesStore()
 const view = useViewStore()
 const ui = useUiStore()
+// On a phone the burger opens the sidebar: the app menu only repeats Settings
+// there, which has its own button on the right.
+const sidebarMode = useSidebarMode()
 
 const { desktop, minimize, toggleMaximize, close } = useWindowControls()
 
@@ -74,9 +78,20 @@ onMounted(async () => {
 
 <template>
   <header class="titlebar" data-tauri-drag-region>
-    <!-- left: burger menu -->
+    <!-- left: burger menu (on a phone: the sidebar) -->
     <div class="tb-left" data-tauri-drag-region>
-      <AppMenu />
+      <button
+        v-if="sidebarMode.isPhone.value"
+        class="tb-icon-btn"
+        data-test="open-sidebar"
+        :title="$t('nav.menu')"
+        :aria-label="$t('nav.menu')"
+        :aria-expanded="ui.drawerOpen"
+        @click="sidebarMode.toggle()"
+      >
+        <Menu :size="20" />
+      </button>
+      <AppMenu v-else />
     </div>
 
     <!-- running-task player wrapped in a page-shaped box (same max-width, centered
@@ -268,5 +283,32 @@ onMounted(async () => {
 .winbtn.close:hover {
   background: #e11826;
   color: #fff;
+}
+
+/* A phone: no room to overlay the player across the bar. It takes the space
+   between the burger and the actions instead, and gives way first. */
+@media (max-width: 640px) {
+  .titlebar {
+    gap: var(--space-1);
+    padding: 0 var(--space-1);
+  }
+  .tb-running {
+    position: static;
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0;
+  }
+  /* The player keeps a 200px floor on a wide bar; here it takes what is left. */
+  .tb-running-inner > :deep(*) {
+    min-width: 0;
+    width: 100%;
+  }
+  .tb-right {
+    gap: 0;
+  }
+  .tb-icon-btn {
+    width: 34px;
+    height: 34px;
+  }
 }
 </style>

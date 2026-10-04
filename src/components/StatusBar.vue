@@ -1,13 +1,17 @@
 <script setup lang="ts">
 import { PanelLeftClose, PanelLeftOpen, History, Check, TriangleAlert } from '@lucide/vue'
-import { useSettingsStore } from '@/stores/settings'
 import { useUiStore } from '@/stores/ui'
+import { useSidebarMode } from '@/composables/useSidebarMode'
 import { useBreadcrumbsStore } from '@/stores/breadcrumbs'
 import Breadcrumbs from '@/components/Breadcrumbs.vue'
 import SyncIndicator from '@/components/SyncIndicator.vue'
+import PanelButtons from '@/components/PanelButtons.vue'
 
-const settings = useSettingsStore()
 const ui = useUiStore()
+const mode = useSidebarMode()
+// Shown as "open" while it is closed: collapsed on a wide screen, the panel
+// shut on a phone.
+const sidebarShut = () => (mode.isPhone.value ? !ui.drawerOpen : mode.collapsed.value)
 const crumbs = useBreadcrumbsStore()
 </script>
 
@@ -16,10 +20,10 @@ const crumbs = useBreadcrumbsStore()
     <button
       class="sb-item"
       data-test="toggle-sidebar"
-      :title="settings.sidebarCollapsed ? $t('nav.expand') : $t('nav.collapse')"
-      @click="settings.sidebarCollapsed = !settings.sidebarCollapsed"
+      :title="sidebarShut() ? $t('nav.expand') : $t('nav.collapse')"
+      @click="mode.toggle()"
     >
-      <component :is="settings.sidebarCollapsed ? PanelLeftOpen : PanelLeftClose" :size="14" />
+      <component :is="sidebarShut() ? PanelLeftOpen : PanelLeftClose" :size="14" />
     </button>
 
     <!-- where you are, published by whichever page is on screen -->
@@ -52,6 +56,9 @@ const crumbs = useBreadcrumbsStore()
 
     <!-- only while signed in with sync on; renders nothing otherwise -->
     <SyncIndicator />
+
+    <!-- a phone has no room for the right rail: its panels open from here -->
+    <PanelButtons v-if="mode.isPhone.value" class="sb-panels" />
 
     <RouterLink
       to="/history"

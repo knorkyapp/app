@@ -26,6 +26,8 @@ export const useUiStore = defineStore('ui', () => {
   /** true while the Settings keymap recorder is capturing a stroke; suspends
    *  the global dispatcher so it can't steal the very key being recorded */
   const recordingKeys = ref(false)
+  /** On a phone, the sidebar slides in over the content while this is set. */
+  const drawerOpen = ref(false)
   /**
    * A short-lived message in the status bar, for work that finished on its own
    * rather than because the user pressed something — a scheduled backup, say.
@@ -73,6 +75,12 @@ export const useUiStore = defineStore('ui', () => {
   function setRecordingKeys(value: boolean) {
     recordingKeys.value = value
   }
+  function openDrawer() {
+    drawerOpen.value = true
+  }
+  function closeDrawer() {
+    drawerOpen.value = false
+  }
 
   return {
     searchOpen,
@@ -81,6 +89,7 @@ export const useUiStore = defineStore('ui', () => {
     resuming,
     resumingExtra,
     recordingKeys,
+    drawerOpen,
     statusFlash,
     flashStatus,
     clearStatusFlash,
@@ -90,5 +99,7 @@ export const useUiStore = defineStore('ui', () => {
     closeAddTask,
     setPendingChord,
     setRecordingKeys,
+    openDrawer,
+    closeDrawer,
   }
 })

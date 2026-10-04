@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { LayoutDashboard, Plus } from '@lucide/vue'
-import { useSettingsStore } from '@/stores/settings'
 import { useProjectsStore } from '@/stores/projects'
+import { useUiStore } from '@/stores/ui'
+import { useViewStore } from '@/stores/view'
+import { useSidebarMode } from '@/composables/useSidebarMode'
 import { useSidebarTree } from '@/composables/useSidebarTree'
 import { useSidebarNavigation } from '@/composables/useSidebarNavigation'
 import type { SidebarDrag } from '@/composables/useSidebarWidth'
@@ -13,11 +15,15 @@ import SidebarWorkspace from './SidebarWorkspace.vue'
 import SidebarResizeHandle from './SidebarResizeHandle.vue'
 
 // The left sidebar: the dashboard link, the workspaces with their clients,
-// the account at its foot, and the seam that sets its width.
+// the account at its foot, and the seam that sets its width. On a phone it is
+// a panel that slides in over the content, behind a backdrop.
 defineProps<{ width: number; drag: SidebarDrag }>()
 
 const router = useRouter()
-const settings = useSettingsStore()
+const route = useRoute()
+const ui = useUiStore()
+const view = useViewStore()
+const mode = useSidebarMode()
 const projects = useProjectsStore()
 const tree = useSidebarTree()
 const nav = useSidebarNavigation()
@@ -31,10 +37,31 @@ async function onNewProject(payload: { name: string; color: string }) {
   const created = await projects.create({ ...payload, clientId: null, workspaceId: wsId })
   if (created) nav.pickLooseProject(created.id)
 }
+
+// On a phone, picking anything — a page, a client, a project — closes the
+// panel, so what was picked is what the user sees next.
+watch(
+  () => [route.fullPath, view.selectedClientId, view.selectedLooseProjectId],
+  () => ui.closeDrawer(),
+)
 </script>
 
 <template>
-  <aside class="sidebar" :class="{ collapsed: settings.sidebarCollapsed }">
+  <div
+    v-if="mode.isPhone.value && ui.drawerOpen"
+    class="drawer-backdrop"
+    data-test="sidebar-backdrop"
+    @click="ui.closeDrawer()"
+  />
+  <aside
+    class="sidebar"
+    :class="{
+      collapsed: mode.collapsed.value,
+      drawer: mode.isPhone.value,
+      open: mode.isPhone.value && ui.drawerOpen,
+    }"
+    data-test="sidebar"
+  >
     <nav>
       <RouterLink to="/dashboard" class="navlink" :title="$t('nav.dashboard')">
         <LayoutDashboard :size="16" />
@@ -62,8 +89,12 @@ async function onNewProject(payload: { name: string; color: string }) {
         @add-project="newProjectIn = w.id"
       />
     </div>
-    <SidebarAccount :collapsed="settings.sidebarCollapsed" />
-    <SidebarResizeHandle v-if="!settings.sidebarCollapsed" :width="width" :drag="drag" />
+    <SidebarAccount :collapsed="mode.collapsed.value" />
+    <SidebarResizeHandle
+      v-if="!mode.collapsed.value && !mode.isPhone.value"
+      :width="width"
+      :drag="drag"
+    />
     <Teleport to="body">
       <ProjectModal
         v-if="newProjectIn"
@@ -142,6 +173,39 @@ nav {
   font-size: 0.8rem;
   padding: var(--space-2) var(--space-3);
   margin: 0;
+}
+
+/* ---- phone: a panel that slides in from the left, over the content ---- */
+.sidebar.drawer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 60;
+  width: min(300px, 85vw);
+  box-shadow: 0 0 24px rgba(20, 30, 50, 0.22);
+  transform: translateX(-100%);
+  visibility: hidden;
+  transition:
+    transform 0.2s ease,
+    visibility 0s linear 0.2s;
+}
+.sidebar.drawer.open {
+  transform: none;
+  visibility: visible;
+  transition: transform 0.2s ease;
+}
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 59;
+  background: rgba(10, 15, 25, 0.35);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar.drawer,
+  .sidebar.drawer.open {
+    transition: none;
+  }
 }
 
 /* ---- collapsed (icons-only) sidebar; the rows are child components ---- */
