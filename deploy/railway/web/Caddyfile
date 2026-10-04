@@ -1,0 +1,32 @@
+# Serves the built web app. Railway sets PORT; Railway's edge terminates
+# HTTPS, so this speaks plain HTTP.
+{
+	admin off
+}
+
+:{$PORT:8080} {
+	root * /srv
+	encode zstd gzip
+
+	# The same isolation headers the dev server sends (vite.config.ts): the
+	# SQLite WASM PowerSync runs in the browser expects a cross-origin
+	# isolated page.
+	header {
+		Cross-Origin-Opener-Policy same-origin
+		Cross-Origin-Embedder-Policy require-corp
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+
+	# Hashed file names never change content: cache them for good. The page
+	# itself is never cached, so a deploy is picked up on the next load.
+	@assets path /assets/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+	@page path / /index.html /auth/callback
+	header @page Cache-Control "no-cache"
+
+	# A single-page app: the sign-in server returns to /auth/callback, which
+	# is the app itself.
+	try_files {path} /index.html
+	file_server
+}
