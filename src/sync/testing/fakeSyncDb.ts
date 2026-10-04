@@ -16,7 +16,7 @@ export interface FakeSyncDb {
   columns: TableColumns
   /** Queue one change, as a CRUD trigger would. Returns its client id. */
   queue(entry: {
-    op: CrudEntry['op']
+    op: 'PUT' | 'PATCH' | 'DELETE'
     type: string
     id: string
     data?: object
@@ -72,7 +72,7 @@ export async function openFakeSyncDb(): Promise<FakeSyncDb> {
         .all(txId) as Array<{ id: number; data: string }>
       const crud = rows.map((r): CrudEntry => {
         const d = JSON.parse(r.data) as {
-          op: CrudEntry['op']
+          op: 'PUT' | 'PATCH' | 'DELETE'
           type: string
           id: string
           data?: Record<string, unknown>
@@ -80,7 +80,7 @@ export async function openFakeSyncDb(): Promise<FakeSyncDb> {
         }
         return {
           clientId: r.id,
-          op: d.op,
+          op: d.op as CrudEntry['op'],
           table: d.type,
           id: d.id,
           opData: d.data,
