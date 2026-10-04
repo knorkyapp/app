@@ -35,7 +35,7 @@ const settings = useSettingsStore()
         type="color"
         class="color"
         data-test="custom-accent"
-        aria-label="Custom accent color"
+        :aria-label="$t('settings.accents.customColor')"
       />
     </SettingRow>
 
