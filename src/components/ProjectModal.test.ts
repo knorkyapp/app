@@ -1,6 +1,12 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { i18n } from '@/i18n'
 import ProjectModal from './ProjectModal.vue'
+
+const initialLocale = i18n.global.locale.value
+afterEach(() => {
+  i18n.global.locale.value = initialLocale
+})
 
 describe('ProjectModal', () => {
   it('emits submit with the entered name and a color', async () => {
@@ -50,5 +56,16 @@ describe('ProjectModal', () => {
     const wrapper = mount(ProjectModal)
     await wrapper.find('button.secondary').trigger('click')
     expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+
+  it('speaks the app language when the caller passes no title or button text', () => {
+    i18n.global.locale.value = 'de'
+    const wrapper = mount(ProjectModal)
+
+    expect(wrapper.find('h2').text()).toBe(i18n.global.t('tasks.newProject'))
+    expect(wrapper.find('[data-test="project-create"]').text()).toBe('Erstellen')
+    expect(wrapper.find('[data-test="color-#d23b3b"]').attributes('aria-label')).toBe(
+      'Farbe #d23b3b',
+    )
   })
 })
