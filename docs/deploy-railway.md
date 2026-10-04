@@ -31,21 +31,26 @@ forever.
 
 Push this repository to GitHub, then in Railway: **New project → Empty
 project**. Add five services with **+ Create → GitHub Repo**, all pointing at
-this repository, and rename them **exactly** `postgres`, `logto`, `api`,
-`powersync`, `web` — the variables below reference them by name.
+this repository and its `main` branch, and rename them **exactly**
+`postgres`, `logto`, `api`, `powersync`, `web` — the variables below
+reference them by name. Each service redeploys when a push to `main` touches
+one of its watch paths.
 
 Railway no longer accepts a custom config file path on new projects (it
 answers that "Config as Code" is deprecated), so the `railway.json` files in
 `deploy/railway/` are a record of the settings rather than something Railway
 reads. Enter them under each service's **Settings**:
 
-| Service   | Root directory | Dockerfile path                       | Health check        | Watch paths                                                                                               |
-| --------- | -------------- | ------------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------- |
-| postgres  | _(repo root)_  | `deploy/railway/postgres/Dockerfile`  | —                   | `/deploy/railway/postgres/**`, `/docker/postgres-init/**`                                                 |
-| logto     | _(repo root)_  | `deploy/railway/logto/Dockerfile`     | —                   | `/deploy/railway/logto/**`                                                                                |
-| api       | `/server`      | `Dockerfile`                          | `/health`           | `/server/**`                                                                                              |
-| powersync | _(repo root)_  | `deploy/railway/powersync/Dockerfile` | `/probes/readiness` | `/deploy/railway/powersync/**`, `/docker/powersync/**`                                                    |
-| web       | _(repo root)_  | `deploy/railway/web/Dockerfile`       | `/`                 | `/src/**`, `/deploy/railway/web/**`, `/package.json`, `/pnpm-lock.yaml`, `/index.html`, `/vite.config.ts` |
+| Service   | Root directory | Dockerfile path                       | Health check        | Watch paths                                               |
+| --------- | -------------- | ------------------------------------- | ------------------- | --------------------------------------------------------- |
+| postgres  | _(repo root)_  | `deploy/railway/postgres/Dockerfile`  | —                   | `/deploy/railway/postgres/**`, `/docker/postgres-init/**` |
+| logto     | _(repo root)_  | `deploy/railway/logto/Dockerfile`     | —                   | `/deploy/railway/logto/**`                                |
+| api       | `/server`      | `Dockerfile`                          | `/health`           | `/server/**`, `/deploy/railway/api/**`                    |
+| powersync | _(repo root)_  | `deploy/railway/powersync/Dockerfile` | `/probes/readiness` | `/deploy/railway/powersync/**`, `/docker/powersync/**`    |
+| web       | _(repo root)_  | `deploy/railway/web/Dockerfile`       | `/`                 | as listed in `deploy/railway/web/railway.json`            |
+
+Give every health check a timeout of 300 seconds: the first boot runs
+migrations before the service answers.
 
 Every service restarts on failure, up to 10 times. The api is the only one
 built from `server/` — its existing `Dockerfile` is used unchanged.
@@ -203,6 +208,37 @@ VITE_KNORKY_API_URL=https://api.knorky.com \
 pnpm tauri build
 ```
 
+## Adding the web app to a running deployment
+
+A deployment set up before the web app existed has four services and no
+CORS setting. Add the web app in this order, so that each step finds what it
+needs:
+
+1. **api: set `CORS_ALLOWED_ORIGINS=https://app.knorky.com`** and deploy an
+   api build that reads it (any build from after the web app was added). If
+   the deployment shows **Needs approval**, approve it under the service's
+   **Deployments**. Check it from your own machine:
+
+   ```sh
+   curl -si -X OPTIONS https://api.knorky.com/health \
+     -H 'Origin: https://app.knorky.com' \
+     -H 'Access-Control-Request-Method: GET' | grep -i access-control-allow-origin
+   ```
+
+   It must print `access-control-allow-origin: https://app.knorky.com`.
+
+2. **Logto: create the web app's application**, as in step 5. Note its App
+   ID.
+3. **web: create the service** with the settings from step 1, the variables
+   from step 2 (its App ID in `VITE_KNORKY_CLIENT_ID`) and the domain from
+   step 3. Create the DNS record Railway shows for `app.knorky.com`.
+4. **Check it:** open `https://app.knorky.com`, sign in under **Settings →
+   Account**, and create a client. It must appear in a second browser, or on
+   the desktop app signed in to the same account.
+
+Nothing changes for desktop installs: they keep signing in and syncing as
+before.
+
 ## Things that will bite
 
 - **Never delete the postgres volume.** It holds every account and every
@@ -213,5 +249,8 @@ pnpm tauri build
   log forever and fills the volume.
 - **Redeploying postgres restarts the database.** Its watch patterns limit
   that to changes under `deploy/railway/postgres/` and `docker/postgres-init/`.
+- **A web app built before its variables were set** has no service address
+  built in: **Settings → Account** says so and offers only "use my own
+  server". Set the `VITE_` variables, then redeploy the web service.
 - **The init script only runs on an empty volume**, as in compose. A database
   added to it later must be created by hand on an existing deployment.
