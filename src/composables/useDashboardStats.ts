@@ -1,4 +1,5 @@
 import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { getRepository } from '@/storage'
 import { useProjectsStore } from '@/stores/projects'
 import { useTasksStore } from '@/stores/tasks'
@@ -35,6 +36,7 @@ export interface DayTaskRow {
 export function useDashboardStats(clientId: () => string | null) {
   const projects = useProjectsStore()
   const tasks = useTasksStore()
+  const { t } = useI18n()
   const clients = useClientsStore()
   const workspaces = useWorkspacesStore()
   const taskLinks = useTaskLinksStore()
@@ -119,7 +121,11 @@ export function useDashboardStats(clientId: () => string | null) {
   const calendarEvents = computed<CalEvent[]>(() => {
     const filter = clientId()
     const keep = (taskId: string) => filter === null || ownerOf(taskId)?.clientId === filter
-    return buildCalendarEvents(entries.value, keep, (id) => tasks.lookup.get(id)?.title ?? 'Task')
+    return buildCalendarEvents(
+      entries.value,
+      keep,
+      (id) => tasks.lookup.get(id)?.title ?? t('common.unnamedTask'),
+    )
   })
 
   // grouped task report for a given local month ("YYYY-MM"), same client scope;

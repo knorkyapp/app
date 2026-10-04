@@ -1,4 +1,5 @@
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useTasksStore } from '@/stores/tasks'
 import { useTimerStore } from '@/stores/timer'
 import { useElapsed } from '@/composables/useElapsed'
@@ -11,6 +12,7 @@ import { useElapsed } from '@/composables/useElapsed'
  */
 export function useTodayTotal() {
   const tasks = useTasksStore()
+  const { t } = useI18n()
   const timer = useTimerStore()
 
   // a single rAF "now" drives the live share while anything runs
@@ -33,7 +35,11 @@ export function useTodayTotal() {
       map.set(e.taskId, (map.get(e.taskId) ?? 0) + timer.liveCreditedFor(e.id, now.value))
     }
     return [...map.entries()]
-      .map(([taskId, ms]) => ({ taskId, title: tasks.lookup.get(taskId)?.title ?? 'Task', ms }))
+      .map(([taskId, ms]) => ({
+        taskId,
+        title: tasks.lookup.get(taskId)?.title ?? t('common.unnamedTask'),
+        ms,
+      }))
       .filter((r) => r.ms > 0)
       .sort((a, b) => b.ms - a.ms)
   })
