@@ -228,7 +228,6 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     labelKey: 'settings.accountSignIn',
     descKey: 'settings.accountSignInDesc',
     keywords: ['Login', 'Anmelden', 'Sync', 'Register', 'Registrieren', 'Konto'],
-    desktopOnly: true,
   },
   {
     id: 'sync-sign-out',
@@ -236,7 +235,6 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     labelKey: 'settings.accountSignOut',
     descKey: 'settings.accountSignOutDesc',
     keywords: ['Logout', 'Abmelden'],
-    desktopOnly: true,
   },
   {
     id: 'sync-resync',
@@ -244,13 +242,11 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     labelKey: 'sync.resyncFromServer',
     descKey: 'sync.resyncFromServerDesc',
     keywords: ['Resync', 'Sync', 'Neu synchronisieren', 'Synchronisierung'],
-    desktopOnly: true,
   },
   {
     id: 'sync-check',
     sectionId: 'account',
     labelKey: 'settings.accountCheck',
-    desktopOnly: true,
   },
   {
     id: 'sync-mode',
@@ -258,7 +254,6 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     labelKey: 'settings.accountUseOwnServer',
     descKey: 'settings.accountUseOwnServerDesc',
     keywords: ['Self-hosted', 'Selfhosting', 'Eigener Server', 'Docker'],
-    desktopOnly: true,
   },
   {
     id: 'sync-login-url',
@@ -266,7 +261,6 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     labelKey: 'settings.accountLoginServer',
     descKey: 'settings.accountLoginServerDesc',
     keywords: ['Logto', 'OIDC', 'Self-hosted'],
-    desktopOnly: true,
   },
   {
     id: 'sync-api-url',
@@ -274,7 +268,6 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     labelKey: 'settings.accountDataServer',
     descKey: 'settings.accountDataServerDesc',
     keywords: ['API', 'Self-hosted'],
-    desktopOnly: true,
   },
   {
     id: 'sync-client-id',
@@ -282,12 +275,10 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     labelKey: 'settings.accountAppId',
     descKey: 'settings.accountAppIdDesc',
     keywords: ['Logto', 'Client ID'],
-    desktopOnly: true,
   },
   {
     id: 'sync-save',
     sectionId: 'account',
     labelKey: 'settings.accountSave',
-    desktopOnly: true,
   },
 ]

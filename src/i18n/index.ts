@@ -99,6 +99,7 @@ const en = {
   nav: {
     tasks: 'Tasks',
     dashboard: 'Dashboard',
+    signIn: 'Sign in',
     calendar: 'Calendar',
     history: 'History',
     settings: 'Settings',
@@ -1008,6 +1009,7 @@ const de: typeof en = {
   nav: {
     tasks: 'Aufgaben',
     dashboard: 'Dashboard',
+    signIn: 'Anmelden',
     calendar: 'Kalender',
     history: 'Verlauf',
     settings: 'Einstellungen',
