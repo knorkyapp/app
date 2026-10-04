@@ -1,20 +1,31 @@
 import { buildEnvName } from '@/config/app'
 /**
- * The hosted service's own addresses, baked in at build time.
+ * The hosted service's own addresses, built into the app.
  *
  * Most people never see any of this. They press Sign in, register in their
  * browser, and come back — the addresses below are what that button points at.
  * The fields in Settings exist only for someone running their own server.
  *
- * Supplied as build-time environment variables rather than constants so that a
- * development, staging and production build can differ without a code change,
- * and so that a self-hoster building from source can bake in their own and
- * never touch the advanced section at all:
+ * A build can replace all three with build-time environment variables, so a
+ * development or staging build, or a self-hoster building from source, points
+ * elsewhere without a code change:
  *
  *   VITE_KNORKY_LOGIN_URL=https://auth.example.com/oidc
  *   VITE_KNORKY_CLIENT_ID=abc123
  *   VITE_KNORKY_API_URL=https://api.example.com
  */
+
+/**
+ * The hosted service. Fixed for good, whatever the app is called: the login
+ * address issues every token, and the API address is the resource every token
+ * is for. One Logto application serves the desktop and the web app; it lists
+ * both of their return addresses.
+ */
+const HOSTED: HostedConfig = {
+  loginUrl: 'https://auth.knorky.com/oidc',
+  clientId: 'tx14xodgepblns8o77a25',
+  apiUrl: 'https://api.knorky.com',
+}
 
 export interface HostedConfig {
   /**
@@ -22,26 +33,23 @@ export interface HostedConfig {
    * Used exactly like the "Login server" field in Settings.
    */
   loginUrl: string
-  /** The Native application's id, from that Logto instance. */
+  /** The application's id, from that Logto instance. */
   clientId: string
   /** Where the data server lives. Used by sync. */
   apiUrl: string
 }
 
 /**
- * The built-in configuration, or `null` when this build has none.
- *
- * `null` is the honest answer for a build made before the hosted service
- * exists, and for anyone building from source without setting the variables.
- * The alternative — shipping a plausible-looking default that points nowhere —
- * turns "Sign in" into a button that fails with a network error, which reads
- * as a broken app rather than an unconfigured one.
+ * The service this build signs in to: the build's own when it set the
+ * variables, otherwise the hosted service. `null` for a build that set only
+ * some of them.
  */
 export function hostedConfig(): HostedConfig | null {
   const loginUrl = read(buildEnvName('LOGIN_URL'))
   const clientId = read(buildEnvName('CLIENT_ID'))
   const apiUrl = read(buildEnvName('API_URL'))
 
+  if (!loginUrl && !clientId && !apiUrl) return HOSTED
   // All or nothing. A half-configured build would fail somewhere later and
   // less clearly than it fails here.
   if (!loginUrl || !clientId || !apiUrl) return null
