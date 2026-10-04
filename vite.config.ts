@@ -29,6 +29,10 @@ export default defineConfig({
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
+  // PowerSync's browser SDK ships its own web workers and SQLite WASM; Vite's
+  // dependency pre-bundling would break the paths they load each other by.
+  optimizeDeps: { exclude: ['@powersync/web'] },
+  worker: { format: 'es' },
   server: {
     port: 1420,
     strictPort: true,

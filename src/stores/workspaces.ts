@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { getRepository } from '@/storage'
 import type { Workspace, NewWorkspace } from '@/domain/types'
+import { DEFAULT_WORKSPACE_NAME } from '@/sync/backfill'
 
 export const useWorkspacesStore = defineStore('workspaces', () => {
   const items = ref<Workspace[]>([]) // active only
@@ -91,7 +92,7 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
     await loadAll()
     const existing = allItems.value[0]
     if (existing) return existing
-    return await create({ name: 'My Workspace', color: '#3257e8' })
+    return await create({ name: DEFAULT_WORKSPACE_NAME, color: '#3257e8' })
   }
 
   return {
