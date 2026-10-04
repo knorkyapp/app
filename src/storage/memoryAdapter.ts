@@ -45,17 +45,15 @@ import {
   systemClock,
   uuidGen,
 } from './Repository'
+import { OWNER_SILENCE_MS } from './sql/entries'
 
 export interface MemoryDeps {
   clock?: Clock
   ids?: IdGen
 }
 
-/** Must match `OWNER_SILENCE_MS` in the Rust `db` module: eight missed 15-second beats. */
-const OWNER_SILENCE_MS = 120_000
-
 // The columns `updateTask` diffs `next` against `baseline` for — every scalar
-// column `SetClause` in the Rust `db` module's `update_task` sets, in the same order. `tagIds`
+// column `SetClause` in the SQL adapter's `updateTask` sets, in the same order. `tagIds`
 // is deliberately excluded: it lives in its own store and is diffed on its own.
 const TASK_DIFF_FIELDS = [
   'projectId',
@@ -70,7 +68,7 @@ const TASK_DIFF_FIELDS = [
 ] as const satisfies ReadonlyArray<keyof Task>
 
 // The columns `updateClient` diffs `next` against `baseline` for — every
-// scalar column `SetClause` in the Rust `db` module's `update_client` sets, in the same
+// scalar column `SetClause` in the SQL adapter's `updateClient` sets, in the same
 // order. `goals` is deliberately excluded: it lives in its own diff below,
 // exactly like `tagIds` for tasks.
 const CLIENT_DIFF_FIELDS = [
@@ -86,7 +84,7 @@ const CLIENT_DIFF_FIELDS = [
 ] as const satisfies ReadonlyArray<keyof Omit<Client, 'goals'>>
 
 // The columns `updateWorkspace` diffs `next` against `baseline` for — every
-// scalar column `SetClause` in the Rust `db` module's `update_workspace` sets, in the same order.
+// scalar column `SetClause` in the SQL adapter's `updateWorkspace` sets, in the same order.
 const WORKSPACE_DIFF_FIELDS = [
   'name',
   'color',
@@ -99,8 +97,8 @@ const WORKSPACE_DIFF_FIELDS = [
 ] as const satisfies ReadonlyArray<keyof Workspace>
 
 // The columns `updateProject` diffs `next` against `baseline` for — every
-// scalar column `SetClause` in the Rust `db` module's `update_project` sets, in the same
-// order. `workspaceId` is deliberately excluded: the Rust `db` module's `update_project`
+// scalar column `SetClause` in the SQL adapter's `updateProject` sets, in the same
+// order. `workspaceId` is deliberately excluded: the SQL adapter's `updateProject`
 // never writes it either — a project cannot change workspace, and doing so
 // here would outflank the consistency check just below.
 const PROJECT_DIFF_FIELDS = [
@@ -112,13 +110,13 @@ const PROJECT_DIFF_FIELDS = [
 ] as const satisfies ReadonlyArray<keyof Project>
 
 // The columns `updateTag` diffs `next` against `baseline` for — every scalar
-// column `SetClause` in the Rust `db` module's `update_tag` sets, in the same order.
+// column `SetClause` in the SQL adapter's `updateTag` sets, in the same order.
 const TAG_DIFF_FIELDS = ['name', 'color', 'archived'] as const satisfies ReadonlyArray<keyof Tag>
 
 // The scalar columns `updateSavedView` diffs `next` against `baseline` for.
-// `query` and `groupBy` are handled separately, just below: the Rust `db` module stores them
+// `query` and `groupBy` are handled separately, just below: the SQL adapter stores them
 // as `query_json` (a JSON string) and `group_by` (a joined string), so the
-// Rust side's diff is really a string comparison of the serialised form, not
+// SQL adapter's diff is really a string comparison of the serialised form, not
 // of the parsed `EntryQuery`/array these hold on the TS side — comparing the
 // objects themselves with `!==` would treat every save as "changed", since a
 // freshly loaded object is never referentially equal to another one.
@@ -173,14 +171,14 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
   const entries = new Map<string, TimeEntry>()
   const taskLinks = new Map<string, TaskLink>() // taskId -> link
   const tags = new Map<string, Tag>()
-  // Goal ids this repository has seen removed, per client. `replace_goals` in
-  // The Rust `db` module soft-deletes the row and keeps it, which is what lets its
+  // Goal ids this repository has seen removed, per client. `replaceGoals` in
+  // The SQL adapter soft-deletes the row and keeps it, which is what lets its
   // `ON CONFLICT … WHERE deleted_at IS NULL` refuse to revive a goal a stale
   // save resubmits — the "deleting wins" conflict rule. There is no
   // deleted-goal store here to play that part, so the ids are kept instead.
   const deletedGoalIds = new Map<string, Set<string>>() // clientId -> goal ids
 
-  // Mirrors `SetClause::set` in the Rust `db` module: records `key` on `patch` only if `next`
+  // Mirrors `SetClause.set` in sql/common.ts: records `key` on `patch` only if `next`
   // differs from `baseline`, and reports whether it did.
   function setIfChanged<K extends keyof Task>(
     patch: Partial<Task>,
@@ -232,7 +230,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
     id && id.length > 0 ? id : undefined
 
   // Goal identity as a sortable string, so two lists can be compared as sets.
-  // Mirrors the Rust-side `ClientGoal::eq` in models.rs: identity is `id` +
+  // Mirrors `sameGoalSet` in sql/clients.ts: identity is `id` +
   // `label` + `minutes`. `clientId` is deliberately left out — a goal a form
   // submits never carries one (`NewClientGoal` has no such field), so comparing
   // it in would make every save that carries an existing goal look "changed"
@@ -247,7 +245,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
    * Do these two goal lists hold the same goals, in any order? The form can
    * hand back the same set in a different order — remove a goal and re-add it —
    * and treating that as a change bumps `updated_at` and hands sync an upload
-   * for an edit nobody made. Mirrors `same_goal_set` in the Rust `db` module.
+   * for an edit nobody made. Mirrors `sameGoalSet` in the SQL adapter.
    */
   function sameGoalSet(incoming: NewClientGoal[], baseline: ClientGoal[]): boolean {
     if (incoming.length !== baseline.length) return false
@@ -256,7 +254,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
     return a.every((key, i) => key === b[i])
   }
 
-  /** Same question for a tag-id list. Mirrors `same_id_set` in the Rust `db` module. */
+  /** Same question for a tag-id list. Mirrors `sameIdSet` in the SQL adapter. */
   function sameIdSet(incoming: string[], baseline: string[]): boolean {
     if (incoming.length !== baseline.length) return false
     const a = [...incoming].sort()
@@ -278,7 +276,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
   /**
    * Apply a submitted goal list against what is stored for a client: update
    * the ones that came back with an id, insert the ones that did not, and
-   * drop the ones the caller left out. Mirrors `replace_goals` in the Rust `db` module.
+   * drop the ones the caller left out. Mirrors `replaceGoals` in the SQL adapter.
    * Goals keep their ids across saves: reinserting them under fresh ids is
    * harmless with one repository instance, but doubles a client's goals once
    * two devices sync.
@@ -333,7 +331,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
 
   /**
    * Apply the submitted tag list as a difference, not a rewrite, mirroring
-   * `replace_task_tags` in the Rust `db` module: kept tags are left alone and only new ids are
+   * `replaceTaskTags` in the SQL adapter: kept tags are left alone and only new ids are
    * added, so an untouched tag is never dropped and re-added.
    *
    * A tag the repository holds as deleted is dropped rather than stored, because
@@ -341,14 +339,14 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
    * foreign key would not refuse a task that points at a tag every list has
    * stopped showing.
    *
-   * Sorted on the way out because `task_tags_for` in the Rust `db` module reads `ORDER BY
+   * Sorted on the way out because `taskTagsFor` in the SQL adapter reads `ORDER BY
    * tag_id`. Without that, a UI test could pass against an order the desktop
    * never produces.
    */
   function diffTaskTags(existing: string[], incoming: string[]): string[] {
     const submitted = incoming.filter((id) => {
       // Only a tombstone is dropped. An id with no tag behind it at all is left
-      // alone: the Rust `db` module leaves that one to the foreign key, and this adapter has
+      // alone: the SQL adapter leaves that one to the foreign key, and this adapter has
       // never checked tag ids, so silently swallowing it here would diverge in
       // the other direction.
       const tag = tags.get(id)
@@ -418,7 +416,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       const now = clock.nowIso()
       workspaces.set(id, { ...w, deletedAt: now, updatedAt: now })
       // cascade: clients scoped to this workspace, and projects scoped to this
-      // workspace (+ their tasks/entries) — mirrors delete_workspace in the Rust `db` module,
+      // workspace (+ their tasks/entries) — mirrors deleteWorkspace in the SQL adapter,
       // which soft-deletes both independently rather than via client->project links.
       for (const c of clients.values()) {
         if (c.workspaceId !== id || c.deletedAt !== null) continue
@@ -492,9 +490,9 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       }
       // The goal list is its own diff, skipped entirely when the caller never
       // touched it — so a name-only edit does not re-sort or re-stamp every
-      // goal row. Mirrors `replace_goals` being skipped in the Rust `db` module's
-      // `update_client`, and order-insensitive for the same reason as the tag
-      // list above: `same_goal_set` in the Rust `db` module.
+      // goal row. Mirrors `replaceGoals` being skipped in the SQL adapter's
+      // `updateClient`, and order-insensitive for the same reason as the tag
+      // list above: `sameGoalSet` in the SQL adapter.
       const goalsTouched = !sameGoalSet(client.goals, baseline.goals)
       const goals = goalsTouched
         ? sortGoals(diffGoals(client.id, stored.goals, client.goals))
@@ -589,7 +587,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       const now = clock.nowIso()
       tags.set(id, { ...t, deletedAt: now, updatedAt: now })
       // the row survives (so sync can express the delete), so the join rows
-      // must go explicitly: mirrors the Rust side, where the foreign key's
+      // must go explicitly: mirrors the SQL adapter, where the foreign key's
       // cascade does not fire for a soft delete
       for (const [taskId, tagIds] of taskTags) {
         if (!tagIds.includes(id)) continue
@@ -662,7 +660,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
 
     // ---- invoice exports ----
     async listInvoiceExports(clientId?: string) {
-      // deleted_at IS NULL, mirrored from the Rust `db` module's list_invoice_exports
+      // deleted_at IS NULL, mirrored from the SQL adapter's listInvoiceExports
       const all = live(invoiceExports.values())
       return clientId === undefined ? all : all.filter((e) => e.clientId === clientId)
     },
@@ -715,7 +713,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
     },
     // `baseline` is the row the caller loaded before editing, same contract as
     // `updateTask`. The consistency check runs before anything is diffed or
-    // written, mirroring the Rust `db` module's `update_project` — `workspaceId` is not one of
+    // written, mirroring the SQL adapter's `updateProject` — `workspaceId` is not one of
     // the diffed columns, so the value it validates is the one already stored.
     async updateProject(project: Project, baseline: Project) {
       const current = projects.get(project.id)
@@ -756,7 +754,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
           // `sortOrder` alone is not a total order: two devices creating a task
           // offline in the same project both compute the same `topOrder`, so
           // createdAt then id makes the result the same on every device and on
-          // every refresh (mirrors `ORDER BY sort_order, created_at, id` in the Rust `db` module).
+          // every refresh (mirrors `ORDER BY sort_order, created_at, id` in the SQL adapter).
           .sort(
             (a, b) =>
               a.sortOrder - b.sortOrder ||
@@ -776,14 +774,14 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       const topOrder = siblings.length ? Math.min(...siblings.map((t) => t.sortOrder)) - 1 : 0
       // snapshot the effective hourly rate (project takes precedence over client) so
       // later rate changes don't retroactively alter this task's earnings — mirrors
-      // Rust's `COALESCE(project_rate, client_rate)` in create_task (Rust `db` module). `??` treats
+      // the SQL adapter's `COALESCE(project_rate, client_rate)` in createTask (the SQL adapter). `??` treats
       // 0 as a present rate; only null/undefined falls through to the next source.
       // Intentionally NOT frozen: the workspace tier is the coarsest default and is
       // resolved live by callers when neither project nor client has a rate.
       const client = project.clientId ? clients.get(project.clientId) : undefined
       const rateCents = project.hourlyRateCents ?? client?.hourlyRateCents ?? null
-      // Through the same diff as `updateTask`, against no existing rows: the Rust `db` module's
-      // `create_task` also goes through `replace_task_tags` and reads the result
+      // Through the same diff as `updateTask`, against no existing rows: the SQL adapter's
+      // `createTask` also goes through `replaceTaskTags` and reads the result
       // back in tag-id order, so a new task's tag ids must come back the same way.
       const tagIds = diffTaskTags([], input.tagIds ?? [])
       const task: Task = {
@@ -807,7 +805,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       return task
     },
     // `baseline` is the row the caller loaded before editing. Only the columns
-    // that differ from it are written — mirrors `SetClause` in the Rust `db` module. Diffing
+    // that differ from it are written — mirrors `SetClause` in sql/common.ts. Diffing
     // against the *stored* row instead would see whatever another device wrote
     // since `baseline` was loaded and write it right back out as this device's
     // edit.
@@ -822,8 +820,8 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       // The tag list is its own store, diffed independently of the other
       // columns, and skipped entirely when the caller never touched it — so a
       // save that only edits e.g. notes does not even re-sort an unrelated
-      // tag list. Order-insensitive, mirroring `same_id_set` in the Rust `db` module's
-      // `update_task`: the picker hands back the same *set* in a different
+      // tag list. Order-insensitive, mirroring `sameIdSet` in the SQL adapter's
+      // `updateTask`: the picker hands back the same *set* in a different
       // order when a tag is removed and put back, and that is not a change.
       const tagIdsTouched = !sameIdSet(task.tagIds, baseline.tagIds)
       const tagIds = tagIdsTouched
@@ -833,7 +831,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       // produces a sync upload. A tag-only edit DOES bump it, though: tags have
       // no timestamp of their own, so if this stayed put, a tag change would
       // leave no timestamp evidence anywhere sync, reporting, or the calendar
-      // could read — mirrors the Rust `db` module's direct `UPDATE tasks SET updated_at=…`
+      // could read — mirrors the SQL adapter's direct `UPDATE tasks SET updated_at=…`
       // on the tags-changed-but-no-scalar-column-changed path.
       const next = {
         ...current,
@@ -860,7 +858,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
     async createTaskFromIssue(input: NewTask, link: NewTaskLink) {
       const v = newTaskLinkSchema.parse(link)
       // one issue maps to one task: check before creating, so a rejected link
-      // never leaves an orphan task behind (the Rust side does this in a transaction)
+      // never leaves an orphan task behind (the SQL adapter does this in a transaction)
       for (const existing of taskLinks.values()) {
         if (existing.source === v.source && existing.externalId === v.externalId) {
           throw new Error(`issue ${v.identifier} is already linked to task ${existing.taskId}`)
@@ -915,7 +913,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
         updatedAt: now,
         deletedAt: null,
         // A manually typed, already-finished entry was never running, so
-        // nothing owns it — mirrors create_entry in the Rust `db` module.
+        // nothing owns it — mirrors createEntry in the SQL adapter.
         ownerDeviceId: null,
         heartbeatAt: null,
       }
@@ -936,7 +934,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
         updatedAt: now,
         deletedAt: null,
         // Stamped so every device can show this entry running while only the
-        // owner banks it — mirrors start_timer in the Rust `db` module.
+        // owner banks it — mirrors startTimer in the SQL adapter.
         ownerDeviceId: deviceId,
         heartbeatAt: now,
       }
@@ -944,7 +942,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       return entry
     },
     // The interface's `deviceId` is not declared here — unused on both adapters,
-    // mirroring `stop_timer` in the Rust `db` module: stopping is a deliberate act, not a race,
+    // mirroring `stopTimer` in the SQL adapter: stopping is a deliberate act, not a race,
     // so any device may stop any timer. `ownerDeviceId`/`heartbeatAt` are
     // cleared because a finished entry has no owner — a stale owner on a
     // closed entry would make `claimRunningEntry` reason about a machine that
@@ -964,7 +962,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       entries.set(id, next)
       return next
     },
-    // Mirrors `set_entry_duration` in the Rust `db` module: only the owning device may bank a
+    // Mirrors `setEntryDuration` in the SQL adapter: only the owning device may bank a
     // *running* entry — two devices writing this column from their own clocks
     // would credit more time than elapsed once parallel tracking divides it.
     // A finished entry has no owner and may be corrected by anyone.
@@ -992,7 +990,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
         ...e,
         durationMs,
         updatedAt: now,
-        // banking refreshes the owner's heartbeat, mirroring set_entry_duration in the Rust `db` module
+        // banking refreshes the owner's heartbeat, mirroring setEntryDuration in the SQL adapter
         heartbeatAt: isRunning ? now : e.heartbeatAt,
       }
       entries.set(id, next)
@@ -1021,7 +1019,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
     // task reassignment another device made survives an edit to the times.
     // `durationMs` is derived from the two timestamps rather than submitted, so
     // it is compared against what the baseline's timestamps imply — mirrors
-    // `duration_of` in the Rust `db` module's `update_entry`.
+    // `duration_of` in the SQL adapter's `updateEntry`.
     async updateEntry(id: string, patch: EntryPatch, baseline: EntryPatch) {
       const e = entries.get(id)
       if (!e) throw new Error(`entry ${id} not found`)
@@ -1076,7 +1074,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
     },
     /** Test seam: clearing the owner also clears the heartbeat, as on an entry
      *  written before entries had owners. That is what makes it free for
-     *  `claimRunningEntry` to adopt (mirrors the Rust `db` module: `claim_running_entry` keys
+     *  `claimRunningEntry` to adopt (mirrors the SQL adapter: `claimRunningEntry` keys
      *  off `heartbeat_at` being NULL, not `owner_device_id`). Setting a real
      *  owner leaves the heartbeat alone. */
     async setEntryOwner(id: string, owner: string | null) {
@@ -1100,7 +1098,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       entries.set(id, next)
       return next
     },
-    // Mirrors `claim_running_entry` in the Rust `db` module exactly, including its edge cases
+    // Mirrors `claimRunningEntry` in the SQL adapter exactly, including its edge cases
     // (already-mine no-op, finished entries refused, staleness measured off
     // `heartbeatAt` alone). Every frontend test runs against this double, so a
     // divergence here hides desktop bugs.

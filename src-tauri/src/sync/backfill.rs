@@ -193,11 +193,8 @@ mod tests {
     use std::collections::{BTreeSet, HashMap};
 
     use crate::db::{self, Opened};
-    use crate::models::{
-        NewClient, NewClientGoal, NewEntry, NewInvoiceExport, NewProject, NewSavedView, NewTag,
-        NewTask, NewTaskLink, NewWorkspace, Task, Workspace,
-    };
     use crate::sync::triggers;
+    use crate::test_rows::{self as rows, text};
 
     /// A real database under PowerSync — `ps_crud` and `powersync_crud` exist
     /// only there. The directory is returned so it outlives the database.
@@ -215,73 +212,12 @@ mod tests {
     /// The workspace `App.vue`'s `ensureDefault` seeds on a fresh install —
     /// same name and colour, nothing else set. `local_row_count` must treat a
     /// database holding only this row as empty.
-    fn default_style_workspace() -> NewWorkspace {
-        NewWorkspace {
-            name: "My Workspace".into(),
-            color: "#3257e8".into(),
-            icon: String::new(),
-            organization_id: None,
-            hourly_rate_cents: None,
-            currency: "EUR".into(),
-            sort_order: 0,
-        }
-    }
-
-    fn sample_workspace() -> NewWorkspace {
-        NewWorkspace {
-            name: "WS".into(),
-            color: "#123456".into(),
-            icon: String::new(),
-            organization_id: None,
-            hourly_rate_cents: None,
-            currency: "EUR".into(),
-            sort_order: 0,
-        }
-    }
-
-    fn sample_client(workspace_id: &str) -> NewClient {
-        NewClient {
-            workspace_id: workspace_id.to_string(),
-            name: "Acme".into(),
-            color: "#ff0000".into(),
-            icon: String::new(),
-            hourly_rate_cents: None,
-            currency: "EUR".into(),
-            lexware_contact_id: None,
-            tax_type: "net".into(),
-            tax_rate_percentage: 19.0,
-            goals: vec![],
-        }
-    }
-
-    fn sample_project(workspace_id: &str, client_id: &str) -> NewProject {
-        NewProject {
-            workspace_id: workspace_id.to_string(),
-            name: "Website".into(),
-            color: "#00ff00".into(),
-            client_id: Some(client_id.to_string()),
-            hourly_rate_cents: None,
-        }
-    }
-
-    fn sample_task(project_id: &str) -> NewTask {
-        NewTask {
-            project_id: project_id.to_string(),
-            title: "Ship it".into(),
-            estimate_minutes: None,
-            billable: true,
-            notes: String::new(),
-            tag_ids: vec![],
-        }
-    }
-
-    fn sample_entry(task_id: &str) -> NewEntry {
-        NewEntry {
-            task_id: task_id.to_string(),
-            start_time: "2026-01-01T09:00:00.000Z".into(),
-            end_time: "2026-01-01T10:00:00.000Z".into(),
-            note: String::new(),
-        }
+    fn default_style_workspace(conn: &Connection) -> String {
+        rows::insert(
+            conn,
+            "workspaces",
+            &[("name", text("My Workspace")), ("color", text("#3257e8"))],
+        )
     }
 
     #[tokio::test]
@@ -292,62 +228,36 @@ mod tests {
         // One row in every one of the eleven synced tables: a workspace, a
         // client with a goal, a project, a task carrying a tag and a link, a
         // finished time entry, a saved view, an invoice export.
-        let ws = db::create_workspace(&conn, sample_workspace()).unwrap();
-        let mut client_input = sample_client(&ws.id);
-        client_input.goals = vec![NewClientGoal {
-            id: None,
-            label: "Retainer".into(),
-            minutes: 600,
-        }];
-        let client = db::create_client(&conn, client_input).unwrap();
-        let project = db::create_project(&conn, sample_project(&ws.id, &client.id)).unwrap();
-        let tag = db::create_tag(
+        let ws = rows::workspace(&conn);
+        let client = rows::client(&conn, &ws);
+        rows::insert(
             &conn,
-            NewTag {
-                workspace_id: ws.id.clone(),
-                name: "urgent".into(),
-                color: "#111111".into(),
-            },
-        )
-        .unwrap();
-        let mut task_input = sample_task(&project.id);
-        task_input.tag_ids = vec![tag.id.clone()];
-        let task = db::create_task(&conn, task_input).unwrap();
-        db::link_task(
+            "client_goals",
+            &[("client_id", text(&client)), ("label", text("Retainer"))],
+        );
+        let project = rows::project(&conn, &ws, Some(&client));
+        let tag = rows::insert(&conn, "tags", &[("workspace_id", text(&ws))]);
+        let task = rows::task(&conn, &project);
+        rows::insert(
             &conn,
-            &task.id,
-            NewTaskLink {
-                source: "github".into(),
-                external_id: "42".into(),
-                identifier: "#42".into(),
-                url: "https://example.invalid/42".into(),
-            },
-        )
-        .unwrap();
-        db::create_entry(&conn, sample_entry(&task.id)).unwrap();
-        db::create_saved_view(
+            "task_tags",
+            &[
+                ("id", text(&format!("{task}:{tag}"))),
+                ("task_id", text(&task)),
+                ("tag_id", text(&tag)),
+            ],
+        );
+        rows::insert(
             &conn,
-            NewSavedView {
-                workspace_id: ws.id.clone(),
-                name: "August retainer".into(),
-                query_json: "{}".into(),
-                group_by: "client".into(),
-                mode: "overview".into(),
-            },
-        )
-        .unwrap();
-        db::create_invoice_export(
-            &conn,
-            NewInvoiceExport {
-                client_id: client.id.clone(),
-                month: "2026-01".into(),
-                provider: "lexware".into(),
-                external_id: "inv-1".into(),
-                total_cents: 12_000,
-                currency: "EUR".into(),
-            },
-        )
-        .unwrap();
+            "task_links",
+            &[
+                ("id", text(&format!("{task}:github"))),
+                ("task_id", text(&task)),
+            ],
+        );
+        rows::entry(&conn, &task);
+        rows::insert(&conn, "saved_views", &[("workspace_id", text(&ws))]);
+        rows::insert(&conn, "invoice_exports", &[("client_id", text(&client))]);
 
         let per_table: HashMap<&str, i64> = SYNCED_TABLES
             .iter()
@@ -394,11 +304,8 @@ mod tests {
         let (_dir, opened) = open_db().await;
         let conn = opened.db.writer().await.unwrap();
 
-        let ws = db::create_workspace(&conn, sample_workspace()).unwrap();
-        let client = db::create_client(&conn, sample_client(&ws.id)).unwrap();
-        let project = db::create_project(&conn, sample_project(&ws.id, &client.id)).unwrap();
-        let task = db::create_task(&conn, sample_task(&project.id)).unwrap();
-        db::create_entry(&conn, sample_entry(&task.id)).unwrap();
+        let task = rows::task_tree(&conn);
+        rows::entry(&conn, &task);
 
         triggers::install(&conn).unwrap();
         conn.execute("DELETE FROM ps_crud", []).unwrap();
@@ -447,56 +354,42 @@ mod tests {
     async fn backfill_queues_a_parent_task_before_a_subtask_created_earlier() {
         let (_dir, opened) = open_db().await;
         let conn = opened.db.writer().await.unwrap();
-        let ws = db::create_workspace(&conn, sample_workspace()).unwrap();
-        let client = db::create_client(&conn, sample_client(&ws.id)).unwrap();
-        let project = db::create_project(&conn, sample_project(&ws.id, &client.id)).unwrap();
+        let ws = rows::workspace(&conn);
+        let project = rows::project(&conn, &ws, None);
         // Created first, then moved under a task created after it.
-        let sub = db::create_task(&conn, sample_task(&project.id)).unwrap();
-        let parent = db::create_task(&conn, sample_task(&project.id)).unwrap();
-        let top = db::create_task(&conn, sample_task(&project.id)).unwrap();
-        let moved = Task {
-            parent_id: Some(parent.id.clone()),
-            ..sub.clone()
-        };
-        db::update_task(&conn, moved, sub.clone()).unwrap();
-        let moved = Task {
-            parent_id: Some(top.id.clone()),
-            ..parent.clone()
-        };
-        db::update_task(&conn, moved, parent.clone()).unwrap();
+        let sub = rows::task(&conn, &project);
+        let parent = rows::task(&conn, &project);
+        let top = rows::task(&conn, &project);
+        rows::update(&conn, "tasks", &sub, &[("parent_id", text(&parent))]);
+        rows::update(&conn, "tasks", &parent, &[("parent_id", text(&top))]);
 
         triggers::install(&conn).unwrap();
         conn.execute("DELETE FROM ps_crud", []).unwrap();
         queue_backfill(&conn).unwrap();
 
-        assert_eq!(queued_ids(&conn, "tasks"), vec![top.id, parent.id, sub.id]);
+        assert_eq!(queued_ids(&conn, "tasks"), vec![top, parent, sub]);
     }
 
     #[tokio::test]
     async fn backfill_of_given_rows_queues_only_those_that_still_exist_parents_first() {
         let (_dir, opened) = open_db().await;
         let conn = opened.db.writer().await.unwrap();
-        let ws = db::create_workspace(&conn, sample_workspace()).unwrap();
-        let client = db::create_client(&conn, sample_client(&ws.id)).unwrap();
-        let other = db::create_client(&conn, sample_client(&ws.id)).unwrap();
+        let ws = rows::workspace(&conn);
+        let client = rows::client(&conn, &ws);
+        let other = rows::client(&conn, &ws);
         triggers::install(&conn).unwrap();
         conn.execute("DELETE FROM ps_crud", []).unwrap();
 
         let rows = [
-            ("clients".to_string(), client.id.clone()),
-            ("workspaces".to_string(), ws.id.clone()),
+            ("clients".to_string(), client.clone()),
+            ("workspaces".to_string(), ws.clone()),
             ("clients".to_string(), "gone".to_string()),
         ];
         let queued = queue_backfill_rows(&conn, &rows).unwrap();
 
         assert_eq!(queued, 2);
-        assert_eq!(queued_ids(&conn, "workspaces"), vec![ws.id]);
-        assert_eq!(
-            queued_ids(&conn, "clients"),
-            vec![client.id],
-            "not {}",
-            other.id
-        );
+        assert_eq!(queued_ids(&conn, "workspaces"), vec![ws]);
+        assert_eq!(queued_ids(&conn, "clients"), vec![client], "not {other}");
         let first: String = conn
             .query_row("SELECT data FROM ps_crud ORDER BY id LIMIT 1", [], |r| {
                 r.get(0)
@@ -514,7 +407,7 @@ mod tests {
     async fn backfill_data_names_every_synced_column_and_never_extra() {
         let (_dir, opened) = open_db().await;
         let conn = opened.db.writer().await.unwrap();
-        db::create_workspace(&conn, sample_workspace()).unwrap();
+        rows::workspace(&conn);
 
         let queued = queue_backfill(&conn).unwrap();
         assert_eq!(queued, 1);
@@ -542,9 +435,14 @@ mod tests {
     async fn backfill_queues_a_soft_deleted_row_with_its_deleted_at_set() {
         let (_dir, opened) = open_db().await;
         let conn = opened.db.writer().await.unwrap();
-        let ws = db::create_workspace(&conn, sample_workspace()).unwrap();
-        let client = db::create_client(&conn, sample_client(&ws.id)).unwrap();
-        db::delete_client(&conn, &client.id).unwrap();
+        let ws = rows::workspace(&conn);
+        let client = rows::client(&conn, &ws);
+        rows::update(
+            &conn,
+            "clients",
+            &client,
+            &[("deleted_at", text("2026-01-02T00:00:00.000Z"))],
+        );
 
         queue_backfill(&conn).unwrap();
 
@@ -557,7 +455,7 @@ mod tests {
             .unwrap();
         let entry: serde_json::Value = serde_json::from_str(&raw).unwrap();
         assert_eq!(entry["op"], "PUT", "{entry}");
-        assert_eq!(entry["id"], client.id, "{entry}");
+        assert_eq!(entry["id"], client, "{entry}");
         let deleted_at = entry["data"]["deleted_at"].as_str();
         assert!(deleted_at.is_some_and(|s| !s.is_empty()), "{entry}");
     }
@@ -566,8 +464,8 @@ mod tests {
     async fn backfill_is_all_or_nothing() {
         let (_dir, opened) = open_db().await;
         let conn = opened.db.writer().await.unwrap();
-        let ws = db::create_workspace(&conn, sample_workspace()).unwrap();
-        db::create_client(&conn, sample_client(&ws.id)).unwrap();
+        let ws = rows::workspace(&conn);
+        rows::client(&conn, &ws);
         // `saved_views` is a synced table `queue_backfill` reaches after
         // workspaces and clients; dropping it makes its SELECT fail once the
         // earlier tables have already queued rows, so a real bug in the
@@ -587,7 +485,7 @@ mod tests {
     async fn local_row_count_treats_the_auto_created_default_workspace_as_empty() {
         let (_dir, opened) = open_db().await;
         let conn = opened.db.writer().await.unwrap();
-        db::create_workspace(&conn, default_style_workspace()).unwrap();
+        default_style_workspace(&conn);
 
         assert_eq!(local_row_count(&conn).unwrap(), 0);
     }
@@ -596,8 +494,8 @@ mod tests {
     async fn local_row_count_counts_normally_once_a_client_exists_too() {
         let (_dir, opened) = open_db().await;
         let conn = opened.db.writer().await.unwrap();
-        let ws = db::create_workspace(&conn, default_style_workspace()).unwrap();
-        db::create_client(&conn, sample_client(&ws.id)).unwrap();
+        let ws = default_style_workspace(&conn);
+        rows::client(&conn, &ws);
 
         assert_eq!(local_row_count(&conn).unwrap(), 2);
     }
@@ -606,8 +504,8 @@ mod tests {
     async fn local_row_count_counts_two_workspaces_as_two() {
         let (_dir, opened) = open_db().await;
         let conn = opened.db.writer().await.unwrap();
-        db::create_workspace(&conn, default_style_workspace()).unwrap();
-        db::create_workspace(&conn, sample_workspace()).unwrap();
+        default_style_workspace(&conn);
+        rows::workspace(&conn);
 
         assert_eq!(local_row_count(&conn).unwrap(), 2);
     }
@@ -619,16 +517,16 @@ mod tests {
     async fn local_row_count_counts_a_renamed_lone_default_workspace_as_one() {
         let (_dir, opened) = open_db().await;
         let conn = opened.db.writer().await.unwrap();
-        let ws = db::create_workspace(&conn, default_style_workspace()).unwrap();
-        db::update_workspace(
+        let ws = default_style_workspace(&conn);
+        rows::update(
             &conn,
-            Workspace {
-                name: "Consulting".into(),
-                ..ws.clone()
-            },
-            ws,
-        )
-        .unwrap();
+            "workspaces",
+            &ws,
+            &[
+                ("name", text("Consulting")),
+                ("updated_at", text("2099-01-01T00:00:00.000Z")),
+            ],
+        );
 
         assert_eq!(
             local_row_count(&conn).unwrap(),
@@ -644,9 +542,12 @@ mod tests {
     async fn local_row_count_counts_a_lone_default_workspace_with_a_rate_as_one() {
         let (_dir, opened) = open_db().await;
         let conn = opened.db.writer().await.unwrap();
-        let mut input = default_style_workspace();
-        input.hourly_rate_cents = Some(9_000);
-        db::create_workspace(&conn, input).unwrap();
+        let ws = default_style_workspace(&conn);
+        conn.execute(
+            "UPDATE workspaces SET hourly_rate_cents = 9000 WHERE id = ?1",
+            [&ws],
+        )
+        .unwrap();
 
         assert_eq!(
             local_row_count(&conn).unwrap(),

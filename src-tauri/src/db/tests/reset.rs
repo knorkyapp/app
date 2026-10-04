@@ -2,53 +2,36 @@
 
 use super::*;
 
+use crate::test_rows::{self as rows, text};
+
+/// Live (not soft-deleted) rows in `table`.
+fn live_rows(conn: &Connection, table: &str) -> i64 {
+    conn.query_row(
+        &format!("SELECT count(*) FROM {table} WHERE deleted_at IS NULL"),
+        [],
+        |r| r.get(0),
+    )
+    .unwrap()
+}
+
 #[test]
 fn wipe_all_data_clears_every_table() {
     let c = mem();
-    let ws = make_workspace(&c);
-    let cust = create_client(&c, sample_client(&ws)).unwrap();
-    let p = create_project(
+    let task = rows::task_tree(&c);
+    rows::insert(
         &c,
-        NewProject {
-            workspace_id: ws.clone(),
-            name: "Website".into(),
-            color: "#00ff00".into(),
-            client_id: Some(cust.id.clone()),
-            hourly_rate_cents: None,
-        },
-    )
-    .unwrap();
-    let t = create_task(
-        &c,
-        NewTask {
-            project_id: p.id.clone(),
-            title: "Build".into(),
-            estimate_minutes: None,
-            billable: true,
-            notes: String::new(),
-            tag_ids: vec![],
-        },
-    )
-    .unwrap();
-    start_timer(&c, &t.id, "", "device-a").unwrap();
+        "time_entries",
+        &[
+            ("task_id", text(&task)),
+            ("end_time", rusqlite::types::Value::Null),
+        ],
+    );
 
     wipe_all_data(&c).unwrap();
 
-    assert_eq!(list_all_clients(&c).unwrap().len(), 0);
-    assert_eq!(list_all_projects(&c).unwrap().len(), 0);
-    assert_eq!(
-        list_tasks(
-            &c,
-            TaskFilter {
-                project_id: None,
-                include_done: true,
-            },
-        )
-        .unwrap()
-        .len(),
-        0
-    );
-    assert!(get_running_entries(&c).unwrap().is_empty());
+    for table in ["clients", "projects", "tasks", "time_entries"] {
+        assert_eq!(count_rows(&c, table), 0, "{table}");
+    }
 }
 
 /// `tags` and `saved_views` reference `workspaces(id)` without `ON DELETE
@@ -57,33 +40,15 @@ fn wipe_all_data_clears_every_table() {
 #[test]
 fn wipe_all_data_clears_tags_and_saved_views() {
     let c = mem();
-    let ws = create_workspace(&c, new_workspace_fixture()).unwrap();
-    create_tag(
-        &c,
-        NewTag {
-            workspace_id: ws.id.clone(),
-            name: "urgent".into(),
-            color: "#ff0000".into(),
-        },
-    )
-    .unwrap();
-    create_saved_view(
-        &c,
-        NewSavedView {
-            workspace_id: ws.id.clone(),
-            name: "August retainer".into(),
-            query_json: "{}".into(),
-            group_by: "client".into(),
-            mode: "overview".into(),
-        },
-    )
-    .unwrap();
+    let ws = rows::workspace(&c);
+    rows::insert(&c, "tags", &[("workspace_id", text(&ws))]);
+    rows::insert(&c, "saved_views", &[("workspace_id", text(&ws))]);
 
     wipe_all_data(&c).unwrap();
 
-    assert!(list_all_tags(&c).unwrap().is_empty());
-    assert!(list_saved_views(&c).unwrap().is_empty());
-    assert!(list_all_workspaces(&c).unwrap().is_empty());
+    for table in ["tags", "saved_views", "workspaces"] {
+        assert_eq!(count_rows(&c, table), 0, "{table}");
+    }
 }
 
 #[test]
@@ -104,9 +69,9 @@ fn rebuild_database_recreates_schema_and_clears_data() {
         [],
     )
     .unwrap();
-    let ws = make_workspace(&c);
-    create_client(&c, sample_client(&ws)).unwrap();
-    assert_eq!(list_all_clients(&c).unwrap().len(), 1);
+    let ws = rows::workspace(&c);
+    rows::client(&c, &ws);
+    assert_eq!(live_rows(&c, "clients"), 1);
 
     rebuild_database(&c).unwrap();
 
@@ -120,67 +85,41 @@ fn rebuild_database_recreates_schema_and_clears_data() {
         .collect();
     assert!(cols.iter().any(|name| name == "duration_ms"));
     // all data gone
-    assert_eq!(list_all_clients(&c).unwrap().len(), 0);
-    assert!(get_running_entries(&c).unwrap().is_empty());
+    assert_eq!(count_rows(&c, "clients"), 0);
+    assert_eq!(count_rows(&c, "time_entries"), 0);
 }
 
 #[test]
 fn rebuild_database_drops_tags_and_saved_views() {
     let c = mem();
-    let ws = create_workspace(&c, new_workspace_fixture()).unwrap();
-    create_tag(
-        &c,
-        NewTag {
-            workspace_id: ws.id.clone(),
-            name: "urgent".into(),
-            color: "#ff0000".into(),
-        },
-    )
-    .unwrap();
-    create_saved_view(
-        &c,
-        NewSavedView {
-            workspace_id: ws.id.clone(),
-            name: "August retainer".into(),
-            query_json: "{}".into(),
-            group_by: "client".into(),
-            mode: "overview".into(),
-        },
-    )
-    .unwrap();
+    let ws = rows::workspace(&c);
+    rows::insert(&c, "tags", &[("workspace_id", text(&ws))]);
+    rows::insert(&c, "saved_views", &[("workspace_id", text(&ws))]);
 
     rebuild_database(&c).unwrap();
 
-    assert!(list_all_tags(&c).unwrap().is_empty());
-    assert!(list_saved_views(&c).unwrap().is_empty());
+    assert_eq!(count_rows(&c, "tags"), 0);
+    assert_eq!(count_rows(&c, "saved_views"), 0);
 }
 
 #[test]
 fn rebuild_database_drops_client_goals() {
     let c = mem();
-    let ws = make_workspace(&c);
-    let mut input = sample_client(&ws);
-    input.goals = vec![NewClientGoal {
-        id: None,
-        label: "a".into(),
-        minutes: 3600,
-    }];
-    create_client(&c, input).unwrap();
+    let ws = rows::workspace(&c);
+    let client = rows::client(&c, &ws);
+    rows::insert(&c, "client_goals", &[("client_id", text(&client))]);
 
     rebuild_database(&c).unwrap();
 
-    let remaining: i64 = c
-        .query_row("SELECT COUNT(*) FROM client_goals", [], |r| r.get(0))
-        .unwrap();
-    assert_eq!(remaining, 0);
+    assert_eq!(count_rows(&c, "client_goals"), 0);
 }
 
 #[test]
 fn rebuild_database_leaves_the_file_at_the_latest_version() {
     let c = mem();
-    let ws = make_workspace(&c);
-    let client = create_client(&c, sample_client(&ws)).unwrap();
-    create_invoice_export(&c, sample_invoice_export(&client.id)).unwrap();
+    let ws = rows::workspace(&c);
+    let client = rows::client(&c, &ws);
+    rows::insert(&c, "invoice_exports", &[("client_id", text(&client))]);
 
     rebuild_database(&c).unwrap();
 
@@ -189,8 +128,8 @@ fn rebuild_database_leaves_the_file_at_the_latest_version() {
         crate::migrations::latest_version()
     );
     // the tables are really there, not merely recorded as migrated
-    assert_eq!(list_all_clients(&c).unwrap().len(), 0);
-    assert_eq!(list_all_workspaces(&c).unwrap().len(), 0);
+    assert_eq!(count_rows(&c, "clients"), 0);
+    assert_eq!(count_rows(&c, "workspaces"), 0);
     // "Empty" has to mean empty: invoice_exports references clients(id),
     // and it is the guard against billing a month twice. Left behind, it
     // points at clients that no longer exist and silently blocks an export.
@@ -219,7 +158,7 @@ fn rebuild_database_restamps_the_baseline_revision() {
         "rebuilding is the documented recovery, so it must actually recover"
     );
     // and the database is usable, not merely restamped
-    assert_eq!(list_all_workspaces(&c).unwrap().len(), 0);
+    assert_eq!(count_rows(&c, "workspaces"), 0);
 }
 
 #[test]
@@ -246,9 +185,9 @@ fn rebuild_database_reenables_foreign_keys_when_the_drop_batch_fails() {
 #[test]
 fn wipe_all_data_clears_invoice_exports() {
     let c = mem();
-    let ws = make_workspace(&c);
-    let client = create_client(&c, sample_client(&ws)).unwrap();
-    create_invoice_export(&c, sample_invoice_export(&client.id)).unwrap();
+    let ws = rows::workspace(&c);
+    let client = rows::client(&c, &ws);
+    rows::insert(&c, "invoice_exports", &[("client_id", text(&client))]);
 
     wipe_all_data(&c).unwrap();
 
@@ -281,8 +220,8 @@ fn wipe_all_data_clears_sync_rejections() {
 #[test]
 fn wipe_synced_data_keeps_sync_rejections_and_clears_the_rows() {
     let c = mem();
-    let ws = make_workspace(&c);
-    create_client(&c, sample_client(&ws)).unwrap();
+    let ws = rows::workspace(&c);
+    rows::client(&c, &ws);
     c.execute(
         "INSERT INTO sync_rejections (table_name, row_id, op, code, reason, rejected_at)
          VALUES ('workspaces', 'w1', 'PUT', 0, 'kept', '2026-01-01T00:00:00.000Z')",
@@ -313,18 +252,16 @@ async fn wipe_refuses_while_triggers_exist_and_deletes_nothing() {
     let opened = open(dir.path().join("z.db")).await.unwrap();
     let conn = opened.db.writer().await.unwrap();
     crate::sync::triggers::install(&conn).unwrap();
-    let ws = make_workspace(&conn);
+    let ws = rows::workspace(&conn);
     conn.execute("DELETE FROM ps_crud", []).unwrap(); // only what the refused wipe would add counts
 
     let err = wipe_all_data(&conn).unwrap_err();
     assert!(err.starts_with("SYNC_ACTIVE"), "{err}");
 
-    assert_eq!(
-        list_all_workspaces(&conn).unwrap().len(),
-        1,
-        "the workspace must survive the refusal"
-    );
-    assert_eq!(get_workspace(&conn, &ws).unwrap().id, ws);
+    let survivor: String = conn
+        .query_row("SELECT id FROM workspaces", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(survivor, ws, "the workspace must survive the refusal");
     let queued_deletes: i64 = conn
         .query_row(
             "SELECT count(*) FROM ps_crud WHERE data LIKE '%\"op\":\"DELETE\"%'",
@@ -344,13 +281,13 @@ async fn wipe_works_when_signed_out() {
     let opened = open(dir.path().join("z.db")).await.unwrap();
     let conn = opened.db.writer().await.unwrap();
     assert!(!crate::sync::triggers::installed(&conn).unwrap());
-    let ws = make_workspace(&conn);
-    create_client(&conn, sample_client(&ws)).unwrap();
+    let ws = rows::workspace(&conn);
+    rows::client(&conn, &ws);
 
     wipe_all_data(&conn).unwrap();
 
-    assert!(list_all_workspaces(&conn).unwrap().is_empty());
-    assert!(list_all_clients(&conn).unwrap().is_empty());
+    assert_eq!(count_rows(&conn, "workspaces"), 0);
+    assert_eq!(count_rows(&conn, "clients"), 0);
 }
 
 #[tokio::test]
@@ -389,17 +326,6 @@ async fn rebuild_does_not_create_triggers_that_did_not_exist() {
     rebuild_database(&conn).unwrap();
 
     assert!(!crate::sync::triggers::installed(&conn).unwrap());
-}
-
-fn sample_invoice_export(client_id: &str) -> NewInvoiceExport {
-    NewInvoiceExport {
-        client_id: client_id.to_string(),
-        month: "2026-09".into(),
-        provider: "lexware".into(),
-        external_id: "inv-1".into(),
-        total_cents: 123_456,
-        currency: "EUR".into(),
-    }
 }
 
 fn count_rows(conn: &Connection, table: &str) -> i64 {

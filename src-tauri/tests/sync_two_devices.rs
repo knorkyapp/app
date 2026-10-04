@@ -21,17 +21,19 @@
 
 #[path = "sync_two_devices/harness.rs"]
 mod harness;
+#[path = "sync_two_devices/rows.rs"]
+mod rows;
 
 use std::time::{Duration, Instant};
 
 use app_lib::db;
-use app_lib::models::{Task, TaskFilter};
 use app_lib::sync::controller::FirstRunChoice;
 use rusqlite::types::Value as SqlValue;
 use rusqlite::Connection;
 use serde_json::json;
 
-use harness::{drained, eventually, input, Device, Stack};
+use harness::{drained, eventually, Device, Stack};
+use rows::text;
 
 /// What an older copy of a row carries as `updated_at` in the back-fill
 /// scenario: long before anything this run wrote.
@@ -133,19 +135,44 @@ fn lap(started: &mut Instant) -> Duration {
 async fn scenario_1_rows_reach_the_other_device(a: &Device, b: &Device) -> Tree {
     let tree = a
         .write(|c| {
-            let workspace = db::create_workspace(c, input(json!({ "name": "E2E", "color": "#111111" })))?;
-            let client = db::create_client(
+            let workspace = rows::insert(
                 c,
-                input(json!({ "workspaceId": workspace.id, "name": "Client", "color": "#222222" })),
+                "workspaces",
+                &[("name", text("E2E")), ("color", text("#111111"))],
             )?;
-            let project = db::create_project(
+            let client = rows::insert(
                 c,
-                input(json!({
-                    "workspaceId": workspace.id, "name": "Project", "color": "#333333", "clientId": client.id,
-                })),
+                "clients",
+                &[
+                    ("workspace_id", text(&workspace)),
+                    ("name", text("Client")),
+                    ("color", text("#222222")),
+                ],
             )?;
-            let task = db::create_task(c, input(json!({ "projectId": project.id, "title": "First task" })))?;
-            Ok(Tree { workspace: workspace.id, client: client.id, project: project.id, task: task.id })
+            let project = rows::insert(
+                c,
+                "projects",
+                &[
+                    ("workspace_id", text(&workspace)),
+                    ("client_id", text(&client)),
+                    ("name", text("Project")),
+                    ("color", text("#333333")),
+                ],
+            )?;
+            let task = rows::insert(
+                c,
+                "tasks",
+                &[
+                    ("project_id", text(&project)),
+                    ("title", text("First task")),
+                ],
+            )?;
+            Ok(Tree {
+                workspace,
+                client,
+                project,
+                task,
+            })
         })
         .await;
 
@@ -176,61 +203,78 @@ async fn scenario_1_rows_reach_the_other_device(a: &Device, b: &Device) -> Tree 
     tree
 }
 
-/// Scenario 2: A starts a timer → B sees it running, owned by A; B may neither claim
-/// nor bank it while A beats; A stops it → B sees it stopped with A's
-/// duration.
+/// Scenario 2: A starts a timer → B sees it running, owned by A; A stops it
+/// → B sees it stopped with A's duration. (Who may claim or bank a running
+/// entry is the app's rule, tested with the data layer in `src/storage/sql/`.)
 async fn scenario_2_one_running_timer(a: &Device, b: &Device, tree: &Tree) {
-    let entry = a.write(|c| db::start_timer(c, &tree.task, "", &a.id)).await;
-    // One beat: the owner banks what it has counted so far.
-    a.write(|c| db::set_entry_duration(c, &entry.id, 1_500, &a.id))
+    let entry = a
+        .write(|c| {
+            let now = rows::now();
+            rows::insert(
+                c,
+                "time_entries",
+                &[
+                    ("task_id", text(&tree.task)),
+                    ("start_time", text(&now)),
+                    ("owner_device_id", text(&a.id)),
+                    ("heartbeat_at", text(&now)),
+                ],
+            )
+        })
         .await;
+    // One beat: the owner banks what it has counted so far.
+    a.write(|c| {
+        rows::update(
+            c,
+            "time_entries",
+            &entry,
+            &[
+                ("duration_ms", SqlValue::Integer(1_500)),
+                ("heartbeat_at", text(&rows::now())),
+            ],
+        )
+    })
+    .await;
 
     eventually(
         "B to see A's timer running, owned by A, with A's banked beat",
         &[a, b],
         || async {
             Ok(
-                b.cell("time_entries", &entry.id, "end_time").await? == Some(None)
-                    && b.cell("time_entries", &entry.id, "owner_device_id").await?
+                b.cell("time_entries", &entry, "end_time").await? == Some(None)
+                    && b.cell("time_entries", &entry, "owner_device_id").await?
                         == Some(Some(a.id.clone()))
-                    && b.cell("time_entries", &entry.id, "duration_ms").await?
+                    && b.cell("time_entries", &entry, "duration_ms").await?
                         == Some(Some("1500".into())),
             )
         },
     )
     .await;
 
-    let claim =
-        b.db.write(|c| db::claim_running_entry(c, &entry.id, &b.id))
-            .await;
-    assert!(
-        claim
-            .as_ref()
-            .is_err_and(|e| e.contains("still being tracked on another device")),
-        "B must not take over a timer A is still beating: {claim:?}"
-    );
-    let bank =
-        b.db.write(|c| db::set_entry_duration(c, &entry.id, 99_000, &b.id))
-            .await;
-    assert!(
-        bank.as_ref()
-            .is_err_and(|e| e.contains("running on another device")),
-        "B must never bank A's running timer: {bank:?}"
-    );
-    assert_eq!(b.pending().await.unwrap(), 0, "B's refusals queued nothing");
-
-    a.write(|c| db::stop_timer(c, &entry.id, 4_321, &a.id))
-        .await;
+    a.write(|c| {
+        rows::update(
+            c,
+            "time_entries",
+            &entry,
+            &[
+                ("end_time", text(&rows::now())),
+                ("duration_ms", SqlValue::Integer(4_321)),
+                ("owner_device_id", SqlValue::Null),
+                ("heartbeat_at", SqlValue::Null),
+            ],
+        )
+    })
+    .await;
     eventually(
         "B to see A's timer stopped with A's duration",
         &[a, b],
         || async {
-            Ok(b.cell("time_entries", &entry.id, "end_time")
+            Ok(b.cell("time_entries", &entry, "end_time")
                 .await?
                 .is_some_and(|end| end.is_some())
-                && b.cell("time_entries", &entry.id, "duration_ms").await?
+                && b.cell("time_entries", &entry, "duration_ms").await?
                     == Some(Some("4321".into()))
-                && b.cell("time_entries", &entry.id, "owner_device_id").await? == Some(None))
+                && b.cell("time_entries", &entry, "owner_device_id").await? == Some(None))
         },
     )
     .await;
@@ -240,8 +284,8 @@ async fn scenario_2_one_running_timer(a: &Device, b: &Device, tree: &Tree) {
 /// reconnects both changes are on both devices.
 async fn scenario_3_different_columns_merge(a: &Device, b: &Device, tree: &Tree) {
     b.go_offline();
-    edit_task(a, &tree.task, |t| t.title = "Title from A".into()).await;
-    edit_task(b, &tree.task, |t| t.notes = "Notes from B".into()).await;
+    edit_task(a, &tree.task, "title", "Title from A").await;
+    edit_task(b, &tree.task, "notes", "Notes from B").await;
     drained(a, &[a, b]).await;
     b.go_online();
 
@@ -269,8 +313,8 @@ async fn scenario_3_different_columns_merge(a: &Device, b: &Device, tree: &Tree)
 async fn scenario_4_same_column_later_upload_wins(a: &Device, b: &Device, tree: &Tree) {
     a.go_offline();
     b.go_offline();
-    edit_task(a, &tree.task, |t| t.title = "Same column from A".into()).await;
-    edit_task(b, &tree.task, |t| t.title = "Same column from B".into()).await;
+    edit_task(a, &tree.task, "title", "Same column from A").await;
+    edit_task(b, &tree.task, "title", "Same column from B").await;
 
     // A uploads first, B second: B's is the later upload.
     a.go_online();
@@ -321,28 +365,26 @@ async fn scenario_4_same_column_later_upload_wins(a: &Device, b: &Device, tree: 
 async fn scenario_5_a_rejection_does_not_wedge(a: &Device, b: &Device, tree: &Tree) {
     let other_task = a
         .write(|c| {
-            db::create_task(
+            rows::insert(
                 c,
-                input(json!({ "projectId": tree.project, "title": "Second task" })),
+                "tasks",
+                &[
+                    ("project_id", text(&tree.project)),
+                    ("title", text("Second task")),
+                ],
             )
         })
         .await;
     eventually("B to receive A's second task", &[a, b], || async {
-        Ok(b.cell("tasks", &other_task.id, "id").await?.is_some())
+        Ok(b.cell("tasks", &other_task, "id").await?.is_some())
     })
     .await;
 
     a.go_offline();
-    let issue = json!({
-        "source": "linear", "externalId": "e2e-issue-1", "identifier": "E2E-1",
-        "url": "https://linear.app/e2e/issue/E2E-1",
-    });
-    b.write(|c| db::link_task(c, &tree.task, input(issue.clone())))
-        .await;
+    b.write(|c| link_issue(c, &tree.task)).await;
     drained(b, &[a, b]).await;
     // A has not heard of B's link, so its own unique index lets this through.
-    a.write(|c| db::link_task(c, &other_task.id, input(issue.clone())))
-        .await;
+    a.write(|c| link_issue(c, &other_task)).await;
     let rejections_before = a.rejections().await.unwrap();
     a.go_online();
 
@@ -376,7 +418,7 @@ async fn scenario_5_a_rejection_does_not_wedge(a: &Device, b: &Device, tree: &Tr
     )
     .await;
 
-    edit_task(b, &tree.task, |t| t.title = "B's next change".into()).await;
+    edit_task(b, &tree.task, "title", "B's next change").await;
     eventually(
         "A to receive B's next change after the rejection",
         &[a, b],
@@ -392,18 +434,26 @@ async fn scenario_5_a_rejection_does_not_wedge(a: &Device, b: &Device, tree: &Tr
 async fn scenario_6_child_under_a_deleted_parent(a: &Device, b: &Device, tree: &Tree) {
     let (client, project): (String, String) = a
         .write(|c| {
-            let client = db::create_client(
+            let client = rows::insert(
                 c,
-                input(json!({ "workspaceId": tree.workspace, "name": "Doomed client", "color": "#444444" })),
+                "clients",
+                &[
+                    ("workspace_id", text(&tree.workspace)),
+                    ("name", text("Doomed client")),
+                    ("color", text("#444444")),
+                ],
             )?;
-            let project = db::create_project(
+            let project = rows::insert(
                 c,
-                input(json!({
-                    "workspaceId": tree.workspace, "name": "Doomed project", "color": "#555555",
-                    "clientId": client.id,
-                })),
+                "projects",
+                &[
+                    ("workspace_id", text(&tree.workspace)),
+                    ("client_id", text(&client)),
+                    ("name", text("Doomed project")),
+                    ("color", text("#555555")),
+                ],
             )?;
-            Ok((client.id, project.id))
+            Ok((client, project))
         })
         .await;
     eventually("B to receive the client and project", &[a, b], || async {
@@ -412,13 +462,23 @@ async fn scenario_6_child_under_a_deleted_parent(a: &Device, b: &Device, tree: &
     .await;
 
     a.go_offline();
-    b.write(|c| db::delete_client(c, &client)).await;
+    // What deleting a client leaves: it and its project tombstoned.
+    b.write(|c| {
+        let gone = [("deleted_at", text(&rows::now()))];
+        rows::update(c, "projects", &project, &gone)?;
+        rows::update(c, "clients", &client, &gone)
+    })
+    .await;
     drained(b, &[a, b]).await;
     let orphan = a
         .write(|c| {
-            db::create_task(
+            rows::insert(
                 c,
-                input(json!({ "projectId": project, "title": "Added offline" })),
+                "tasks",
+                &[
+                    ("project_id", text(&project)),
+                    ("title", text("Added offline")),
+                ],
             )
         })
         .await;
@@ -429,7 +489,7 @@ async fn scenario_6_child_under_a_deleted_parent(a: &Device, b: &Device, tree: &
         &[a, b],
         || async {
             for device in [a, b] {
-                match device.cell("tasks", &orphan.id, "deleted_at").await? {
+                match device.cell("tasks", &orphan, "deleted_at").await? {
                     Some(Some(_)) => {}
                     _ => return Ok(false),
                 }
@@ -493,13 +553,26 @@ async fn scenario_7_backfill_never_overwrites_newer(
     }
     let (own_workspace, own_task): (String, String) = c
         .write(|conn| {
-            let workspace = db::create_workspace(conn, input(json!({ "name": "C's own", "color": "#666666" })))?;
-            let project = db::create_project(
+            let workspace = rows::insert(
                 conn,
-                input(json!({ "workspaceId": workspace.id, "name": "C's project", "color": "#777777" })),
+                "workspaces",
+                &[("name", text("C's own")), ("color", text("#666666"))],
             )?;
-            let task = db::create_task(conn, input(json!({ "projectId": project.id, "title": "C's task" })))?;
-            Ok((workspace.id, task.id))
+            let project = rows::insert(
+                conn,
+                "projects",
+                &[
+                    ("workspace_id", text(&workspace)),
+                    ("name", text("C's project")),
+                    ("color", text("#777777")),
+                ],
+            )?;
+            let task = rows::insert(
+                conn,
+                "tasks",
+                &[("project_id", text(&project)), ("title", text("C's task"))],
+            )?;
+            Ok((workspace, task))
         })
         .await;
     // What the account holds for each row C has an older copy of.
@@ -612,7 +685,7 @@ async fn scenario_9_signed_out_reaches_nothing(a: &Device, b: &Device, tree: &Tr
     a.sign_out().await;
     let sent_at_sign_out = a.bytes_sent();
 
-    edit_task(b, &tree.task, |t| t.title = "After A signed out".into()).await;
+    edit_task(b, &tree.task, "title", "After A signed out").await;
     drained(b, &[a, b]).await;
     // A bounded wait for something that must not happen.
     tokio::time::sleep(QUIET_FOR).await;
@@ -640,7 +713,7 @@ async fn scenario_10_queued_while_halted_uploads_on_restart(a: &Device, b: &Devi
     const HALTED_FOR: Duration = Duration::from_secs(7);
 
     a.halt_sdk().await;
-    edit_task(a, &tree.task, |t| t.notes = "Queued while halted".into()).await;
+    edit_task(a, &tree.task, "notes", "Queued while halted").await;
     tokio::time::sleep(HALTED_FOR).await;
     assert_eq!(
         a.pending().await.unwrap(),
@@ -668,7 +741,7 @@ async fn scenario_11_sync_works_after_a_resync(a: &Device, b: &Device, tree: &Tr
     drained(a, &[a, b]).await;
     a.reset().await;
 
-    edit_task(b, &tree.task, |t| t.title = "B after A's resync".into()).await;
+    edit_task(b, &tree.task, "title", "B after A's resync").await;
     eventually(
         "B's change to reach A after A's resync",
         &[a, b],
@@ -679,7 +752,7 @@ async fn scenario_11_sync_works_after_a_resync(a: &Device, b: &Device, tree: &Tr
     )
     .await;
 
-    edit_task(a, &tree.task, |t| t.notes = "A after its resync".into()).await;
+    edit_task(a, &tree.task, "notes", "A after its resync").await;
     eventually("A's edit after its resync to reach B", &[a, b], || async {
         Ok(b.cell("tasks", &tree.task, "notes").await? == Some(Some("A after its resync".into())))
     })
@@ -696,19 +769,34 @@ async fn scenario_12_a_refused_parent_takes_its_subtree(a: &Device, b: &Device, 
     let rejections_before = a.rejections().await.unwrap();
     let (client, project, task) = a
         .write(|c| {
-            let client = db::create_client(
+            let client = rows::insert(
                 c,
-                input(json!({ "workspaceId": tree.workspace, "name": "Refused\u{0}client", "color": "#666666" })),
+                "clients",
+                &[
+                    ("workspace_id", text(&tree.workspace)),
+                    ("name", text("Refused\u{0}client")),
+                    ("color", text("#666666")),
+                ],
             )?;
-            let project = db::create_project(
+            let project = rows::insert(
                 c,
-                input(json!({
-                    "workspaceId": tree.workspace, "name": "Under the refused client", "color": "#777777",
-                    "clientId": client.id,
-                })),
+                "projects",
+                &[
+                    ("workspace_id", text(&tree.workspace)),
+                    ("client_id", text(&client)),
+                    ("name", text("Under the refused client")),
+                    ("color", text("#777777")),
+                ],
             )?;
-            let task = db::create_task(c, input(json!({ "projectId": project.id, "title": "Under that" })))?;
-            Ok((client.id, project.id, task.id))
+            let task = rows::insert(
+                c,
+                "tasks",
+                &[
+                    ("project_id", text(&project)),
+                    ("title", text("Under that")),
+                ],
+            )?;
+            Ok((client, project, task))
         })
         .await;
 
@@ -745,10 +833,7 @@ async fn scenario_12_a_refused_parent_takes_its_subtree(a: &Device, b: &Device, 
 
     // Something after them that B does receive: by then it has everything
     // A's refused rows could have brought.
-    edit_task(a, &tree.task, |t| {
-        t.notes = "After the refused subtree".into()
-    })
-    .await;
+    edit_task(a, &tree.task, "notes", "After the refused subtree").await;
     eventually("A's next change to reach B", &[a, b], || async {
         Ok(b.cell("tasks", &tree.task, "notes").await?
             == Some(Some("After the refused subtree".into())))
@@ -782,26 +867,30 @@ async fn scenario_12_a_refused_parent_takes_its_subtree(a: &Device, b: &Device, 
 
 // ---- helpers ----
 
-/// Saves an edit to a task the way the app does: `update_task` with the
-/// task as loaded, so only the changed columns are written.
-async fn edit_task(device: &Device, id: &str, edit: impl FnOnce(&mut Task)) {
+/// Saves an edit to one column of a task, the way the app's partial saves
+/// do: only that column and `updated_at` are written.
+async fn edit_task(device: &Device, id: &str, column: &str, value: &str) {
     device
-        .write(|c| {
-            let baseline = db::list_tasks(
-                c,
-                TaskFilter {
-                    project_id: None,
-                    include_done: true,
-                },
-            )?
-            .into_iter()
-            .find(|t| t.id == id)
-            .ok_or_else(|| format!("task {id} is not on this device"))?;
-            let mut edited = baseline.clone();
-            edit(&mut edited);
-            db::update_task(c, edited, baseline)
-        })
+        .write(|c| rows::update(c, "tasks", id, &[(column, text(value))]))
         .await;
+}
+
+/// Links `task` to the Linear issue every device in scenario 5 links to.
+/// The id is derived from the task and the source, as the app derives it.
+fn link_issue(conn: &Connection, task: &str) -> Result<(), String> {
+    rows::insert_with_id(
+        conn,
+        "task_links",
+        &format!("{task}:linear"),
+        &[
+            ("task_id", text(task)),
+            ("source", text("linear")),
+            ("external_id", text("e2e-issue-1")),
+            ("identifier", text("E2E-1")),
+            ("url", text("https://linear.app/e2e/issue/E2E-1")),
+            ("linked_at", text(&rows::now())),
+        ],
+    )
 }
 
 /// The tasks linked to a Linear issue on `device`, comma-separated.

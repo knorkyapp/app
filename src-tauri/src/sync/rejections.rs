@@ -423,7 +423,7 @@ pub mod test_hooks {
 mod tests {
     use super::*;
     use crate::db::{self, Opened};
-    use crate::models::NewWorkspace;
+    use crate::test_rows::{self as rows, text};
     use serde_json::{json, Value};
 
     async fn open_db() -> (tempfile::TempDir, Opened) {
@@ -432,16 +432,16 @@ mod tests {
         (dir, opened)
     }
 
-    fn workspace(name: &str) -> NewWorkspace {
-        NewWorkspace {
-            name: name.into(),
-            color: "#123456".into(),
-            icon: String::new(),
-            organization_id: None,
-            hourly_rate_cents: Some(9000),
-            currency: "EUR".into(),
-            sort_order: 0,
-        }
+    /// A workspace with a rate, so a snapshot shows a non-default value.
+    fn workspace(conn: &Connection, name: &str) -> String {
+        rows::insert(
+            conn,
+            "workspaces",
+            &[
+                ("name", text(name)),
+                ("hourly_rate_cents", rusqlite::types::Value::Integer(9000)),
+            ],
+        )
     }
 
     fn insert(conn: &Connection, table: &str, row_id: &str, reason: &str) -> i64 {
@@ -456,11 +456,11 @@ mod tests {
 
     /// A queued edit of workspace `w1`, read back the way the connector gets it.
     async fn queued_edit(conn: &Connection) -> CrudEntry {
-        let ws = db::create_workspace(conn, workspace("before")).unwrap();
+        let ws = workspace(conn, "before");
         crate::sync::triggers::install(conn).unwrap();
         conn.execute(
             "UPDATE workspaces SET name = 'refused' WHERE id = ?1",
-            [&ws.id],
+            [&ws],
         )
         .unwrap();
         let data: String = conn
@@ -476,7 +476,7 @@ mod tests {
             transaction_id: 1,
             update_type: UpdateType::Patch,
             table: "workspaces".into(),
-            id: ws.id,
+            id: ws,
             metadata: None,
             data: v["data"].as_object().cloned(),
             previous_values: None,
@@ -538,10 +538,10 @@ mod tests {
     async fn snapshot_row_has_every_column_but_extra() {
         let (_dir, opened) = open_db().await;
         let conn = opened.db.writer().await.unwrap();
-        let ws = db::create_workspace(&conn, workspace("Kunde A")).unwrap();
+        let ws = workspace(&conn, "Kunde A");
 
         let snapshot: Value =
-            serde_json::from_str(&snapshot_row(&conn, "workspaces", &ws.id).unwrap().unwrap())
+            serde_json::from_str(&snapshot_row(&conn, "workspaces", &ws).unwrap().unwrap())
                 .unwrap();
         let keys: Vec<String> = snapshot.as_object().unwrap().keys().cloned().collect();
         let mut expected = table_columns("workspaces");
@@ -550,7 +550,7 @@ mod tests {
         sorted_keys.sort();
         expected.sort();
         assert_eq!(sorted_keys, expected);
-        assert_eq!(snapshot["id"], json!(ws.id));
+        assert_eq!(snapshot["id"], json!(ws));
         assert_eq!(snapshot["name"], json!("Kunde A"));
         assert_eq!(snapshot["hourly_rate_cents"], json!(9000));
     }

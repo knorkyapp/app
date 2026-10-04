@@ -1,5 +1,6 @@
-//! The local database: opening it under PowerSync, and every read and write
-//! the commands make. One file per topic; this one holds what they share.
+//! The local database: opening it under PowerSync, the schema, moving the
+//! file, and the two resets. The app's own reads and writes are built in the
+//! frontend (`src/storage/sql/`) and run through `sql_bridge`.
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -10,47 +11,14 @@ use powersync::{ConnectionPool, PowerSyncDatabase};
 use rusqlite::Connection;
 use uuid::Uuid;
 
-mod clients;
-mod entries;
-mod invoice_exports;
-mod projects;
 mod relocate;
 mod reset;
-mod saved_views;
 mod schema;
-mod search;
-mod set_clause;
 pub(crate) mod sql;
-mod tags;
-mod task_links;
-mod tasks;
-mod workspaces;
 
-pub use clients::{
-    archive_client, create_client, delete_client, list_all_clients, list_clients, update_client,
-};
-pub use entries::{
-    claim_running_entry, create_entry, delete_entry, get_running_entries, list_entries,
-    list_entries_by_task, set_entry_duration, start_timer, stop_timer, update_entry,
-};
-pub use invoice_exports::{create_invoice_export, list_invoice_exports};
-pub use projects::{
-    archive_project, create_project, list_all_projects, list_projects, update_project,
-};
 pub use relocate::{db_target_is_taken, move_db_file, relocate, RelocateError};
 pub use reset::{rebuild_database, wipe_all_data, wipe_synced_data, SYNC_ACTIVE_WIPE};
-pub use saved_views::{create_saved_view, delete_saved_view, list_saved_views, update_saved_view};
 pub use schema::{apply_baseline_schema, backfill_legacy_goals};
-pub use search::search;
-pub use tags::{archive_tag, create_tag, delete_tag, list_all_tags, list_tags, update_tag};
-pub use task_links::{
-    create_task_from_issue, get_task_link, get_task_link_by_external, link_task, list_task_links,
-};
-pub use tasks::{create_task, list_tasks, set_task_done, update_task, update_tasks};
-pub use workspaces::{
-    archive_workspace, create_workspace, delete_workspace, list_all_workspaces, list_workspaces,
-    update_workspace,
-};
 
 /// Tauri-managed state: the current on-disk path of the database file.
 pub struct DbPath(pub Mutex<PathBuf>);
@@ -81,64 +49,12 @@ impl DbError {
 /// changing it without bumping `BASELINE_REVISION` fails the build.
 pub(crate) const SCHEMA: &str = include_str!("../../../src/storage/schema.sql");
 
-/// Test-only clock seam. `now_iso` is called from three dozen places in this
-/// module; threading a clock argument through all of them would change every
-/// production signature for the tests' benefit, so the seam is a thread-local
-/// instead. The test harness gives each test its own thread, so one test's
-/// frozen clock is invisible to every other, and nothing outside `cfg(test)`
-/// can reach it.
-///
-/// Without this, `now_iso`'s millisecond resolution makes every
-/// "an unchanged save does not bump `updated_at`" assertion pass *vacuously*
-/// whenever both writes land in the same millisecond — and its mirror,
-/// `assert_ne!`, a latent flake on a fast machine.
-#[cfg(test)]
-mod test_clock {
-    use std::cell::Cell;
-
-    thread_local! {
-        static NOW_MS: Cell<Option<i64>> = const { Cell::new(None) };
-    }
-
-    /// Freeze this thread's clock. Returns nothing: `tick` is the only way to
-    /// move it, so a test cannot accidentally depend on the wall clock again.
-    pub fn freeze() {
-        NOW_MS.with(|c| c.set(Some(1_767_225_600_000))) // 2026-01-01T00:00:00Z
-    }
-
-    /// Move the frozen clock a minute on, so a write that should not happen is
-    /// visible when it does.
-    pub fn tick() {
-        NOW_MS.with(|c| c.set(Some(c.get().expect("tick without freeze") + 60_000)))
-    }
-
-    pub fn current() -> Option<i64> {
-        NOW_MS.with(|c| c.get())
-    }
-}
-
 pub(crate) fn now_iso() -> String {
-    #[cfg(test)]
-    if let Some(ms) = test_clock::current() {
-        return chrono::DateTime::from_timestamp_millis(ms)
-            .expect("frozen clock out of range")
-            .to_rfc3339_opts(SecondsFormat::Millis, true);
-    }
     Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true)
 }
 
 fn new_id() -> String {
     Uuid::new_v4().to_string()
-}
-
-/// The id of a row whose identity *is* its pair of foreign keys.
-///
-/// Deriving rather than generating is deliberate: two devices writing the same
-/// pair produce the same id, so sync merges them instead of creating a
-/// duplicate. Changing this format changes every existing row's identity — do
-/// not, without a migration that rewrites them.
-fn pair_id(left: &str, right: &str) -> String {
-    format!("{left}:{right}")
 }
 
 /// An open database and the SDK's upload and download actors running for it.
