@@ -66,6 +66,15 @@ signed in as the same account. The first `pnpm tauri dev` after a clean
 checkout can show a blank window for a minute while Vite transforms the app
 for the first time.
 
+### Sample data
+
+On the dev server, run `__seedDemo()` in the browser console (or the desktop
+app's DevTools) to add a few clients, projects, tasks and today's time — the
+same set every time, from `src/dev/demoSeed.ts`. Handy for layout work and
+screenshots. The signed-out web app keeps it only until the page reloads.
+Signed in, it would sync into the account, so it asks for
+`__seedDemo({ force: true })` first. Release builds do not contain it.
+
 ## Verify a change
 
 All four must pass before a change is done:
