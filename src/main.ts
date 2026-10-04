@@ -35,10 +35,12 @@ async function start(): Promise<void> {
     watchSessionInOtherTabs(() => window.location.reload())
   }
   createApp(App).use(createPinia()).use(router).use(i18n).mount('#app')
-  // Dev server only: `__seedDemo()` in the console fills the app with sample data.
+  // Dev server only: `__seedDemo()` in the console, or `?seed` in the address,
+  // fills the app with sample data.
   if (import.meta.env.DEV) {
-    const { installDemoSeed } = await import('./dev/installDemoSeed')
+    const { installDemoSeed, seedFromUrl } = await import('./dev/installDemoSeed')
     installDemoSeed()
+    await seedFromUrl()
   }
 }
 

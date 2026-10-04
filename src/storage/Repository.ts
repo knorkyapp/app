@@ -17,6 +17,7 @@ import type {
   TimeEntry,
   Workspace,
 } from '@/domain/types'
+import { uuid } from '@/utils/uuid'
 
 /** Injectable seams so adapters are deterministic under test. */
 export interface Clock {
@@ -32,7 +33,7 @@ export const systemClock: Clock = {
 }
 
 export const uuidGen: IdGen = {
-  next: () => crypto.randomUUID(),
+  next: () => uuid(),
 }
 
 /** Fields an entry edit may change. */

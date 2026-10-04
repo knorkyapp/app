@@ -5,7 +5,7 @@ import { __setRepository, getRepository } from '@/storage'
 import { useAccountStore } from '@/stores/account'
 import { useClientsStore } from '@/stores/clients'
 import { useViewStore } from '@/stores/view'
-import { installDemoSeed } from './installDemoSeed'
+import { installDemoSeed, seedFromUrl } from './installDemoSeed'
 
 describe('__seedDemo', () => {
   beforeEach(() => {
@@ -33,5 +33,24 @@ describe('__seedDemo', () => {
 
     await window.__seedDemo!({ force: true })
     expect((await (await getRepository()).listClients()).length).toBeGreaterThan(0)
+  })
+
+  /** A phone has no console: `?seed` in the address does the same. */
+  it('seeds from ?seed in the address, and takes it out again', async () => {
+    window.history.replaceState(null, '', '/?seed#/')
+
+    await seedFromUrl()
+
+    expect((await (await getRepository()).listClients()).length).toBeGreaterThan(0)
+    expect(window.location.search).toBe('')
+    expect(window.location.hash).toBe('#/')
+  })
+
+  it('does nothing without ?seed', async () => {
+    window.history.replaceState(null, '', '/#/')
+
+    await seedFromUrl()
+
+    expect(await (await getRepository()).listClients()).toHaveLength(0)
   })
 })
