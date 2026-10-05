@@ -16,7 +16,10 @@ import type { LinkResolver, PlannedLink } from './superProductivityImport'
  * rest of the import as soon as it answers with something no retry can fix (an
  * unconfigured or rejected token, a rate limit) — otherwise a backup with fifty
  * Linear tasks and no token would fire fifty doomed requests. Anything else
- * (one deleted issue, one flaky response) only costs that single link.
+ * (one flaky response) only costs that single lookup.
+ *
+ * "Not now" is null: the link is kept with its id alone and filled in later
+ * (`fillPendingLinks`). Only a deleted issue answers 'gone'.
  */
 export function createIssueLinkResolver(
   providers: Record<IssueSource, IssueProvider>,
@@ -40,8 +43,8 @@ export function createIssueLinkResolver(
     if (dropped.has(link.source) || !(await isUsable(link.source))) return null
     try {
       const issue = await providers[link.source].get(link.externalId)
-      // a deleted issue resolves to null: the task still imports, unlinked
-      return issue ? { identifier: issue.identifier, url: issue.url } : null
+      // a deleted issue is an answer: the task still imports, unlinked
+      return issue ? { identifier: issue.identifier, url: issue.url } : 'gone'
     } catch (err) {
       if (err instanceof IssueApiError && (err.kind === 'auth' || err.kind === 'rateLimit')) {
         dropped.add(link.source)

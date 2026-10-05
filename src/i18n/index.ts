@@ -531,7 +531,9 @@ const en = {
       'Imported {clients} clients, {projects} projects, {tasks} tasks and {entries} time entries.',
     importFailed: 'Import failed: {error}',
     importLinksSkipped:
-      'Imported, but {count} task(s) kept no issue link — the issue could not be looked up. Connect Linear or GitHub under Integrations and import again to restore the links.',
+      'Imported, but {count} task(s) kept no issue link — the issue no longer exists, or another task is already linked to it.',
+    importLinksPending:
+      '{count} task(s) keep their issue link, but the issue name and address are not fetched yet. That happens on its own once Linear or GitHub is connected under Integrations.',
     importContinue: 'Continue',
     backup: 'Backup',
     backupDesc:
@@ -1459,7 +1461,9 @@ const de: typeof en = {
       '{clients} Kunden, {projects} Projekte, {tasks} Aufgaben und {entries} Zeiteinträge importiert.',
     importFailed: 'Import fehlgeschlagen: {error}',
     importLinksSkipped:
-      'Importiert, aber {count} Aufgabe(n) ohne Issue-Verknüpfung — das Issue konnte nicht abgerufen werden. Verbinde Linear oder GitHub unter Integrationen und importiere erneut, um die Verknüpfungen zu übernehmen.',
+      'Importiert, aber {count} Aufgabe(n) ohne Issue-Verknüpfung — das Issue gibt es nicht mehr, oder eine andere Aufgabe ist schon damit verknüpft.',
+    importLinksPending:
+      '{count} Aufgabe(n) behalten ihre Issue-Verknüpfung, aber Name und Adresse des Issues sind noch nicht abgerufen. Das passiert von selbst, sobald Linear oder GitHub unter Integrationen verbunden ist.',
     importContinue: 'Weiter',
     backup: 'Backup',
     backupDesc:

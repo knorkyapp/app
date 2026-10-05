@@ -375,6 +375,7 @@ describe('round trip through the importer', () => {
       tasks: 2,
       entries: 2,
       links: 0,
+      linksPending: 0,
       linksSkipped: 0,
     })
     const tasks = await fresh.listTasks({ includeDone: true })
