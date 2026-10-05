@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { monthEndIso, toInvoiceDraft } from './toInvoiceDraft'
+import { monthEndIso, monthStartIso, toInvoiceDraft } from './toInvoiceDraft'
 import type { Client } from '@/domain/types'
 import type { ClientReport, ReportTaskRow } from '@/utils/monthReport'
 
@@ -53,6 +53,20 @@ const base = {
 }
 
 describe('toInvoiceDraft', () => {
+  /** Lexware refuses an invoice without one (406), and German law wants it. */
+  it('states the month as the service period', () => {
+    const { draft } = toInvoiceDraft({ ...base, client: client(), report: report([task()]) })
+
+    expect(draft.shippingConditions).toEqual({
+      shippingType: 'serviceperiod',
+      shippingDate: monthStartIso('2026-09'),
+      shippingEndDate: monthEndIso('2026-09'),
+    })
+    expect(draft.shippingConditions.shippingDate).toMatch(
+      /^2026-09-01T00:00:00\.000[+-]\d{2}:\d{2}$/,
+    )
+  })
+
   it('makes one custom line per task, in the report order', () => {
     const { draft } = toInvoiceDraft({
       ...base,
@@ -207,5 +221,12 @@ describe('monthEndIso', () => {
   it('names the local day even for a month ending across a DST change', () => {
     // October ends after Europe's clocks go back; the day must still read 31.
     expect(monthEndIso('2026-10')).toMatch(/^2026-10-31T00:00:00\.000/)
+  })
+})
+
+describe('monthStartIso', () => {
+  it('lands on the first day of the month, in local time', () => {
+    expect(monthStartIso('2026-09')).toMatch(/^2026-09-01T00:00:00\.000[+-]\d{2}:\d{2}$/)
+    expect(monthStartIso('2026-01')).toMatch(/^2026-01-01T00:00:00\.000/)
   })
 })
