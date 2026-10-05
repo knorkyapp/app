@@ -14,8 +14,10 @@ vi.mock('@/integrations/secrets', () => ({
 }))
 
 const createDraftInvoice = vi.fn()
+const invoiceStatus = vi.fn()
 vi.mock('@/integrations/lexware/invoices', () => ({
   createDraftInvoice: (...a: unknown[]) => createDraftInvoice(...a),
+  invoiceStatus: (...a: unknown[]) => invoiceStatus(...a),
   invoiceUrl: (id: string) => `https://app.lexware.de/permalink/invoices/view/${id}`,
 }))
 
@@ -40,6 +42,11 @@ vi.mock('@/stores/invoiceExports', () => ({
     load: vi.fn(),
     record,
     latestFor,
+    // newest first, from the same fake the older tests already set
+    allFor: (clientId: string, month: string) => {
+      const found = latestFor(clientId, month)
+      return found ? [found] : []
+    },
     get error() {
       return loadError.value
     },
@@ -91,6 +98,18 @@ const report = (over: Partial<ClientReport> = {}): ClientReport => ({
 // No $t stub: vitest.setup.ts installs the real i18n on every mount. Assertions
 // therefore go through `data-reason`, not translated copy — a test that pins
 // English wording breaks the moment the wording improves.
+/** A record of an invoice sent for this client-month before. */
+const sentBefore = {
+  id: 'e1',
+  clientId: 'c1',
+  month: '2026-09',
+  provider: 'lexware',
+  externalId: 'inv-old',
+  totalCents: 19000,
+  currency: 'EUR',
+  createdAt: '2026-09-30T10:00:00.000Z',
+}
+
 const mountModal = (props: Record<string, unknown> = {}) =>
   mount(InvoiceExportModal, {
     props: { report: report(), client: client(), monthKey: '2026-09', ...props },
@@ -103,6 +122,7 @@ describe('InvoiceExportModal', () => {
     vi.clearAllMocks()
     getSecret.mockResolvedValue('key-1')
     fetchTaxRequirement.mockResolvedValue(null)
+    invoiceStatus.mockResolvedValue('exists')
     latestFor.mockReturnValue(null)
     loadError.value = null
   })
@@ -178,6 +198,42 @@ describe('InvoiceExportModal', () => {
     expect(wrapper.find('[data-test="invoice-send"]').attributes('disabled')).toBeDefined()
     await wrapper.find('[data-test="invoice-confirm-again"]').setValue(true)
     expect(wrapper.find('[data-test="invoice-send"]').attributes('disabled')).toBeUndefined()
+  })
+
+  /** What the user did: deleted the draft in Lexware; the record stays here. */
+  it('counts a month as not invoiced once Lexware no longer has the invoice', async () => {
+    latestFor.mockReturnValue(sentBefore)
+    invoiceStatus.mockResolvedValue('deleted')
+    const wrapper = mountModal()
+    await flushPromises()
+
+    expect(invoiceStatus).toHaveBeenCalledWith('inv-old')
+    expect(wrapper.find('[data-test="invoice-already"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="invoice-previous-deleted"]').text()).toContain('2026-09-30')
+    expect(wrapper.find('[data-test="invoice-send"]').attributes('disabled')).toBeUndefined()
+  })
+
+  it('keeps the warning when Lexware cannot say whether the invoice is still there', async () => {
+    latestFor.mockReturnValue(sentBefore)
+    invoiceStatus.mockResolvedValue('unknown')
+    const wrapper = mountModal()
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="invoice-already"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="invoice-send"]').attributes('disabled')).toBeDefined()
+  })
+
+  it('offers no send before the earlier invoice has been looked up', async () => {
+    latestFor.mockReturnValue(sentBefore)
+    let answer: (status: string) => void = () => {}
+    invoiceStatus.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    const wrapper = mountModal()
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="invoice-send"]').exists()).toBe(false)
+    answer('exists')
+    await flushPromises()
+    expect(wrapper.find('[data-test="invoice-already"]').exists()).toBe(true)
   })
 
   it('sends the draft, records it once, and offers the permalink', async () => {
