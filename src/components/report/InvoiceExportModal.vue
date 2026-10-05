@@ -6,13 +6,15 @@ import type { Client } from '@/domain/types'
 import type { ClientReport } from '@/utils/monthReport'
 import { toInvoiceDraft } from '@/utils/report/toInvoiceDraft'
 import { createDraftInvoice, invoiceUrl } from '@/integrations/lexware/invoices'
-import { LEXWARE_ACCOUNT } from '@/integrations/lexware/client'
-import { LexwareApiError, type LexwareLineItem } from '@/integrations/lexware/types'
-import { getSecret, SecretUnavailableError } from '@/integrations/secrets'
+import { LexwareApiError } from '@/integrations/lexware/types'
+import { refusedBy } from '@/integrations/lexware/profile'
+import { useLexwareReadiness } from '@/composables/useLexwareReadiness'
 import { useInvoiceExportsStore } from '@/stores/invoiceExports'
 import { useSettingsStore } from '@/stores/settings'
 import { openExternal } from '@/utils/openExternal'
 import { useFormat } from '@/composables/useFormat'
+import { describeSendError, type SendError } from '@/utils/report/invoiceSendError'
+import InvoiceLinesTable from './InvoiceLinesTable.vue'
 
 const props = defineProps<{
   report: ClientReport
@@ -31,15 +33,16 @@ const fmt = useFormat()
 /** Lexware currently accepts EUR only. */
 const SUPPORTED_CURRENCY = 'EUR'
 
-const hasKey = ref(false)
-const checkedKey = ref(false)
+const {
+  hasKey,
+  checked: checkedKey,
+  keyErrorKey,
+  accountTax,
+  check: checkLexware,
+} = useLexwareReadiness()
 const busy = ref(false)
-/** The failure's `kind`, kept beside the message so tests and CSS can branch on
- *  the decision instead of on translated copy. */
-const errorKind = ref<string | null>(null)
-const errorKey = ref<string | null>(null)
-/** What Lexware said is wrong, shown under the message: "field: reason". */
-const errorIssues = ref<string[]>([])
+/** The last send's failure, translated, with Lexware's own explanation. */
+const sendError = ref<SendError | null>(null)
 const sentInvoiceId = ref<string | null>(null)
 const confirmAgain = ref(false)
 /**
@@ -47,7 +50,7 @@ const confirmAgain = ref(false)
  * not be written. The draft is real at that point — treating it as an
  * ordinary failure would invite a second send and produce a duplicate, and
  * because nothing was recorded the "already invoiced" check would not catch
- * it next time either. So this is shown instead of `errorKey`, never both.
+ * it next time either. So this is shown instead of `sendError`, never both.
  */
 const recordFailed = ref(false)
 /**
@@ -63,28 +66,13 @@ const createdUnverifiable = ref(false)
  * not know, we assume we might be about to duplicate, and ask.
  */
 const historyUnknown = ref(false)
-/** Set when the credential store itself refused to answer. */
-const keyErrorKey = ref<string | null>(null)
 
 onMounted(async () => {
   await exports.load()
   // `load()` parks its failure in `error` instead of throwing. Ignoring it
   // would present a failed read as a clean "never invoiced" month.
   historyUnknown.value = exports.error != null
-  try {
-    hasKey.value = (await getSecret(LEXWARE_ACCOUNT)) !== null
-  } catch (err) {
-    // `getSecret` throws when there is no OS credential store, and also when
-    // the keychain is locked or the prompt was denied. Without this catch the
-    // modal keeps a permanently empty body and logs an unhandled rejection.
-    keyErrorKey.value =
-      err instanceof SecretUnavailableError
-        ? 'invoice.keyStoreUnavailable'
-        : 'invoice.errors.unknown'
-  } finally {
-    // Whatever happened, the modal has to say something.
-    checkedKey.value = true
-  }
+  await checkLexware()
 })
 
 const monthLabel = computed(() => {
@@ -95,7 +83,7 @@ const monthLabel = computed(() => {
   )
 })
 
-type BlockedReason = 'noKey' | 'noContact' | 'currency' | 'empty'
+type BlockedReason = 'noKey' | 'noContact' | 'taxType' | 'currency' | 'empty'
 
 /**
  * Why the send button is not offered. Checked in this order because each later
@@ -111,6 +99,7 @@ const blockedReason = computed<BlockedReason | null>(() => {
   // from "not checked yet".
   if (!hasKey.value) return 'noKey'
   if (!props.client.lexwareContactId) return 'noContact'
+  if (refusedBy(accountTax.value, props.client.taxType)) return 'taxType'
   if (props.report.currency !== SUPPORTED_CURRENCY) return 'currency'
   if (props.report.tasks.length === 0) return 'empty'
   return null
@@ -169,24 +158,11 @@ const canSend = computed(
     (!needsConfirm.value || confirmAgain.value),
 )
 
-const ERROR_KEYS: Record<string, string> = {
-  notConfigured: 'invoice.errors.notConfigured',
-  unauthorized: 'invoice.errors.unauthorized',
-  badRequest: 'invoice.errors.badRequest',
-  notFound: 'invoice.errors.notFound',
-  notAllowed: 'invoice.errors.notAllowed',
-  rateLimited: 'invoice.errors.rateLimited',
-  server: 'invoice.errors.server',
-  network: 'invoice.errors.network',
-}
-
 async function send() {
   const ready = prepared.value
   if (!ready || !canSend.value) return
   busy.value = true
-  errorKey.value = null
-  errorKind.value = null
-  errorIssues.value = []
+  sendError.value = null
   recordFailed.value = false
 
   // Creating the draft and recording it locally are two different events with
@@ -205,10 +181,7 @@ async function send() {
       busy.value = false
       return
     }
-    const kind = err instanceof LexwareApiError ? err.kind : 'unknown'
-    errorKind.value = kind
-    errorKey.value = ERROR_KEYS[kind] ?? 'invoice.errors.unknown'
-    errorIssues.value = err instanceof LexwareApiError ? err.issues : []
+    sendError.value = describeSendError(err, t)
     busy.value = false
     return
   }
@@ -240,22 +213,6 @@ function openInLexware() {
   const id = sentInvoiceId.value ?? previous.value?.externalId
   if (id) void openExternal(invoiceUrl(id))
 }
-
-/**
- * The rate as an integer number of cents, back out of the line item. The
- * mapper writes exactly one of `netAmount` / `grossAmount`, chosen by the
- * client's tax type, and both are that same rate in euros.
- */
-const lineRateCents = (item: LexwareLineItem): number =>
-  Math.round((item.unitPrice.netAmount ?? item.unitPrice.grossAmount ?? 0) * 100)
-
-/**
- * What Lexware will compute for this line, by the same arithmetic the mapper
- * uses for `expectedTotalCents`. Anything else would print a money column
- * that does not add up to the total underneath it.
- */
-const lineTotalCents = (item: LexwareLineItem): number =>
-  Math.round(item.quantity * lineRateCents(item))
 </script>
 
 <template>
@@ -302,7 +259,7 @@ const lineTotalCents = (item: LexwareLineItem): number =>
           {{ $t('invoice.blocked.goSettings') }}
         </RouterLink>
         <RouterLink
-          v-else-if="blockedReason === 'noContact'"
+          v-else-if="blockedReason === 'noContact' || blockedReason === 'taxType'"
           :to="`/client/${client.id}/edit`"
           data-test="invoice-fix-contact"
           @click="emit('close')"
@@ -334,46 +291,11 @@ const lineTotalCents = (item: LexwareLineItem): number =>
           </button>
         </p>
 
-        <table class="lines">
-          <thead>
-            <tr>
-              <th>{{ $t('report.task') }}</th>
-              <th class="num">{{ $t('report.hours') }}</th>
-              <th class="num">{{ $t('invoice.rate') }}</th>
-              <th class="num">{{ $t('invoice.lineNet') }}</th>
-            </tr>
-          </thead>
-          <!-- The payload, not the report: the mapper drops any line that
-               rounds to zero hours, and a preview that shows a line Lexware
-               will never see is a preview of a different invoice. -->
-          <tbody>
-            <tr
-              v-for="(row, index) in prepared.draft.lineItems"
-              :key="index"
-              data-test="invoice-line"
-            >
-              <td>
-                <div class="task">
-                  <span v-if="row.description" class="ident muted">{{ row.description }}</span>
-                  <span>{{ row.name }}</span>
-                </div>
-              </td>
-              <td class="num">{{ row.quantity.toFixed(2) }}</td>
-              <td class="num">{{ fmt.money(lineRateCents(row), report.currency) }}</td>
-              <td class="num" :data-cents="lineTotalCents(row)">
-                {{ fmt.money(lineTotalCents(row), report.currency) }}
-              </td>
-            </tr>
-          </tbody>
-          <tfoot>
-            <tr>
-              <th colspan="3">{{ $t('invoice.netTotal') }}</th>
-              <th class="num" data-test="invoice-total" :data-cents="prepared.expectedTotalCents">
-                {{ fmt.money(prepared.expectedTotalCents, report.currency) }}
-              </th>
-            </tr>
-          </tfoot>
-        </table>
+        <InvoiceLinesTable
+          :items="prepared.draft.lineItems"
+          :total-cents="prepared.expectedTotalCents"
+          :currency="report.currency"
+        />
 
         <p v-if="roundingDiffCents !== 0" class="notice muted small" data-test="invoice-rounding">
           {{
@@ -384,10 +306,16 @@ const lineTotalCents = (item: LexwareLineItem): number =>
           }}
         </p>
 
-        <p v-if="errorKey" class="notice error" data-test="invoice-error" :data-kind="errorKind">
-          {{ $t(errorKey) }}
-          <span v-if="errorIssues.length" class="issues" data-test="invoice-error-issues">
-            {{ $t('invoice.errors.lexwareSays', { issues: errorIssues.join('; ') }) }}
+        <p
+          v-if="sendError"
+          class="notice error"
+          data-test="invoice-error"
+          :data-kind="sendError.kind"
+        >
+          {{ sendError.message }}
+          <span v-for="(line, i) in sendError.explained" :key="i" class="issues">{{ line }}</span>
+          <span v-if="sendError.unexplained.length" class="issues" data-test="invoice-error-issues">
+            {{ $t('invoice.errors.lexwareSays', { issues: sendError.unexplained.join('; ') }) }}
           </span>
         </p>
 
@@ -512,38 +440,6 @@ const lineTotalCents = (item: LexwareLineItem): number =>
   flex-basis: 100%;
   font-size: 0.8rem;
   overflow-wrap: anywhere;
-}
-.lines {
-  width: 100%;
-  border-collapse: collapse;
-}
-.lines th,
-.lines td {
-  text-align: left;
-  padding: var(--space-2) var(--space-1);
-  border-bottom: 1px solid var(--border);
-}
-.lines .num {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.lines thead th {
-  font-size: 0.8rem;
-  color: var(--text-muted);
-  font-weight: 600;
-}
-.lines tfoot th {
-  font-weight: 700;
-  border-bottom: none;
-}
-.task {
-  display: flex;
-  flex-direction: column;
-}
-.ident {
-  font-size: 0.78rem;
-  font-variant-numeric: tabular-nums;
 }
 .actions {
   display: flex;

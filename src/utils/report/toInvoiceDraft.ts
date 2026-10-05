@@ -105,15 +105,17 @@ export function toInvoiceDraft(input: InvoiceDraftInput): InvoiceDraftResult {
         ? { currency, grossAmount: amount, taxRatePercentage }
         : { currency, netAmount: amount, taxRatePercentage }
 
+    // The issue id is the article name and the task describes it; without an
+    // issue the task is the name. No description then rather than '': an
+    // empty one prints a blank line.
     const item: LexwareLineItem = {
       type: 'custom',
-      name: row.title,
+      name: row.identifier || row.title,
       quantity,
       unitName,
       unitPrice,
     }
-    // Omitted rather than set to '': an empty description prints a blank line.
-    if (row.identifier) item.description = row.identifier
+    if (row.identifier) item.description = row.title
     lineItems.push(item)
   }
 

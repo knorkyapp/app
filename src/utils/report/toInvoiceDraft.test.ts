@@ -91,14 +91,24 @@ describe('toInvoiceDraft', () => {
     })
   })
 
-  it('puts a linked issue id in the description and omits the field otherwise', () => {
+  /** The issue id is the article name, the task its description. */
+  it('names a line after its issue, and describes it with the task', () => {
     const { draft } = toInvoiceDraft({
       ...base,
       client: client(),
-      report: report([task({ identifier: 'ENG-42' }), task({ taskId: 't2', identifier: null })]),
+      report: report([task({ identifier: 'ENG-42', title: 'Fix login' })]),
     })
-    expect(draft.lineItems[0].description).toBe('ENG-42')
-    expect('description' in draft.lineItems[1]).toBe(false)
+    expect(draft.lineItems[0]).toMatchObject({ name: 'ENG-42', description: 'Fix login' })
+  })
+
+  it('names a line after its task, with no description, when there is no issue', () => {
+    const { draft } = toInvoiceDraft({
+      ...base,
+      client: client(),
+      report: report([task({ identifier: null, title: 'Fix login' })]),
+    })
+    expect(draft.lineItems[0].name).toBe('Fix login')
+    expect('description' in draft.lineItems[0]).toBe(false)
   })
 
   it('leads with netAmount for a net client', () => {
