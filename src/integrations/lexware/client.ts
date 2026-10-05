@@ -2,6 +2,7 @@ import { getSecret } from '@/integrations/secrets'
 import { type Transport, tauriTransport, type TransportRequest } from '@/integrations/transport'
 import type { ConfigurationState, TokenCheck } from '@/integrations/issues/types'
 import { createRateGate, type RateGate, realGateDeps } from './gate'
+import { readIssues } from './issues'
 import { LexwareApiError, type LexwareErrorKind } from './types'
 
 /** The current gateway. `api.lexoffice.io` was retired in December 2025. */
@@ -87,7 +88,11 @@ export async function lexwareRequest(
       await sleep(BACKOFF_MS[attempt])
       continue
     }
-    if (!ok) throw new LexwareApiError(kindFor(status), `Lexware returned ${status}`, status)
+    if (!ok) {
+      // the explanation is a bonus: a body that cannot be read changes nothing
+      const issues = await read().then(readIssues, () => [])
+      throw new LexwareApiError(kindFor(status), `Lexware returned ${status}`, status, issues)
+    }
     if (status === 204) return null
     try {
       return await read()

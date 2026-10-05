@@ -2,9 +2,9 @@ import { z } from 'zod'
 import type { TaxType } from '@/domain/types'
 
 /**
- * Why a Lexware call failed, as something the UI can branch on. The API's error
- * body shape is not documented, so classification is by status code only and
- * the body is never shown to the user raw.
+ * Why a Lexware call failed, as something the UI can branch on. Classified by
+ * status code; the body is never shown raw, only the field-and-reason lines
+ * `readIssues` takes from it.
  */
 export type LexwareErrorKind =
   | 'notConfigured'
@@ -26,11 +26,19 @@ export type LexwareErrorKind =
 export class LexwareApiError extends Error {
   readonly kind: LexwareErrorKind
   readonly status: number | null
-  constructor(kind: LexwareErrorKind, message: string, status: number | null = null) {
-    super(message)
+  /** What Lexware said is wrong, as "field: reason" lines; often empty. */
+  readonly issues: string[]
+  constructor(
+    kind: LexwareErrorKind,
+    message: string,
+    status: number | null = null,
+    issues: string[] = [],
+  ) {
+    super(issues.length ? `${message}: ${issues.join('; ')}` : message)
     this.name = 'LexwareApiError'
     this.kind = kind
     this.status = status
+    this.issues = issues
   }
 }
 
@@ -70,6 +78,13 @@ export interface LexwareInvoiceDraft {
    *  the two to disagree on paper. */
   totalPrice: { currency: string }
   taxConditions: { taxType: TaxType }
+  /** Required by Lexware, and on a German invoice by law: when the work was
+   *  done. For billed hours, the month they were tracked in. */
+  shippingConditions: {
+    shippingType: 'serviceperiod'
+    shippingDate: string
+    shippingEndDate: string
+  }
   title: string
   introduction: string
 }

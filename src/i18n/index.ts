@@ -128,6 +128,7 @@ const en = {
     settings: 'Client settings',
     name: 'Name',
     namePlaceholder: 'Client name',
+    colorSwatch: 'Color {color}',
     icon: 'Icon',
     iconHint: 'Click to pick an emoji (or type any character)',
     color: 'Color',
@@ -792,6 +793,11 @@ const en = {
     },
     taxRate: 'VAT rate (%)',
     lexwareContact: 'Lexware customer',
+    taxFromLexware: {
+      smallBusiness:
+        'Set to “VAT-free (small business)”: your Lexware account is a small business, and Lexware only accepts VAT-free invoices from it.',
+      account: 'Set to “{type}”, as in your Lexware account.',
+    },
     contactUnlinked: 'No Lexware customer linked yet.',
     contactSearch: 'Search',
     contactSearchPlaceholder: 'Customer name…',
@@ -826,6 +832,8 @@ const en = {
       empty: 'There is nothing to invoice in this month.',
       goSettings: 'Open Integrations',
       goClient: 'Open client settings',
+      taxType:
+        'Your Lexware account is a small business (Kleinunternehmer), so Lexware only accepts VAT-free invoices. Set this client’s tax type to “VAT-free (small business)”.',
     },
     errors: {
       notConfigured: 'No Lexware API key is stored. Add one in Settings → Integrations.',
@@ -833,6 +841,12 @@ const en = {
       badRequest: 'Lexware refused the invoice data.',
       notFound: 'Lexware no longer knows this customer.',
       notAllowed: 'Lexware would not accept this invoice in its current state.',
+      lexwareSays: 'Lexware says: {issues}',
+      issues: {
+        taxType:
+          'Your Lexware account does not allow the tax type “{type}”. Change the tax type in this client’s settings.',
+        missing: 'Lexware is missing “{field}”.',
+      },
       rateLimited: 'Lexware is rate-limiting the app. Try again shortly.',
       server: 'Lexware is unavailable right now.',
       network: 'Could not reach Lexware. Check the connection.',
@@ -1063,6 +1077,7 @@ const de: typeof en = {
     settings: 'Kundeneinstellungen',
     name: 'Name',
     namePlaceholder: 'Kundenname',
+    colorSwatch: 'Farbe {color}',
     icon: 'Symbol',
     iconHint: 'Klicken, um ein Emoji zu wählen (oder Zeichen tippen)',
     color: 'Farbe',
@@ -1727,6 +1742,11 @@ const de: typeof en = {
     },
     taxRate: 'USt.-Satz (%)',
     lexwareContact: 'Lexware-Kunde',
+    taxFromLexware: {
+      smallBusiness:
+        'Auf „Umsatzsteuerfrei (Kleinunternehmer)“ gesetzt: Dein Lexware-Konto ist als Kleinunternehmer eingerichtet, und Lexware nimmt von dort nur umsatzsteuerfreie Rechnungen an.',
+      account: 'Auf „{type}“ gesetzt, wie in deinem Lexware-Konto.',
+    },
     contactUnlinked: 'Noch kein Lexware-Kunde verknüpft.',
     contactSearch: 'Suchen',
     contactSearchPlaceholder: 'Kundenname…',
@@ -1762,6 +1782,8 @@ const de: typeof en = {
       empty: 'In diesem Monat gibt es nichts abzurechnen.',
       goSettings: 'Integrationen öffnen',
       goClient: 'Kundeneinstellungen öffnen',
+      taxType:
+        'Dein Lexware-Konto ist als Kleinunternehmer eingerichtet, daher nimmt Lexware nur umsatzsteuerfreie Rechnungen an. Stelle die Steuerart dieses Kunden auf „Umsatzsteuerfrei (Kleinunternehmer)“.',
     },
     errors: {
       notConfigured:
@@ -1770,6 +1792,12 @@ const de: typeof en = {
       badRequest: 'Lexware hat die Rechnungsdaten abgelehnt.',
       notFound: 'Lexware kennt diesen Kunden nicht mehr.',
       notAllowed: 'Lexware nimmt diese Rechnung im aktuellen Zustand nicht an.',
+      lexwareSays: 'Lexware meldet: {issues}',
+      issues: {
+        taxType:
+          'Dein Lexware-Konto erlaubt die Steuerart „{type}“ nicht. Ändere die Steuerart in den Einstellungen dieses Kunden.',
+        missing: 'Lexware fehlt die Angabe „{field}“.',
+      },
       rateLimited: 'Lexware bremst die App aus. Gleich noch einmal versuchen.',
       server: 'Lexware ist gerade nicht erreichbar.',
       network: 'Lexware nicht erreichbar. Verbindung prüfen.',

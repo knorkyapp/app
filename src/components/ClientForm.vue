@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { Smile, Check, Plus, Trash2 } from '@lucide/vue'
+import { Smile, Plus, Trash2 } from '@lucide/vue'
 import type { Client, NewClientGoal, TaxType } from '@/domain/types'
-import { TAX_TYPES } from '@/domain/types'
 import { isTauri } from '@/storage'
 import { weeklyTargetMinutes } from '@/utils/workGoal'
 import { useFormat } from '@/composables/useFormat'
-import LexwareContactPicker from '@/components/settings/LexwareContactPicker.vue'
+import ClientPreview from '@/components/ClientPreview.vue'
+import ColorSwatches from '@/components/ColorSwatches.vue'
+import ClientInvoicingFields from '@/components/ClientInvoicingFields.vue'
 
 export interface ClientFormPayload {
   name: string
@@ -47,9 +48,6 @@ const rate = ref<number | null>(
 )
 const currency = ref(props.initial?.currency ?? 'EUR')
 const lexwareContactId = ref<string | null>(props.initial?.lexwareContactId ?? null)
-// Only known after a pick; on load the picker shows the raw id, which is still
-// better than pretending nothing is linked.
-const lexwareContactLabel = ref<string | null>(null)
 const taxType = ref<TaxType>(props.initial?.taxType ?? 'net')
 const DEFAULT_TAX_RATE = 19
 // `v-model.number` hands back '' for a cleared or non-numeric field, so the
@@ -222,16 +220,7 @@ defineExpose({ submit })
 
 <template>
   <form class="cform" @submit.prevent="submit">
-    <!-- live identity preview — driven by the chosen color -->
-    <div class="preview" :style="{ '--c': color }">
-      <span class="preview-dot" :style="{ background: color }">{{ icon || '·' }}</span>
-      <div class="preview-text">
-        <span class="preview-name" :class="{ empty: !name }">
-          {{ name || $t('client.namePlaceholder') }}
-        </span>
-        <span v-if="ratePreview" class="preview-sub">{{ ratePreview }}</span>
-      </div>
-    </div>
+    <ClientPreview :name="name" :icon="icon" :color="color" :rate="ratePreview" />
 
     <!-- name + icon -->
     <label class="field">
@@ -267,22 +256,7 @@ defineExpose({ submit })
     <!-- color -->
     <div class="field">
       <span class="lbl">{{ $t('client.color') }}</span>
-      <div class="swatches">
-        <button
-          v-for="c in PRESETS"
-          :key="c"
-          type="button"
-          class="swatch-btn"
-          :class="{ sel: color === c }"
-          :style="{ background: c }"
-          :data-test="`color-${c}`"
-          :aria-label="`Color ${c}`"
-          :aria-pressed="color === c"
-          @click="color = c"
-        >
-          <Check v-if="color === c" :size="16" :stroke-width="3" class="swatch-check" />
-        </button>
-      </div>
+      <ColorSwatches v-model="color" :presets="PRESETS" />
     </div>
 
     <!-- billing -->
@@ -304,40 +278,11 @@ defineExpose({ submit })
       </label>
     </div>
 
-    <!-- invoicing -->
-    <div class="two">
-      <label class="field grow">
-        <span class="lbl">{{ $t('invoice.taxType') }}</span>
-        <select v-model="taxType" data-test="client-tax-type">
-          <option v-for="type in TAX_TYPES" :key="type" :value="type">
-            {{ $t(`invoice.taxTypes.${type}`) }}
-          </option>
-        </select>
-      </label>
-
-      <!-- A vat-free client bills at 0% by definition; showing an editable
-           percentage there would offer a choice that does not exist. -->
-      <label v-if="taxType !== 'vatfree'" class="field cur">
-        <span class="lbl">{{ $t('invoice.taxRate') }}</span>
-        <input
-          v-model.number="taxRatePercentage"
-          data-test="client-tax-rate"
-          type="number"
-          min="0"
-          max="100"
-          step="0.1"
-        />
-      </label>
-    </div>
-
-    <div class="field">
-      <span class="lbl">{{ $t('invoice.lexwareContact') }}</span>
-      <LexwareContactPicker
-        v-model="lexwareContactId"
-        :linked-label="lexwareContactLabel"
-        @picked="(label) => (lexwareContactLabel = label)"
-      />
-    </div>
+    <ClientInvoicingFields
+      v-model:tax-type="taxType"
+      v-model:tax-rate-percentage="taxRatePercentage"
+      v-model:lexware-contact-id="lexwareContactId"
+    />
 
     <!-- work-time goals -->
     <div class="field">
@@ -402,62 +347,11 @@ defineExpose({ submit })
   gap: var(--space-6);
 }
 
-/* ---- live preview hero (tinted by the chosen color) ---- */
-.preview {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-6);
-  border: 1px solid color-mix(in srgb, var(--c) 32%, var(--border));
-  border-radius: var(--radius);
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--c) 20%, var(--surface)),
-    color-mix(in srgb, var(--c) 7%, var(--surface))
-  );
-  transition:
-    background 0.25s ease,
-    border-color 0.25s ease;
-}
-.preview-dot {
-  width: 56px;
-  height: 56px;
-  flex: 0 0 auto;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 28px;
-  line-height: 1;
-  color: #fff;
-  box-shadow: 0 6px 18px color-mix(in srgb, var(--c) 40%, transparent);
-  transition:
-    background 0.25s ease,
-    box-shadow 0.25s ease;
-}
-.preview-text {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-.preview-name {
-  font-size: 1.4rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.preview-name.empty {
-  color: var(--text-muted);
-  font-weight: 500;
-}
+/* the goals' weekly summary */
 .preview-sub {
   font-size: 0.82rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: color-mix(in srgb, var(--c) 65%, var(--text));
 }
 
 /* ---- fields ---- */
@@ -515,53 +409,6 @@ defineExpose({ submit })
 }
 .cur {
   width: 6rem;
-}
-.swatches {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-}
-.swatch-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  border-radius: 50%;
-  border: 2px solid transparent;
-  cursor: pointer;
-  color: #fff;
-  box-shadow: 0 0 0 1px var(--border);
-  transition:
-    transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1),
-    box-shadow 0.14s ease;
-}
-.swatch-btn:hover {
-  transform: scale(1.14);
-}
-.swatch-btn:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 55%, transparent);
-}
-.swatch-btn.sel {
-  transform: scale(1.14);
-  box-shadow:
-    0 0 0 2px var(--surface),
-    0 0 0 4px var(--text);
-}
-.swatch-check {
-  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
-}
-@media (prefers-reduced-motion: reduce) {
-  .swatch-btn,
-  .preview,
-  .preview-dot {
-    transition: none;
-  }
-  .swatch-btn:hover {
-    transform: none;
-  }
 }
 .goal-row {
   display: flex;
