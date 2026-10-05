@@ -917,6 +917,14 @@ const en = {
       restored:
         '{what} was restored on this device because the server refused to delete it: {reason}',
       notUploaded: '{what} was kept here instead of being uploaded: {reason}',
+      // why a change was kept rather than uploaded (describeRejection.ts)
+      reasons: {
+        signedOut: 'not uploaded before signing out',
+        resync: "not uploaded before resyncing — the server's copy replaces this change",
+        lostInsert: 'not uploaded — kept here',
+        rebuild: 'discarded when rebuilding the database',
+        schemaUpdate: 'discarded when the database was rebuilt for an update',
+      },
       dismiss: 'Dismiss',
       copy: 'Copy details',
     },
@@ -1844,6 +1852,14 @@ const de: typeof en = {
       restored:
         '{what} wurde auf diesem Gerät wiederhergestellt, weil der Server das Löschen abgelehnt hat: {reason}',
       notUploaded: '{what} wurde nicht hochgeladen, sondern hier aufbewahrt: {reason}',
+      reasons: {
+        signedOut: 'vor dem Abmelden nicht hochgeladen',
+        resync:
+          'vor dem Neu-Synchronisieren nicht hochgeladen — die Kopie vom Server ersetzt diese Änderung',
+        lostInsert: 'nicht hochgeladen — hier aufbewahrt',
+        rebuild: 'verworfen, als die Datenbank neu aufgebaut wurde',
+        schemaUpdate: 'verworfen, als die Datenbank für ein Update neu aufgebaut wurde',
+      },
       dismiss: 'Ausblenden',
       copy: 'Details kopieren',
     },
