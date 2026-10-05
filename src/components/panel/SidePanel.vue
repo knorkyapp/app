@@ -242,4 +242,27 @@ function goFullScreen(): void {
   scrollbar-gutter: stable;
   padding: var(--space-3);
 }
+/* A phone: the panel covers the screen below the title bar instead of
+   squeezing in beside the page; there is nothing to resize. The width from
+   the drag is an inline style, hence !important. */
+@media (max-width: 640px) {
+  .panel {
+    position: fixed;
+    top: calc(50px + var(--gutter));
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 40;
+    width: auto !important;
+    margin: 0;
+    background: var(--surface);
+  }
+  .panel-well {
+    border-radius: 0;
+    border-width: 1px 0 0;
+  }
+  .handle {
+    display: none;
+  }
+}
 </style>

@@ -19,6 +19,8 @@ const importError = ref<string | null>(null)
 // instead of reloading straight away, because a silent reload would hide it
 const linksSkipped = ref(0)
 const linksPending = ref(0)
+// records handled so far, out of all the backup holds (the progress bar)
+const progress = ref({ done: 0, total: 0 })
 
 async function onImportFile(e: Event) {
   const input = e.target as HTMLInputElement
@@ -29,6 +31,7 @@ async function onImportFile(e: Event) {
   // freeze the window while the import runs; on success we reload so the whole
   // app (sidebar, dashboard, timers) reflects the imported data
   importing.value = true
+  progress.value = { done: 0, total: 0 }
   try {
     const raw = JSON.parse(await file.text())
     const repo = await getRepository()
@@ -37,7 +40,13 @@ async function onImportFile(e: Event) {
       linear: createLinearProvider(),
       github: createGithubProvider(),
     })
-    const summary = await importSuperProductivity(repo, raw, workspaceId, resolveLink)
+    const summary = await importSuperProductivity(
+      repo,
+      raw,
+      workspaceId,
+      resolveLink,
+      (done, total) => (progress.value = { done, total }),
+    )
     if (summary.linksSkipped === 0 && summary.linksPending === 0) {
       window.location.reload()
       return
@@ -109,8 +118,16 @@ function reload() {
       data-test="import-overlay"
     >
       <div class="import-box card stack">
-        <span class="spinner" aria-hidden="true" />
         <strong>{{ $t('settings.importing') }}</strong>
+        <progress
+          class="import-progress"
+          data-test="import-progress"
+          :max="progress.total || 1"
+          :value="progress.done"
+        />
+        <span class="muted small" data-test="import-progress-count">{{
+          $t('settings.importProgress', progress)
+        }}</span>
         <p class="muted small">{{ $t('settings.importFreezeHint') }}</p>
       </div>
     </div>
@@ -138,23 +155,10 @@ function reload() {
   max-width: 320px;
   width: calc(100% - var(--space-8));
 }
-.spinner {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  border: 3px solid var(--border);
-  border-top-color: var(--primary);
-  animation: import-spin 0.8s linear infinite;
-}
-@keyframes import-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .spinner {
-    animation-duration: 2s;
-  }
+.import-progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--primary);
 }
 .small {
   font-size: 0.85rem;

@@ -1,0 +1,37 @@
+/* Lanes: full-height strips at either end of a task card, not round buttons —
+   they read as part of the card's structure rather than controls dropped into
+   it. The transport leads, the done toggle trails. */
+.lane {
+  position: relative;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease;
+}
+/* The divider is drawn, not bordered: a hairline 75% of the card's height,
+   centred, so it stops short of the card's own edge and reads as a separator
+   inside the card rather than a second wall. */
+.lane::after {
+  content: '';
+  position: absolute;
+  top: 12.5%;
+  height: 75%;
+  width: 1px;
+  background: var(--border);
+}
+/* A phone: narrower strips leave the title the room. */
+@media (max-width: 640px) {
+  .lane {
+    width: 36px;
+  }
+}

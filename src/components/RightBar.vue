@@ -1,55 +1,11 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { CircleDot, SlidersHorizontal } from '@lucide/vue'
-import { isTauri } from '@/storage'
-import { ISSUES_PANEL_ID, REPORT_PANEL_ID } from '@/panels/registry'
-
-const route = useRoute()
-const router = useRouter()
-
-const openPanel = computed(() => route.query.panel)
-
-// same-path navigation: the guard deliberately leaves these alone, which is what
-// lets a panel be closed at all
-function toggle(id: string): void {
-  void router.replace({
-    path: route.path,
-    query: { ...route.query, panel: openPanel.value === id ? undefined : id },
-  })
-}
+import PanelButtons from '@/components/PanelButtons.vue'
 </script>
 
 <template>
-  <!-- Each entry gates itself rather than the rail gating them all: Issues
-       needs the desktop shell, the report does not. So the rail stands up on
-       web too, carrying whatever applies there. -->
+  <!-- The rail stands up on web too, carrying whichever panels apply there. -->
   <aside class="rightbar" data-test="rightbar">
-    <button
-      v-if="isTauri()"
-      type="button"
-      class="rb-item"
-      :class="{ active: openPanel === ISSUES_PANEL_ID }"
-      data-test="rightbar-issues"
-      :title="$t('nav.issues')"
-      :aria-label="$t('nav.issues')"
-      :aria-pressed="openPanel === ISSUES_PANEL_ID"
-      @click="toggle(ISSUES_PANEL_ID)"
-    >
-      <CircleDot :size="16" />
-    </button>
-    <button
-      type="button"
-      class="rb-item"
-      :class="{ active: openPanel === REPORT_PANEL_ID }"
-      data-test="rightbar-report"
-      :title="$t('nav.report')"
-      :aria-label="$t('nav.report')"
-      :aria-pressed="openPanel === REPORT_PANEL_ID"
-      @click="toggle(REPORT_PANEL_ID)"
-    >
-      <SlidersHorizontal :size="16" />
-    </button>
+    <PanelButtons class="rb-buttons" />
   </aside>
 </template>
 
@@ -72,34 +28,13 @@ function toggle(id: string): void {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-1);
   width: calc(28px + var(--gutter));
   margin-left: calc(-1 * var(--gutter));
   padding: var(--space-2) 0;
   background: var(--surface);
   min-height: 0;
 }
-.rb-item {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border: none;
-  background: transparent;
-  border-radius: var(--radius-sm);
-  color: var(--text-muted);
-  cursor: pointer;
-  padding: 0;
-  transition:
-    background 0.12s ease,
-    color 0.12s ease;
-}
-.rb-item:hover {
-  background: var(--surface-hover);
-  color: var(--text);
-}
-.rb-item.active {
-  color: var(--primary);
+.rb-buttons {
+  flex-direction: column;
 }
 </style>
