@@ -750,6 +750,8 @@ const en = {
     stripReferenceDesc:
       'Removes the “#ENG-555” from a task title once its issue is connected — the badge says it from then on.',
     linearTokenDesc: 'A personal API key, from Linear’s Settings → Security & access.',
+    linearTokenDescWeb:
+      'A personal API key, from Linear’s Settings → Security & access. It is stored encrypted on the server, for your account only, and never shown again.',
     githubTokenDesc:
       'A classic token with the repo scope. A fine-grained one reaches only the account or organization it was created for.',
     lexwareTokenDesc: 'A private API key, from Lexware Office → Extensions → Public API.',
@@ -1680,6 +1682,8 @@ const de: typeof en = {
       'Entfernt das „#ENG-555“ aus dem Aufgabentitel, sobald das Issue verknüpft ist — ab dann sagt es das Badge.',
     linearTokenDesc:
       'Ein persönlicher API-Key aus Linear unter Einstellungen → Sicherheit & Zugriff.',
+    linearTokenDescWeb:
+      'Ein persönlicher API-Key aus Linear unter Einstellungen → Sicherheit & Zugriff. Er wird verschlüsselt auf dem Server gespeichert, nur für dein Konto, und nie wieder angezeigt.',
     githubTokenDesc:
       'Ein klassischer Token mit dem Scope „repo“. Ein Fine-grained-Token erreicht nur das Konto bzw. die Organisation, für die er erstellt wurde.',
     lexwareTokenDesc: 'Ein privater API-Schlüssel aus Lexware Office → Erweiterungen → Public API.',

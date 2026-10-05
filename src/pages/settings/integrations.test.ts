@@ -32,6 +32,42 @@ vi.mock('@/integrations/issues/linearProvider', async (actual) => ({
   verifyToken: (token: string) => verify(token),
 }))
 
+// The desktop page: tokens in the OS keychain (mocked above). The browser's
+// Linear card, which stores through the server, is covered further down.
+const linear = { onServer: false }
+vi.mock('@/integrations/issues/linearAccess', async (actual) => ({
+  ...(await actual<object>()),
+  linearKeyOnServer: () => linear.onServer,
+}))
+
+// The browser's Linear key, held by the server: a fake of the server's side.
+const server = { key: null as string | null, accepts: 'lin_api_good' }
+vi.mock('@/integrations/issues/webLinearAccess', async () => {
+  const { integrationsChanged } = await import('@/integrations/revision')
+  const viewer = { data: { viewer: { id: 'u', name: 'Ada' } } }
+  return {
+    webLinearAccess: () => ({
+      hasKey: async () => server.key !== null,
+      send: async () => ({
+        status: 200,
+        ok: true,
+        headers: { get: () => null },
+        json: async () => viewer,
+      }),
+      saveKey: async (key: string) => {
+        if (key !== server.accepts) return { ok: false, message: 'Linear rejected the key' }
+        server.key = key
+        integrationsChanged()
+        return { ok: true, name: 'Ada' }
+      },
+      deleteKey: async () => {
+        server.key = null
+        integrationsChanged()
+      },
+    }),
+  }
+})
+
 const openExternal = vi.fn()
 vi.mock('@/utils/openExternal', () => ({ openExternal: (url: string) => openExternal(url) }))
 
@@ -52,10 +88,15 @@ import { useSettingsStore } from '@/stores/settings'
 import { saveRepos } from '@/integrations/issues/githubRepos'
 import { APP_NAME, settingKey } from '@/config/app'
 
+const statusOf = (wrapper: ReturnType<typeof mount>, provider: string) =>
+  wrapper.find(`[data-source="${provider}"] [data-test="provider-status"]`)
+
 describe('Integrations settings', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     secrets.store = {}
+    linear.onServer = false
+    server.key = null
     localStorage.clear()
     verify.mockReset()
     verifyGh.mockReset()
@@ -256,9 +297,6 @@ describe('Integrations settings', () => {
   // header are what say which fields belong to which service, and whether that
   // service actually works, the one thing worth knowing without reading on.
   describe('the provider cards', () => {
-    const statusOf = (wrapper: ReturnType<typeof mount>, provider: string) =>
-      wrapper.find(`[data-source="${provider}"] [data-test="provider-status"]`)
-
     it('gives each provider its own card', async () => {
       const wrapper = mount(Integrations)
       await flushPromises()
@@ -457,5 +495,60 @@ describe('Integrations settings', () => {
     await flushPromises()
     await unavailable.find('[data-test="linear-token"]').setValue('lin_api_anything')
     expect(unavailable.find('[data-test="linear-save"]').attributes('disabled')).toBeDefined()
+  })
+
+  /** In the browser, which has no keychain: the key goes to the server. */
+  describe('Linear in the browser', () => {
+    beforeEach(() => {
+      linear.onServer = true
+      secrets.store.linear = 'lin_api_on_this_machine' // never read on the web
+    })
+
+    it('says the key is kept on the server', async () => {
+      const wrapper = mount(Integrations)
+      await flushPromises()
+
+      expect(wrapper.text()).toContain('stored encrypted on the server')
+      expect(statusOf(wrapper, 'linear').text()).toBe('Not connected')
+    })
+
+    it('stores the key on the server, never in the keychain', async () => {
+      const wrapper = mount(Integrations)
+      await flushPromises()
+
+      await wrapper.find('[data-test="linear-token"]').setValue('  lin_api_good ')
+      await wrapper.find('[data-test="linear-save"]').trigger('click')
+      await flushPromises()
+
+      expect(server.key).toBe('lin_api_good')
+      expect(setSecret).not.toHaveBeenCalled()
+      expect(wrapper.find('[data-test="linear-ok"]').text()).toContain('Ada')
+      expect(statusOf(wrapper, 'linear').text()).toBe('Connected')
+    })
+
+    it("shows the server's reason when Linear rejects the key", async () => {
+      const wrapper = mount(Integrations)
+      await flushPromises()
+
+      await wrapper.find('[data-test="linear-token"]').setValue('lin_api_bad')
+      await wrapper.find('[data-test="linear-save"]').trigger('click')
+      await flushPromises()
+
+      expect(server.key).toBeNull()
+      expect(wrapper.find('[data-test="linear-error"]').text()).toBe('Linear rejected the key')
+    })
+
+    it('removes the key from the server', async () => {
+      server.key = 'lin_api_good'
+      const wrapper = mount(Integrations)
+      await flushPromises()
+
+      await wrapper.find('[data-test="linear-remove"]').trigger('click')
+      await flushPromises()
+
+      expect(server.key).toBeNull()
+      expect(deleteSecret).not.toHaveBeenCalled()
+      expect(wrapper.find('[data-test="linear-token"]').exists()).toBe(true)
+    })
   })
 })

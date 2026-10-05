@@ -344,6 +344,10 @@ describe('linearProvider', () => {
     const httpFetch = vi.fn(async () => reply(200, { data: { searchIssues: { nodes: [] } } }))
     vi.doMock('@/integrations/secrets', () => ({ getSecret: async () => 'lin_api_test' }))
     vi.doMock('@tauri-apps/plugin-http', () => ({ fetch: httpFetch }))
+    vi.doMock('./linearAccess', async (actual) => ({
+      ...(await actual<object>()),
+      linearKeyOnServer: () => false, // the desktop's default
+    }))
     const { createLinearProvider: fresh } = await import('./linearProvider')
     await fresh().search('x')
     expect(httpFetch).toHaveBeenCalledWith(
