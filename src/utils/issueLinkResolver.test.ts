@@ -96,8 +96,8 @@ describe('createIssueLinkResolver', () => {
     })
   })
 
-  it('resolves nothing for an issue that no longer exists', async () => {
+  it('tells a deleted issue apart from one it cannot look up now', async () => {
     const resolve = createIssueLinkResolver(withLinear(stubProvider({ get: async () => null })))
-    expect(await resolve(link())).toBeNull()
+    expect(await resolve(link())).toBe('gone')
   })
 })

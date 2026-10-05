@@ -124,7 +124,8 @@ describe('importSuperProductivity (memory adapter)', () => {
       tasks: 2,
       entries: 2,
       links: 0,
-      linksSkipped: 1, // no resolver passed: t1's Linear issue cannot be looked up
+      linksPending: 1, // no resolver passed: t1's Linear issue keeps its id and waits
+      linksSkipped: 0,
     })
 
     const clients = await repo.listClients()
@@ -229,6 +230,7 @@ describe('issue links', () => {
 
     const summary = await importSuperProductivity(repo, raw, 'w1', resolve)
     expect(summary.links).toBe(1)
+    expect(summary.linksPending).toBe(0)
     expect(summary.linksSkipped).toBe(0)
 
     const links = await repo.listTaskLinks()
@@ -243,13 +245,27 @@ describe('issue links', () => {
     expect(linked.title).toBe('Build UI')
   })
 
-  it('still imports the task when the issue cannot be resolved', async () => {
+  /** Linear not connected yet: the issue's id is kept, the rest comes later. */
+  it('keeps the issue id when the issue cannot be looked up now', async () => {
     const repo = createMemoryAdapter()
     const summary = await importSuperProductivity(repo, raw, 'w1', async () => null)
 
-    expect(summary.tasks).toBe(2)
-    expect(summary.links).toBe(0)
-    expect(summary.linksSkipped).toBe(1)
+    expect(summary).toMatchObject({ tasks: 2, links: 0, linksPending: 1, linksSkipped: 0 })
+    expect(await repo.listTaskLinks()).toEqual([
+      expect.objectContaining({
+        source: 'linear',
+        externalId: '00000000-0000-4000-8000-000000000042',
+        identifier: null,
+        url: null,
+      }),
+    ])
+  })
+
+  it('imports the task unlinked when its issue was deleted', async () => {
+    const repo = createMemoryAdapter()
+    const summary = await importSuperProductivity(repo, raw, 'w1', async () => 'gone')
+
+    expect(summary).toMatchObject({ tasks: 2, links: 0, linksPending: 0, linksSkipped: 1 })
     expect(await repo.listTaskLinks()).toEqual([])
   })
 

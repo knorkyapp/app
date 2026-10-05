@@ -28,6 +28,7 @@ import {
   newSavedViewSchema,
   newTagSchema,
   newTaskLinkSchema,
+  taskLinkDetailsSchema,
   newTaskSchema,
   newWorkspaceSchema,
 } from '@/domain/schemas'
@@ -42,6 +43,7 @@ import {
   type NewTaskLink,
   type Repository,
   type TaskLink,
+  type TaskLinkDetails,
   systemClock,
   uuidGen,
 } from './Repository'
@@ -900,6 +902,14 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
     },
     async listTaskLinks() {
       return [...taskLinks.values()]
+    },
+    async setTaskLinkDetails(source: IssueSource, externalId: string, details: TaskLinkDetails) {
+      const d = taskLinkDetailsSchema.parse(details)
+      const own = await this.getTaskLinkByExternal(source, externalId)
+      if (!own) throw new Error(`no task is linked to ${source} issue ${externalId}`)
+      const updated = { ...own, ...d }
+      taskLinks.set(own.taskId, updated)
+      return updated
     },
 
     // ---- time entries ----

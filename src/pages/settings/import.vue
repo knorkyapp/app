@@ -15,9 +15,10 @@ const ws = useWorkspacesStore()
 const importFile = ref<HTMLInputElement | null>(null)
 const importing = ref(false)
 const importError = ref<string | null>(null)
-// how many linked issues were left unlinked; shown instead of reloading straight
-// away, because a silent reload would hide that provenance was dropped
+// how many linked issues were left unlinked, or wait for their details; shown
+// instead of reloading straight away, because a silent reload would hide it
 const linksSkipped = ref(0)
+const linksPending = ref(0)
 
 async function onImportFile(e: Event) {
   const input = e.target as HTMLInputElement
@@ -37,11 +38,12 @@ async function onImportFile(e: Event) {
       github: createGithubProvider(),
     })
     const summary = await importSuperProductivity(repo, raw, workspaceId, resolveLink)
-    if (summary.linksSkipped === 0) {
+    if (summary.linksSkipped === 0 && summary.linksPending === 0) {
       window.location.reload()
       return
     }
     linksSkipped.value = summary.linksSkipped
+    linksPending.value = summary.linksPending
     importing.value = false
   } catch (err) {
     // unlock again on failure so the user can read the error and retry
@@ -82,10 +84,15 @@ function reload() {
       {{ $t('settings.importFailed', { error: importError }) }}
     </p>
 
-    <!-- the data is already written; only the issue links are missing, so this
-         is a note plus the reload the successful path does on its own -->
-    <div v-if="linksSkipped > 0" class="stack" data-test="import-links-skipped">
-      <p class="muted">{{ $t('settings.importLinksSkipped', { count: linksSkipped }) }}</p>
+    <!-- the data is already written; only some issue links are missing or
+         incomplete, so this is a note plus the reload the successful path does -->
+    <div v-if="linksSkipped + linksPending > 0" class="stack" data-test="import-links-note">
+      <p v-if="linksSkipped" class="muted" data-test="import-links-skipped">
+        {{ $t('settings.importLinksSkipped', { count: linksSkipped }) }}
+      </p>
+      <p v-if="linksPending" class="muted" data-test="import-links-pending">
+        {{ $t('settings.importLinksPending', { count: linksPending }) }}
+      </p>
       <button class="secondary" data-test="import-continue" @click="reload()">
         {{ $t('settings.importContinue') }}
       </button>
