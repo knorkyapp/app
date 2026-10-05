@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createDraftInvoice, invoiceUrl } from './invoices'
+import { createDraftInvoice, invoiceStatus, invoiceUrl } from './invoices'
 import { createRateGate } from './gate'
 import { LexwareApiError, type LexwareInvoiceDraft } from './types'
 
@@ -90,5 +90,16 @@ describe('createDraftInvoice', () => {
 describe('invoiceUrl', () => {
   it('builds the web permalink, not the API resource uri', () => {
     expect(invoiceUrl('i1')).toBe('https://app.lexware.de/permalink/invoices/view/i1')
+  })
+})
+
+describe('invoiceStatus', () => {
+  const answering = (status: number) => deps(vi.fn(async () => response(status, {})))
+
+  it('tells a deleted invoice from one it could not look up', async () => {
+    expect(await invoiceStatus('i1', answering(200))).toBe('exists')
+    expect(await invoiceStatus('i1', answering(404))).toBe('deleted')
+    expect(await invoiceStatus('i1', answering(500))).toBe('unknown')
+    expect(await invoiceStatus('i1', answering(401))).toBe('unknown')
   })
 })

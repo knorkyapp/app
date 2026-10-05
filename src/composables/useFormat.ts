@@ -33,5 +33,14 @@ export function useFormat() {
   const time = (iso: string): string =>
     formatTimeOfDay(iso, { hourCycle: hourCycle.value, locale: settings.locale })
 
-  return { duration, money, time, hourCycle, numberLocale, weekStart, twelveHour }
+  /** "September 2026" for "2026-09"; the key itself when it is not one. */
+  const month = (monthKey: string): string => {
+    const [year, mon] = monthKey.split('-').map(Number)
+    if (!year || !mon) return monthKey
+    return new Intl.DateTimeFormat(settings.locale, { month: 'long', year: 'numeric' }).format(
+      new Date(year, mon - 1, 1),
+    )
+  }
+
+  return { duration, money, time, month, hourCycle, numberLocale, weekStart, twelveHour }
 }

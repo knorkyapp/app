@@ -5,7 +5,8 @@ import type { InvoiceExport, NewInvoiceExport } from '@/storage/Repository'
 
 /**
  * What has already been billed. Read-only in practice: a record is written once,
- * after Lexware has accepted an invoice, and never edited. It exists so the
+ * after Lexware has accepted an invoice, and never edited. An invoice deleted
+ * in Lexware later keeps its record; the export screen asks Lexware. It exists so the
  * export screen can say "you already invoiced this month" instead of silently
  * producing a second draft.
  */
@@ -49,5 +50,12 @@ export const useInvoiceExportsStore = defineStore('invoiceExports', () => {
     return newest
   }
 
-  return { items, loading, error, load, record, latestFor }
+  /** Every export for this client-month, newest first. */
+  function allFor(clientId: string, month: string): InvoiceExport[] {
+    return items.value
+      .filter((item) => item.clientId === clientId && item.month === month)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  }
+
+  return { items, loading, error, load, record, latestFor, allFor }
 })
