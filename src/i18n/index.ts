@@ -822,6 +822,8 @@ const en = {
     openInLexware: 'Open in Lexware',
     openExisting: 'Open the existing draft',
     alreadyExported: 'This month was already invoiced on {date}.',
+    deletedInLexware:
+      'The invoice from {date} was deleted in Lexware, so this month counts as not invoiced.',
     confirmAgain: 'Create another invoice for this month anyway',
     roundingNotice: `${APP_NAME} totals {ours}; Lexware will compute {lexware} from the rounded hours.`,
     blocked: {
@@ -1772,6 +1774,8 @@ const de: typeof en = {
     openInLexware: 'In Lexware öffnen',
     openExisting: 'Vorhandenen Entwurf öffnen',
     alreadyExported: 'Dieser Monat wurde am {date} bereits abgerechnet.',
+    deletedInLexware:
+      'Die Rechnung vom {date} wurde in Lexware gelöscht, daher gilt dieser Monat als nicht abgerechnet.',
     confirmAgain: 'Trotzdem eine weitere Rechnung für diesen Monat erstellen',
     roundingNotice: `${APP_NAME} kommt auf {ours}; Lexware rechnet aus den gerundeten Stunden {lexware}.`,
     blocked: {

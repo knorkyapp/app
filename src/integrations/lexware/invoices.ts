@@ -38,3 +38,21 @@ export async function createDraftInvoice(
 export function invoiceUrl(id: string): string {
   return `${LEXWARE_APP_BASE}/permalink/invoices/view/${id}`
 }
+
+/**
+ * Whether Lexware still has this invoice: `deleted` only on Lexware's own
+ * "not found". Anything else that fails (offline, no key, a rate limit) is
+ * `unknown`, never `deleted` — not knowing must not clear a guard against
+ * invoicing a month twice.
+ */
+export async function invoiceStatus(
+  id: string,
+  deps: LexwareDeps = {},
+): Promise<'exists' | 'deleted' | 'unknown'> {
+  try {
+    await lexwareRequest(`/v1/invoices/${encodeURIComponent(id)}`, { method: 'GET' }, deps)
+    return 'exists'
+  } catch (err) {
+    return err instanceof LexwareApiError && err.kind === 'notFound' ? 'deleted' : 'unknown'
+  }
+}
