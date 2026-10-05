@@ -37,13 +37,7 @@ const scopeClientId = computed(() => {
 const { monthReport } = useDashboardStats(() => scopeClientId.value)
 const report = computed(() => monthReport(monthKey.value))
 
-const monthLabel = computed(() => {
-  const [y, m] = monthKey.value.split('-').map(Number)
-  if (!y || !m) return monthKey.value
-  return new Intl.DateTimeFormat(settings.locale, { month: 'long', year: 'numeric' }).format(
-    new Date(y, m - 1, 1),
-  )
-})
+const monthLabel = computed(() => fmt.month(monthKey.value))
 
 // Hand this month off to the flexible report, pre-scoped to the same month and
 // client so the numbers match what is on screen. A malformed month param falls

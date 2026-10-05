@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises, mount } from '@vue/test-utils'
 import InvoiceExportModal from './InvoiceExportModal.vue'
+import { dayIso, todayKey } from '@/utils/report/toInvoiceDraft'
 import { LexwareApiError } from '@/integrations/lexware/types'
 import { SecretUnavailableError } from '@/integrations/secrets'
 import type { Client } from '@/domain/types'
@@ -198,6 +199,31 @@ describe('InvoiceExportModal', () => {
     expect(wrapper.find('[data-test="invoice-send"]').attributes('disabled')).toBeDefined()
     await wrapper.find('[data-test="invoice-confirm-again"]').setValue(true)
     expect(wrapper.find('[data-test="invoice-send"]').attributes('disabled')).toBeUndefined()
+  })
+
+  it('dates the invoice today unless another day is picked', async () => {
+    createDraftInvoice.mockResolvedValue({ id: 'inv-1', resourceUri: 'x' })
+    record.mockResolvedValue({ externalId: 'inv-1' })
+    const wrapper = mountModal()
+    await flushPromises()
+
+    const field = wrapper.find<HTMLInputElement>('[data-test="invoice-date"]')
+    expect(field.element.value).toBe(todayKey())
+
+    await field.setValue('2026-10-01')
+    await wrapper.find('[data-test="invoice-send"]').trigger('click')
+    await flushPromises()
+
+    expect(createDraftInvoice.mock.calls[0][0].voucherDate).toBe(dayIso('2026-10-01'))
+  })
+
+  it('does not send without a date', async () => {
+    const wrapper = mountModal()
+    await flushPromises()
+
+    await wrapper.find('[data-test="invoice-date"]').setValue('')
+
+    expect(wrapper.find('[data-test="invoice-send"]').attributes('disabled')).toBeDefined()
   })
 
   /** What the user did: deleted the draft in Lexware; the record stays here. */
