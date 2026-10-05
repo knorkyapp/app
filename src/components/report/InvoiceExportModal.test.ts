@@ -224,6 +224,29 @@ describe('InvoiceExportModal', () => {
     expect(wrapper.find('[data-test="invoice-error"]').exists()).toBe(false)
   })
 
+  it('shows what Lexware says is wrong under the message, and only for that failure', async () => {
+    createDraftInvoice.mockRejectedValueOnce(
+      new LexwareApiError('notAllowed', 'Lexware returned 406', 406, [
+        'shippingConditions: missing_entity',
+      ]),
+    )
+    const wrapper = mountModal()
+    await flushPromises()
+    await wrapper.find('[data-test="invoice-send"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="invoice-error-issues"]').text()).toContain(
+      'shippingConditions: missing_entity',
+    )
+
+    createDraftInvoice.mockRejectedValueOnce(new LexwareApiError('server', 'down', 503))
+    await wrapper.find('[data-test="invoice-send"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="invoice-error"]').attributes('data-kind')).toBe('server')
+    expect(wrapper.find('[data-test="invoice-error-issues"]').exists()).toBe(false)
+  })
+
   it('treats a created invoice with a failed local record as sent, not failed', async () => {
     // `exports.record` rethrows by design. If the draft was already accepted
     // by Lexware and only the local bookkeeping failed, that must not be

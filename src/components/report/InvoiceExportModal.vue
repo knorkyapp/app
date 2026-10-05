@@ -38,6 +38,8 @@ const busy = ref(false)
  *  the decision instead of on translated copy. */
 const errorKind = ref<string | null>(null)
 const errorKey = ref<string | null>(null)
+/** What Lexware said is wrong, shown under the message: "field: reason". */
+const errorIssues = ref<string[]>([])
 const sentInvoiceId = ref<string | null>(null)
 const confirmAgain = ref(false)
 /**
@@ -184,6 +186,7 @@ async function send() {
   busy.value = true
   errorKey.value = null
   errorKind.value = null
+  errorIssues.value = []
   recordFailed.value = false
 
   // Creating the draft and recording it locally are two different events with
@@ -205,6 +208,7 @@ async function send() {
     const kind = err instanceof LexwareApiError ? err.kind : 'unknown'
     errorKind.value = kind
     errorKey.value = ERROR_KEYS[kind] ?? 'invoice.errors.unknown'
+    errorIssues.value = err instanceof LexwareApiError ? err.issues : []
     busy.value = false
     return
   }
@@ -382,6 +386,9 @@ const lineTotalCents = (item: LexwareLineItem): number =>
 
         <p v-if="errorKey" class="notice error" data-test="invoice-error" :data-kind="errorKind">
           {{ $t(errorKey) }}
+          <span v-if="errorIssues.length" class="issues" data-test="invoice-error-issues">
+            {{ $t('invoice.errors.lexwareSays', { issues: errorIssues.join('; ') }) }}
+          </span>
         </p>
 
         <p v-if="sentInvoiceId && !recordFailed" class="notice ok" data-test="invoice-sent">
@@ -496,8 +503,15 @@ const lineTotalCents = (item: LexwareLineItem): number =>
   border-color: var(--warn, #e8a13c);
 }
 .notice.error {
+  flex-wrap: wrap;
   border-color: var(--danger, #d23b3b);
   color: var(--danger, #d23b3b);
+}
+/* its own line under the message: field paths are long and unbroken */
+.issues {
+  flex-basis: 100%;
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
 }
 .lines {
   width: 100%;
