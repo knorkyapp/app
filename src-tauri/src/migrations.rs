@@ -87,11 +87,20 @@ static INITIAL: &[Step] = &[
     Step::Rust(crate::db::stamp_baseline),
 ];
 
-pub static MIGRATIONS: &[Migration] = &[Migration {
-    version: 1,
-    name: "initial",
-    steps: INITIAL,
-}];
+pub static MIGRATIONS: &[Migration] = &[
+    Migration {
+        version: 1,
+        name: "initial",
+        steps: INITIAL,
+    },
+    Migration {
+        version: 2,
+        name: "task_link_details_optional",
+        steps: &[Step::Sql(include_str!(
+            "../migrations/0002_task_link_details_optional.sql"
+        ))],
+    },
+];
 
 /// The highest version in a list. Written once and shared with `run`, so the
 /// app's idea of "latest" cannot drift from the runner's. `max` rather than
@@ -699,6 +708,50 @@ mod tests {
             "src/storage/schema.sql and the migrations disagree: a schema change \
              needs both a new migration and the same change in schema.sql"
         );
+    }
+
+    #[test]
+    fn migration_two_keeps_every_link_and_lets_a_new_one_lack_its_details() {
+        // A file at migration 1 holding a link, as every desktop has today.
+        let c = Connection::open_in_memory().unwrap();
+        run(&c, &MIGRATIONS[..1]).unwrap();
+        c.execute_batch(
+            "INSERT INTO workspaces (id, name, color, created_at, updated_at)
+               VALUES ('w', 'W', '#000000', 't', 't');
+             INSERT INTO projects (id, workspace_id, name, color, created_at, updated_at)
+               VALUES ('p', 'w', 'P', '#000000', 't', 't');
+             INSERT INTO tasks (id, project_id, title, created_at, updated_at)
+               VALUES ('t1', 'p', 'Fix login', 't', 't'), ('t2', 'p', 'Imported', 't', 't');
+             INSERT INTO task_links (id, task_id, source, external_id, identifier, url, linked_at)
+               VALUES ('l1', 't1', 'linear', 'uuid-1', 'ENG-214', 'https://linear.app/x', 't');",
+        )
+        .unwrap();
+
+        assert_eq!(run(&c, MIGRATIONS).unwrap(), 2);
+
+        let kept: (String, String) = c
+            .query_row(
+                "SELECT identifier, url FROM task_links WHERE id = 'l1'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(kept, ("ENG-214".into(), "https://linear.app/x".into()));
+        // Imported from a backup: the tracker's id only, the rest unknown yet.
+        c.execute(
+            "INSERT INTO task_links (id, task_id, source, external_id, linked_at)
+               VALUES ('l2', 't2', 'linear', 'uuid-2', 't')",
+            [],
+        )
+        .unwrap();
+        // Both unique indexes survived the rebuild.
+        assert!(c
+            .execute(
+                "INSERT INTO task_links (id, task_id, source, external_id, linked_at)
+                   VALUES ('l3', 't1', 'linear', 'uuid-3', 't')",
+                [],
+            )
+            .is_err());
     }
 
     #[test]

@@ -1629,6 +1629,30 @@ export function repositoryContract(name: string, createRepo: RepositoryFactory):
       })
     })
 
+    /** Imported from a backup: the tracker's own id, the rest fetched later. */
+    it('links an issue whose identifier and url are not known yet', async () => {
+      const { repo, projectId } = await seed()
+      const bare = { source: 'linear' as const, externalId: 'uuid-9' }
+
+      const task = await repo.createTaskFromIssue({ projectId, title: 'Imported' }, bare)
+
+      expect(await repo.getTaskLink(task.id)).toMatchObject({
+        externalId: 'uuid-9',
+        identifier: null,
+        url: null,
+      })
+    })
+
+    it('refuses half the details: an identifier without its url', async () => {
+      const { repo, projectId } = await seed()
+      await expect(
+        repo.createTaskFromIssue(
+          { projectId, title: 'Half' },
+          { source: 'linear', externalId: 'uuid-8', identifier: 'ENG-1' },
+        ),
+      ).rejects.toThrow(/identifier and url/i)
+    })
+
     it('stamps linkedAt on the adapter side', async () => {
       const { repo, projectId } = await seed()
       const task = await repo.createTaskFromIssue({ projectId, title: 'Fix login' }, link)

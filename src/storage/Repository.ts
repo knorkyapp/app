@@ -57,17 +57,20 @@ export interface TaskLink {
   taskId: string
   source: IssueSource
   externalId: string
-  identifier: string
-  url: string
+  /** The readable reference (`ENG-214`) and the issue's page: both null while
+   *  only the tracker's own id is known (a link imported from a backup). */
+  identifier: string | null
+  url: string | null
   linkedAt: string
 }
 
-/** What a caller supplies; `linkedAt` is stamped by the adapter. */
+/** What a caller supplies; `linkedAt` is stamped by the adapter. The
+ *  identifier and url come together, or not at all. */
 export interface NewTaskLink {
   source: IssueSource
   externalId: string
-  identifier: string
-  url: string
+  identifier?: string | null
+  url?: string | null
 }
 
 /**

@@ -407,3 +407,53 @@ async fn the_same_batch_posted_twice_leaves_the_tables_and_the_log_unchanged() {
     );
     assert_eq!(log_before, 6);
 }
+
+/// Imported from a backup that keeps only the tracker's own issue id: the link
+/// arrives without its identifier and URL, which a later PATCH fills in once
+/// the tracker is connected.
+#[tokio::test]
+async fn a_link_may_arrive_without_its_details_and_get_them_later() {
+    let h = Harness::start().await;
+    let user = unique_user_id("bare-link");
+    let device = h.device(&user, "desktop");
+    let (task, link) = (new_id("task"), new_id("link"));
+
+    let results = h
+        .upload_ok(
+            &device,
+            json!([
+                task_put(&device, 1, &task, "Imported"),
+                put(
+                    2,
+                    "task_links",
+                    &link,
+                    json!({
+                        "task_id": task,
+                        "source": "linear",
+                        "external_id": new_id("uuid"),
+                        "linked_at": "2026-10-05T10:00:00.000Z"
+                    })
+                ),
+            ]),
+        )
+        .await;
+    assert_eq!(statuses(&results), ["applied", "applied"], "{results:?}");
+    let row = h.row("task_links", &link).await.expect("the link exists");
+    assert_eq!(row["identifier"], Value::Null);
+    assert_eq!(row["url"], Value::Null);
+
+    let filled = h
+        .upload_ok(
+            &device,
+            json!([patch(
+                3,
+                "task_links",
+                &link,
+                json!({ "identifier": "ENG-214", "url": "https://linear.app/x/ENG-214" })
+            )]),
+        )
+        .await;
+    assert_eq!(statuses(&filled), ["applied"]);
+    let row = h.row("task_links", &link).await.expect("the link exists");
+    assert_eq!(row["identifier"], "ENG-214");
+}
