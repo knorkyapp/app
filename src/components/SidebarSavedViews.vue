@@ -4,6 +4,7 @@ import { Bookmark, ChevronRight } from '@lucide/vue'
 import { useSavedViewsStore } from '@/stores/savedViews'
 import { useSettingsStore } from '@/stores/settings'
 import { routeQueryFrom } from '@/composables/useReportQuery'
+import { useSidebarMode } from '@/composables/useSidebarMode'
 import type { SavedView } from '@/domain/types'
 
 // A saved view under the workspace it belongs to — the same place its clients
@@ -12,6 +13,7 @@ const props = defineProps<{ workspaceId: string }>()
 
 const savedViews = useSavedViewsStore()
 const settings = useSettingsStore()
+const mode = useSidebarMode()
 
 // Nothing renders at all when a workspace has no views: an empty group would
 // cost a row of the tree on every workspace to say nothing.
@@ -22,7 +24,7 @@ const views = computed(() => savedViews.forWorkspace(props.workspaceId))
 // header to click, so it always shows: a fold with no visible label would be a
 // dead end.
 const collapsed = computed(
-  () => !settings.sidebarCollapsed && settings.collapsedViewGroupIds.includes(props.workspaceId),
+  () => !mode.collapsed.value && settings.collapsedViewGroupIds.includes(props.workspaceId),
 )
 
 function toggle() {
@@ -44,11 +46,11 @@ function target(view: SavedView) {
   <div
     v-if="views.length"
     class="views"
-    :class="{ narrow: settings.sidebarCollapsed }"
+    :class="{ narrow: mode.collapsed.value }"
     data-test="sidebar-views"
   >
     <button
-      v-if="!settings.sidebarCollapsed"
+      v-if="!mode.collapsed.value"
       type="button"
       class="group-head"
       :aria-expanded="!collapsed"
@@ -70,7 +72,7 @@ function target(view: SavedView) {
         :data-test="`sidebar-view-${v.id}`"
       >
         <Bookmark :size="12" class="glyph" aria-hidden="true" />
-        <span v-if="!settings.sidebarCollapsed" class="viewname">{{ v.name }}</span>
+        <span v-if="!mode.collapsed.value" class="viewname">{{ v.name }}</span>
       </RouterLink>
     </div>
   </div>

@@ -525,6 +525,7 @@ const en = {
       'Import a Super Productivity backup (.json). Projects become clients, sections become projects, and tracked time is imported. Tasks created from a Linear or GitHub issue keep that link, as long as the provider is connected. Adds to your existing data.',
     importChoose: 'Choose Super Productivity file…',
     importing: 'Importing…',
+    importProgress: '{done} of {total}',
     importFreezeHint:
       'Please keep this window open — the app will refresh when the import is done.',
     imported:
@@ -1457,6 +1458,7 @@ const de: typeof en = {
       'Importiere ein Super-Productivity-Backup (.json). Projekte werden zu Kunden, Abschnitte zu Projekten, und die erfasste Zeit wird übernommen. Aufgaben aus einem Linear- oder GitHub-Issue behalten die Verknüpfung, sofern der Dienst verbunden ist. Ergänzt die vorhandenen Daten.',
     importChoose: 'Super-Productivity-Datei wählen…',
     importing: 'Importiere…',
+    importProgress: '{done} von {total}',
     importFreezeHint:
       'Bitte dieses Fenster geöffnet lassen — die App wird nach dem Import neu geladen.',
     imported:

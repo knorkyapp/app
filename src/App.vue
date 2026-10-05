@@ -15,6 +15,7 @@ import { useTimerSafety } from '@/composables/useTimerSafety'
 import { useDesktopTaskbar } from '@/composables/useDesktopTaskbar'
 import { useFirstSyncGate } from '@/composables/useFirstSyncGate'
 import { useSidebarWidth } from '@/composables/useSidebarWidth'
+import { useIsPhone } from '@/composables/useIsPhone'
 import { useTrayIndicator } from '@/composables/useTrayIndicator'
 import { useKeymap } from '@/composables/useKeymap'
 import { useBackupScheduler } from '@/composables/useBackupScheduler'
@@ -28,6 +29,7 @@ import RightBar from '@/components/RightBar.vue'
 import ToastHost from '@/components/ToastHost.vue'
 import WindowResizeGrips from '@/components/WindowResizeGrips.vue'
 import AppSidebar from '@/components/sidebar/AppSidebar.vue'
+import FloatingPlayer from '@/components/FloatingPlayer.vue'
 
 const clients = useClientsStore()
 const view = useViewStore()
@@ -47,6 +49,7 @@ useTimerSafety()
 const taskbar = useDesktopTaskbar()
 const firstSync = useFirstSyncGate()
 const sidebar = useSidebarWidth()
+const isPhone = useIsPhone()
 
 // Running indicator badge on the taskbar overlay and the system tray.
 useTrayIndicator()
@@ -115,9 +118,12 @@ onMounted(async () => {
         </div>
       </main>
       <SidePanel />
-      <RightBar />
+      <!-- a phone has no room for the rail: the status bar carries its buttons -->
+      <RightBar v-if="!isPhone" />
     </div>
     <StatusBar />
+    <!-- a phone's timer floats at the foot instead of sitting in the title bar -->
+    <FloatingPlayer v-if="isPhone" />
     <IdleDialog
       v-if="prompt"
       :away-seconds="prompt.awaySeconds"
@@ -178,5 +184,16 @@ onMounted(async () => {
      don't (short Tasks views) lay out identically. */
   scrollbar-gutter: stable;
   padding: var(--space-6);
+}
+/* A phone: the sidebar slides in over the content instead of taking a
+   column, the rail is gone, and the page keeps a thin margin. */
+@media (max-width: 640px) {
+  .app {
+    grid-template-columns: 1fr auto;
+  }
+  .page-scroll {
+    /* the bottom keeps the last row clear of the floating player */
+    padding: var(--space-3) var(--space-2) 72px;
+  }
 }
 </style>

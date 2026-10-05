@@ -1,0 +1,28 @@
+/* Phones: compact type and spacing, so a narrow screen shows more than a few
+   rows. The spacing scale shrinks, so everything built on it tightens at once.
+   The width matches PHONE_MAX_WIDTH in src/composables/useIsPhone.ts. */
+@media (max-width: 640px) {
+  :root {
+    --space-3: 10px;
+    --space-4: 12px;
+    --space-6: 16px;
+    --space-8: 24px;
+    --gutter: 4px;
+  }
+  body {
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  h1 {
+    font-size: 1.25rem;
+    margin-bottom: var(--space-3);
+  }
+  h2 {
+    font-size: 1rem;
+  }
+  /* The desktop floor (tokens.css) would make every page wider than a phone,
+     scrolling sideways. On a phone the page is the screen. */
+  .page {
+    min-width: 0;
+  }
+}
