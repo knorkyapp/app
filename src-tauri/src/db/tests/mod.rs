@@ -12,7 +12,6 @@ use rusqlite::Connection;
 
 // Helpers private to one topic file, `pub(super)` so these tests reach them.
 use super::relocate::{after_open_refused, sidecar};
-use super::schema::{ensure_client_lexware_columns, ensure_saved_view_mode_column};
 
 fn mem() -> Connection {
     let conn = Connection::open_in_memory().unwrap();

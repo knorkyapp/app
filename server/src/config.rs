@@ -9,8 +9,11 @@
 /// drift onto different defaults.
 pub const DEFAULT_POWERSYNC_AUDIENCE: &str = "powersync";
 
+/// Linear's GraphQL endpoint, unless `LINEAR_API_URL` names a stand-in.
+pub const DEFAULT_LINEAR_API_URL: &str = "https://api.linear.app/graphql";
+
 /// Everything the service needs to run, gathered from the environment.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Config {
     /// The Postgres connection the service writes to.
     pub database_url: String,
@@ -46,6 +49,37 @@ pub struct Config {
     /// comma-separated, e.g. `https://app.example.com`). Empty — the default —
     /// allows none: the desktop app is not a browser page and needs no CORS.
     pub cors_allowed_origins: Vec<String>,
+    /// `INTEGRATION_KEY_SECRET`: the base64 of 32 random bytes that seals
+    /// the API keys users store for the web app (`sync-api gen-secret`
+    /// prints one). Unset, those endpoints answer `503`. Changing it makes
+    /// every stored key unreadable: users then enter theirs again.
+    pub integration_key_secret: Option<String>,
+    /// Where Linear's GraphQL API is; tests point it at a stand-in.
+    pub linear_api_url: String,
+}
+
+/// Every field but the two secrets, which show only whether they are set.
+impl std::fmt::Debug for Config {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let set = |present: bool| if present { "<set>" } else { "<unset>" };
+        f.debug_struct("Config")
+            .field("database_url", &"<redacted>")
+            .field("bind", &self.bind)
+            .field("oidc_issuer", &self.oidc_issuer)
+            .field("oidc_fetch_base", &self.oidc_fetch_base)
+            .field("api_resource", &self.api_resource)
+            .field("signing_key_pem", &set(!self.signing_key_pem.is_empty()))
+            .field("powersync_public_url", &self.powersync_public_url)
+            .field("powersync_audience", &self.powersync_audience)
+            .field("trust_proxy_header", &self.trust_proxy_header)
+            .field("cors_allowed_origins", &self.cors_allowed_origins)
+            .field(
+                "integration_key_secret",
+                &set(self.integration_key_secret.is_some()),
+            )
+            .field("linear_api_url", &self.linear_api_url)
+            .finish()
+    }
 }
 
 impl Config {
@@ -99,6 +133,9 @@ impl Config {
             powersync_audience: get("POWERSYNC_AUDIENCE").unwrap_or_else(|| DEFAULT_POWERSYNC_AUDIENCE.to_string()),
             trust_proxy_header: parse_flag("TRUST_PROXY_HEADER", get("TRUST_PROXY_HEADER"))?,
             cors_allowed_origins: parse_origins(get("CORS_ALLOWED_ORIGINS"))?,
+            // empty counts as unset: docker compose passes `${VAR:-}` as ""
+            integration_key_secret: get("INTEGRATION_KEY_SECRET").filter(|v| !v.trim().is_empty()),
+            linear_api_url: get("LINEAR_API_URL").unwrap_or_else(|| DEFAULT_LINEAR_API_URL.to_string()),
         })
     }
 }
@@ -190,6 +227,44 @@ mod tests {
         vars.insert("POWERSYNC_PUBLIC_URL", "https://example.test:8090");
         vars.insert("TRUST_PROXY_HEADER", value);
         Config::from_source(|name| vars.get(name).map(|v| v.to_string()))
+    }
+
+    #[test]
+    fn an_empty_integration_key_secret_counts_as_unset() {
+        let mut vars: HashMap<&str, &str> = HashMap::new();
+        vars.insert("DATABASE_URL", "postgres://example/db");
+        vars.insert("OIDC_ISSUER", "https://example.test/oidc");
+        vars.insert("API_RESOURCE", "https://example.test");
+        vars.insert("SYNC_SIGNING_KEY", "unused-in-this-test");
+        vars.insert("POWERSYNC_PUBLIC_URL", "https://example.test:8090");
+        vars.insert("INTEGRATION_KEY_SECRET", "");
+
+        let config = Config::from_source(|name| vars.get(name).map(|v| v.to_string())).unwrap();
+
+        assert_eq!(config.integration_key_secret, None);
+        assert_eq!(config.linear_api_url, "https://api.linear.app/graphql");
+    }
+
+    #[test]
+    fn debug_output_never_shows_a_secret() {
+        let mut vars: HashMap<&str, &str> = HashMap::new();
+        vars.insert("DATABASE_URL", "postgres://user:db-password@example/db");
+        vars.insert("OIDC_ISSUER", "https://example.test/oidc");
+        vars.insert("API_RESOURCE", "https://example.test");
+        vars.insert("SYNC_SIGNING_KEY", "signing-secret");
+        vars.insert("POWERSYNC_PUBLIC_URL", "https://example.test:8090");
+        vars.insert("INTEGRATION_KEY_SECRET", "sealing-secret");
+
+        let config = Config::from_source(|name| vars.get(name).map(|v| v.to_string())).unwrap();
+        let shown = format!("{config:?}");
+
+        for secret in ["db-password", "signing-secret", "sealing-secret"] {
+            assert!(!shown.contains(secret), "{secret} in {shown}");
+        }
+        assert!(
+            shown.contains("integration_key_secret: \"<set>\""),
+            "{shown}"
+        );
     }
 
     #[test]

@@ -28,6 +28,7 @@ import {
   newSavedViewSchema,
   newTagSchema,
   newTaskLinkSchema,
+  taskLinkDetailsSchema,
   newTaskSchema,
   newWorkspaceSchema,
 } from '@/domain/schemas'
@@ -42,6 +43,7 @@ import {
   type NewTaskLink,
   type Repository,
   type TaskLink,
+  type TaskLinkDetails,
   systemClock,
   uuidGen,
 } from './Repository'
@@ -861,7 +863,9 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       // never leaves an orphan task behind (the SQL adapter does this in a transaction)
       for (const existing of taskLinks.values()) {
         if (existing.source === v.source && existing.externalId === v.externalId) {
-          throw new Error(`issue ${v.identifier} is already linked to task ${existing.taskId}`)
+          throw new Error(
+            `issue ${v.identifier ?? v.externalId} is already linked to task ${existing.taskId}`,
+          )
         }
       }
       const task = await this.createTask(input)
@@ -874,10 +878,13 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       const v = newTaskLinkSchema.parse(link)
       if (!tasks.has(taskId)) throw new Error(`task ${taskId} not found`)
       const own = taskLinks.get(taskId)
-      if (own) throw new Error(`task ${taskId} is already linked to ${own.identifier}`)
+      if (own)
+        throw new Error(`task ${taskId} is already linked to ${own.identifier ?? own.externalId}`)
       for (const existing of taskLinks.values()) {
         if (existing.source === v.source && existing.externalId === v.externalId) {
-          throw new Error(`issue ${v.identifier} is already linked to task ${existing.taskId}`)
+          throw new Error(
+            `issue ${v.identifier ?? v.externalId} is already linked to task ${existing.taskId}`,
+          )
         }
       }
       const created = { taskId, ...v, linkedAt: clock.nowIso() }
@@ -895,6 +902,14 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
     },
     async listTaskLinks() {
       return [...taskLinks.values()]
+    },
+    async setTaskLinkDetails(source: IssueSource, externalId: string, details: TaskLinkDetails) {
+      const d = taskLinkDetailsSchema.parse(details)
+      const own = await this.getTaskLinkByExternal(source, externalId)
+      if (!own) throw new Error(`no task is linked to ${source} issue ${externalId}`)
+      const updated = { ...own, ...d }
+      taskLinks.set(own.taskId, updated)
+      return updated
     },
 
     // ---- time entries ----

@@ -14,5 +14,5 @@ export function matchesTaskQuery(
   const q = query.trim().toLowerCase()
   if (!q) return true
   if (title.toLowerCase().includes(q)) return true
-  return issue !== null && issue.identifier.toLowerCase().includes(q)
+  return issue?.identifier?.toLowerCase().includes(q) ?? false
 }

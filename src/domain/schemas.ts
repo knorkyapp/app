@@ -59,15 +59,29 @@ export const newTaskSchema = z.object({
   notes: z.string().default(''),
 })
 
-export const newTaskLinkSchema = z.object({
-  source: z.enum(['linear', 'github']),
-  externalId: z.string().min(1, 'externalId is required'),
-  identifier: z.string().trim().min(1, 'identifier is required'),
-  // zod's z.url() alone accepts javascript: and other non-http schemes, and this
-  // value reaches a plain <a :href> in TaskDetails.vue with no CSP to fall back
-  // on — require https:// explicitly rather than trust the scheme is safe.
-  url: z.url({ error: 'url must be absolute' }).startsWith('https://', 'url must use https'),
-})
+const issueIdentifier = z.string().trim().min(1, 'identifier is required')
+// zod's z.url() alone accepts javascript: and other non-http schemes, and
+// this value reaches a plain <a :href> in TaskDetails.vue with no CSP to
+// fall back on — require https:// explicitly rather than trust the scheme.
+const issueUrl = z
+  .url({ error: 'url must be absolute' })
+  .startsWith('https://', 'url must use https')
+
+export const newTaskLinkSchema = z
+  .object({
+    source: z.enum(['linear', 'github']),
+    externalId: z.string().min(1, 'externalId is required'),
+    // Both null while only the tracker's own id is known (a link imported from
+    // a backup); filled in together once the tracker is connected.
+    identifier: issueIdentifier.nullable().default(null),
+    url: issueUrl.nullable().default(null),
+  })
+  .refine((v) => (v.identifier === null) === (v.url === null), {
+    message: 'identifier and url come together, or not at all',
+  })
+
+/** The details a waiting link is filled in with: both, never one. */
+export const taskLinkDetailsSchema = z.object({ identifier: issueIdentifier, url: issueUrl })
 
 export const newEntrySchema = z
   .object({

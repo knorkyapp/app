@@ -124,7 +124,8 @@ describe('importSuperProductivity (memory adapter)', () => {
       tasks: 2,
       entries: 2,
       links: 0,
-      linksSkipped: 1, // no resolver passed: t1's Linear issue cannot be looked up
+      linksPending: 1, // no resolver passed: t1's Linear issue keeps its id and waits
+      linksSkipped: 0,
     })
 
     const clients = await repo.listClients()
@@ -229,6 +230,7 @@ describe('issue links', () => {
 
     const summary = await importSuperProductivity(repo, raw, 'w1', resolve)
     expect(summary.links).toBe(1)
+    expect(summary.linksPending).toBe(0)
     expect(summary.linksSkipped).toBe(0)
 
     const links = await repo.listTaskLinks()
@@ -243,29 +245,153 @@ describe('issue links', () => {
     expect(linked.title).toBe('Build UI')
   })
 
-  it('still imports the task when the issue cannot be resolved', async () => {
+  /** Linear not connected yet: the issue's id is kept, the rest comes later. */
+  it('keeps the issue id when the issue cannot be looked up now', async () => {
     const repo = createMemoryAdapter()
     const summary = await importSuperProductivity(repo, raw, 'w1', async () => null)
 
-    expect(summary.tasks).toBe(2)
-    expect(summary.links).toBe(0)
-    expect(summary.linksSkipped).toBe(1)
+    expect(summary).toMatchObject({ tasks: 2, links: 0, linksPending: 1, linksSkipped: 0 })
+    expect(await repo.listTaskLinks()).toEqual([
+      expect.objectContaining({
+        source: 'linear',
+        externalId: '00000000-0000-4000-8000-000000000042',
+        identifier: null,
+        url: null,
+      }),
+    ])
+  })
+
+  it('imports the task unlinked when its issue was deleted', async () => {
+    const repo = createMemoryAdapter()
+    const summary = await importSuperProductivity(repo, raw, 'w1', async () => 'gone')
+
+    expect(summary).toMatchObject({ tasks: 2, links: 0, linksPending: 0, linksSkipped: 1 })
     expect(await repo.listTaskLinks()).toEqual([])
   })
 
-  it('still imports the task when the link write is rejected', async () => {
+  it('keeps a task whose issue another task is linked to, unlinked', async () => {
     const repo = createMemoryAdapter()
-    // an issue a previous import already linked makes createTaskFromIssue throw
-    const resolve: LinkResolver = async () => ({
-      identifier: 'ENG-214',
-      url: 'https://linear.app/acme/issue/ENG-214',
+    const ws = await repo.createWorkspace({ name: 'Other', color: '#000000' })
+    const client = await repo.createClient({ name: 'C', color: '#000000', workspaceId: ws.id })
+    const project = await repo.createProject({
+      name: 'P',
+      color: '#000000',
+      clientId: client.id,
+      workspaceId: ws.id,
     })
-    await importSuperProductivity(repo, raw, 'w1', resolve)
-    const summary = await importSuperProductivity(repo, raw, 'w1', resolve)
+    await repo.createTaskFromIssue(
+      { projectId: project.id, title: 'Elsewhere' },
+      { source: 'linear', externalId: '00000000-0000-4000-8000-000000000042' },
+    )
 
-    expect(summary.tasks).toBe(2)
-    expect(summary.links).toBe(0)
-    expect(summary.linksSkipped).toBe(1)
-    expect(await repo.listTaskLinks()).toHaveLength(1) // still just the first import's
+    const summary = await importSuperProductivity(repo, raw, 'w1', async () => null)
+
+    expect(summary).toMatchObject({ tasks: 2, links: 0, linksSkipped: 1 })
+    expect(await repo.listTaskLinks()).toHaveLength(1)
+  })
+})
+
+describe('importing the same backup again', () => {
+  // Day entries, sorted: what a re-import must neither double nor drop.
+  async function entryTimes(repo: ReturnType<typeof createMemoryAdapter>) {
+    const entries = await repo.listEntries({
+      from: '2000-01-01T00:00:00.000Z',
+      to: '2100-01-01T00:00:00.000Z',
+    })
+    return entries.map((e) => `${e.taskId}|${e.startTime}|${e.endTime}`).sort()
+  }
+
+  it('adds nothing the first import already wrote', async () => {
+    const repo = createMemoryAdapter()
+    await importSuperProductivity(repo, raw, 'w1')
+    const before = {
+      clients: await repo.listAllClients(),
+      projects: await repo.listAllProjects(),
+      tasks: await repo.listTasks({ includeDone: true }),
+      entries: await entryTimes(repo),
+      links: await repo.listTaskLinks(),
+    }
+
+    const summary = await importSuperProductivity(repo, raw, 'w1')
+
+    expect(summary).toEqual({
+      clients: 0,
+      projects: 0,
+      tasks: 0,
+      entries: 0,
+      links: 0,
+      linksPending: 0,
+      linksSkipped: 0,
+    })
+    expect(await repo.listAllClients()).toEqual(before.clients)
+    expect(await repo.listAllProjects()).toEqual(before.projects)
+    expect(await repo.listTasks({ includeDone: true })).toEqual(before.tasks)
+    expect(await entryTimes(repo)).toEqual(before.entries)
+    expect(await repo.listTaskLinks()).toEqual(before.links)
+  })
+
+  it('adds what is new in the newer backup, and the time tracked since', async () => {
+    const repo = createMemoryAdapter()
+    await importSuperProductivity(repo, raw, 'w1')
+    const newer = structuredClone(raw)
+    const t1: { isDone: boolean; timeSpentOnDay: Record<string, number> } =
+      newer.data.task.entities.t1
+    t1.isDone = true
+    t1.timeSpentOnDay = { '2026-04-22': 5_400_000, '2026-04-23': 600_000 }
+    newer.data.task.ids.push('t3')
+    Object.assign(newer.data.task.entities, {
+      t3: { id: 't3', title: 'New task', projectId: 'p1', timeSpentOnDay: {} },
+    })
+
+    const summary = await importSuperProductivity(repo, newer, 'w1')
+
+    expect(summary).toMatchObject({ clients: 0, projects: 0, tasks: 1, entries: 2 })
+    const tasks = await repo.listTasks({ includeDone: true })
+    expect(tasks.map((t) => t.title).sort()).toEqual(['Build UI', 'New task', 'Old bug'])
+    const buildUi = tasks.find((t) => t.title === 'Build UI')!
+    expect(buildUi.done).toBe(true)
+    const entries = await repo.listEntriesByTask(buildUi.id)
+    expect(entries.map((e) => e.durationMs).sort((a, b) => a - b)).toEqual([600_000, 5_400_000])
+  })
+
+  /** The usual way a link appears: the backup was imported before the issue was linked. */
+  it('links a task an earlier import wrote without its issue', async () => {
+    const repo = createMemoryAdapter()
+    const unlinked = structuredClone(raw)
+    delete (unlinked.data.task.entities.t1 as { issueType?: string }).issueType
+    await importSuperProductivity(repo, unlinked, 'w1')
+
+    const summary = await importSuperProductivity(repo, raw, 'w1')
+
+    expect(summary).toMatchObject({ tasks: 0, linksPending: 1 })
+    const [link] = await repo.listTaskLinks()
+    const task = (await repo.listTasks({ includeDone: true })).find((t) => t.id === link.taskId)
+    expect(task?.title).toBe('Build UI')
+  })
+
+  it('keeps two tasks of the same title as two tasks', async () => {
+    const twins = structuredClone(raw)
+    twins.data.task.ids.push('t1b')
+    Object.assign(twins.data.task.entities, {
+      t1b: { id: 't1b', title: 'Build UI', projectId: 'p1', timeSpentOnDay: {} },
+    })
+    twins.data.section.entities.s1.taskIds.push('t1b')
+    const repo = createMemoryAdapter()
+    await importSuperProductivity(repo, twins, 'w1')
+
+    const summary = await importSuperProductivity(repo, twins, 'w1')
+
+    expect(summary.tasks).toBe(0)
+    const titles = (await repo.listTasks({ includeDone: true })).map((t) => t.title)
+    expect(titles.filter((t) => t === 'Build UI')).toHaveLength(2)
+  })
+
+  it('imports into another workspace as new data', async () => {
+    const repo = createMemoryAdapter()
+    await importSuperProductivity(repo, raw, 'w1')
+
+    const summary = await importSuperProductivity(repo, raw, 'w2')
+
+    expect(summary).toMatchObject({ clients: 1, projects: 2, tasks: 2, entries: 2 })
   })
 })

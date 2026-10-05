@@ -83,6 +83,8 @@ export function createSqlAdapter(
     getTaskLinkByExternal: (source, externalId) =>
       taskLinks.getTaskLinkByExternal(ctx, source, externalId),
     listTaskLinks: () => taskLinks.listTaskLinks(ctx),
+    setTaskLinkDetails: (source, externalId, details) =>
+      taskLinks.setTaskLinkDetails(ctx, source, externalId, details),
 
     createEntry: (input) => entries.createEntry(ctx, input),
     startTimer: (taskId, note, deviceId) => entries.startTimer(ctx, taskId, note, deviceId),

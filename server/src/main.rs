@@ -1,5 +1,6 @@
 //! CLI: `sync-api` (or `sync-api serve`) runs the service; `sync-api
 //! gen-key` prints a fresh PowerSync signing key and exits; `sync-api
+//! gen-secret` prints a fresh `INTEGRATION_KEY_SECRET`; `sync-api
 //! healthcheck` is what `docker-compose.yml`'s `api.healthcheck` runs
 //! in-container. Debug builds only also have `sync-api mint-dev-token
 //! <sub>`, for exercising PowerSync's `/sync/stream` without a real Logto
@@ -54,6 +55,10 @@ async fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
+        "gen-secret" => {
+            println!("{}", sync_api::sealed::generate_secret_base64());
+            ExitCode::SUCCESS
+        }
         "healthcheck" => {
             if run_healthcheck().await {
                 ExitCode::SUCCESS
@@ -73,7 +78,7 @@ async fn main() -> ExitCode {
             }
         },
         other => {
-            eprintln!("unknown command `{other}`; expected `serve`, `gen-key`, or `healthcheck`");
+            eprintln!("unknown command `{other}`; expected `serve`, `gen-key`, `gen-secret`, or `healthcheck`");
             ExitCode::FAILURE
         }
     }
