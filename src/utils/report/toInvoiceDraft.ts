@@ -16,6 +16,9 @@ export interface InvoiceDraftInput {
   title: string
   /** Already translated, with the month already interpolated. */
   introduction: string
+  /** The invoice date, "YYYY-MM-DD" on the local calendar: today unless the
+   *  user picked another day. The work's own month is the service period. */
+  invoiceDate: string
 }
 
 export interface InvoiceDraftResult {
@@ -48,6 +51,17 @@ export function monthEndIso(monthKey: string): string {
   return localMidnightIso(new Date(year, month, 0, 0, 0, 0, 0))
 }
 
+/** Local midnight on `day` ("YYYY-MM-DD"), with its own UTC offset. */
+export function dayIso(day: string): string {
+  const [year, month, date] = day.split('-').map(Number)
+  return localMidnightIso(new Date(year, month - 1, date, 0, 0, 0, 0))
+}
+
+/** Today on the local calendar, as "YYYY-MM-DD". */
+export function todayKey(now: Date = new Date()): string {
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
+
 /** Local midnight on the first day of `monthKey`, with its own UTC offset. */
 export function monthStartIso(monthKey: string): string {
   const [year, month] = monthKey.split('-').map(Number)
@@ -71,7 +85,7 @@ function localMidnightIso(date: Date): string {
  * component or a fake API.
  */
 export function toInvoiceDraft(input: InvoiceDraftInput): InvoiceDraftResult {
-  const { report, client, monthKey, unitName, title, introduction } = input
+  const { report, client, monthKey, unitName, title, introduction, invoiceDate } = input
 
   const contactId = client.lexwareContactId
   if (!contactId) {
@@ -121,7 +135,7 @@ export function toInvoiceDraft(input: InvoiceDraftInput): InvoiceDraftResult {
 
   return {
     draft: {
-      voucherDate: monthEndIso(monthKey),
+      voucherDate: dayIso(invoiceDate),
       address: { contactId },
       lineItems,
       totalPrice: { currency },

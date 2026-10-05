@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { monthEndIso, monthStartIso, toInvoiceDraft } from './toInvoiceDraft'
+import { dayIso, monthEndIso, monthStartIso, todayKey, toInvoiceDraft } from './toInvoiceDraft'
 import type { Client } from '@/domain/types'
 import type { ClientReport, ReportTaskRow } from '@/utils/monthReport'
 
@@ -50,9 +50,18 @@ const base = {
   unitName: 'Stunde',
   title: 'Rechnung',
   introduction: 'Leistungen',
+  invoiceDate: '2026-10-05',
 }
 
 describe('toInvoiceDraft', () => {
+  /** Dated the day it is written (or the day picked), not the month's end. */
+  it('dates the invoice on the given day, at local midnight', () => {
+    const { draft } = toInvoiceDraft({ ...base, client: client(), report: report([task()]) })
+
+    expect(draft.voucherDate).toBe(dayIso('2026-10-05'))
+    expect(draft.voucherDate).toMatch(/^2026-10-05T00:00:00\.000[+-]\d{2}:\d{2}$/)
+  })
+
   /** Lexware refuses an invoice without one (406), and German law wants it. */
   it('states the month as the service period', () => {
     const { draft } = toInvoiceDraft({ ...base, client: client(), report: report([task()]) })
@@ -238,5 +247,12 @@ describe('monthStartIso', () => {
   it('lands on the first day of the month, in local time', () => {
     expect(monthStartIso('2026-09')).toMatch(/^2026-09-01T00:00:00\.000[+-]\d{2}:\d{2}$/)
     expect(monthStartIso('2026-01')).toMatch(/^2026-01-01T00:00:00\.000/)
+  })
+})
+
+describe('todayKey', () => {
+  it('names the local calendar day', () => {
+    expect(todayKey(new Date(2026, 9, 5, 23, 30))).toBe('2026-10-05')
+    expect(todayKey(new Date(2026, 0, 1, 0, 5))).toBe('2026-01-01')
   })
 })

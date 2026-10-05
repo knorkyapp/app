@@ -822,6 +822,7 @@ const en = {
     openInLexware: 'Open in Lexware',
     openExisting: 'Open the existing draft',
     alreadyExported: 'This month was already invoiced on {date}.',
+    date: 'Invoice date',
     deletedInLexware:
       'The invoice from {date} was deleted in Lexware, so this month counts as not invoiced.',
     confirmAgain: 'Create another invoice for this month anyway',
@@ -1774,6 +1775,7 @@ const de: typeof en = {
     openInLexware: 'In Lexware öffnen',
     openExisting: 'Vorhandenen Entwurf öffnen',
     alreadyExported: 'Dieser Monat wurde am {date} bereits abgerechnet.',
+    date: 'Rechnungsdatum',
     deletedInLexware:
       'Die Rechnung vom {date} wurde in Lexware gelöscht, daher gilt dieser Monat als nicht abgerechnet.',
     confirmAgain: 'Trotzdem eine weitere Rechnung für diesen Monat erstellen',
