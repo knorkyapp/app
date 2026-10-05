@@ -19,6 +19,13 @@ vi.mock('@/integrations/lexware/invoices', () => ({
   invoiceUrl: (id: string) => `https://app.lexware.de/permalink/invoices/view/${id}`,
 }))
 
+// What the Lexware account asks of an invoice's tax; null: nothing known.
+const fetchTaxRequirement = vi.fn()
+vi.mock('@/integrations/lexware/profile', async (actual) => ({
+  ...(await actual<object>()),
+  fetchTaxRequirement: () => fetchTaxRequirement(),
+}))
+
 const openExternal = vi.fn()
 vi.mock('@/utils/openExternal', () => ({ openExternal: (...a: unknown[]) => openExternal(...a) }))
 
@@ -95,6 +102,7 @@ describe('InvoiceExportModal', () => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
     getSecret.mockResolvedValue('key-1')
+    fetchTaxRequirement.mockResolvedValue(null)
     latestFor.mockReturnValue(null)
     loadError.value = null
   })
@@ -224,10 +232,12 @@ describe('InvoiceExportModal', () => {
     expect(wrapper.find('[data-test="invoice-error"]').exists()).toBe(false)
   })
 
-  it('shows what Lexware says is wrong under the message, and only for that failure', async () => {
+  /** The refusal the user hit, said in their language with the way out. */
+  it('explains a refusal it understands, and quotes one it does not', async () => {
     createDraftInvoice.mockRejectedValueOnce(
       new LexwareApiError('notAllowed', 'Lexware returned 406', 406, [
-        'shippingConditions: missing_entity',
+        "Tax type 'net' not allowed for this organization",
+        'lineItems[0].name: too long',
       ]),
     )
     const wrapper = mountModal()
@@ -235,8 +245,11 @@ describe('InvoiceExportModal', () => {
     await wrapper.find('[data-test="invoice-send"]').trigger('click')
     await flushPromises()
 
+    const error = wrapper.find('[data-test="invoice-error"]')
+    expect(error.text()).toContain('does not allow the tax type “Net plus VAT”')
+    expect(error.text()).not.toContain('not allowed for this organization')
     expect(wrapper.find('[data-test="invoice-error-issues"]').text()).toContain(
-      'shippingConditions: missing_entity',
+      'lineItems[0].name: too long',
     )
 
     createDraftInvoice.mockRejectedValueOnce(new LexwareApiError('server', 'down', 503))
@@ -245,6 +258,27 @@ describe('InvoiceExportModal', () => {
 
     expect(wrapper.find('[data-test="invoice-error"]').attributes('data-kind')).toBe('server')
     expect(wrapper.find('[data-test="invoice-error-issues"]').exists()).toBe(false)
+  })
+
+  it('says before sending that a small business can only invoice VAT-free', async () => {
+    fetchTaxRequirement.mockResolvedValue({ taxType: 'vatfree', reason: 'smallBusiness' })
+    const wrapper = mountModal()
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="invoice-blocked"]').attributes('data-reason')).toBe('taxType')
+    expect(wrapper.find('[data-test="invoice-fix-contact"]').attributes('to')).toContain(
+      '/client/c1/edit',
+    )
+    expect(wrapper.find('[data-test="invoice-send"]').exists()).toBe(false)
+  })
+
+  it('lets a VAT-free client of a small business send', async () => {
+    fetchTaxRequirement.mockResolvedValue({ taxType: 'vatfree', reason: 'smallBusiness' })
+    const wrapper = mountModal({ client: client({ taxType: 'vatfree' }) })
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="invoice-blocked"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="invoice-send"]').attributes('disabled')).toBeUndefined()
   })
 
   it('treats a created invoice with a failed local record as sent, not failed', async () => {
