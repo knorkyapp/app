@@ -257,16 +257,16 @@ async function stopEverything() {
          task list: play/stop transport · clickable name (navigates) · track-alongside plus · total -->
     <div v-if="recentOpen" class="pop recent-pop" @click.stop>
       <ul>
-        <li v-for="t in recentTasks" :key="t.id" :class="{ 'is-running': t.running }">
+        <li v-for="rt in recentTasks" :key="rt.id" :class="{ 'is-running': rt.running }">
           <button
             class="pop-transport"
-            :class="{ stop: t.running }"
+            :class="{ stop: rt.running }"
             data-test="recent-toggle"
-            :title="t.running ? $t('top.stopTimer') : $t('tasks.startTimer')"
-            @click="toggleRecentTask(t.id)"
+            :title="rt.running ? $t('top.stopTimer') : $t('tasks.startTimer')"
+            @click="toggleRecentTask(rt.id)"
           >
             <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
-              <rect v-if="t.running" x="7" y="7" width="10" height="10" rx="2.5" />
+              <rect v-if="rt.running" x="7" y="7" width="10" height="10" rx="2.5" />
               <polygon
                 v-else
                 points="9,6.5 17.5,12 9,17.5"
@@ -280,22 +280,22 @@ async function stopEverything() {
             class="pop-name"
             data-test="recent-name"
             :title="$t('top.openTask')"
-            @click="openTask(t.id)"
+            @click="openTask(rt.id)"
           >
-            {{ t.title }}
+            {{ rt.title }}
           </button>
           <button
             class="pop-alongside"
             data-test="recent-alongside"
-            :style="!controls.anyRunning || t.running ? { visibility: 'hidden' } : {}"
-            :tabindex="!controls.anyRunning || t.running ? -1 : undefined"
+            :style="!controls.anyRunning || rt.running ? { visibility: 'hidden' } : {}"
+            :tabindex="!controls.anyRunning || rt.running ? -1 : undefined"
             :title="$t('task.trackAlongside')"
-            @click="trackAlongsideRecent(t.id)"
+            @click="trackAlongsideRecent(rt.id)"
           >
             <Plus :size="14" />
           </button>
           <span class="pop-total" data-test="recent-total" :title="$t('tasks.totalTracked')">
-            <span class="sigma">Σ</span>{{ fmt.duration(t.total) }}
+            <span class="sigma">Σ</span>{{ fmt.duration(rt.total) }}
           </span>
         </li>
       </ul>

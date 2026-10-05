@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { settingKey } from '@/config/app'
+import { uuid } from '@/utils/uuid'
 
 // Where a browser tab's own generated id is kept. Separate from
 // `<slug>.deviceId`, which names the Rust-side `tauri-plugin-store` key for the
@@ -18,7 +19,7 @@ function loadOrCreateBrowserDeviceId(): string {
   try {
     const existing = localStorage.getItem(BROWSER_DEVICE_ID_KEY)
     if (existing) return existing
-    const generated = crypto.randomUUID()
+    const generated = uuid()
     localStorage.setItem(BROWSER_DEVICE_ID_KEY, generated)
     return generated
   } catch {
@@ -26,7 +27,7 @@ function loadOrCreateBrowserDeviceId(): string {
     // just won't survive a reload. Better than `id` staying null, which would
     // make ownership checks fail-open (every entry looks foreign, nothing
     // ever gets banked).
-    return crypto.randomUUID()
+    return uuid()
   }
 }
 

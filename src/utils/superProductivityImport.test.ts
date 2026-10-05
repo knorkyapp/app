@@ -144,6 +144,21 @@ describe('importSuperProductivity (memory adapter)', () => {
     const total = (await Promise.all(tasks.map((t) => repo.listEntriesByTask(t.id)))).flat()
     expect(total).toHaveLength(2)
   })
+
+  /** For the import's progress bar: every write counts, up to the total. */
+  it('reports progress after every write, from 0 to the total', async () => {
+    const repo = createMemoryAdapter()
+    const seen: Array<[number, number]> = []
+
+    await importSuperProductivity(repo, raw, 'w1', undefined, (done, total) =>
+      seen.push([done, total]),
+    )
+
+    const total = 1 + 2 + 2 + 2 // clients, projects, tasks, entries
+    expect(seen[0]).toEqual([0, total])
+    expect(seen.at(-1)).toEqual([total, total])
+    expect(seen.map(([d]) => d)).toEqual(Array.from({ length: total + 1 }, (_, i) => i))
+  })
 })
 
 // SP records `issueType`/`issueId` and nothing else, so these tests cover both

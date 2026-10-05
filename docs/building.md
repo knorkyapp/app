@@ -66,6 +66,26 @@ signed in as the same account. The first `pnpm tauri dev` after a clean
 checkout can show a blank window for a minute while Vite transforms the app
 for the first time.
 
+### Sample data
+
+On the dev server, open it with `?seed` in the address
+(`http://localhost:1420/?seed`), or run `__seedDemo()` in the browser console
+(or the desktop app's DevTools), to add three clients with hourly rates, tax and monthly goals, six projects,
+two dozen tasks (tagged, estimated, done, non-billable) and three weeks of
+time — the same set every time, from `src/dev/demoData.ts`. Handy for layout work and
+screenshots. The signed-out web app keeps it only until the page reloads.
+Signed in, it would sync into the account, so it asks for
+`__seedDemo({ force: true })` first. Release builds do not contain it.
+
+To try it on a phone, start the dev server for the local network
+(`pnpm exec vite --host 0.0.0.0`) and open `http://<this computer's IP>:1420/?seed`
+on the phone, on the same Wi-Fi. Signing in does not work there: the local
+Logto accepts only `localhost`, and the browser database needs a secure page.
+
+For the phone layout on this computer, open `/src/dev/phone.html` on the dev server
+(`http://localhost:1420/src/dev/phone.html`): the app in a phone-sized frame,
+with a choice of sizes and a button that adds the sample data.
+
 ## Verify a change
 
 All four must pass before a change is done:
