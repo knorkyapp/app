@@ -57,6 +57,8 @@ pub fn test_config(issuer: &str, audience: &str, fetch_base: Option<&str>) -> Co
         powersync_audience: "powersync".to_string(),
         trust_proxy_header: false,
         cors_allowed_origins: Vec::new(),
+        integration_key_secret: None,
+        linear_api_url: "http://127.0.0.1:9/unused".to_string(),
     }
 }
 

@@ -1,4 +1,3 @@
-import { getSecret } from '@/integrations/secrets'
 import {
   type ExternalIssue,
   IssueApiError,
@@ -6,10 +5,17 @@ import {
   type SuggestOptions,
   type TokenCheck,
 } from './types'
-import { type Transport, tauriTransport } from '@/integrations/transport'
+import { type Transport, type TransportResponse, tauriTransport } from '@/integrations/transport'
+import {
+  keychainLinearAccess,
+  linearKeyOnServer,
+  LINEAR_ACCOUNT,
+  LINEAR_ENDPOINT,
+  type LinearAccess,
+} from './linearAccess'
+import { webLinearAccess } from './webLinearAccess'
 
-export const LINEAR_ENDPOINT = 'https://api.linear.app/graphql'
-export const LINEAR_ACCOUNT = 'linear'
+export { LINEAR_ACCOUNT, LINEAR_ENDPOINT }
 /** Where the key in the settings field comes from — beside the account it is
  *  stored under, so the two cannot describe different things. */
 export const LINEAR_TOKEN_URL = 'https://linear.app/settings/api'
@@ -102,23 +108,14 @@ function toIssue(node: LinearNode): ExternalIssue {
  *  Linear can produce already normalised into an IssueApiError. Shared by both
  *  queries so a change to the rate-limit or auth handling can't drift apart. */
 async function execute<T>(
-  transport: Transport,
+  access: LinearAccess,
   query: string,
   variables: Record<string, unknown>,
   signal?: AbortSignal,
 ): Promise<T | undefined> {
-  const token = await getSecret(LINEAR_ACCOUNT)
-  if (!token) throw new IssueApiError('auth', 'No Linear token configured')
-
   let response
   try {
-    response = await transport(LINEAR_ENDPOINT, {
-      method: 'POST',
-      // no "Bearer" — Linear rejects a prefixed personal API key
-      headers: { 'Content-Type': 'application/json', Authorization: token },
-      body: JSON.stringify({ query, variables }),
-      signal,
-    })
+    response = await access.send(JSON.stringify({ query, variables }), signal)
   } catch (err) {
     // The real @tauri-apps/plugin-http transport does not throw a DOMException on
     // cancellation — it throws a bare Error('Request cancelled'), and a mid-flight
@@ -126,6 +123,7 @@ async function execute<T>(
     // shape is therefore not reliable; the caller owns `signal`, so its `aborted`
     // flag is the one thing that is true regardless of transport.
     if (signal?.aborted) throw err
+    if (err instanceof IssueApiError) throw err
     throw new IssueApiError('network', (err as Error).message)
   }
 
@@ -155,19 +153,31 @@ async function execute<T>(
   return body.data
 }
 
-export function createLinearProvider(transport: Transport = tauriTransport): IssueProvider {
+/**
+ * Linear with the key the desktop keychain holds, or, in the browser, the
+ * one our server holds. A `transport` given means the keychain path over it.
+ */
+export function createLinearProvider(transport?: Transport): IssueProvider {
+  const access =
+    transport || !linearKeyOnServer()
+      ? keychainLinearAccess(transport ?? tauriTransport)
+      : webLinearAccess()
+  return createLinearProviderOver(access)
+}
+
+export function createLinearProviderOver(access: LinearAccess): IssueProvider {
   return {
     id: 'linear',
 
     // The token is the whole of Linear's configuration: the key itself carries
     // the workspace, so there is no scope left to ask for.
     async configuration() {
-      return (await getSecret(LINEAR_ACCOUNT)) === null ? 'noToken' : 'ready'
+      return (await access.hasKey()) ? 'ready' : 'noToken'
     },
 
     async search(query: string, signal?: AbortSignal) {
       const data = await execute<{ searchIssues?: { nodes?: LinearNode[] } }>(
-        transport,
+        access,
         SEARCH_QUERY,
         { term: query },
         signal,
@@ -182,7 +192,7 @@ export function createLinearProvider(transport: Transport = tauriTransport): Iss
 
       if (options.assignedToMe) {
         const data = await execute<{ viewer?: { assignedIssues?: { nodes?: LinearNode[] } } }>(
-          transport,
+          access,
           ASSIGNED_QUERY,
           variables,
           signal,
@@ -191,7 +201,7 @@ export function createLinearProvider(transport: Transport = tauriTransport): Iss
       }
 
       const data = await execute<{ issues?: { nodes?: LinearNode[] } }>(
-        transport,
+        access,
         ALL_QUERY,
         variables,
         signal,
@@ -206,7 +216,7 @@ export function createLinearProvider(transport: Transport = tauriTransport): Iss
       const term = reference.trim()
       if (!term) return []
       const data = await execute<{ searchIssues?: { nodes?: LinearNode[] } }>(
-        transport,
+        access,
         SEARCH_QUERY,
         { term },
         signal,
@@ -219,7 +229,7 @@ export function createLinearProvider(transport: Transport = tauriTransport): Iss
 
     async get(externalId: string, signal?: AbortSignal) {
       const data = await execute<{ issue?: LinearIssueNode | null }>(
-        transport,
+        access,
         ISSUE_QUERY,
         { id: externalId },
         signal,
@@ -239,6 +249,10 @@ export function createLinearProvider(transport: Transport = tauriTransport): Iss
   }
 }
 
+/** Who Linear says a key belongs to: the check every key passes before it
+ *  is stored, and again on "Test". */
+export const VIEWER_QUERY = JSON.stringify({ query: '{ viewer { id name } }' })
+
 /** Validate a token before storing it: an unvalidated key produces a panel
  *  that silently returns nothing. Takes the token directly — it is not stored yet. */
 export async function verifyToken(
@@ -249,19 +263,24 @@ export async function verifyToken(
     const response = await transport(LINEAR_ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: token },
-      body: JSON.stringify({ query: '{ viewer { id name } }' }),
+      body: VIEWER_QUERY,
     })
-    if (response.status === 401 || response.status === 403) {
-      return { ok: false, message: 'Authentication failed' }
-    }
-    const body = (await response.json()) as {
-      data?: { viewer?: { name: string } }
-      errors?: { message: string }[]
-    }
-    if (body.errors?.length) return { ok: false, message: body.errors[0].message }
-    if (!body.data?.viewer) return { ok: false, message: 'Unexpected response from Linear' }
-    return { ok: true, name: body.data.viewer.name }
+    return await readViewer(response)
   } catch (err) {
     return { ok: false, message: (err as Error).message }
   }
+}
+
+/** Linear's answer to `VIEWER_QUERY`, as a check. */
+export async function readViewer(response: TransportResponse): Promise<TokenCheck> {
+  if (response.status === 401 || response.status === 403) {
+    return { ok: false, message: 'Authentication failed' }
+  }
+  const body = (await response.json()) as {
+    data?: { viewer?: { name: string } }
+    errors?: { message: string }[]
+  } | null
+  if (body?.errors?.length) return { ok: false, message: body.errors[0].message }
+  if (!body?.data?.viewer) return { ok: false, message: 'Unexpected response from Linear' }
+  return { ok: true, name: body.data.viewer.name }
 }

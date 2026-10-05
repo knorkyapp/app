@@ -18,6 +18,8 @@ import {
   lexwareConfiguration,
   verifyToken as verifyLexware,
 } from '@/integrations/lexware/client'
+import { linearKeyOnServer } from '@/integrations/issues/linearAccess'
+import { webLinearVault } from '@/integrations/issues/linearVault'
 import { integrationsRevision } from '@/integrations/revision'
 import { SOURCE_LOGOS } from '@/components/icons/sourceLogo'
 import LexwareLogo from '@/components/icons/LexwareLogo.vue'
@@ -39,6 +41,10 @@ import GithubRepos from '@/components/settings/GithubRepos.vue'
 const providers = { linear: createLinearProvider(), github: createGithubProvider() }
 
 const settings = useSettingsStore()
+
+// In the browser the Linear key is kept on the server, for this account.
+const linearOnServer = linearKeyOnServer()
+const linearVault = linearOnServer ? webLinearVault() : undefined
 
 const states = ref<Record<IssueSource, ConfigurationState>>({
   linear: 'noToken',
@@ -80,9 +86,12 @@ watch(integrationsRevision, () => void refresh())
     >
       <ProviderToken
         :account="LINEAR_ACCOUNT"
-        desc-key="integrations.linearTokenDesc"
+        :desc-key="
+          linearOnServer ? 'integrations.linearTokenDescWeb' : 'integrations.linearTokenDesc'
+        "
         :token-url="LINEAR_TOKEN_URL"
         :verify="verifyLinear"
+        :vault="linearVault"
       />
     </ProviderCard>
 

@@ -8,8 +8,10 @@ pub mod apply;
 pub mod auth;
 pub mod changelog;
 pub mod config;
+pub mod integration_keys;
 pub mod routes;
 pub mod schema;
+pub mod sealed;
 pub mod token;
 
 #[cfg(feature = "test-support")]
@@ -41,6 +43,15 @@ pub struct AppState {
     /// Web origins a browser may call the API from; see
     /// `Config::cors_allowed_origins`.
     pub cors_allowed_origins: Vec<String>,
+    /// Seals the API keys users store; `None` when `INTEGRATION_KEY_SECRET`
+    /// is unset.
+    pub sealer: Option<Arc<sealed::KeySealer>>,
+    /// Where `routes::integrations` forwards Linear requests.
+    pub linear_api_url: String,
+    /// The client those requests go out on.
+    pub http: reqwest::Client,
+    /// How many of them one user may have in flight.
+    pub linear_slots: routes::user_slots::UserSlots,
 }
 
 /// Connects to Postgres, runs pending migrations, loads the schema, and
@@ -94,6 +105,21 @@ async fn build_state(config: &Config) -> Result<AppState, String> {
     let signing_key = token::SigningKey::from_base64_pem(&config.signing_key_pem)
         .map_err(|err| format!("SYNC_SIGNING_KEY: {err}"))?;
 
+    // Checked at startup like the signing key: a malformed secret should stop
+    // the deploy, not surface as a 500 the first time someone saves a key.
+    let sealer = match &config.integration_key_secret {
+        None => {
+            tracing::warn!(
+                "INTEGRATION_KEY_SECRET is not set: the web app cannot store integration keys"
+            );
+            None
+        }
+        Some(secret) => Some(Arc::new(
+            sealed::KeySealer::from_base64(secret)
+                .map_err(|err| format!("INTEGRATION_KEY_SECRET: {err}"))?,
+        )),
+    };
+
     Ok(AppState {
         pool,
         columns: Arc::new(columns),
@@ -103,5 +129,27 @@ async fn build_state(config: &Config) -> Result<AppState, String> {
         powersync_audience: config.powersync_audience.clone(),
         trust_proxy_header: config.trust_proxy_header,
         cors_allowed_origins: config.cors_allowed_origins.clone(),
+        sealer,
+        linear_api_url: config.linear_api_url.clone(),
+        http: integrations_client()?,
+        linear_slots: routes::user_slots::UserSlots::new(LINEAR_REQUESTS_PER_USER),
     })
+}
+
+/// Forwarded Linear requests one user may have in flight: the issue panel
+/// sends one or two at a time, an import fills links one after another.
+const LINEAR_REQUESTS_PER_USER: usize = 4;
+
+/// How long a forwarded request to an outside service may take.
+const INTEGRATION_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(20);
+
+/// The client integration requests go out on. Follows no redirect: the
+/// request carries the user's key, and a redirect would hand it to wherever
+/// the answer points.
+fn integrations_client() -> Result<reqwest::Client, String> {
+    reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(INTEGRATION_TIMEOUT)
+        .build()
+        .map_err(|err| format!("failed to build the integrations HTTP client: {err}"))
 }
