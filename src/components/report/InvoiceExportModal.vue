@@ -4,17 +4,18 @@ import { useI18n } from 'vue-i18n'
 import { AlertTriangle, ExternalLink, X } from '@lucide/vue'
 import type { Client } from '@/domain/types'
 import type { ClientReport } from '@/utils/monthReport'
-import { toInvoiceDraft } from '@/utils/report/toInvoiceDraft'
+import { todayKey, toInvoiceDraft } from '@/utils/report/toInvoiceDraft'
 import { createDraftInvoice, invoiceUrl } from '@/integrations/lexware/invoices'
 import { LexwareApiError } from '@/integrations/lexware/types'
 import { refusedBy } from '@/integrations/lexware/profile'
 import { useLexwareReadiness } from '@/composables/useLexwareReadiness'
+import { usePreviousInvoice } from '@/composables/usePreviousInvoice'
 import { useInvoiceExportsStore } from '@/stores/invoiceExports'
-import { useSettingsStore } from '@/stores/settings'
 import { openExternal } from '@/utils/openExternal'
 import { useFormat } from '@/composables/useFormat'
 import { describeSendError, type SendError } from '@/utils/report/invoiceSendError'
 import InvoiceLinesTable from './InvoiceLinesTable.vue'
+import InvoiceDateField from './InvoiceDateField.vue'
 
 const props = defineProps<{
   report: ClientReport
@@ -26,7 +27,6 @@ const props = defineProps<{
 const emit = defineEmits<{ close: [] }>()
 
 const { t } = useI18n()
-const settings = useSettingsStore()
 const exports = useInvoiceExportsStore()
 const fmt = useFormat()
 
@@ -40,7 +40,13 @@ const {
   accountTax,
   check: checkLexware,
 } = useLexwareReadiness()
+const { previous, deletedOn, check: checkPrevious } = usePreviousInvoice()
+/** False until the earlier invoices have been looked up in Lexware. */
+const previousChecked = ref(false)
 const busy = ref(false)
+/** The invoice date: today unless changed. Empty while the field is cleared. */
+const invoiceDate = ref(todayKey())
+const dateValid = computed(() => /^\d{4}-\d{2}-\d{2}$/.test(invoiceDate.value))
 /** The last send's failure, translated, with Lexware's own explanation. */
 const sendError = ref<SendError | null>(null)
 const sentInvoiceId = ref<string | null>(null)
@@ -73,15 +79,11 @@ onMounted(async () => {
   // would present a failed read as a clean "never invoiced" month.
   historyUnknown.value = exports.error != null
   await checkLexware()
+  await checkPrevious(exports.allFor(props.client.id, props.monthKey), hasKey.value)
+  previousChecked.value = true
 })
 
-const monthLabel = computed(() => {
-  const [year, month] = props.monthKey.split('-').map(Number)
-  if (!year || !month) return props.monthKey
-  return new Intl.DateTimeFormat(settings.locale, { month: 'long', year: 'numeric' }).format(
-    new Date(year, month - 1, 1),
-  )
-})
+const monthLabel = computed(() => fmt.month(props.monthKey))
 
 type BlockedReason = 'noKey' | 'noContact' | 'taxType' | 'currency' | 'empty'
 
@@ -109,16 +111,11 @@ const blockedKey = computed(() =>
   blockedReason.value ? `invoice.blocked.${blockedReason.value}` : null,
 )
 
-/** The already-sent record for this exact client-month, if there is one. */
-const previous = computed(() =>
-  checkedKey.value ? exports.latestFor(props.client.id, props.monthKey) : null,
-)
-
 const prepared = computed(() => {
   // While the key check is pending, `blockedKey` can read `null`, yet nothing
   // has been cleared at that point. Gating on `checkedKey` as well keeps
   // `toInvoiceDraft` from running before every check has passed.
-  if (!checkedKey.value || blockedKey.value) return null
+  if (!checkedKey.value || !previousChecked.value || blockedKey.value) return null
   return toInvoiceDraft({
     report: props.report,
     client: props.client,
@@ -126,6 +123,8 @@ const prepared = computed(() => {
     unitName: t('invoice.unitHour'),
     title: t('invoice.title'),
     introduction: t('invoice.introduction', { month: monthLabel.value }),
+    // the preview needs some date while the field is cleared; the send waits
+    invoiceDate: dateValid.value ? invoiceDate.value : todayKey(),
   })
 })
 
@@ -155,6 +154,7 @@ const canSend = computed(
     !busy.value &&
     !finished.value &&
     prepared.value !== null &&
+    dateValid.value &&
     (!needsConfirm.value || confirmAgain.value),
 )
 
@@ -278,6 +278,14 @@ function openInLexware() {
           {{ $t('invoice.historyUnknown') }}
         </p>
 
+        <p
+          v-if="!previous && deletedOn && !finished"
+          class="notice muted small"
+          data-test="invoice-previous-deleted"
+        >
+          {{ $t('invoice.deletedInLexware', { date: deletedOn }) }}
+        </p>
+
         <p v-if="previous && !finished" class="notice warn" data-test="invoice-already">
           <AlertTriangle :size="15" />
           {{ $t('invoice.alreadyExported', { date: previous.createdAt.slice(0, 10) }) }}
@@ -290,6 +298,8 @@ function openInLexware() {
             {{ $t('invoice.openExisting') }}
           </button>
         </p>
+
+        <InvoiceDateField v-model="invoiceDate" :disabled="busy || finished" />
 
         <InvoiceLinesTable
           :items="prepared.draft.lineItems"
