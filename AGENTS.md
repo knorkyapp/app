@@ -32,10 +32,17 @@ Never write the app's name or slug literally in code. Use `APP_NAME`,
 Stored or wire names that need no brand get none. See "Renaming the app" in
 `docs/building.md`.
 
-## Files that must not change, not even their comments
+## Changing the database schema
 
-- `server/migrations/*.sql` — sqlx checksums every applied migration, and a
-  server whose database ran the old text refuses to start. Add a new migration
-  instead.
-- `src/storage/schema.sql` — its fingerprint is pinned to `BASELINE_REVISION`
-  in `src-tauri/src/migrations.rs`. See "Schema migrations" in `docs/sync.md`.
+Every schema change is a new migration; applied migrations never change, not
+even their comments.
+
+- **Server:** a new `server/migrations/NNNN_*.sql`. sqlx checksums every
+  applied migration, and a server whose database ran the old text refuses to
+  start.
+- **Desktop:** a new `src-tauri/migrations/NNNN_*.sql`, listed in `MIGRATIONS`
+  (`src-tauri/src/migrations.rs`), and the same change in
+  `src/storage/schema.sql` — the full current schema, which the web app and
+  sync build from. A test fails until the two agree.
+
+See "Schema migrations" in `docs/sync.md`.
