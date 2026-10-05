@@ -569,8 +569,9 @@ Nothing in the upload queue is dropped silently.
 
 ## Schema migrations
 
-Local migrations live in `src-tauri/src/migrations.rs`. Server migrations live
-in `server/migrations/` and are run by sqlx when the API starts.
+Local migrations live in `src-tauri/migrations/`, run by
+`src-tauri/src/migrations.rs`. Server migrations live in `server/migrations/`
+and are run by sqlx when the API starts.
 
 **The local runner.**
 
@@ -584,31 +585,31 @@ in `server/migrations/` and are run by sqlx when the API starts.
 - Nothing is ever destroyed automatically. Rebuilding stays a button the user
   presses.
 
-**Dev and Release mode.** `MIGRATION_MODE` is `Dev` until the first release.
-Both modes run the same migrations and refuse in the same cases; they differ
-only in what they tell the user. `Dev` says to move the database file aside
-and start again, and logs the failure. `Release` names the failed migration
-and asks for a report, because moving the file aside loses everything.
+**Migration 1 is frozen.** `src-tauri/migrations/0001_initial.sql` is the
+schema as it stood when real migrations began (edition 6), and a test pins its
+text. Migration 1 runs it and stamps edition 6 into `baseline_revision`.
+A file from a development build with an older edition is refused at start:
+no migration can bring it up to date, and the message says to move the file
+aside.
 
-**The baseline is not frozen yet.** Migration 1 (`initial`) is a Rust step,
-`db::apply_baseline_schema`. It applies `src/storage/schema.sql` as it is now,
-runs the `ensure_*` repair helpers, and stamps `BASELINE_REVISION` into a
-`baseline_revision` table. Consequences:
+**Adding a change.** A new `src-tauri/migrations/NNNN_name.sql`, listed in
+`MIGRATIONS` as the next version, plus the same change in
+`src/storage/schema.sql`. That file stays the full current schema: sync reads
+the synced tables' columns from it, and the web app and a sync rebuild create
+their tables from it. The test `the_migrations_and_schema_sql_build_the_same_tables`
+fails until the migrations and `schema.sql` agree. `MIGRATION_MODE` is
+`Release`: a failed migration names itself and asks for a report, since
+moving the file aside would lose the user's data.
 
-- **Bump `BASELINE_REVISION` every time you change `schema.sql`.** A file at
-  version 1 never re-runs migration 1. A mismatched stamp is refused at start-up
-  with instructions, instead of failing later with "no such column".
-- A file that has app tables but no `baseline_revision` predates the mechanism
-  and is refused.
-- **Freeze the baseline before adding a second migration.** Otherwise a fresh
-  install creates a new column from `schema.sql` in migration 1, then fails on
-  `ALTER TABLE … ADD COLUMN` in migration 2 with "duplicate column name". To
-  freeze: copy today's `schema.sql` into `src-tauri/migrations/0001_initial.sql`,
-  make migration 1 a `Step::Sql(include_str!(...))` of it, delete the
-  `ensure_*` helpers in `db/schema.rs`, and flip `MIGRATION_MODE` to `Release` in the
-  same change. The test
-  `the_baseline_must_be_frozen_before_a_second_migration_is_added` fails the
-  build until this is done; delete it as part of the freeze.
+**The web app's database rebuilds instead of migrating.** It creates its
+tables from `schema.sql` with `CREATE TABLE IF NOT EXISTS`, which never changes
+a table that exists. Its rows are a synced copy of the account, though, so
+`src/sync/schemaStamp.ts` stamps the database with a fingerprint of the
+`schema.sql` that built it (comments left out). On opening, a database built
+from another one is rebuilt before sync connects: tables afresh, sync state
+cleared, everything downloaded again. A change still waiting to upload is kept
+in the not-saved list, with the row as it was. A browser database from before
+the stamp is rebuilt once.
 
 A migration step written in Rust receives the runner's open transaction. It
 must not start its own; use `SAVEPOINT` for an inner unit of work.

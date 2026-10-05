@@ -2,6 +2,7 @@ import { PowerSyncDatabase, Schema, WASQLiteVFS } from '@powersync/web'
 import { APP_SLUG } from '@/config/app'
 import { syncSchema } from '../schema'
 import { schemaStatements } from '../schemaSql'
+import { checkSchema, rebuildForSchema, stampSchema } from '../schemaStamp'
 import { readColumns, type TableColumns } from '../tables'
 import { installTriggers } from '../triggers'
 
@@ -17,7 +18,8 @@ export interface WebDatabase {
  * every local write queues for upload.
  *
  * The app owns its tables, as on the desktop: `schema.sql` creates them, and
- * PowerSync syncs into them as raw tables.
+ * PowerSync syncs into them as raw tables. Built from an older `schema.sql`,
+ * they are built afresh and everything downloads again (`schemaStamp.ts`).
  */
 export async function openWebDatabase(): Promise<WebDatabase> {
   const db = new PowerSyncDatabase({
@@ -31,11 +33,19 @@ export async function openWebDatabase(): Promise<WebDatabase> {
     },
   })
   await db.init()
-  await db.writeTransaction(async (tx) => {
-    // Every foreign key in schema.sql is deferred: downloaded rows arrive in
-    // an order the app does not control.
-    for (const statement of schemaStatements()) await tx.execute(statement)
-  })
+  if ((await checkSchema(db)) === 'outdated') {
+    // Before the triggers exist and before sync connects: nothing may queue
+    // or arrive while the tables are rebuilt.
+    const kept = await rebuildForSchema(db, await readColumns(db))
+    console.info(`sync: rebuilt the database for a new schema; ${kept} change(s) kept as not saved`)
+  } else {
+    await db.writeTransaction(async (tx) => {
+      // Every foreign key in schema.sql is deferred: downloaded rows arrive in
+      // an order the app does not control.
+      for (const statement of schemaStatements()) await tx.execute(statement)
+      await stampSchema(tx)
+    })
+  }
   await db.execute('PRAGMA foreign_keys = ON')
   const columns = await readColumns(db)
   await db.updateSchema(syncSchema(columns))

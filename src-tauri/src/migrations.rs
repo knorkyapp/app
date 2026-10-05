@@ -9,36 +9,31 @@
 
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior};
 
-/// How the runner reports a mismatch between the file and the app.
+/// How the runner reports a failed or impossible migration.
 ///
-/// `Dev` is what an unreleased build uses: a failure tells the user to move
-/// the database file aside and restart, which is still the normal way to
-/// pick up a schema change before 0.0.1. `Release` is the same runner with a
-/// blunter message. **Neither mode ever destroys data on its own.**
+/// `Release` asks for a report: with real migrations, moving the file aside
+/// would lose the user's data. `Dev` told the user to move the file aside and
+/// restart, the normal way to pick up a schema change before the baseline was
+/// frozen. **Neither mode ever destroys data on its own.**
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Mode {
-    Dev,
-    // Not constructed anywhere yet: `MIGRATION_MODE` stays `Dev` until the
-    // 0.0.1 release commit flips it. The match in `run` already handles this
-    // arm, so the variant has to exist now even though nothing builds it yet.
+    // Not constructed since the baseline was frozen; kept so the messages for
+    // a development build stay one constant away.
     #[allow(dead_code)]
+    Dev,
     Release,
 }
 
-/// Flip to `Mode::Release` in the 0.0.1 commit, together with freezing
-/// `0001_initial`. See "Schema migrations" in docs/sync.md.
-pub const MIGRATION_MODE: Mode = Mode::Dev;
+/// Real migrations since the baseline was frozen into `0001_initial.sql`. See
+/// "Schema migrations" in docs/sync.md.
+pub const MIGRATION_MODE: Mode = Mode::Release;
 
-/// Which edition of `src/storage/schema.sql` migration 1 builds.
+/// The edition of the schema frozen into `0001_initial.sql`. **It never moves
+/// again**: schema changes are new migrations now.
 ///
-/// **Bump this by one every time you change `schema.sql`.** Migration 1 applies
-/// the current schema file, so a database already recorded at version 1 will
-/// never see your edit — it would simply fail later with "no such column" in
-/// whichever query happened to need it. Bumping the revision turns that into a
-/// refusal at startup with instructions, which is the whole point.
-///
-/// At 0.0.1 the baseline is frozen into a real `0001_initial.sql`, real
-/// migrations take over, and this constant stops moving.
+/// Before the freeze, migration 1 applied `schema.sql` as it stood and every
+/// change bumped this number. A file built from an older edition is refused
+/// at start, because no migration can bring it up to date.
 pub const BASELINE_REVISION: i64 = 6;
 
 /// The revision recorded in the file, or `None` on a file that predates the
@@ -61,10 +56,6 @@ pub fn stored_baseline(conn: &Connection) -> Result<Option<i64>, String> {
 /// to look before it leaps is Rust, not SQL. New migrations should prefer
 /// `Sql`; `Rust` exists for the baseline and for data transformations.
 pub enum Step {
-    // Not constructed by any real migration yet — `BASELINE` is `Rust`-only —
-    // but the runner (and its tests) already handle this arm, so it has to
-    // exist ahead of the first migration that needs plain SQL.
-    #[allow(dead_code)]
     Sql(&'static str),
     /// A Rust step. **The `&Connection` handed to it is the runner's open
     /// transaction, not a fresh connection: the function must not start one of
@@ -87,29 +78,29 @@ pub struct Migration {
     pub steps: &'static [Step],
 }
 
-/// Migration 1 is the baseline schema, `db::apply_baseline_schema`. See that
-/// function's doc comment for why the ordering inside it matters.
-///
-/// ⚠ **THE BASELINE IS NOT FROZEN, AND A SECOND MIGRATION CANNOT BE ADDED UNTIL
-/// IT IS.** `db::apply_baseline_schema` applies `src/storage/schema.sql` as it
-/// looks *right now*, not as it looked when migration 1 was written. So the
-/// moment `schema.sql` grows a column and a `0002_*.sql` adds that same column
-/// with `ALTER TABLE ... ADD COLUMN`, a fresh install runs migration 1 (column
-/// created) and then migration 2 (`duplicate column name`) and refuses to open.
-///
-/// Before adding migration 2: freeze today's `schema.sql` into a literal
-/// `0001_initial.sql`, make migration 1 a `Step::Sql(include_str!(...))` of it,
-/// and delete the `ensure_*` helpers in `db/schema.rs`. That is the 0.0.1 commit's
-/// job — see "Schema migrations" in docs/sync.md. The test
-/// `the_baseline_must_be_frozen_before_a_second_migration_is_added` fails the
-/// build if a second migration is added first.
-static BASELINE: &[Step] = &[Step::Rust(crate::db::apply_baseline_schema)];
+/// Migration 1: the schema as it stood when it was frozen, and the edition stamp.
+/// **`0001_initial.sql` never changes** (a test pins it): a new column is a new
+/// migration, and `src/storage/schema.sql` changes with it — another test checks
+/// that the migrations and `schema.sql` build the same tables.
+static INITIAL: &[Step] = &[
+    Step::Sql(include_str!("../migrations/0001_initial.sql")),
+    Step::Rust(crate::db::stamp_baseline),
+];
 
-pub static MIGRATIONS: &[Migration] = &[Migration {
-    version: 1,
-    name: "initial",
-    steps: BASELINE,
-}];
+pub static MIGRATIONS: &[Migration] = &[
+    Migration {
+        version: 1,
+        name: "initial",
+        steps: INITIAL,
+    },
+    Migration {
+        version: 2,
+        name: "task_link_details_optional",
+        steps: &[Step::Sql(include_str!(
+            "../migrations/0002_task_link_details_optional.sql"
+        ))],
+    },
+];
 
 /// The highest version in a list. Written once and shared with `run`, so the
 /// app's idea of "latest" cannot drift from the runner's. `max` rather than
@@ -290,10 +281,13 @@ fn run(conn: &Connection, list: &[Migration]) -> Result<i64, String> {
     Ok(latest)
 }
 
+/// Only a file from a development build can carry an edition other than the
+/// frozen one, so the cure is the development cure in every mode: move the file
+/// aside and start again.
 fn baseline_message(found: Option<i64>) -> String {
     let current = BASELINE_REVISION;
-    match (found, MIGRATION_MODE) {
-        (Some(found), _) if found > current => format!(
+    match found {
+        Some(found) if found > current => format!(
             "This database was built from a newer edition of the schema \
              (edition {found}; this build knows edition {current}). Update {app}.",
             app = crate::identity::APP_NAME,
@@ -302,23 +296,15 @@ fn baseline_message(found: Option<i64>) -> String {
         // that replaces the app shell, so Settings is unreachable from it, and the
         // Rebuild button would act on a throwaway in-memory connection rather than
         // on the file named underneath. Same cure as `failure_message` and `run`.
-        (found, Mode::Dev) => {
+        found => {
             let had = found.map_or("no edition at all".to_string(), |f| format!("edition {f}"));
             format!(
-                "This database was built from an older edition of the schema \
-                 ({had}; this build needs edition {current}). Your data has not \
-                 been changed. Before release the schema is not migrated: move \
-                 the file shown below somewhere safe and start {app} again to \
-                 begin with an empty database.",
+                "This database was built by a development version from an older \
+                 edition of the schema ({had}; this build needs edition {current}). \
+                 Your data has not been changed. It cannot be upgraded: move the \
+                 file shown below somewhere safe and start {app} again to begin \
+                 with an empty database.",
                 app = crate::identity::APP_NAME,
-            )
-        }
-        (found, Mode::Release) => {
-            let had = found.map_or("none".to_string(), |f| f.to_string());
-            format!(
-                "This database's schema edition ({had}) does not match this build \
-                 ({current}). This should not happen in a released version — \
-                 please report it. Your data has not been changed."
             )
         }
     }
@@ -328,10 +314,9 @@ fn baseline_message(found: Option<i64>) -> String {
 /// rolled back by the time this is built, so "nothing was changed" is a
 /// statement of fact, not a hope.
 ///
-/// Dev also logs it: before 0.0.1 the expected cure is to move the database
-/// file aside and restart, and the developer wants the failure in the log
-/// file too. Release must not suggest that — it deletes everything — so it
-/// names the migration and stops there.
+/// Logged in both modes, so a report has the log behind it. Dev's cure was to
+/// move the database file aside and restart; Release must not suggest that —
+/// it loses everything — so it names the migration and asks for a report.
 fn failure_message(m: &Migration, cause: &str) -> String {
     let detail = format!(
         "{app} could not update its database. Update {:04} ({}) failed: {cause}.",
@@ -339,9 +324,9 @@ fn failure_message(m: &Migration, cause: &str) -> String {
         m.name,
         app = crate::identity::APP_NAME,
     );
+    log::error!("{detail}");
     match MIGRATION_MODE {
         Mode::Dev => {
-            log::error!("{detail}");
             format!(
                 "{detail} Your data has not been changed and the database was not \
                  opened. Before release the schema is not migrated: move the file \
@@ -620,23 +605,6 @@ mod tests {
         );
     }
 
-    #[test]
-    fn the_baseline_must_be_frozen_before_a_second_migration_is_added() {
-        assert_eq!(
-            MIGRATIONS.len(),
-            1,
-            "STOP. Migration 1 applies `src/storage/schema.sql` as it looks \
-             right now, not as it looked when migration 1 was written. Adding \
-             migration 2 on top of that breaks every fresh install: migration 1 \
-             creates the new column from schema.sql, then migration 2's ALTER \
-             TABLE ... ADD COLUMN fails with 'duplicate column name' and the app \
-             refuses to open. Freeze today's schema.sql into a literal \
-             src-tauri/migrations/0001_initial.sql, make migration 1 a \
-             Step::Sql(include_str!(..)) of it, delete the ensure_* helpers in \
-             db/schema.rs — then delete this test."
-        );
-    }
-
     fn table_exists(conn: &Connection, name: &str) -> bool {
         conn.query_row(
             "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = ?1",
@@ -647,11 +615,11 @@ mod tests {
             > 0
     }
 
-    /// FNV-1a over the schema text, with `\r` skipped so a Windows checkout and a
-    /// Unix one agree. Hand-rolled because a hash is not worth a dependency.
-    fn schema_fingerprint() -> u64 {
+    /// FNV-1a over a text, with `\r` skipped so a Windows checkout and a Unix
+    /// one agree. Hand-rolled because a hash is not worth a dependency.
+    fn fingerprint(text: &str) -> u64 {
         let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-        for b in crate::db::SCHEMA.as_bytes().iter().filter(|b| **b != b'\r') {
+        for b in text.as_bytes().iter().filter(|b| **b != b'\r') {
             hash ^= u64::from(*b);
             hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
         }
@@ -659,19 +627,131 @@ mod tests {
     }
 
     #[test]
-    fn schema_sql_and_the_baseline_revision_move_together() {
-        // A mechanism whose only trigger is a human remembering to increment a
-        // constant is half a mechanism, and what it fails to catch is a file
-        // silently missing a column, found later as "no such column" in the
-        // middle of a report. Changing schema.sql changes this fingerprint, and
-        // the two are then only green again together.
+    fn the_first_migration_never_changes() {
+        // Files already at version 1 never run it again, so an edit here would
+        // reach new installs only, and the two would quietly differ. A new
+        // column is a new migration.
         assert_eq!(
-            (schema_fingerprint(), BASELINE_REVISION),
-            (0x6257_0930_ba9c_6334, 6),
-            "src/storage/schema.sql changed: bump BASELINE_REVISION and this \
-             fingerprint in the same commit, so no database can be built from an \
-             edition of the schema that the revision does not name"
+            fingerprint(include_str!("../migrations/0001_initial.sql")),
+            0x6257_0930_ba9c_6334,
+            "src-tauri/migrations/0001_initial.sql changed. Applied migrations are \
+             frozen: undo the edit and add a new migration instead"
         );
+    }
+
+    /// Every app table's columns (name, type, not-null, default, key) and every
+    /// index's columns, comparable across two ways of building a database.
+    fn shape(conn: &Connection) -> Vec<String> {
+        let mut out = Vec::new();
+        let tables: Vec<String> = conn
+            .prepare(
+                "SELECT name FROM sqlite_master WHERE type = 'table' \
+                 AND name NOT LIKE 'sqlite_%' \
+                 AND name NOT IN ('schema_version', 'baseline_revision') ORDER BY name",
+            )
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .map(|r| r.unwrap())
+            .collect();
+        for t in tables {
+            let mut cols = conn
+                .prepare(&format!("PRAGMA table_info(\"{t}\")"))
+                .unwrap();
+            let rows = cols
+                .query_map([], |r| {
+                    Ok(format!(
+                        "{t}.{} {} notnull={} default={:?} pk={}",
+                        r.get::<_, String>(1)?,
+                        r.get::<_, String>(2)?,
+                        r.get::<_, i64>(3)?,
+                        r.get::<_, Option<String>>(4)?,
+                        r.get::<_, i64>(5)?,
+                    ))
+                })
+                .unwrap();
+            out.extend(rows.map(|r| r.unwrap()));
+        }
+        let mut idx = conn
+            .prepare(
+                "SELECT m.name, ii.name FROM sqlite_master m, pragma_index_info(m.name) ii \
+                 WHERE m.type = 'index' AND m.name NOT LIKE 'sqlite_%' \
+                 ORDER BY m.name, ii.seqno",
+            )
+            .unwrap();
+        let rows = idx
+            .query_map([], |r| {
+                Ok(format!(
+                    "index {} on {}",
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?
+                ))
+            })
+            .unwrap();
+        out.extend(rows.map(|r| r.unwrap()));
+        out
+    }
+
+    #[test]
+    fn the_migrations_and_schema_sql_build_the_same_tables() {
+        // The desktop builds its file through the migrations; the web app and a
+        // sync rebuild create theirs from schema.sql. A migration without the
+        // matching schema.sql edit (or the reverse) splits the two.
+        let migrated = Connection::open_in_memory().unwrap();
+        run(&migrated, MIGRATIONS).unwrap();
+        let direct = Connection::open_in_memory().unwrap();
+        direct.execute_batch(crate::db::SCHEMA).unwrap();
+
+        assert_eq!(
+            shape(&migrated),
+            shape(&direct),
+            "src/storage/schema.sql and the migrations disagree: a schema change \
+             needs both a new migration and the same change in schema.sql"
+        );
+    }
+
+    #[test]
+    fn migration_two_keeps_every_link_and_lets_a_new_one_lack_its_details() {
+        // A file at migration 1 holding a link, as every desktop has today.
+        let c = Connection::open_in_memory().unwrap();
+        run(&c, &MIGRATIONS[..1]).unwrap();
+        c.execute_batch(
+            "INSERT INTO workspaces (id, name, color, created_at, updated_at)
+               VALUES ('w', 'W', '#000000', 't', 't');
+             INSERT INTO projects (id, workspace_id, name, color, created_at, updated_at)
+               VALUES ('p', 'w', 'P', '#000000', 't', 't');
+             INSERT INTO tasks (id, project_id, title, created_at, updated_at)
+               VALUES ('t1', 'p', 'Fix login', 't', 't'), ('t2', 'p', 'Imported', 't', 't');
+             INSERT INTO task_links (id, task_id, source, external_id, identifier, url, linked_at)
+               VALUES ('l1', 't1', 'linear', 'uuid-1', 'ENG-214', 'https://linear.app/x', 't');",
+        )
+        .unwrap();
+
+        assert_eq!(run(&c, MIGRATIONS).unwrap(), 2);
+
+        let kept: (String, String) = c
+            .query_row(
+                "SELECT identifier, url FROM task_links WHERE id = 'l1'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(kept, ("ENG-214".into(), "https://linear.app/x".into()));
+        // Imported from a backup: the tracker's id only, the rest unknown yet.
+        c.execute(
+            "INSERT INTO task_links (id, task_id, source, external_id, linked_at)
+               VALUES ('l2', 't2', 'linear', 'uuid-2', 't')",
+            [],
+        )
+        .unwrap();
+        // Both unique indexes survived the rebuild.
+        assert!(c
+            .execute(
+                "INSERT INTO task_links (id, task_id, source, external_id, linked_at)
+                   VALUES ('l3', 't1', 'linear', 'uuid-3', 't')",
+                [],
+            )
+            .is_err());
     }
 
     #[test]

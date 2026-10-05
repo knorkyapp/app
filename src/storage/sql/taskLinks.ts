@@ -1,10 +1,10 @@
 // A task's link to the issue it was created from.
 
 import type { NewTask, Task } from '@/domain/types'
-import { newTaskLinkSchema } from '@/domain/schemas'
-import type { IssueSource, NewTaskLink, TaskLink } from '../Repository'
+import { newTaskLinkSchema, taskLinkDetailsSchema } from '@/domain/schemas'
+import type { IssueSource, NewTaskLink, TaskLink, TaskLinkDetails } from '../Repository'
 import type { SqlRow } from './executor'
-import { exists, first, pairId, str, type SqlContext } from './common'
+import { exists, first, optStr, pairId, str, type SqlContext } from './common'
 import { insertTask, validateTask } from './tasks'
 
 function mapTaskLink(row: SqlRow): TaskLink {
@@ -12,8 +12,8 @@ function mapTaskLink(row: SqlRow): TaskLink {
     taskId: str(row, 'task_id'),
     source: str(row, 'source') as IssueSource,
     externalId: str(row, 'external_id'),
-    identifier: str(row, 'identifier'),
-    url: str(row, 'url'),
+    identifier: optStr(row, 'identifier'),
+    url: optStr(row, 'url'),
     linkedAt: str(row, 'linked_at'),
   }
 }
@@ -22,10 +22,11 @@ const INSERT_LINK = `INSERT INTO task_links (id, task_id, source, external_id, i
   VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`
 
 /** SQLite's constraint messages, said in terms of links. */
-function linkError(err: unknown, taskId: string, identifier: string): Error {
+/** `issue` names it for the message: its identifier, or its id before that is known. */
+function linkError(err: unknown, taskId: string, issue: string): Error {
   const message = err instanceof Error ? err.message : String(err)
   if (message.includes('UNIQUE') || message.includes('PRIMARY KEY')) {
-    return new Error(`issue ${identifier} is already linked to a task`)
+    return new Error(`issue ${issue} is already linked to a task`)
   }
   if (message.includes('FOREIGN KEY')) return new Error(`task ${taskId} not found`)
   return err instanceof Error ? err : new Error(message)
@@ -56,7 +57,7 @@ export async function createTaskFromIssue(
         ctx.clock.nowIso(),
       ])
     } catch (err) {
-      throw linkError(err, task.id, l.identifier)
+      throw linkError(err, task.id, l.identifier ?? l.externalId)
     }
     return task
   })
@@ -93,7 +94,7 @@ export async function linkTask(
         linkedAt,
       ])
     } catch (err) {
-      throw linkError(err, taskId, l.identifier)
+      throw linkError(err, taskId, l.identifier ?? l.externalId)
     }
     return { taskId, ...l, linkedAt }
   })
@@ -118,4 +119,25 @@ export async function getTaskLinkByExternal(
 
 export async function listTaskLinks(ctx: SqlContext): Promise<TaskLink[]> {
   return (await ctx.db.all('SELECT * FROM task_links')).map(mapTaskLink)
+}
+
+export async function setTaskLinkDetails(
+  ctx: SqlContext,
+  source: IssueSource,
+  externalId: string,
+  details: TaskLinkDetails,
+): Promise<TaskLink> {
+  const d = taskLinkDetailsSchema.parse(details)
+  return ctx.db.transaction(async (tx) => {
+    await tx.run(
+      'UPDATE task_links SET identifier = ?, url = ? WHERE source = ? AND external_id = ?',
+      [d.identifier, d.url, source, externalId],
+    )
+    const row = await first(tx, 'SELECT * FROM task_links WHERE source = ? AND external_id = ?', [
+      source,
+      externalId,
+    ])
+    if (!row) throw new Error(`no task is linked to ${source} issue ${externalId}`)
+    return mapTaskLink(row)
+  })
 }

@@ -18,6 +18,7 @@ import { useSidebarWidth } from '@/composables/useSidebarWidth'
 import { useTrayIndicator } from '@/composables/useTrayIndicator'
 import { useKeymap } from '@/composables/useKeymap'
 import { useBackupScheduler } from '@/composables/useBackupScheduler'
+import { usePendingLinkFill } from '@/composables/usePendingLinkFill'
 import DbErrorScreen from '@/components/DbErrorScreen.vue'
 import IdleDialog from '@/components/IdleDialog.vue'
 import TitleBar from '@/components/TitleBar.vue'
@@ -54,6 +55,8 @@ useTrayIndicator()
 useKeymap()
 // Automatic Super Productivity backups on the user's chosen interval.
 useBackupScheduler()
+// Imported issue links that wait for Linear or GitHub to be connected.
+usePendingLinkFill()
 
 onMounted(async () => {
   await settings.load()

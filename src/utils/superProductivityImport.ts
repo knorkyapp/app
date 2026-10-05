@@ -8,9 +8,10 @@
 // SP issueType/issueId -> task link (Linear/GitHub provenance)
 //
 // parseSuperProductivity is pure (no I/O) so it can be unit-tested; applyImportPlan
-// is the thin Repository writer.
+// (./applyImportPlan) is the Repository writer.
 
 import type { IssueSource, Repository } from '@/storage/Repository'
+import { applyImportPlan } from './applyImportPlan'
 
 const DEFAULT_COLOR = '#3257e8'
 const ENTRY_START_HOUR = '09:00:00' // synthesized local start time for day totals
@@ -98,14 +99,20 @@ export interface ImportPlan {
   entries: PlannedEntry[]
   links: PlannedLink[]
 }
+/** What an import added. A record an earlier import already wrote is merged
+ *  into, not counted. */
 export interface ImportSummary {
   clients: number
   projects: number
   tasks: number
+  /** day entries added, or lengthened because the backup has more time */
   entries: number
-  /** issue links written */
+  /** issue links written with their identifier and url */
   links: number
-  /** issues SP referenced that could not be linked (no token, gone, duplicate) */
+  /** issue links written with only the tracker's id: the rest is fetched once
+   *  the tracker is connected */
+  linksPending: number
+  /** issues SP referenced that were not linked (deleted, or already linked) */
   linksSkipped: number
 }
 
@@ -293,93 +300,20 @@ export function parseSuperProductivity(raw: unknown): ImportPlan {
   }
 }
 
-/**
- * Turns a planned link into the identifier and URL we store, or null when
- * the issue cannot be resolved (no credential, deleted upstream, offline). The
- * import passes one built from the live providers; tests pass a stub.
- */
-export type LinkResolver = (
-  link: PlannedLink,
-) => Promise<{ identifier: string; url: string } | null>
+/** What a link resolver can tell about one issue. */
+export type LinkLookup =
+  /** found: the details to store */
+  | { identifier: string; url: string }
+  /** the tracker says the issue no longer exists: the task imports unlinked */
+  | 'gone'
+  /** not known now (no credential, offline): the link waits with its id only */
+  | null
 
-/** Write an ImportPlan to the repository, returning how many of each were created. */
-export async function applyImportPlan(
-  repo: Repository,
-  plan: ImportPlan,
-  workspaceId: string,
-  resolveLink?: LinkResolver,
-): Promise<ImportSummary> {
-  const clientId = new Map<string, string>()
-  for (const c of plan.clients) {
-    const created = await repo.createClient({ name: c.name, color: c.color, workspaceId })
-    clientId.set(c.key, created.id)
-  }
-  const projectId = new Map<string, string>()
-  for (const p of plan.projects) {
-    const cid = clientId.get(p.clientKey)
-    if (!cid) continue
-    const created = await repo.createProject({
-      name: p.name,
-      color: p.color,
-      clientId: cid,
-      workspaceId,
-    })
-    projectId.set(p.key, created.id)
-  }
-  const linkByTask = new Map(plan.links.map((l) => [l.taskKey, l]))
-  const taskId = new Map<string, string>()
-  let links = 0
-  let linksSkipped = 0
-  for (const t of plan.tasks) {
-    const pid = projectId.get(t.projectKey)
-    if (!pid) continue
-    const input = { projectId: pid, title: t.title }
-    const link = linkByTask.get(t.key)
-    let created = null
-    if (link && (resolveLink || (link.identifier && link.url))) {
-      // A task that cannot be linked is still a task worth importing, so every
-      // failure here (unresolvable issue, an issue a previous import already
-      // linked) falls through to a plain task rather than aborting the import.
-      try {
-        const resolved =
-          link.identifier && link.url
-            ? { identifier: link.identifier, url: link.url }
-            : await resolveLink?.(link)
-        if (resolved) {
-          created = await repo.createTaskFromIssue(input, {
-            source: link.source,
-            externalId: link.externalId,
-            ...resolved,
-          })
-          links++
-        }
-      } catch {
-        created = null
-      }
-    }
-    if (!created) {
-      if (link) linksSkipped++
-      created = await repo.createTask(input)
-    }
-    taskId.set(t.key, created.id)
-    if (t.done) await repo.setTaskDone(created.id, true)
-  }
-  let entries = 0
-  for (const e of plan.entries) {
-    const tid = taskId.get(e.taskKey)
-    if (!tid) continue
-    await repo.createEntry({ taskId: tid, startTime: e.startTime, endTime: e.endTime })
-    entries++
-  }
-  return {
-    clients: clientId.size,
-    projects: projectId.size,
-    tasks: taskId.size,
-    entries,
-    links,
-    linksSkipped,
-  }
-}
+/**
+ * Looks up the identifier and URL of a planned link. The import passes one
+ * built from the live providers; tests pass a stub.
+ */
+export type LinkResolver = (link: PlannedLink) => Promise<LinkLookup>
 
 /** Parse + write a Super Productivity export in one step. */
 export async function importSuperProductivity(

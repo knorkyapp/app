@@ -9,6 +9,7 @@ use chrono::{SecondsFormat, Utc};
 use powersync::env::PowerSyncEnvironment;
 use powersync::{ConnectionPool, PowerSyncDatabase};
 use rusqlite::Connection;
+#[cfg(test)]
 use uuid::Uuid;
 
 mod relocate;
@@ -18,7 +19,7 @@ pub(crate) mod sql;
 
 pub use relocate::{db_target_is_taken, move_db_file, relocate, RelocateError};
 pub use reset::{rebuild_database, wipe_all_data, wipe_synced_data, SYNC_ACTIVE_WIPE};
-pub use schema::{apply_baseline_schema, backfill_legacy_goals};
+pub use schema::stamp_baseline;
 
 /// Tauri-managed state: the current on-disk path of the database file.
 pub struct DbPath(pub Mutex<PathBuf>);
@@ -45,14 +46,17 @@ impl DbError {
     }
 }
 
-/// `pub(crate)` for `migrations.rs`'s drift test, which hashes this text so that
-/// changing it without bumping `BASELINE_REVISION` fails the build.
+/// The current full schema: sync reads the synced tables' columns from it
+/// (`sync::schema`), and the web app builds its tables from it. The desktop
+/// builds its file through the migrations instead; `migrations.rs` tests that
+/// both arrive at the same tables.
 pub(crate) const SCHEMA: &str = include_str!("../../../src/storage/schema.sql");
 
 pub(crate) fn now_iso() -> String {
     Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true)
 }
 
+#[cfg(test)]
 fn new_id() -> String {
     Uuid::new_v4().to_string()
 }

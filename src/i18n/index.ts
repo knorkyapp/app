@@ -87,6 +87,9 @@ const en = {
     editDuration: 'Edit the tracked time (e.g. 1h 30m)',
     timeEditFailed: 'Could not change the tracked time: {message}',
     linkedIssue: 'Linked issue',
+    // a link whose details are not fetched yet (imported from a backup)
+    linkedIssuePending: 'not fetched yet',
+    linkedIssuePendingHint: 'Linked issue — its details appear once the tracker is connected',
     connectIssue: 'Connect {reference} to {name}',
     connecting: 'Searching {name}…',
     connectPick: 'Which one is it?',
@@ -528,7 +531,9 @@ const en = {
       'Imported {clients} clients, {projects} projects, {tasks} tasks and {entries} time entries.',
     importFailed: 'Import failed: {error}',
     importLinksSkipped:
-      'Imported, but {count} task(s) kept no issue link — the issue could not be looked up. Connect Linear or GitHub under Integrations and import again to restore the links.',
+      'Imported, but {count} task(s) kept no issue link — the issue no longer exists, or another task is already linked to it.',
+    importLinksPending:
+      '{count} task(s) keep their issue link, but the issue name and address are not fetched yet. That happens on its own once Linear or GitHub is connected under Integrations.',
     importContinue: 'Continue',
     backup: 'Backup',
     backupDesc:
@@ -745,6 +750,8 @@ const en = {
     stripReferenceDesc:
       'Removes the “#ENG-555” from a task title once its issue is connected — the badge says it from then on.',
     linearTokenDesc: 'A personal API key, from Linear’s Settings → Security & access.',
+    linearTokenDescWeb:
+      'A personal API key, from Linear’s Settings → Security & access. It is stored encrypted on the server, for your account only, and never shown again.',
     githubTokenDesc:
       'A classic token with the repo scope. A fine-grained one reaches only the account or organization it was created for.',
     lexwareTokenDesc: 'A private API key, from Lexware Office → Extensions → Public API.',
@@ -917,6 +924,14 @@ const en = {
       restored:
         '{what} was restored on this device because the server refused to delete it: {reason}',
       notUploaded: '{what} was kept here instead of being uploaded: {reason}',
+      // why a change was kept rather than uploaded (describeRejection.ts)
+      reasons: {
+        signedOut: 'not uploaded before signing out',
+        resync: "not uploaded before resyncing — the server's copy replaces this change",
+        lostInsert: 'not uploaded — kept here',
+        rebuild: 'discarded when rebuilding the database',
+        schemaUpdate: 'discarded when the database was rebuilt for an update',
+      },
       dismiss: 'Dismiss',
       copy: 'Copy details',
     },
@@ -1006,6 +1021,9 @@ const de: typeof en = {
     editDuration: 'Erfasste Zeit bearbeiten (z. B. 1h 30m)',
     timeEditFailed: 'Erfasste Zeit konnte nicht geändert werden: {message}',
     linkedIssue: 'Verknüpftes Issue',
+    linkedIssuePending: 'noch nicht abgerufen',
+    linkedIssuePendingHint:
+      'Verknüpftes Issue — die Details erscheinen, sobald der Tracker verbunden ist',
     connectIssue: '{reference} mit {name} verknüpfen',
     connecting: 'Suche in {name}…',
     connectPick: 'Welches ist es?',
@@ -1445,7 +1463,9 @@ const de: typeof en = {
       '{clients} Kunden, {projects} Projekte, {tasks} Aufgaben und {entries} Zeiteinträge importiert.',
     importFailed: 'Import fehlgeschlagen: {error}',
     importLinksSkipped:
-      'Importiert, aber {count} Aufgabe(n) ohne Issue-Verknüpfung — das Issue konnte nicht abgerufen werden. Verbinde Linear oder GitHub unter Integrationen und importiere erneut, um die Verknüpfungen zu übernehmen.',
+      'Importiert, aber {count} Aufgabe(n) ohne Issue-Verknüpfung — das Issue gibt es nicht mehr, oder eine andere Aufgabe ist schon damit verknüpft.',
+    importLinksPending:
+      '{count} Aufgabe(n) behalten ihre Issue-Verknüpfung, aber Name und Adresse des Issues sind noch nicht abgerufen. Das passiert von selbst, sobald Linear oder GitHub unter Integrationen verbunden ist.',
     importContinue: 'Weiter',
     backup: 'Backup',
     backupDesc:
@@ -1662,6 +1682,8 @@ const de: typeof en = {
       'Entfernt das „#ENG-555“ aus dem Aufgabentitel, sobald das Issue verknüpft ist — ab dann sagt es das Badge.',
     linearTokenDesc:
       'Ein persönlicher API-Key aus Linear unter Einstellungen → Sicherheit & Zugriff.',
+    linearTokenDescWeb:
+      'Ein persönlicher API-Key aus Linear unter Einstellungen → Sicherheit & Zugriff. Er wird verschlüsselt auf dem Server gespeichert, nur für dein Konto, und nie wieder angezeigt.',
     githubTokenDesc:
       'Ein klassischer Token mit dem Scope „repo“. Ein Fine-grained-Token erreicht nur das Konto bzw. die Organisation, für die er erstellt wurde.',
     lexwareTokenDesc: 'Ein privater API-Schlüssel aus Lexware Office → Erweiterungen → Public API.',
@@ -1844,6 +1866,14 @@ const de: typeof en = {
       restored:
         '{what} wurde auf diesem Gerät wiederhergestellt, weil der Server das Löschen abgelehnt hat: {reason}',
       notUploaded: '{what} wurde nicht hochgeladen, sondern hier aufbewahrt: {reason}',
+      reasons: {
+        signedOut: 'vor dem Abmelden nicht hochgeladen',
+        resync:
+          'vor dem Neu-Synchronisieren nicht hochgeladen — die Kopie vom Server ersetzt diese Änderung',
+        lostInsert: 'nicht hochgeladen — hier aufbewahrt',
+        rebuild: 'verworfen, als die Datenbank neu aufgebaut wurde',
+        schemaUpdate: 'verworfen, als die Datenbank für ein Update neu aufgebaut wurde',
+      },
       dismiss: 'Ausblenden',
       copy: 'Details kopieren',
     },

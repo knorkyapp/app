@@ -35,6 +35,21 @@ describe('IssueBadge', () => {
     opened.mockReset()
   })
 
+  /** Imported from a backup: only the tracker's own id is known yet. */
+  it('shows a link without its details as a plain chip that opens nothing', async () => {
+    const wrapper = mount(IssueBadge, {
+      props: { link: { ...link, identifier: null, url: null } },
+    })
+
+    const badge = wrapper.find('[data-test="task-link-badge"]')
+    expect(badge.element.tagName).toBe('SPAN')
+    expect(badge.attributes('href')).toBeUndefined()
+    expect(badge.text()).toContain('not fetched yet')
+    expect(wrapper.find('[data-test="linear-logo"]').exists()).toBe(true)
+    await badge.trigger('click', { ctrlKey: true })
+    expect(opened).not.toHaveBeenCalled()
+  })
+
   it('shows the provider logo next to the identifier', () => {
     const wrapper = mount(IssueBadge, { props: { link } })
     expect(wrapper.text()).toContain('ENG-214')

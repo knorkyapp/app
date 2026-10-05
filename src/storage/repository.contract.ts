@@ -1629,6 +1629,65 @@ export function repositoryContract(name: string, createRepo: RepositoryFactory):
       })
     })
 
+    /** Imported from a backup: the tracker's own id, the rest fetched later. */
+    it('links an issue whose identifier and url are not known yet', async () => {
+      const { repo, projectId } = await seed()
+      const bare = { source: 'linear' as const, externalId: 'uuid-9' }
+
+      const task = await repo.createTaskFromIssue({ projectId, title: 'Imported' }, bare)
+
+      expect(await repo.getTaskLink(task.id)).toMatchObject({
+        externalId: 'uuid-9',
+        identifier: null,
+        url: null,
+      })
+    })
+
+    it('refuses half the details: an identifier without its url', async () => {
+      const { repo, projectId } = await seed()
+      await expect(
+        repo.createTaskFromIssue(
+          { projectId, title: 'Half' },
+          { source: 'linear', externalId: 'uuid-8', identifier: 'ENG-1' },
+        ),
+      ).rejects.toThrow(/identifier and url/i)
+    })
+
+    it('fills in the details of a link that waited for them', async () => {
+      const { repo, projectId } = await seed()
+      const task = await repo.createTaskFromIssue(
+        { projectId, title: 'Imported' },
+        { source: 'linear', externalId: 'uuid-7' },
+      )
+
+      const filled = await repo.setTaskLinkDetails('linear', 'uuid-7', {
+        identifier: 'ENG-7',
+        url: 'https://linear.app/acme/issue/ENG-7',
+      })
+
+      expect(filled).toMatchObject({ taskId: task.id, identifier: 'ENG-7' })
+      expect(await repo.getTaskLink(task.id)).toMatchObject({
+        identifier: 'ENG-7',
+        url: 'https://linear.app/acme/issue/ENG-7',
+      })
+    })
+
+    it('refuses details for an issue no task is linked to, or a url that is not https', async () => {
+      const { repo, projectId } = await seed()
+      await repo.createTaskFromIssue(
+        { projectId, title: 'Imported' },
+        { source: 'linear', externalId: 'uuid-6' },
+      )
+      const details = { identifier: 'ENG-6', url: 'https://linear.app/acme/issue/ENG-6' }
+
+      await expect(repo.setTaskLinkDetails('linear', 'uuid-5', details)).rejects.toThrow(
+        /no task is linked/,
+      )
+      await expect(
+        repo.setTaskLinkDetails('linear', 'uuid-6', { ...details, url: 'javascript:alert(1)' }),
+      ).rejects.toThrow(/https/)
+    })
+
     it('stamps linkedAt on the adapter side', async () => {
       const { repo, projectId } = await seed()
       const task = await repo.createTaskFromIssue({ projectId, title: 'Fix login' }, link)

@@ -46,6 +46,15 @@ docker compose run --rm api gen-key    # paste the output into .env as SYNC_SIGN
 docker compose up -d
 ```
 
+To use Linear in the web app, also set `INTEGRATION_KEY_SECRET`. A browser has
+no OS keychain, so each user's Linear key is kept by the API, sealed with this
+secret, and the API calls Linear for them. Without it the web app cannot use
+Linear; the desktop app keeps its key in the OS keychain either way.
+
+```sh
+docker compose run --rm api gen-secret # paste the output into .env as INTEGRATION_KEY_SECRET
+```
+
 | Service             | URL                   | What it is                                                                                                   |
 | ------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------ |
 | Logto               | http://localhost:3001 | The OIDC endpoint the app talks to                                                                           |

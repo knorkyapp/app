@@ -109,6 +109,26 @@ function subject(r: Rejection, fields: Fields, deps: DescribeDeps): string {
   return deps.t('sync.rejections.row', { table: r.tableName, id: r.rowId })
 }
 
+/**
+ * The app's own reasons for keeping a change here (code 0), as they are stored
+ * — in English, by the desktop's sync and the web's alike, and matched by that
+ * text elsewhere — mapped to what the reader sees. A server's reason is its
+ * own message and is shown as it is.
+ */
+const LOCAL_REASONS: Record<string, string> = {
+  'not uploaded before signing out': 'sync.rejections.reasons.signedOut',
+  "not uploaded before resyncing — the server's copy replaces this change":
+    'sync.rejections.reasons.resync',
+  'not uploaded — kept here': 'sync.rejections.reasons.lostInsert',
+  'discarded when rebuilding the database': 'sync.rejections.reasons.rebuild',
+  'schema-update': 'sync.rejections.reasons.schemaUpdate',
+}
+
+function reasonText(r: Rejection, deps: DescribeDeps): string {
+  const key = r.code === 0 ? LOCAL_REASONS[r.reason] : undefined
+  return key ? deps.t(key) : r.reason
+}
+
 /** The i18n key saying what happened to the row on this device. */
 function outcomeKey(r: Rejection): string {
   // Code 0 is not the server's: the change was kept here when sync stopped
@@ -126,7 +146,7 @@ function outcomeKey(r: Rejection): string {
  */
 export function describeRejection(r: Rejection, deps: DescribeDeps): string {
   const fields = { ...parseObject(r.data), ...parseObject(r.localRow) }
-  return deps.t(outcomeKey(r), { what: subject(r, fields, deps), reason: r.reason })
+  return deps.t(outcomeKey(r), { what: subject(r, fields, deps), reason: reasonText(r, deps) })
 }
 
 /** Everything about a refused change, as JSON to copy: nothing is lost. */

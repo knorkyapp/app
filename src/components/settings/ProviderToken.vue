@@ -2,7 +2,8 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ExternalLink } from '@lucide/vue'
-import { deleteSecret, getSecret, setSecret, SecretUnavailableError } from '@/integrations/secrets'
+import { SecretUnavailableError } from '@/integrations/secrets'
+import { keychainVault, type TokenVault } from '@/integrations/tokenVault'
 import { openExternal } from '@/utils/openExternal'
 import type { TokenCheck } from '@/integrations/issues/types'
 import SettingRow from '@/components/settings/SettingRow.vue'
@@ -18,7 +19,11 @@ const props = defineProps<{
    *  goes there. */
   tokenUrl: string
   verify: (token: string) => Promise<TokenCheck>
+  /** Where the token is kept; the OS keychain under `account` if not given. */
+  vault?: TokenVault
 }>()
+
+const vault = props.vault ?? keychainVault(props.account, props.verify)
 
 const { t } = useI18n()
 
@@ -53,7 +58,7 @@ function reset(): void {
 
 onMounted(async () => {
   try {
-    hasStored.value = (await getSecret(props.account)) !== null
+    hasStored.value = await vault.has()
   } catch (err) {
     report(err)
   }
@@ -64,16 +69,14 @@ async function test(): Promise<void> {
   busy.value = true
   reset()
   try {
-    const stored = await getSecret(props.account)
-    if (stored === null) {
-      // removed from the OS store behind our back: fall back to the entry state
+    const check = await vault.test()
+    if (check === null) {
+      // removed from the store behind our back: fall back to the entry state
       // rather than offering to test a credential that is not there
       hasStored.value = false
       return
     }
-    const check = await props.verify(stored)
-    if (check.ok) ok.value = t('integrations.connected', { name: check.name ?? '' })
-    else errorText.value = check.message ?? t('integrations.verifyFailed')
+    show(check)
   } catch (err) {
     report(err)
   } finally {
@@ -86,15 +89,12 @@ async function save(): Promise<void> {
   busy.value = true
   reset()
   try {
-    const check = await props.verify(token.value.trim())
-    if (!check.ok) {
-      errorText.value = check.message ?? t('integrations.verifyFailed')
-      return
+    const check = await vault.save(token.value.trim())
+    if (check.ok) {
+      hasStored.value = true
+      token.value = ''
     }
-    await setSecret(props.account, token.value.trim())
-    hasStored.value = true
-    token.value = ''
-    ok.value = t('integrations.connected', { name: check.name ?? '' })
+    show(check)
   } catch (err) {
     report(err)
   } finally {
@@ -102,9 +102,14 @@ async function save(): Promise<void> {
   }
 }
 
+function show(check: TokenCheck): void {
+  if (check.ok) ok.value = t('integrations.connected', { name: check.name ?? '' })
+  else errorText.value = check.message ?? t('integrations.verifyFailed')
+}
+
 async function remove(): Promise<void> {
   try {
-    await deleteSecret(props.account)
+    await vault.remove()
     hasStored.value = false
     reset()
   } catch (err) {

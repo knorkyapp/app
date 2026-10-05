@@ -57,17 +57,26 @@ export interface TaskLink {
   taskId: string
   source: IssueSource
   externalId: string
-  identifier: string
-  url: string
+  /** The readable reference (`ENG-214`) and the issue's page: both null while
+   *  only the tracker's own id is known (a link imported from a backup). */
+  identifier: string | null
+  url: string | null
   linkedAt: string
 }
 
-/** What a caller supplies; `linkedAt` is stamped by the adapter. */
+/** A link's readable reference and page, once the tracker has told them. */
+export interface TaskLinkDetails {
+  identifier: string
+  url: string
+}
+
+/** What a caller supplies; `linkedAt` is stamped by the adapter. The
+ *  identifier and url come together, or not at all. */
 export interface NewTaskLink {
   source: IssueSource
   externalId: string
-  identifier: string
-  url: string
+  identifier?: string | null
+  url?: string | null
 }
 
 /**
@@ -182,6 +191,12 @@ export interface Repository {
   getTaskLink(taskId: string): Promise<TaskLink | null>
   getTaskLinkByExternal(source: IssueSource, externalId: string): Promise<TaskLink | null>
   listTaskLinks(): Promise<TaskLink[]>
+  /** Fill in the identifier and url of a link that waited for them. */
+  setTaskLinkDetails(
+    source: IssueSource,
+    externalId: string,
+    details: TaskLinkDetails,
+  ): Promise<TaskLink>
 
   // time entries
   createEntry(input: NewEntry): Promise<TimeEntry> // manual finished entry; does NOT touch a running timer
