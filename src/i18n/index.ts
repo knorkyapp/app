@@ -87,6 +87,9 @@ const en = {
     editDuration: 'Edit the tracked time (e.g. 1h 30m)',
     timeEditFailed: 'Could not change the tracked time: {message}',
     linkedIssue: 'Linked issue',
+    // a link whose details are not fetched yet (imported from a backup)
+    linkedIssuePending: 'not fetched yet',
+    linkedIssuePendingHint: 'Linked issue — its details appear once the tracker is connected',
     connectIssue: 'Connect {reference} to {name}',
     connecting: 'Searching {name}…',
     connectPick: 'Which one is it?',
@@ -1014,6 +1017,9 @@ const de: typeof en = {
     editDuration: 'Erfasste Zeit bearbeiten (z. B. 1h 30m)',
     timeEditFailed: 'Erfasste Zeit konnte nicht geändert werden: {message}',
     linkedIssue: 'Verknüpftes Issue',
+    linkedIssuePending: 'noch nicht abgerufen',
+    linkedIssuePendingHint:
+      'Verknüpftes Issue — die Details erscheinen, sobald der Tracker verbunden ist',
     connectIssue: '{reference} mit {name} verknüpfen',
     connecting: 'Suche in {name}…',
     connectPick: 'Welches ist es?',

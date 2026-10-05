@@ -22,10 +22,11 @@ const INSERT_LINK = `INSERT INTO task_links (id, task_id, source, external_id, i
   VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`
 
 /** SQLite's constraint messages, said in terms of links. */
-function linkError(err: unknown, taskId: string, identifier: string): Error {
+/** `issue` names it for the message: its identifier, or its id before that is known. */
+function linkError(err: unknown, taskId: string, issue: string): Error {
   const message = err instanceof Error ? err.message : String(err)
   if (message.includes('UNIQUE') || message.includes('PRIMARY KEY')) {
-    return new Error(`issue ${identifier} is already linked to a task`)
+    return new Error(`issue ${issue} is already linked to a task`)
   }
   if (message.includes('FOREIGN KEY')) return new Error(`task ${taskId} not found`)
   return err instanceof Error ? err : new Error(message)
@@ -56,7 +57,7 @@ export async function createTaskFromIssue(
         ctx.clock.nowIso(),
       ])
     } catch (err) {
-      throw linkError(err, task.id, l.identifier)
+      throw linkError(err, task.id, l.identifier ?? l.externalId)
     }
     return task
   })
@@ -93,7 +94,7 @@ export async function linkTask(
         linkedAt,
       ])
     } catch (err) {
-      throw linkError(err, taskId, l.identifier)
+      throw linkError(err, taskId, l.identifier ?? l.externalId)
     }
     return { taskId, ...l, linkedAt }
   })

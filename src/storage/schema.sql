@@ -119,8 +119,9 @@ CREATE TABLE IF NOT EXISTS task_links (
   task_id     TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
   source      TEXT NOT NULL,
   external_id TEXT NOT NULL,
-  identifier  TEXT NOT NULL,
-  url         TEXT NOT NULL,
+  -- Unknown until the tracker is connected (a link imported from a backup).
+  identifier  TEXT,
+  url         TEXT,
   linked_at   TEXT NOT NULL,
   _extra      TEXT
 );

@@ -112,8 +112,10 @@ export const issueProvidersKey: InjectionKey<Record<IssueSource, IssueProvider>>
   Symbol('issueProviders')
 
 /** The link a task stores for an issue: the provider's key, plus what a badge
- *  needs to show it and open it. */
-export function toTaskLink(issue: ExternalIssue): NewTaskLink {
+ *  needs to show it and open it — all known, since the issue was fetched. */
+export function toTaskLink(
+  issue: ExternalIssue,
+): Required<NewTaskLink> & { identifier: string; url: string } {
   return {
     source: issue.source,
     externalId: issue.externalId,
