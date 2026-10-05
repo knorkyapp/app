@@ -601,11 +601,15 @@ fails until the migrations and `schema.sql` agree. `MIGRATION_MODE` is
 `Release`: a failed migration names itself and asks for a report, since
 moving the file aside would lose the user's data.
 
-**The web app's database does not migrate yet.** It creates its tables from
-`schema.sql` with `CREATE TABLE IF NOT EXISTS`, which never changes a table
-that exists. Its data is a synced copy of the account, so the cure is a
-rebuild from the server — but nothing detects the need yet. That has to exist
-before the first change to a table the web app already has.
+**The web app's database rebuilds instead of migrating.** It creates its
+tables from `schema.sql` with `CREATE TABLE IF NOT EXISTS`, which never changes
+a table that exists. Its rows are a synced copy of the account, though, so
+`src/sync/schemaStamp.ts` stamps the database with a fingerprint of the
+`schema.sql` that built it (comments left out). On opening, a database built
+from another one is rebuilt before sync connects: tables afresh, sync state
+cleared, everything downloaded again. A change still waiting to upload is kept
+in the not-saved list, with the row as it was. A browser database from before
+the stamp is rebuilt once.
 
 A migration step written in Rust receives the runner's open transaction. It
 must not start its own; use `SAVEPOINT` for an inner unit of work.
