@@ -45,7 +45,17 @@ const pad = (n: number): string => String(n).padStart(2, '0')
  */
 export function monthEndIso(monthKey: string): string {
   const [year, month] = monthKey.split('-').map(Number)
-  const date = new Date(year, month, 0, 0, 0, 0, 0)
+  return localMidnightIso(new Date(year, month, 0, 0, 0, 0, 0))
+}
+
+/** Local midnight on the first day of `monthKey`, with its own UTC offset. */
+export function monthStartIso(monthKey: string): string {
+  const [year, month] = monthKey.split('-').map(Number)
+  return localMidnightIso(new Date(year, month - 1, 1, 0, 0, 0, 0))
+}
+
+/** `date`'s local calendar day at midnight, in the format Lexware expects. */
+function localMidnightIso(date: Date): string {
   const offsetMinutes = -date.getTimezoneOffset()
   const sign = offsetMinutes >= 0 ? '+' : '-'
   const abs = Math.abs(offsetMinutes)
@@ -95,15 +105,17 @@ export function toInvoiceDraft(input: InvoiceDraftInput): InvoiceDraftResult {
         ? { currency, grossAmount: amount, taxRatePercentage }
         : { currency, netAmount: amount, taxRatePercentage }
 
+    // The issue id is the article name and the task describes it; without an
+    // issue the task is the name. No description then rather than '': an
+    // empty one prints a blank line.
     const item: LexwareLineItem = {
       type: 'custom',
-      name: row.title,
+      name: row.identifier || row.title,
       quantity,
       unitName,
       unitPrice,
     }
-    // Omitted rather than set to '': an empty description prints a blank line.
-    if (row.identifier) item.description = row.identifier
+    if (row.identifier) item.description = row.title
     lineItems.push(item)
   }
 
@@ -114,6 +126,13 @@ export function toInvoiceDraft(input: InvoiceDraftInput): InvoiceDraftResult {
       lineItems,
       totalPrice: { currency },
       taxConditions: { taxType },
+      // the month the hours were tracked in; the offsets can differ across a
+      // daylight-saving change, and each date carries its own
+      shippingConditions: {
+        shippingType: 'serviceperiod',
+        shippingDate: monthStartIso(monthKey),
+        shippingEndDate: monthEndIso(monthKey),
+      },
       title,
       introduction,
     },

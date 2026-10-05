@@ -25,6 +25,11 @@ const draft: LexwareInvoiceDraft = {
   lineItems: [],
   totalPrice: { currency: 'EUR' },
   taxConditions: { taxType: 'net' },
+  shippingConditions: {
+    shippingType: 'serviceperiod',
+    shippingDate: '2026-09-01T00:00:00.000+02:00',
+    shippingEndDate: '2026-09-30T00:00:00.000+02:00',
+  },
   title: 'Rechnung',
   introduction: 'Leistungen im September 2026',
 }

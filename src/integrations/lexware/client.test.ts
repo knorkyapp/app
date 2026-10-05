@@ -93,6 +93,37 @@ describe('lexwareRequest', () => {
     ).rejects.toMatchObject({ kind, status })
   })
 
+  /** The 406 the invoice export hit: the field Lexware wants must reach the user. */
+  it("keeps Lexware's own explanation of a refusal", async () => {
+    const transport = vi.fn().mockResolvedValue(
+      response(406, {
+        IssueList: [
+          { i18nKey: 'missing_entity', source: 'shippingConditions', type: 'validation_failure' },
+        ],
+      }),
+    )
+    const err = (await lexwareRequest(
+      '/v1/invoices',
+      { method: 'POST', body: {} },
+      deps(transport),
+    ).catch((e: unknown) => e)) as LexwareApiError
+
+    expect(err.kind).toBe('notAllowed')
+    expect(err.issues).toEqual(['shippingConditions: missing_entity'])
+  })
+
+  it('still classifies a refusal whose body cannot be read', async () => {
+    const transport = vi.fn().mockResolvedValue({
+      ...response(406),
+      json: async () => {
+        throw new Error('not json')
+      },
+    })
+    await expect(
+      lexwareRequest('/v1/invoices', { method: 'POST', body: {} }, deps(transport)),
+    ).rejects.toMatchObject({ kind: 'notAllowed', issues: [] })
+  })
+
   it('reports a thrown transport as a network failure', async () => {
     const transport = vi.fn().mockRejectedValue(new Error('offline'))
     const err = (await lexwareRequest('/v1/profile', { method: 'GET' }, deps(transport)).catch(

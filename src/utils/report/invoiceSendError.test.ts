@@ -1,0 +1,57 @@
+import { describe, expect, it, afterEach } from 'vitest'
+import { i18n } from '@/i18n'
+import { LexwareApiError } from '@/integrations/lexware/types'
+import { describeSendError, explainIssue } from './invoiceSendError'
+
+const t = (key: string, named?: Record<string, unknown>) => i18n.global.t(key, named ?? {})
+
+describe('describeSendError', () => {
+  afterEach(() => {
+    i18n.global.locale.value = 'en'
+  })
+
+  /** What the user hit: Lexware's English, turned into German with the way out. */
+  it('explains a refused tax type in the user’s language', () => {
+    i18n.global.locale.value = 'de'
+    const err = new LexwareApiError('notAllowed', 'Lexware returned 406', 406, [
+      "Tax type 'net' not allowed for this organization",
+    ])
+
+    const shown = describeSendError(err, t)
+
+    expect(shown.kind).toBe('notAllowed')
+    expect(shown.explained).toHaveLength(1)
+    expect(shown.explained[0]).toContain('Netto zzgl. USt.')
+    expect(shown.explained[0]).not.toContain('not allowed')
+    expect(shown.unexplained).toEqual([])
+  })
+
+  it('keeps what it does not understand, in Lexware’s words', () => {
+    const err = new LexwareApiError('badRequest', 'x', 400, ['lineItems[0].name: too long'])
+
+    expect(describeSendError(err, t)).toMatchObject({
+      explained: [],
+      unexplained: ['lineItems[0].name: too long'],
+    })
+  })
+
+  it('describes a failure that is not Lexware’s as unknown', () => {
+    const shown = describeSendError(new Error('boom'), t)
+    expect(shown.kind).toBe('unknown')
+    expect(shown.message).toBe(t('invoice.errors.unknown'))
+  })
+})
+
+describe('explainIssue', () => {
+  it('names a missing field', () => {
+    expect(explainIssue('shippingConditions: missing_entity', t)).toContain('shippingConditions')
+  })
+
+  it('passes an unknown tax type through as it is', () => {
+    expect(explainIssue("Tax type 'odd' not allowed for this organization", t)).toContain('odd')
+  })
+
+  it('knows nothing about other lines', () => {
+    expect(explainIssue('something else entirely', t)).toBeNull()
+  })
+})
