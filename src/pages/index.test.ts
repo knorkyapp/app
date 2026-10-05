@@ -609,13 +609,11 @@ describe('Tasks page (merged timer + tasks)', () => {
     const inMeta = [...meta.element.children].map((el) => el.getAttribute('data-test'))
     expect(inMeta).toEqual(['task-link-badge'])
 
-    // a hand-made task carries no badge — but still renders the tag line, empty,
-    // so an untagged card is exactly as tall as a tagged one
+    // a hand-made task carries no badge, and with nothing else to show has no
+    // tag line at all: its title sits in the middle of the card
     const plain = cards.find((c) => c.text().includes('Build'))!
     expect(plain.find('[data-test="task-link-badge"]').exists()).toBe(false)
-    const plainMeta = plain.find('[data-test="task-meta"]')
-    expect(plainMeta.exists()).toBe(true)
-    expect(plainMeta.element.children.length).toBe(0)
+    expect(plain.find('[data-test="task-meta"]').exists()).toBe(false)
   })
 
   it('shows total tracked time on a task card', async () => {

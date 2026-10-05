@@ -315,12 +315,19 @@ export type LinkLookup =
  */
 export type LinkResolver = (link: PlannedLink) => Promise<LinkLookup>
 
+/**
+ * Told after every record the import has handled — written or skipped — so a
+ * progress bar can count up to `total`. Called once with 0 before the first.
+ */
+export type ImportProgress = (done: number, total: number) => void
+
 /** Parse + write a Super Productivity export in one step. */
 export async function importSuperProductivity(
   repo: Repository,
   raw: unknown,
   workspaceId: string,
   resolveLink?: LinkResolver,
+  onProgress?: ImportProgress,
 ): Promise<ImportSummary> {
-  return applyImportPlan(repo, parseSuperProductivity(raw), workspaceId, resolveLink)
+  return applyImportPlan(repo, parseSuperProductivity(raw), workspaceId, resolveLink, onProgress)
 }
