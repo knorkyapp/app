@@ -32,7 +32,6 @@ module.exports = {
         'src/components/TaskModal.vue',
         'src/components/NowPlaying.vue',
         'src/components/issues/IssuesView.vue',
-        'src/components/ClientForm.vue',
         'src/components/report/InvoiceExportModal.vue',
         'src/components/report/SavedViewMenu.vue',
         'src/pages/report/[[]month].vue',
