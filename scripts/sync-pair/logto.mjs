@@ -1,0 +1,113 @@
+// Prepares the local Logto (docker compose) for a sync-pair run: one test
+// application that both apps sign in through, and one test user.
+//
+// Uses Logto's Management API with the `m-default` machine-to-machine app
+// that every self-hosted Logto seeds in its admin tenant. Its secret is read
+// from Logto's own database inside the compose Postgres container — this only
+// ever runs against a local stack.
+import { execFileSync } from 'node:child_process'
+
+const ADMIN_TOKEN_URL = 'http://localhost:3002/oidc/token'
+const MANAGEMENT_RESOURCE = 'https://default.logto.app/api'
+
+function postgresQuery(env, sql) {
+  return execFileSync(
+    'docker',
+    [
+      'exec',
+      env.postgresContainer,
+      'psql',
+      '-U',
+      env.postgresUser,
+      '-d',
+      'logto',
+      '-t',
+      '-A',
+      '-c',
+      sql,
+    ],
+    { encoding: 'utf8' },
+  ).trim()
+}
+
+async function managementToken(env) {
+  const secret = postgresQuery(env, "select secret from applications where id = 'm-default'")
+  if (!secret) throw new Error('Logto has no m-default application: is the compose stack up?')
+  const res = await fetch(ADMIN_TOKEN_URL, {
+    method: 'POST',
+    headers: {
+      authorization: `Basic ${Buffer.from(`m-default:${secret}`).toString('base64')}`,
+      'content-type': 'application/x-www-form-urlencoded',
+    },
+    body: new URLSearchParams({
+      grant_type: 'client_credentials',
+      resource: MANAGEMENT_RESOURCE,
+      scope: 'all',
+    }),
+  })
+  if (!res.ok) throw new Error(`Logto management token: ${res.status} ${await res.text()}`)
+  return (await res.json()).access_token
+}
+
+async function api(env, token, method, path, body) {
+  const res = await fetch(`${env.logtoUrl}/api${path}`, {
+    method,
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  if (!res.ok) throw new Error(`Logto ${method} ${path}: ${res.status} ${await res.text()}`)
+  return res.status === 204 ? null : res.json()
+}
+
+/**
+ * Two applications, as in production: the desktop's is Native, which lets it
+ * return to a loopback address on any port the OS picks; the web app's is a
+ * single-page app, which only accepts its exact callback.
+ */
+async function ensureApp(env, token, { name, type, redirectUris }) {
+  const apps = await api(env, token, 'GET', `/applications?search=${encodeURIComponent(name)}`)
+  const found = apps.find((a) => a.name === name && a.type === type)
+  const oidcClientMetadata = { redirectUris, postLogoutRedirectUris: [] }
+  if (found) {
+    await api(env, token, 'PATCH', `/applications/${found.id}`, { oidcClientMetadata })
+    return found.id
+  }
+  const created = await api(env, token, 'POST', '/applications', { name, type, oidcClientMetadata })
+  return created.id
+}
+
+async function ensureUser(env, token, username) {
+  const users = await api(env, token, 'GET', `/users?search=${encodeURIComponent(username)}`)
+  const found = users.find((u) => u.username === username)
+  if (found) {
+    // Reset every run, so a password changed by hand cannot break the harness.
+    await api(env, token, 'PATCH', `/users/${found.id}/password`, { password: env.password })
+    return found.id
+  }
+  const created = await api(env, token, 'POST', '/users', { username, password: env.password })
+  return created.id
+}
+
+/**
+ * The two test applications and the test users, created or brought back to
+ * the expected state. `usernames` defaults to the one user the measuring run
+ * signs in as; every user gets the same local-only password.
+ */
+export async function prepareLogto(env, usernames = [env.username]) {
+  const token = await managementToken(env)
+  const desktopClientId = await ensureApp(env, token, {
+    name: `${env.appName} (desktop)`,
+    type: 'Native',
+    redirectUris: ['http://127.0.0.1:3737/callback'],
+  })
+  const webClientId = await ensureApp(env, token, {
+    name: `${env.appName} (web)`,
+    type: 'SPA',
+    // The test run's own web server, and the everyday `pnpm dev` one, so the
+    // same application serves a web app signed in by hand.
+    redirectUris: [`${env.webUrl}/auth/callback`, `${env.devWebUrl}/auth/callback`],
+  })
+  const users = []
+  for (const username of usernames) users.push(await ensureUser(env, token, username))
+  return { desktopClientId, webClientId, userId: users[0] }
+}
