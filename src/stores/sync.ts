@@ -94,9 +94,10 @@ export const useSyncStore = defineStore('sync', () => {
   }
 
   /** Reload every store that mirrors a synced table, then let the timer store
-   *  notice a run started on another device. See `reloadSynced.ts` for why
-   *  `timer.discover()` is the only re-read added here: the heartbeat already
-   *  covers a *local* run on its own beat. */
+   *  re-read the running set — whether or not a timer runs here — so a timer
+   *  started or stopped on another device shows within this reload, not at
+   *  the next heartbeat. The timer comes after the tasks on purpose: a timer
+   *  for a task that also just arrived would otherwise show without a name. */
   async function reloadAfterSync(): Promise<void> {
     await reloadSynced()
     await useTimerStore().discover()
