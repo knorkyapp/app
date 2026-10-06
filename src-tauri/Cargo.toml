@@ -10,7 +10,10 @@ rust-version = "1.96"
 
 [lib]
 name = "app_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
+# Desktop only: `main.rs` links the `rlib`. The Tauri template also builds a
+# `staticlib` (iOS) and a `cdylib` (Android), together more than 1 GB in a dev
+# build; add them back when a native phone app is built.
+crate-type = ["rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2.6.2", features = [] }
@@ -112,3 +115,14 @@ winapi = { version = "0.3", features = [
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-global-shortcut = "2"
+
+# Dev builds keep full debug info for this project's own code, and none for
+# the few hundred libraries it depends on: they are never stepped through, and
+# their debug info was most of the size of `target/` (several GB).
+[profile.dev.package."*"]
+debug = false
+
+# `sync-api` (`../server`) is this project's own code too, pulled in as a
+# library by the sync tests; `"*"` would strip it along with the rest.
+[profile.dev.package.sync-api]
+debug = true
