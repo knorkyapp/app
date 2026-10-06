@@ -158,6 +158,11 @@ SELECT pg_drop_replication_slot(slot_name)
   It applies `docker/e2e/compose.e2e.yml` for the run and removes it after.
   Never leave that override up: with it, PowerSync refuses the compose API's
   tokens.
+- Desktop and web together: `node scripts/sync-pair/run.mjs` signs a test
+  copy of the desktop app and the web app in to the compose stack as one test
+  user and measures how long a timer change takes to reach the other side.
+  See [testing-sync.md](testing-sync.md), which also covers signing your own
+  dev apps in to test accounts by hand.
 
 ## Accounts and tokens
 

@@ -581,8 +581,15 @@ async fn verify_id_token(
 /// The **system browser**, never an embedded webview: in a webview the user
 /// cannot check the address bar, and it shares no session with the browser
 /// they already trust.
+///
+/// A debug build with `<SLUG>_AUTH_URL_FILE` set writes the address to that
+/// file instead, for a test harness to open in a browser it drives.
 fn open_in_system_browser(app: &AppHandle, url: &str) -> Result<(), AuthError> {
     use tauri_plugin_opener::OpenerExt as _;
+    if let Some(path) = crate::identity::debug_env(crate::identity::AUTH_URL_FILE_ENV) {
+        return std::fs::write(&path, url)
+            .map_err(|e| AuthError::Loopback(format!("could not write the sign-in address: {e}")));
+    }
     app.opener()
         .open_url(url, None::<&str>)
         .map_err(|e| AuthError::Loopback(format!("could not open the browser: {e}")))

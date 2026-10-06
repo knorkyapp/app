@@ -13,9 +13,6 @@ use serde::{Deserialize, Serialize};
 
 use super::AuthError;
 
-/// Same service name the integration secrets already use, so one application
-/// owns one credential-store entry family.
-const KEYRING_SERVICE: &str = crate::identity::APP_IDENTIFIER;
 /// One entry holds the whole session. Splitting it across entries would make a
 /// half-written session possible.
 const KEYRING_ACCOUNT: &str = "sync.session";
@@ -134,7 +131,10 @@ impl SessionStore for KeyringStore {
 }
 
 fn entry() -> Result<keyring::Entry, AuthError> {
-    keyring::Entry::new(KEYRING_SERVICE, KEYRING_ACCOUNT).map_err(map_keyring_err)
+    // Same service name the integration secrets use, so one application owns
+    // one credential-store entry family.
+    keyring::Entry::new(&crate::identity::keyring_service(), KEYRING_ACCOUNT)
+        .map_err(map_keyring_err)
 }
 
 fn map_keyring_err(e: keyring::Error) -> AuthError {

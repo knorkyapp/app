@@ -45,6 +45,39 @@ pub const DB_FILE_NAME: &str = concat!(env!("APP_IDENTITY_SLUG"), ".db");
 /// `KNORKY_DB_PATH`.
 pub const DB_PATH_OVERRIDE_ENV: &str = concat!(env!("APP_IDENTITY_SLUG_UPPER"), "_DB_PATH");
 
+/// Debug builds only: a named test profile, e.g. `KNORKY_PROFILE=synctest`.
+/// Its credential-store entries live under their own service name, so a test
+/// instance never signs the developer's own dev app out or reads its secrets.
+/// The data folder is moved separately, by overriding the bundle identifier
+/// (`tauri dev --config`): see `scripts/sync-pair/`.
+pub const PROFILE_ENV: &str = concat!(env!("APP_IDENTITY_SLUG_UPPER"), "_PROFILE");
+
+/// Debug builds only: sign-in writes its browser address to this file instead
+/// of opening the system browser, so a test harness can drive the sign-in.
+pub const AUTH_URL_FILE_ENV: &str = concat!(env!("APP_IDENTITY_SLUG_UPPER"), "_AUTH_URL_FILE");
+
+/// The value of a debug-only variable. Always `None` in a release build, so a
+/// variable left in someone's environment can never change a shipped app.
+pub fn debug_env(name: &str) -> Option<String> {
+    if !cfg!(debug_assertions) {
+        return None;
+    }
+    std::env::var(name).ok().filter(|v| !v.trim().is_empty())
+}
+
+/// The credential-store service: the bundle identifier, or under a test
+/// profile (debug builds only) the identifier plus the profile's name.
+pub fn keyring_service() -> String {
+    keyring_service_for(debug_env(PROFILE_ENV).as_deref())
+}
+
+fn keyring_service_for(profile: Option<&str>) -> String {
+    match profile {
+        Some(profile) => format!("{APP_IDENTIFIER}.{}", profile.trim()),
+        None => APP_IDENTIFIER.to_string(),
+    }
+}
+
 /// Events the sync controller emits; `src/stores/sync.ts` listens for the
 /// same names.
 pub const SYNC_STATUS_EVENT: &str = concat!(env!("APP_IDENTITY_SLUG"), "://sync-status");
@@ -85,5 +118,15 @@ mod tests {
         );
         assert_eq!(setting_key!("dbPath"), format!("{APP_SLUG}.dbPath"));
         assert_eq!(SYNC_STATUS_EVENT, format!("{APP_SLUG}://sync-status"));
+        assert_eq!(PROFILE_ENV, format!("{}_PROFILE", APP_SLUG.to_uppercase()));
+    }
+
+    #[test]
+    fn a_test_profile_gets_its_own_credential_service() {
+        assert_eq!(keyring_service_for(None), APP_IDENTIFIER);
+        assert_eq!(
+            keyring_service_for(Some("synctest")),
+            format!("{APP_IDENTIFIER}.synctest")
+        );
     }
 }
