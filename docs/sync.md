@@ -378,6 +378,10 @@ it, and `heartbeat_at` is when the owner last banked it.
 - Only the owner writes `duration_ms` and `heartbeat_at`, every 15 s.
 - Every device shows the entry running, computed from `duration_ms` plus the
   time since `heartbeat_at`.
+- Every device re-reads the running set as soon as a download lands
+  (`timer.discover()` after the "applied" event), so a start or stop on
+  another device shows within about a second. The heartbeat's own re-read and
+  this one are queued, never interleaved.
 - Any device may stop it. That is one write, not a repeating race.
 - After 120 s without a heartbeat (eight missed beats), another device may
   claim it. If two claim at once, the later write wins and the loser stops
