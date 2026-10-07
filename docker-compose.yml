@@ -159,5 +159,25 @@ services:
       # resource identifier configured in Logto — so PowerSync takes 8090.
       - '127.0.0.1:${POWERSYNC_PORT:-8090}:8080'
 
+  mailpit:
+    # Development only: catches every email Logto sends (sign-up and
+    # email-change codes) and shows it at http://localhost:8025, so nothing
+    # reaches a real inbox. The `dev` profile keeps it out of a plain
+    # `docker compose up -d`; start it with `docker compose --profile dev up -d`.
+    # A real install points Logto's email connector at a real mail service.
+    # See "Email" in docs/logto-setup.md.
+    image: axllent/mailpit:v1.27
+    profiles: ['dev']
+    restart: unless-stopped
+    environment:
+      # Logto's SMTP connector insists on a user and password; take any, over
+      # plain SMTP, since nothing leaves this machine.
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1
+    ports:
+      # The web inbox. SMTP (1025) stays inside the compose network, where
+      # Logto reaches it as mailpit:1025.
+      - '127.0.0.1:${MAILPIT_PORT:-8025}:8025'
+
 volumes:
   postgres-data:

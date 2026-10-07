@@ -13,6 +13,7 @@ import {
   validateConfig,
   verifyIdToken,
   type AuthConfig,
+  type FirstScreen,
 } from './oidc'
 import { viewOf, type Session, type SessionStore, type SessionView } from './session'
 import { persistRotation, type LogtoTokens } from './tokens'
@@ -37,6 +38,7 @@ export async function beginSignIn(
   fetchImpl: typeof fetch,
   rawConfig: AuthConfig,
   redirectUri: string,
+  screen: FirstScreen = 'sign-in',
 ): Promise<{ url: string; pending: PendingSignIn }> {
   const config = validateConfig(rawConfig)
   const discovery = await fetchDiscovery(fetchImpl, config.endpoint)
@@ -46,7 +48,7 @@ export async function beginSignIn(
   const pkce = await generatePkce()
   const state = randomUrlsafe(32)
   return {
-    url: authorizeUrl(discovery, config, pkce, state, redirectUri),
+    url: authorizeUrl(discovery, config, pkce, state, redirectUri, screen),
     pending: { config, verifier: pkce.verifier, state, redirectUri },
   }
 }

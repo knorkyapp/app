@@ -1,11 +1,13 @@
 // Prepares the local Logto (docker compose) for a sync-pair run: one test
-// application that both apps sign in through, and one test user.
+// application that both apps sign in through, and one test user. Also sets up
+// what end users see — sign-up, email, profile page (logto-experience.mjs).
 //
 // Uses Logto's Management API with the `m-default` machine-to-machine app
 // that every self-hosted Logto seeds in its admin tenant. Its secret is read
 // from Logto's own database inside the compose Postgres container — this only
 // ever runs against a local stack.
 import { execFileSync } from 'node:child_process'
+import { prepareExperience } from './logto-experience.mjs'
 
 const ADMIN_TOKEN_URL = 'http://localhost:3002/oidc/token'
 const MANAGEMENT_RESOURCE = 'https://default.logto.app/api'
@@ -76,15 +78,26 @@ async function ensureApp(env, token, { name, type, redirectUris }) {
   return created.id
 }
 
+/**
+ * Each test user has an email, as sign-up now requires one: without it, Logto
+ * would stop the sign-in to ask for one. `.test` is a reserved domain, and
+ * locally every email lands in Mailpit anyway.
+ */
 async function ensureUser(env, token, username) {
+  const primaryEmail = `${username}@${env.slug}.test`
   const users = await api(env, token, 'GET', `/users?search=${encodeURIComponent(username)}`)
   const found = users.find((u) => u.username === username)
   if (found) {
     // Reset every run, so a password changed by hand cannot break the harness.
     await api(env, token, 'PATCH', `/users/${found.id}/password`, { password: env.password })
+    await api(env, token, 'PATCH', `/users/${found.id}`, { primaryEmail })
     return found.id
   }
-  const created = await api(env, token, 'POST', '/users', { username, password: env.password })
+  const created = await api(env, token, 'POST', '/users', {
+    username,
+    primaryEmail,
+    password: env.password,
+  })
   return created.id
 }
 
@@ -95,6 +108,7 @@ async function ensureUser(env, token, username) {
  */
 export async function prepareLogto(env, usernames = [env.username]) {
   const token = await managementToken(env)
+  await prepareExperience(env, (method, path, body) => api(env, token, method, path, body))
   const desktopClientId = await ensureApp(env, token, {
     name: `${env.appName} (desktop)`,
     type: 'Native',

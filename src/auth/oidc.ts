@@ -117,12 +117,20 @@ export async function generatePkce(): Promise<{ verifier: string; challenge: str
   return { verifier, challenge: base64url(new Uint8Array(digest)) }
 }
 
+/**
+ * Which page of the login server the browser opens on: signing in, or
+ * creating an account. Logto reads `first_screen`; a provider that does not
+ * know it ignores it and shows its usual page.
+ */
+export type FirstScreen = 'sign-in' | 'register'
+
 export function authorizeUrl(
   discovery: Discovery,
   config: AuthConfig,
   pkce: { challenge: string },
   state: string,
   redirectUri: string,
+  screen: FirstScreen = 'sign-in',
 ): string {
   const url = new URL(discovery.authorization_endpoint)
   const params: Array<[string, string]> = [
@@ -137,6 +145,7 @@ export function authorizeUrl(
     // Logto issues a refresh token for `offline_access` only with consent.
     ['prompt', 'consent'],
   ]
+  if (screen === 'register') params.push(['first_screen', 'register'])
   for (const [k, v] of params) url.searchParams.set(k, v)
   return url.toString()
 }

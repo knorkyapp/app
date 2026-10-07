@@ -20,6 +20,8 @@ import AppMenu from '@/components/AppMenu.vue'
 import TaskModal from '@/components/TaskModal.vue'
 import NowPlaying from '@/components/NowPlaying.vue'
 import TodayTotal from '@/components/TodayTotal.vue'
+import UserMenu from '@/components/UserMenu.vue'
+import { useAccountStore } from '@/stores/account'
 
 const timer = useTimerStore()
 const tasks = useTasksStore()
@@ -29,6 +31,7 @@ const clients = useClientsStore()
 const workspaces = useWorkspacesStore()
 const view = useViewStore()
 const ui = useUiStore()
+const account = useAccountStore()
 // On a phone the burger opens the sidebar: the app menu only repeats Settings
 // there, which has its own button on the right.
 const sidebarMode = useSidebarMode()
@@ -103,7 +106,9 @@ onMounted(async () => {
       </div>
     </div>
 
-    <!-- right: today's total + search + add task + settings + window controls -->
+    <!-- right: today's total + search + add task + settings + window controls.
+         A phone, signed in, gets a user menu (Settings, Sign out) instead of
+         the settings icon. -->
     <div class="tb-right">
       <TodayTotal />
       <TaskSearch />
@@ -117,7 +122,9 @@ onMounted(async () => {
         <ListPlus :size="20" />
       </button>
 
+      <UserMenu v-if="sidebarMode.isPhone.value && account.signedIn" />
       <RouterLink
+        v-else
         to="/settings"
         class="tb-icon-btn"
         data-test="titlebar-settings"
