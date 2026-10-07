@@ -674,13 +674,24 @@ describe('timerStore', () => {
       expect(timer.runningEntries.map((e) => e.id)).toEqual([entry.id])
     })
 
-    it('is a no-op while this device has a timer of its own', async () => {
+    it('re-reads the running set even while this device has a timer of its own', async () => {
+      // It used to stand down here and leave the heartbeat to notice another
+      // device's change, up to 15 seconds later.
       const timer = useTimerStore()
       await timer.init()
       await timer.start(taskId, '')
       const read = vi.spyOn(repo, 'getRunningEntries')
       await timer.discover()
-      expect(read).not.toHaveBeenCalled()
+      expect(read).toHaveBeenCalledTimes(1)
+    })
+
+    it('writes nothing for its own timer: banking stays with the heartbeat', async () => {
+      const timer = useTimerStore()
+      await timer.init()
+      await timer.start(taskId, '')
+      const setDuration = vi.spyOn(repo, 'setEntryDuration')
+      await timer.discover()
+      expect(setDuration).not.toHaveBeenCalled()
     })
 
     it('is a no-op before init() has completed at least once', async () => {
@@ -1235,5 +1246,93 @@ describe('timer store — two devices, one database', () => {
     // ...and the switch's own entry survived the beat, segment and all.
     expect(desktop.runningEntries.map((e) => e.id)).toEqual([y.id])
     expect(desktop.liveCreditedFor(y.id, BASE + 25_000)).toBe(10_000)
+  })
+
+  describe('another device changes the running set while this one runs a timer', () => {
+    /** The desktop runs X; the laptop, opened later, sees it. */
+    async function desktopRunning() {
+      const [taskX, taskY] = await seedTwoTasks()
+      const desktop = on(piniaA, 'device-a')
+      await desktop.init()
+      const x = await desktop.start(taskX, '')
+      const laptop = on(piniaB, 'device-b')
+      await laptop.init()
+      return { desktop, laptop, x, taskY }
+    }
+
+    it('shows a second timer the other device started, without waiting for a heartbeat', async () => {
+      const { desktop, laptop, x, taskY } = await desktopRunning()
+      const y = await laptop.startAlongside(taskY, '')
+
+      on(piniaA, 'device-a')
+      await desktop.discover()
+
+      expect(desktop.runningEntries.map((e) => e.id)).toEqual([x.id, y.id])
+    })
+
+    it('drops a timer the other device stopped, without waiting for a heartbeat', async () => {
+      const { desktop, laptop, taskY } = await desktopRunning()
+      const y = await laptop.startAlongside(taskY, '')
+      // learned of Y through its own heartbeat, so only the stop is news
+      on(piniaA, 'device-a')
+      await desktop.persistRunning()
+      expect(desktop.runningEntries.map((e) => e.id)).toContain(y.id)
+
+      setNow(BASE + 10_000)
+      on(piniaB, 'device-b')
+      await laptop.stop(y.id)
+      on(piniaA, 'device-a')
+      await desktop.discover()
+
+      expect(desktop.runningEntries.map((e) => e.taskId)).not.toContain(taskY)
+      expect(desktop.liveCreditedFor(y.id, BASE + 20_000)).toBe(0)
+    })
+
+    it('splits the clock from the moment it learns of the other timer', async () => {
+      // The billing half. The desktop learns of Y through a download alone —
+      // no heartbeat of its own in between — and must already bank at half
+      // rate from then on, or a minute of wall clock is credited as ninety
+      // seconds.
+      const { desktop, laptop, x, taskY } = await desktopRunning()
+      const y = await laptop.startAlongside(taskY, '')
+      on(piniaA, 'device-a')
+      await desktop.discover()
+
+      setNow(BASE + 60_000)
+      on(piniaA, 'device-a')
+      await desktop.persistRunning()
+      on(piniaB, 'device-b')
+      await laptop.persistRunning()
+
+      const rows = await repo.getRunningEntries()
+      expect(rows.find((r) => r.id === x.id)!.durationMs).toBe(30_000)
+      expect(rows.find((r) => r.id === y.id)!.durationMs).toBe(30_000)
+    })
+
+    it('never runs a download re-read and a heartbeat at the same time', async () => {
+      const { desktop } = await desktopRunning()
+      on(piniaA, 'device-a')
+      let active = 0
+      let maxActive = 0
+      const read = repo.getRunningEntries.bind(repo)
+      vi.spyOn(repo, 'getRunningEntries').mockImplementation(async () => {
+        active++
+        maxActive = Math.max(maxActive, active)
+        await settleMicrotasks()
+        try {
+          return await read()
+        } finally {
+          active--
+        }
+      })
+      const setDuration = vi.spyOn(repo, 'setEntryDuration')
+
+      setNow(BASE + 15_000)
+      await Promise.all([desktop.discover(), desktop.persistRunning(), desktop.discover()])
+
+      expect(maxActive).toBe(1)
+      // the heartbeat folded in behind a re-read still banked
+      expect(setDuration).toHaveBeenCalled()
+    })
   })
 })

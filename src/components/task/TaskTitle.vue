@@ -13,6 +13,11 @@ const props = defineProps<{
   tags?: Tag[]
   /** Struck through: done, or on its way to done (TaskCard's hold). */
   struck: boolean
+  /**
+   * Whether a click renames in place. Off on a phone: a tap there opens the
+   * task's info panel, which has a title editor of its own (TaskDetails).
+   */
+  renamable: boolean
 }>()
 const emit = defineEmits<{
   rename: [title: string]
@@ -67,6 +72,7 @@ const vEdit = {
 }
 
 function beginEdit() {
+  if (!props.renamable) return // the click goes on to the card, which opens the info panel
   editing.value = true
   editTitle.value = props.task.title
 }
@@ -110,7 +116,7 @@ function onEditKeydown(e: KeyboardEvent) {
     <span
       v-else
       class="task-title"
-      :class="{ struck }"
+      :class="{ struck, renamable }"
       data-test="task-title"
       :title="task.title"
       @click="beginEdit"
@@ -156,13 +162,15 @@ function onEditKeydown(e: KeyboardEvent) {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  cursor: text;
   padding: 2px 4px;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   user-select: none;
 }
-.task-title:hover {
+.task-title.renamable {
+  cursor: text;
+}
+.task-title.renamable:hover {
   background: color-mix(in srgb, var(--text) 7%, transparent);
 }
 .task-title.struck {
@@ -220,9 +228,14 @@ function onEditKeydown(e: KeyboardEvent) {
 /* A tag carries its own colour, so it is a soft wash of it rather than an
    outlined pill — that wash is the only thing telling two tags apart at this
    size. The border stays, but transparent, so the chip keeps the height of
-   its outlined neighbours. */
+   its outlined neighbours.
+   Block, not the global chip's inline-flex: a flex box clips its text without
+   the ellipsis, cutting a long name mid-letter. The cap counts the padding and
+   borders (border-box) on top of ten characters of the monospace font, so a
+   name of up to ten fits whole and only a longer one ends in "…". */
 .task-meta .tag-chip {
-  max-width: 9ch; /* a long tag name may not push the issue badge out of view */
+  display: block;
+  max-width: calc(10ch + 12px); /* a long tag name may not push the issue badge out of view */
   overflow: hidden;
   text-overflow: ellipsis;
   border-color: transparent;

@@ -158,6 +158,11 @@ SELECT pg_drop_replication_slot(slot_name)
   It applies `docker/e2e/compose.e2e.yml` for the run and removes it after.
   Never leave that override up: with it, PowerSync refuses the compose API's
   tokens.
+- Desktop and web together: `node scripts/sync-pair/run.mjs` signs a test
+  copy of the desktop app and the web app in to the compose stack as one test
+  user and measures how long a timer change takes to reach the other side.
+  See [testing-sync.md](testing-sync.md), which also covers signing your own
+  dev apps in to test accounts by hand.
 
 ## Accounts and tokens
 
@@ -378,6 +383,10 @@ it, and `heartbeat_at` is when the owner last banked it.
 - Only the owner writes `duration_ms` and `heartbeat_at`, every 15 s.
 - Every device shows the entry running, computed from `duration_ms` plus the
   time since `heartbeat_at`.
+- Every device re-reads the running set as soon as a download lands
+  (`timer.discover()` after the "applied" event), so a start or stop on
+  another device shows within about a second. The heartbeat's own re-read and
+  this one are queued, never interleaved.
 - Any device may stop it. That is one write, not a repeating race.
 - After 120 s without a heartbeat (eight missed beats), another device may
   claim it. If two claim at once, the later write wins and the loser stops

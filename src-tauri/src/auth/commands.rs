@@ -13,7 +13,7 @@ use tauri_plugin_http::reqwest;
 
 use super::access::LogtoTokens;
 use super::discovery::Discovery;
-use super::flow::{self, Config, TokenResponse};
+use super::flow::{self, Config, FirstScreen, TokenResponse};
 use super::loopback::Listener;
 use super::pkce::{self, Pkce};
 use super::session::{KeyringStore, Session, SessionStore, SessionView};
@@ -108,11 +108,12 @@ pub async fn auth_sign_in(
     app: AppHandle,
     state: State<'_, AuthState>,
     config: ConfigInput,
+    screen: Option<FirstScreen>,
 ) -> R<SessionView> {
     let config = config.validated().map_err(render)?;
     let store = state.store.clone();
     let token_source = state.tokens.clone();
-    sign_in(app, store, token_source, config)
+    sign_in(app, store, token_source, config, screen.unwrap_or_default())
         .await
         .map_err(render)
 }
@@ -197,6 +198,7 @@ async fn sign_in(
     store: Arc<dyn SessionStore>,
     token_source: Arc<LogtoTokens>,
     config: Config,
+    screen: FirstScreen,
 ) -> Result<SessionView, AuthError> {
     let client = http_client()?;
     let discovery = fetch_discovery(&client, &config.endpoint).await?;
@@ -213,7 +215,7 @@ async fn sign_in(
     let listener = Listener::bind()?;
     let redirect_uri = listener.redirect_uri().to_string();
 
-    let url = flow::authorize_url(&discovery, &config, &pkce, &state, &redirect_uri);
+    let url = flow::authorize_url(&discovery, &config, &pkce, &state, &redirect_uri, screen);
     open_in_system_browser(&app, &url)?;
 
     // The listener is blocking I/O, so it must not run on the async runtime's
@@ -581,8 +583,15 @@ async fn verify_id_token(
 /// The **system browser**, never an embedded webview: in a webview the user
 /// cannot check the address bar, and it shares no session with the browser
 /// they already trust.
+///
+/// A debug build with `<SLUG>_AUTH_URL_FILE` set writes the address to that
+/// file instead, for a test harness to open in a browser it drives.
 fn open_in_system_browser(app: &AppHandle, url: &str) -> Result<(), AuthError> {
     use tauri_plugin_opener::OpenerExt as _;
+    if let Some(path) = crate::identity::debug_env(crate::identity::AUTH_URL_FILE_ENV) {
+        return std::fs::write(&path, url)
+            .map_err(|e| AuthError::Loopback(format!("could not write the sign-in address: {e}")));
+    }
     app.opener()
         .open_url(url, None::<&str>)
         .map_err(|e| AuthError::Loopback(format!("could not open the browser: {e}")))

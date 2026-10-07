@@ -69,6 +69,18 @@ describe('token endpoint answers', () => {
   })
 })
 
+describe('the first screen', () => {
+  it('opens on the registration page when asked to, and on sign-in otherwise', async () => {
+    const provider = await fakeProvider()
+
+    const register = await beginSignIn(provider.fetch, CONFIG, REDIRECT, 'register')
+    const signIn = await beginSignIn(provider.fetch, CONFIG, REDIRECT)
+
+    expect(new URL(register.url).searchParams.get('first_screen')).toBe('register')
+    expect(new URL(signIn.url).searchParams.has('first_screen')).toBe(false)
+  })
+})
+
 describe('signing in', () => {
   it('exchanges the code, verifies the id token and stores the session', async () => {
     const provider = await fakeProvider()

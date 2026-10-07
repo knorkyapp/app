@@ -270,4 +270,21 @@ describe('ClientForm', () => {
     )
     expect((w.find('[data-test="client-tax-rate"]').element as HTMLInputElement).value).toBe('7')
   })
+
+  it('reports a new form as dirty after any change, even one that cannot be saved yet', async () => {
+    const w = mount(ClientForm)
+    expect(w.emitted('dirty')?.at(-1)).toEqual([false])
+    await w.find('[data-test="client-rate-input"]').setValue(80)
+    expect(w.emitted('dirty')?.at(-1)).toEqual([true])
+    expect(w.emitted('can-save')?.at(-1)).toEqual([false]) // still no name
+  })
+
+  it('reports an edited client as clean again once the change is undone', async () => {
+    const w = mount(ClientForm, { props: { initial: makeClient() } })
+    expect(w.emitted('dirty')?.at(-1)).toEqual([false])
+    await w.find('[data-test="client-name-input"]').setValue('Acme Ltd')
+    expect(w.emitted('dirty')?.at(-1)).toEqual([true])
+    await w.find('[data-test="client-name-input"]').setValue('Acme')
+    expect(w.emitted('dirty')?.at(-1)).toEqual([false])
+  })
 })

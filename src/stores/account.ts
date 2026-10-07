@@ -6,6 +6,7 @@ import { hostedConfig, resourceFor } from '@/config/hosted'
 import { pendingCount } from '@/utils/syncErrors'
 import { useSyncStore, type Prepared } from './sync'
 import { settingKey } from '@/config/app'
+import type { FirstScreen } from '@/auth/oidc'
 
 const MODE_KEY = settingKey('sync.mode')
 const LOGIN_URL_KEY = settingKey('sync.loginUrl')
@@ -294,14 +295,15 @@ export const useAccountStore = defineStore('account', () => {
     await startSync()
   }
 
-  /** Opens the sign-in page and waits — on the web, leaves for it. Resolves
-   *  once the account is stored. */
-  async function signIn(): Promise<void> {
+  /** Opens the sign-in page — or, with `register`, the page that creates an
+   *  account — and waits; on the web, leaves for it. Resolves once the
+   *  account is stored. */
+  async function signIn(screen: FirstScreen = 'sign-in'): Promise<void> {
     if (busy.value) return
     busy.value = true
     error.value = null
     try {
-      await afterSignIn(await (await getSyncBackend()).signIn(config()))
+      await afterSignIn(await (await getSyncBackend()).signIn(config(), screen))
     } catch (e) {
       error.value = String(e)
       // Left as it was. A failed sign-in must not appear to sign the user out

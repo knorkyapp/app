@@ -101,8 +101,9 @@ services:
       # off. `docker compose run --rm api gen-secret` prints one.
       INTEGRATION_KEY_SECRET: ${INTEGRATION_KEY_SECRET:-}
       POWERSYNC_PUBLIC_URL: ${POWERSYNC_PUBLIC_URL:-http://localhost:8090}
-      # The web app on the Vite dev server (`pnpm dev`).
-      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:1420}
+      # The web app on the Vite dev server (`pnpm dev`), and on the port the
+      # desktop-and-web test run uses (`scripts/sync-pair/`).
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:1420,http://localhost:1521}
       BIND: 0.0.0.0:8080
       # `tracing_subscriber::fmt::init()` reads this; unset, it logs nothing
       # at all. `sync_api=info` keeps this service's own logs visible if the
@@ -157,6 +158,26 @@ services:
       # 8080 on the host belongs to the Rust API — it is also the OAuth
       # resource identifier configured in Logto — so PowerSync takes 8090.
       - '127.0.0.1:${POWERSYNC_PORT:-8090}:8080'
+
+  mailpit:
+    # Development only: catches every email Logto sends (sign-up and
+    # email-change codes) and shows it at http://localhost:8025, so nothing
+    # reaches a real inbox. The `dev` profile keeps it out of a plain
+    # `docker compose up -d`; start it with `docker compose --profile dev up -d`.
+    # A real install points Logto's email connector at a real mail service.
+    # See "Email" in docs/logto-setup.md.
+    image: axllent/mailpit:v1.27
+    profiles: ['dev']
+    restart: unless-stopped
+    environment:
+      # Logto's SMTP connector insists on a user and password; take any, over
+      # plain SMTP, since nothing leaves this machine.
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1
+    ports:
+      # The web inbox. SMTP (1025) stays inside the compose network, where
+      # Logto reaches it as mailpit:1025.
+      - '127.0.0.1:${MAILPIT_PORT:-8025}:8025'
 
 volumes:
   postgres-data:

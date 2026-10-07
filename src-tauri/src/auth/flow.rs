@@ -33,6 +33,18 @@ pub struct Config {
 /// lifetime alone does nothing.
 pub const SCOPES: &str = "openid profile email offline_access";
 
+/// Which page of the login server the browser opens on: signing in, or
+/// creating an account. Logto reads `first_screen`; a provider that does not
+/// know it ignores it and shows its usual page. Sent by the app as
+/// `"sign-in"` / `"register"`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum FirstScreen {
+    #[default]
+    SignIn,
+    Register,
+}
+
 /// The URL to open in the **system browser**. Never an embedded webview: the
 /// user cannot check the address bar in one, and a webview shares no session
 /// with the browser they already trust.
@@ -42,6 +54,7 @@ pub fn authorize_url(
     pkce: &Pkce,
     state: &str,
     redirect_uri: &str,
+    screen: FirstScreen,
 ) -> String {
     let mut url = discovery.authorization_endpoint.clone();
     url.push(if url.contains('?') { '&' } else { '?' });
@@ -59,6 +72,10 @@ pub fn authorize_url(
         ("prompt", "consent"),
     ];
     url.push_str(&encode_query(&params));
+    if screen == FirstScreen::Register {
+        url.push('&');
+        url.push_str(&encode_query(&[("first_screen", "register")]));
+    }
     url
 }
 
@@ -213,6 +230,7 @@ mod tests {
             &pkce(),
             "st4te",
             "http://127.0.0.1:49152/callback",
+            FirstScreen::SignIn,
         );
         assert!(url.starts_with("http://localhost:3001/oidc/auth?"), "{url}");
         for expected in [
@@ -236,6 +254,7 @@ mod tests {
             &pkce(),
             "s",
             "http://127.0.0.1:1/callback",
+            FirstScreen::SignIn,
         );
         assert!(url.contains("offline_access"), "{url}");
     }
@@ -250,6 +269,7 @@ mod tests {
             &pkce(),
             "s",
             "http://127.0.0.1:1/callback",
+            FirstScreen::SignIn,
         );
         assert!(
             url.contains("resource=https%3A%2F%2Fapi.example.com"),
@@ -267,6 +287,7 @@ mod tests {
             &pkce(),
             "s",
             "http://127.0.0.1:49152/callback",
+            FirstScreen::SignIn,
         );
         assert!(
             url.contains("redirect_uri=http%3A%2F%2F127.0.0.1%3A49152%2Fcallback"),
@@ -274,11 +295,42 @@ mod tests {
         );
     }
 
+    /// "Create an account" opens Logto on its registration page; a plain
+    /// sign-in asks for no particular page.
+    #[test]
+    fn the_registration_screen_is_asked_for_only_when_creating_an_account() {
+        let register = authorize_url(
+            &discovery(),
+            &config(),
+            &pkce(),
+            "s",
+            "http://127.0.0.1:1/callback",
+            FirstScreen::Register,
+        );
+        assert!(register.contains("first_screen=register"), "{register}");
+        let sign_in = authorize_url(
+            &discovery(),
+            &config(),
+            &pkce(),
+            "s",
+            "http://127.0.0.1:1/callback",
+            FirstScreen::SignIn,
+        );
+        assert!(!sign_in.contains("first_screen"), "{sign_in}");
+    }
+
     #[test]
     fn an_authorization_endpoint_that_already_has_a_query_gets_an_ampersand() {
         let mut d = discovery();
         d.authorization_endpoint = "https://example.test/auth?tenant=a".into();
-        let url = authorize_url(&d, &config(), &pkce(), "s", "http://127.0.0.1:1/callback");
+        let url = authorize_url(
+            &d,
+            &config(),
+            &pkce(),
+            "s",
+            "http://127.0.0.1:1/callback",
+            FirstScreen::SignIn,
+        );
         assert!(
             url.starts_with("https://example.test/auth?tenant=a&"),
             "{url}"
