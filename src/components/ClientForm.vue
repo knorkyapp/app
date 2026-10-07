@@ -3,8 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { Smile, Plus, Trash2 } from '@lucide/vue'
 import type { Client, NewClientGoal, TaxType } from '@/domain/types'
 import { isTauri } from '@/storage'
-import { weeklyTargetMinutes } from '@/utils/workGoal'
-import { useFormat } from '@/composables/useFormat'
+import { MAX_GOALS, useClientGoalRows } from '@/composables/useClientGoalRows'
 import ClientPreview from '@/components/ClientPreview.vue'
 import ColorSwatches from '@/components/ColorSwatches.vue'
 import ClientInvoicingFields from '@/components/ClientInvoicingFields.vue'
@@ -26,9 +25,9 @@ const emit = defineEmits<{
   submit: [ClientFormPayload]
   cancel: []
   'can-save': [boolean]
+  /** Any unsaved change, even one that cannot be saved yet. */
+  dirty: [boolean]
 }>()
-
-const fmt = useFormat()
 
 const PRESETS = [
   '#3257e8',
@@ -86,87 +85,67 @@ const ratePreview = computed(() => {
   return `${rate.value} ${normCurrency.value} / h`
 })
 
-/** One editable row. Hours, because that is the unit the user thinks in. */
-interface GoalRow {
-  key: number
-  /** Absent until the row is saved — a row the user just added has no id yet. */
-  id?: string
-  label: string
-  hours: number | null
-}
-
-const MAX_GOALS = 6
-let nextGoalKey = 0
-const goalRows = ref<GoalRow[]>(
-  (props.initial?.goals ?? []).map((g) => ({
-    key: nextGoalKey++,
-    id: g.id,
-    label: g.label,
-    hours: g.minutes / 60,
-  })),
+const { goalRows, addGoal, removeGoal, normGoals, goalsValid, weeklyPreview } = useClientGoalRows(
+  computed(() => props.initial?.goals),
 )
 
-function addGoal() {
-  if (goalRows.value.length >= MAX_GOALS) return
-  goalRows.value = [...goalRows.value, { key: nextGoalKey++, label: '', hours: null }]
+/** What the form would save, in one shape for both the form and a stored client. */
+function values(v: {
+  name: string
+  color: string
+  icon: string
+  hourlyRateCents: number | null
+  currency: string
+  lexwareContactId: string | null
+  taxType: TaxType
+  taxRatePercentage: number
+  goals: { label: string; minutes: number }[]
+}): string {
+  // the goal id is deliberately left out: it answers "has the user changed
+  // anything?", and carrying an unchanged goal's id back is not a change
+  return JSON.stringify([
+    v.name,
+    v.color,
+    v.icon,
+    v.hourlyRateCents,
+    v.currency,
+    v.lexwareContactId,
+    v.taxType,
+    v.taxRatePercentage,
+    v.goals.map(({ label, minutes }) => ({ label, minutes })),
+  ])
 }
-function removeGoal(key: number) {
-  goalRows.value = goalRows.value.filter((r) => r.key !== key)
-}
 
-const toMinutes = (hours: number | null): number | null =>
-  hours != null && Number.isFinite(hours) && hours > 0 ? Math.round(hours * 60) : null
-
-/** Rows without a usable number are not goals; an empty row is how you cancel one. */
-const normGoals = computed<NewClientGoal[]>(() =>
-  goalRows.value
-    .map((r) => ({
-      ...(r.id ? { id: r.id } : {}),
-      label: r.label.trim(),
-      minutes: toMinutes(r.hours),
-    }))
-    .filter((g): g is NewClientGoal => g.minutes != null),
-)
-
-/**
- * A row the user just added carries no id until the save comes back with one.
- * `goalRows` is built once, while `initial` is replaced whenever the store
- * reloads, and the edit page deliberately stays put after a save. Without this,
- * the next save in the same session would send that goal back with no id; the
- * repository would read it as brand new, tombstone the row it created a moment
- * ago and insert a fresh one, so every save would churn the goal's identity.
- *
- * Ids are adopted onto id-less rows rather than the rows being rebuilt from
- * `initial`: a store reload can come from anywhere in the app, and rebuilding
- * then would throw away an edit in progress. `minutes` is the key because it is
- * unique within one client's list; `goalsValid` below refuses a save in which
- * two goals share a threshold.
- */
-watch(
-  () => props.initial?.goals,
-  (goals) => {
-    if (!goals?.length) return
-    const claimed = new Set(goalRows.value.map((r) => r.id).filter(Boolean))
-    goalRows.value = goalRows.value.map((row) => {
-      if (row.id) return row
-      const minutes = toMinutes(row.hours)
-      const match = goals.find((g) => g.minutes === minutes && !claimed.has(g.id))
-      if (!match) return row
-      claimed.add(match.id)
-      return { ...row, id: match.id }
-    })
-  },
-)
-
-// Two goals at one threshold draw two markers on the same pixel and two
-// identical lines — valid-looking input, visibly broken output.
-const goalsValid = computed(() => {
-  const mins = normGoals.value.map((g) => g.minutes)
-  return new Set(mins).size === mins.length
+/** An untouched form: the saved client, or a new form's defaults. */
+const startValues = computed(() => {
+  const init = props.initial
+  return values({
+    name: init?.name ?? '',
+    color: init?.color ?? PRESETS[0],
+    icon: init?.icon ?? '',
+    hourlyRateCents: init?.hourlyRateCents ?? null,
+    currency: init?.currency ?? 'EUR',
+    lexwareContactId: init?.lexwareContactId ?? null,
+    taxType: init?.taxType ?? 'net',
+    taxRatePercentage: init?.taxRatePercentage ?? DEFAULT_TAX_RATE,
+    goals: init?.goals ?? [],
+  })
 })
 
-const weeklyPreview = computed(() =>
-  normGoals.value.map((g) => fmt.duration(weeklyTargetMinutes(g.minutes) * 60_000)).join(' · '),
+/** Anything changed since the form opened or was last saved, valid or not. */
+const dirty = computed(
+  () =>
+    values({
+      name: trimmedName.value,
+      color: color.value,
+      icon: normIcon.value,
+      hourlyRateCents: normCents.value,
+      currency: normCurrency.value,
+      lexwareContactId: lexwareContactId.value,
+      taxType: taxType.value,
+      taxRatePercentage: normTaxRate.value,
+      goals: normGoals.value,
+    }) !== startValues.value,
 )
 
 // Enable saving only when there's something worth saving: a name is required,
@@ -174,24 +153,10 @@ const weeklyPreview = computed(() =>
 const canSave = computed(() => {
   if (trimmedName.value === '') return false
   if (!goalsValid.value) return false
-  const init = props.initial
-  if (!init) return true // create: a name is enough
-  return (
-    trimmedName.value !== init.name ||
-    color.value !== init.color ||
-    normIcon.value !== init.icon ||
-    normCents.value !== init.hourlyRateCents ||
-    normCurrency.value !== init.currency ||
-    lexwareContactId.value !== init.lexwareContactId ||
-    taxType.value !== init.taxType ||
-    normTaxRate.value !== init.taxRatePercentage ||
-    JSON.stringify(normGoals.value.map(({ label, minutes }) => ({ label, minutes }))) !==
-      JSON.stringify((init.goals ?? []).map((g) => ({ label: g.label, minutes: g.minutes })))
-    // the id is deliberately out of this comparison: it answers "has the user
-    // changed anything?", and carrying an unchanged goal's id back is not a change
-  )
+  return !props.initial || dirty.value // create: a name is enough
 })
 watch(canSave, (v) => emit('can-save', v), { immediate: true })
+watch(dirty, (v) => emit('dirty', v), { immediate: true })
 
 async function openEmojiPicker() {
   iconInput.value?.focus()

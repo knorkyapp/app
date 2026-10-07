@@ -89,14 +89,46 @@ offline_access` and no API scopes. What binds the token to your data server is
 the resource identifier itself. Permissions are for subdividing access, and
 there is nothing here to subdivide.
 
-## 5. Add a sign-in method
+## 5. Sign-up, email and the profile page
 
-**Connectors → Email and SMS** if you want passwordless, or
-**Connectors → Social** for Google or GitHub, each configured by pasting a
-client id and secret.
+Sign-up asks for a **username, an email address and a password**. Logto
+confirms the email with a six-digit code before the account exists, so it
+needs an email connector: Logto refuses an email sign-up without one
+("Enabled Email connector not found"), and it has no setting for an
+unconfirmed email. Sign-in then takes the username or the email, with the
+password.
 
-Passwordless email in Logto is a **six-digit code**, not a magic link. Logto
-has no magic link; that is an accepted trade-off.
+The profile page is Logto's own **Account Center**, at `/account` on the
+login server (`http://localhost:3001/account` locally). Users change their
+name, username, email (confirmed by a code to the new address) and password
+(after entering the current one) there, and see their sessions. The app links
+to it from Settings → Account and from the user menu on a phone.
+
+**Locally,** `node scripts/sync-pair/setup.mjs` sets all of this up, with the
+email going to Mailpit instead of a real inbox. Start Mailpit with
+`docker compose --profile dev up -d` and read the codes at
+http://localhost:8025. The exact values are in
+`scripts/sync-pair/logto-experience.mjs`.
+
+**In production,** set the same up in the admin console:
+
+1. **Connectors → Email and SMS → SMTP2GO.** In SMTP2GO, verify the sender
+   domain and create an API key that may send email. In Logto, enter the API
+   key, a sender address on the verified domain and a sender name, and keep
+   a template for every usage type (`Register`, `SignIn`, `ForgotPassword`,
+   `Generic`, `BindNewIdentifier`, `UserPermissionValidation`, `MfaVerification`,
+   `BindMfa`, `OrganizationInvitation`) so no flow lacks one. Send the
+   test email.
+2. **Sign-in & account → Sign-up and sign-in.** Sign-up identifier
+   **Username**, with **Email address** as an additional one, verified;
+   **Create your password** on. Sign-in: **Username** and **Email address**,
+   each with password.
+3. **Sign-in & account → Account center.** Enable it, and set **Name**,
+   **Username**, **Email**, **Password** and **Sessions** to Edit. Leave the
+   rest off.
+
+Users who signed up before the email was required are asked for one (and
+its code) at their next sign-in.
 
 ## 6. Fill in Knorky
 

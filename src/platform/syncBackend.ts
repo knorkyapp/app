@@ -1,3 +1,4 @@
+import type { FirstScreen } from '@/auth/oidc'
 import type { SessionView } from '@/auth/session'
 import type { ChangeRecord } from '@/sync/api'
 import type { FirstRunChoice, Prepared } from '@/sync/controller'
@@ -23,9 +24,10 @@ export interface SyncBackend {
   /**
    * Signs in. The desktop resolves once the user is back from the browser;
    * the web app leaves the page for the sign-in server and comes back through
-   * `completedSignIn`.
+   * `completedSignIn`. `screen` picks the login server's first page: signing
+   * in, or creating an account.
    */
-  signIn(config: SignInConfig): Promise<SessionView>
+  signIn(config: SignInConfig, screen?: FirstScreen): Promise<SessionView>
   /** The sign-in the web app just came back from, once; `null` otherwise. */
   completedSignIn(): Promise<SessionView | null>
   refresh(config: SignInConfig): Promise<SessionView | null>

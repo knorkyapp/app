@@ -13,8 +13,7 @@ const lexwareContactId = defineModel<string | null>('lexwareContactId', { requir
 
 const { t } = useI18n()
 
-// Only known after a pick; on load the picker shows the raw id, which is still
-// better than pretending nothing is linked.
+// Only known after a pick; on load the picker just says a customer is linked.
 const contactLabel = ref<string | null>(null)
 /** Says what picking the customer changed about the tax type, and why. */
 const taxNote = ref<string | null>(null)

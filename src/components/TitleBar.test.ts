@@ -8,6 +8,8 @@ import { useTimerStore } from '@/stores/timer'
 import { useViewStore } from '@/stores/view'
 import { issueProvidersKey, type IssueProvider } from '@/integrations/issues/types'
 import { LOOKUP_DEBOUNCE_MS } from '@/integrations/issues/useIssueLookup'
+import { useAccountStore } from '@/stores/account'
+import { __resetIsPhone, PHONE_MAX_WIDTH } from '@/composables/useIsPhone'
 import TitleBar from './TitleBar.vue'
 
 const router: Router = createRouter({
@@ -258,5 +260,65 @@ describe('TitleBar', () => {
     // NowPlaying's session clock ([data-test="task-total"]) shows the LIVE divided
     // session time (starts near 0), NOT the lifetime total.
     expect(wrapper.find('[data-test="today-total"]').text()).toMatch(/1[:.h]/)
+  })
+})
+
+/** Answers the phone-layout media query; every other query gets a plain "no". */
+function fakeScreen(phone: boolean) {
+  const answer = (matches: boolean) => ({
+    matches,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  })
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((query: string) => answer(query === `(max-width: ${PHONE_MAX_WIDTH}px)` && phone)),
+  )
+}
+
+describe('TitleBar account control', () => {
+  beforeEach(() => {
+    __setRepository(createMemoryAdapter())
+    localStorage.clear()
+    __resetIsPhone()
+  })
+  afterEach(() => {
+    wrapper?.unmount()
+    wrapper = null
+    vi.unstubAllGlobals()
+    __resetIsPhone()
+  })
+
+  async function mountAs(phone: boolean, signedIn: boolean) {
+    fakeScreen(phone)
+    wrapper = mountBar()
+    if (signedIn) {
+      useAccountStore().account = {
+        endpoint: 'http://localhost:8080',
+        subject: 'sub-1',
+        email: 'ada@example.com',
+        name: null,
+      }
+    }
+    await flushPromises()
+    return wrapper
+  }
+
+  it('on a phone, signed in: a user menu takes the place of the settings icon', async () => {
+    const bar = await mountAs(true, true)
+    expect(bar.find('[data-test="user-menu"]').exists()).toBe(true)
+    expect(bar.find('[data-test="titlebar-settings"]').exists()).toBe(false)
+  })
+
+  it('on a phone, signed out: the settings icon stays', async () => {
+    const bar = await mountAs(true, false)
+    expect(bar.find('[data-test="user-menu"]').exists()).toBe(false)
+    expect(bar.find('[data-test="titlebar-settings"]').exists()).toBe(true)
+  })
+
+  it('on a wide screen, signed in: the settings icon stays', async () => {
+    const bar = await mountAs(false, true)
+    expect(bar.find('[data-test="user-menu"]').exists()).toBe(false)
+    expect(bar.find('[data-test="titlebar-settings"]').exists()).toBe(true)
   })
 })

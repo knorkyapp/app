@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { Search, X } from '@lucide/vue'
-import { searchContacts } from '@/integrations/lexware/contacts'
-import { LexwareApiError } from '@/integrations/lexware/types'
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { Link2, Unlink } from '@lucide/vue'
 import type { LexwareContact } from '@/integrations/lexware/types'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import LexwareContactSearchModal from './LexwareContactSearchModal.vue'
 
-// The search is explicit rather than debounced-as-you-type: Lexware allows two
-// requests a second across the whole key, and a keystroke-per-request search
-// would spend that budget on a field nobody is waiting on.
+// A linked client offers no search: there is nothing to look for until the
+// link is undone, and a live search box next to a linked customer read as if
+// the link were still open to change.
 const props = defineProps<{
   modelValue: string | null
   /** The linked contact's name, when the parent already knows it. */
@@ -20,167 +21,94 @@ const emit = defineEmits<{
   picked: [string]
 }>()
 
-const MIN_TERM_LENGTH = 3
+const { t } = useI18n()
 
-const term = ref('')
-const results = ref<LexwareContact[]>([])
-const searched = ref(false)
-const busy = ref(false)
-const tooShort = ref(false)
-const errorKey = ref<string | null>(null)
+const searching = ref(false)
+const confirmingDisconnect = ref(false)
 
-const ERROR_KEYS: Record<string, string> = {
-  notConfigured: 'invoice.errors.notConfigured',
-  unauthorized: 'invoice.errors.unauthorized',
-  rateLimited: 'invoice.errors.rateLimited',
-  server: 'invoice.errors.server',
-  network: 'invoice.errors.network',
-}
-
-async function run() {
-  const trimmed = term.value.trim()
-  tooShort.value = trimmed.length < MIN_TERM_LENGTH
-  if (tooShort.value) return
-
-  busy.value = true
-  errorKey.value = null
-  try {
-    results.value = await searchContacts(trimmed)
-    searched.value = true
-  } catch (err) {
-    results.value = []
-    searched.value = false
-    errorKey.value =
-      err instanceof LexwareApiError
-        ? (ERROR_KEYS[err.kind] ?? 'invoice.errors.unknown')
-        : 'invoice.errors.unknown'
-  } finally {
-    busy.value = false
-  }
-}
+// The name is only known after a pick in this form; the stored link is just
+// Lexware's internal id, which means nothing to the user, so it is never shown.
+const name = computed(() => props.linkedLabel || null)
+const disconnectMessage = computed(() =>
+  name.value
+    ? t('invoice.contactDisconnectMessage', { name: name.value })
+    : t('invoice.contactDisconnectMessageUnnamed'),
+)
 
 function pick(contact: LexwareContact) {
+  searching.value = false
   emit('update:modelValue', contact.id)
   emit('picked', contact.label)
-  results.value = []
-  searched.value = false
-  term.value = ''
 }
 
-function clear() {
+function disconnect() {
+  confirmingDisconnect.value = false
   emit('update:modelValue', null)
 }
 </script>
 
 <template>
-  <div class="picker stack">
-    <p v-if="props.modelValue" class="linked" data-test="lexware-linked">
-      <span class="label">{{ props.linkedLabel || props.modelValue }}</span>
-      <button type="button" class="clear" data-test="lexware-clear" @click="clear">
-        <X :size="14" />
-        {{ $t('common.delete') }}
+  <div class="picker">
+    <template v-if="props.modelValue">
+      <span class="label" data-test="lexware-linked">{{
+        name ?? $t('invoice.contactLinked')
+      }}</span>
+      <button
+        type="button"
+        class="secondary action"
+        data-test="lexware-clear"
+        @click="confirmingDisconnect = true"
+      >
+        <Unlink :size="14" />
+        {{ $t('invoice.contactDisconnect') }}
       </button>
-    </p>
-    <p v-else class="muted small" data-test="lexware-unlinked">
-      {{ $t('invoice.contactUnlinked') }}
-    </p>
-
-    <div class="search">
-      <!-- `keydown` with `prevent`, not `keyup`: this field lives inside the
-           client form, whose sr-only submit button turns a bare Enter into
-           implicit form submission — saving the client and leaving the page
-           mid-search. Enter here means "search", and nothing else. -->
-      <input
-        v-model="term"
-        type="search"
-        data-test="lexware-search"
-        :placeholder="$t('invoice.contactSearchPlaceholder')"
-        @keydown.enter.prevent="run"
-      />
-      <button type="button" data-test="lexware-search-go" :disabled="busy" @click="run">
-        <Search :size="14" />
-        {{ $t('invoice.contactSearch') }}
+    </template>
+    <template v-else>
+      <span class="muted label" data-test="lexware-unlinked">
+        {{ $t('invoice.contactUnlinked') }}
+      </span>
+      <button
+        type="button"
+        class="secondary action"
+        data-test="lexware-connect"
+        @click="searching = true"
+      >
+        <Link2 :size="14" />
+        {{ $t('invoice.contactConnect') }}
       </button>
-    </div>
+    </template>
 
-    <p v-if="tooShort" class="muted small" data-test="lexware-too-short">
-      {{ $t('invoice.contactTooShort') }}
-    </p>
-    <p v-else-if="errorKey" class="error small" data-test="lexware-error">{{ $t(errorKey) }}</p>
-    <p v-else-if="searched && results.length === 0" class="muted small" data-test="lexware-empty">
-      {{ $t('invoice.contactNoResults') }}
-    </p>
+    <LexwareContactSearchModal v-if="searching" @pick="pick" @close="searching = false" />
 
-    <ul v-if="results.length" class="results">
-      <li v-for="contact in results" :key="contact.id">
-        <button type="button" class="result" data-test="lexware-result" @click="pick(contact)">
-          <span class="name">{{ contact.label }}</span>
-          <span v-if="contact.customerNumber" class="muted small">{{
-            contact.customerNumber
-          }}</span>
-        </button>
-      </li>
-    </ul>
+    <ConfirmDialog
+      v-if="confirmingDisconnect"
+      :title="t('invoice.contactDisconnectTitle')"
+      :message="disconnectMessage"
+      :confirm-label="t('invoice.contactDisconnect')"
+      @confirm="disconnect"
+      @cancel="confirmingDisconnect = false"
+    />
   </div>
 </template>
 
 <style scoped>
-.search {
+.picker {
   display: flex;
-  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
 }
-.search input {
-  flex: 1;
+.label {
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.search button,
-.clear {
+.action {
   flex: none;
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-4);
-  background: var(--surface);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  font: inherit;
   font-size: 0.85rem;
-  cursor: pointer;
-}
-.linked {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin: 0;
-}
-.results {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  max-height: 220px;
-  overflow-y: auto;
-}
-.result {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-3);
-  width: 100%;
-  padding: var(--space-2) var(--space-3);
-  background: none;
-  border: none;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.result:hover {
-  background: var(--surface-hover);
-}
-.error {
-  color: var(--danger, #d23b3b);
 }
 </style>

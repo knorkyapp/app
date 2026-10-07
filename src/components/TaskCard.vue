@@ -6,6 +6,7 @@ import TaskTransportLane from '@/components/task/TaskTransportLane.vue'
 import TaskTitle from '@/components/task/TaskTitle.vue'
 import TaskTotal from '@/components/task/TaskTotal.vue'
 import TaskDoneLane from '@/components/task/TaskDoneLane.vue'
+import { useIsPhone } from '@/composables/useIsPhone'
 import type { Tag, Task } from '@/domain/types'
 import type { TaskLink } from '@/storage/Repository'
 
@@ -57,6 +58,8 @@ const emit = defineEmits<{
 }>()
 
 const editing = ref(false)
+/** A phone renames in the info panel, not in the row: a tap anywhere opens it. */
+const isPhone = useIsPhone()
 /** Extra height while the title is edited (TaskTitle measures it). */
 const grow = ref(0)
 
@@ -99,8 +102,9 @@ onUnmounted(standUp)
 
 function onCardClick(e: MouseEvent) {
   // `a` covers the issue badge: clicking it should open the issue, not also
-  // pop the info drawer behind the newly-opened tab.
-  if ((e.target as HTMLElement).closest('a, button, input, textarea, .task-title')) return
+  // pop the info drawer behind the newly-opened tab. A renamable title opens
+  // its editor instead; on a phone it is not renamable, so it opens the drawer.
+  if ((e.target as HTMLElement).closest('a, button, input, textarea, .task-title.renamable')) return
   emit('info')
 }
 </script>
@@ -149,6 +153,7 @@ function onCardClick(e: MouseEvent) {
       :issue="issue"
       :tags="tags"
       :struck="task.done || leaving"
+      :renamable="!isPhone"
       @rename="emit('rename', $event)"
       @grow="grow = $event"
     />

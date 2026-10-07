@@ -7,6 +7,8 @@ import { useClientsStore } from '@/stores/clients'
 import { useToastsStore } from '@/stores/toasts'
 import { useViewStore } from '@/stores/view'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
+import { useLeaveGuard } from '@/composables/useLeaveGuard'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import ClientForm, { type ClientFormPayload } from '@/components/ClientForm.vue'
 import type { Client } from '@/domain/types'
 
@@ -59,6 +61,9 @@ const wasDeleted = computed(() => !client.value && baseline.value !== null)
 const form = ref<InstanceType<typeof ClientForm> | null>(null)
 const canSave = ref(false)
 const justSaved = ref(false)
+const dirty = ref(false)
+// A client deleted elsewhere takes the form with it; there is nothing left to lose.
+const leaveGuard = useLeaveGuard(() => dirty.value && !!client.value)
 
 // Track dirtiness from the form; editing again clears the "Saved" confirmation.
 function onCanSave(v: boolean) {
@@ -122,6 +127,7 @@ async function archive() {
 async function remove() {
   if (!client.value) return
   await clients.remove(client.value.id)
+  leaveGuard.release() // the client is gone, and its unsaved edits with it
   view.selectClient(clients.items[0]?.id ?? null)
   router.push('/')
 }
@@ -166,6 +172,7 @@ async function remove() {
           @submit="save"
           @cancel="router.push('/')"
           @can-save="onCanSave"
+          @dirty="dirty = $event"
         />
       </div>
 
@@ -193,6 +200,16 @@ async function remove() {
         </div>
       </div>
     </template>
+
+    <ConfirmDialog
+      v-if="leaveGuard.asking.value"
+      :title="$t('client.leaveTitle')"
+      :message="$t('client.leaveMessage')"
+      :confirm-label="$t('client.leaveConfirm')"
+      :cancel-label="$t('client.leaveCancel')"
+      @confirm="leaveGuard.leave"
+      @cancel="leaveGuard.stay"
+    />
   </section>
 </template>
 

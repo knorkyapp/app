@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { i18n } from '@/i18n'
 import LexwareContactPicker from './LexwareContactPicker.vue'
 
 const searchContacts = vi.fn()
@@ -7,77 +8,83 @@ vi.mock('@/integrations/lexware/contacts', () => ({
   searchContacts: (...args: unknown[]) => searchContacts(...args),
 }))
 
-// No $t stub: vitest.setup.ts already installs the real i18n on every mount, so
-// a stub here would only make the assertions disagree with the running app.
+afterEach(() => {
+  i18n.global.locale.value = 'en'
+})
+
+const linked = { modelValue: 'lex-1', linkedLabel: 'Acme GmbH' }
 
 describe('LexwareContactPicker', () => {
-  it('shows the linked contact and lets it be cleared', async () => {
-    const wrapper = mount(LexwareContactPicker, {
-      props: { modelValue: 'lex-1', linkedLabel: 'Acme GmbH' },
-    })
-    expect(wrapper.find('[data-test="lexware-linked"]').text()).toContain('Acme GmbH')
+  it('shows the linked customer and offers no search while one is linked', () => {
+    const wrapper = mount(LexwareContactPicker, { props: linked })
+    expect(wrapper.find('[data-test="lexware-linked"]').text()).toBe('Acme GmbH')
+    expect(wrapper.find('[data-test="lexware-connect"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="lexware-search"]').exists()).toBe(false)
+  })
+
+  it('never shows the internal id when the name is not known', async () => {
+    const wrapper = mount(LexwareContactPicker, { props: { modelValue: 'lex-internal-id' } })
+    const linkedText = wrapper.find('[data-test="lexware-linked"]').text()
+    expect(linkedText).toBe('Connected to a Lexware customer')
+
     await wrapper.find('[data-test="lexware-clear"]').trigger('click')
+    const dialog = wrapper.find('[data-test="confirm-dialog"]').text()
+    expect(dialog).toContain('its Lexware customer')
+    expect(dialog).not.toContain('lex-internal-id')
+  })
+
+  it('says it is connected in German too', () => {
+    i18n.global.locale.value = 'de'
+    const wrapper = mount(LexwareContactPicker, { props: { modelValue: 'lex-internal-id' } })
+    expect(wrapper.find('[data-test="lexware-linked"]').text()).toBe(
+      'Mit einem Lexware-Kunden verknüpft',
+    )
+  })
+
+  it('asks before disconnecting, and says what that changes', async () => {
+    const wrapper = mount(LexwareContactPicker, { props: linked })
+    await wrapper.find('[data-test="lexware-clear"]').trigger('click')
+
+    const dialog = wrapper.find('[data-test="confirm-dialog"]')
+    expect(dialog.text()).toContain('Acme GmbH')
+    expect(dialog.text()).toContain('cannot create Lexware invoices')
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+
+    await wrapper.find('[data-test="confirm-ok"]').trigger('click')
     expect(wrapper.emitted('update:modelValue')?.[0]).toEqual([null])
+    expect(wrapper.find('[data-test="confirm-dialog"]').exists()).toBe(false)
   })
 
-  it('does not search for a term the API would reject', async () => {
-    const wrapper = mount(LexwareContactPicker, { props: { modelValue: null } })
-    await wrapper.find('[data-test="lexware-search"]').setValue('ac')
-    await wrapper.find('[data-test="lexware-search-go"]').trigger('click')
-    await flushPromises()
-    expect(searchContacts).not.toHaveBeenCalled()
-    expect(wrapper.find('[data-test="lexware-too-short"]').exists()).toBe(true)
+  it('keeps the customer when the disconnect is cancelled', async () => {
+    const wrapper = mount(LexwareContactPicker, { props: linked })
+    await wrapper.find('[data-test="lexware-clear"]').trigger('click')
+    await wrapper.find('[data-test="confirm-cancel"]').trigger('click')
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    expect(wrapper.find('[data-test="confirm-dialog"]').exists()).toBe(false)
   })
 
-  it('lists results and emits the id of the picked one', async () => {
-    searchContacts.mockResolvedValue([
-      { id: 'lex-1', label: 'Acme GmbH', customerNumber: '10001' },
-      { id: 'lex-2', label: 'Acme Holding', customerNumber: null },
-    ])
+  it('asks in German too', async () => {
+    i18n.global.locale.value = 'de'
+    const wrapper = mount(LexwareContactPicker, { props: linked })
+    expect(wrapper.find('[data-test="lexware-clear"]').text()).toBe('Trennen')
+    await wrapper.find('[data-test="lexware-clear"]').trigger('click')
+    expect(wrapper.find('[data-test="confirm-dialog"]').text()).toContain('Lexware-Kunden trennen?')
+  })
+
+  it('searches in a dialog and links the picked customer', async () => {
+    searchContacts.mockResolvedValue([{ id: 'lex-2', label: 'Acme Holding', customerNumber: null }])
     const wrapper = mount(LexwareContactPicker, { props: { modelValue: null } })
+    expect(wrapper.find('[data-test="lexware-search-modal"]').exists()).toBe(false)
+
+    await wrapper.find('[data-test="lexware-connect"]').trigger('click')
+    expect(wrapper.find('[data-test="lexware-search-modal"]').exists()).toBe(true)
     await wrapper.find('[data-test="lexware-search"]').setValue('Acme')
     await wrapper.find('[data-test="lexware-search-go"]').trigger('click')
     await flushPromises()
-    const rows = wrapper.findAll('[data-test="lexware-result"]')
-    expect(rows).toHaveLength(2)
-    await rows[1].trigger('click')
+    await wrapper.find('[data-test="lexware-result"]').trigger('click')
+
     expect(wrapper.emitted('update:modelValue')?.[0]).toEqual(['lex-2'])
     expect(wrapper.emitted('picked')?.[0]).toEqual(['Acme Holding'])
-  })
-
-  it('searches on Enter without letting the surrounding form submit', async () => {
-    // The picker sits inside the client form, which carries an sr-only submit
-    // button: an unprevented Enter is implicit form submission, so a search
-    // would save the client and leave the page.
-    searchContacts.mockResolvedValue([])
-    const wrapper = mount(LexwareContactPicker, { props: { modelValue: null } })
-    const input = wrapper.find('[data-test="lexware-search"]')
-    await input.setValue('Acme')
-
-    const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
-    input.element.dispatchEvent(event)
-    await flushPromises()
-
-    expect(event.defaultPrevented).toBe(true)
-    expect(searchContacts).toHaveBeenCalledWith('Acme')
-  })
-
-  it('shows a message when the search finds nothing', async () => {
-    searchContacts.mockResolvedValue([])
-    const wrapper = mount(LexwareContactPicker, { props: { modelValue: null } })
-    await wrapper.find('[data-test="lexware-search"]').setValue('Nobody')
-    await wrapper.find('[data-test="lexware-search-go"]').trigger('click')
-    await flushPromises()
-    expect(wrapper.find('[data-test="lexware-empty"]').exists()).toBe(true)
-  })
-
-  it('surfaces a failed search instead of showing an empty list', async () => {
-    searchContacts.mockRejectedValue(new Error('offline'))
-    const wrapper = mount(LexwareContactPicker, { props: { modelValue: null } })
-    await wrapper.find('[data-test="lexware-search"]').setValue('Acme')
-    await wrapper.find('[data-test="lexware-search-go"]').trigger('click')
-    await flushPromises()
-    expect(wrapper.find('[data-test="lexware-error"]').exists()).toBe(true)
-    expect(wrapper.find('[data-test="lexware-empty"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="lexware-search-modal"]').exists()).toBe(false)
   })
 })

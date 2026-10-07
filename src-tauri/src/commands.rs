@@ -298,8 +298,6 @@ pub fn thumbbar_update(window: tauri::WebviewWindow, running: bool) -> R<()> {
     Ok(())
 }
 
-const KEYRING_SERVICE: &str = crate::identity::APP_IDENTIFIER;
-
 /// Prefix that flags a keyring error string as "no credential store on this
 /// machine" (`keyring::Error::NoStorageAccess`) so the TS side
 /// (`src/integrations/secrets.ts`) can raise `SecretUnavailableError` without
@@ -319,7 +317,8 @@ fn map_keyring_err(e: keyring::Error) -> String {
 /// macOS Keychain / Linux Secret Service). `None` means no entry, not an error.
 #[tauri::command]
 pub fn secret_get(account: String) -> R<Option<String>> {
-    let entry = keyring::Entry::new(KEYRING_SERVICE, &account).map_err(map_keyring_err)?;
+    let entry = keyring::Entry::new(&crate::identity::keyring_service(), &account)
+        .map_err(map_keyring_err)?;
     match entry.get_password() {
         Ok(v) => Ok(Some(v)),
         Err(keyring::Error::NoEntry) => Ok(None),
@@ -331,7 +330,8 @@ pub fn secret_get(account: String) -> R<Option<String>> {
 /// to a plaintext file) when no credential store backend is available.
 #[tauri::command]
 pub fn secret_set(account: String, value: String) -> R<()> {
-    let entry = keyring::Entry::new(KEYRING_SERVICE, &account).map_err(map_keyring_err)?;
+    let entry = keyring::Entry::new(&crate::identity::keyring_service(), &account)
+        .map_err(map_keyring_err)?;
     entry.set_password(&value).map_err(map_keyring_err)
 }
 
@@ -339,7 +339,8 @@ pub fn secret_set(account: String, value: String) -> R<()> {
 /// entry is not an error.
 #[tauri::command]
 pub fn secret_delete(account: String) -> R<()> {
-    let entry = keyring::Entry::new(KEYRING_SERVICE, &account).map_err(map_keyring_err)?;
+    let entry = keyring::Entry::new(&crate::identity::keyring_service(), &account)
+        .map_err(map_keyring_err)?;
     match entry.delete_credential() {
         Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
         Err(e) => Err(map_keyring_err(e)),

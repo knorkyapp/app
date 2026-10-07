@@ -27,6 +27,11 @@ vi.mock('@tauri-apps/api/core', () => ({
 let tauri = true
 vi.mock('@/storage', () => ({ isTauri: () => tauri }))
 
+const opened: string[] = []
+vi.mock('@/utils/openExternal', () => ({
+  openExternal: vi.fn(async (url: string) => void opened.push(url)),
+}))
+
 const HOSTED = {
   loginUrl: 'https://auth.example.com',
   clientId: 'hosted-app',
@@ -278,6 +283,42 @@ describe('Settings › Account', () => {
     expect(wrapper.find('[data-test="sync-advanced"]').exists()).toBe(false)
     // But it still says which server the session belongs to.
     expect(wrapper.find('[data-test="sync-server"]').text()).toContain('https://auth.example.com')
+  })
+
+  it("opens the login server's profile page, where the password is changed", async () => {
+    answers.auth_status = SIGNED_IN
+    opened.length = 0
+    const wrapper = await mountPage()
+
+    await wrapper.find('[data-test="account-profile"]').trigger('click')
+
+    expect(opened).toEqual(['https://auth.example.com/account'])
+  })
+
+  it('offers creating an account, which opens the login server on its registration page', async () => {
+    answers.auth_sign_in = SIGNED_IN
+    calls = []
+    const wrapper = await mountPage()
+
+    const register = wrapper.find('[data-test="sync-register"]')
+    expect(register.text()).toBe('Create an account')
+    await register.trigger('click')
+    await flushPromises()
+
+    expect(calls.find((c) => c.cmd === 'auth_sign_in')?.args?.screen).toBe('register')
+    expect(wrapper.find('[data-test="account-status"]').text()).toContain('a@example.com')
+  })
+
+  it('signs in on the sign-in page', async () => {
+    answers.auth_sign_in = SIGNED_IN
+    calls = []
+    const wrapper = await mountPage()
+
+    expect(wrapper.find('[data-test="sync-sign-in"]').text()).toBe('Sign in')
+    await wrapper.find('[data-test="sync-sign-in"]').trigger('click')
+    await flushPromises()
+
+    expect(calls.find((c) => c.cmd === 'auth_sign_in')?.args?.screen).toBe('sign-in')
   })
 
   it('signs in and then shows the account', async () => {

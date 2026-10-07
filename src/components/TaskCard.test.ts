@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { DONE_FOLD_MS, DONE_HOLD_MS } from '@/utils/doneTransition'
+import { __resetIsPhone, PHONE_MAX_WIDTH } from '@/composables/useIsPhone'
 import TaskCard from './TaskCard.vue'
 import type { Tag, Task } from '@/domain/types'
 
@@ -125,5 +126,46 @@ describe('TaskCard leaving the list', () => {
     const card = wrapper.find('[data-test="task-card"]')
     expect(card.classes()).not.toContain('leaving')
     expect(card.classes()).not.toContain('folding')
+  })
+})
+
+/** Answers the phone-layout media query; every other query gets a plain "no". */
+function fakeScreen(phone: boolean) {
+  const answer = (matches: boolean) => ({
+    matches,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  })
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((query: string) => answer(query === `(max-width: ${PHONE_MAX_WIDTH}px)` && phone)),
+  )
+}
+
+describe('TaskCard title click', () => {
+  beforeEach(() => __resetIsPhone())
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    __resetIsPhone()
+  })
+
+  it('on a wide screen, opens the rename editor and not the info panel', async () => {
+    fakeScreen(false)
+    const wrapper = mountCard()
+
+    await wrapper.find('[data-test="task-title"]').trigger('click')
+
+    expect(wrapper.find('[data-test="edit-title"]').exists()).toBe(true)
+    expect(wrapper.emitted('info')).toBeUndefined()
+  })
+
+  it('on a phone, opens the info panel instead of renaming in place', async () => {
+    fakeScreen(true)
+    const wrapper = mountCard()
+
+    await wrapper.find('[data-test="task-title"]').trigger('click')
+
+    expect(wrapper.find('[data-test="edit-title"]').exists()).toBe(false)
+    expect(wrapper.emitted('info')).toHaveLength(1)
   })
 })

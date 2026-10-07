@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
@@ -21,10 +21,14 @@ const router: Router = createRouter({
 async function mountAt(id: string, pinia: Pinia) {
   await router.push(`/client/${id}/edit`)
   await router.isReady()
-  const wrapper = mount(EditClient, { global: { plugins: [pinia, router] } })
+  // Through a RouterView, as in the app: the page's leave guard hooks into the
+  // route record, and has none to hook into when mounted on its own.
+  const wrapper = mount({ template: '<RouterView />' }, { global: { plugins: [pinia, router] } })
   await flushPromises()
   return wrapper
 }
+
+enableAutoUnmount(afterEach)
 
 describe('Edit client page', () => {
   let pinia: Pinia
@@ -256,5 +260,23 @@ describe('Edit client page', () => {
 
     const repo = await getRepository()
     expect(await repo.listClients()).toHaveLength(0) // archived -> gone from active list
+  })
+
+  it('asks before leaving with unsaved changes, and not after saving them', async () => {
+    const wrapper = await mountAt(clientId, pinia)
+
+    await wrapper.find('[data-test="client-name-input"]').setValue('Acme Ltd')
+    void router.push('/')
+    await flushPromises()
+    expect(wrapper.find('[data-test="confirm-dialog"]').exists()).toBe(true)
+    await wrapper.find('[data-test="confirm-cancel"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe(`/client/${clientId}/edit`)
+
+    await wrapper.find('[data-test="client-save"]').trigger('click')
+    await flushPromises()
+    await router.push('/')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/')
   })
 })

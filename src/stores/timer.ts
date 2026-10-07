@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { createCoalescingQueue } from './coalescingQueue'
 import { computed, ref } from 'vue'
 import { getRepository } from '@/storage'
 import type { TimeEntry } from '@/domain/types'
@@ -112,10 +113,9 @@ export const useTimerStore = defineStore('timer', () => {
   const segments = new Map<string, RunningSegment>()
 
   /**
-   * True once `init()` has completed at least one full pass. `discover()` is
-   * meant to cover the gap `useTimerHeartbeat` leaves — the window where this
-   * device has nothing running locally — but immediately after mount that is
-   * indistinguishable from "haven't loaded yet". `useRemoteTimerDiscovery`
+   * True once `init()` has completed at least one full pass. `discover()`
+   * re-reads the running set for another device's changes, but immediately
+   * after mount an empty set is indistinguishable from "haven't loaded yet". `useRemoteTimerDiscovery`
    * fires its first beat synchronously during setup, before the component's
    * `onMounted` has awaited `init()`, so a device that left its OWN timer
    * running last session would otherwise see `runningEntries` still empty and
@@ -488,24 +488,34 @@ export const useTimerStore = defineStore('timer', () => {
     for (let i = 1; i < ids.length; i++) await startAlongside(ids[i], '')
   }
 
+  /**
+   * The heartbeat's re-read and every download's re-read, one at a time (see
+   * `createCoalescingQueue`). `now` is taken when a run starts, not when it was
+   * asked for: a re-read that waited behind another must not bank up to a
+   * moment already in the past.
+   */
+  const reread = createCoalescingQueue((persist) => rebalance(Date.now(), persist))
+
   /** Persist banked durations for all running timers (called by the heartbeat). */
   async function persistRunning() {
     if (runningEntries.value.length === 0) return
-    await rebalance(Date.now())
+    await reread(true)
   }
 
   /**
-   * Find timers another device started while this one has none of its own.
+   * Re-read the running set: timers another device started or stopped.
    *
-   * The heartbeat's `rebalance` is the only other place that re-reads the
-   * running set, and it only beats while something runs here — so without
-   * this a machine with no timer of its own never learns about the desktop's
-   * until something local starts or the app reloads. A running timer must be
-   * visible on every device.
+   * Called after every download from another device (`stores/sync.ts`) and,
+   * while nothing runs here, on `useRemoteTimerDiscovery`'s beat. Also while
+   * this device runs timers of its own: waiting for the next heartbeat instead
+   * left another device's stop on screen for up to 15 seconds, and kept this
+   * device banking at the old speed — full rate beside the other device's half
+   * — for just as long.
    *
    * `persist` is false: discovery is a read. The one write it may still cause
    * is `rebalance`'s claim of an unowned or two-minute-silent entry, which is
-   * the same rule the heartbeat applies and must not diverge from it.
+   * the same rule the heartbeat applies and must not diverge from it. Queued
+   * with the heartbeat's own re-read, so the two never interleave.
    *
    * A no-op until `init()` has completed once: before that, `runningEntries`
    * is indistinguishable from "genuinely idle" and "hasn't loaded yet", and
@@ -515,8 +525,7 @@ export const useTimerStore = defineStore('timer', () => {
    */
   async function discover() {
     if (!initialized) return
-    if (runningEntries.value.length > 0) return
-    await rebalance(Date.now(), false)
+    await reread(false)
   }
 
   /**
