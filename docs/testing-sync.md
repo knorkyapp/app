@@ -14,7 +14,9 @@ in the Logto admin console is needed beyond its one-time setup.
 
 ## Once: the local stack
 
-1. Start the backend: `docker compose up -d`. See "Running it locally" in
+1. Start the backend: `docker compose --profile dev up -d`. The `dev`
+   profile adds Mailpit, which catches Logto's emails (sign-up codes) at
+   http://localhost:8025. See "Running it locally" in
    [sync.md](sync.md) for the first-time steps (`.env`, signing key).
 2. Set up Logto once: an admin account, the API resource `http://localhost:8080`,
    and username-and-password sign-in. See [logto-setup.md](logto-setup.md),
@@ -69,8 +71,10 @@ node scripts/sync-pair/setup.mjs                      # one user: synctest
 node scripts/sync-pair/setup.mjs synctest synctest2   # as many as you name
 ```
 
-It creates (or repairs) two Logto applications and the users, then prints what
-to type into each app:
+It creates (or repairs) two Logto applications and the users, each with an
+email address at `<username>@knorky.test`, sets up sign-up and the profile page
+(see step 5 of [logto-setup.md](logto-setup.md)), then prints what to type into
+each app:
 
 ```
 Users (password for all: sync-pair-local-only-1)

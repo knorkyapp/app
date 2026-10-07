@@ -140,6 +140,7 @@ describe('account store', () => {
         resource: 'https://api.example.com',
         apiUrl: 'https://api.example.com',
       },
+      screen: 'sign-in',
     })
   })
 
@@ -160,6 +161,7 @@ describe('account store', () => {
         resource: 'http://localhost:8080',
         apiUrl: 'http://localhost:8080',
       },
+      screen: 'sign-in',
     })
   })
 

@@ -15,6 +15,8 @@ export function loadEnv() {
   return {
     repoRoot,
     slug: identity.slug,
+    // The name end users read, e.g. in the verification emails.
+    appDisplayName: identity.name,
     identifier: `dev.dantio.${identity.slug}`,
     profile: 'synctest',
     workDir,

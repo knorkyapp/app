@@ -7,7 +7,7 @@ import type { SyncBackend } from './syncBackend'
 export function createDesktopSyncBackend(): SyncBackend {
   return {
     authStatus: () => invoke('auth_status'),
-    signIn: (config) => invoke('auth_sign_in', { config }),
+    signIn: (config, screen = 'sign-in') => invoke('auth_sign_in', { config, screen }),
     completedSignIn: async () => null,
     refresh: (config) => invoke('auth_refresh', { config }),
     signOut: (config) => invoke('auth_sign_out', { config }),

@@ -70,9 +70,9 @@ export function createWebSyncBackend(): SyncBackend {
       return s ? viewOf(s) : null
     },
 
-    async signIn(config) {
+    async signIn(config, screen = 'sign-in') {
       const redirectUri = `${window.location.origin}${CALLBACK_PATH}`
-      const { url, pending } = await beginSignIn(fetchImpl, config, redirectUri)
+      const { url, pending } = await beginSignIn(fetchImpl, config, redirectUri, screen)
       pendingSignIn.save(pending)
       window.location.assign(url)
       // The page is leaving; nothing after this runs.

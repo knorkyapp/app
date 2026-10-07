@@ -36,7 +36,6 @@ module.exports = {
         'src/components/report/SavedViewMenu.vue',
         'src/pages/report/[[]month].vue',
         'src/components/TaskDetails.vue',
-        'src/pages/settings/account.vue',
         'src/components/WorkspaceForm.vue',
         'src/components/report/ReportView.vue',
       ],
