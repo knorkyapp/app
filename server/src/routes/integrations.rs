@@ -83,7 +83,7 @@ pub async fn put_key(
     }
     let answer = match forward(&state, key, &json!({ "query": "{ viewer { id name } }" })).await {
         Ok(answer) => answer,
-        Err(response) => return response,
+        Err(response) => return *response,
     };
     if answer.status == 401 || answer.status == 403 {
         return error(StatusCode::BAD_REQUEST, "Linear rejected the key");
@@ -144,7 +144,7 @@ pub async fn graphql(
     };
     let key = match stored_key(&state, sealer, &sub).await {
         Ok(key) => key,
-        Err(response) => return response,
+        Err(response) => return *response,
     };
     let request = json!({ "query": body.query, "variables": body.variables });
     match forward(&state, &key, &request).await {
@@ -154,29 +154,36 @@ pub async fn graphql(
             "body": answer.body,
         }))
         .into_response(),
-        Err(response) => response,
+        Err(response) => *response,
     }
 }
 
 /// The caller's key, opened; or the answer that says why there is none.
+/// The answer is boxed: a `Response` is too large to return by value in an
+/// `Err` (clippy's `result_large_err`).
 async fn stored_key(
     state: &AppState,
     sealer: &KeySealer,
     sub: &str,
-) -> Result<Zeroizing<String>, Response> {
+) -> Result<Zeroizing<String>, Box<Response>> {
     let sealed = match integration_keys::load(&state.pool, sub, LINEAR).await {
         Ok(Some(sealed)) => sealed,
-        Ok(None) => return Err(error(StatusCode::NOT_FOUND, "no Linear key is stored")),
-        Err(err) => return Err(internal("loading the Linear key failed", &err)),
+        Ok(None) => {
+            return Err(Box::new(error(
+                StatusCode::NOT_FOUND,
+                "no Linear key is stored",
+            )))
+        }
+        Err(err) => return Err(Box::new(internal("loading the Linear key failed", &err))),
     };
     sealer.open(sub, LINEAR, &sealed).map_err(|_| {
         // INTEGRATION_KEY_SECRET changed since it was stored: only the user
         // can help, by entering the key again
         tracing::warn!("a stored Linear key no longer opens");
-        error(
+        Box::new(error(
             StatusCode::NOT_FOUND,
             "the stored Linear key can no longer be read; enter it again",
-        )
+        ))
     })
 }
 
@@ -187,8 +194,13 @@ struct LinearAnswer {
 }
 
 /// One request to Linear with `key`. Linear's own failures come back as an
-/// answer; only not reaching Linear at all is an error, a `502`.
-async fn forward(state: &AppState, key: &str, request: &Value) -> Result<LinearAnswer, Response> {
+/// answer; only not reaching Linear at all is an error, a `502` (boxed, as in
+/// `stored_key`).
+async fn forward(
+    state: &AppState,
+    key: &str,
+    request: &Value,
+) -> Result<LinearAnswer, Box<Response>> {
     let response = state
         .http
         .post(&state.linear_api_url)
@@ -200,7 +212,10 @@ async fn forward(state: &AppState, key: &str, request: &Value) -> Result<LinearA
         .map_err(|err| {
             // never the request itself: it carries the key
             tracing::warn!(error = %err.without_url(), "Linear could not be reached");
-            error(StatusCode::BAD_GATEWAY, "Linear could not be reached")
+            Box::new(error(
+                StatusCode::BAD_GATEWAY,
+                "Linear could not be reached",
+            ))
         })?;
     let status = response.status().as_u16();
     let rate_limit_reset = response
