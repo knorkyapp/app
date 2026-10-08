@@ -9,6 +9,7 @@ import { useSidebarMode } from '@/composables/useSidebarMode'
 import { useSidebarTree } from '@/composables/useSidebarTree'
 import { useSidebarNavigation } from '@/composables/useSidebarNavigation'
 import { useDataLoading } from '@/composables/useDataLoading'
+import { useBackCloses } from '@/composables/useBackCloses'
 import type { SidebarDrag } from '@/composables/useSidebarWidth'
 import ProjectModal from '@/components/ProjectModal.vue'
 import LoadingHint from '@/components/LoadingHint.vue'
@@ -47,6 +48,11 @@ async function onNewProject(payload: { name: string; color: string }) {
 watch(
   () => [route.fullPath, view.selectedClientId, view.selectedLooseProjectId],
   () => ui.closeDrawer(),
+)
+// On a phone, Back closes the panel rather than leaving the page under it.
+useBackCloses(
+  () => ui.closeDrawer(),
+  () => mode.isPhone.value && ui.drawerOpen,
 )
 </script>
 

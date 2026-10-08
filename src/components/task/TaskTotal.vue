@@ -2,32 +2,39 @@
 import { useFormat } from '@/composables/useFormat'
 
 // A task card's time column: the total, which opens the time editor, with a
-// pulsing dot while the timer runs.
-defineProps<{
-  totalMs: number
-  running: boolean
-  /** 2+ timers at once: time is credited at a divided rate, shown in italic. */
-  parallel?: boolean
-}>()
+// pulsing dot while the timer runs. Not `editable` (a phone), it is plain text,
+// so a tap on it reaches the card and opens the drawer, which edits the time.
+withDefaults(
+  defineProps<{
+    totalMs: number
+    running: boolean
+    /** 2+ timers at once: time is credited at a divided rate, shown in italic. */
+    parallel?: boolean
+    /** Whether a click opens the time editor; default true. */
+    editable?: boolean
+  }>(),
+  { editable: true },
+)
 const emit = defineEmits<{ edit: [] }>()
 const fmt = useFormat()
 </script>
 
 <template>
-  <button
-    type="button"
+  <component
+    :is="editable ? 'button' : 'span'"
+    :type="editable ? 'button' : undefined"
     class="task-total"
-    :class="{ live: running, parallel: running && parallel }"
+    :class="{ live: running, parallel: running && parallel, static: !editable }"
     data-test="task-total"
-    :disabled="running"
-    :title="running ? $t('tasks.totalTracked') : $t('tasks.editTime')"
-    @click="emit('edit')"
+    :disabled="editable ? running : undefined"
+    :title="running || !editable ? $t('tasks.totalTracked') : $t('tasks.editTime')"
+    @click="editable && emit('edit')"
   >
     <!-- always rendered so its width + the flex gap are reserved; hidden
          (not removed) when idle, so the total doesn't shift on start/stop -->
     <span class="live-dot" :class="{ 'is-hidden': !running }" aria-hidden="true" />
     <span class="total-val">{{ fmt.duration(totalMs) }}</span>
-  </button>
+  </component>
 </template>
 
 <style scoped>
@@ -68,6 +75,10 @@ const fmt = useFormat()
 }
 .task-total:disabled {
   cursor: default;
+}
+/* plain text: the card's own pointer and click apply */
+.task-total.static {
+  cursor: inherit;
 }
 /* running: same "7m" format, just a touch bolder + accent colored (no size
    change, so the value barely moves when a timer starts) */

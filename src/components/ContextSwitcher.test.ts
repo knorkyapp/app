@@ -10,8 +10,9 @@ import { useViewStore } from '@/stores/view'
 import type { Client, Project } from '@/domain/types'
 import ContextSwitcher from './ContextSwitcher.vue'
 
+const { push } = vi.hoisted(() => ({ push: vi.fn() }))
 vi.mock('vue-router', () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push }),
   useRoute: () => ({ path: '/' }),
 }))
 
@@ -70,7 +71,7 @@ const mountIt = () => mount(ContextSwitcher, { global: { plugins: [pinia] } })
 describe('ContextSwitcher', () => {
   it('asks to pick a client, in German too, before one is picked', () => {
     i18n.global.locale.value = 'de'
-    expect(mountIt().find('[data-test="context-switcher"]').text()).toContain('Kunde wählen')
+    expect(mountIt().find('[data-test="context-label"]').text()).toContain('Kunde wählen')
   })
 
   it('says it is loading, not "pick a client", while the clients are on their way', async () => {
@@ -78,7 +79,7 @@ describe('ContextSwitcher', () => {
     useProjectsStore().items = []
     useSyncStore().firstSyncWaiting = true // just signed in: the account is downloading
     const wrapper = mountIt()
-    const button = wrapper.find('[data-test="context-switcher"]')
+    const button = wrapper.find('[data-test="context-label"]')
     expect(button.text()).toContain('Loading')
     expect(button.text()).not.toContain('Choose a client')
 
@@ -92,29 +93,86 @@ describe('ContextSwitcher', () => {
     const view = useViewStore()
     view.selectClient('c1')
     view.selectProject('p1')
-    const button = mountIt().find('[data-test="context-switcher"]')
+    const button = mountIt().find('[data-test="context-label"]')
     expect(button.find('.owner').text()).toBe('Acme')
     expect(button.find('.name').text()).toBe('Website')
   })
 
-  it('lists clients and projects, marks the current one, and closes after a pick', async () => {
+  it('lists each client once, like the sidebar, even beside a project of the same name', async () => {
+    const twin = { ...SITE, id: 'p2', name: 'Acme' }
+    useProjectsStore().items = [SITE, twin]
     useViewStore().selectClient('c1')
     const wrapper = mountIt()
-    await wrapper.find('[data-test="context-switcher"]').trigger('click')
+    await wrapper.find('[data-test="context-toggle"]').trigger('click')
 
-    const client = wrapper.find('[data-test="context-client"]')
-    expect(client.text()).toContain('Acme')
-    expect(client.attributes('aria-current')).toBe('true')
+    const rows = wrapper.findAll('[data-test="context-list"] [role="menuitem"]')
+    expect(rows.map((r) => r.text())).toEqual(['Acme'])
+    expect(rows[0].attributes('aria-current')).toBe('true')
+  })
 
-    await wrapper.find('[data-test="context-project"]').trigger('click')
+  it('lists the projects without a client under their heading, and closes after a pick', async () => {
+    const loose = { ...SITE, id: 'p4', name: 'Internal', clientId: null }
+    useProjectsStore().items = [SITE, loose]
+    useProjectsStore().lookup = new Map([[loose.id, loose]])
+    const wrapper = mountIt()
+    await wrapper.find('[data-test="context-toggle"]').trigger('click')
 
-    expect(useViewStore().selectedProjectId).toBe('p1')
+    expect(wrapper.find('.heading').text()).toBe('Without a client')
+    const project = wrapper.find('[data-test="context-project"]')
+    expect(project.text()).toBe('Internal')
+    await project.trigger('click')
+
+    expect(useViewStore().selectedLooseProjectId).toBe('p4')
     expect(wrapper.find('[data-test="context-list"]').exists()).toBe(false)
+  })
+
+  it("opens the client's dashboard from the name, without opening the list", async () => {
+    push.mockReset()
+    const view = useViewStore()
+    view.selectClient('c1')
+    view.selectProject('p1')
+    const wrapper = mountIt()
+    const label = wrapper.find('[data-test="context-label"]')
+    expect(label.attributes('title')).toBe('Open the client dashboard')
+    await label.trigger('click')
+
+    expect(push).toHaveBeenCalledWith('/client')
+    expect(wrapper.find('[data-test="context-list"]').exists()).toBe(false)
+  })
+
+  it('opens the tasks of a project without a client from the name', async () => {
+    push.mockReset()
+    const loose = { ...SITE, id: 'p4', name: 'Internal', clientId: null }
+    useProjectsStore().lookup = new Map([[loose.id, loose]])
+    useViewStore().selectLooseProject('p4')
+    await mountIt().find('[data-test="context-label"]').trigger('click')
+    expect(push).toHaveBeenCalledWith('/')
+  })
+
+  it('opens the list only from the arrow once something is picked', async () => {
+    push.mockReset()
+    useViewStore().selectClient('c1')
+    const wrapper = mountIt()
+    const toggle = wrapper.find('[data-test="context-toggle"]')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    await toggle.trigger('click')
+
+    expect(wrapper.find('[data-test="context-list"]').exists()).toBe(true)
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(push).not.toHaveBeenCalled()
+  })
+
+  it('opens the list from the name while nothing is picked, as it has nowhere to go', async () => {
+    push.mockReset()
+    const wrapper = mountIt()
+    await wrapper.find('[data-test="context-label"]').trigger('click')
+    expect(wrapper.find('[data-test="context-list"]').exists()).toBe(true)
+    expect(push).not.toHaveBeenCalled()
   })
 
   it('closes on Escape', async () => {
     const wrapper = mountIt()
-    await wrapper.find('[data-test="context-switcher"]').trigger('click')
+    await wrapper.find('[data-test="context-toggle"]').trigger('click')
     await wrapper.find('[data-test="context-list"]').trigger('keydown', { key: 'Escape' })
     expect(wrapper.find('[data-test="context-list"]').exists()).toBe(false)
   })

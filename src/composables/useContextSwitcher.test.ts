@@ -90,15 +90,21 @@ describe('useContextSwitcher', () => {
     expect(useContextSwitcher().label.value).toBeNull()
   })
 
-  it("lists the workspace's clients with their projects, then the projects without a client", () => {
+  it("lists what the sidebar lists: the workspace's clients, then the projects without one", () => {
     const view = useViewStore()
     view.selectWorkspace('w1')
-    const groups = useContextSwitcher().groups.value
-    expect(groups.map((g) => [g.client?.name ?? null, g.projects.map((p) => p.name)])).toEqual([
-      ['Müller GmbH', ['Website', 'Shop']],
-      ['Stadtwerke', ['Portal']],
-      [null, ['Internal']],
-    ])
+    const s = useContextSwitcher()
+    expect(s.clients.value.map((c) => c.name)).toEqual(['Müller GmbH', 'Stadtwerke'])
+    // a client's own projects are not listed — the pills under the bar pick them
+    expect(s.looseProjects.value.map((p) => p.name)).toEqual(['Internal'])
+  })
+
+  it('lists a client once even when a project of it carries its name', () => {
+    const projects = useProjectsStore()
+    projects.items = [project('p5', 'Müller GmbH', 'c1')]
+    useViewStore().selectWorkspace('w1')
+    const names = useContextSwitcher().clients.value.map((c) => c.name)
+    expect(names.filter((n) => n === 'Müller GmbH')).toHaveLength(1)
   })
 
   it('picks a client with all its projects, and opens the tasks page', () => {
@@ -129,9 +135,9 @@ describe('useContextSwitcher', () => {
     view.selectClient('c1')
     view.selectProject('p1')
     const s = useContextSwitcher()
-    expect(s.isCurrentClient('c1')).toBe(false) // a project of it is picked, not all of it
-    expect(s.isCurrentProject(project('p1', 'Website', 'c1'))).toBe(true)
-    view.selectProject('all')
+    // the client stays marked while one of its projects is picked: the list names no project of it
     expect(s.isCurrentClient('c1')).toBe(true)
+    expect(s.isCurrentClient('c2')).toBe(false)
+    expect(s.isCurrentProject(project('p1', 'Website', 'c1'))).toBe(true)
   })
 })
