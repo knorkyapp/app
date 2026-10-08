@@ -8,6 +8,8 @@ import { useViewStore } from '@/stores/view'
 import { useTimerStore } from '@/stores/timer'
 import { useToastsStore } from '@/stores/toasts'
 import { useProjectsStore } from '@/stores/projects'
+import { useSyncStore } from '@/stores/sync'
+import { i18n } from '@/i18n'
 import { DONE_FOLD_MS, DONE_HOLD_MS } from '@/utils/doneTransition'
 import Tasks from './index.vue'
 
@@ -118,6 +120,55 @@ describe('Tasks page (merged timer + tasks)', () => {
     // no icon was set on the seeded client, so the badge falls back to its initial
     expect(dot.text()).toBe('A')
     expect(dot.attributes('style')).toContain('rgb(255, 0, 0)')
+  })
+
+  describe('while the data is still on its way', () => {
+    beforeEach(() => __setRepository(createMemoryAdapter())) // an empty device
+
+    it('says it is loading, not "add a client", while the account downloads', async () => {
+      const pinia = createPinia()
+      setActivePinia(pinia)
+      useSyncStore().firstSyncWaiting = true // just signed in
+      const wrapper = mount(Tasks, { global: { plugins: [pinia], stubs: routerLinkStub } })
+      await flushPromises()
+
+      expect(wrapper.find('[data-test="loading-hint"]').text()).toBe('Loading…')
+      expect(wrapper.text()).not.toContain('Add a client with + to get started.')
+      expect(wrapper.find('.scope').text()).toBe('Loading…')
+    })
+
+    it('says it is loading before the first read of the clients has finished', () => {
+      setActivePinia(createPinia())
+      const wrapper = mount(Tasks, { global: { stubs: routerLinkStub } })
+      // no flushPromises: the page's own load has not come back yet
+      expect(wrapper.find('[data-test="loading-hint"]').exists()).toBe(true)
+      expect(wrapper.text()).not.toContain('Add a client with + to get started.')
+    })
+
+    it('invites adding a client once it is known there are none', async () => {
+      const pinia = createPinia()
+      setActivePinia(pinia)
+      const wrapper = mount(Tasks, { global: { plugins: [pinia], stubs: routerLinkStub } })
+      await flushPromises()
+
+      expect(wrapper.find('[data-test="loading-hint"]').exists()).toBe(false)
+      expect(wrapper.text()).toContain('Add a client with + to get started.')
+      expect(wrapper.find('.scope').text()).toBe('No client selected')
+    })
+
+    it('says "Lädt…" in German', async () => {
+      i18n.global.locale.value = 'de'
+      try {
+        const pinia = createPinia()
+        setActivePinia(pinia)
+        useSyncStore().firstSyncWaiting = true
+        const wrapper = mount(Tasks, { global: { plugins: [pinia], stubs: routerLinkStub } })
+        await flushPromises()
+        expect(wrapper.find('[data-test="loading-hint"]').text()).toBe('Lädt…')
+      } finally {
+        i18n.global.locale.value = 'en'
+      }
+    })
   })
 
   it('offers adding a project at the end of the project pills, not in the header', async () => {

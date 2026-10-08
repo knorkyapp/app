@@ -21,6 +21,7 @@ import TaskModal from '@/components/TaskModal.vue'
 import NowPlaying from '@/components/NowPlaying.vue'
 import TodayTotal from '@/components/TodayTotal.vue'
 import UserMenu from '@/components/UserMenu.vue'
+import ContextSwitcher from '@/components/ContextSwitcher.vue'
 import { useAccountStore } from '@/stores/account'
 
 const timer = useTimerStore()
@@ -95,6 +96,7 @@ onMounted(async () => {
         <Menu :size="20" />
       </button>
       <AppMenu v-else />
+      <ContextSwitcher v-if="sidebarMode.isPhone.value" />
     </div>
 
     <!-- running-task player wrapped in a page-shaped box (same max-width, centered

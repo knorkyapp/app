@@ -9,6 +9,9 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
   const allItems = ref<Workspace[]>([]) // active + archived, active first
   const lookup = ref<Map<string, Workspace>>(new Map())
   const loading = ref(false)
+  /** Set once the first load has finished: before that, an empty list means
+   *  "not read yet", not "there are none". */
+  const loaded = ref(false)
   const error = ref<string | null>(null)
 
   async function load() {
@@ -21,6 +24,7 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
       error.value = (e as Error).message
     } finally {
       loading.value = false
+      loaded.value = true
     }
   }
 
@@ -100,6 +104,7 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
     allItems,
     lookup,
     loading,
+    loaded,
     error,
     load,
     loadAll,
