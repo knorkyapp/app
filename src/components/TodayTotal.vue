@@ -122,6 +122,19 @@ onUnmounted(() => document.removeEventListener('click', onDocClick))
   border-radius: var(--radius);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
 }
+/* on a phone the bar is too narrow to anchor to a button: the breakdown spans
+   the screen under the title bar, like the client switcher's list */
+@media (max-width: 640px) {
+  .pop {
+    position: fixed;
+    top: calc(50px + var(--space-1));
+    left: var(--space-2);
+    right: var(--space-2);
+    min-width: 0;
+    max-height: 70vh;
+    overflow-y: auto;
+  }
+}
 .pop ul {
   list-style: none;
   margin: 0;
