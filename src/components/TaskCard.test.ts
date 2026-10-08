@@ -169,3 +169,36 @@ describe('TaskCard title click', () => {
     expect(wrapper.emitted('info')).toHaveLength(1)
   })
 })
+
+describe('TaskCard time click', () => {
+  beforeEach(() => __resetIsPhone())
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    __resetIsPhone()
+  })
+
+  it('on a wide screen, opens the time editor', async () => {
+    fakeScreen(false)
+    const wrapper = mountCard({ totalMs: 60_000 })
+    const total = wrapper.find('[data-test="task-total"]')
+    expect(total.element.tagName).toBe('BUTTON')
+
+    await total.trigger('click')
+
+    expect(wrapper.emitted('edit-time')).toHaveLength(1)
+    expect(wrapper.emitted('info')).toBeUndefined()
+  })
+
+  it('on a phone, is plain text: a tap opens the drawer, which edits the time', async () => {
+    fakeScreen(true)
+    const wrapper = mountCard({ totalMs: 60_000 })
+    const total = wrapper.find('[data-test="task-total"]')
+    expect(total.element.tagName).toBe('SPAN')
+    expect(total.text()).toContain('1m')
+
+    await total.trigger('click')
+
+    expect(wrapper.emitted('edit-time')).toBeUndefined()
+    expect(wrapper.emitted('info')).toHaveLength(1)
+  })
+})

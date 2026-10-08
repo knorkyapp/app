@@ -4,6 +4,7 @@ import { createRouter } from 'vue-router'
 import { routes } from 'vue-router/auto-routes'
 import { i18n } from './i18n'
 import { installPanelGuard } from './router/panelGuard'
+import { installOverlayGuard } from './router/overlayHistory'
 import { appHistory } from './router/history'
 import App from './App.vue'
 import { isTauri } from './storage'
@@ -23,6 +24,7 @@ const router = createRouter({
   routes,
 })
 installPanelGuard(router)
+installOverlayGuard(router) // a link followed inside a drawer replaces its Back entry
 
 async function start(): Promise<void> {
   // The web app comes back from the sign-in page here: finish the sign-in

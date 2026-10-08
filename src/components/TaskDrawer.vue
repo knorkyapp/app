@@ -3,16 +3,21 @@ import { useRouter } from 'vue-router'
 import { SquareArrowOutUpRight, X } from '@lucide/vue'
 import type { Task } from '@/domain/types'
 import TaskDetails from '@/components/TaskDetails.vue'
+import { useBackCloses } from '@/composables/useBackCloses'
 
 const props = defineProps<{ task: Task }>()
 const emit = defineEmits<{ close: [] }>()
 
 const router = useRouter()
+// Back closes the drawer rather than leaving the page under it
+const { release } = useBackCloses(() => emit('close'))
 
-// close the drawer, then open the full-page editor for this task
+// close the drawer, then open the full-page editor for this task — in the
+// drawer's history entry, so Back from the editor returns to the page
 function openFull() {
+  release()
   emit('close')
-  router.push(`/task/${props.task.id}/edit`)
+  router.replace(`/task/${props.task.id}/edit`)
 }
 </script>
 
