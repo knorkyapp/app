@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Check, ChevronDown } from '@lucide/vue'
 import { useContextSwitcher } from '@/composables/useContextSwitcher'
 import { useDataLoading } from '@/composables/useDataLoading'
@@ -12,6 +13,7 @@ import type { Project } from '@/domain/types'
 const switcher = useContextSwitcher()
 const open = ref(false)
 const loading = useDataLoading()
+const { t } = useI18n()
 
 function close() {
   open.value = false
@@ -24,54 +26,83 @@ function pickProject(project: Project) {
   close()
   switcher.pickProject(project)
 }
+function onLabel() {
+  if (!switcher.currentTarget.value) {
+    open.value = !open.value
+    return
+  }
+  close()
+  switcher.openCurrent()
+}
+const labelTitle = computed(() => {
+  const target = switcher.currentTarget.value
+  if (target === 'client') return t('nav.openClient')
+  if (target === 'project') return t('nav.openProjectTasks')
+  return t('nav.switchContext')
+})
 </script>
 
 <template>
   <div class="context" @keydown.escape="close">
-    <button
-      type="button"
-      class="current"
-      data-test="context-switcher"
-      aria-haspopup="menu"
-      :aria-expanded="open"
-      :title="$t('nav.switchContext')"
-      @click="open = !open"
-    >
-      <template v-if="switcher.label.value">
-        <span v-if="switcher.label.value.owner" class="owner">{{
-          switcher.label.value.owner
+    <!-- two buttons, like GitHub: the name opens what is picked, the arrow the
+         list; with nothing picked the name has nowhere to go, so it opens the list -->
+    <div class="current">
+      <button
+        type="button"
+        class="label"
+        data-test="context-label"
+        :title="labelTitle"
+        @click="onLabel"
+      >
+        <template v-if="switcher.label.value">
+          <span v-if="switcher.label.value.owner" class="owner">{{
+            switcher.label.value.owner
+          }}</span>
+          <span v-if="switcher.label.value.owner" class="slash" aria-hidden="true">/</span>
+          <span class="name">{{ switcher.label.value.name }}</span>
+        </template>
+        <span v-else class="placeholder">{{
+          loading.clients.value ? $t('common.loading') : $t('nav.pickClient')
         }}</span>
-        <span v-if="switcher.label.value.owner" class="slash" aria-hidden="true">/</span>
-        <span class="name">{{ switcher.label.value.name }}</span>
-      </template>
-      <span v-else class="placeholder">{{
-        loading.clients.value ? $t('common.loading') : $t('nav.pickClient')
-      }}</span>
-      <ChevronDown :size="14" class="chevron" aria-hidden="true" />
-    </button>
+      </button>
+      <button
+        type="button"
+        class="toggle"
+        data-test="context-toggle"
+        aria-haspopup="menu"
+        :aria-expanded="open"
+        :aria-label="$t('nav.switchContext')"
+        :title="$t('nav.switchContext')"
+        @click="open = !open"
+      >
+        <ChevronDown :size="16" aria-hidden="true" />
+      </button>
+    </div>
 
     <div v-if="open" class="backdrop" @click="close" />
     <ul v-if="open" class="list" role="menu" data-test="context-list">
-      <li v-for="group in switcher.groups.value" :key="group.client?.id ?? 'loose'">
+      <!-- what the sidebar lists: clients, then the projects without one -->
+      <li v-for="client in switcher.clients.value" :key="client.id">
         <button
-          v-if="group.client"
           type="button"
-          class="row client"
+          class="row"
           role="menuitem"
           data-test="context-client"
-          :aria-current="switcher.isCurrentClient(group.client.id)"
-          @click="pickClient(group.client.id)"
+          :aria-current="switcher.isCurrentClient(client.id)"
+          @click="pickClient(client.id)"
         >
-          <span class="dot" :style="{ background: group.client.color }" />
-          <span class="text">{{ group.client.name }}</span>
-          <Check v-if="switcher.isCurrentClient(group.client.id)" :size="16" class="check" />
+          <span class="dot" :style="{ background: client.color }" />
+          <span class="text">{{ client.name }}</span>
+          <Check v-if="switcher.isCurrentClient(client.id)" :size="16" class="check" />
         </button>
-        <p v-else class="heading">{{ $t('nav.noClient') }}</p>
+      </li>
+      <li v-if="switcher.looseProjects.value.length > 0">
+        <p class="heading">{{ $t('nav.noClient') }}</p>
         <button
-          v-for="project in group.projects"
+          v-for="project in switcher.looseProjects.value"
           :key="project.id"
           type="button"
-          class="row project"
+          class="row"
           role="menuitem"
           data-test="context-project"
           :aria-current="switcher.isCurrentProject(project)"
@@ -82,7 +113,9 @@ function pickProject(project: Project) {
           <Check v-if="switcher.isCurrentProject(project)" :size="16" class="check" />
         </button>
       </li>
-      <template v-if="switcher.groups.value.length === 0">
+      <template
+        v-if="switcher.clients.value.length === 0 && switcher.looseProjects.value.length === 0"
+      >
         <li v-if="loading.workspaces.value || loading.clients.value" class="loading-row">
           <LoadingHint />
         </li>
@@ -96,16 +129,20 @@ function pickProject(project: Project) {
 .context {
   min-width: 0;
 }
-/* owner / name: the owner muted, the name bold — the one that can shrink is
-   the owner, so the name stays readable */
 .current {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   max-width: 100%;
   min-width: 0;
+}
+/* owner / name: the owner muted, the name bold — the one that can shrink is
+   the owner, so the name stays readable */
+.label,
+.toggle {
+  display: flex;
+  align-items: center;
   height: 34px;
-  padding: 0 var(--space-2);
   border: none;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -114,8 +151,21 @@ function pickProject(project: Project) {
   font-size: 0.875rem;
   cursor: pointer;
 }
-.current[aria-expanded='true'],
-.current:hover {
+.label {
+  gap: 4px;
+  min-width: 0;
+  padding: 0 var(--space-2);
+}
+/* a whole thumb wide, so the arrow is easy to hit beside the name */
+.toggle {
+  flex: none;
+  justify-content: center;
+  width: 34px;
+  color: var(--text-muted);
+}
+.label:hover,
+.toggle:hover,
+.toggle[aria-expanded='true'] {
   background: var(--surface-hover);
 }
 .owner {
@@ -142,10 +192,6 @@ function pickProject(project: Project) {
 .placeholder {
   color: var(--text-muted);
   font-weight: 500;
-}
-.chevron {
-  flex: none;
-  color: var(--text-muted);
 }
 .backdrop {
   position: fixed;
@@ -186,13 +232,6 @@ function pickProject(project: Project) {
 }
 .row:hover {
   background: var(--surface-hover);
-}
-.row.client {
-  font-weight: 600;
-}
-.row.project {
-  padding-left: calc(var(--space-3) + 18px); /* under the client's name */
-  font-size: 0.875rem;
 }
 .row[aria-current='true'] {
   color: var(--primary);
