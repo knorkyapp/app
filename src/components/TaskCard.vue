@@ -161,6 +161,7 @@ function onCardClick(e: MouseEvent) {
       :total-ms="totalMs"
       :running="running"
       :parallel="parallel"
+      :editable="!isPhone"
       @edit="emit('edit-time')"
     />
     <button
@@ -347,6 +348,17 @@ function onCardClick(e: MouseEvent) {
   }
   .icon.track-alongside.unavailable {
     display: none;
+  }
+  /* a 26px circle is a small target for a thumb: an invisible margin takes
+     the tap area to the row's full height and over the time beside it (plain
+     text here), without moving anything */
+  .icon.track-alongside {
+    position: relative;
+  }
+  .icon.track-alongside::after {
+    content: '';
+    position: absolute;
+    inset: -9px -4px -9px -14px;
   }
 }
 </style>
