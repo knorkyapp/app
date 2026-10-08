@@ -26,6 +26,7 @@ const en = {
     all: 'All',
     close: 'Close',
     undo: 'Undo',
+    loading: 'Loading…',
   },
   markdown: {
     // the label on an attachment chip when the author gave no alt text
@@ -119,6 +120,10 @@ const en = {
     resizeSidebar: 'Resize sidebar',
     menu: 'Menu',
     accountMenu: 'Account',
+    closeMenu: 'Close menu',
+    switchContext: 'Switch client or project',
+    pickClient: 'Choose a client',
+    noClient: 'Without a client',
     signOutFailed: 'Could not sign out: {error}',
     addClientHint: 'Use + to add a client',
     collapse: 'Collapse sidebar',
@@ -1002,6 +1007,7 @@ const de: typeof en = {
     archive: 'Archivieren',
     all: 'Alle',
     close: 'Schließen',
+    loading: 'Lädt…',
   },
   markdown: {
     image: 'Bild',
@@ -1093,6 +1099,10 @@ const de: typeof en = {
     resizeSidebar: 'Seitenleistenbreite ändern',
     menu: 'Menü',
     accountMenu: 'Konto',
+    closeMenu: 'Menü schließen',
+    switchContext: 'Kunde oder Projekt wechseln',
+    pickClient: 'Kunde wählen',
+    noClient: 'Ohne Kunde',
     signOutFailed: 'Abmelden fehlgeschlagen: {error}',
     addClientHint: 'Mit + einen Kunden hinzufügen',
     collapse: 'Seitenleiste einklappen',

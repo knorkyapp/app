@@ -60,9 +60,11 @@ export function useFirstSyncGate() {
       // create it as if there were no gate; nothing is left to re-check.
       console.error('could not check whether the first sync is still pending', e)
       statusChangedWhileChecking = false
+      sync.firstSyncWaiting = false
       await ensureDefaultWorkspace()
       return false
     }
+    sync.firstSyncWaiting = stillPending
     if (stillPending) {
       waitingForFirstSync.value = true
       if (statusChangedWhileChecking) {

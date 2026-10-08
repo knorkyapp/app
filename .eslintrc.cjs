@@ -27,7 +27,6 @@ module.exports = {
       // do not block unrelated work — but a change to one of these files splits
       // it first and takes it off this list (see AGENTS.md).
       files: [
-        'src/pages/index.vue',
         'src/components/WorkGoalCard.vue',
         'src/components/TaskModal.vue',
         'src/components/NowPlaying.vue',

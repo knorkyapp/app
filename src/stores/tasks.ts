@@ -21,6 +21,17 @@ function groupRootOf(tasks: Map<string, Task>, id: string): string {
   return t?.id ?? id
 }
 
+/** Whether an entry that started at `iso` counts toward today, in local time. */
+function startedToday(iso: string): boolean {
+  const s = new Date(iso)
+  const now = new Date()
+  return (
+    s.getFullYear() === now.getFullYear() &&
+    s.getMonth() === now.getMonth() &&
+    s.getDate() === now.getDate()
+  )
+}
+
 /** The parent a row may sit under: null stays null, a child resolves to its root. */
 function clampToGroupRoot(tasks: Map<string, Task>, parentId: string | null): string | null {
   return parentId ? groupRootOf(tasks, parentId) : null
@@ -31,6 +42,9 @@ export const useTasksStore = defineStore('tasks', () => {
   const totals = ref<Map<string, number>>(new Map()) // taskId -> total tracked seconds (finished entries)
   const todayTotals = ref<Map<string, number>>(new Map()) // taskId -> tracked seconds today (finished)
   const lastWorked = ref<Map<string, string>>(new Map()) // taskId -> ISO start of most recent session
+  // ids of the finished entries `totals` holds: a stop already counted by
+  // recordFinished is not counted again, and a running clock knows to stop adding
+  const countedEntryIds = ref<Set<string>>(new Set())
   const loading = ref(false)
   const error = ref<string | null>(null)
   const projectId = ref<string | null>(null)
@@ -71,18 +85,13 @@ export const useTasksStore = defineStore('tasks', () => {
       const m = new Map<string, number>()
       const today = new Map<string, number>()
       const lw = new Map<string, string>()
-      const now = new Date()
-      const y = now.getFullYear()
-      const mo = now.getMonth()
-      const d = now.getDate()
+      const counted = new Set<string>()
       for (const e of all) {
         if (e.endTime) {
           const secs = Math.round(e.durationMs / 1000)
           m.set(e.taskId, (m.get(e.taskId) ?? 0) + secs)
-          const s = new Date(e.startTime)
-          if (s.getFullYear() === y && s.getMonth() === mo && s.getDate() === d) {
-            today.set(e.taskId, (today.get(e.taskId) ?? 0) + secs)
-          }
+          if (startedToday(e.startTime)) today.set(e.taskId, (today.get(e.taskId) ?? 0) + secs)
+          counted.add(e.id)
         }
         const prev = lw.get(e.taskId)
         if (!prev || e.startTime > prev) lw.set(e.taskId, e.startTime)
@@ -90,9 +99,30 @@ export const useTasksStore = defineStore('tasks', () => {
       totals.value = m
       todayTotals.value = today
       lastWorked.value = lw
+      countedEntryIds.value = counted
     } catch (e) {
       error.value = (e as Error).message
     }
+  }
+
+  /**
+   * Count an entry the timer has just stopped, in the same tick it leaves the
+   * running list. Without it the totals lose its live share until the next
+   * loadTotals, and every clock built on them drops back to where it stood
+   * when the timer started. The next loadTotals replaces this with storage's
+   * own figure.
+   */
+  function recordFinished(
+    entry: { id: string; taskId: string; startTime: string },
+    durationMs: number,
+  ) {
+    if (countedEntryIds.value.has(entry.id)) return
+    const secs = Math.round(durationMs / 1000)
+    const add = (map: Map<string, number>) =>
+      new Map(map).set(entry.taskId, (map.get(entry.taskId) ?? 0) + secs)
+    totals.value = add(totals.value)
+    if (startedToday(entry.startTime)) todayTotals.value = add(todayTotals.value)
+    countedEntryIds.value = new Set(countedEntryIds.value).add(entry.id)
   }
 
   async function reload() {
@@ -279,12 +309,14 @@ export const useTasksStore = defineStore('tasks', () => {
     totals,
     todayTotals,
     lastWorked,
+    countedEntryIds,
     loading,
     error,
     projectId,
     load,
     loadAll,
     loadTotals,
+    recordFinished,
     reload,
     create,
     update,

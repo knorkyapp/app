@@ -7,6 +7,9 @@ export const useProjectsStore = defineStore('projects', () => {
   const items = ref<Project[]>([])
   const lookup = ref<Map<string, Project>>(new Map())
   const loading = ref(false)
+  /** Set once the first load has finished: before that, an empty list means
+   *  "not read yet", not "there are none". */
+  const loaded = ref(false)
   const error = ref<string | null>(null)
 
   async function load() {
@@ -19,6 +22,7 @@ export const useProjectsStore = defineStore('projects', () => {
       error.value = (e as Error).message
     } finally {
       loading.value = false
+      loaded.value = true
     }
   }
 
@@ -72,5 +76,5 @@ export const useProjectsStore = defineStore('projects', () => {
     }
   }
 
-  return { items, lookup, loading, error, load, loadAll, create, update, archive }
+  return { items, lookup, loading, loaded, error, load, loadAll, create, update, archive }
 })
