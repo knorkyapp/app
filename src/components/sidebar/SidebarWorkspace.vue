@@ -2,12 +2,14 @@
 import { ChevronRight } from '@lucide/vue'
 import { useViewStore } from '@/stores/view'
 import { useSidebarNavigation } from '@/composables/useSidebarNavigation'
+import { useDataLoading } from '@/composables/useDataLoading'
 import type { SidebarTree } from '@/composables/useSidebarTree'
 import type { Workspace } from '@/domain/types'
 import { entityGlyph } from '@/utils/glyph'
 import WorkspaceMenu from '@/components/WorkspaceMenu.vue'
 import SidebarSavedViews from '@/components/SidebarSavedViews.vue'
 import SidebarEntityRow from './SidebarEntityRow.vue'
+import LoadingHint from '@/components/LoadingHint.vue'
 
 // One workspace in the sidebar: its head (select, fold, drag, menu) and, while
 // unfolded, its clients, loose projects and saved views.
@@ -16,6 +18,7 @@ const emit = defineEmits<{ 'add-project': [] }>()
 
 const view = useViewStore()
 const nav = useSidebarNavigation()
+const loading = useDataLoading()
 </script>
 
 <template>
@@ -86,9 +89,12 @@ const nav = useSidebarNavigation()
         @drop="tree.onClientDrop(c)"
         @dragend="tree.onClientDragEnd"
       />
-      <p v-if="tree.clientsIn(workspace.id).length === 0" class="muted empty-hint label">
-        {{ $t('workspace.emptyClients') }}
-      </p>
+      <template v-if="tree.clientsIn(workspace.id).length === 0">
+        <LoadingHint v-if="loading.clients.value" class="empty-hint label" />
+        <p v-else class="muted empty-hint label">
+          {{ $t('workspace.emptyClients') }}
+        </p>
+      </template>
       <SidebarEntityRow
         v-for="p in tree.looseProjectsIn(workspace.id)"
         :key="p.id"
