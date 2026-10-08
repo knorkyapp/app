@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createMemoryHistory } from 'vue-router'
@@ -112,5 +112,103 @@ describe('FloatingPlayer', () => {
 
     expect(router.currentRoute.value.path).toBe('/')
     expect(useViewStore().selectedClientId).toBe(clientId)
+  })
+
+  describe('the sheet of running timers', () => {
+    let beta: string
+    beforeEach(async () => {
+      const repo = await getRepository()
+      const p = (await repo.listProjects())[0]
+      beta = (await repo.createTask({ projectId: p.id, title: 'Beta' })).id
+      await useDeviceStore().load()
+      await useTimerStore().start(alpha, '')
+      await useTimerStore().startAlongside(beta, '') // the cards' plus button
+    })
+
+    // jsdom has no PointerEvent; a MouseEvent of the same name carries clientY
+    async function swipe(target: ReturnType<VueWrapper['find']>, fromY: number, toY: number) {
+      const fire = (type: string, clientY: number) =>
+        target.element.dispatchEvent(new MouseEvent(type, { clientY, bubbles: true }))
+      fire('pointerdown', fromY)
+      fire('pointermove', toY)
+      fire('pointerup', toY)
+      await flushPromises()
+    }
+
+    it('opens on a swipe up, listing the task and the ones tracked alongside it', async () => {
+      const w = await mountIt()
+      await swipe(w.find('[data-test="floating-player"]'), 700, 600)
+      await flushPromises()
+
+      const rows = w.findAll('[data-test="running-row"]')
+      expect(rows.map((r) => r.find('.row-name').text())).toEqual(['Alpha', 'Beta'])
+      expect(w.find('[data-test="running-sheet"]').attributes('aria-label')).toBe('Running timers')
+    })
+
+    it('does not open on a short drag, nor on a swipe down', async () => {
+      const w = await mountIt()
+      const bar = w.find('[data-test="floating-player"]')
+      await swipe(bar, 700, 690)
+      await swipe(bar, 700, 800)
+      await flushPromises()
+      expect(w.find('[data-test="running-sheet"]').exists()).toBe(false)
+    })
+
+    it('a swipe that starts on the name does not also open the task', async () => {
+      await router.push('/dashboard')
+      const w = await mountIt()
+      const name = w.find('[data-test="floating-player-name"]')
+      await swipe(name, 700, 600)
+      await name.trigger('click') // the click the browser sends after the release
+      await flushPromises()
+      expect(router.currentRoute.value.path).toBe('/dashboard')
+      expect(w.find('[data-test="running-sheet"]').exists()).toBe(true)
+    })
+
+    it('opens from the +N badge too, for anyone who does not swipe', async () => {
+      const w = await mountIt()
+      const extra = w.find('[data-test="floating-player-extra"]')
+      expect(extra.text()).toBe('+1')
+      expect(extra.attributes('aria-label')).toBe('Show running timers')
+      await extra.trigger('click')
+      expect(w.find('[data-test="running-sheet"]').exists()).toBe(true)
+    })
+
+    it('stops one timer from its row, keeping the other', async () => {
+      const w = await mountIt()
+      await w.find('[data-test="floating-player-extra"]').trigger('click')
+      await w.findAll('[data-test="running-stop"]')[1].trigger('click')
+      await flushPromises()
+      expect(useTimerStore().runningEntries.map((e) => e.taskId)).toEqual([alpha])
+      expect(w.findAll('[data-test="running-row"]')).toHaveLength(1)
+    })
+
+    it('opens a task from its row and puts the sheet away', async () => {
+      await router.push('/dashboard')
+      const w = await mountIt()
+      await w.find('[data-test="floating-player-extra"]').trigger('click')
+      await w.findAll('.row-name')[1].trigger('click')
+      await flushPromises()
+      expect(router.currentRoute.value.path).toBe('/')
+      expect(w.find('[data-test="running-sheet"]').exists()).toBe(false)
+    })
+
+    it('closes on a swipe down on its head', async () => {
+      const w = await mountIt()
+      await w.find('[data-test="floating-player-extra"]').trigger('click')
+      await swipe(w.find('.sheet-head'), 300, 400)
+      await flushPromises()
+      expect(w.find('[data-test="running-sheet"]').exists()).toBe(false)
+    })
+
+    it('closes on Back instead of leaving the page', async () => {
+      const w = await mountIt()
+      await w.find('[data-test="floating-player-extra"]').trigger('click')
+      await flushPromises()
+      expect(window.history.state?.overlay).toBeTypeOf('number')
+      window.history.back()
+      // another test's clean-up may pop first: wait for this pop, not any pop
+      await vi.waitFor(() => expect(w.find('[data-test="running-sheet"]').exists()).toBe(false))
+    })
   })
 })
