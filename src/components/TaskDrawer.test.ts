@@ -67,6 +67,14 @@ describe('TaskDrawer', () => {
     expect(wrapper.emitted('close')).toHaveLength(1)
   })
 
+  it('closes on Back instead of leaving the page under it', async () => {
+    const wrapper = mountDrawer(makeTask())
+    const popped = new Promise((r) => window.addEventListener('popstate', r, { once: true }))
+    window.history.back()
+    await popped
+    expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+
   it('navigates to the full edit page and closes on the open-full button', async () => {
     const wrapper = mountDrawer(makeTask({ id: 't42' }))
     await wrapper.find('[data-test="drawer-open-full"]').trigger('click')
