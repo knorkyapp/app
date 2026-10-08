@@ -2,7 +2,14 @@ import { computed } from 'vue'
 import { useClientsStore } from '@/stores/clients'
 import { useProjectsStore } from '@/stores/projects'
 import { useWorkspacesStore } from '@/stores/workspaces'
-import { useSyncStore } from '@/stores/sync'
+import { useSyncStore, type SyncStateName } from '@/stores/sync'
+
+/**
+ * The sync states in which a first download can still finish on its own. In
+ * any other — offline, sign-in refused, stuck, paused, switched, off — waiting
+ * would spin forever; the status bar says what is wrong instead.
+ */
+const CAN_FINISH: ReadonlySet<SyncStateName> = new Set(['connecting', 'online'])
 
 /**
  * Whether a list may still be on its way, so a screen shows a loading
@@ -15,9 +22,14 @@ export function useDataLoading() {
   const clients = useClientsStore()
   const projects = useProjectsStore()
 
+  // no status yet is the moment at launch before sync reports: still waiting
+  const downloading = computed(
+    () => sync.firstSyncWaiting && (sync.status === null || CAN_FINISH.has(sync.status.state)),
+  )
+
   return {
-    workspaces: computed(() => !workspaces.loaded || sync.firstSyncWaiting),
-    clients: computed(() => !clients.loaded || sync.firstSyncWaiting),
-    projects: computed(() => !projects.loaded || sync.firstSyncWaiting),
+    workspaces: computed(() => !workspaces.loaded || downloading.value),
+    clients: computed(() => !clients.loaded || downloading.value),
+    projects: computed(() => !projects.loaded || downloading.value),
   }
 }
