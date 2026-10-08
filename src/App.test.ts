@@ -488,6 +488,27 @@ describe('App defers the default workspace to the sync gate', () => {
     expect(view.selectedWorkspaceId).toBe(ws.allItems[0].id)
   })
 
+  // Just signed in, the account is still downloading: an empty sidebar must
+  // say so, not invite the user to add workspaces and clients they already have.
+  it('shows loading instead of the empty hints until the first sync is done', async () => {
+    const sync = useSyncStore(pinia)
+    vi.spyOn(sync, 'load').mockResolvedValue(undefined)
+    const pendingSpy = vi.spyOn(sync, 'firstSyncPending').mockResolvedValue(true)
+
+    const wrapper = await mountApp()
+
+    expect(wrapper.findAll('[data-test="loading-hint"]').length).toBeGreaterThan(0)
+    expect(wrapper.text()).not.toContain('Use + to add a workspace')
+
+    pendingSpy.mockResolvedValue(false)
+    sync.status = { ...OFF_STATUS, state: 'online', lastSyncedAt: '2026-01-01T00:00:00.000Z' }
+    await flushPromises()
+
+    // an empty account after all: now the hints are true
+    expect(wrapper.find('[data-test="loading-hint"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('No clients in this workspace yet.')
+  })
+
   it('does not act again on a further status event once the default already exists', async () => {
     const sync = useSyncStore(pinia)
     vi.spyOn(sync, 'load').mockResolvedValue(undefined)

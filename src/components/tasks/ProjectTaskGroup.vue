@@ -1,0 +1,70 @@
+<script setup lang="ts">
+import TaskListCard from './TaskListCard.vue'
+import DoneSection from './DoneSection.vue'
+import type { TaskGroup } from '@/composables/useTaskGroups'
+
+// One project's block on the tasks page: its open tasks under last-worked
+// headings, and its done ones folded away below them.
+defineProps<{
+  group: TaskGroup
+  /** the project's name above it, when several projects are listed */
+  showHead: boolean
+  /** a filter is running: the Done section is hidden, see below */
+  filtering: boolean
+}>()
+const emit = defineEmits<{ 'add-task': [projectId: string] }>()
+</script>
+
+<template>
+  <div class="group stack">
+    <div v-if="showHead" class="group-head">
+      <span class="swatch" :style="{ background: group.project.color }" />
+      <h2>{{ group.project.name }}</h2>
+    </div>
+
+    <ul class="cards">
+      <!-- one heading is no information: a lone section renders bare -->
+      <template v-for="section in group.sections" :key="section.key">
+        <li v-if="group.sections.length > 1" class="date-sep" data-test="open-date-sep">
+          {{ section.label }}
+        </li>
+        <TaskListCard
+          v-for="row in section.rows"
+          :key="row.task.id"
+          :task="row.task"
+          :color="group.project.color"
+          :row="row"
+        />
+      </template>
+      <li v-if="group.rows.length === 0 && group.done.length === 0" class="empty-tasks">
+        <span class="muted">{{ $t('tasks.noTasksYet') }}</span>
+        <button data-test="empty-add-task" @click="emit('add-task', group.project.id)">
+          {{ $t('task.new') }}
+        </button>
+      </li>
+    </ul>
+
+    <!-- hidden while filtering: the filter speaks for the open tasks only, and
+         a Done list that ignored it would read as a result that matched -->
+    <DoneSection v-if="group.done.length > 0 && !filtering" :group="group" />
+  </div>
+</template>
+
+<style scoped src="./task-list.css"></style>
+<style scoped>
+.group-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+.group-head h2 {
+  margin: 0;
+}
+.empty-tasks {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+}
+</style>

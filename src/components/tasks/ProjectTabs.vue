@@ -1,0 +1,157 @@
+<script setup lang="ts">
+import { Pencil, Plus } from '@lucide/vue'
+import TaskFilterBox from './TaskFilterBox.vue'
+import { useViewStore } from '@/stores/view'
+import type { Project } from '@/domain/types'
+
+// The tasks page's project pills: "All" and one per project of the scope, a
+// button to add a project, and the in-page filter at the end of the row.
+defineProps<{ projects: Project[] }>()
+const emit = defineEmits<{ 'edit-project': [project: Project]; 'add-project': [] }>()
+/** What the filter field holds. */
+const query = defineModel<string>('query', { required: true })
+const view = useViewStore()
+</script>
+
+<template>
+  <div class="tabs">
+    <button
+      class="tab"
+      :class="{ active: view.selectedProjectId === 'all' }"
+      @click="view.selectProject('all')"
+    >
+      {{ $t('common.all') }}
+    </button>
+    <div
+      v-for="p in projects"
+      :key="p.id"
+      class="tab"
+      :class="{ active: view.selectedProjectId === p.id }"
+      role="button"
+      tabindex="0"
+      @click="view.selectProject(p.id)"
+      @keyup.enter="view.selectProject(p.id)"
+    >
+      <span class="dot" :style="{ background: p.color }" />
+      <span class="tab-name">{{ p.name }}</span>
+      <button
+        v-if="view.selectedProjectId === p.id"
+        class="tab-edit"
+        :data-test="`edit-project-${p.id}`"
+        :title="$t('tasks.editProject')"
+        @click.stop="emit('edit-project', p)"
+      >
+        <Pencil :size="13" />
+      </button>
+    </div>
+
+    <!-- Adding a project extends this very list, so it sits at its end and
+         wraps along with it. Dashed, not solid: the pills beside it are
+         filters you select, this one is an action. -->
+    <button
+      v-if="view.selectedClientId"
+      class="tab-add"
+      data-test="add-project"
+      :title="$t('tasks.newProject')"
+      :aria-label="$t('tasks.newProject')"
+      @click="emit('add-project')"
+    >
+      <Plus :size="14" />
+      {{ $t('tasks.addProject') }}
+    </button>
+
+    <!-- At the end of the project pills: the filter narrows what those pills
+         scope, so it belongs on their row. -->
+    <TaskFilterBox v-if="projects.length > 0" v-model="query" />
+  </div>
+</template>
+
+<style scoped>
+.tabs {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin: var(--space-2) 0;
+}
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background 0.12s ease,
+    color 0.12s ease,
+    border-color 0.12s ease;
+}
+.tab:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--primary) 35%, var(--border));
+}
+.tab.active {
+  background: var(--primary-soft);
+  color: var(--primary);
+  border-color: var(--primary);
+  font-weight: 600;
+}
+.tab .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.tab-name {
+  white-space: nowrap;
+}
+.tab-edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  margin-left: var(--space-1);
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  opacity: 0.7;
+  cursor: pointer;
+}
+.tab-edit:hover {
+  opacity: 1;
+  background: color-mix(in srgb, var(--primary) 18%, transparent);
+}
+/* An action wearing the row's geometry. The dashed outline is what keeps it
+   from reading as one more project to select, and it firms up on hover. */
+.tab-add {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-4);
+  border: 1px dashed var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    border-color 0.12s ease,
+    color 0.12s ease,
+    background 0.12s ease;
+}
+.tab-add:hover {
+  border-style: solid;
+  border-color: var(--text-muted);
+  background: var(--surface);
+  color: var(--text);
+  filter: none;
+}
+</style>

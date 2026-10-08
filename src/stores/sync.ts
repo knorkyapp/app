@@ -59,6 +59,13 @@ export const useSyncStore = defineStore('sync', () => {
   const resyncPending = ref<number | null>(null)
   const resyncBusy = ref(false)
   const resyncError = ref<string | null>(null)
+  /**
+   * True while this device waits for its first sync with the account to
+   * finish (just signed in, or rebuilt), as last answered by
+   * `firstSyncPending()` in the first-sync gate. Empty lists mean "still
+   * downloading" then, not "none".
+   */
+  const firstSyncWaiting = ref(false)
 
   // Guards against subscribing twice: `load()` can be called from more than
   // one mounted component without each one opening its own listener. Set
@@ -235,6 +242,7 @@ export const useSyncStore = defineStore('sync', () => {
     resyncPending,
     resyncBusy,
     resyncError,
+    firstSyncWaiting,
     load,
     firstSyncPending,
     prepare,

@@ -1,0 +1,137 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { useClientsStore } from '@/stores/clients'
+import { useProjectsStore } from '@/stores/projects'
+import { useViewStore } from '@/stores/view'
+import type { Client, Project } from '@/domain/types'
+import { useContextSwitcher } from './useContextSwitcher'
+
+const push = vi.fn()
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push }),
+  useRoute: () => ({ path: '/' }),
+}))
+
+const STAMP = '2026-10-01T00:00:00.000Z'
+function client(id: string, name: string, workspaceId = 'w1'): Client {
+  return {
+    id,
+    workspaceId,
+    name,
+    color: '#3257e8',
+    icon: '',
+    hourlyRateCents: null,
+    currency: 'EUR',
+    lexwareContactId: null,
+    taxType: 'net',
+    taxRatePercentage: 19,
+    goals: [],
+    archived: false,
+    createdAt: STAMP,
+    updatedAt: STAMP,
+    deletedAt: null,
+  }
+}
+function project(id: string, name: string, clientId: string | null, workspaceId = 'w1'): Project {
+  return {
+    id,
+    workspaceId,
+    clientId,
+    name,
+    color: '#0d9488',
+    hourlyRateCents: null,
+    archived: false,
+    createdAt: STAMP,
+    updatedAt: STAMP,
+    deletedAt: null,
+  }
+}
+
+beforeEach(() => {
+  setActivePinia(createPinia())
+  push.mockReset()
+  const clients = useClientsStore()
+  clients.items = [
+    client('c1', 'Müller GmbH'),
+    client('c2', 'Stadtwerke'),
+    client('c9', 'Other', 'w2'),
+  ]
+  clients.lookup = new Map(clients.items.map((c) => [c.id, c]))
+  const projects = useProjectsStore()
+  projects.items = [
+    project('p1', 'Website', 'c1'),
+    project('p2', 'Shop', 'c1'),
+    project('p3', 'Portal', 'c2'),
+    project('p4', 'Internal', null),
+    project('p9', 'Elsewhere', 'c9', 'w2'),
+  ]
+  projects.lookup = new Map(projects.items.map((p) => [p.id, p]))
+})
+
+describe('useContextSwitcher', () => {
+  it('names the client alone while all its projects are shown', () => {
+    useViewStore().selectClient('c1')
+    expect(useContextSwitcher().label.value).toEqual({ owner: null, name: 'Müller GmbH' })
+  })
+
+  it('names client and project, like owner / repo, once a project is picked', () => {
+    const view = useViewStore()
+    view.selectClient('c1')
+    view.selectProject('p2')
+    expect(useContextSwitcher().label.value).toEqual({ owner: 'Müller GmbH', name: 'Shop' })
+  })
+
+  it('names a project without a client on its own', () => {
+    useViewStore().selectLooseProject('p4')
+    expect(useContextSwitcher().label.value).toEqual({ owner: null, name: 'Internal' })
+  })
+
+  it('has no label before anything is picked', () => {
+    expect(useContextSwitcher().label.value).toBeNull()
+  })
+
+  it("lists the workspace's clients with their projects, then the projects without a client", () => {
+    const view = useViewStore()
+    view.selectWorkspace('w1')
+    const groups = useContextSwitcher().groups.value
+    expect(groups.map((g) => [g.client?.name ?? null, g.projects.map((p) => p.name)])).toEqual([
+      ['Müller GmbH', ['Website', 'Shop']],
+      ['Stadtwerke', ['Portal']],
+      [null, ['Internal']],
+    ])
+  })
+
+  it('picks a client with all its projects, and opens the tasks page', () => {
+    const switcher = useContextSwitcher()
+    switcher.pickClient('c2')
+    const view = useViewStore()
+    expect(view.selectedClientId).toBe('c2')
+    expect(view.selectedProjectId).toBe('all')
+    expect(view.selectedWorkspaceId).toBe('w1')
+  })
+
+  it("picks a client's project", () => {
+    useContextSwitcher().pickProject(project('p2', 'Shop', 'c1'))
+    const view = useViewStore()
+    expect(view.selectedClientId).toBe('c1')
+    expect(view.selectedProjectId).toBe('p2')
+  })
+
+  it('picks a project without a client', () => {
+    useContextSwitcher().pickProject(project('p4', 'Internal', null))
+    const view = useViewStore()
+    expect(view.selectedLooseProjectId).toBe('p4')
+    expect(view.selectedClientId).toBeNull()
+  })
+
+  it('marks what is picked', () => {
+    const view = useViewStore()
+    view.selectClient('c1')
+    view.selectProject('p1')
+    const s = useContextSwitcher()
+    expect(s.isCurrentClient('c1')).toBe(false) // a project of it is picked, not all of it
+    expect(s.isCurrentProject(project('p1', 'Website', 'c1'))).toBe(true)
+    view.selectProject('all')
+    expect(s.isCurrentClient('c1')).toBe(true)
+  })
+})

@@ -8,9 +8,12 @@ import { useViewStore } from '@/stores/view'
 import { useSidebarMode } from '@/composables/useSidebarMode'
 import { useSidebarTree } from '@/composables/useSidebarTree'
 import { useSidebarNavigation } from '@/composables/useSidebarNavigation'
+import { useDataLoading } from '@/composables/useDataLoading'
 import type { SidebarDrag } from '@/composables/useSidebarWidth'
 import ProjectModal from '@/components/ProjectModal.vue'
+import LoadingHint from '@/components/LoadingHint.vue'
 import SidebarAccount from '@/components/SidebarAccount.vue'
+import SidebarDrawerHead from './SidebarDrawerHead.vue'
 import SidebarWorkspace from './SidebarWorkspace.vue'
 import SidebarResizeHandle from './SidebarResizeHandle.vue'
 
@@ -26,6 +29,7 @@ const view = useViewStore()
 const mode = useSidebarMode()
 const projects = useProjectsStore()
 const tree = useSidebarTree()
+const loading = useDataLoading()
 const nav = useSidebarNavigation()
 
 // "Add project" from a workspace's menu: a project with no client.
@@ -62,6 +66,7 @@ watch(
     }"
     data-test="sidebar"
   >
+    <SidebarDrawerHead v-if="mode.isPhone.value" />
     <nav>
       <RouterLink to="/dashboard" class="navlink" :title="$t('nav.dashboard')">
         <LayoutDashboard :size="16" />
@@ -78,9 +83,12 @@ watch(
     </nav>
 
     <div class="workspaces">
-      <p v-if="tree.workspaces.value.length === 0" class="muted empty-hint label">
-        {{ $t('nav.addWorkspaceHint') }}
-      </p>
+      <template v-if="tree.workspaces.value.length === 0">
+        <LoadingHint v-if="loading.workspaces.value" class="empty-hint label" />
+        <p v-else class="muted empty-hint label">
+          {{ $t('nav.addWorkspaceHint') }}
+        </p>
+      </template>
       <SidebarWorkspace
         v-for="w in tree.workspaces.value"
         :key="w.id"

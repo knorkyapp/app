@@ -169,6 +169,9 @@ export const useTimerStore = defineStore('timer', () => {
   }
 
   function liveCreditedFor(id: string, now: number): number {
+    // Already in the finished totals (a reload saw it stopped before this list
+    // dropped it): adding the live share too would count it twice.
+    if (useTasksStore().countedEntryIds.has(id)) return 0
     const seg = segments.get(id)
     return seg ? liveCreditedMs(seg, now) : 0
   }
@@ -335,9 +338,20 @@ export const useTimerStore = defineStore('timer', () => {
       runningEntries.value = open
       const now = Date.now()
       const speed = speedFor(open.length)
+      // This device's own clock is ahead of storage, which only holds the last
+      // beat (up to 15 s old): re-seeding from it would make the clock jump back
+      // every time a page reads the set again. Another device's entry is
+      // re-derived from its owner's beat, as always.
+      const previous = new Map(segments)
       segments.clear()
       for (const e of open) {
-        segments.set(e.id, segmentFor(e, now, speed))
+        const kept = ownedByThisDevice(e) ? previous.get(e.id) : undefined
+        segments.set(
+          e.id,
+          kept
+            ? { bankedMs: liveCreditedMs(kept, now), segmentStartMs: now, speed }
+            : segmentFor(e, now, speed),
+        )
       }
       // Only this device's own entries. The resume set means "what THIS device
       // was doing when it was last stopped", and a task running on another
@@ -435,6 +449,8 @@ export const useTimerStore = defineStore('timer', () => {
       const banked = Math.round(liveCreditedMs(seg, now))
       await repo.stopTimer(id, banked, await thisDeviceId())
       segments.delete(id)
+      const stoppedEntry = runningEntries.value.find((e) => e.id === id)
+      if (stoppedEntry) useTasksStore().recordFinished(stoppedEntry, banked)
       runningEntries.value = runningEntries.value.filter((e) => e.id !== id)
       markLocalMutation()
       await rebalance(now)
@@ -470,6 +486,7 @@ export const useTimerStore = defineStore('timer', () => {
         const banked = seg ? Math.round(liveCreditedMs(seg, now)) : e.durationMs
         await repo.stopTimer(e.id, banked, device.id ?? '')
         segments.delete(e.id)
+        useTasksStore().recordFinished(e, banked)
         stopped.add(e.id)
       }
       runningEntries.value = runningEntries.value.filter((e) => !stopped.has(e.id))
@@ -565,6 +582,7 @@ export const useTimerStore = defineStore('timer', () => {
         )
         await repo.setEntryDuration(e.id, banked, device.id ?? '')
         segments.delete(e.id)
+        useTasksStore().recordFinished(e, banked)
         stopped.add(e.id)
       }
       // Not `= []`: a timer running on another machine is still running, and
