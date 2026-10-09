@@ -5,6 +5,7 @@ import { useTimerStore } from '@/stores/timer'
 import { useEntriesStore } from '@/stores/entries'
 import { useToastsStore } from '@/stores/toasts'
 import { useElapsed } from '@/composables/useElapsed'
+import { useGroupTimer } from '@/composables/useGroupTimer'
 import type { Task } from '@/domain/types'
 
 /** Today, local midnight to midnight, as the entries store asks for it. */
@@ -119,6 +120,7 @@ export function useTaskTimerActions() {
     confirmStart,
     cancelStart,
     trackAlongside,
+    ...useGroupTimer(reloadTotals),
     toggleDone,
   }
 }

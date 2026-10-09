@@ -22,6 +22,8 @@ export interface TaskListContext {
   rename(task: Task, title: string): void
   play(taskId: string): void
   trackAlongside(taskId: string): void
+  isGroupRunning(headId: string): boolean
+  playGroup(headId: string): void
   info(task: Task): void
   editTime(task: Task): void
   toggleDone(task: Task): void

@@ -323,6 +323,7 @@ export const useTasksStore = defineStore('tasks', () => {
     reorder,
     move,
     ungroup,
+    siblingsOf,
     toggleDone,
   }
 })
