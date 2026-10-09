@@ -12,6 +12,7 @@
 
 import type { IssueSource, Repository } from '@/storage/Repository'
 import { applyImportPlan } from './applyImportPlan'
+import { breakEditSchema } from '@/domain/schemas'
 
 const DEFAULT_COLOR = '#3257e8'
 const ENTRY_START_HOUR = '09:00:00' // synthesized local start time for day totals
@@ -92,12 +93,18 @@ export interface PlannedEntry {
   startTime: string
   endTime: string
 }
+export interface PlannedBreak {
+  startTime: string
+  endTime: string
+  note: string
+}
 export interface ImportPlan {
   clients: PlannedClient[]
   projects: PlannedProject[]
   tasks: PlannedTask[]
   entries: PlannedEntry[]
   links: PlannedLink[]
+  breaks: PlannedBreak[]
 }
 /** What an import added. A record an earlier import already wrote is merged
  *  into, not counted. */
@@ -297,7 +304,23 @@ export function parseSuperProductivity(raw: unknown): ImportPlan {
     tasks: tasksOut,
     entries: entriesOut,
     links: linksOut,
+    breaks: parseBreaks((raw as { breaks?: unknown }).breaks),
   }
+}
+
+/**
+ * Our own backups carry breaks beside SP's `data`; SP's files have none. A
+ * break that is malformed or does not end after it starts is left out, as a
+ * day with no time is.
+ */
+function parseBreaks(raw: unknown): PlannedBreak[] {
+  if (!Array.isArray(raw)) return []
+  return raw.flatMap((b) => {
+    const parsed = breakEditSchema.safeParse(b)
+    if (!parsed.success || parsed.data.endTime === null) return []
+    const { startTime, endTime, note } = parsed.data
+    return [{ startTime, endTime, note }]
+  })
 }
 
 /** What a link resolver can tell about one issue. */

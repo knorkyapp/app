@@ -6,6 +6,7 @@
 // Task      -> SP Task    (projectId = its client's project)
 // TimeEntry -> SP timeSpentOnDay { localDate: ms }, summed per day
 // TaskLink  -> SP task `trackerIssue` (an extra key; see below)
+// Break     -> `breaks` beside SP's `data` (SP has no breaks; it ignores the key)
 //
 // A Workspace has no SP counterpart, so one backup flattens every workspace
 // into one project list. Client-less projects have no client
@@ -18,7 +19,7 @@
 // task needs a project or a tag. buildSuperProductivityBackup is pure so those
 // invariants can be asserted in a unit test.
 
-import type { Client, Project, Task, TimeEntry, Workspace } from '@/domain/types'
+import type { Break, Client, Project, Task, TimeEntry, Workspace } from '@/domain/types'
 import type { Repository, TaskLink } from '@/storage/Repository'
 import {
   SP_CROSS_MODEL_VERSION,
@@ -41,6 +42,14 @@ export interface BackupSnapshot {
   tasks: Task[]
   entries: TimeEntry[]
   links: TaskLink[]
+  breaks?: Break[]
+}
+
+/** A finished break as the backup carries it. */
+export interface BackupBreak {
+  startTime: string
+  endTime: string
+  note: string
 }
 
 export interface SpBackup {
@@ -48,19 +57,21 @@ export interface SpBackup {
   lastUpdate: number
   crossModelVersion: number
   data: Record<string, unknown>
+  breaks: BackupBreak[]
 }
 
 /** Read every entity the backup needs, archived and done included. */
 export async function collectBackupSnapshot(repo: Repository): Promise<BackupSnapshot> {
-  const [workspaces, clients, projects, tasks, entries, links] = await Promise.all([
+  const [workspaces, clients, projects, tasks, entries, links, breaks] = await Promise.all([
     repo.listAllWorkspaces(),
     repo.listAllClients(),
     repo.listAllProjects(),
     repo.listTasks({ includeDone: true }),
     repo.listEntries(ALL_TIME),
     repo.listTaskLinks(),
+    repo.listBreaks(ALL_TIME.from, ALL_TIME.to),
   ])
-  return { workspaces, clients, projects, tasks, entries, links }
+  return { workspaces, clients, projects, tasks, entries, links, breaks }
 }
 
 interface EntityStore<T> {
@@ -295,6 +306,7 @@ export function buildSuperProductivityBackup(
     timestamp: nowMs,
     lastUpdate: nowMs,
     crossModelVersion: SP_CROSS_MODEL_VERSION,
+    breaks: finishedBreaks(snapshot.breaks ?? []),
     data: {
       task: store(spTasks as { id: string }[]),
       project: store(projectList as { id: string }[]),
@@ -325,6 +337,13 @@ export function buildSuperProductivityBackup(
       globalConfig: spDefaultGlobalConfig(locale),
     },
   }
+}
+
+/** Finished breaks only: a running one has no end to restore yet. */
+function finishedBreaks(breaks: Break[]): BackupBreak[] {
+  return breaks.flatMap((b) =>
+    b.endTime ? [{ startTime: b.startTime, endTime: b.endTime, note: b.note }] : [],
+  )
 }
 
 /** Read the repository and serialize it as an SP backup document. */

@@ -360,6 +360,57 @@ describe('round trip through the importer', () => {
     expect(task.title).toBe('Refactor login form')
   })
 
+  // SP has no breaks: they travel in a key of their own beside SP's `data`.
+  it('carries finished breaks, and a second import does not double them', async () => {
+    const { repo } = await seed()
+    await repo.addBreak('d', '2026-06-17T10:00:00.000Z', '2026-06-17T10:20:00.000Z', 'coffee')
+    await repo.startBreak('d', '') // still running: not a finished break yet
+    const backup = await createSuperProductivityBackup(repo, NOW)
+    assertSpRelatedModelDataValid(backup)
+    expect(backup.breaks).toEqual([
+      {
+        startTime: '2026-06-17T10:00:00.000Z',
+        endTime: '2026-06-17T10:20:00.000Z',
+        note: 'coffee',
+      },
+    ])
+
+    const fresh = createMemoryAdapter()
+    const ws = await fresh.createWorkspace({ name: 'Restored', color: '#000000' })
+    const { importSuperProductivity } = await import('./superProductivityImport')
+    await importSuperProductivity(fresh, backup, ws.id)
+    await importSuperProductivity(fresh, backup, ws.id)
+
+    const all = await fresh.listBreaks('2026-01-01T00:00:00.000Z', '2027-01-01T00:00:00.000Z')
+    expect(all).toMatchObject([
+      {
+        startTime: '2026-06-17T10:00:00.000Z',
+        endTime: '2026-06-17T10:20:00.000Z',
+        note: 'coffee',
+      },
+    ])
+  })
+
+  it('skips a malformed break in the file and imports the rest', async () => {
+    const { repo } = await seed()
+    const backup = await createSuperProductivityBackup(repo, NOW)
+    const raw = {
+      ...backup,
+      breaks: [
+        { startTime: 'yesterday', endTime: '2026-06-17T10:20:00.000Z' },
+        { startTime: '2026-06-17T11:00:00.000Z', endTime: '2026-06-17T10:00:00.000Z' },
+        { startTime: '2026-06-17T12:00:00.000Z', endTime: '2026-06-17T12:30:00.000Z' },
+      ],
+    }
+    const fresh = createMemoryAdapter()
+    const ws = await fresh.createWorkspace({ name: 'Restored', color: '#000000' })
+    const { importSuperProductivity } = await import('./superProductivityImport')
+    await importSuperProductivity(fresh, raw, ws.id)
+
+    const all = await fresh.listBreaks('2026-01-01T00:00:00.000Z', '2027-01-01T00:00:00.000Z')
+    expect(all.map((b) => b.startTime)).toEqual(['2026-06-17T12:00:00.000Z'])
+  })
+
   it('survives a full re-import into a fresh repository', async () => {
     const { repo } = await seed()
     const backup = await createSuperProductivityBackup(repo, NOW)
