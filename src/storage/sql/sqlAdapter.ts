@@ -1,6 +1,7 @@
 import { systemClock, uuidGen, type Clock, type IdGen, type Repository } from '../Repository'
 import type { SqlContext } from './common'
 import type { SqlExecutor } from './executor'
+import * as breaks from './breaks'
 import * as clients from './clients'
 import * as entries from './entries'
 import * as invoiceExports from './invoiceExports'
@@ -97,6 +98,13 @@ export function createSqlAdapter(
     updateEntry: (id, patch, baseline) => entries.updateEntry(ctx, id, patch, baseline),
     deleteEntry: (id) => entries.deleteEntry(ctx, id),
     claimRunningEntry: (id, deviceId) => entries.claimRunningEntry(ctx, id, deviceId),
+    startBreak: (deviceId, note) => breaks.startBreak(ctx, deviceId, note),
+    endBreak: (id, endIso) => breaks.endBreak(ctx, id, endIso),
+    updateBreak: (id, patch) => breaks.updateBreak(ctx, id, patch),
+    deleteBreak: (id) => breaks.deleteBreak(ctx, id),
+    runningBreak: () => breaks.runningBreak(ctx),
+    latestFinishedBreak: () => breaks.latestFinishedBreak(ctx),
+    listBreaks: (fromIso, toIso) => breaks.listBreaks(ctx, fromIso, toIso),
 
     search: (query) => search.search(ctx, query),
 
