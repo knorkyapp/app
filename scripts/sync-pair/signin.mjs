@@ -5,7 +5,7 @@ import { waitFor } from './launch.mjs'
 const t = (id) => `[data-test="${id}"]`
 
 /** Logto's sign-in page: username, then password (one page or two). */
-async function loginAtLogto(env, page) {
+export async function loginAtLogto(env, page) {
   await page.waitForSelector('input[name="identifier"]', { timeout: 30_000 })
   await page.fill('input[name="identifier"]', env.username)
   const password = page.locator('input[name="password"]')
