@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
 import { useTimerStore } from '@/stores/timer'
+import { useBreaksStore } from '@/stores/breaks'
 import { useDeviceStore } from '@/stores/device'
 import { useSettingsStore } from '@/stores/settings'
 import { useClientsStore } from '@/stores/clients'
@@ -34,6 +35,7 @@ import FloatingPlayer from '@/components/FloatingPlayer.vue'
 const clients = useClientsStore()
 const view = useViewStore()
 const timer = useTimerStore()
+const breaks = useBreaksStore()
 const device = useDeviceStore()
 const settings = useSettingsStore()
 const projects = useProjectsStore()
@@ -93,6 +95,7 @@ onMounted(async () => {
     view.selectWorkspace(clients.items[0].workspaceId)
   }
   await timer.init()
+  await breaks.load()
   await device.load()
   timePrompt.checkClosedGap()
   await taskbar.listenForToggle()
