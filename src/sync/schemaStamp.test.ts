@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest'
 import type { DatabaseSync } from 'node:sqlite'
 import { openFakePowerSync } from './testing/fakePowerSync'
 import { syncSqlOver } from './testing/fakeSyncDb'
-import { readColumns } from './tables'
 import {
   checkSchema,
   rebuildForSchema,
@@ -71,7 +70,7 @@ describe('rebuildForSchema', () => {
     addWorkspace(fake.raw)
     fake.markSynced()
 
-    const kept = await rebuildForSchema(fake.db, await readColumns(fake.sql))
+    const kept = await rebuildForSchema(fake.db)
 
     expect(kept).toBe(0)
     expect(await count(fake.sql, 'workspaces')).toBe(0)
@@ -85,7 +84,7 @@ describe('rebuildForSchema', () => {
     addWorkspace(fake.raw)
     fake.queue({ op: 'PUT', type: 'workspaces', id: 'w1', data: { name: 'W' } })
 
-    const kept = await rebuildForSchema(fake.db, await readColumns(fake.sql))
+    const kept = await rebuildForSchema(fake.db)
 
     expect(kept).toBe(1)
     const [rejection] = await fake.sql.getAll<{
@@ -97,5 +96,19 @@ describe('rebuildForSchema', () => {
     expect(rejection.reason).toBe(SCHEMA_UPDATE_REASON)
     expect(JSON.parse(rejection.local_row)).toMatchObject({ id: 'w1', name: 'W' })
     expect(await count(fake.sql, 'ps_crud')).toBe(0)
+  })
+
+  /** A browser that ran a build from before a table existed: the upgrade must not need it. */
+  it('rebuilds a database built before a synced table was added', async () => {
+    const fake = await openFakePowerSync()
+    addWorkspace(fake.raw)
+    fake.raw.exec('DROP TABLE breaks')
+    fake.queue({ op: 'PUT', type: 'workspaces', id: 'w1', data: { name: 'W' } })
+
+    const kept = await rebuildForSchema(fake.db)
+
+    expect(kept).toBe(1)
+    expect(await count(fake.sql, 'breaks')).toBe(0) // the table exists again
+    expect(await checkSchema(fake.sql)).toBe('current')
   })
 })

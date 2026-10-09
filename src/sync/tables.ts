@@ -70,13 +70,28 @@ export interface ColumnReader {
  * `schema.sql` applied — so adding a column there cannot leave sync behind.
  */
 export async function readColumns(db: ColumnReader): Promise<TableColumns> {
+  return columnsOf(db, false)
+}
+
+/**
+ * The columns of the synced tables a database has, skipping any it lacks: a
+ * database built by an older release, before that table existed.
+ */
+export async function readExistingColumns(db: ColumnReader): Promise<TableColumns> {
+  return columnsOf(db, true)
+}
+
+async function columnsOf(db: ColumnReader, skipMissing: boolean): Promise<TableColumns> {
   const columns = new Map<SyncedTable, ColumnInfo[]>()
   for (const table of SYNCED_TABLES) {
     const rows = await db.getAll<{ name: string; dflt_value: string | null }>(
       'SELECT name, dflt_value FROM pragma_table_info(?) ORDER BY cid',
       [table],
     )
-    if (rows.length === 0) throw new Error(`the local database has no ${table} table`)
+    if (rows.length === 0) {
+      if (skipMissing) continue
+      throw new Error(`the local database has no ${table} table`)
+    }
     columns.set(
       table,
       rows.map((r) => ({ name: r.name, default: r.dflt_value })),

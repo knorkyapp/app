@@ -36,7 +36,7 @@ export async function openWebDatabase(): Promise<WebDatabase> {
   if ((await checkSchema(db)) === 'outdated') {
     // Before the triggers exist and before sync connects: nothing may queue
     // or arrive while the tables are rebuilt.
-    const kept = await rebuildForSchema(db, await readColumns(db))
+    const kept = await rebuildForSchema(db)
     console.info(`sync: rebuilt the database for a new schema; ${kept} change(s) kept as not saved`)
   } else {
     await db.writeTransaction(async (tx) => {

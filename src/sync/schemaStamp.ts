@@ -3,7 +3,7 @@ import { recordWithSnapshots, snapshotRow } from './rejections'
 import { rebuildTables } from './rebuild'
 import { schemaStatements } from './schemaSql'
 import { getOptional, type SyncSql } from './sql'
-import type { TableColumns } from './tables'
+import { readExistingColumns } from './tables'
 
 /**
  * The browser's database has no migrations: `schema.sql` creates its tables
@@ -66,14 +66,16 @@ export async function stampSchema(db: SyncSql): Promise<void> {
  * cannot go up in the old shape: it is kept in the not-saved list, with the row
  * as it was, rather than lost. Resolves to how many were kept.
  *
- * `columns` are the old tables' columns, for those snapshots. Run before sync
- * connects and before the upload triggers exist, as `openWebDatabase` does.
+ * The snapshots use the old tables' columns. An older build may lack a table
+ * this one has; no change can be waiting in a table that does not exist. Run
+ * before sync connects and before the upload triggers exist, as
+ * `openWebDatabase` does.
  */
-export async function rebuildForSchema(
-  db: { writeTransaction<T>(fn: (tx: SyncSql) => Promise<T>): Promise<T> },
-  columns: TableColumns,
-): Promise<number> {
+export async function rebuildForSchema(db: {
+  writeTransaction<T>(fn: (tx: SyncSql) => Promise<T>): Promise<T>
+}): Promise<number> {
   return db.writeTransaction(async (tx) => {
+    const columns = await readExistingColumns(tx)
     const entries = await pendingEntries(tx)
     const kept = []
     for (const entry of entries) {
