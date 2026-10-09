@@ -21,6 +21,7 @@ export async function wipeData(db: SyncSql, withRejections: boolean): Promise<vo
   // invoice_exports before clients: it references clients(id) without
   // ON DELETE CASCADE, so deleting the clients first fails the foreign key.
   for (const table of [
+    'breaks',
     'invoice_exports',
     'time_entries',
     'task_tags',

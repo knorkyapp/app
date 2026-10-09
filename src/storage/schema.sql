@@ -109,6 +109,24 @@ CREATE TABLE IF NOT EXISTS time_entries (
   _extra            TEXT
 );
 
+-- A break: time tracked as not working. Its own table, never a time entry, so
+-- no sum of work time can include it. No task and no workspace: a break
+-- belongs to the person. No duration: the length is end_time - start_time.
+CREATE TABLE IF NOT EXISTS breaks (
+  id                TEXT PRIMARY KEY,
+  start_time        TEXT NOT NULL,
+  -- NULL while the break is running
+  end_time          TEXT,
+  note              TEXT NOT NULL DEFAULT '',
+  -- The device that started the break: ending it there resumes that device's
+  -- tasks.
+  owner_device_id   TEXT,
+  created_at        TEXT NOT NULL,
+  updated_at        TEXT NOT NULL,
+  deleted_at        TEXT,
+  _extra            TEXT
+);
+
 -- A task's link to an issue in an external tracker. `id` is derived from the
 -- pair below, never random: two devices linking the same task to the same
 -- source must produce the same id, so the second write is an update rather
@@ -171,6 +189,7 @@ CREATE TABLE IF NOT EXISTS saved_views (
 );
 
 CREATE INDEX IF NOT EXISTS idx_entries_start ON time_entries(start_time);
+CREATE INDEX IF NOT EXISTS idx_breaks_start ON breaks(start_time);
 CREATE INDEX IF NOT EXISTS idx_tasks_project ON tasks(project_id);
 CREATE INDEX IF NOT EXISTS idx_projects_client ON projects(client_id);
 CREATE INDEX IF NOT EXISTS idx_workspaces_sort ON workspaces(sort_order);

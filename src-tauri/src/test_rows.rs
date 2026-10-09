@@ -67,6 +67,10 @@ pub fn insert(conn: &Connection, table: &str, cols: &[(&str, Value)]) -> String 
             ("identifier", text_static("#42")),
             ("url", text_static("https://example.invalid/42")),
         ],
+        "breaks" => &[
+            ("start_time", text_static("2026-01-01T12:00:00.000Z")),
+            ("end_time", text_static("2026-01-01T12:30:00.000Z")),
+        ],
         _ => &[],
     };
     for (col, value) in defaults {

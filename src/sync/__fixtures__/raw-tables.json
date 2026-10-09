@@ -607,5 +607,55 @@
       "deleted_at"
     ],
     "table_name": "invoice_exports"
+  },
+  {
+    "clear": null,
+    "delete": {
+      "params": ["Id"],
+      "sql": "DELETE FROM breaks WHERE id = ?"
+    },
+    "ignore_empty_update": true,
+    "include_metadata": false,
+    "insert_only": false,
+    "local_only": false,
+    "name": "breaks",
+    "put": {
+      "params": [
+        "Id",
+        {
+          "Column": "start_time"
+        },
+        {
+          "Column": "end_time"
+        },
+        {
+          "Column": "note"
+        },
+        {
+          "Column": "owner_device_id"
+        },
+        {
+          "Column": "created_at"
+        },
+        {
+          "Column": "updated_at"
+        },
+        {
+          "Column": "deleted_at"
+        },
+        "Rest"
+      ],
+      "sql": "INSERT INTO breaks (id, start_time, end_time, note, owner_device_id, created_at, updated_at, deleted_at, _extra) VALUES (?, ?, ?, COALESCE(?, ''), ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET start_time = excluded.start_time, end_time = excluded.end_time, note = excluded.note, owner_device_id = excluded.owner_device_id, created_at = excluded.created_at, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at, _extra = excluded._extra"
+    },
+    "synced_columns": [
+      "start_time",
+      "end_time",
+      "note",
+      "owner_device_id",
+      "created_at",
+      "updated_at",
+      "deleted_at"
+    ],
+    "table_name": "breaks"
   }
 ]
