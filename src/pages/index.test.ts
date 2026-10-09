@@ -802,7 +802,7 @@ describe('Tasks page (merged timer + tasks)', () => {
     expect(wrapper.find('[data-test="ungroup"]').exists()).toBe(false)
   })
 
-  it('folds a group away with the minus toggle and back with plus', async () => {
+  it('folds a group away with the chip on its head, and back', async () => {
     const repo = await getRepository()
     const all = await repo.listTasks({ includeDone: true })
     const projectId = all.find((t) => t.title === 'Build')!.projectId
@@ -813,21 +813,47 @@ describe('Tasks page (merged timer + tasks)', () => {
     const wrapper = mount(Tasks, { global: { plugins: [createPinia()] } })
     await flushPromises()
 
-    // only the group head carries the toggle
+    // only the group head carries the chip, which counts its children
     expect(wrapper.findAll('[data-test="collapse-group"]')).toHaveLength(1)
+    expect(wrapper.find('[data-test="collapse-group"]').text()).toBe('1')
 
     await wrapper.find('[data-test="collapse-group"]').trigger('click')
     await flushPromises()
-    // minus hides the child, keeps the head
+    // folding hides the child, keeps the head
     expect(wrapper.findAll('[data-test="task-title"]').map((w) => w.text())).toEqual(['Second'])
 
     await wrapper.find('[data-test="collapse-group"]').trigger('click')
     await flushPromises()
-    // plus brings the group back in head-first order
+    // unfolding brings the group back in head-first order
     expect(wrapper.findAll('[data-test="task-title"]').map((w) => w.text())).toEqual([
       'Second',
       'Build',
     ])
+  })
+
+  it("starts every task in a group from the head's group lane, then stops them", async () => {
+    const repo = await getRepository()
+    const all = await repo.listTasks({ includeDone: true })
+    const projectId = all.find((t) => t.title === 'Build')!.projectId
+    const second = await repo.createTask({ projectId, title: 'Second' })
+    const build = all.find((t) => t.title === 'Build')!
+    await repo.updateTask({ ...build, parentId: second.id }, build)
+
+    const wrapper = mount(Tasks, { global: { plugins: [createPinia()] } })
+    await flushPromises()
+
+    // only the group head has the lane; its own play stays beside it
+    expect(wrapper.findAll('[data-test="start-group"]')).toHaveLength(1)
+    await wrapper.find('[data-test="start-group"]').trigger('click')
+    await flushPromises()
+
+    const timer = useTimerStore()
+    expect(timer.runningEntries.map((e) => e.taskId).sort()).toEqual([build.id, second.id].sort())
+    expect(wrapper.findAll('.task.running')).toHaveLength(2)
+
+    await wrapper.find('[data-test="stop-group"]').trigger('click')
+    await flushPromises()
+    expect(timer.runningEntries).toHaveLength(0)
   })
 
   it('joins an existing group when dropped onto a grouped card (one level only)', async () => {

@@ -39,6 +39,7 @@ const treeProps = computed(() => {
     depth: props.row.depth,
     childCount: props.row.childCount,
     collapsed: view.collapsedGroups.has(id),
+    groupRunning: props.row.childCount > 0 && list.isGroupRunning(id),
     draggable: true,
     dragging: list.draggingId.value === id,
     dragOver: over && list.dragZone.value !== 'group',
@@ -56,6 +57,7 @@ const treeListeners = computed(() => {
     drop: () => list.drop(task),
     dragend: () => list.dragEnd(),
     toggleCollapse: () => view.toggleGroup(task.id),
+    playGroup: () => list.playGroup(task.id),
   }
 })
 </script>
