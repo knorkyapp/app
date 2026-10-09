@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { DONE_FOLD_MS, DONE_HOLD_MS } from '@/utils/doneTransition'
 import { __resetIsPhone, PHONE_MAX_WIDTH } from '@/composables/useIsPhone'
+import { drag } from '@/composables/testing/pointer'
 import TaskCard from './TaskCard.vue'
 import type { Tag, Task } from '@/domain/types'
 
@@ -200,5 +201,79 @@ describe('TaskCard time click', () => {
 
     expect(wrapper.emitted('edit-time')).toBeUndefined()
     expect(wrapper.emitted('info')).toHaveLength(1)
+  })
+})
+
+describe('TaskCard swipes', () => {
+  beforeEach(() => {
+    __resetIsPhone()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    __resetIsPhone()
+  })
+
+  async function swipeCard(wrapper: ReturnType<typeof mountCard>, dx: number) {
+    await flushPromises() // the swipe listeners bind once the card is there
+    drag(
+      wrapper.find('[data-test="task-title"]').element,
+      { x: 200 },
+      {
+        x: 200 + dx,
+      },
+    )
+    await flushPromises()
+  }
+
+  it('on a phone, a swipe left tracks the task alongside, as the plus does', async () => {
+    fakeScreen(true)
+    const wrapper = mountCard({ anyRunning: true })
+
+    await swipeCard(wrapper, -120)
+
+    expect(wrapper.emitted('trackAlongside')).toEqual([['t1']])
+    expect(wrapper.emitted('info')).toBeUndefined() // the swipe is not also a tap
+  })
+
+  it('a running task has nothing to add: a swipe left does nothing', async () => {
+    fakeScreen(true)
+    const wrapper = mountCard({ running: true, anyRunning: true })
+
+    await swipeCard(wrapper, -120)
+
+    expect(wrapper.emitted('trackAlongside')).toBeUndefined()
+  })
+
+  it('on a phone, a swipe right marks it done, with the same hold as the done lane', async () => {
+    fakeScreen(true)
+    const wrapper = mountCard()
+
+    await swipeCard(wrapper, 120)
+
+    expect(wrapper.find('[data-test="task-card"]').classes()).toContain('leaving')
+    await vi.advanceTimersByTimeAsync(DONE_HOLD_MS + DONE_FOLD_MS)
+    expect(wrapper.emitted('toggle-done')).toHaveLength(1)
+  })
+
+  it('a short drag is not a swipe', async () => {
+    fakeScreen(true)
+    const wrapper = mountCard({ anyRunning: true })
+
+    await swipeCard(wrapper, -30)
+
+    expect(wrapper.emitted('trackAlongside')).toBeUndefined()
+  })
+
+  it('on a wide screen, the card does not swipe', async () => {
+    fakeScreen(false)
+    const wrapper = mountCard({ anyRunning: true })
+
+    await swipeCard(wrapper, -120)
+    await swipeCard(wrapper, 120)
+
+    expect(wrapper.emitted('trackAlongside')).toBeUndefined()
+    expect(wrapper.find('[data-test="task-card"]').classes()).not.toContain('leaving')
   })
 })

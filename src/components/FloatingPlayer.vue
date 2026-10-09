@@ -4,7 +4,7 @@ import { useTasksStore } from '@/stores/tasks'
 import { useTimerControls } from '@/composables/useTimerControls'
 import { useGoToTask } from '@/composables/useGoToTask'
 import { useAnimatedWidth } from '@/composables/useAnimatedWidth'
-import { useVerticalSwipe } from '@/composables/useVerticalSwipe'
+import { useSwipe } from '@/composables/useSwipe'
 import { useBackCloses } from '@/composables/useBackCloses'
 import RunningSheet from '@/components/player/RunningSheet.vue'
 
@@ -29,7 +29,7 @@ const label = computed(() => (controls.anyOwnedRunning ? 'top.pauseTimer' : 'tas
 
 // Swipe the bar up (or tap +N) for the sheet of running timers; Back closes it.
 const sheetOpen = ref(false)
-const swipe = useVerticalSwipe('up', () => (sheetOpen.value = true))
+const swipe = useSwipe(root, { up: () => (sheetOpen.value = true) })
 useBackCloses(
   () => (sheetOpen.value = false),
   () => sheetOpen.value,
@@ -43,9 +43,7 @@ useBackCloses(
     class="floating-player"
     :class="{ running: controls.anyOwnedRunning }"
     data-test="floating-player"
-    :style="{ '--lift': `${swipe.offset.value}px` }"
-    v-on="swipe.handlers"
-    @click.capture="swipe.onClickCapture"
+    :style="{ '--lift': `${swipe.offset.value.y}px` }"
   >
     <button
       type="button"

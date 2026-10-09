@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Square } from '@lucide/vue'
 import { ownedByThisDevice, useTimerStore } from '@/stores/timer'
@@ -8,7 +8,7 @@ import { useProjectsStore } from '@/stores/projects'
 import { useElapsed } from '@/composables/useElapsed'
 import { useTimerControls } from '@/composables/useTimerControls'
 import { useGoToTask } from '@/composables/useGoToTask'
-import { useVerticalSwipe } from '@/composables/useVerticalSwipe'
+import { useSwipe } from '@/composables/useSwipe'
 import LiveClock from '@/components/LiveClock.vue'
 import type { TimeEntry } from '@/domain/types'
 
@@ -57,7 +57,8 @@ async function stopAll() {
   emit('close')
 }
 
-const swipe = useVerticalSwipe('down', () => emit('close'))
+const head = ref<HTMLElement | null>(null)
+const swipe = useSwipe(head, { down: () => emit('close') })
 </script>
 
 <template>
@@ -74,10 +75,10 @@ const swipe = useVerticalSwipe('down', () => emit('close'))
         aria-modal="true"
         :aria-label="$t('top.runningTitle')"
         data-test="running-sheet"
-        :style="{ transform: swipe.offset.value ? `translateY(${swipe.offset.value}px)` : '' }"
+        :style="{ transform: swipe.offset.value.y ? `translateY(${swipe.offset.value.y}px)` : '' }"
       >
         <!-- the swipe down lives on the head, so a long list still scrolls -->
-        <header class="sheet-head" v-on="swipe.handlers" @click.capture="swipe.onClickCapture">
+        <header ref="head" class="sheet-head">
           <span class="grabber" aria-hidden="true" />
           <h2 class="sheet-title">{{ $t('top.runningTitle') }}</h2>
         </header>
