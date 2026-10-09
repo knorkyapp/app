@@ -48,6 +48,7 @@ fn wipe(conn: &Connection, with_rejections: bool) -> Result<(), String> {
          -- ON DELETE CASCADE, so deleting the clients first aborts on the
          -- foreign key
          DELETE FROM invoice_exports;
+         DELETE FROM breaks;
          DELETE FROM time_entries;
          DELETE FROM tasks;
          DELETE FROM projects;
@@ -84,6 +85,7 @@ pub fn rebuild_database(conn: &Connection) -> Result<(), String> {
          -- the rebuild with rows pointing at clients that no longer exist,
          -- and it is what stops a month being billed twice
          DROP TABLE IF EXISTS invoice_exports;
+         DROP TABLE IF EXISTS breaks;
          DROP TABLE IF EXISTS task_links;
          DROP TABLE IF EXISTS task_tags;
          DROP TABLE IF EXISTS time_entries;

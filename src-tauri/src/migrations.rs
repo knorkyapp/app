@@ -100,6 +100,11 @@ pub static MIGRATIONS: &[Migration] = &[
             "../migrations/0002_task_link_details_optional.sql"
         ))],
     },
+    Migration {
+        version: 3,
+        name: "breaks",
+        steps: &[Step::Sql(include_str!("../migrations/0003_breaks.sql"))],
+    },
 ];
 
 /// The highest version in a list. Written once and shared with `run`, so the
@@ -711,6 +716,46 @@ mod tests {
     }
 
     #[test]
+    fn migration_three_adds_an_empty_breaks_table_and_keeps_every_entry() {
+        // A file at migration 2 holding a time entry, as every desktop has today.
+        let c = Connection::open_in_memory().unwrap();
+        run(&c, &MIGRATIONS[..2]).unwrap();
+        c.execute_batch(
+            "INSERT INTO workspaces (id, name, color, created_at, updated_at)
+               VALUES ('w', 'W', '#000000', 't', 't');
+             INSERT INTO projects (id, workspace_id, name, color, created_at, updated_at)
+               VALUES ('p', 'w', 'P', '#000000', 't', 't');
+             INSERT INTO tasks (id, project_id, title, created_at, updated_at)
+               VALUES ('t1', 'p', 'Build', 't', 't');
+             INSERT INTO time_entries (id, task_id, start_time, end_time, duration_ms, created_at, updated_at)
+               VALUES ('e1', 't1', '2026-10-09T09:00:00.000Z', '2026-10-09T10:00:00.000Z', 3600000, 't', 't');",
+        )
+        .unwrap();
+
+        assert_eq!(run(&c, MIGRATIONS).unwrap(), 3);
+
+        let breaks: i64 = c
+            .query_row("SELECT COUNT(*) FROM breaks", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(breaks, 0);
+        let entries: i64 = c
+            .query_row("SELECT COUNT(*) FROM time_entries", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(entries, 1);
+        // A running break: no end, the note defaults to empty.
+        c.execute(
+            "INSERT INTO breaks (id, start_time, created_at, updated_at)
+               VALUES ('b1', '2026-10-09T12:00:00.000Z', 't', 't')",
+            [],
+        )
+        .unwrap();
+        let note: String = c
+            .query_row("SELECT note FROM breaks WHERE id = 'b1'", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(note, "");
+    }
+
+    #[test]
     fn migration_two_keeps_every_link_and_lets_a_new_one_lack_its_details() {
         // A file at migration 1 holding a link, as every desktop has today.
         let c = Connection::open_in_memory().unwrap();
@@ -727,7 +772,7 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(run(&c, MIGRATIONS).unwrap(), 2);
+        assert_eq!(run(&c, &MIGRATIONS[..2]).unwrap(), 2);
 
         let kept: (String, String) = c
             .query_row(
