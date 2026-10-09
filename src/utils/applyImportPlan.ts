@@ -57,7 +57,29 @@ export async function applyImportPlan(
   const projectId = await writeProjects(w, plan, clientId)
   const { taskId, mergedTasks } = await writeTasks(w, plan, projectId)
   await writeEntries(w, plan, taskId, mergedTasks)
+  await writeBreaks(repo, plan)
   return counts
+}
+
+/**
+ * Breaks belong to no workspace. One whose start is already stored was
+ * written by an earlier import of the same file and is skipped. One the
+ * repository refuses (an end still in the future, from a clock that ran
+ * ahead) is skipped too: it must not undo the rest of the import.
+ */
+async function writeBreaks(repo: Repository, plan: ImportPlan): Promise<void> {
+  if (plan.breaks.length === 0) return
+  const stored = await repo.listBreaks('0001-01-01T00:00:00.000Z', '9999-12-31T23:59:59.999Z')
+  const starts = new Set(stored.map((b) => Date.parse(b.startTime)))
+  for (const b of plan.breaks) {
+    if (starts.has(Date.parse(b.startTime))) continue
+    try {
+      await repo.addBreak('', b.startTime, b.endTime, b.note)
+      starts.add(Date.parse(b.startTime))
+    } catch {
+      // refused: see above
+    }
+  }
 }
 
 /**
