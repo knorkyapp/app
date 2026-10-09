@@ -60,6 +60,17 @@ function describeEntry(fields: Fields, deps: DescribeDeps): string | null {
     : deps.t('sync.rejections.entryOpen', { task, start: deps.time(start), date })
 }
 
+/** "A break from 12:00 to 12:30 on 2026-10-09", or null. */
+function describeBreak(fields: Fields, deps: DescribeDeps): string | null {
+  const start = text(fields.start_time)
+  if (!start) return null
+  const end = text(fields.end_time)
+  const date = deps.date(start)
+  return end
+    ? deps.t('sync.rejections.break', { start: deps.time(start), end: deps.time(end), date })
+    : deps.t('sync.rejections.breakOpen', { start: deps.time(start), date })
+}
+
 /** The task a joined row points at, quoted — or null when it is not here. */
 function quotedTask(fields: Fields, deps: DescribeDeps): string | null {
   const taskId = text(fields.task_id)
@@ -96,6 +107,10 @@ function subject(r: Rejection, fields: Fields, deps: DescribeDeps): string {
   if (r.tableName === 'time_entries') {
     const entry = describeEntry(fields, deps)
     if (entry) return entry
+  }
+  if (r.tableName === 'breaks') {
+    const brk = describeBreak(fields, deps)
+    if (brk) return brk
   }
   if (r.tableName === 'task_links') {
     const link = describeLink(fields, deps)

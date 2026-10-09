@@ -7,6 +7,7 @@ import { useTaskLinksStore } from './taskLinks'
 import { useSavedViewsStore } from './savedViews'
 import { useInvoiceExportsStore } from './invoiceExports'
 import { useEntriesStore } from './entries'
+import { useBreaksStore } from './breaks'
 
 /**
  * Re-reads every store that mirrors a table PowerSync can write to from
@@ -29,6 +30,7 @@ export async function reloadSynced(): Promise<void> {
   const savedViews = useSavedViewsStore()
   const invoiceExports = useInvoiceExportsStore()
   const entries = useEntriesStore()
+  const breaks = useBreaksStore()
 
   await Promise.all([
     workspaces.load(),
@@ -46,5 +48,6 @@ export async function reloadSynced(): Promise<void> {
     savedViews.load(),
     invoiceExports.load(),
     entries.reload(),
+    breaks.load(), // a break started or ended on another device
   ])
 }

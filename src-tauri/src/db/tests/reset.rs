@@ -332,3 +332,15 @@ fn count_rows(conn: &Connection, table: &str) -> i64 {
     conn.query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0))
         .unwrap()
 }
+
+#[test]
+fn wipe_and_rebuild_clear_breaks() {
+    let c = mem();
+    rows::insert(&c, "breaks", &[]);
+    wipe_all_data(&c).unwrap();
+    assert_eq!(count_rows(&c, "breaks"), 0);
+
+    rows::insert(&c, "breaks", &[]);
+    rebuild_database(&c).unwrap();
+    assert_eq!(count_rows(&c, "breaks"), 0);
+}

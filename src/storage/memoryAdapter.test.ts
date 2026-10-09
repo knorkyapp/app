@@ -2,8 +2,10 @@ import { describe, it, expect } from 'vitest'
 import { createMemoryAdapter } from './memoryAdapter'
 import type { Clock, IdGen } from './Repository'
 import { repositoryContract } from './repository.contract'
+import { breaksContract } from './breaks.contract'
 
 repositoryContract('memoryAdapter', createMemoryAdapter)
+breaksContract('memoryAdapter', createMemoryAdapter)
 
 /** Deterministic seams. */
 function fixtures() {

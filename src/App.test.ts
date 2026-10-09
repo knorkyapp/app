@@ -8,6 +8,7 @@ import { SIDEBAR_MIN_WIDTH, useSettingsStore } from '@/stores/settings'
 import { RESIZE_KEY_STEP } from '@/composables/useResizeHandle'
 import type { IdleReturn } from '@/composables/useIdleWatcher'
 import { useTimerStore } from '@/stores/timer'
+import { useBreaksStore } from '@/stores/breaks'
 import { DISCOVERY_INTERVAL_MS } from '@/composables/useRemoteTimerDiscovery'
 import { useWorkspacesStore } from '@/stores/workspaces'
 import { useViewStore } from '@/stores/view'
@@ -345,6 +346,14 @@ describe('App wires up the remote timer discovery beat', () => {
     await vi.advanceTimersByTimeAsync(0)
     return wrapper
   }
+
+  it('knows at launch about a break that is already running', async () => {
+    const repo = await getRepository()
+    const running = await repo.startBreak('device-other', '')
+    const wrapper = await mountApp()
+    expect(useBreaksStore(pinia).running?.id).toBe(running.id)
+    wrapper.unmount()
+  })
 
   it('shows a timer started on another device after mounting, within one discovery beat', async () => {
     const wrapper = await mountApp()

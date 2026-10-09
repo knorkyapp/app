@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect, vi } from 'vitest'
-import { ApiError, type OpResult, type SyncApi, type UploadOp } from './api'
+import { ApiError, PROTOCOL, type OpResult, type SyncApi, type UploadOp } from './api'
 import { MAX_OPS, SyncConnector } from './connector'
 import { CONFLICT, PARENT_REFUSED, listRejections } from './rejections'
 import { openFakeSyncDb, type FakeSyncDb } from './testing/fakeSyncDb'
@@ -145,7 +145,7 @@ describe('the sync connector', () => {
     const onPaused = vi.fn()
     const { api } = scriptedApi([() => new ApiError('upgrade-required', 'too old', 426)])
     await expect(connector(db, api, onPaused).uploadData(db.database)).rejects.toThrow('too old')
-    expect(onPaused).toHaveBeenCalledWith(1)
+    expect(onPaused).toHaveBeenCalledWith(PROTOCOL)
     expect(db.queued()).toHaveLength(1)
   })
 

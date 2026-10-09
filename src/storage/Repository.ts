@@ -1,4 +1,5 @@
 import type {
+  Break,
   Client,
   ClientUpdate,
   EntryQuery,
@@ -42,6 +43,13 @@ export interface EntryPatch {
   endTime: string | null
   note: string
   taskId?: string
+}
+
+/** Fields a break edit may change. */
+export interface BreakPatch {
+  startTime: string
+  endTime: string | null
+  note: string
 }
 
 /** A manually created (already finished) time entry. */
@@ -242,6 +250,15 @@ export interface Repository {
    *  `claimRunningEntry` in sql/entries.ts for the exact rule this mirrors on both
    *  adapters. */
   claimRunningEntry(id: string, deviceId: string): Promise<TimeEntry>
+
+  // breaks — their own table, never time entries (see src/stores/breaks.ts)
+  startBreak(deviceId: string, note: string): Promise<Break> // running, start = now; refused while one runs
+  endBreak(id: string, endIso: string): Promise<Break>
+  updateBreak(id: string, patch: BreakPatch): Promise<Break> // start may not be in the future
+  deleteBreak(id: string): Promise<void> // soft delete
+  runningBreak(): Promise<Break | null>
+  latestFinishedBreak(): Promise<Break | null> // the one that ended last
+  listBreaks(fromIso: string, toIso: string): Promise<Break[]> // overlapping the range, oldest first
 
   // search
   search(query: string): Promise<SearchResult[]>

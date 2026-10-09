@@ -58,4 +58,26 @@ describe('describeRejection', () => {
 
     expect(text).toContain(reason)
   })
+
+  it('names a refused break by its times, in English and German', () => {
+    const finished = rejection({
+      tableName: 'breaks',
+      rowId: 'b1',
+      data: JSON.stringify({ start_time: '12:00', end_time: '12:30' }),
+      code: 409,
+      reason: 'conflict',
+    })
+    const open = rejection({
+      tableName: 'breaks',
+      rowId: 'b2',
+      data: JSON.stringify({ start_time: '12:00' }),
+      code: 409,
+      reason: 'conflict',
+    })
+    expect(describeRejection(finished, deps())).toContain('A break from 12:00 to 12:30')
+    expect(describeRejection(open, deps())).toContain('A break started at 12:00')
+    i18n.global.locale.value = 'de'
+    expect(describeRejection(finished, deps())).toContain('Eine Pause von 12:00 bis 12:30')
+    expect(describeRejection(open, deps())).toContain('Eine Pause, begonnen um 12:00')
+  })
 })
