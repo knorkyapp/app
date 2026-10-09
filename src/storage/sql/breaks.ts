@@ -44,6 +44,28 @@ export async function startBreak(ctx: SqlContext, deviceId: string, note: string
   })
 }
 
+/** A finished break with given times, e.g. idle time counted as a break. */
+export async function addBreak(
+  ctx: SqlContext,
+  deviceId: string,
+  startIso: string,
+  endIso: string,
+  note: string,
+): Promise<Break> {
+  const next = breakEditSchema.parse({ startTime: startIso, endTime: endIso, note })
+  const now = ctx.clock.nowIso()
+  if (endIso > now) throw new Error('endTime must not be in the future')
+  return ctx.db.transaction(async (tx) => {
+    const id = ctx.ids.next()
+    await tx.run(
+      `INSERT INTO breaks (id, start_time, end_time, note, owner_device_id, created_at, updated_at, deleted_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6, NULL)`,
+      [id, next.startTime, next.endTime, next.note, deviceId, now],
+    )
+    return getBreak(tx, id)
+  })
+}
+
 export async function endBreak(ctx: SqlContext, id: string, endIso: string): Promise<Break> {
   return ctx.db.transaction(async (tx) => {
     const b = await getBreak(tx, id)

@@ -99,6 +99,7 @@ export function createSqlAdapter(
     deleteEntry: (id) => entries.deleteEntry(ctx, id),
     claimRunningEntry: (id, deviceId) => entries.claimRunningEntry(ctx, id, deviceId),
     startBreak: (deviceId, note) => breaks.startBreak(ctx, deviceId, note),
+    addBreak: (deviceId, start, end, note) => breaks.addBreak(ctx, deviceId, start, end, note),
     endBreak: (id, endIso) => breaks.endBreak(ctx, id, endIso),
     updateBreak: (id, patch) => breaks.updateBreak(ctx, id, patch),
     deleteBreak: (id) => breaks.deleteBreak(ctx, id),

@@ -142,6 +142,22 @@ describe('breaks store', () => {
     expect(ended.endTime).toBe('2026-10-09T09:01:00.001Z') // just after its start
   })
 
+  it('records a finished break for this device and counts from its end', async () => {
+    const breaks = useBreaksStore()
+    const b = await breaks.record('2026-10-09T08:30:00.000Z', '2026-10-09T08:50:00.000Z')
+    expect(b).toMatchObject({ ownerDeviceId: 'device-a', endTime: '2026-10-09T08:50:00.000Z' })
+    expect(breaks.lastBreakEnd).toBe('2026-10-09T08:50:00.000Z')
+    expect(breaks.running).toBeNull()
+  })
+
+  it('a refused record says why and rethrows', async () => {
+    const breaks = useBreaksStore()
+    await expect(
+      breaks.record('2026-10-09T08:30:00.000Z', '2026-10-09T08:30:00.000Z'),
+    ).rejects.toThrow()
+    expect(breaks.error).toMatch('endTime must be after startTime')
+  })
+
   it('breaks are not work: a day of work and a break totals only the work', async () => {
     const [a] = await seedTwoTasks()
     const timer = useTimerStore()

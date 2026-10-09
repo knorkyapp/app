@@ -1163,6 +1163,23 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       breaks.set(b.id, b)
       return b
     },
+    async addBreak(deviceId: string, startIso: string, endIso: string, note: string) {
+      const next = breakEditSchema.parse({ startTime: startIso, endTime: endIso, note })
+      const now = clock.nowIso()
+      if (endIso > now) throw new Error('endTime must not be in the future')
+      const b: Break = {
+        id: ids.next(),
+        startTime: next.startTime,
+        endTime: next.endTime,
+        note: next.note,
+        ownerDeviceId: deviceId,
+        createdAt: now,
+        updatedAt: now,
+        deletedAt: null,
+      }
+      breaks.set(b.id, b)
+      return b
+    },
     async endBreak(id: string, endIso: string) {
       const b = breaks.get(id)
       if (!b) throw new Error(`break ${id} not found`)
