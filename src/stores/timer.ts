@@ -5,6 +5,7 @@ import { getRepository } from '@/storage'
 import type { TimeEntry } from '@/domain/types'
 import { liveCreditedMs, speedFor, type RunningSegment } from '@/utils/parallelTiming'
 import { useTasksStore } from './tasks'
+import { useBreaksStore } from './breaks'
 import { useDeviceStore } from './device'
 import { settingKey } from '@/config/app'
 import { OWNER_SILENCE_MS } from '@/storage/sql/entries'
@@ -394,6 +395,7 @@ export const useTimerStore = defineStore('timer', () => {
     error.value = null
     markLocalMutation() // opens the window; any beat already reading is now stale
     try {
+      await useBreaksStore().endIfRunning() // work and a break never overlap
       await reactivateIfDone(taskId)
       await stopAll()
       const repo = await getRepository()
@@ -415,6 +417,7 @@ export const useTimerStore = defineStore('timer', () => {
     error.value = null
     markLocalMutation()
     try {
+      await useBreaksStore().endIfRunning() // work and a break never overlap
       await reactivateIfDone(taskId)
       const repo = await getRepository()
       const now = Date.now()
