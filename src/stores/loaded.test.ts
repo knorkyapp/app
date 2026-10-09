@@ -6,7 +6,7 @@ import type { Repository } from '@/storage/Repository'
 import { useClientsStore } from './clients'
 import { useProjectsStore } from './projects'
 import { useWorkspacesStore } from './workspaces'
-import { useSyncStore } from './sync'
+import { useSyncStore, type SyncStatusView } from './sync'
 import { useDataLoading } from '@/composables/useDataLoading'
 
 // `loaded` tells "not read yet" apart from "there are none", which is what
@@ -62,4 +62,39 @@ describe('useDataLoading', () => {
     expect(loading.projects.value).toBe(true)
     expect(loading.workspaces.value).toBe(true)
   })
+
+  it.each(['offline', 'signin', 'stuck', 'paused', 'switched', 'off'] as const)(
+    'stops waiting when the sync is %s: the download cannot finish, so no endless spinner',
+    async (state) => {
+      const loading = useDataLoading()
+      await useClientsStore().load()
+      const sync = useSyncStore()
+      sync.firstSyncWaiting = true
+      sync.status = { ...status(), state }
+      expect(loading.clients.value).toBe(false)
+    },
+  )
+
+  it('keeps waiting while the sync is connecting or online', async () => {
+    const loading = useDataLoading()
+    await useClientsStore().load()
+    const sync = useSyncStore()
+    sync.firstSyncWaiting = true
+    sync.status = { ...status(), state: 'connecting' }
+    expect(loading.clients.value).toBe(true)
+    sync.status = { ...status(), state: 'online', downloading: true }
+    expect(loading.clients.value).toBe(true)
+  })
 })
+
+function status(): SyncStatusView {
+  return {
+    state: 'online',
+    uploading: false,
+    downloading: false,
+    lastSyncedAt: null,
+    pending: 0,
+    rejections: 0,
+    message: null,
+  }
+}
