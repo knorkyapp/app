@@ -4,6 +4,9 @@ import { useTasksStore } from '@/stores/tasks'
 import { useTimerControls } from '@/composables/useTimerControls'
 import { useGoToTask } from '@/composables/useGoToTask'
 import { useAnimatedWidth } from '@/composables/useAnimatedWidth'
+import { useVerticalSwipe } from '@/composables/useVerticalSwipe'
+import { useBackCloses } from '@/composables/useBackCloses'
+import RunningSheet from '@/components/player/RunningSheet.vue'
 
 // The phone's timer: a bar floating at the foot of the screen, with the
 // play/pause button and the task it acts on — the same task and the same action
@@ -23,6 +26,14 @@ const root = ref<HTMLElement | null>(null)
 useAnimatedWidth(root, () => [title.value, controls.extraCount])
 
 const label = computed(() => (controls.anyOwnedRunning ? 'top.pauseTimer' : 'tasks.startTimer'))
+
+// Swipe the bar up (or tap +N) for the sheet of running timers; Back closes it.
+const sheetOpen = ref(false)
+const swipe = useVerticalSwipe('up', () => (sheetOpen.value = true))
+useBackCloses(
+  () => (sheetOpen.value = false),
+  () => sheetOpen.value,
+)
 </script>
 
 <template>
@@ -32,6 +43,9 @@ const label = computed(() => (controls.anyOwnedRunning ? 'top.pauseTimer' : 'tas
     class="floating-player"
     :class="{ running: controls.anyOwnedRunning }"
     data-test="floating-player"
+    :style="{ '--lift': `${swipe.offset.value}px` }"
+    v-on="swipe.handlers"
+    @click.capture="swipe.onClickCapture"
   >
     <button
       type="button"
@@ -69,10 +83,19 @@ const label = computed(() => (controls.anyOwnedRunning ? 'top.pauseTimer' : 'tas
     >
       {{ title }}
     </button>
-    <span v-if="controls.extraCount > 0" class="extra" data-test="floating-player-extra"
-      >+{{ controls.extraCount }}</span
+    <button
+      v-if="controls.extraCount > 0"
+      type="button"
+      class="extra"
+      data-test="floating-player-extra"
+      :title="$t('top.showRunning')"
+      :aria-label="$t('top.showRunning')"
+      @click="sheetOpen = true"
     >
+      +{{ controls.extraCount }}
+    </button>
   </div>
+  <RunningSheet :open="sheetOpen" @close="sheetOpen = false" />
 </template>
 
 <style scoped>
@@ -82,7 +105,10 @@ const label = computed(() => (controls.anyOwnedRunning ? 'top.pauseTimer' : 'tas
   left: 50%;
   bottom: calc(26px + var(--gutter) + var(--space-3));
   z-index: 45; /* above a side panel (40), under the sidebar panel (59) */
-  transform: translateX(-50%);
+  /* --lift follows a swipe up a little, as a hint the sheet is coming */
+  transform: translate(-50%, var(--lift, 0px));
+  transition: transform 0.12s ease;
+  touch-action: none; /* a vertical swipe here is ours, not the page's scroll */
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -134,7 +160,11 @@ const label = computed(() => (controls.anyOwnedRunning ? 'top.pauseTimer' : 'tas
 }
 .extra {
   flex: none;
-  padding: 0 var(--space-1);
+  min-height: 32px;
+  padding: 0 var(--space-2);
+  border: none;
+  font-family: inherit;
+  cursor: pointer;
   border-radius: var(--radius-sm);
   background: var(--primary-soft);
   color: var(--primary);
