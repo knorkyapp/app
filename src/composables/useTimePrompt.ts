@@ -2,6 +2,9 @@ import { ref } from 'vue'
 import { ownedByThisDevice, useTimerStore } from '@/stores/timer'
 import { useSettingsStore } from '@/stores/settings'
 import { useTasksStore } from '@/stores/tasks'
+import { useBreaksStore } from '@/stores/breaks'
+import { useToastsStore } from '@/stores/toasts'
+import { i18n } from '@/i18n'
 import { useIdleWatcher, type IdleReturn } from '@/composables/useIdleWatcher'
 import { mergeAway, shouldPrompt } from '@/composables/idle'
 import { detectClosedGap, readHeartbeat } from '@/composables/timerHeartbeat'
@@ -99,5 +102,23 @@ export function useTimePrompt() {
     prompt.value = null
   }
 
-  return { prompt, checkClosedGap, keep, discard }
+  /**
+   * Discard the away time from the task, then save it as a break: it was not
+   * work, but it was not nothing either. The break runs up to the moment the
+   * timers start again, so no time falls between the two.
+   */
+  async function countAsBreak(): Promise<void> {
+    const p = prompt.value
+    if (!p) return
+    const endIso = new Date().toISOString()
+    await discard()
+    try {
+      await useBreaksStore().record(p.idleStartIso, endIso)
+    } catch (e) {
+      const error = (e as Error).message
+      useToastsStore().show({ message: i18n.global.t('idle.breakFailed', { error }) })
+    }
+  }
+
+  return { prompt, checkClosedGap, keep, discard, countAsBreak }
 }

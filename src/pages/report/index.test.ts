@@ -242,6 +242,7 @@ async function mountReport(
     withSavedView?: boolean
     withSpanningTask?: boolean
     withLinkedTask?: boolean
+    withBreak?: boolean
   } = {},
 ) {
   const pinia = createPinia()
@@ -261,6 +262,10 @@ async function mountReport(
   if (opts.withSavedView) await seedSavedView()
   if (opts.withSpanningTask) await seedTaskSpanningDays()
   if (opts.withLinkedTask) await seedLinkedTask()
+  if (opts.withBreak) {
+    const repo = await getRepository()
+    await repo.addBreak('d', '2026-08-15T12:00:00.000Z', '2026-08-15T12:45:00.000Z', '')
+  }
 
   await router.push({ path: '/report', query: opts.route ?? {} })
   await router.isReady()
@@ -365,6 +370,22 @@ describe('Report overview page', () => {
 
     expect(wrapper.find('[data-test="report-loading"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="report-unresolved"]').exists()).toBe(false)
+  })
+})
+
+describe('Report break time', () => {
+  const AUGUST = { from: '2026-08-01T00:00:00.000Z', to: '2026-09-01T00:00:00.000Z' }
+
+  it('shows the break time in the range beside the work totals', async () => {
+    const wrapper = await mountReport({ route: AUGUST, withBreak: true })
+    const stat = wrapper.find('[data-test="report-breaks"]')
+    expect(stat.text()).toContain('45m')
+    expect(stat.text()).toContain('Breaks')
+  })
+
+  it('shows no break line when the range holds no break', async () => {
+    const wrapper = await mountReport({ route: AUGUST })
+    expect(wrapper.find('[data-test="report-breaks"]').exists()).toBe(false)
   })
 })
 

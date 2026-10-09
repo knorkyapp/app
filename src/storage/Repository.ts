@@ -254,6 +254,7 @@ export interface Repository {
   // breaks — their own table, never time entries (see src/stores/breaks.ts)
   startBreak(deviceId: string, note: string): Promise<Break> // running, start = now; refused while one runs
   endBreak(id: string, endIso: string): Promise<Break>
+  addBreak(deviceId: string, startIso: string, endIso: string, note: string): Promise<Break> // finished; end may not be in the future
   updateBreak(id: string, patch: BreakPatch): Promise<Break> // start may not be in the future
   deleteBreak(id: string): Promise<void> // soft delete
   runningBreak(): Promise<Break | null>
