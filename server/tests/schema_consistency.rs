@@ -1,5 +1,5 @@
 //! The Postgres mirror, the app's `schema.sql`, the `powersync` publication
-//! and the sync rules must all agree on the same eleven tables and columns.
+//! and the sync rules must all agree on the same twelve tables and columns.
 //! Nothing at runtime checks this — these two tests, plus the version-skew
 //! guard below, are the check.
 
@@ -58,7 +58,7 @@ async fn postgres_mirrors_every_app_column(pool: PgPool) {
 /// PowerSync replicates what the publication names and syncs what the rules
 /// select. The service does not warn when they differ; this test does.
 #[sqlx::test(migrations = "./migrations")]
-async fn publication_rules_and_tables_name_the_same_eleven(pool: PgPool) {
+async fn publication_rules_and_tables_name_the_same_twelve(pool: PgPool) {
     let publication_tables: HashSet<String> = sqlx::query_scalar(
         "SELECT tablename FROM pg_publication_tables WHERE pubname = 'powersync'",
     )
@@ -227,17 +227,17 @@ const CLIENT_SOURCE: &str = include_str!(concat!(
     "/../src-tauri/src/sync/http.rs"
 ));
 
-/// At protocol 1, this is the sorted, hex-SHA-256-hashed
+/// At protocol 2, this is the sorted, hex-SHA-256-hashed
 /// `table:column` list of every synced column (the same surface
 /// `postgres_mirrors_every_app_column` checks) — see
 /// `column_fingerprint`. Bumping `PROTOCOL_VERSION`/`PROTOCOL` for an
 /// unrelated reason does not need this updated; adding, renaming or
 /// removing a synced column does.
-const EXPECTED_PROTOCOL: &str = "1";
+const EXPECTED_PROTOCOL: &str = "2";
 const EXPECTED_COLUMN_FINGERPRINT: &str =
-    "f8a8979319e88bb40b94633db085c784d4b2b6bf7ac438eb2fabc5155c2e913d";
+    "7bbdc2331069338b425875ea0be2fb73d82a45df0ea747b98d7f4142eba0a91a";
 
-/// The sorted `table:column` pairs across the eleven synced tables, hashed —
+/// The sorted `table:column` pairs across the twelve synced tables, hashed —
 /// changes whenever a synced column is added, renamed or removed, and only
 /// then (column *type* changes are caught by `postgres_mirrors_every_app_column`
 /// instead, and don't need a protocol bump on their own).

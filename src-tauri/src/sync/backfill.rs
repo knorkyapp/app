@@ -225,7 +225,7 @@ mod tests {
         let (_dir, opened) = open_db().await;
         let conn = opened.db.writer().await.unwrap();
 
-        // One row in every one of the eleven synced tables: a workspace, a
+        // One row in every one of the twelve synced tables: a workspace, a
         // client with a goal, a project, a task carrying a tag and a link, a
         // finished time entry, a saved view, an invoice export.
         let ws = rows::workspace(&conn);
@@ -258,6 +258,7 @@ mod tests {
         rows::entry(&conn, &task);
         rows::insert(&conn, "saved_views", &[("workspace_id", text(&ws))]);
         rows::insert(&conn, "invoice_exports", &[("client_id", text(&client))]);
+        rows::insert(&conn, "breaks", &[]);
 
         let per_table: HashMap<&str, i64> = SYNCED_TABLES
             .iter()
@@ -265,8 +266,8 @@ mod tests {
             .collect();
         let total: i64 = per_table.values().sum();
         assert_eq!(
-            total, 11,
-            "expected one row in each of the 11 synced tables: {per_table:?}"
+            total, 12,
+            "expected one row in each of the 12 synced tables: {per_table:?}"
         );
 
         // Install the ordinary CRUD triggers too, the way sign-in would: the
@@ -284,7 +285,7 @@ mod tests {
             .unwrap()
             .map(|s| serde_json::from_str(&s.unwrap()).unwrap())
             .collect();
-        assert_eq!(entries.len(), 11);
+        assert_eq!(entries.len(), 12);
 
         let mut by_type: HashMap<String, i64> = HashMap::new();
         for entry in &entries {

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest'
-import { ApiError, type AccessTokenSource } from './api'
+import { ApiError, PROTOCOL, type AccessTokenSource } from './api'
 import { SyncController, type SyncMarkers, type SyncSession } from './controller'
 import { listRejections } from './rejections'
 import { rebuildTables } from './rebuild'
@@ -202,7 +202,7 @@ describe('launch', () => {
   it('stays paused for a refused protocol, and says so', async () => {
     const h = await harness()
     await enabled(h)
-    h.markers.values.pausedFor = 1
+    h.markers.values.pausedFor = PROTOCOL
     const again = await harness({ ps: h.ps, markers: h.markers })
     expect(await again.controller.resume(h.session, h.tokens)).toBe(false)
     expect(again.controller.latestStatus().state).toBe('paused')
@@ -246,7 +246,7 @@ describe('the connector’s pause', () => {
     h.server.uploadStatus = 426
     await expect(h.ps.connector!.uploadData(h.ps.db)).rejects.toBeInstanceOf(ApiError)
     await new Promise((r) => setTimeout(r, 0))
-    expect(h.markers.values.pausedFor).toBe(1)
+    expect(h.markers.values.pausedFor).toBe(PROTOCOL)
     expect(h.ps.connected).toBe(false)
     expect(h.controller.latestStatus().state).toBe('paused')
     h.controller.clearPause()

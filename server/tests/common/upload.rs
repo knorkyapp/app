@@ -15,7 +15,7 @@ use tokio::task::JoinHandle;
 use super::{database_url, spawn_app, test_config, unique_user_id, MockIssuer, AUDIENCE};
 
 /// The upload protocol version this service speaks.
-pub const PROTOCOL: &str = "1";
+pub const PROTOCOL: &str = sync_api::routes::upload::PROTOCOL_VERSION;
 
 /// A running app, its mock issuer, and a pool for seeding and reading back.
 pub struct Harness {

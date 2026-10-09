@@ -107,6 +107,19 @@ export const entryEditSchema = z
     path: ['endTime'],
   })
 
+/** The fields a break edit may change. "Not in the future" needs the
+ *  adapter's clock, so the adapters check it, not this schema. */
+export const breakEditSchema = z
+  .object({
+    startTime: isoDateTime,
+    endTime: isoDateTime.nullable(),
+    note: z.string().default(''),
+  })
+  .refine((v) => v.endTime === null || v.endTime > v.startTime, {
+    message: 'endTime must be after startTime',
+    path: ['endTime'],
+  })
+
 export const newTagSchema = z.object({
   workspaceId: z.string().min(1),
   name: z.string().trim().min(1, 'name is required').max(40),

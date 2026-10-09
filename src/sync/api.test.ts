@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { ApiError, SyncApi, type AccessTokenSource, type UploadOp } from './api'
+import { ApiError, PROTOCOL, SyncApi, type AccessTokenSource, type UploadOp } from './api'
 
 /** A token source handing out `t1`, then `t2` once forced. */
 function tokens(): AccessTokenSource & { calls: Array<[boolean, string | undefined]> } {
@@ -115,7 +115,7 @@ describe('the sync API client', () => {
     })
   })
 
-  it('uploads with the protocol, device and client headers, and the ops as protocol 1 says', async () => {
+  it('uploads with the protocol, device and client headers, and the ops as the protocol says', async () => {
     let request: { url: string; init: RequestInit } | null = null
     const a = api(async (url, init) => {
       request = { url: String(url), init: init! }
@@ -127,7 +127,7 @@ describe('the sync API client', () => {
     expect(results[1]).toEqual({ status: 'rejected', code: 409, reason: 'dup' })
     expect(request!.url).toBe('https://api.example/sync/upload')
     expect(request!.init.headers).toMatchObject({
-      'X-Sync-Protocol': '1',
+      'X-Sync-Protocol': String(PROTOCOL),
       'X-Sync-Device': 'device-1',
       'X-Sync-Client': 'client-9',
       Authorization: 'Bearer t1',

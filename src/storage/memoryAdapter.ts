@@ -1,4 +1,5 @@
 import type {
+  Break,
   Client,
   ClientGoal,
   ClientUpdate,
@@ -20,6 +21,7 @@ import type {
   Workspace,
 } from '@/domain/types'
 import {
+  breakEditSchema,
   entryEditSchema,
   newClientSchema,
   newEntrySchema,
@@ -33,6 +35,7 @@ import {
   newWorkspaceSchema,
 } from '@/domain/schemas'
 import {
+  type BreakPatch,
   type Clock,
   type EntryPatch,
   type IdGen,
@@ -212,9 +215,16 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
   const savedViews = new Map<string, SavedView>()
   const taskTags = new Map<string, string[]>() // taskId -> tagIds
   const invoiceExports = new Map<string, InvoiceExport>()
+  const breaks = new Map<string, Break>()
 
   const live = <T extends { deletedAt: string | null }>(rows: Iterable<T>): T[] =>
     [...rows].filter((r) => r.deletedAt === null)
+
+  // newest first: sync can bring two running breaks (two devices offline)
+  const runningBreakRow = (): Break | null =>
+    live(breaks.values())
+      .filter((b) => b.endTime === null)
+      .sort((a, b) => b.startTime.localeCompare(a.startTime))[0] ?? null
 
   const fullDurationMs = (startIso: string, endIso: string): number =>
     Math.max(0, Date.parse(endIso) - Date.parse(startIso))
@@ -1136,6 +1146,68 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       return next
     },
 
+    // ---- breaks ---- (mirrors src/storage/sql/breaks.ts)
+    async startBreak(deviceId: string, note: string) {
+      if (runningBreakRow()) throw new Error('a break is already running')
+      const now = clock.nowIso()
+      const b: Break = {
+        id: ids.next(),
+        startTime: now,
+        endTime: null,
+        note,
+        ownerDeviceId: deviceId,
+        createdAt: now,
+        updatedAt: now,
+        deletedAt: null,
+      }
+      breaks.set(b.id, b)
+      return b
+    },
+    async endBreak(id: string, endIso: string) {
+      const b = breaks.get(id)
+      if (!b) throw new Error(`break ${id} not found`)
+      if (b.endTime !== null) throw new Error(`break ${id} is not running`)
+      breakEditSchema.parse({ startTime: b.startTime, endTime: endIso, note: b.note })
+      const ended = { ...b, endTime: endIso, updatedAt: clock.nowIso() }
+      breaks.set(id, ended)
+      return ended
+    },
+    async updateBreak(id: string, patch: BreakPatch) {
+      const next = breakEditSchema.parse(patch)
+      if (next.startTime > clock.nowIso()) throw new Error('startTime must not be in the future')
+      const b = breaks.get(id)
+      if (!b) throw new Error(`break ${id} not found`)
+      if (b.endTime !== null && next.endTime === null) {
+        throw new Error('a finished break cannot be reopened')
+      }
+      const edited = { ...b, ...next, updatedAt: clock.nowIso() }
+      breaks.set(id, edited)
+      return edited
+    },
+    async deleteBreak(id: string) {
+      const b = breaks.get(id)
+      if (!b) throw new Error(`break ${id} not found`)
+      const now = clock.nowIso()
+      breaks.set(id, { ...b, deletedAt: now, updatedAt: now })
+    },
+    async runningBreak() {
+      return runningBreakRow()
+    },
+    async latestFinishedBreak() {
+      return live(breaks.values()).reduce<Break | null>(
+        (latest, b) =>
+          b.endTime !== null && (latest === null || b.endTime > (latest.endTime ?? ''))
+            ? b
+            : latest,
+        null,
+      )
+    },
+    async listBreaks(fromIso: string, toIso: string) {
+      return live(breaks.values())
+        .filter((b) => b.startTime < toIso && (b.endTime === null || b.endTime > fromIso))
+        .sort((a, b) => a.startTime.localeCompare(b.startTime))
+    },
+
     // ---- search ----
     async search(query: string) {
       const q = query.trim().toLowerCase()
@@ -1173,6 +1245,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       clients.clear()
       deletedGoalIds.clear() // the goal rows are gone too, tombstones included
       workspaces.clear()
+      breaks.clear()
     },
     // No schema in the in-memory store, so a "rebuild" is equivalent to a wipe.
     async rebuildDatabase() {
@@ -1182,6 +1255,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       clients.clear()
       deletedGoalIds.clear() // the goal rows are gone too, tombstones included
       workspaces.clear()
+      breaks.clear()
     },
   }
 }

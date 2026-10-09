@@ -26,7 +26,7 @@ use crate::auth::AuthError;
 
 /// The upload protocol this build speaks. The API answers any other with
 /// `426`, and sync pauses until the app is updated.
-pub const PROTOCOL: u32 = 1;
+pub const PROTOCOL: u32 = 2;
 
 const PROTOCOL_HEADER: &str = "X-Sync-Protocol";
 const DEVICE_HEADER: &str = "X-Sync-Device";
@@ -638,7 +638,10 @@ mod tests {
         let request = &mock.requests()[0];
         assert_eq!(request.method, "POST");
         assert_eq!(request.path, "/sync/upload");
-        assert_eq!(request.header("x-sync-protocol"), Some("1"));
+        assert_eq!(
+            request.header("x-sync-protocol"),
+            Some(PROTOCOL.to_string().as_str())
+        );
         assert_eq!(request.header("x-sync-device"), Some("device-1"));
         assert_eq!(request.header("x-sync-client"), Some("client-9"));
         assert_eq!(request.header("content-type"), Some("application/json"));
