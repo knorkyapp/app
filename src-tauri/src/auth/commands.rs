@@ -326,9 +326,45 @@ async fn refresh(
     let updated = {
         let store = store.clone();
         let session = session.clone();
+        let tokens = tokens.clone();
         blocking(move || flow::persist_rotation(store.as_ref(), &session, &tokens)).await?
     };
-    Ok(Some(updated.view()))
+    let current = refreshed_identity(&client, &discovery, &config, &updated, &tokens).await;
+    if current != updated {
+        let saving = current.clone();
+        blocking(move || store.save(&saving)).await?;
+    }
+    Ok(Some(current.view()))
+}
+
+/// The session with the name and email from the id token a refresh brought,
+/// so a change made on the profile page shows without signing in again.
+/// Unchanged when there is no id token, when it does not verify, or when it
+/// names someone else — never a reason to fail a refresh that already
+/// rotated.
+///
+/// `pub(crate)` so [`super::access::LogtoTokens`]'s background refresh keeps
+/// the name current too.
+pub(crate) async fn refreshed_identity(
+    client: &reqwest::Client,
+    discovery: &Discovery,
+    config: &Config,
+    session: &Session,
+    tokens: &TokenResponse,
+) -> Session {
+    if tokens.id_token.is_none() {
+        return session.clone();
+    }
+    match verify_id_token(client, discovery, config, tokens).await {
+        Ok(claims) => session.with_identity(&claims).unwrap_or_else(|| {
+            log::warn!("auth: a refreshed id token names another subject; keeping the stored name");
+            session.clone()
+        }),
+        Err(e) => {
+            log::warn!("auth: could not read the name from a refreshed id token: {e}");
+            session.clone()
+        }
+    }
 }
 
 async fn sign_out(

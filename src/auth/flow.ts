@@ -16,7 +16,7 @@ import {
   type FirstScreen,
 } from './oidc'
 import { viewOf, type Session, type SessionStore, type SessionView } from './session'
-import { persistRotation, type LogtoTokens } from './tokens'
+import { persistRefresh, type LogtoTokens } from './tokens'
 
 /**
  * Signing in, refreshing and signing out, shared by every platform. A
@@ -133,7 +133,7 @@ export async function refreshSession(
         refreshForm(config, session.refreshToken),
         'refresh',
       )
-      return viewOf(await persistRotation(store, session, response))
+      return viewOf(await persistRefresh(fetchImpl, discovery, config, store, session, response))
     } catch (err) {
       if (err instanceof AuthError && err.kind === 'provider') {
         await store.clear()
