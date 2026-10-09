@@ -27,9 +27,10 @@ export async function fakeProvider() {
   const revoked: string[] = []
   let subject = 'user-1'
   let issuer = ISSUER
+  let claims: { email?: string; name?: string } = { email: 'a@example.com', name: 'A' }
 
   const idToken = () =>
-    new SignJWT({ email: 'a@example.com', name: 'A' })
+    new SignJWT(claims)
       .setProtectedHeader({ alg: 'ES384', kid: 'k1' })
       .setSubject(subject)
       .setIssuer(issuer)
@@ -79,6 +80,7 @@ export async function fakeProvider() {
     revoked,
     setSubject: (s: string) => (subject = s),
     setIssuer: (s: string) => (issuer = s),
+    setClaims: (c: { email?: string; name?: string }) => (claims = c),
   }
 }
 

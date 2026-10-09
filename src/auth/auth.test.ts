@@ -237,6 +237,73 @@ describe('refreshing and signing out', () => {
     expect(elsewhere.current).toBeNull()
   })
 
+  it('a refresh picks up a name and email changed on the profile page', async () => {
+    const provider = await fakeProvider()
+    const store = memoryStore({ ...SESSION, email: 'a@example.com', name: 'A' })
+    const tokens = new LogtoTokens(store, provider.fetch)
+    provider.setClaims({ email: 'b@example.com', name: 'B' })
+    provider.script.push({ access: 'a1', refresh: 'r1' })
+
+    expect(await refreshSession(provider.fetch, store, tokens, CONFIG)).toMatchObject({
+      email: 'b@example.com',
+      name: 'B',
+    })
+    expect(store.current).toMatchObject({ refreshToken: 'r1', email: 'b@example.com', name: 'B' })
+  })
+
+  it('the background refresh for sync keeps the name current too', async () => {
+    const provider = await fakeProvider()
+    const store = memoryStore({ ...SESSION, email: 'a@example.com', name: 'A' })
+    provider.setClaims({ email: 'a@example.com', name: 'B' })
+    provider.script.push({ access: 'a1', refresh: 'r1' })
+
+    expect(await new LogtoTokens(store, provider.fetch).accessToken(false)).toBe('a1')
+    expect(store.current).toMatchObject({ refreshToken: 'r1', name: 'B' })
+  })
+
+  it('a removed name is removed here too', async () => {
+    const provider = await fakeProvider()
+    const store = memoryStore({ ...SESSION, email: 'a@example.com', name: 'A' })
+    provider.setClaims({ email: 'a@example.com' })
+    provider.script.push({ access: 'a1', refresh: 'r1' })
+
+    await refreshSession(provider.fetch, store, new LogtoTokens(store, provider.fetch), CONFIG)
+    expect(store.current?.name).toBeNull()
+  })
+
+  it('a refresh without an id token keeps the name it had', async () => {
+    const provider = await fakeProvider()
+    const store = memoryStore({ ...SESSION, email: 'a@example.com', name: 'A' })
+    provider.setClaims({ email: 'b@example.com', name: 'B' })
+    provider.script.push({ access: 'a1', refresh: 'r1', idToken: false })
+
+    await refreshSession(provider.fetch, store, new LogtoTokens(store, provider.fetch), CONFIG)
+    expect(store.current).toMatchObject({ refreshToken: 'r1', email: 'a@example.com', name: 'A' })
+  })
+
+  it('an id token for someone else, or one that does not verify, changes no name', async () => {
+    for (const tamper of [
+      (p: Awaited<ReturnType<typeof fakeProvider>>) => p.setSubject('user-2'),
+      (p: Awaited<ReturnType<typeof fakeProvider>>) => p.setIssuer('https://evil.example/oidc'),
+    ]) {
+      const provider = await fakeProvider()
+      const store = memoryStore({ ...SESSION, email: 'a@example.com', name: 'A' })
+      provider.setClaims({ email: 'b@example.com', name: 'B' })
+      tamper(provider)
+      provider.script.push({ access: 'a1', refresh: 'r1' })
+
+      const view = await refreshSession(
+        provider.fetch,
+        store,
+        new LogtoTokens(store, provider.fetch),
+        CONFIG,
+      )
+      expect(view).toMatchObject({ subject: 'user-1', email: 'a@example.com', name: 'A' })
+      // The rotation still counts: the old refresh token is spent.
+      expect(store.current).toMatchObject({ refreshToken: 'r1', name: 'A' })
+    }
+  })
+
   it('sign-out revokes the refresh token and forgets the session', async () => {
     const provider = await fakeProvider()
     const store = memoryStore({ ...SESSION })
