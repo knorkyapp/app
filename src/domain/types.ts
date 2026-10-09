@@ -117,6 +117,24 @@ export interface TimeEntry {
   heartbeatAt: string | null
 }
 
+/**
+ * A break: time the person tracked as not working. Its own table, never a
+ * time entry, so no sum of work time can include it. No task, no workspace:
+ * a break belongs to the person. Length is always end − start.
+ */
+export interface Break {
+  id: string
+  startTime: string
+  /** null while the break is running */
+  endTime: string | null
+  note: string
+  /** The device that started it; ending it there resumes that device's tasks. */
+  ownerDeviceId: string | null
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
 // Input DTOs (what callers pass when creating/updating).
 
 export interface NewWorkspace {

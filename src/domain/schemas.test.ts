@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  breakEditSchema,
   newWorkspaceSchema,
   newClientSchema,
   newProjectSchema,
@@ -273,5 +274,25 @@ describe('newClientSchema tax fields', () => {
 
   it('rejects an empty contact id rather than storing a blank one', () => {
     expect(() => newClientSchema.parse({ ...base, lexwareContactId: '' })).toThrow()
+  })
+})
+
+describe('breakEditSchema', () => {
+  const start = '2026-10-09T12:00:00.000Z'
+
+  it('accepts a finished break and a running one', () => {
+    const end = '2026-10-09T12:30:00.000Z'
+    expect(breakEditSchema.parse({ startTime: start, endTime: end, note: '' }).endTime).toBe(end)
+    expect(breakEditSchema.parse({ startTime: start, endTime: null }).note).toBe('')
+  })
+
+  it('refuses an end that is not after the start', () => {
+    expect(() => breakEditSchema.parse({ startTime: start, endTime: start, note: '' })).toThrow(
+      'endTime must be after startTime',
+    )
+  })
+
+  it('refuses a time that is not ISO-8601 UTC', () => {
+    expect(() => breakEditSchema.parse({ startTime: '12:00', endTime: null, note: '' })).toThrow()
   })
 })
