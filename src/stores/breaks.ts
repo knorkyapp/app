@@ -111,6 +111,22 @@ export const useBreaksStore = defineStore('breaks', () => {
     return starting
   }
 
+  /** Save a finished break, e.g. idle time counted as a break. Work is not touched. */
+  async function record(startIso: string, endIso: string, note = ''): Promise<Break> {
+    error.value = null
+    try {
+      const device = useDeviceStore()
+      await device.load()
+      const repo = await getRepository()
+      const b = await repo.addBreak(device.id ?? '', startIso, endIso, note)
+      await load()
+      return b
+    } catch (e) {
+      error.value = (e as Error).message
+      throw e
+    }
+  }
+
   /** End every running break (sync can bring more than one); their ids. */
   async function closeAll(): Promise<string[]> {
     const repo = await getRepository()
@@ -161,5 +177,5 @@ export const useBreaksStore = defineStore('breaks', () => {
     }
   }
 
-  return { running, lastBreakEnd, error, load, start, end, endIfRunning }
+  return { running, lastBreakEnd, error, load, start, end, endIfRunning, record }
 })

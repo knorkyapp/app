@@ -261,6 +261,7 @@ const en = {
     group: 'Group',
     hours: 'Hours',
     billableHours: 'Billable',
+    breaks: 'Breaks',
     loading: 'Loading…',
     overviewEmpty: 'No tracked time in this range.',
     unresolved: '{count} entries could not be assigned and are excluded.',
@@ -646,6 +647,8 @@ const en = {
     minutes: '{count} minute | {count} minutes',
     keep: 'Keep it',
     discard: 'Discard & continue',
+    countAsBreak: 'Count as break',
+    breakFailed: 'The break could not be saved: {error}',
   },
   timer: {
     runningElsewhere: 'Running on another device',
@@ -1246,6 +1249,7 @@ const de: typeof en = {
     group: 'Gruppe',
     hours: 'Stunden',
     billableHours: 'Abrechenbar',
+    breaks: 'Pausen',
     loading: 'Lädt…',
     overviewEmpty: 'Keine erfasste Zeit in diesem Zeitraum.',
     unresolved: '{count} Einträge konnten nicht zugeordnet werden und fehlen.',
@@ -1630,6 +1634,8 @@ const de: typeof en = {
     minutes: '{count} Minute | {count} Minuten',
     keep: 'Behalten',
     discard: 'Verwerfen & fortsetzen',
+    countAsBreak: 'Als Pause zählen',
+    breakFailed: 'Die Pause konnte nicht gespeichert werden: {error}',
   },
   timer: {
     runningElsewhere: 'Läuft auf einem anderen Gerät',

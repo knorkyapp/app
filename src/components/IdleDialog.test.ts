@@ -16,15 +16,26 @@ describe('IdleDialog', () => {
 
     await wrapper.find('[data-test="idle-keep"]').trigger('click')
     await wrapper.find('[data-test="idle-discard"]').trigger('click')
+    await wrapper.find('[data-test="idle-break"]').trigger('click')
 
     expect(wrapper.emitted('keep')).toHaveLength(1)
     expect(wrapper.emitted('discard')).toHaveLength(1)
+    expect(wrapper.emitted('break')).toHaveLength(1)
   })
 
-  it('offers only keep and discard — no stop-timer choice', () => {
+  it('offers keep, discard and count as break — no stop-timer choice', () => {
     const wrapper = mount(IdleDialog, { props })
     expect(wrapper.find('[data-test="idle-stop"]').exists()).toBe(false)
-    expect(wrapper.findAll('button')).toHaveLength(2)
+    expect(wrapper.findAll('button').map((b) => b.find('.choice-label').text())).toEqual([
+      'Keep it',
+      'Discard & continue',
+      'Count as break',
+    ])
+  })
+
+  it('shows how long the break would be', () => {
+    const wrapper = mount(IdleDialog, { props })
+    expect(wrapper.find('[data-test="idle-break-time"]').text()).toBe('10m')
   })
 
   it('shows the "app was closed" message for the closed reason', () => {

@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { useFormat } from '@/composables/useFormat'
+import { useBreakTotal } from '@/composables/useBreakTotal'
 import type { ReportTotals as Totals } from '@/utils/report/types'
 
 const props = defineProps<{ totals: Totals; unresolvedCount: number }>()
 const { t } = useI18n()
 const fmt = useFormat()
+const breaks = useBreakTotal()
 </script>
 
 <template>
@@ -27,6 +29,10 @@ const fmt = useFormat()
           </span>
         </span>
         <span class="label">{{ $t('report.amount') }}</span>
+      </div>
+      <div v-if="breaks.ms.value > 0" class="stat" data-test="report-breaks">
+        <span class="value">{{ fmt.duration(breaks.ms.value) }}</span>
+        <span class="label">{{ $t('report.breaks') }}</span>
       </div>
     </div>
     <p v-if="props.unresolvedCount > 0" class="notice muted" data-test="report-unresolved">

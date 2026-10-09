@@ -34,6 +34,36 @@ export function breaksContract(
       expect((await repo.latestFinishedBreak())?.id).toBe(b.id)
     })
 
+    it('adds a finished break with past times, even while one runs', async () => {
+      const { repo, advance } = fixtures()
+      advance(60 * MIN)
+      const running = await repo.startBreak('dev-1', '')
+      const b = await repo.addBreak(
+        'dev-2',
+        '2026-10-09T12:10:00.000Z',
+        '2026-10-09T12:40:00.000Z',
+        '',
+      )
+      expect(b).toMatchObject({
+        startTime: '2026-10-09T12:10:00.000Z',
+        endTime: '2026-10-09T12:40:00.000Z',
+        ownerDeviceId: 'dev-2',
+      })
+      expect((await repo.runningBreak())?.id).toBe(running.id)
+      expect((await repo.latestFinishedBreak())?.id).toBe(b.id)
+    })
+
+    it('refuses an added break that ends before it starts or in the future', async () => {
+      const { repo } = fixtures()
+      await expect(
+        repo.addBreak('dev-1', '2026-10-09T11:00:00.000Z', '2026-10-09T11:00:00.000Z', ''),
+      ).rejects.toThrow('endTime must be after startTime')
+      await expect(
+        repo.addBreak('dev-1', '2026-10-09T11:00:00.000Z', '2026-10-09T12:00:00.001Z', ''),
+      ).rejects.toThrow('endTime must not be in the future')
+      expect(await repo.listBreaks(...DAY)).toEqual([])
+    })
+
     it('refuses a second running break', async () => {
       const { repo } = fixtures()
       await repo.startBreak('dev-1', '')
