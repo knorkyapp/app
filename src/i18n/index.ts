@@ -646,6 +646,8 @@ const en = {
     minutes: '{count} minute | {count} minutes',
     keep: 'Keep it',
     discard: 'Discard & continue',
+    countAsBreak: 'Count as break',
+    breakFailed: 'The break could not be saved: {error}',
   },
   timer: {
     runningElsewhere: 'Running on another device',
@@ -1630,6 +1632,8 @@ const de: typeof en = {
     minutes: '{count} Minute | {count} Minuten',
     keep: 'Behalten',
     discard: 'Verwerfen & fortsetzen',
+    countAsBreak: 'Als Pause zählen',
+    breakFailed: 'Die Pause konnte nicht gespeichert werden: {error}',
   },
   timer: {
     runningElsewhere: 'Läuft auf einem anderen Gerät',

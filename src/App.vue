@@ -135,6 +135,7 @@ onMounted(async () => {
       :discard-ms="prompt.discardMs"
       @keep="timePrompt.keep"
       @discard="timePrompt.discard"
+      @break="timePrompt.countAsBreak"
     />
     <ToastHost />
     <WindowResizeGrips />

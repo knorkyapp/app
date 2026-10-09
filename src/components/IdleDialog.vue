@@ -14,7 +14,7 @@ const props = withDefaults(
   // keepMs/discardMs stay undefined when there is no "before" value to show
   { reason: 'idle', keepMs: undefined, discardMs: undefined },
 )
-const emit = defineEmits<{ keep: []; discard: [] }>()
+const emit = defineEmits<{ keep: []; discard: []; break: [] }>()
 
 const fmt = useFormat()
 const awayLabel = computed(() => fmt.duration(props.awaySeconds * 1000))
@@ -54,6 +54,11 @@ const discardTime = computed(() => {
           <span v-if="discardTime" class="choice-time" data-test="idle-discard-time">
             {{ discardTime }}
           </span>
+        </button>
+        <!-- discard, then the away time is saved as a break of that length -->
+        <button data-test="idle-break" class="secondary choice" @click="emit('break')">
+          <span class="choice-label">{{ $t('idle.countAsBreak') }}</span>
+          <span class="choice-time" data-test="idle-break-time">{{ awayLabel }}</span>
         </button>
       </div>
     </div>
