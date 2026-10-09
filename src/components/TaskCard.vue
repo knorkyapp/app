@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue'
-import { Plus, Minus } from '@lucide/vue'
+import { Plus } from '@lucide/vue'
 import { DONE_FOLD_MS, DONE_HOLD_MS } from '@/utils/doneTransition'
 import TaskTransportLane from '@/components/task/TaskTransportLane.vue'
+import TaskGroupLane from '@/components/task/TaskGroupLane.vue'
+import TaskGroupFold from '@/components/task/TaskGroupFold.vue'
 import TaskTitle from '@/components/task/TaskTitle.vue'
 import TaskTotal from '@/components/task/TaskTotal.vue'
 import TaskDoneLane from '@/components/task/TaskDoneLane.vue'
@@ -39,6 +41,8 @@ const props = defineProps<{
   childCount?: number
   /** True when this group head's children are folded away. */
   collapsed?: boolean
+  /** True when every open task in this head's group runs: its lane stops them. */
+  groupRunning?: boolean
   /** briefly flash this card (e.g. when navigated to from the running-task popup) */
   highlight?: boolean
 }>()
@@ -57,6 +61,7 @@ const emit = defineEmits<{
   dragend: []
   ungroup: []
   toggleCollapse: []
+  playGroup: []
 }>()
 
 const editing = ref(false)
@@ -154,18 +159,8 @@ function onCardClick(e: MouseEvent) {
     @dragend="emit('dragend')"
   >
     <TaskSwipeHint v-if="isPhone" :done="task.done" />
-    <!-- collapse: only a group head renders a toggle; +/- folds its children -->
-    <button
-      v-if="childCount"
-      type="button"
-      class="icon collapse-btn"
-      data-test="collapse-group"
-      :title="collapsed ? $t('tasks.expandGroup') : $t('tasks.collapseGroup')"
-      @click.stop="emit('toggleCollapse')"
-    >
-      <Plus v-if="collapsed" :size="16" />
-      <Minus v-else :size="16" />
-    </button>
+    <!-- a group head leads with the whole group's play, then its own -->
+    <TaskGroupLane v-if="childCount" :running="groupRunning ?? false" @play="emit('playGroup')" />
     <TaskTransportLane :running="running" @start="emit('start')" @stop="emit('stop')" />
     <TaskTitle
       v-model:editing="editing"
@@ -176,6 +171,12 @@ function onCardClick(e: MouseEvent) {
       :renamable="!isPhone"
       @rename="emit('rename', $event)"
       @grow="grow = $event"
+    />
+    <TaskGroupFold
+      v-if="childCount"
+      :count="childCount"
+      :collapsed="collapsed ?? false"
+      @toggle="emit('toggleCollapse')"
     />
     <TaskTotal
       :total-ms="totalMs"
@@ -330,11 +331,6 @@ function onCardClick(e: MouseEvent) {
 .icon.track-alongside:hover {
   background: var(--primary-soft);
   color: var(--primary);
-}
-/* the collapse toggle leads the row on group heads; childless tasks render
-   none, so plain cards keep their shape */
-.icon.collapse-btn {
-  margin-left: var(--space-2);
 }
 
 /* The fold (see onDoneClick): height, border and opacity go to nothing, and

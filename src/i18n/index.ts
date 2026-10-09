@@ -408,6 +408,8 @@ const en = {
     removeFromGroup: 'Remove from group',
     collapseGroup: 'Collapse group',
     expandGroup: 'Expand group',
+    startGroup: 'Start every task in this group',
+    stopGroup: "Stop this group's timers",
   },
   project: {
     name: 'Name',
@@ -1393,6 +1395,8 @@ const de: typeof en = {
     removeFromGroup: 'Aus Gruppe entfernen',
     collapseGroup: 'Gruppe einklappen',
     expandGroup: 'Gruppe ausklappen',
+    startGroup: 'Alle Aufgaben dieser Gruppe starten',
+    stopGroup: 'Die Timer dieser Gruppe stoppen',
   },
   project: {
     name: 'Name',
