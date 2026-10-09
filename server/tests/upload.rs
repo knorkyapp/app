@@ -457,3 +457,49 @@ async fn a_link_may_arrive_without_its_details_and_get_them_later() {
     let row = h.row("task_links", &link).await.expect("the link exists");
     assert_eq!(row["identifier"], "ENG-214");
 }
+
+/// A break references nothing: it is accepted on its own and closed by a
+/// PATCH.
+#[tokio::test]
+async fn a_break_is_stored_and_closed_without_any_parent() {
+    let h = Harness::start().await;
+    let user = unique_user_id("break");
+    let device = h.device(&user, "desktop");
+    let brk = new_id("break");
+
+    let started = h
+        .upload_ok(
+            &device,
+            json!([put(
+                1,
+                "breaks",
+                &brk,
+                json!({
+                    "start_time": "2026-10-09T12:00:00.000Z",
+                    "owner_device_id": "desktop",
+                    "created_at": "2026-10-09T12:00:00.000Z",
+                    "updated_at": "2026-10-09T12:00:00.000Z"
+                })
+            )]),
+        )
+        .await;
+    assert_eq!(statuses(&started), ["applied"], "{started:?}");
+    let row = h.row("breaks", &brk).await.expect("the break exists");
+    assert_eq!(row["end_time"], Value::Null);
+    assert_eq!(row["note"], "");
+
+    let ended = h
+        .upload_ok(
+            &device,
+            json!([patch(
+                2,
+                "breaks",
+                &brk,
+                json!({ "end_time": "2026-10-09T12:30:00.000Z" })
+            )]),
+        )
+        .await;
+    assert_eq!(statuses(&ended), ["applied"]);
+    let row = h.row("breaks", &brk).await.unwrap();
+    assert_eq!(row["end_time"], "2026-10-09T12:30:00.000Z");
+}

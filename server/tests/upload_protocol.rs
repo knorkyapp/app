@@ -50,8 +50,21 @@ async fn no_token_is_401() {
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
 }
 
+/// Any version but the current one: an older app, or one newer than this
+/// server.
 #[tokio::test]
-async fn protocol_version_2_is_426() {
+async fn another_protocol_version_is_426() {
+    for version in ["1", "3"] {
+        assert_ne!(version, PROTOCOL);
+        assert_eq!(
+            status_for(version).await,
+            StatusCode::UPGRADE_REQUIRED,
+            "{version}"
+        );
+    }
+}
+
+async fn status_for(version: &str) -> StatusCode {
     let h = Harness::start().await;
     let token = h
         .mock
@@ -61,7 +74,7 @@ async fn protocol_version_2_is_426() {
         &h,
         &token,
         &[
-            ("X-Sync-Protocol", "2"),
+            ("X-Sync-Protocol", version),
             ("X-Sync-Device", "device-1"),
             ("X-Sync-Client", "client-1"),
         ],
@@ -71,7 +84,7 @@ async fn protocol_version_2_is_426() {
     .await
     .expect("the test app responds");
 
-    assert_eq!(response.status(), StatusCode::UPGRADE_REQUIRED);
+    response.status()
 }
 
 #[tokio::test]
