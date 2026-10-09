@@ -1,0 +1,27 @@
+/* The card's motion (TaskCard), in its own file because the card's style
+   block is full. On a phone the content follows a swipe by --swipe-x and
+   uncovers TaskSwipeHint in the gap it leaves, then eases back on release.
+   `translate`, not `transform`, so a button's own press scale still applies;
+   the easing is on the card's --swipe-x, so no child loses its own
+   transitions. */
+@property --swipe-x {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+.task {
+  transition:
+    background 0.12s ease,
+    border-color 0.12s ease,
+    opacity 0.22s ease,
+    height 0.22s cubic-bezier(0.4, 0, 0.2, 1),
+    margin-bottom 0.22s cubic-bezier(0.4, 0, 0.2, 1),
+    --swipe-x 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+}
+/* under the finger: no lag */
+.task.swiping {
+  transition-duration: 0.12s, 0.12s, 0.22s, 0.22s, 0.22s, 0s;
+}
+.task > :not(.swipe-hint) {
+  translate: var(--swipe-x) 0;
+}

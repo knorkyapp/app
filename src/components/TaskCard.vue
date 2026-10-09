@@ -6,7 +6,9 @@ import TaskTransportLane from '@/components/task/TaskTransportLane.vue'
 import TaskTitle from '@/components/task/TaskTitle.vue'
 import TaskTotal from '@/components/task/TaskTotal.vue'
 import TaskDoneLane from '@/components/task/TaskDoneLane.vue'
+import TaskSwipeHint from '@/components/task/TaskSwipeHint.vue'
 import { useIsPhone } from '@/composables/useIsPhone'
+import { useSwipe } from '@/composables/useSwipe'
 import type { Tag, Task } from '@/domain/types'
 import type { TaskLink } from '@/storage/Repository'
 
@@ -63,8 +65,23 @@ const isPhone = useIsPhone()
 /** Extra height while the title is edited (TaskTitle measures it). */
 const grow = ref(0)
 
+// ---- swiping, on a phone ----
+// Right does what the done lane does; left what the plus does, tracking the
+// task alongside the running ones (or starting it, when none runs). A running
+// task has nothing to add, so it does not move left.
+const card = ref<HTMLElement | null>(null)
+const swipe = useSwipe(
+  card,
+  () => ({
+    right: onDoneClick,
+    ...(props.running ? {} : { left: () => emit('trackAlongside', props.task.id) }),
+  }),
+  { follow: 96, distance: 72, enabled: () => isPhone.value && !editing.value },
+)
+
 const cardStyle = computed(() => ({
   '--c': props.color,
+  '--swipe-x': `${swipe.offset.value.x}px`,
   '--grow': `${grow.value}px`,
   '--indent': `${(props.depth ?? 0) * 18}px`,
 }))
@@ -111,6 +128,7 @@ function onCardClick(e: MouseEvent) {
 
 <template>
   <li
+    ref="card"
     class="task"
     :class="{
       running,
@@ -122,6 +140,7 @@ function onCardClick(e: MouseEvent) {
       editing,
       leaving,
       folding,
+      swiping: swipe.isSwiping.value,
     }"
     :style="cardStyle"
     :data-task-id="task.id"
@@ -134,6 +153,7 @@ function onCardClick(e: MouseEvent) {
     @drop.prevent="emit('drop')"
     @dragend="emit('dragend')"
   >
+    <TaskSwipeHint v-if="isPhone" :done="task.done" />
     <!-- collapse: only a group head renders a toggle; +/- folds its children -->
     <button
       v-if="childCount"
@@ -232,12 +252,7 @@ function onCardClick(e: MouseEvent) {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   cursor: pointer;
-  transition:
-    background 0.12s ease,
-    border-color 0.12s ease,
-    opacity 0.22s ease,
-    height 0.22s cubic-bezier(0.4, 0, 0.2, 1),
-    margin-bottom 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+  /* transition: in task/cardSwipe.css, with the swipe's */
 }
 .task:hover {
   border-color: color-mix(in srgb, var(--c) 35%, var(--border));
@@ -362,3 +377,4 @@ function onCardClick(e: MouseEvent) {
   }
 }
 </style>
+<style scoped src="./task/cardSwipe.css"></style>
