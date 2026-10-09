@@ -447,7 +447,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_426_pauses_for_protocol_1_and_keeps_the_queue() {
+    async fn a_426_pauses_for_the_current_protocol_and_keeps_the_queue() {
         let h = harness(vec![Reply::json(
             426,
             json!({ "error": "unsupported sync protocol; update the app" }),
@@ -458,7 +458,7 @@ mod tests {
 
         assert!(h.connector.upload_data().await.is_err());
 
-        assert_eq!(h.paused(), vec![1]);
+        assert_eq!(h.paused(), vec![PROTOCOL]);
         assert_eq!(h.queue().await, before);
         assert!(h.rejections().await.is_empty());
     }
@@ -657,7 +657,10 @@ mod tests {
         h.connector.upload_data().await.unwrap();
 
         let request = &h.mock.uploads()[0];
-        assert_eq!(request.header("x-sync-protocol"), Some("1"));
+        assert_eq!(
+            request.header("x-sync-protocol"),
+            Some(PROTOCOL.to_string().as_str())
+        );
         assert_eq!(request.header("x-sync-device"), Some("device-1"));
         assert_eq!(request.header("x-sync-client"), Some(client_id.as_str()));
         assert_eq!(request.header("authorization"), Some("Bearer token-1"));

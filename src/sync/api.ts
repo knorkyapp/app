@@ -11,7 +11,7 @@ import { ApiClient, ApiError, excerpt, parse, type AccessTokenSource } from './a
 export { ApiError, type AccessTokenSource, type ApiErrorKind } from './apiClient'
 
 /** The upload protocol this build speaks. Any other is answered `426`. */
-export const PROTOCOL = 1
+export const PROTOCOL = 2
 
 /** The upload's own limit: the API gives `POST /sync/upload` 120 s. */
 const UPLOAD_TIMEOUT_MS = 120_000

@@ -225,7 +225,7 @@ mod tests {
         let (_dir, opened) = open_db().await;
         let conn = opened.db.writer().await.unwrap();
 
-        // One row in every one of the eleven synced tables: a workspace, a
+        // One row in every one of the twelve synced tables: a workspace, a
         // client with a goal, a project, a task carrying a tag and a link, a
         // finished time entry, a saved view, an invoice export.
         let ws = rows::workspace(&conn);
