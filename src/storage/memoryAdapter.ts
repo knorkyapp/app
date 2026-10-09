@@ -220,8 +220,11 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
   const live = <T extends { deletedAt: string | null }>(rows: Iterable<T>): T[] =>
     [...rows].filter((r) => r.deletedAt === null)
 
+  // newest first: sync can bring two running breaks (two devices offline)
   const runningBreakRow = (): Break | null =>
-    live(breaks.values()).find((b) => b.endTime === null) ?? null
+    live(breaks.values())
+      .filter((b) => b.endTime === null)
+      .sort((a, b) => b.startTime.localeCompare(a.startTime))[0] ?? null
 
   const fullDurationMs = (startIso: string, endIso: string): number =>
     Math.max(0, Date.parse(endIso) - Date.parse(startIso))
@@ -1163,6 +1166,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
     async endBreak(id: string, endIso: string) {
       const b = breaks.get(id)
       if (!b) throw new Error(`break ${id} not found`)
+      if (b.endTime !== null) throw new Error(`break ${id} is not running`)
       breakEditSchema.parse({ startTime: b.startTime, endTime: endIso, note: b.note })
       const ended = { ...b, endTime: endIso, updatedAt: clock.nowIso() }
       breaks.set(id, ended)
@@ -1173,6 +1177,9 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       if (next.startTime > clock.nowIso()) throw new Error('startTime must not be in the future')
       const b = breaks.get(id)
       if (!b) throw new Error(`break ${id} not found`)
+      if (b.endTime !== null && next.endTime === null) {
+        throw new Error('a finished break cannot be reopened')
+      }
       const edited = { ...b, ...next, updatedAt: clock.nowIso() }
       breaks.set(id, edited)
       return edited

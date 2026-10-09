@@ -25,7 +25,9 @@ async function getBreak(tx: Pick<SqlTx, 'all'>, id: string): Promise<Break> {
   return mapBreak(row)
 }
 
-const RUNNING = 'SELECT * FROM breaks WHERE end_time IS NULL AND deleted_at IS NULL LIMIT 1'
+// Newest first: sync can bring two running breaks (two devices offline).
+const RUNNING =
+  'SELECT * FROM breaks WHERE end_time IS NULL AND deleted_at IS NULL ORDER BY start_time DESC LIMIT 1'
 
 /** A running break, start = now. Refused while one runs: there is one at a time. */
 export async function startBreak(ctx: SqlContext, deviceId: string, note: string): Promise<Break> {
@@ -45,6 +47,8 @@ export async function startBreak(ctx: SqlContext, deviceId: string, note: string
 export async function endBreak(ctx: SqlContext, id: string, endIso: string): Promise<Break> {
   return ctx.db.transaction(async (tx) => {
     const b = await getBreak(tx, id)
+    // an end once set stays: another device may have ended it already
+    if (b.endTime !== null) throw new Error(`break ${id} is not running`)
     breakEditSchema.parse({ startTime: b.startTime, endTime: endIso, note: b.note })
     await tx.run('UPDATE breaks SET end_time=?2, updated_at=?3 WHERE id=?1', [
       id,
@@ -59,6 +63,10 @@ export async function updateBreak(ctx: SqlContext, id: string, patch: BreakPatch
   const next = breakEditSchema.parse(patch)
   if (next.startTime > ctx.clock.nowIso()) throw new Error('startTime must not be in the future')
   return ctx.db.transaction(async (tx) => {
+    const existing = await getBreak(tx, id)
+    if (existing.endTime !== null && next.endTime === null) {
+      throw new Error('a finished break cannot be reopened')
+    }
     const changed = await tx.run(
       'UPDATE breaks SET start_time=?2, end_time=?3, note=?4, updated_at=?5 WHERE id=?1',
       [id, next.startTime, next.endTime, next.note, ctx.clock.nowIso()],

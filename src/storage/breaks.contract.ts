@@ -48,6 +48,27 @@ export function breaksContract(
       )
     })
 
+    it('keeps an end once set: a second end is refused', async () => {
+      const { repo, advance } = fixtures()
+      const b = await repo.startBreak('dev-1', '')
+      advance(30 * MIN)
+      await repo.endBreak(b.id, '2026-10-09T12:30:00.000Z')
+      await expect(repo.endBreak(b.id, '2026-10-09T12:40:00.000Z')).rejects.toThrow(
+        'is not running',
+      )
+      expect((await repo.latestFinishedBreak())?.endTime).toBe('2026-10-09T12:30:00.000Z')
+    })
+
+    it('refuses to reopen a finished break', async () => {
+      const { repo, advance } = fixtures()
+      const b = await repo.startBreak('dev-1', '')
+      advance(30 * MIN)
+      await repo.endBreak(b.id, '2026-10-09T12:30:00.000Z')
+      await expect(
+        repo.updateBreak(b.id, { startTime: b.startTime, endTime: null, note: '' }),
+      ).rejects.toThrow('a finished break cannot be reopened')
+    })
+
     it('updates times and note, and refuses a start in the future', async () => {
       const { repo, advance } = fixtures()
       const b = await repo.startBreak('dev-1', '')

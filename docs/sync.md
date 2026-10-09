@@ -228,7 +228,7 @@ The current version is 1. The server holds it in
 | Header            | Value                                                                |
 | ----------------- | -------------------------------------------------------------------- |
 | `Authorization`   | `Bearer <Logto access token>`                                        |
-| `X-Sync-Protocol` | `1`                                                                  |
+| `X-Sync-Protocol` | `2`                                                                  |
 | `X-Sync-Device`   | The app's device id, the same value it writes into `owner_device_id` |
 | `X-Sync-Client`   | PowerSync's client id for this database (`powersync_client_id()`)    |
 
