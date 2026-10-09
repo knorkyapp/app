@@ -20,6 +20,9 @@ node scripts/sync-pair/run.mjs --no-measure --keep   # just open both, signed in
 `setup.mjs` does only step 1 below, for any number of users, and prints what
 to type into each app to sign it in by hand.
 
+`tokens.mjs` signs a test user in to Logto with no app at all and prints the
+token responses of a sign-in and a refresh.
+
 ## What it does
 
 1. **Logto.** Creates (or updates) two applications, "Sync pair test
