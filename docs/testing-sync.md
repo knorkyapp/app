@@ -157,6 +157,22 @@ same application ID, and one of them could not sign in.
 - **Settings → Account** shows the signed-in user and the sync status. Changes
   the server refused are listed there too.
 
+## Signing in without an app
+
+To see what Logto itself sends back, with no app in between:
+
+```sh
+node scripts/sync-pair/tokens.mjs            # as synctest
+node scripts/sync-pair/tokens.mjs synctest2  # as another test user
+```
+
+It signs the user in through a hidden Chrome, exactly as the web app would,
+then refreshes once. For each step it prints the fields of the response and
+the claims in the id token (decoded, not verified). Use it to check how the
+provider behaves before relying on it in code, for example whether a refresh
+brings a new id token with a changed name. It needs only the local stack and
+Chrome; neither app has to run.
+
 ## Starting over
 
 - **A user's password:** run `setup.mjs` again.

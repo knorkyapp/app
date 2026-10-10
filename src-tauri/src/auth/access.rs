@@ -41,7 +41,9 @@ use std::time::Duration;
 
 use tauri_plugin_http::reqwest;
 
-use super::commands::{blocking, fetch_discovery, http_client, post_form, GrantKind};
+use super::commands::{
+    blocking, fetch_discovery, http_client, post_form, refreshed_identity, GrantKind,
+};
 use super::flow::{self, Config};
 use super::session::{sync_target, Session, SessionStore};
 use super::AuthError;
@@ -223,7 +225,16 @@ impl LogtoTokens {
         let store = self.store.clone();
         let to_persist = session.clone();
         let response = tokens.clone();
-        blocking(move || flow::persist_rotation(store.as_ref(), &to_persist, &response)).await?;
+        let rotated =
+            blocking(move || flow::persist_rotation(store.as_ref(), &to_persist, &response))
+                .await?;
+
+        // A name changed on the profile page, shown at the next start.
+        let current = refreshed_identity(&self.http, &discovery, &config, &rotated, &tokens).await;
+        if current != rotated {
+            let store = self.store.clone();
+            blocking(move || store.save(&current)).await?;
+        }
 
         let access_token = tokens.access_token.clone();
         let expires_at = tokio::time::Instant::now() + cache_duration(tokens.expires_in);

@@ -71,7 +71,7 @@ impl std::fmt::Display for AuthError {
 
 impl std::error::Error for AuthError {}
 
-/// The id token claims knorky reads. Everything else is ignored.
+/// The id token claims the app reads. Everything else is ignored.
 #[derive(Debug, Clone, Deserialize)]
 pub struct IdClaims {
     /// Becomes `user_id` on every synced row. The one claim that must exist.

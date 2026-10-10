@@ -1,6 +1,14 @@
 import { ApiError, type AccessTokenSource } from '@/sync/api'
 import { AuthError } from './errors'
-import { fetchDiscovery, postTokenForm, refreshForm, type TokenResponse } from './oidc'
+import {
+  fetchDiscovery,
+  postTokenForm,
+  refreshForm,
+  verifyIdToken,
+  type AuthConfig,
+  type Discovery,
+  type TokenResponse,
+} from './oidc'
 import { syncTarget, type Session, type SessionStore } from './session'
 
 /** How long an access token is used: its lifetime less a minute, an hour if unstated. */
@@ -108,7 +116,7 @@ export class LogtoTokens implements AccessTokenSource {
       }
       throw err
     }
-    await persistRotation(this.store, session, tokens)
+    await persistRefresh(this.fetchImpl, discovery, config, this.store, session, tokens)
     this.cache = {
       key,
       token: tokens.access_token,
@@ -118,15 +126,51 @@ export class LogtoTokens implements AccessTokenSource {
   }
 }
 
-/** Refresh tokens rotate: keep the new one, or the next refresh fails. */
-export async function persistRotation(
+/**
+ * Saves what a refresh brought: the rotated refresh token first, since the old
+ * one is already spent, then the name and email from its id token.
+ */
+export async function persistRefresh(
+  fetchImpl: typeof fetch,
+  discovery: Discovery,
+  config: AuthConfig,
   store: SessionStore,
   session: Session,
   tokens: TokenResponse,
 ): Promise<Session> {
-  const updated = tokens.refresh_token
+  const rotated = tokens.refresh_token
     ? { ...session, refreshToken: tokens.refresh_token }
     : session
-  await store.save(updated)
-  return updated
+  await store.save(rotated)
+  const current = await withFreshIdentity(fetchImpl, discovery, config, rotated, tokens.id_token)
+  if (current !== rotated) await store.save(current)
+  return current
+}
+
+/**
+ * The name and email from the id token a refresh brought, so a change made on
+ * the profile page shows here without signing in again. Kept as they were
+ * when there is no id token, when it does not verify, or when it names
+ * someone else — never a reason to fail a refresh that already rotated.
+ */
+async function withFreshIdentity(
+  fetchImpl: typeof fetch,
+  discovery: Discovery,
+  config: AuthConfig,
+  session: Session,
+  idToken: string | undefined,
+): Promise<Session> {
+  if (!idToken) return session
+  try {
+    const claims = await verifyIdToken(fetchImpl, discovery, config, idToken)
+    if (claims.sub !== session.subject) {
+      console.warn('a refreshed id token names another subject; keeping the stored name')
+      return session
+    }
+    if (claims.email === session.email && claims.name === session.name) return session
+    return { ...session, email: claims.email, name: claims.name }
+  } catch (err) {
+    console.warn('could not read the name from a refreshed id token', err)
+    return session
+  }
 }
