@@ -205,8 +205,8 @@ fn valid_note(note: Option<&str>) -> Result<String, ToolError> {
 
 /// Starts `task_id`: banks the AI's own entries, ends a running break,
 /// reopens the task if done, stops every other timer unless `keep_others`,
-/// and opens an entry owned by the AI. A task already running is left as
-/// it is.
+/// and opens an entry owned by the AI. "Start X" means "I am working on X
+/// now": a task already running gets all of that but no second entry.
 pub async fn start(
     pool: &PgPool,
     columns: &Columns,
@@ -224,17 +224,6 @@ pub async fn start(
         .ok_or(ToolError::NotFound("task"))?;
     let mut writer = Writer::new(user, columns);
     bank_own(&mut tx, &mut writer, &running, now).await?;
-    if let Some(entry) = running.iter().find(|e| e.task_id == task.id) {
-        tx.commit().await?;
-        return Ok(json!({
-            "already_running": true,
-            "task_id": task.id,
-            "task": task.title,
-            "started_at": entry.start_time,
-            "stopped": [],
-            "break_ended": false,
-        }));
-    }
     let stamp = iso(now);
     let break_ended = end_breaks(&mut tx, &mut writer, now).await?;
     if task.done {
@@ -242,9 +231,20 @@ pub async fn start(
     }
     let mut stopped = Vec::new();
     if !keep_others {
-        for entry in &running {
+        for entry in running.iter().filter(|e| e.task_id != task.id) {
             stopped.push(stop_entry(&mut tx, &mut writer, entry, running.len(), now).await?);
         }
+    }
+    if let Some(entry) = running.iter().find(|e| e.task_id == task.id) {
+        tx.commit().await?;
+        return Ok(json!({
+            "already_running": true,
+            "task_id": task.id,
+            "task": task.title,
+            "started_at": entry.start_time,
+            "stopped": stopped_json(&stopped),
+            "break_ended": break_ended,
+        }));
     }
     let entry = json!({
         "task_id": task.id,
