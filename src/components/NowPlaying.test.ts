@@ -469,11 +469,11 @@ describe('NowPlaying', () => {
     expect(toggle().findAll('polygon')).toHaveLength(0)
     expect(toggle().attributes('title')).toBe('Pause timer')
 
-    // the per-task transport in the recent popup ends its task, so it stays a stop square
+    // the per-task transport in the recent popup ends its task, so it is a stop
     await wrapper.find('[data-test="active-task"]').trigger('click')
     await flushPromises()
     const runningRow = wrapper.findAll('[data-test="recent-toggle"]')[0]
-    expect(runningRow.findAll('rect')).toHaveLength(1)
+    expect(runningRow.find('[data-test="stop-icon"]').exists()).toBe(true)
     expect(runningRow.attributes('title')).toBe('Stop timer')
 
     // paused: the toggle goes back to a single play triangle
@@ -585,6 +585,9 @@ describe('NowPlaying', () => {
     await wrapper.find('[data-test="running-count"]').trigger('click')
     await flushPromises()
     expect(wrapper.findAll('.running-pop li')).toHaveLength(2)
+    // each row stops its timer with the same stop disc as everywhere else
+    const stops = wrapper.findAll('[data-test="running-stop"]')
+    expect(stops.map((b) => b.find('[data-test="stop-icon"]').exists())).toEqual([true, true])
     expect(wrapper.find('[data-test="stop-all"]').exists()).toBe(false)
   })
 

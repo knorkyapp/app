@@ -310,6 +310,7 @@ describe('Tasks page (merged timer + tasks)', () => {
     await wrapper.find('[data-test="start"]').trigger('click')
     await flushPromises()
     expect(wrapper.find('[data-test="stop"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="stop"] [data-test="stop-icon"]').exists()).toBe(true)
 
     await wrapper.find('[data-test="stop"]').trigger('click')
     await flushPromises()
@@ -850,6 +851,7 @@ describe('Tasks page (merged timer + tasks)', () => {
     const timer = useTimerStore()
     expect(timer.runningEntries.map((e) => e.taskId).sort()).toEqual([build.id, second.id].sort())
     expect(wrapper.findAll('.task.running')).toHaveLength(2)
+    expect(wrapper.find('[data-test="stop-group"] .disc').exists()).toBe(true)
 
     await wrapper.find('[data-test="stop-group"]').trigger('click')
     await flushPromises()

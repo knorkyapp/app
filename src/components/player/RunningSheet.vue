@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Square } from '@lucide/vue'
 import { ownedByThisDevice, useTimerStore } from '@/stores/timer'
 import { useTasksStore } from '@/stores/tasks'
 import { useProjectsStore } from '@/stores/projects'
@@ -10,6 +9,7 @@ import { useTimerControls } from '@/composables/useTimerControls'
 import { useGoToTask } from '@/composables/useGoToTask'
 import { useSwipe } from '@/composables/useSwipe'
 import LiveClock from '@/components/LiveClock.vue'
+import StopIcon from '@/components/icons/StopIcon.vue'
 import type { TimeEntry } from '@/domain/types'
 
 // The phone's running timers, in a sheet the floating bar opens: the task it
@@ -106,7 +106,7 @@ const swipe = useSwipe(head, { down: () => emit('close') })
               :aria-label="$t('top.stopTimer')"
               @click="stopOne(e.id)"
             >
-              <Square :size="14" />
+              <StopIcon :size="24" />
             </button>
           </li>
         </ul>

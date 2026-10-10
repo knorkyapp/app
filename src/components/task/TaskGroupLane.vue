@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The play/stop strip leading a group head, before the head's own: the same
 // lane as TaskTransportLane, its glyph a list beside the play, for "the whole
-// group". Stop (a square) once the whole group runs: those timers end, the
+// group". Stop (the stop disc) once the whole group runs: those timers end, the
 // others keep going (see "Pause or stop" in AGENTS.md).
 defineProps<{ running: boolean }>()
 const emit = defineEmits<{ play: [] }>()
@@ -25,7 +25,11 @@ const emit = defineEmits<{ play: [] }>()
         stroke-width="2"
         stroke-linecap="round"
       />
-      <rect v-if="running" x="12" y="7.5" width="9" height="9" rx="2.2" />
+      <!-- the stop disc, as StopIcon draws it, beside the lines -->
+      <g v-if="running">
+        <circle class="disc" cx="16.5" cy="12" r="6.5" />
+        <rect class="mark" x="14.2" y="9.7" width="4.6" height="4.6" rx="1" />
+      </g>
       <polygon
         v-else
         points="13,7 20.5,12 13,17"
@@ -51,6 +55,12 @@ const emit = defineEmits<{ play: [] }>()
   width: 20px;
   height: 20px;
   fill: currentColor;
+}
+.disc {
+  fill: var(--primary);
+}
+.mark {
+  fill: var(--on-primary);
 }
 .group-lane:hover {
   background: color-mix(in srgb, var(--c) 16%, transparent);
