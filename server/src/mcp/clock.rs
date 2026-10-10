@@ -2,7 +2,9 @@
 //! them. Every timestamp, id, credit and date range the MCP tools produce
 //! goes through here.
 
-use chrono::{DateTime, Duration, NaiveDate, NaiveDateTime, SecondsFormat, TimeZone, Utc};
+use chrono::{
+    DateTime, Duration, NaiveDate, NaiveDateTime, SecondsFormat, SubsecRound, TimeZone, Utc,
+};
 use chrono_tz::Tz;
 
 /// One minute in milliseconds.
@@ -15,6 +17,13 @@ const LONGEST_GAP_MINUTES: i64 = 24 * 60;
 /// A UTC instant as the apps write it: `YYYY-MM-DDTHH:MM:SS.mmmZ`.
 pub fn iso(t: DateTime<Utc>) -> String {
     t.format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string()
+}
+
+/// The current instant to the millisecond, as stored: computing with the
+/// very instant that is written keeps a later bank from counting the
+/// truncated sub-millisecond twice.
+pub fn now() -> DateTime<Utc> {
+    Utc::now().trunc_subsecs(3)
 }
 
 /// An RFC 3339 timestamp, with any offset, as a UTC instant.
@@ -146,6 +155,12 @@ mod tests {
         );
         assert_eq!(parse("yesterday"), None);
         assert_eq!(parse(""), None);
+    }
+
+    #[test]
+    fn now_is_exactly_what_is_written() {
+        let t = now();
+        assert_eq!(parse(&iso(t)), Some(t));
     }
 
     #[test]

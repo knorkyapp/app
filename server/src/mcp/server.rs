@@ -13,7 +13,7 @@ use sqlx::PgPool;
 use super::answer::{self, ToolError};
 use super::auth::McpUser;
 use super::reads::{self, TaskFilter};
-use super::tasks;
+use super::{clock, tasks, timers};
 use crate::schema::Columns;
 
 #[derive(Clone)]
@@ -78,6 +78,34 @@ pub struct RenameTask {
     pub task_id: String,
     /// The new title, 1–500 characters.
     pub title: String,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct StartTimer {
+    /// The task to track time on (an id from list_tasks).
+    pub task_id: String,
+    /// A note on the new time entry; default none.
+    pub note: Option<String>,
+    /// Keep every other running timer running and track in parallel;
+    /// default false, which stops them.
+    pub keep_others_running: Option<bool>,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct StopTimer {
+    /// The task whose running timer to stop (an id from list_tasks).
+    pub task_id: String,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct NoArguments {}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct SetTaskDone {
+    /// The task to mark (an id from list_tasks).
+    pub task_id: String,
+    /// true marks it done, false open again.
+    pub done: bool,
 }
 
 /// One tool's work: its JSON answer, or why not.
@@ -183,6 +211,77 @@ impl Tools {
         let user = user(&ctx)?;
         let outcome =
             tasks::rename(&self.pool, &self.columns, &user, &args.task_id, &args.title).await;
+        respond(outcome)
+    }
+
+    #[tool(
+        description = "Start tracking time on a task. By default this STOPS every other running timer on the account (in every app) — pass keep_others_running: true to track in parallel instead. Ends a running break and reopens the task if it was done. Returns what it started and what it stopped."
+    )]
+    async fn start_timer(
+        &self,
+        Parameters(args): Parameters<StartTimer>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        let user = user(&ctx)?;
+        let outcome = timers::start(
+            &self.pool,
+            &self.columns,
+            &user,
+            &args.task_id,
+            args.note.as_deref(),
+            args.keep_others_running.unwrap_or(false),
+        )
+        .await;
+        respond(outcome)
+    }
+
+    #[tool(
+        description = "Stop a task's running timer, in whichever app it runs. Returns what it stopped and how long each ran."
+    )]
+    async fn stop_timer(
+        &self,
+        Parameters(args): Parameters<StopTimer>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        let user = user(&ctx)?;
+        respond(timers::stop_task(&self.pool, &self.columns, &user, &args.task_id).await)
+    }
+
+    #[tool(
+        description = "Stop every running timer on the account, in every app. Returns what it stopped and how long each ran."
+    )]
+    async fn stop_all_timers(
+        &self,
+        Parameters(_): Parameters<NoArguments>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        let user = user(&ctx)?;
+        respond(timers::stop_all(&self.pool, &self.columns, &user).await)
+    }
+
+    #[tool(
+        description = "What runs now: each running timer's task and project, when it started, the time credited so far, and whether the AI assistant or an app started it."
+    )]
+    async fn get_running_timers(
+        &self,
+        Parameters(_): Parameters<NoArguments>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        let user = user(&ctx)?;
+        respond(timers::running(&self.pool, &user, clock::now()).await)
+    }
+
+    #[tool(
+        description = "Mark a task done, or open again. Marking a task done stops its running timer first, as the app does."
+    )]
+    async fn set_task_done(
+        &self,
+        Parameters(args): Parameters<SetTaskDone>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        let user = user(&ctx)?;
+        let outcome =
+            tasks::set_done(&self.pool, &self.columns, &user, &args.task_id, args.done).await;
         respond(outcome)
     }
 }

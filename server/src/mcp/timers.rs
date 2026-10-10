@@ -1,0 +1,352 @@
+//! The timer tools. The server is one more device (`ai-assistant`): it owns
+//! the entries the AI starts and banks them under the same 1/N rule the
+//! apps follow. Durations written here end up on invoices.
+//!
+//! Every mutating call is one transaction in the same order: lock the
+//! user's running set, take one `now`, bank the AI's own entries at the
+//! old N, then change things. An error drops the transaction, so nothing of
+//! a refused call is kept.
+
+use chrono::{DateTime, Duration, Utc};
+use serde_json::{json, Value};
+use sqlx::{PgConnection, PgPool};
+
+use super::answer::ToolError;
+use super::clock::{self, credited_ms, hm, iso, minutes, new_id};
+use super::writes::Writer;
+use super::{reads, tasks, ASSISTANT_DEVICE_ID};
+use crate::schema::Columns;
+
+/// The longest note `start_timer` accepts, in characters.
+const NOTE_MAX_CHARS: usize = 2_000;
+
+/// One running entry of the user, as locked by [`lock_running`].
+#[derive(Debug, Clone)]
+pub struct RunningEntry {
+    pub id: String,
+    pub task_id: String,
+    pub start_time: String,
+    pub duration_ms: i64,
+    pub owner_device_id: Option<String>,
+    pub heartbeat_at: Option<String>,
+    pub note: String,
+}
+
+impl RunningEntry {
+    /// The time credited as of `now` while `n` timers run.
+    fn credited(&self, now: DateTime<Utc>, n: usize) -> i64 {
+        credited_ms(
+            self.duration_ms,
+            self.heartbeat_at.as_deref(),
+            &self.start_time,
+            now,
+            n,
+        )
+    }
+
+    fn is_assistants(&self) -> bool {
+        self.owner_device_id.as_deref() == Some(ASSISTANT_DEVICE_ID)
+    }
+}
+
+/// What a stop wrote: the task, its title (if it still has a row) and the
+/// entry's final credited time.
+#[derive(Debug, Clone)]
+pub struct Stopped {
+    pub task_id: String,
+    pub task_title: Option<String>,
+    pub credited_ms: i64,
+}
+
+impl Stopped {
+    fn answer(&self) -> Value {
+        json!({
+            "task_id": self.task_id,
+            "task": self.task_title,
+            "minutes": minutes(self.credited_ms),
+            "hm": hm(self.credited_ms),
+        })
+    }
+}
+
+/// The JSON list of what stops wrote, as every answer shows it.
+pub fn stopped_json(stopped: &[Stopped]) -> Value {
+    Value::Array(stopped.iter().map(Stopped::answer).collect())
+}
+
+/// The user's running entries, locked until the transaction ends, in a
+/// fixed order so two callers (a tool and the banker) lock them alike.
+pub async fn lock_running(
+    conn: &mut PgConnection,
+    user: &str,
+) -> Result<Vec<RunningEntry>, sqlx::Error> {
+    sqlx::query_as!(
+        RunningEntry,
+        "SELECT id, task_id, start_time, duration_ms, owner_device_id, heartbeat_at, note
+         FROM time_entries
+         WHERE user_id = $1 AND end_time IS NULL AND deleted_at IS NULL
+         ORDER BY start_time, id
+         FOR UPDATE",
+        user,
+    )
+    .fetch_all(conn)
+    .await
+}
+
+/// Banks the AI's own entries in `running` up to `now` at the share of
+/// `running.len()` timers, as an owning app's heartbeat does. Device-owned
+/// entries are their owners' to bank.
+pub async fn bank_own(
+    conn: &mut PgConnection,
+    writer: &mut Writer<'_>,
+    running: &[RunningEntry],
+    now: DateTime<Utc>,
+) -> Result<(), ToolError> {
+    let n = running.len();
+    let stamp = iso(now);
+    for entry in running.iter().filter(|e| e.is_assistants()) {
+        let data = json!({
+            "duration_ms": entry.credited(now, n),
+            "heartbeat_at": stamp,
+            "updated_at": stamp,
+        });
+        writer.patch(conn, "time_entries", &entry.id, data).await?;
+    }
+    Ok(())
+}
+
+/// Stops `entry` at `now`, credited at the share of `n` timers, writing
+/// what the app's `stopTimer` writes. Any device's entry may be stopped.
+pub async fn stop_entry(
+    conn: &mut PgConnection,
+    writer: &mut Writer<'_>,
+    entry: &RunningEntry,
+    n: usize,
+    now: DateTime<Utc>,
+) -> Result<Stopped, ToolError> {
+    // Banking an own entry first does not change this: from the banked
+    // values or from these, the credit up to `now` at `n` is the same.
+    let credited = entry.credited(now, n);
+    let stamp = iso(now);
+    let data = json!({
+        "end_time": stamp,
+        "duration_ms": credited,
+        "owner_device_id": null,
+        "heartbeat_at": null,
+        "updated_at": stamp,
+    });
+    writer.patch(conn, "time_entries", &entry.id, data).await?;
+    let task_title = sqlx::query_scalar!(
+        "SELECT title FROM tasks WHERE user_id = $1 AND id = $2",
+        writer.user_id(),
+        entry.task_id,
+    )
+    .fetch_optional(&mut *conn)
+    .await?;
+    Ok(Stopped {
+        task_id: entry.task_id.clone(),
+        task_title,
+        credited_ms: credited,
+    })
+}
+
+/// Stops every entry of `task_id` in `running`, each at the old N.
+pub async fn stop_task_in(
+    conn: &mut PgConnection,
+    writer: &mut Writer<'_>,
+    task_id: &str,
+    running: &[RunningEntry],
+    now: DateTime<Utc>,
+) -> Result<Vec<Stopped>, ToolError> {
+    let n = running.len();
+    let mut stopped = Vec::new();
+    for entry in running.iter().filter(|e| e.task_id == task_id) {
+        stopped.push(stop_entry(conn, writer, entry, n, now).await?);
+    }
+    Ok(stopped)
+}
+
+/// Ends every running break of the user as the app's `endFor` does: at
+/// `now`, or a millisecond after its start if that is later. Whether one
+/// was running.
+async fn end_breaks(
+    conn: &mut PgConnection,
+    writer: &mut Writer<'_>,
+    now: DateTime<Utc>,
+) -> Result<bool, ToolError> {
+    let open = sqlx::query!(
+        "SELECT id, start_time FROM breaks
+         WHERE user_id = $1 AND end_time IS NULL AND deleted_at IS NULL
+         ORDER BY start_time, id
+         FOR UPDATE",
+        writer.user_id(),
+    )
+    .fetch_all(&mut *conn)
+    .await?;
+    for b in &open {
+        let earliest = clock::parse(&b.start_time).map(|t| t + Duration::milliseconds(1));
+        let end = earliest.map_or(now, |earliest| earliest.max(now));
+        let data = json!({"end_time": iso(end), "updated_at": iso(now)});
+        writer.patch(conn, "breaks", &b.id, data).await?;
+    }
+    Ok(!open.is_empty())
+}
+
+/// `note` as given, or refused when too long.
+fn valid_note(note: Option<&str>) -> Result<String, ToolError> {
+    let note = note.unwrap_or("");
+    if note.chars().count() > NOTE_MAX_CHARS {
+        return Err(ToolError::Refused(format!(
+            "The note must be at most {NOTE_MAX_CHARS} characters."
+        )));
+    }
+    Ok(note.to_string())
+}
+
+/// Starts `task_id`: banks the AI's own entries, ends a running break,
+/// reopens the task if done, stops every other timer unless `keep_others`,
+/// and opens an entry owned by the AI. A task already running is left as
+/// it is.
+pub async fn start(
+    pool: &PgPool,
+    columns: &Columns,
+    user: &str,
+    task_id: &str,
+    note: Option<&str>,
+    keep_others: bool,
+) -> Result<Value, ToolError> {
+    let note = valid_note(note)?;
+    let mut tx = pool.begin().await?;
+    let running = lock_running(&mut tx, user).await?;
+    let now = clock::now();
+    let task = reads::task(&mut *tx, user, task_id)
+        .await?
+        .ok_or(ToolError::NotFound("task"))?;
+    let mut writer = Writer::new(user, columns);
+    bank_own(&mut tx, &mut writer, &running, now).await?;
+    if let Some(entry) = running.iter().find(|e| e.task_id == task.id) {
+        tx.commit().await?;
+        return Ok(json!({
+            "already_running": true,
+            "task_id": task.id,
+            "task": task.title,
+            "started_at": entry.start_time,
+            "stopped": [],
+            "break_ended": false,
+        }));
+    }
+    let stamp = iso(now);
+    let break_ended = end_breaks(&mut tx, &mut writer, now).await?;
+    if task.done {
+        tasks::set_done_flag(&mut tx, &mut writer, &task.id, false, &stamp).await?;
+    }
+    let mut stopped = Vec::new();
+    if !keep_others {
+        for entry in &running {
+            stopped.push(stop_entry(&mut tx, &mut writer, entry, running.len(), now).await?);
+        }
+    }
+    let entry = json!({
+        "task_id": task.id,
+        "note": note,
+        "start_time": stamp,
+        "end_time": null,
+        "duration_ms": 0,
+        "created_at": stamp,
+        "updated_at": stamp,
+        "deleted_at": null,
+        "owner_device_id": ASSISTANT_DEVICE_ID,
+        "heartbeat_at": stamp,
+    });
+    writer
+        .put(&mut tx, "time_entries", &new_id(), entry)
+        .await?;
+    tx.commit().await?;
+    Ok(json!({
+        "started": {"task_id": task.id, "task": task.title, "started_at": stamp},
+        "stopped": stopped_json(&stopped),
+        "break_ended": break_ended,
+    }))
+}
+
+/// Stops `task_id`'s running entries, on any device.
+pub async fn stop_task(
+    pool: &PgPool,
+    columns: &Columns,
+    user: &str,
+    task_id: &str,
+) -> Result<Value, ToolError> {
+    let mut tx = pool.begin().await?;
+    let running = lock_running(&mut tx, user).await?;
+    let now = clock::now();
+    let task = reads::task(&mut *tx, user, task_id)
+        .await?
+        .ok_or(ToolError::NotFound("task"))?;
+    let mut writer = Writer::new(user, columns);
+    bank_own(&mut tx, &mut writer, &running, now).await?;
+    let stopped = stop_task_in(&mut tx, &mut writer, &task.id, &running, now).await?;
+    tx.commit().await?;
+    if stopped.is_empty() {
+        return Ok(json!({
+            "stopped": [],
+            "message": "That task's timer is not running; nothing was stopped.",
+        }));
+    }
+    Ok(json!({"stopped": stopped_json(&stopped)}))
+}
+
+/// Stops every running entry of the user, on every device.
+pub async fn stop_all(pool: &PgPool, columns: &Columns, user: &str) -> Result<Value, ToolError> {
+    let mut tx = pool.begin().await?;
+    let running = lock_running(&mut tx, user).await?;
+    let now = clock::now();
+    let mut writer = Writer::new(user, columns);
+    bank_own(&mut tx, &mut writer, &running, now).await?;
+    let mut stopped = Vec::new();
+    for entry in &running {
+        stopped.push(stop_entry(&mut tx, &mut writer, entry, running.len(), now).await?);
+    }
+    tx.commit().await?;
+    Ok(json!({"stopped": stopped_json(&stopped)}))
+}
+
+/// What runs now: each entry credited as of `now`, and who started it.
+pub async fn running(pool: &PgPool, user: &str, now: DateTime<Utc>) -> Result<Value, ToolError> {
+    let rows = sqlx::query!(
+        r#"SELECT e.id, e.task_id, e.start_time, e.duration_ms, e.owner_device_id,
+                  e.heartbeat_at, t.title AS "task?", p.name AS "project?"
+           FROM time_entries e
+           LEFT JOIN tasks t ON t.id = e.task_id AND t.user_id = $1
+           LEFT JOIN projects p ON p.id = t.project_id AND p.user_id = $1
+           WHERE e.user_id = $1 AND e.end_time IS NULL AND e.deleted_at IS NULL
+           ORDER BY e.start_time, e.id"#,
+        user,
+    )
+    .fetch_all(pool)
+    .await?;
+    let n = rows.len();
+    let list: Vec<Value> = rows
+        .into_iter()
+        .map(|r| {
+            let credited = credited_ms(
+                r.duration_ms,
+                r.heartbeat_at.as_deref(),
+                &r.start_time,
+                now,
+                n,
+            );
+            let by_ai = r.owner_device_id.as_deref() == Some(ASSISTANT_DEVICE_ID);
+            json!({
+                "entry_id": r.id,
+                "task_id": r.task_id,
+                "task": r.task,
+                "project": r.project,
+                "started_at": r.start_time,
+                "minutes": minutes(credited),
+                "hm": hm(credited),
+                "started_by": if by_ai { "ai_assistant" } else { "app" },
+            })
+        })
+        .collect();
+    Ok(json!({"running": list}))
+}

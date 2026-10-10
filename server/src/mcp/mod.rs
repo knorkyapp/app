@@ -10,6 +10,7 @@ pub mod metadata;
 pub mod reads;
 pub mod server;
 pub mod tasks;
+pub mod timers;
 pub mod writes;
 
 use std::sync::Arc;
