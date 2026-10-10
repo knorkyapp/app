@@ -2,11 +2,14 @@
 //! through the same write path as the apps. See
 //! docs/superpowers/specs/2026-10-10-mcp-server-design.md.
 
+pub mod answer;
 pub mod auth;
 pub mod clock;
 pub mod limits;
 pub mod metadata;
+pub mod reads;
 pub mod server;
+pub mod writes;
 
 use std::sync::Arc;
 use std::time::Duration;
