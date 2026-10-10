@@ -113,13 +113,27 @@ and lets it name an outside authorization server. Logto stays the only one.
   v1; there are no Logto permissions, matching the existing API resource.
 - **Client registration.** Self-hosted Logto 1.43 has no Dynamic Client
   Registration and no Client ID Metadata Documents. So one Logto application,
-  "AI assistants", is pre-registered: public (PKCE, no secret), with Claude's
-  callback addresses (`https://claude.ai/api/mcp/auth_callback`, and a fixed
-  `http://localhost:<port>/callback` for Claude Code). The user pastes its
+  "AI assistants", is pre-registered: a Logto **Native** application (public,
+  PKCE, no secret; Native is the type that accepts both an `https` and a
+  loopback redirect). Its redirect URIs: `https://claude.ai/api/mcp/auth_callback`
+  for claude.ai, Claude Desktop and the Claude apps, and
+  `http://localhost:33418/callback` for Claude Code. Claude Code picks a random
+  port unless told otherwise, and Logto matches the port for `localhost`
+  (it ignores it only for `127.0.0.1`), so the docs tell Claude Code users to
+  pass `--callback-port 33418`. The live check probes that Logto accepts both
+  redirect URIs; if the Claude Code one cannot be made to match, Claude Code is
+  dropped from v1's docs and the report says so. The user pastes its
   client ID into Claude's connector dialog once. When Logto supports CIMD
   (Logto Cloud does since October 2026), that step can go.
-- **Logto setup** (documented, done by hand in the admin console): an API
-  resource whose identifier is exactly `MCP_RESOURCE`, and the application above.
+- **Logto setup** (done by hand in the admin console): an API resource whose
+  identifier is exactly `MCP_RESOURCE`, and the application above. Documented
+  in `docs/logto-setup.md`, new section "AI assistants (MCP)".
+- **User docs**: a new page, `docs/ai-assistant.md`: what the AI can do, where
+  to find the MCP address and client ID (Settings → Account), and step by step
+  for claude.ai / Claude Desktop (Settings → Connectors → Add custom connector →
+  Advanced settings) and for Claude Code (`claude mcp add --transport http …
+--client-id … --callback-port 33418`). Operators: `MCP_RESOURCE` in
+  `docs/deploy-railway.md` and `server/README.md`.
 
 ## Timers: the server is a device
 
@@ -154,7 +168,9 @@ app is open. So the server becomes one more device:
   other running entry (each credited by the rule above at the old N); end a
   running break; reopen the task if done; insert the new entry (owner
   `ai-assistant`, `heartbeat_at = start_time = now`, duration 0). If the task is
-  already running, nothing new is opened and the answer says so.
+  already running, nothing new is opened and the answer says so. The answer
+  always lists what was stopped (task titles and how long each ran) and whether
+  a break was ended.
 - **Stop.** Same pattern: lock, bank the AI's own entries at the old N, then
   write what the app's stop writes — `end_time`, `duration_ms`,
   `owner_device_id = NULL`, `heartbeat_at = NULL`, `updated_at`. Device-owned
@@ -264,6 +280,10 @@ against the local Logto in docker: the real OAuth code flow with PKCE, a token
 for `MCP_RESOURCE`, then `initialize`, `tools/list` and `tools/call` against a
 locally running API.
 
+Not verifiable before merge, and to be said so in the pull request: a round
+trip against the **production** Logto and a real claude.ai connector. That
+needs the Logto API resource and application created in production first.
+
 ## Decisions made overnight
 
 The owner was asleep and asked for the superpowers workflow with an AI proxy
@@ -273,16 +293,18 @@ options with a recommendation, the context and the owner's profile, and told to
 answer as the owner would. Its answers are recorded here verbatim in substance,
 for the owner to confirm or overturn.
 
-| #   | Stage                   | Question                                                      | Answer (proxy)                                                                                                                                                                                                                                                            |
-| --- | ----------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Clarifying              | What does the AI's "start timer on X" do with running timers? | Stop every running timer on the account, then start X; `keep_others_running: true` starts it in parallel; the answer names what it stopped. "Start X" means "I'm now working on X", and the user cannot see which device owns what.                                       |
-| 2   | Clarifying              | Day boundaries for totals, when the server has no time zone   | Dates (inclusive) plus a required IANA `timezone`; an entry counts on the day it started, as in the app. UTC days are wrong for Berlin; raw timestamps push the maths onto the AI.                                                                                        |
-| 3   | Clarifying              | Where do users learn how to connect?                          | A docs page plus a small read-only Settings → Account block (address, copy button, one sentence, EN + DE, signed in only). A wizard is v2 at best.                                                                                                                        |
-| 4   | Approach                | Who owns a timer the AI starts?                               | The server is a device: it owns the entry and banks it every 15 s at 1/N. Correct when no app is open, never picked up by a stray tab's idle detection, existing handover rules cover an outage, no client change needed.                                                 |
-| 5   | Approach                | How do AI clients sign in?                                    | Logto stays the only authorization server: a new API resource `https://api.<domain>/mcp`, one pre-registered public PKCE application, its client ID shown in Settings and docs. No home-made OAuth server.                                                                |
-| 6   | Approach                | Permissions inside the token                                  | Audience-only in v1, every query bound to the token's `sub`; `mcp:read`/`mcp:write` with a default role is a follow-up. Avoids Logto's RBAC trap where a missing role silently yields refused tokens.                                                                     |
-| 7   | Approach (addition)     | Anything the owner would insist on?                           | Tests proving cross-audience rejection both ways and that a stop beats a late server heartbeat; plain Settings wording, "MCP address" and "Client ID", one line on where to paste them, EN + DE.                                                                          |
-| 8   | Design: architecture    | Approve?                                                      | Approved with a change: rate-limit `/mcp` per user once authenticated and per IP only for bad tokens, because Claude's traffic for all users shares Anthropic's addresses. The "MCP off" startup line is informational, not a warning.                                    |
-| 9   | Design: tools           | Approve?                                                      | Approved. `start_timer`'s description must say plainly that it stops other timers by default.                                                                                                                                                                             |
-| 10  | Design: timers          | Approve?                                                      | Approved as written, including the "AI assistant" wording and the inherited clock-skew limit.                                                                                                                                                                             |
-| 11  | Design: UI, docs, tests | Approve?                                                      | Approved with a change: the Settings block reads the MCP address from the server's metadata document instead of guessing data server + `/mcp`, and shows only when that document exists and a client ID is known. The report must say production Logto was not exercised. |
+| #   | Stage                   | Question                                                      | Answer (proxy)                                                                                                                                                                                                                                                                                                                                                                           |
+| --- | ----------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Clarifying              | What does the AI's "start timer on X" do with running timers? | Stop every running timer on the account, then start X; `keep_others_running: true` starts it in parallel; the answer names what it stopped. "Start X" means "I'm now working on X", and the user cannot see which device owns what.                                                                                                                                                      |
+| 2   | Clarifying              | Day boundaries for totals, when the server has no time zone   | Dates (inclusive) plus a required IANA `timezone`; an entry counts on the day it started, as in the app. UTC days are wrong for Berlin; raw timestamps push the maths onto the AI.                                                                                                                                                                                                       |
+| 3   | Clarifying              | Where do users learn how to connect?                          | A docs page plus a small read-only Settings → Account block (address, copy button, one sentence, EN + DE, signed in only). A wizard is v2 at best.                                                                                                                                                                                                                                       |
+| 4   | Approach                | Who owns a timer the AI starts?                               | The server is a device: it owns the entry and banks it every 15 s at 1/N. Correct when no app is open, never picked up by a stray tab's idle detection, existing handover rules cover an outage, no client change needed.                                                                                                                                                                |
+| 5   | Approach                | How do AI clients sign in?                                    | Logto stays the only authorization server: a new API resource `https://api.<domain>/mcp`, one pre-registered public PKCE application, its client ID shown in Settings and docs. No home-made OAuth server.                                                                                                                                                                               |
+| 6   | Approach                | Permissions inside the token                                  | Audience-only in v1, every query bound to the token's `sub`; `mcp:read`/`mcp:write` with a default role is a follow-up. Avoids Logto's RBAC trap where a missing role silently yields refused tokens.                                                                                                                                                                                    |
+| 7   | Approach (addition)     | Anything the owner would insist on?                           | Tests proving cross-audience rejection both ways and that a stop beats a late server heartbeat; plain Settings wording, "MCP address" and "Client ID", one line on where to paste them, EN + DE.                                                                                                                                                                                         |
+| 8   | Design: architecture    | Approve?                                                      | Approved with a change: rate-limit `/mcp` per user once authenticated and per IP only for bad tokens, because Claude's traffic for all users shares Anthropic's addresses. The "MCP off" startup line is informational, not a warning.                                                                                                                                                   |
+| 9   | Design: tools           | Approve?                                                      | Approved. `start_timer`'s description must say plainly that it stops other timers by default.                                                                                                                                                                                                                                                                                            |
+| 10  | Design: timers          | Approve?                                                      | Approved as written, including the "AI assistant" wording and the inherited clock-skew limit.                                                                                                                                                                                                                                                                                            |
+| 11  | Design: UI, docs, tests | Approve?                                                      | Approved with a change: the Settings block reads the MCP address from the server's metadata document instead of guessing data server + `/mcp`, and shows only when that document exists and a client ID is known. The report must say production Logto was not exercised.                                                                                                                |
+| 12  | Spec review             | Approve the written spec?                                     | Changes: (1) `start_timer`'s answer lists what it stopped and the ended break; (2) name the user docs page and the Logto docs section; (3) Claude Code's callback port is not fixed by default — make it explicit (`--callback-port`) and verify Logto accepts the redirect, or drop Claude Code from v1; (4) state in Testing that production Logto is not exercised. All four applied. |
+| 13  | Spec re-review          | Approve the revised spec?                                     | Approved: all four changes are where they belong.                                                                                                                                                                                                                                                                                                                                        |
