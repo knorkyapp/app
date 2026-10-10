@@ -177,7 +177,10 @@ describe('FloatingPlayer', () => {
     it('stops one timer from its row, keeping the other', async () => {
       const w = await mountIt()
       await w.find('[data-test="floating-player-extra"]').trigger('click')
-      await w.findAll('[data-test="running-stop"]')[1].trigger('click')
+      // the stop disc, not an outlined square that reads as a checkbox
+      const stops = w.findAll('[data-test="running-stop"]')
+      expect(stops.every((b) => b.find('[data-test="stop-icon"]').exists())).toBe(true)
+      await stops[1].trigger('click')
       await flushPromises()
       expect(useTimerStore().runningEntries.map((e) => e.taskId)).toEqual([alpha])
       expect(w.findAll('[data-test="running-row"]')).toHaveLength(1)
