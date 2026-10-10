@@ -24,7 +24,7 @@ use sqlx::PgPool;
 use sync_api::auth::oidc::Verifier;
 use sync_api::Config;
 
-pub use sync_api::test_support::{spawn_app, MockIssuer};
+pub use sync_api::test_support::{spawn_app, spawn_app_on, MockIssuer};
 
 /// The `aud` every test token and `Verifier` in this suite is configured
 /// with, unless a test deliberately uses a different one.

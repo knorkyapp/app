@@ -19,19 +19,20 @@ pub struct ToolAnswer {
 
 impl McpHarness {
     pub async fn start() -> McpHarness {
-        // The resource names the bound port, so bind first: start the app on
-        // a fixed free port picked by binding and dropping a listener.
-        let port = {
-            let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-            l.local_addr().unwrap().port()
-        };
+        // The resource names the bound port, so bind first and serve on that
+        // very socket: dropping it and binding again lets a parallel test
+        // take the port in between.
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("binding the MCP test app's listener");
+        let port = listener.local_addr().unwrap().port();
         let resource = format!("http://127.0.0.1:{port}/mcp");
         let mock = MockIssuer::start().await;
         let mut config = test_config(mock.base_url(), AUDIENCE, None);
         config.bind = format!("127.0.0.1:{port}");
         config.mcp_resource = Some(resource.clone());
         config.cors_allowed_origins = vec!["http://localhost:1420".to_string()];
-        let inner = Harness::from_parts(mock, config).await;
+        let inner = Harness::from_parts_on(mock, config, listener).await;
         McpHarness { inner, resource }
     }
 
