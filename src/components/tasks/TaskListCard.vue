@@ -13,7 +13,7 @@ import type { Tag, Task } from '@/domain/types'
 const props = defineProps<{
   task: Task
   color: string
-  row?: { depth: number; childCount: number }
+  row?: { depth: number; childCount: number; trail: boolean[] }
 }>()
 
 const list = useTaskList()
@@ -38,6 +38,7 @@ const treeProps = computed(() => {
   return {
     depth: props.row.depth,
     childCount: props.row.childCount,
+    trail: props.row.trail,
     collapsed: view.collapsedGroups.has(id),
     groupRunning: props.row.childCount > 0 && list.isGroupRunning(id),
     draggable: true,

@@ -22,6 +22,6 @@
 .task.swiping {
   transition-duration: 0.12s, 0.12s, 0.22s, 0.22s, 0.22s, 0s;
 }
-.task > :not(.swipe-hint) {
+.card-row > :not(.swipe-hint) {
   translate: var(--swipe-x) 0;
 }
