@@ -9,6 +9,7 @@ pub mod auth;
 pub mod changelog;
 pub mod config;
 pub mod integration_keys;
+pub mod mcp;
 pub mod routes;
 pub mod schema;
 pub mod sealed;
@@ -52,12 +53,17 @@ pub struct AppState {
     pub http: reqwest::Client,
     /// How many of them one user may have in flight.
     pub linear_slots: routes::user_slots::UserSlots,
+    /// The Logto issuer, named in the MCP protected-resource metadata.
+    pub oidc_issuer: String,
+    /// The MCP endpoint's state; `None` when `MCP_RESOURCE` is unset.
+    pub mcp: Option<Arc<mcp::McpState>>,
 }
 
 /// Connects to Postgres, runs pending migrations, loads the schema, and
 /// serves until the process is asked to stop.
 pub async fn serve(config: Config) -> Result<(), String> {
     let state = build_state(&config).await?;
+    mcp::spawn_background(&state);
     let router = app::router(state);
 
     let listener = tokio::net::TcpListener::bind(&config.bind)
@@ -120,6 +126,24 @@ async fn build_state(config: &Config) -> Result<AppState, String> {
         )),
     };
 
+    let mcp = match &config.mcp_resource {
+        Some(resource) => Some(Arc::new(mcp::McpState {
+            verifier: auth::oidc::Verifier::new(
+                config.oidc_issuer.clone(),
+                resource.clone(),
+                config.oidc_fetch_base.clone(),
+                auth::oidc::default_http_client(),
+            ),
+            metadata_url: mcp::metadata_url_for(resource),
+            limits: mcp::limits::Limits::new(),
+            resource: resource.clone(),
+        })),
+        None => {
+            tracing::info!("MCP_RESOURCE is not set: the MCP endpoint for AI assistants is off");
+            None
+        }
+    };
+
     Ok(AppState {
         pool,
         columns: Arc::new(columns),
@@ -133,6 +157,8 @@ async fn build_state(config: &Config) -> Result<AppState, String> {
         linear_api_url: config.linear_api_url.clone(),
         http: integrations_client()?,
         linear_slots: routes::user_slots::UserSlots::new(LINEAR_REQUESTS_PER_USER),
+        oidc_issuer: config.oidc_issuer.clone(),
+        mcp,
     })
 }
 

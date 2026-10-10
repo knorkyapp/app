@@ -104,6 +104,8 @@ services:
       # The web app on the Vite dev server (`pnpm dev`), and on the port the
       # desktop-and-web test run uses (`scripts/sync-pair/`).
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:1420,http://localhost:1521}
+      # The MCP endpoint for AI assistants; must equal the Logto API resource.
+      MCP_RESOURCE: ${MCP_RESOURCE:-http://localhost:8080/mcp}
       BIND: 0.0.0.0:8080
       # `tracing_subscriber::fmt::init()` reads this; unset, it logs nothing
       # at all. `sync_api=info` keeps this service's own logs visible if the
