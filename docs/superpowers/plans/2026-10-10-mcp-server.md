@@ -819,8 +819,9 @@ Tests (each asserts on `answer.json`):
 - `archived_projects_show_only_when_asked` — default `list_projects` has "Website" only; with `{"include_archived": true}` it has "Website" and "Old"; never "Gone".
 - `list_projects_filters_by_client` — `{"client_id": <client>}` returns its projects; a client id of another user returns `[]`.
 - `list_tasks_defaults_to_open_tasks` — returns "Write invoice", not "Old invoice", not "Deleted".
-- `list_tasks_filters_by_status_project_and_search` — `{"status": "done"}` → "Old invoice"; `{"status": "all"}` → both; `{"search": "WRITE"}` → "Write invoice" (case-insensitive); `{"project_id": <archived>}` → `[]`.
+- `list_tasks_filters_by_status_project_and_search` — `{"status": "done"}` → "Old invoice"; `{"status": "all"}` → contains both; `{"search": "WRITE"}` → "Write invoice" (case-insensitive); `{"project_id": <gone>}` → `[]`.
 - `list_tasks_says_which_task_is_running` — upload a running entry for the open task (`owner_device_id: dev.device_id`, `end_time` null); its row has `"running": true`, the other `false`.
+- `tasks_of_a_deleted_project_never_show_and_tasks_of_an_archived_one_do` — the seed also puts a task "In gone" in project "Gone" and a task "In old" in the archived project "Old". `list_tasks {"status": "all"}` never contains "In gone" (nor with `{"project_id": <gone>}`); `{"project_id": <archived>}` returns "In old" (the spec hides only deleted parents; archiving a project does not hide its tasks when asked for that project).
 - `list_tasks_caps_the_limit` — `{"limit": 0}` and `{"limit": 1000}` answer `isError: true` with a sentence naming the 1–200 range.
 
 Each task row: `{"id", "title", "project_id", "project", "client", "done", "parent_id", "running"}`. Each project row: `{"id", "name", "client_id", "client", "archived"}`. Each client row: `{"id", "name", "archived"}`. Lists are ordered by name (tasks: by the app's order `sort_order, created_at, id`).
