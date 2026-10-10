@@ -10,16 +10,15 @@ import { mergeAway, shouldPrompt } from '@/composables/idle'
 import { detectClosedGap, readHeartbeat } from '@/composables/timerHeartbeat'
 
 /**
- * A pending "what to do with this time?" prompt — either the user went idle
- * (desktop idle watcher) or the app was closed while a timer kept running.
- * keepMs/discardMs are the resulting tracked time on the running task(s) for
- * each choice, snapshotted when the prompt opens (Keep = away included,
- * Discard = rolled back to when the user stepped away).
+ * A pending "what did you do while you were away?" prompt — either the user
+ * went idle (desktop idle watcher) or the app was closed while a timer kept
+ * running. `returnedIso` is when the user came back; `taskTitles` are the
+ * timers on this device the answer applies to.
  */
 export type TimePrompt = IdleReturn & {
   reason: 'idle' | 'closed'
-  keepMs: number
-  discardMs: number
+  returnedIso: string
+  taskTitles: string[]
 }
 
 /**
@@ -37,28 +36,11 @@ export function useTimePrompt() {
   const prompt = ref<TimePrompt | null>(null)
   const bootHeartbeat = readHeartbeat()
 
-  // Tracked time on the running set as of `ts` — mirrors the top-bar pill: the
-  // combined session for a parallel group, else today's total on the shown task.
-  function creditedAt(ts: number): number {
-    const entries = timer.runningEntries
-    if (entries.length === 0) return 0
-    if (entries.length >= 2) return timer.totalLiveCreditedMs(ts)
-    const p = entries[0]
-    const todayMs = (tasks.todayTotals.get(p.taskId) ?? 0) * 1000
-    return todayMs + timer.liveCreditedFor(p.id, ts)
-  }
-
   function build(e: IdleReturn, reason: 'idle' | 'closed'): TimePrompt {
-    const keepMs = creditedAt(Date.now())
-    // Idle: the timer ran (and banked) through the away period, so discarding
-    // rolls the total back by exactly that away time. Closed: banking stops
-    // when the process dies, so the offline gap was never credited and neither
-    // choice moves the total — Discard only corrects the entry's end time.
-    // (Asking creditedAt for the gap's start would be pointless:
-    // liveCreditedMs floors elapsed at zero, so any past instant returns
-    // today's value anyway.)
-    const discardMs = reason === 'idle' ? Math.max(0, keepMs - e.awaySeconds * 1000) : keepMs
-    return { ...e, reason, keepMs, discardMs }
+    const taskTitles = timer.runningEntries
+      .filter(ownedByThisDevice)
+      .map((r) => tasks.lookup.get(r.taskId)?.title ?? '')
+    return { ...e, reason, returnedIso: new Date().toISOString(), taskTitles }
   }
 
   /** At launch, once the timers are loaded: was a timer here running while the app was closed? */
@@ -86,19 +68,32 @@ export function useTimePrompt() {
     prompt.value = build(away, 'idle')
   })
 
-  function keep(): void {
+  /**
+   * "I worked": the away time counts. An idle timer ran through it already;
+   * a closed app never saw it, so it is credited now.
+   */
+  async function worked(): Promise<void> {
+    const p = prompt.value
+    if (p?.reason === 'closed') await timer.creditAway(p.awaySeconds * 1000)
     prompt.value = null
+  }
+
+  /** "I did not work": the timers end when the user left, and stay stopped. */
+  async function notWorking(): Promise<void> {
+    const p = prompt.value
+    if (p) await timer.stopAllAt(p.idleStartIso, awayCredited(p))
+    prompt.value = null
+  }
+
+  // How much away time the timers hold: the idle period ran on them, an
+  // app-closed gap never did.
+  function awayCredited(p: TimePrompt): number {
+    return p.reason === 'idle' ? p.awaySeconds * 1000 : 0
   }
 
   async function discard(): Promise<void> {
     const p = prompt.value
-    // How much away time to drop: the credited idle period for the idle case,
-    // none for the app-closed case (that offline gap was never credited).
-    if (p)
-      await timer.discardIdleAndResumeAll(
-        p.idleStartIso,
-        p.reason === 'idle' ? p.awaySeconds * 1000 : 0,
-      )
+    if (p) await timer.discardIdleAndResumeAll(p.idleStartIso, awayCredited(p))
     prompt.value = null
   }
 
@@ -120,5 +115,5 @@ export function useTimePrompt() {
     }
   }
 
-  return { prompt, checkClosedGap, keep, discard, countAsBreak }
+  return { prompt, checkClosedGap, worked, countAsBreak, notWorking }
 }
