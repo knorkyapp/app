@@ -598,6 +598,23 @@ export const useTimerStore = defineStore('timer', () => {
     }
   }
 
+  /**
+   * The app was closed and the user says they worked meanwhile: credit `awayMs`
+   * to this device's timers at their share, as if the app had stayed open.
+   */
+  async function creditAway(awayMs: number) {
+    markLocalMutation()
+    const now = Date.now()
+    for (const e of runningEntries.value.filter((r) => ownedByThisDevice(r))) {
+      const seg = segments.get(e.id)
+      if (!seg) continue
+      const bankedMs = liveCreditedMs(seg, now) + awayMs * seg.speed
+      segments.set(e.id, { ...seg, bankedMs, segmentStartMs: now })
+    }
+    markLocalMutation() // before the rebalance below, so that one may publish
+    await rebalance(now)
+  }
+
   /** Idle: close all at `idleStartIso` (dropping `awayMs` of away time), then resume the same tasks fresh. */
   async function discardIdleAndResumeAll(idleStartIso: string, awayMs = 0) {
     markLocalMutation()
@@ -641,6 +658,7 @@ export const useTimerStore = defineStore('timer', () => {
     persistRunning,
     stopAllAt,
     discardIdleAndResumeAll,
+    creditAway,
     discover,
   }
 })

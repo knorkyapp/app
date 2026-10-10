@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { shouldPrompt, formatAway, mergeAway } from './idle'
+import { shouldPrompt, dayWord, mergeAway } from './idle'
 
 describe('shouldPrompt', () => {
   it('true only when away >= threshold', () => {
@@ -9,11 +9,18 @@ describe('shouldPrompt', () => {
   })
 })
 
-describe('formatAway', () => {
-  it('renders minutes', () => {
-    expect(formatAway(300)).toBe('5 minutes')
-    expect(formatAway(90)).toBe('2 minutes') // rounded
-    expect(formatAway(59)).toBe('1 minute')
+describe('dayWord', () => {
+  // local times: the words follow the user's calendar, not UTC's
+  const now = new Date(2026, 9, 10, 11, 10).getTime()
+
+  it('says today and yesterday in the locale', () => {
+    expect(dayWord(new Date(2026, 9, 10, 0, 5).getTime(), now, 'en')).toBe('today')
+    expect(dayWord(new Date(2026, 9, 9, 23, 30).getTime(), now, 'en')).toBe('yesterday')
+    expect(dayWord(new Date(2026, 9, 9, 23, 30).getTime(), now, 'de')).toBe('gestern')
+  })
+
+  it('gives a short date further back', () => {
+    expect(dayWord(new Date(2026, 9, 5, 9, 0).getTime(), now, 'en')).toBe('Mon, Oct 5')
   })
 })
 
