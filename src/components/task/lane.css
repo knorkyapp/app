@@ -5,7 +5,7 @@
   position: relative;
   flex: 0 0 auto;
   align-self: stretch;
-  width: 44px;
+  width: var(--lane-w); /* set by the card, which indents a group by it */
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -28,10 +28,4 @@
   height: 75%;
   width: 1px;
   background: var(--border);
-}
-/* A phone: narrower strips leave the title the room. */
-@media (max-width: 640px) {
-  .lane {
-    width: 36px;
-  }
 }

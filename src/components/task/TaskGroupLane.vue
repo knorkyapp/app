@@ -46,7 +46,7 @@ const emit = defineEmits<{ play: [] }>()
 .group-lane {
   color: var(--text);
   /* flush against the head's own play lane: the card's gap is for content */
-  margin-right: calc(-1 * var(--space-2));
+  margin-right: calc(-1 * var(--row-gap)); /* the card's gap (TaskCard) */
 }
 .group-lane::after {
   right: 0;
