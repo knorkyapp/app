@@ -146,6 +146,7 @@ function onCardClick(e: MouseEvent) {
       leaving,
       folding,
       swiping: swipe.isSwiping.value,
+      'group-head': childCount,
     }"
     :style="cardStyle"
     :data-task-id="task.id"
@@ -158,74 +159,78 @@ function onCardClick(e: MouseEvent) {
     @drop.prevent="emit('drop')"
     @dragend="emit('dragend')"
   >
-    <TaskSwipeHint v-if="isPhone" :done="task.done" />
-    <!-- a group head leads with the whole group's play, then its own -->
-    <TaskGroupLane v-if="childCount" :running="groupRunning ?? false" @play="emit('playGroup')" />
-    <TaskTransportLane :running="running" @start="emit('start')" @stop="emit('stop')" />
-    <TaskTitle
-      v-model:editing="editing"
-      :task="task"
-      :issue="issue"
-      :tags="tags"
-      :struck="task.done || leaving"
-      :renamable="!isPhone"
-      @rename="emit('rename', $event)"
-      @grow="grow = $event"
-    />
+    <!-- the card-row clips its lanes to the card's corners; the fold chip below
+         sits outside it, so it can hang over the bottom border -->
+    <div class="card-row">
+      <TaskSwipeHint v-if="isPhone" :done="task.done" />
+      <!-- a group head leads with the whole group's play, then its own -->
+      <TaskGroupLane v-if="childCount" :running="groupRunning ?? false" @play="emit('playGroup')" />
+      <TaskTransportLane :running="running" @start="emit('start')" @stop="emit('stop')" />
+      <TaskTitle
+        v-model:editing="editing"
+        :task="task"
+        :issue="issue"
+        :tags="tags"
+        :struck="task.done || leaving"
+        :renamable="!isPhone"
+        @rename="emit('rename', $event)"
+        @grow="grow = $event"
+      />
+      <TaskTotal
+        :total-ms="totalMs"
+        :running="running"
+        :parallel="parallel"
+        :editable="!isPhone"
+        @edit="emit('edit-time')"
+      />
+      <button
+        class="icon track-alongside"
+        :class="{ unavailable: !canTrackAlongside }"
+        data-test="track-alongside"
+        :style="!canTrackAlongside ? { visibility: 'hidden' } : {}"
+        :tabindex="!canTrackAlongside ? -1 : undefined"
+        :title="$t('task.trackAlongside')"
+        @click.stop="emit('trackAlongside', task.id)"
+      >
+        <Plus :size="15" />
+      </button>
+      <button
+        v-if="task.parentId && !task.done"
+        type="button"
+        class="icon ungroup-btn"
+        data-test="ungroup"
+        :title="$t('tasks.removeFromGroup')"
+        @click.stop="emit('ungroup')"
+      >
+        <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
+          <rect
+            x="10"
+            y="5"
+            width="10"
+            height="14"
+            rx="2"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          />
+          <path
+            d="M13 12H3m4-4l-4 4 4 4"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </button>
+      <TaskDoneLane :done="task.done" :leaving="leaving" @click="onDoneClick" />
+    </div>
     <TaskGroupFold
       v-if="childCount"
       :count="childCount"
       :collapsed="collapsed ?? false"
       @toggle="emit('toggleCollapse')"
     />
-    <TaskTotal
-      :total-ms="totalMs"
-      :running="running"
-      :parallel="parallel"
-      :editable="!isPhone"
-      @edit="emit('edit-time')"
-    />
-    <button
-      class="icon track-alongside"
-      :class="{ unavailable: !canTrackAlongside }"
-      data-test="track-alongside"
-      :style="!canTrackAlongside ? { visibility: 'hidden' } : {}"
-      :tabindex="!canTrackAlongside ? -1 : undefined"
-      :title="$t('task.trackAlongside')"
-      @click.stop="emit('trackAlongside', task.id)"
-    >
-      <Plus :size="15" />
-    </button>
-    <button
-      v-if="task.parentId && !task.done"
-      type="button"
-      class="icon ungroup-btn"
-      data-test="ungroup"
-      :title="$t('tasks.removeFromGroup')"
-      @click.stop="emit('ungroup')"
-    >
-      <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
-        <rect
-          x="10"
-          y="5"
-          width="10"
-          height="14"
-          rx="2"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-        />
-        <path
-          d="M13 12H3m4-4l-4 4 4 4"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        />
-      </svg>
-    </button>
-    <TaskDoneLane :done="task.done" :leaving="leaving" @click="onDoneClick" />
   </li>
 </template>
 
@@ -240,20 +245,34 @@ function onCardClick(e: MouseEvent) {
   --row-h: 48px;
   --grow: 0px;
   position: relative;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
   height: calc(var(--row-h) + var(--grow));
   margin-left: var(--indent, 0px);
-  /* no horizontal padding: a full-height lane sits flush to either edge,
-     clipped to the card's rounded corners by the overflow below */
   padding: 0;
-  overflow: hidden;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   cursor: pointer;
   /* transition: in task/cardSwipe.css, with the swipe's */
+}
+/* No horizontal padding: a full-height lane sits flush to either edge, clipped
+   to the card's rounded corners here rather than by the card, which leaves the
+   card free to show the group's fold chip on its bottom border. */
+.card-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  /* the whole card, whatever layout the list gives the card itself */
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+  border-radius: calc(var(--radius) - 1px);
+}
+/* room under a group head for the half of the fold chip below its border */
+.task.group-head {
+  margin-bottom: 6px;
 }
 .task:hover {
   border-color: color-mix(in srgb, var(--c) 35%, var(--border));
@@ -294,45 +313,6 @@ function onCardClick(e: MouseEvent) {
   opacity: 1;
 }
 
-.icon {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border-radius: 50%;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  transition:
-    transform 0.13s cubic-bezier(0.34, 1.56, 0.64, 1),
-    background 0.12s ease,
-    color 0.12s ease,
-    opacity 0.12s ease;
-}
-.icon:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--text) 7%, transparent);
-  color: var(--text);
-}
-.icon:active:not(:disabled) {
-  transform: scale(0.9);
-  transition-duration: 0.04s;
-}
-.icon .glyph {
-  width: 18px;
-  height: 18px;
-}
-.icon.track-alongside {
-  color: var(--primary);
-}
-.icon.track-alongside:hover {
-  background: var(--primary-soft);
-  color: var(--primary);
-}
-
 /* The fold (see onDoneClick): height, border and opacity go to nothing, and
    the negative margin eats the list gap so the next row slides up flush. Late
    in the file on purpose — running / hover border colours share this
@@ -355,6 +335,8 @@ function onCardClick(e: MouseEvent) {
 @media (max-width: 640px) {
   .task {
     --row-h: 44px;
+  }
+  .card-row {
     gap: var(--space-1);
   }
   .icon.track-alongside.unavailable {
@@ -374,3 +356,4 @@ function onCardClick(e: MouseEvent) {
 }
 </style>
 <style scoped src="./task/cardSwipe.css"></style>
+<style scoped src="./task/cardIcon.css"></style>

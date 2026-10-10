@@ -1,0 +1,40 @@
+/* The card's small round buttons (TaskCard): track alongside and ungroup. In
+   their own file because the card's style block is full. */
+.icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition:
+    transform 0.13s cubic-bezier(0.34, 1.56, 0.64, 1),
+    background 0.12s ease,
+    color 0.12s ease,
+    opacity 0.12s ease;
+}
+.icon:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  color: var(--text);
+}
+.icon:active:not(:disabled) {
+  transform: scale(0.9);
+  transition-duration: 0.04s;
+}
+.icon .glyph {
+  width: 18px;
+  height: 18px;
+}
+.icon.track-alongside {
+  color: var(--primary);
+}
+.icon.track-alongside:hover {
+  background: var(--primary-soft);
+  color: var(--primary);
+}

@@ -2,8 +2,8 @@
 import { ChevronDown, ChevronRight } from '@lucide/vue'
 
 // Folds a group head's children away, and says how many there are: a small
-// chip after the title, now that the group's play lane holds the card's
-// leading edge.
+// chip centred on the card's bottom border, half over the card and half below
+// it, right where the children hang from (the card leaves it unclipped).
 defineProps<{ count: number; collapsed: boolean }>()
 const emit = defineEmits<{ toggle: [] }>()
 </script>
@@ -26,26 +26,34 @@ const emit = defineEmits<{ toggle: [] }>()
 
 <style scoped>
 .fold {
-  flex: 0 0 auto;
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  translate: -50% 50%;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  height: 24px;
-  padding: 0 4px 0 8px;
+  gap: 1px;
+  height: 20px;
+  padding: 0 3px 0 7px;
   border: 1px solid var(--border);
   border-radius: 999px;
-  background: transparent;
+  /* opaque, so the card's border does not run through it */
+  background: var(--surface);
   color: var(--text-muted);
   font: inherit;
-  font-size: 0.8rem;
+  font-size: 0.75rem;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
   transition:
     background 0.12s ease,
-    color 0.12s ease;
+    color 0.12s ease,
+    border-color 0.12s ease;
 }
 .fold:hover {
-  background: color-mix(in srgb, var(--text) 7%, transparent);
+  background: color-mix(in srgb, var(--text) 7%, var(--surface));
+  border-color: color-mix(in srgb, var(--text) 25%, var(--border));
   color: var(--text);
 }
 </style>
