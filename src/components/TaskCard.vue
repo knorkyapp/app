@@ -9,6 +9,7 @@ import TaskTitle from '@/components/task/TaskTitle.vue'
 import TaskTotal from '@/components/task/TaskTotal.vue'
 import TaskDoneLane from '@/components/task/TaskDoneLane.vue'
 import TaskSwipeHint from '@/components/task/TaskSwipeHint.vue'
+import TaskTreeLines from '@/components/task/TaskTreeLines.vue'
 import { useIsPhone } from '@/composables/useIsPhone'
 import { useSwipe } from '@/composables/useSwipe'
 import type { Tag, Task } from '@/domain/types'
@@ -39,6 +40,8 @@ const props = defineProps<{
   groupTarget?: boolean
   /** Direct children count (0 = not a group head) — gates the collapse toggle. */
   childCount?: number
+  /** The row's tree lines, one entry per level (see TaskRow in useTaskGroups). */
+  trail?: boolean[]
   /** True when this group head's children are folded away. */
   collapsed?: boolean
   /** True when every open task in this head's group runs: its lane stops them. */
@@ -159,6 +162,11 @@ function onCardClick(e: MouseEvent) {
     @drop.prevent="emit('drop')"
     @dragend="emit('dragend')"
   >
+    <TaskTreeLines
+      v-if="trail?.length || (childCount && !collapsed)"
+      :trail="trail ?? []"
+      :opens="!!childCount && !collapsed"
+    />
     <!-- the card-row clips its lanes to the card's corners; the fold chip below
          sits outside it, so it can hang over the bottom border -->
     <div class="card-row">
@@ -275,9 +283,14 @@ function onCardClick(e: MouseEvent) {
   overflow: hidden;
   border-radius: calc(var(--radius) - 1px);
 }
-/* room under a group head for the half of the fold chip below its border */
+/* room under a group head for the half of the fold chip below its border;
+   the tree lines (TaskTreeLines) reach down through it */
+.task {
+  --tail: 0px;
+}
 .task.group-head {
-  margin-bottom: 6px;
+  --tail: 6px;
+  margin-bottom: var(--tail);
 }
 .task:hover {
   border-color: color-mix(in srgb, var(--c) 35%, var(--border));
