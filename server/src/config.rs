@@ -122,7 +122,7 @@ impl Config {
             }
         };
 
-        Ok(Config {
+        let config = Config {
             database_url: required("DATABASE_URL", "the Postgres connection the service writes to")?,
             bind: get("BIND").unwrap_or_else(|| "0.0.0.0:8080".to_string()),
             oidc_issuer: required("OIDC_ISSUER", "the Logto issuer that signs access tokens")?,
@@ -143,7 +143,16 @@ impl Config {
             integration_key_secret: get("INTEGRATION_KEY_SECRET").filter(|v| !v.trim().is_empty()),
             linear_api_url: get("LINEAR_API_URL").unwrap_or_else(|| DEFAULT_LINEAR_API_URL.to_string()),
             mcp_resource: parse_mcp_resource(get("MCP_RESOURCE"))?,
-        })
+        };
+        // Each audience admits its own tokens only: were the two equal, a
+        // sync token would pass the MCP gate and an MCP token the sync routes.
+        if config.mcp_resource.as_deref() == Some(config.api_resource.as_str()) {
+            return Err(format!(
+                "MCP_RESOURCE must differ from API_RESOURCE: tokens for AI assistants and for the apps need separate audiences (both are {:?})",
+                config.api_resource
+            ));
+        }
+        Ok(config)
     }
 }
 
@@ -463,5 +472,25 @@ mod tests {
             let err = with_mcp_resource(Some(bad)).unwrap_err();
             assert!(err.starts_with("MCP_RESOURCE"), "{bad}: {err}");
         }
+    }
+
+    #[test]
+    fn an_mcp_resource_equal_to_the_api_resource_fails_fast() {
+        // One audience for both would let a sync token through the MCP gate
+        // and an MCP token through the sync routes.
+        let mut vars: HashMap<&str, &str> = HashMap::new();
+        vars.insert("DATABASE_URL", "postgres://example/db");
+        vars.insert("OIDC_ISSUER", "https://example.test/oidc");
+        vars.insert("API_RESOURCE", "https://api.example.test/mcp");
+        vars.insert("SYNC_SIGNING_KEY", "unused-in-this-test");
+        vars.insert("POWERSYNC_PUBLIC_URL", "https://example.test:8090");
+        vars.insert("MCP_RESOURCE", "https://api.example.test/mcp");
+
+        let err = Config::from_source(|name| vars.get(name).map(|v| v.to_string())).unwrap_err();
+
+        assert!(
+            err.starts_with("MCP_RESOURCE must differ from API_RESOURCE"),
+            "{err}"
+        );
     }
 }
