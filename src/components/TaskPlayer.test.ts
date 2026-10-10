@@ -70,11 +70,14 @@ describe('TaskPlayer', () => {
     const timer = useTimerStore()
     await timer.start(task.id, '')
     const wrapper = await mountFor(task)
+    const stopIcon = () => wrapper.find('[data-test="player-toggle"] [data-test="stop-icon"]')
+    expect(stopIcon().exists()).toBe(true)
 
     await wrapper.find('[data-test="player-toggle"]').trigger('click')
     await flushPromises()
 
     expect(timer.runningEntries).toHaveLength(0)
+    expect(stopIcon().exists()).toBe(false)
   })
 
   it('hides track-alongside unless another task is running', async () => {
