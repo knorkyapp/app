@@ -33,7 +33,7 @@ const props = defineProps<{
   draggable?: boolean
   dragging?: boolean
   dragOver?: boolean
-  /** Nesting level inside a task group (0 = top level) — drives the indent. */
+  /** Nesting level inside a task group (0 = top level): one lane of indent each. */
   depth?: number
   /** True while a dragged task hovers the group zone (card centre). */
   groupTarget?: boolean
@@ -88,7 +88,7 @@ const cardStyle = computed(() => ({
   '--c': props.color,
   '--swipe-x': `${swipe.offset.value.x}px`,
   '--grow': `${grow.value}px`,
-  '--indent': `${(props.depth ?? 0) * 18}px`,
+  '--depth': props.depth ?? 0,
 }))
 
 /** Track alongside only makes sense while another timer runs. */
@@ -243,10 +243,15 @@ function onCardClick(e: MouseEvent) {
 .task {
   --c: var(--primary); /* project color, overridden inline */
   --row-h: 48px;
+  /* A lane's width (lane.css). A group head's play sits one lane in, after the
+     group's own, so a child indented one lane per level has its play right
+     below the head's. */
+  --lane-w: 44px;
+  --row-gap: var(--space-2);
   --grow: 0px;
   position: relative;
   height: calc(var(--row-h) + var(--grow));
-  margin-left: var(--indent, 0px);
+  margin-left: calc(var(--depth, 0) * var(--lane-w));
   padding: 0;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -261,7 +266,7 @@ function onCardClick(e: MouseEvent) {
   position: relative;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--row-gap);
   /* the whole card, whatever layout the list gives the card itself */
   flex: 1 1 auto;
   width: 100%;
@@ -335,9 +340,8 @@ function onCardClick(e: MouseEvent) {
 @media (max-width: 640px) {
   .task {
     --row-h: 44px;
-  }
-  .card-row {
-    gap: var(--space-1);
+    --lane-w: 36px; /* narrower strips leave the title the room */
+    --row-gap: var(--space-1);
   }
   .icon.track-alongside.unavailable {
     display: none;

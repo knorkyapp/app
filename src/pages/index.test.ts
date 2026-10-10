@@ -779,7 +779,10 @@ describe('Tasks page (merged timer + tasks)', () => {
       'Second',
       'Build',
     ])
-    expect(wrapper.findAll('[data-test="task-card"]')[1].attributes('style')).toContain('18px')
+    // one level in: the card indents by one lane, so its play sits under the head's
+    const rendered = wrapper.findAll('[data-test="task-card"]')
+    expect(rendered[0].attributes('style')).toContain('--depth: 0')
+    expect(rendered[1].attributes('style')).toContain('--depth: 1')
   })
 
   it('removes a task from its group via the card button', async () => {
