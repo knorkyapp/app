@@ -3,6 +3,7 @@
 //! docs/superpowers/specs/2026-10-10-mcp-server-design.md.
 
 pub mod auth;
+pub mod clock;
 pub mod limits;
 pub mod metadata;
 pub mod server;
