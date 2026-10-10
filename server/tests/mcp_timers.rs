@@ -256,32 +256,98 @@ async fn keep_others_running_starts_alongside() {
 }
 
 #[tokio::test]
-async fn starting_a_running_task_opens_no_second_entry() {
+async fn starting_a_running_task_alongside_others_changes_nothing() {
     let h = McpHarness::start().await;
     let user = unique_user_id("mcp");
     let c = seed_catalog(&h, &user).await;
-    let ea = new_id("entry");
+    let b = add_task(&h, &c, "Task B").await;
+    let (ea, eb) = (new_id("entry"), new_id("entry"));
     h.inner
         .upload_ok(
             &c.device,
-            json!([running(1, &c.device, &ea, &c.open, 10_000, 60)]),
+            json!([
+                running(1, &c.device, &ea, &c.open, 10_000, 60),
+                running(2, &c.device, &eb, &b, 10_000, 60)
+            ]),
         )
         .await;
-    let untouched = h.inner.row("time_entries", &ea).await.unwrap();
+    let a_before = h.inner.row("time_entries", &ea).await.unwrap();
+    let b_before = h.inner.row("time_entries", &eb).await.unwrap();
 
-    for args in [
-        json!({"task_id": c.open}),
-        json!({"task_id": c.open, "keep_others_running": true}),
-    ] {
-        let answer = h.call(&h.token(&user), "start_timer", args).await;
+    let answer = h
+        .call(
+            &h.token(&user),
+            "start_timer",
+            json!({"task_id": c.open, "keep_others_running": true}),
+        )
+        .await;
 
-        assert!(!answer.is_error, "{}", answer.text);
-        assert_eq!(answer.json["already_running"], true, "{}", answer.text);
-        assert_eq!(answer.json["stopped"], json!([]));
-        let open = open_entries_of(&h, &c.open).await;
-        assert_eq!(open.len(), 1, "{open:?}");
-        assert_eq!(open[0], untouched);
-    }
+    assert!(!answer.is_error, "{}", answer.text);
+    assert_eq!(answer.json["already_running"], true, "{}", answer.text);
+    assert_eq!(answer.json["stopped"], json!([]));
+    assert_eq!(answer.json["break_ended"], false);
+    let open = open_entries_of(&h, &c.open).await;
+    assert_eq!(open.len(), 1, "{open:?}");
+    assert_eq!(open[0], a_before);
+    assert_eq!(h.inner.row("time_entries", &eb).await.unwrap(), b_before);
+}
+
+#[tokio::test]
+async fn starting_a_running_task_opens_no_second_entry_but_stops_the_others() {
+    let h = McpHarness::start().await;
+    let user = unique_user_id("mcp");
+    let c = seed_catalog(&h, &user).await;
+    let b = add_task(&h, &c, "Task B").await;
+    let (ea, eb, pause) = (new_id("entry"), new_id("entry"), new_id("break"));
+    let began = iso(Utc::now() - Duration::minutes(5));
+    let seeded_lo = Utc::now() - Duration::seconds(60);
+    h.inner
+        .upload_ok(
+            &c.device,
+            json!([
+                running(1, &c.device, &ea, &c.open, 10_000, 60),
+                running(2, &c.device, &eb, &b, 10_000, 60),
+                put(
+                    3,
+                    "breaks",
+                    &pause,
+                    json!({"start_time": began, "created_at": began, "updated_at": began})
+                ),
+            ]),
+        )
+        .await;
+    let a_before = h.inner.row("time_entries", &ea).await.unwrap();
+
+    let before = Utc::now();
+    let seeded_hi = before - Duration::seconds(60);
+    let answer = h
+        .call(&h.token(&user), "start_timer", json!({"task_id": c.open}))
+        .await;
+    let after = Utc::now();
+
+    assert!(!answer.is_error, "{}", answer.text);
+    assert_eq!(answer.json["already_running"], true, "{}", answer.text);
+    assert_eq!(answer.json["started_at"], a_before["start_time"]);
+    assert_eq!(answer.json["break_ended"], true);
+    let open = open_entries_of(&h, &c.open).await;
+    assert_eq!(open.len(), 1, "{open:?}");
+    assert_eq!(open[0], a_before, "A keeps its entry, untouched");
+    let row = h.inner.row("time_entries", &eb).await.unwrap();
+    assert_stopped(&row, before, after);
+    let credited = row["duration_ms"].as_i64().unwrap();
+    // N was 2 before the start: B earned half of its last minute.
+    assert_within(
+        credited,
+        credit_bounds(10_000, seeded_lo, seeded_hi, before, after, 2),
+        "B",
+    );
+    let stopped = answer.json["stopped"].as_array().unwrap();
+    assert_eq!(stopped.len(), 1, "{}", answer.text);
+    assert_eq!(stopped[0]["task_id"], b);
+    assert_eq!(stopped[0]["task"], "Task B");
+    let pause_row = h.inner.row("breaks", &pause).await.unwrap();
+    assert_between(pause_row["end_time"].as_str().unwrap(), before, after);
+    assert_eq!(open_count(&h, &user).await, 1);
 }
 
 #[tokio::test]
