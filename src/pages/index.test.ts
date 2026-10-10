@@ -817,6 +817,11 @@ describe('Tasks page (merged timer + tasks)', () => {
     // only the group head carries the chip, which counts its children
     expect(wrapper.findAll('[data-test="collapse-group"]')).toHaveLength(1)
     expect(wrapper.find('[data-test="collapse-group"]').text()).toBe('1')
+    // it hangs on the card's bottom border: a child of the card itself, outside
+    // the row that clips the card's contents
+    const chip = wrapper.find('[data-test="collapse-group"]').element
+    expect(chip.parentElement?.matches('[data-test="task-card"]')).toBe(true)
+    expect(chip.closest('.card-row')).toBeNull()
 
     await wrapper.find('[data-test="collapse-group"]').trigger('click')
     await flushPromises()
