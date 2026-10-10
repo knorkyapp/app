@@ -61,6 +61,12 @@ impl Harness {
         let mock = MockIssuer::start().await;
         let mut config = test_config(mock.base_url(), AUDIENCE, None);
         config.database_url = app_database_url;
+        Harness::from_parts(mock, config).await
+    }
+
+    /// The app spawned with `config`, signing in through `mock`. The
+    /// read-back pool connects with the plain `DATABASE_URL`.
+    pub async fn from_parts(mock: MockIssuer, config: sync_api::Config) -> Harness {
         let (addr, server) = spawn_app(config).await;
         let pool = PgPool::connect(&database_url())
             .await
