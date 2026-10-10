@@ -16,7 +16,7 @@ defineProps<{ stats: DashboardStats }>()
 <template>
   <p class="stat-bar">
     <span class="stat-value" data-test="days-month">{{ stats.daysThisMonth }}</span>
-    <span class="stat-label">{{ $t('dashboard.daysThisMonth') }}</span>
+    <span class="stat-label">{{ $t('dashboard.daysThisMonth', stats.daysThisMonth) }}</span>
   </p>
 </template>
 

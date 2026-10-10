@@ -11,6 +11,12 @@ describe('StatsBar', () => {
   it('shows the days worked this month', () => {
     const wrapper = mount(StatsBar, { props: { stats } })
     expect(wrapper.find('[data-test="days-month"]').text()).toBe('3')
+    expect(wrapper.find('.stat-label').text()).toBe('Days this month')
+  })
+
+  it('says day for a single one', () => {
+    const wrapper = mount(StatsBar, { props: { stats: { ...stats, daysThisMonth: 1 } } })
+    expect(wrapper.find('.stat-label').text()).toBe('Day this month')
   })
 
   it('shows neither tracked time nor earnings', () => {
