@@ -29,6 +29,11 @@ impl<'a> Writer<'a> {
         }
     }
 
+    /// The user every write lands with.
+    pub fn user_id(&self) -> &str {
+        &self.user_id
+    }
+
     /// A `PUT` of the whole row `data` (without `id`).
     pub async fn put(
         &mut self,

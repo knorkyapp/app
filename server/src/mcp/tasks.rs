@@ -7,8 +7,8 @@ use sqlx::{PgConnection, PgPool};
 
 use super::answer::ToolError;
 use super::clock::{iso, new_id};
-use super::reads;
 use super::writes::Writer;
+use super::{clock, reads, timers};
 use crate::schema::Columns;
 
 /// The longest title a tool accepts, in characters.
@@ -125,6 +125,36 @@ pub async fn rename(
         .await?;
     tx.commit().await?;
     Ok(json!({"task": {"id": task.id, "title": title}}))
+}
+
+/// Marks a task of `user` done or open again. Done stops its running
+/// entries first, on any device, as the app's `toggleDone` does.
+pub async fn set_done(
+    pool: &PgPool,
+    columns: &Columns,
+    user: &str,
+    task_id: &str,
+    done: bool,
+) -> Result<Value, ToolError> {
+    let mut tx = pool.begin().await?;
+    let running = timers::lock_running(&mut tx, user).await?;
+    let now = clock::now();
+    let task = reads::task(&mut *tx, user, task_id)
+        .await?
+        .ok_or(ToolError::NotFound("task"))?;
+    let mut writer = Writer::new(user, columns);
+    timers::bank_own(&mut tx, &mut writer, &running, now).await?;
+    let stopped = if done {
+        timers::stop_task_in(&mut tx, &mut writer, &task.id, &running, now).await?
+    } else {
+        Vec::new()
+    };
+    set_done_flag(&mut tx, &mut writer, &task.id, done, &iso(now)).await?;
+    tx.commit().await?;
+    Ok(json!({
+        "task": {"id": task.id, "title": task.title, "done": done},
+        "stopped": timers::stopped_json(&stopped),
+    }))
 }
 
 /// The bare PATCH marking a task done or open again. The caller has
