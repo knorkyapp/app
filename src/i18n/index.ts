@@ -643,13 +643,19 @@ const en = {
   },
   idle: {
     away: 'You were away',
-    body: 'Your timer kept running while you were away for {duration}. What should happen to that time?',
     closedTitle: `${APP_NAME} was closed`,
-    closedBody: `${APP_NAME} was closed for {duration} with a timer still running. That time was not tracked — keep the timer running, or close it at that point and start a fresh one?`,
-    minutes: '{count} minute | {count} minutes',
-    keep: 'Keep it',
-    discard: 'Discard & continue',
-    countAsBreak: 'Count as break',
+    timerFor: 'Timer: {tasks}',
+    moreTasks: '{title} + {count} more',
+    question: 'What did you do during this time?',
+    worked: 'Worked',
+    workedResult:
+      '{duration} count as work time. The timer keeps running. | {duration} count as work time. The timers keep running.',
+    took: 'Took a break',
+    breakResult:
+      '{duration} is saved as a break. The timer runs on from now. | {duration} is saved as a break. The timers run on from now.',
+    notWorking: "Didn't work",
+    notWorkingResult:
+      'The timer stops at {time}. Nothing runs after that. | The timers stop at {time}. Nothing runs after that.',
     breakFailed: 'The break could not be saved: {error}',
   },
   timer: {
@@ -1631,14 +1637,20 @@ const de: typeof en = {
     runningHint: 'Stoppe den Timer, um die Zeit dieser Aufgabe zu bearbeiten.',
   },
   idle: {
-    away: 'Du warst abwesend',
-    body: 'Dein Timer lief weiter, während du {duration} abwesend warst. Was soll mit dieser Zeit passieren?',
+    away: 'Du warst weg',
     closedTitle: `${APP_NAME} war geschlossen`,
-    closedBody: `${APP_NAME} war {duration} geschlossen, während ein Timer noch lief. Diese Zeit wurde nicht erfasst — soll der Timer weiterlaufen oder an dieser Stelle beendet und ein neuer gestartet werden?`,
-    minutes: '{count} Minute | {count} Minuten',
-    keep: 'Behalten',
-    discard: 'Verwerfen & fortsetzen',
-    countAsBreak: 'Als Pause zählen',
+    timerFor: 'Timer: {tasks}',
+    moreTasks: '{title} + {count} weitere',
+    question: 'Was hast du in dieser Zeit gemacht?',
+    worked: 'Gearbeitet',
+    workedResult:
+      '{duration} zählen als Arbeitszeit. Der Timer läuft weiter. | {duration} zählen als Arbeitszeit. Die Timer laufen weiter.',
+    took: 'Pause gemacht',
+    breakResult:
+      '{duration} werden als Pause gespeichert. Der Timer läuft ab jetzt weiter. | {duration} werden als Pause gespeichert. Die Timer laufen ab jetzt weiter.',
+    notWorking: 'Nicht gearbeitet',
+    notWorkingResult:
+      'Der Timer endet um {time}. Danach läuft nichts mehr. | Die Timer enden um {time}. Danach läuft nichts mehr.',
     breakFailed: 'Die Pause konnte nicht gespeichert werden: {error}',
   },
   timer: {

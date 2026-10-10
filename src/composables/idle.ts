@@ -22,8 +22,26 @@ export function shouldPrompt(awaySeconds: number, thresholdMinutes: number): boo
   return awaySeconds >= thresholdMinutes * 60
 }
 
-/** Human "N minute(s)" (rounded, min 1). */
-export function formatAway(awaySeconds: number): string {
-  const mins = Math.max(1, Math.round(awaySeconds / 60))
-  return `${mins} minute${mins === 1 ? '' : 's'}`
+/** Away this long or longer, the user most likely stopped working: it is the suggested answer. */
+export const LONG_AWAY_SECONDS = 4 * 3600
+
+/**
+ * The calendar day of `ms` as a word: "today", "yesterday" in the locale, or
+ * a short date further back. Lower case where the language writes it so; the
+ * dialog capitalises the start of its line.
+ */
+export function dayWord(ms: number, nowMs: number, locale: string): string {
+  const day = (t: number) => {
+    const d = new Date(t)
+    return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000
+  }
+  const daysAgo = day(nowMs) - day(ms)
+  if (daysAgo === 0 || daysAgo === 1) {
+    return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(-daysAgo, 'day')
+  }
+  return new Intl.DateTimeFormat(locale, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  }).format(ms)
 }

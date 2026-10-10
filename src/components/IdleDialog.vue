@@ -1,64 +1,102 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useFormat } from '@/composables/useFormat'
+import { useSettingsStore } from '@/stores/settings'
+import { dayWord, LONG_AWAY_SECONDS } from '@/composables/idle'
 
+// Asks what the user did while away, not what the app should do: each answer
+// names what happened, and the line under it says what that does to the timer.
 const props = withDefaults(
   defineProps<{
     awaySeconds: number
+    idleStartIso: string
+    returnedIso: string
     reason?: 'idle' | 'closed'
-    // Resulting tracked time on the running task(s) for each choice: `keepMs`
-    // includes the away period, `discardMs` rolls back to when you stepped away.
-    keepMs?: number
-    discardMs?: number
+    taskTitles?: string[]
   }>(),
-  // keepMs/discardMs stay undefined when there is no "before" value to show
-  { reason: 'idle', keepMs: undefined, discardMs: undefined },
+  { reason: 'idle', taskTitles: () => [] },
 )
-const emit = defineEmits<{ keep: []; discard: []; break: [] }>()
+const emit = defineEmits<{ worked: []; break: []; notWorking: [] }>()
 
+const { t } = useI18n()
 const fmt = useFormat()
+const settings = useSettingsStore()
+
 const awayLabel = computed(() => fmt.duration(props.awaySeconds * 1000))
 const title = computed(() => (props.reason === 'closed' ? 'idle.closedTitle' : 'idle.away'))
-const body = computed(() => (props.reason === 'closed' ? 'idle.closedBody' : 'idle.body'))
 
-// Discard shows the roll-back as a transition ("1h 30m → 1h 20m") so the cost of
-// the choice is visible. Falls back to the bare result when there is no before,
-// and when the two are equal — the app-closed case never credited the offline
-// gap, so neither choice moves the total and "21h 7m → 21h 7m" is just noise.
-const discardTime = computed(() => {
-  if (props.discardMs == null) return null
-  const after = fmt.duration(props.discardMs)
-  if (props.keepMs == null || props.keepMs === props.discardMs) return after
-  return `${fmt.duration(props.keepMs)} → ${after}`
+// "yesterday 23:30 – today 11:10": the day of each end, then its clock time;
+// "today 09:30 – 10:00" names a day both ends share once.
+const period = computed(() => {
+  const now = Date.parse(props.returnedIso)
+  const day = (iso: string) => dayWord(Date.parse(iso), now, settings.locale)
+  const from = `${day(props.idleStartIso)} ${fmt.time(props.idleStartIso)}`
+  const toDay =
+    day(props.returnedIso) === day(props.idleStartIso) ? '' : `${day(props.returnedIso)} `
+  return `${from} – ${toDay}${fmt.time(props.returnedIso)}`
 })
+
+const tasksLabel = computed(() => {
+  const [first, ...rest] = props.taskTitles
+  if (rest.length === 0) return first
+  return t('idle.moreTasks', { title: first, count: rest.length })
+})
+
+// Plural forms in the result lines: "the timer" or "the timers".
+const timers = computed(() => Math.max(1, props.taskTitles.length))
+
+type Answer = 'worked' | 'break' | 'notWorking'
+// Hours away is most likely the end of the day; a shorter spell, a break.
+const suggested = computed<Answer>(() =>
+  props.awaySeconds >= LONG_AWAY_SECONDS ? 'notWorking' : 'break',
+)
+
+const answers = computed(() => {
+  const named = { duration: awayLabel.value, time: fmt.time(props.idleStartIso) }
+  return [
+    { id: 'worked', label: t('idle.worked'), result: t('idle.workedResult', named, timers.value) },
+    { id: 'break', label: t('idle.took'), result: t('idle.breakResult', named, timers.value) },
+    {
+      id: 'notWorking',
+      label: t('idle.notWorking'),
+      result: t('idle.notWorkingResult', named, timers.value),
+    },
+  ] as const
+})
+
+function answer(id: Answer) {
+  if (id === 'worked') emit('worked')
+  else if (id === 'break') emit('break')
+  else emit('notWorking')
+}
 </script>
 
 <template>
   <div class="overlay">
-    <div class="dialog card stack" role="dialog" aria-modal="true">
-      <h2>{{ $t(title) }}</h2>
-      <i18n-t :keypath="body" tag="p" scope="global">
-        <template #duration>
-          <strong>{{ awayLabel }}</strong>
-        </template>
-      </i18n-t>
+    <div class="dialog card stack" role="dialog" aria-modal="true" aria-labelledby="idle-title">
+      <h2 id="idle-title">{{ $t(title) }}</h2>
+      <div class="facts">
+        <p class="period" data-test="idle-period">
+          {{ period }} · <strong>{{ awayLabel }}</strong>
+        </p>
+        <p v-if="tasksLabel" class="tasks" data-test="idle-tasks">
+          {{ $t('idle.timerFor', { tasks: tasksLabel }) }}
+        </p>
+      </div>
+      <p class="question">{{ $t('idle.question') }}</p>
       <div class="choices">
-        <button data-test="idle-keep" class="secondary choice" @click="emit('keep')">
-          <span class="choice-label">{{ $t('idle.keep') }}</span>
-          <span v-if="keepMs != null" class="choice-time" data-test="idle-keep-time">
-            {{ fmt.duration(keepMs) }}
-          </span>
-        </button>
-        <button data-test="idle-discard" class="choice" @click="emit('discard')">
-          <span class="choice-label">{{ $t('idle.discard') }}</span>
-          <span v-if="discardTime" class="choice-time" data-test="idle-discard-time">
-            {{ discardTime }}
-          </span>
-        </button>
-        <!-- discard, then the away time is saved as a break of that length -->
-        <button data-test="idle-break" class="secondary choice" @click="emit('break')">
-          <span class="choice-label">{{ $t('idle.countAsBreak') }}</span>
-          <span class="choice-time" data-test="idle-break-time">{{ awayLabel }}</span>
+        <button
+          v-for="a in answers"
+          :key="a.id"
+          type="button"
+          class="choice"
+          :class="{ secondary: a.id !== suggested }"
+          :data-test="`idle-${a.id}`"
+          @click="answer(a.id)"
+        >
+          <span class="choice-label">{{ a.label }}</span>
+          <span class="choice-result" data-test="idle-result">{{ a.result }}</span>
         </button>
       </div>
     </div>
@@ -79,23 +117,45 @@ const discardTime = computed(() => {
   max-width: 440px;
   width: calc(100% - var(--space-8));
 }
+.facts p {
+  margin: 0;
+}
+.period {
+  font-variant-numeric: tabular-nums;
+}
+/* the day word is lower case mid-sentence; this line starts with it */
+.period::first-letter {
+  text-transform: uppercase;
+}
+.tasks {
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.question {
+  margin: 0;
+  font-weight: 600;
+}
 .choices {
   display: flex;
+  flex-direction: column;
   gap: var(--space-2);
-  flex-wrap: wrap;
 }
 .choice {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   gap: 2px;
-  line-height: 1.15;
+  text-align: left;
+  line-height: 1.25;
 }
-.choice-time {
-  font-family: var(--font);
-  font-variant-numeric: tabular-nums;
-  font-size: 0.8rem;
+.choice-label {
   font-weight: 700;
-  opacity: 0.72;
+}
+.choice-result {
+  font-size: 0.8rem;
+  opacity: 0.8;
+  white-space: normal;
 }
 </style>

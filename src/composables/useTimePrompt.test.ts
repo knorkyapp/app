@@ -6,6 +6,7 @@ import { useTimerStore } from '@/stores/timer'
 import { useTasksStore } from '@/stores/tasks'
 import { useBreaksStore } from '@/stores/breaks'
 import { useToastsStore } from '@/stores/toasts'
+import { writeHeartbeat } from './timerHeartbeat'
 import type { IdleReturn } from './useIdleWatcher'
 import { useTimePrompt } from './useTimePrompt'
 
@@ -33,14 +34,110 @@ async function runningTask(): Promise<string> {
   return t.id
 }
 
-describe('useTimePrompt — count as break', () => {
-  beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(new Date('2026-10-09T09:00:00.000Z'))
-    setActivePinia(createPinia())
-    __setRepository(createMemoryAdapter())
-    localStorage.clear()
+function fresh() {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-10-09T09:00:00.000Z'))
+  setActivePinia(createPinia())
+  __setRepository(createMemoryAdapter())
+  localStorage.clear()
+}
+
+const at = (iso: string) => vi.setSystemTime(new Date(iso))
+const MIN = 60_000
+
+async function onlyEntry() {
+  const entries = await (await getRepository()).listEntries({ from: DAY[0], to: DAY[1] })
+  expect(entries).toHaveLength(1)
+  return entries[0]
+}
+
+/**
+ * The app ran a timer from 09:00, was last seen at 09:10 and opens again at
+ * 12:00: a fresh store, as after a restart, holding the 10 minutes it banked.
+ */
+async function reopenedAfterClosing() {
+  const taskId = await runningTask()
+  at('2026-10-09T09:10:00.000Z')
+  await useTimerStore().persistRunning()
+  writeHeartbeat()
+  at('2026-10-09T12:00:00.000Z')
+  setActivePinia(createPinia())
+  await useTasksStore().loadAll()
+  const tp = useTimePrompt()
+  await useTimerStore().init()
+  tp.checkClosedGap()
+  expect(tp.prompt.value).toMatchObject({
+    reason: 'closed',
+    awaySeconds: 2 * 3600 + 50 * 60,
+    taskTitles: ['A'],
   })
+  return { tp, taskId }
+}
+
+describe('useTimePrompt — worked', () => {
+  beforeEach(fresh)
+  afterEach(() => vi.useRealTimers())
+
+  it('a closed app is credited the time it did not see, and the timer runs on', async () => {
+    const { tp, taskId } = await reopenedAfterClosing()
+
+    await tp.worked()
+
+    expect((await onlyEntry()).durationMs).toBe(180 * MIN) // 10m banked + 2h 50m away
+    expect(useTimerStore().runningEntries.map((e) => e.taskId)).toEqual([taskId])
+    expect(tp.prompt.value).toBeNull()
+  })
+
+  it('an idle timer already counted the time, so nothing changes', async () => {
+    const taskId = await runningTask()
+    const tp = useTimePrompt()
+    at('2026-10-09T10:00:00.000Z')
+    comeBack({ idleStartIso: '2026-10-09T09:30:00.000Z', awaySeconds: 1800 })
+
+    await tp.worked()
+
+    const entry = await onlyEntry()
+    expect(entry.endTime).toBeNull()
+    expect(useTimerStore().liveCreditedFor(entry.id, Date.now())).toBe(60 * MIN)
+    expect(useTimerStore().runningEntries.map((e) => e.taskId)).toEqual([taskId])
+  })
+})
+
+describe('useTimePrompt — did not work', () => {
+  beforeEach(fresh)
+  afterEach(() => vi.useRealTimers())
+
+  it('an idle timer ends when the user left, without the away time, and stays stopped', async () => {
+    await runningTask()
+    const tp = useTimePrompt()
+    at('2026-10-09T10:00:00.000Z')
+    comeBack({ idleStartIso: '2026-10-09T09:30:00.000Z', awaySeconds: 1800 })
+
+    await tp.notWorking()
+
+    expect(await onlyEntry()).toMatchObject({
+      endTime: '2026-10-09T09:30:00.000Z',
+      durationMs: 30 * MIN,
+    })
+    expect(useTimerStore().runningEntries).toEqual([])
+    expect(tp.prompt.value).toBeNull()
+  })
+
+  it('a closed app ends the timer when it was last seen, and starts nothing', async () => {
+    const { tp } = await reopenedAfterClosing()
+
+    await tp.notWorking()
+
+    expect(await onlyEntry()).toMatchObject({
+      endTime: '2026-10-09T09:10:00.000Z',
+      durationMs: 10 * MIN,
+    })
+    expect(useTimerStore().runningEntries).toEqual([])
+  })
+})
+
+describe('useTimePrompt — count as break', () => {
+  beforeEach(fresh)
   afterEach(() => vi.useRealTimers())
 
   it('drops the away time from the task, saves it as a break, and keeps working', async () => {
