@@ -12,6 +12,7 @@ import { useTaskTotal } from '@/composables/useTaskTotal'
 import { useTimerControls } from '@/composables/useTimerControls'
 import { useFormat } from '@/composables/useFormat'
 import LiveClock from '@/components/LiveClock.vue'
+import StopIcon from '@/components/icons/StopIcon.vue'
 
 const props = defineProps<{ task: Task }>()
 
@@ -112,16 +113,16 @@ async function onAlongside(): Promise<void> {
       v-else
       type="button"
       class="pp"
+      :class="{ stopping: running }"
       data-test="player-toggle"
-      :style="{ background: settings.indicatorColor }"
+      :style="running ? {} : { background: settings.indicatorColor }"
       :title="running ? $t('top.stopTimer') : $t('tasks.startTimer')"
       @click="onToggle"
     >
-      <!-- the softly-rounded play/stop glyph shared with NowPlaying and TaskCard -->
-      <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
-        <rect v-if="running" x="7" y="7" width="10" height="10" rx="2.5" />
+      <!-- the stop disc fills the button: the same stop as everywhere else -->
+      <StopIcon v-if="running" :size="44" />
+      <svg v-else class="glyph" viewBox="0 0 24 24" aria-hidden="true">
         <polygon
-          v-else
           points="9,6.5 17.5,12 9,17.5"
           stroke="currentColor"
           stroke-width="2.4"
@@ -185,6 +186,9 @@ async function onAlongside(): Promise<void> {
 .pp:hover {
   filter: brightness(1.12);
   transform: scale(1.05);
+}
+.pp.stopping {
+  background: transparent;
 }
 .pp .glyph {
   width: 22px;

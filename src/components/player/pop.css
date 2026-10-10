@@ -1,0 +1,70 @@
+/* The task-list popups under the top-bar player: recent tasks (from the name)
+   and the running set (from the +N badge). */
+.pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  z-index: 50;
+  /* Anchored to the pill's LEFT edge. The pill is a shrink-to-fit, left-aligned
+     flex item, so it grows/shrinks rightwards as the task name changes (and
+     animates while doing so): its right edge moves, its left edge never does.
+     Anchoring right would make the popup jump with every name change. The width
+     is pinned for the same reason: shrink-to-fit would size it to the longest
+     title inside, so it would resize as the list changes. Long titles ellipsis
+     within the fixed box instead (.pop-name truncates). */
+  left: 0;
+  right: auto;
+  width: 400px;
+  padding: var(--space-2);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+.pop ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pop li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+}
+.pop-name {
+  flex: 1 1 auto;
+  text-align: left;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* a small square button in a row: the transport, the plus, the stop */
+.pop-btn {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    background 0.12s ease,
+    color 0.12s ease;
+}
+.pop-btn:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
