@@ -209,7 +209,7 @@ const en = {
   },
   dashboard: {
     noClient: 'Select a client to see their dashboard.',
-    daysThisMonth: 'Days this month',
+    daysThisMonth: 'Day this month | Days this month',
     activity: 'Activity',
     viewGraph: 'Graph',
     viewCalendar: 'Calendar',
@@ -1206,7 +1206,7 @@ const de: typeof en = {
   },
   dashboard: {
     noClient: 'Wähle einen Kunden, um dessen Dashboard zu sehen.',
-    daysThisMonth: 'Tage im Monat',
+    daysThisMonth: 'Tag im Monat | Tage im Monat',
     activity: 'Aktivität',
     viewGraph: 'Grafik',
     viewCalendar: 'Kalender',
