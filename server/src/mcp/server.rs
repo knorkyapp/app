@@ -13,6 +13,7 @@ use sqlx::PgPool;
 use super::answer::{self, ToolError};
 use super::auth::McpUser;
 use super::reads::{self, TaskFilter};
+use super::tasks;
 use crate::schema::Columns;
 
 #[derive(Clone)]
@@ -59,6 +60,24 @@ pub struct ListTasks {
     pub search: Option<String>,
     /// At most this many tasks, 1–200; default 50.
     pub limit: Option<i64>,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct CreateTask {
+    /// The project to add the task to (an id from list_projects).
+    pub project_id: String,
+    /// The task's title, 1–500 characters.
+    pub title: String,
+    /// Notes on the task; default none.
+    pub notes: Option<String>,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct RenameTask {
+    /// The task to rename (an id from list_tasks).
+    pub task_id: String,
+    /// The new title, 1–500 characters.
+    pub title: String,
 }
 
 /// One tool's work: its JSON answer, or why not.
@@ -134,6 +153,37 @@ impl Tools {
     ) -> Result<CallToolResult, McpError> {
         let user = user(&ctx)?;
         respond(self.list_tasks_for(&user, args).await)
+    }
+
+    #[tool(description = "Create a task at the top of a project. Returns the new task's id.")]
+    async fn create_task(
+        &self,
+        Parameters(args): Parameters<CreateTask>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        let user = user(&ctx)?;
+        let outcome = tasks::create(
+            &self.pool,
+            &self.columns,
+            &user,
+            &args.project_id,
+            &args.title,
+            args.notes.as_deref(),
+        )
+        .await;
+        respond(outcome)
+    }
+
+    #[tool(description = "Give a task a new title.")]
+    async fn rename_task(
+        &self,
+        Parameters(args): Parameters<RenameTask>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        let user = user(&ctx)?;
+        let outcome =
+            tasks::rename(&self.pool, &self.columns, &user, &args.task_id, &args.title).await;
+        respond(outcome)
     }
 }
 

@@ -9,6 +9,7 @@ pub mod limits;
 pub mod metadata;
 pub mod reads;
 pub mod server;
+pub mod tasks;
 pub mod writes;
 
 use std::sync::Arc;
