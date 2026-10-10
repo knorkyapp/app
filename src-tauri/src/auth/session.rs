@@ -11,7 +11,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::AuthError;
+use super::{AuthError, IdClaims};
 
 /// One entry holds the whole session. Splitting it across entries would make a
 /// half-written session possible.
@@ -73,6 +73,21 @@ impl Session {
             refresh_token: refresh_token.into(),
             ..self.clone()
         }
+    }
+
+    /// Takes the name and email from a refreshed id token, so a change made
+    /// on the profile page shows without signing in again. `None` when the
+    /// token is for another subject: the provider must never switch accounts
+    /// under a session, so its claims are not adopted.
+    pub fn with_identity(&self, claims: &IdClaims) -> Option<Self> {
+        if claims.sub != self.subject {
+            return None;
+        }
+        Some(Self {
+            email: claims.email.clone(),
+            name: claims.name.clone(),
+            ..self.clone()
+        })
     }
 }
 
@@ -239,6 +254,40 @@ mod tests {
         assert_eq!(rotated.subject, "user-1");
         assert_eq!(rotated.email.as_deref(), Some("a@example.com"));
         assert_eq!(rotated.endpoint, "http://localhost:3001");
+    }
+
+    fn claims(sub: &str, email: Option<&str>, name: Option<&str>) -> IdClaims {
+        IdClaims {
+            sub: sub.into(),
+            email: email.map(Into::into),
+            name: name.map(Into::into),
+        }
+    }
+
+    #[test]
+    fn a_refreshed_identity_replaces_the_name_and_email() {
+        let updated = sample()
+            .with_identity(&claims("user-1", Some("b@example.com"), Some("B")))
+            .unwrap();
+        assert_eq!(updated.email.as_deref(), Some("b@example.com"));
+        assert_eq!(updated.name.as_deref(), Some("B"));
+        assert_eq!(updated.refresh_token, "refresh-1");
+    }
+
+    #[test]
+    fn a_name_removed_on_the_server_is_removed_here() {
+        let updated = sample()
+            .with_identity(&claims("user-1", Some("a@example.com"), None))
+            .unwrap();
+        assert_eq!(updated.name, None);
+    }
+
+    #[test]
+    fn an_identity_for_another_subject_is_not_adopted() {
+        assert_eq!(
+            sample().with_identity(&claims("user-2", Some("b@example.com"), Some("B"))),
+            None
+        );
     }
 
     #[test]
