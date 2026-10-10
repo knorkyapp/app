@@ -11,7 +11,13 @@ import { sectionRows, type DateBucket, type Section } from '@/utils/taskSections
 import type { Project, Task } from '@/domain/types'
 
 /** One open task as a render row: where it sits in the grouping tree. */
-export type TaskRow = { task: Task; depth: number; childCount: number }
+/**
+ * `trail` draws the row's tree lines, one entry per level of its depth: does
+ * that level's line go on below this row? The last entry is the row's own
+ * level (├ when a sibling follows, └ when not); the ones before it are the
+ * ancestors' lines passing by (│ or nothing).
+ */
+export type TaskRow = { task: Task; depth: number; childCount: number; trail: boolean[] }
 
 /** Done tasks under one date heading. */
 export type DoneBucket = { key: string; label: string; tasks: Task[] }
@@ -82,7 +88,9 @@ export function useTaskGroups(projects: Ref<Project[]>, filterQuery: Ref<string>
     if (filtering.value) {
       // A filter result speaks for itself: matches render flat so nothing hides
       // inside a subtree and the indent never implies structure the filter broke.
-      return active.filter(matchesFilter).map((task) => ({ task, depth: 0, childCount: 0 }))
+      return active
+        .filter(matchesFilter)
+        .map((task) => ({ task, depth: 0, childCount: 0, trail: [] }))
     }
     const byId = new Map(all.map((t) => [t.id, t]))
     /** nearest live open ancestor, or null for top level */
@@ -104,14 +112,17 @@ export function useTaskGroups(projects: Ref<Project[]>, filterQuery: Ref<string>
     }
     for (const list of children.values()) list.sort((a, b) => a.sortOrder - b.sortOrder)
     const rows: TaskRow[] = []
-    const walk = (parentId: string | null, depth: number) => {
-      for (const t of children.get(parentId) ?? []) {
-        rows.push({ task: t, depth, childCount: children.get(t.id)?.length ?? 0 })
+    const walk = (parentId: string | null, depth: number, above: boolean[]) => {
+      const siblings = children.get(parentId) ?? []
+      siblings.forEach((t, i) => {
+        // the top level hangs from nothing, so it has no line of its own
+        const trail = depth === 0 ? [] : [...above, i < siblings.length - 1]
+        rows.push({ task: t, depth, childCount: children.get(t.id)?.length ?? 0, trail })
         // a folded head hides its whole subtree until re-expanded
-        if (!view.collapsedGroups.has(t.id)) walk(t.id, depth + 1)
-      }
+        if (!view.collapsedGroups.has(t.id)) walk(t.id, depth + 1, trail)
+      })
     }
-    walk(null, 0)
+    walk(null, 0, [])
     return rows
   }
 

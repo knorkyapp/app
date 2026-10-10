@@ -779,7 +779,10 @@ describe('Tasks page (merged timer + tasks)', () => {
       'Second',
       'Build',
     ])
-    expect(wrapper.findAll('[data-test="task-card"]')[1].attributes('style')).toContain('18px')
+    // one level in: the card indents by one lane, so its play sits under the head's
+    const rendered = wrapper.findAll('[data-test="task-card"]')
+    expect(rendered[0].attributes('style')).toContain('--depth: 0')
+    expect(rendered[1].attributes('style')).toContain('--depth: 1')
   })
 
   it('removes a task from its group via the card button', async () => {
@@ -817,6 +820,11 @@ describe('Tasks page (merged timer + tasks)', () => {
     // only the group head carries the chip, which counts its children
     expect(wrapper.findAll('[data-test="collapse-group"]')).toHaveLength(1)
     expect(wrapper.find('[data-test="collapse-group"]').text()).toBe('1')
+    // it hangs on the card's bottom border: a child of the card itself, outside
+    // the row that clips the card's contents
+    const chip = wrapper.find('[data-test="collapse-group"]').element
+    expect(chip.parentElement?.matches('[data-test="task-card"]')).toBe(true)
+    expect(chip.closest('.card-row')).toBeNull()
 
     await wrapper.find('[data-test="collapse-group"]').trigger('click')
     await flushPromises()
@@ -830,6 +838,56 @@ describe('Tasks page (merged timer + tasks)', () => {
       'Second',
       'Build',
     ])
+  })
+
+  it('draws a group as a tree, from the head down into each sub-task', async () => {
+    const repo = await getRepository()
+    const all = await repo.listTasks({ includeDone: true })
+    const build = all.find((t) => t.title === 'Build')!
+    const projectId = build.projectId
+    // Head ─┬ Alpha ─ Beta     (a new task sorts above an older one)
+    //       └ Build
+    const head = await repo.createTask({ projectId, title: 'Head' })
+    await repo.updateTask({ ...build, parentId: head.id }, build)
+    const alpha = await repo.createTask({ projectId, title: 'Alpha' })
+    await repo.updateTask({ ...alpha, parentId: head.id }, alpha)
+    const beta = await repo.createTask({ projectId, title: 'Beta' })
+    await repo.updateTask({ ...beta, parentId: alpha.id }, beta)
+
+    const wrapper = mount(Tasks, { global: { plugins: [createPinia()] } })
+    await flushPromises()
+
+    const lines = () =>
+      Object.fromEntries(
+        wrapper.findAll('[data-test="task-card"]').map((card) => [
+          card.find('[data-test="task-title"]').text(),
+          {
+            stem: card.find('[data-test="tree-stem"]').exists(),
+            tee: card.find('[data-test="tree-tee"]').exists(),
+            elbow: card.find('.elbow').exists(),
+            passing:
+              card.findAll('.pass').length - (card.find('[data-test="tree-tee"]').exists() ? 1 : 0),
+          },
+        ]),
+      )
+    const order = wrapper.findAll('[data-test="task-title"]').map((w) => w.text())
+    expect(order).toEqual(['Head', 'Alpha', 'Beta', 'Build'])
+    expect(lines()).toEqual({
+      // the line starts under the head's start-all lane…
+      Head: { stem: true, tee: false, elbow: false, passing: 0 },
+      // …branches into Alpha and goes on, since Build follows; Alpha opens its own
+      Alpha: { stem: true, tee: true, elbow: true, passing: 0 },
+      // Beta ends Alpha's line, and Head's passes beside it on its way to Build…
+      Beta: { stem: false, tee: false, elbow: true, passing: 1 },
+      // …where it ends
+      Build: { stem: false, tee: false, elbow: true, passing: 0 },
+    })
+    expect(wrapper.findAll('.elbow.last')).toHaveLength(2) // Beta's and Build's └
+
+    // a folded head has nothing hanging from it
+    await wrapper.findAll('[data-test="collapse-group"]')[0].trigger('click')
+    await flushPromises()
+    expect(lines()).toEqual({ Head: { stem: false, tee: false, elbow: false, passing: 0 } })
   })
 
   it("starts every task in a group from the head's group lane, then stops them", async () => {
