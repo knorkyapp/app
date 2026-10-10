@@ -130,12 +130,13 @@ onMounted(async () => {
     <IdleDialog
       v-if="prompt"
       :away-seconds="prompt.awaySeconds"
+      :idle-start-iso="prompt.idleStartIso"
+      :returned-iso="prompt.returnedIso"
       :reason="prompt.reason"
-      :keep-ms="prompt.keepMs"
-      :discard-ms="prompt.discardMs"
-      @keep="timePrompt.keep"
-      @discard="timePrompt.discard"
+      :task-titles="prompt.taskTitles"
+      @worked="timePrompt.worked"
       @break="timePrompt.countAsBreak"
+      @not-working="timePrompt.notWorking"
     />
     <ToastHost />
     <WindowResizeGrips />
