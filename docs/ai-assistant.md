@@ -1,0 +1,98 @@
+# Connecting an AI assistant
+
+Claude can work with your tasks and timers directly: ask it to start a timer
+on the invoice task, to mark something done, or how much time went into a
+client last month. It talks to the data server over the Model Context
+Protocol (MCP) and signs in with the same account as the app. No app window
+has to be open.
+
+This needs a signed-in account: an install that never signs in keeps its data
+on your machine, where no AI assistant can reach it.
+
+## What Claude can do
+
+| Ask Claude to…                     | What happens                                                                                                                                                                                       |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| list your clients or projects      | Archived ones only when you ask for them.                                                                                                                                                          |
+| find tasks                         | By project, open, done or all (open by default), and by a word in the title. Each says whether it is running.                                                                                      |
+| create a task                      | At the top of a project, with notes if you give some. Not in an archived project.                                                                                                                  |
+| rename a task                      | A new title.                                                                                                                                                                                       |
+| mark a task done, or open it again | Done stops its running timer first, as in the app.                                                                                                                                                 |
+| start a timer                      | **Starting a timer stops the others**, in every app, unless you ask to track in parallel. It also ends a running break and reopens a done task. Claude tells you what it stopped and how long ran. |
+| stop a timer, or all of them       | Wherever they run: Claude can stop a timer an app started, and the other way round.                                                                                                                |
+| say what is running                | Each running timer, for how long, and whether Claude or an app started it.                                                                                                                         |
+| total your time                    | Between two dates in your time zone, by task, project, client or day. A time entry counts on the day it started, as in the reports.                                                                |
+
+Not yet: editing or deleting time entries, notes, tags, estimates, sub-tasks,
+breaks, and creating clients or projects. Do those in the app.
+
+## What you need
+
+Two values, both in the app under **Settings → Account → Connect an AI
+assistant**, each with a copy button:
+
+- **MCP address** — where Claude connects, e.g. `https://api.knorky.com/mcp`.
+  The app reads it from the server, so it is always the exact one.
+- **Client ID** — tells the login server that Claude is asking. It is not a
+  secret.
+
+The block shows only while you are signed in, and only when your server
+offers it. If you do not see it, your server has the AI assistant switched
+off, or (on the hosted service) it is not available yet.
+
+## claude.ai, Claude Desktop and the Claude apps
+
+Connectors you add on claude.ai are also available in Claude Desktop and the
+Claude apps on the same account.
+
+1. In Claude, open **Settings → Connectors → Add custom connector**.
+2. Give it a name, and paste the **MCP address** as its URL.
+3. Open **Advanced settings** and paste the **Client ID** as the OAuth client
+   ID. Leave the client secret empty.
+4. Add it, then press **Connect**. Your browser opens the sign-in page.
+
+On a Team or Enterprise plan, an owner may have to add the connector for the
+organisation first.
+
+## Claude Code
+
+```sh
+claude mcp add --transport http --client-id <Client ID> --callback-port 33418 time <MCP address>
+```
+
+`time` is the name Claude Code shows; pick any. Then run `/mcp` inside Claude
+Code and choose it to sign in.
+
+**Keep `--callback-port 33418`.** Claude Code otherwise waits for the sign-in
+on a random port, and the login server only accepts the one it knows.
+
+## The first time
+
+Claude sends you to the login page in your browser. Sign in with the same
+account as the app — the same username or email, and the same password. Then
+the browser returns to Claude, and the connector is ready. Claude renews the
+sign-in by itself; you are asked again only if you disconnect, or the
+sign-in has not been used for a long time.
+
+## Timers Claude starts
+
+- They show in every app as running, marked **Started by your AI assistant**,
+  and count up like any other timer. A task's Change history says
+  **AI assistant** for what Claude changed.
+- They are counted while no app is open: the server keeps them, not your
+  computer.
+- **They run until stopped.** There is no idle detection for them — the
+  server cannot know whether you are at your desk. Stop them from Claude, or
+  from any app, like any other timer.
+- With several timers running, each gets its share of the time, exactly as
+  when they run in the apps.
+
+## Privacy
+
+- Claude sees only your own account's clients, projects, tasks and time.
+- The sign-in Claude receives works only for this AI endpoint. It cannot be
+  used to sync, and the apps' own sign-ins do not work here.
+- Claude sees what a tool returns, nothing else: no reports or settings, and
+  not your other data on the login server.
+- To revoke access, disconnect or remove the connector in Claude
+  (**Settings → Connectors**, or `claude mcp remove time` in Claude Code).
