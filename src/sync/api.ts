@@ -127,4 +127,24 @@ export class SyncApi {
     const body = await this.send(`/sync/history?${query}`, { method: 'GET' })
     return parse<{ changes: ChangeRecord[] }>(body).changes
   }
+
+  /**
+   * `GET /.well-known/oauth-protected-resource/mcp`: the MCP server's address,
+   * exactly as the server announces it. `null` when the server answers `404`,
+   * which it does with MCP switched off.
+   */
+  async mcpResource(): Promise<string | null> {
+    let body: string
+    try {
+      body = await this.send('/.well-known/oauth-protected-resource/mcp', { method: 'GET' })
+    } catch (err) {
+      if (err instanceof ApiError && err.kind === 'refused' && err.status === 404) return null
+      throw err
+    }
+    const parsed = parse<{ resource?: unknown }>(body)
+    if (typeof parsed.resource !== 'string') {
+      throw new ApiError('retryable', `unexpected answer: ${excerpt(body)}`)
+    }
+    return parsed.resource
+  }
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { hostedConfig, resourceFor } from './hosted'
+import { HOSTED_MCP_CLIENT_ID, hostedConfig, mcpClientId, resourceFor } from './hosted'
 import { buildEnvName } from '@/config/app'
 
 const NAMES = ['LOGIN_URL', 'CLIENT_ID', 'API_URL'] as const
@@ -95,5 +95,21 @@ describe('resourceFor', () => {
   it('answers empty for an empty address', () => {
     expect(resourceFor('')).toBe('')
     expect(resourceFor('   ')).toBe('')
+  })
+})
+
+describe('the AI assistant client ID', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it('reads it from the build, trimmed', () => {
+    vi.stubEnv(buildEnvName('MCP_CLIENT_ID'), ' mcp-app ')
+    expect(mcpClientId()).toBe('mcp-app')
+  })
+
+  it('falls back to the hosted one when the build supplied none', () => {
+    vi.stubEnv(buildEnvName('MCP_CLIENT_ID'), '')
+    expect(mcpClientId()).toBe(HOSTED_MCP_CLIENT_ID)
   })
 })

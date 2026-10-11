@@ -221,6 +221,11 @@ export class SyncController {
     return this.apiFor(session, tokens).history(table, rowId)
   }
 
+  /** The data server's MCP address; `null` when it runs without MCP. */
+  mcpResource(session: SyncSession, tokens: AccessTokenSource): Promise<string | null> {
+    return this.apiFor(session, tokens).mcpResource()
+  }
+
   /** Clears a protocol pause: for "the sync server was updated, try again". */
   clearPause(): void {
     this.paused = false

@@ -166,4 +166,22 @@ describe('the sync API client', () => {
     })
     expect(await a.history('tasks', 't 1')).toEqual([{ seq: 3 }])
   })
+
+  it('reads the MCP address from the metadata document', async () => {
+    const a = api(async (url) => {
+      expect(String(url)).toBe('https://api.example/.well-known/oauth-protected-resource/mcp')
+      return json(200, { resource: 'https://api.example.test/mcp', authorization_servers: [] })
+    })
+    expect(await a.mcpResource()).toBe('https://api.example.test/mcp')
+  })
+
+  it('has no MCP address when the server answers 404', async () => {
+    const a = api(async () => json(404, { error: 'not found' }))
+    expect(await a.mcpResource()).toBeNull()
+  })
+
+  it('fails when the metadata document cannot be read', async () => {
+    expect(await kindOf(api(async () => json(500, 'boom')).mcpResource())).toBe('retryable:500')
+    expect(await kindOf(api(async () => json(200, { other: 1 })).mcpResource())).toBe('retryable')
+  })
 })
