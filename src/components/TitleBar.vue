@@ -9,6 +9,7 @@ import { useClientsStore } from '@/stores/clients'
 import { useWorkspacesStore } from '@/stores/workspaces'
 import { useViewStore } from '@/stores/view'
 import { useUiStore } from '@/stores/ui'
+import { useTaskScope } from '@/composables/useTaskScope'
 import { useWindowControls } from '@/composables/useWindowControls'
 import { useSidebarMode } from '@/composables/useSidebarMode'
 import { useCommandRegistry } from '@/composables/useKeymap'
@@ -43,11 +44,9 @@ async function onTimerChanged() {
   await Promise.all([entries.load(todayRange()), tasks.loadTotals(), tasks.loadAll()])
 }
 
-// global Add Task modal
-const scopedProjects = computed(() => {
-  const c = view.selectedClientId
-  return c ? projects.items.filter((p) => p.clientId === c) : []
-})
+// global Add Task modal: opens on what the tasks page shows — the selected
+// client's projects, or the selected project without a client
+const { scopedProjects } = useTaskScope()
 const modalPreselect = computed(() => {
   const sel = view.selectedProjectId
   if (sel !== 'all' && scopedProjects.value.some((p) => p.id === sel)) return sel

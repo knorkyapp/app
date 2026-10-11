@@ -196,7 +196,7 @@ describe('TaskModal', () => {
     expect(wrapper.emitted('close')).toHaveLength(1)
   })
 
-  it('preselects the "no client" bucket + project for a preset client-less project', async () => {
+  it('hides the client pill in a project without a client, and creates there', async () => {
     const loose = project('p4', 'Freelance', null)
     const wrapper = mount(TaskModal, {
       props: {
@@ -207,7 +207,9 @@ describe('TaskModal', () => {
         presetProjectId: 'p4',
       },
     })
-    expect(wrapper.find('[data-test="task-client"]').text()).toContain('No client')
+    // "No client" with "＋ New client" has nothing to offer a task that stays
+    // among the projects without one
+    expect(wrapper.find('[data-test="task-client"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="task-project"]').text()).toContain('Freelance')
 
     await wrapper.find('[data-test="task-title-input"]').setValue('Loose task')
@@ -318,6 +320,30 @@ describe('TaskModal inline create', () => {
     // client→project handoff: a brand-new client has no projects yet, so the
     // project pill flips straight into create mode instead of an extra click
     expect(wrapper.find('[data-test="task-new-name"]').exists()).toBe(true)
+  })
+
+  it('keeps the project draft open when the client name field blurs on its way out', async () => {
+    const ws = await useWorkspacesStore().create({ name: 'WS', color: '#3257e8' })
+    const { wrapper } = mountWithStores({ presetWorkspaceId: ws.id })
+    await wrapper.find('[data-test="task-client"]').trigger('click')
+    const opts = wrapper.findAll('[data-test="task-client-opt"]')
+    await opts.find((o) => o.text().includes('New client'))!.trigger('click')
+
+    const clientInput = wrapper.find('[data-test="task-new-name"]')
+    await clientInput.setValue('Nova')
+    await clientInput.trigger('keydown.enter')
+    await flushPromises()
+    // A browser blurs a focused field as it leaves the page — here, once the
+    // project draft has taken over and emptied the shared name.
+    clientInput.element.dispatchEvent(new FocusEvent('blur'))
+    await flushPromises()
+
+    const projectInput = wrapper.find('[data-test="task-new-name"]')
+    expect(projectInput.exists()).toBe(true)
+    await projectInput.setValue('Website')
+    await projectInput.trigger('keydown.enter')
+    await flushPromises()
+    expect(wrapper.find('[data-test="task-project"]').text()).toContain('Website')
   })
 
   it('creates a project inline under the selected client', async () => {
