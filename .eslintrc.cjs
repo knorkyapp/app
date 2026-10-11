@@ -28,7 +28,6 @@ module.exports = {
       // it first and takes it off this list (see AGENTS.md).
       files: [
         'src/components/WorkGoalCard.vue',
-        'src/components/TaskModal.vue',
         'src/components/issues/IssuesView.vue',
         'src/components/report/InvoiceExportModal.vue',
         'src/components/report/SavedViewMenu.vue',

@@ -92,6 +92,26 @@ describe('TitleBar', () => {
     expect(all.some((t) => t.title === 'Deploy')).toBe(true)
   })
 
+  it('opens Add Task in the selected project without a client, with no client pill', async () => {
+    const loose = await (
+      await getRepository()
+    ).createProject({ name: 'Garden', color: '#00ff00', clientId: null, workspaceId: 'w1' })
+    wrapper = mountBar()
+    await flushPromises()
+    useViewStore().selectLooseProject(loose.id)
+    await flushPromises()
+
+    await wrapper.find('[data-test="open-add-task"]').trigger('click')
+    expect(wrapper.find('[data-test="task-project"]').text()).toContain('Garden')
+    expect(wrapper.find('[data-test="task-client"]').exists()).toBe(false)
+    await wrapper.find('[data-test="task-title-input"]').setValue('Weed')
+    await wrapper.find('[data-test="task-create"]').trigger('click')
+    await flushPromises()
+
+    const all = await (await getRepository()).listTasks({ includeDone: true })
+    expect(all.find((t) => t.title === 'Weed')?.projectId).toBe(loose.id)
+  })
+
   it('creates a task already linked to the issue its title names', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     try {
