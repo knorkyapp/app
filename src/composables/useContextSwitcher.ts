@@ -33,9 +33,13 @@ export function useContextSwitcher() {
   const currentClient = computed(() =>
     view.selectedClientId ? (clients.lookup.get(view.selectedClientId) ?? null) : null,
   )
-  const currentLoose = computed(() =>
-    view.selectedLooseProjectId ? (projects.lookup.get(view.selectedLooseProjectId) ?? null) : null,
-  )
+  // `items` first: a project created just now is there before `lookup`, which
+  // only `loadAll()` fills
+  const currentLoose = computed(() => {
+    const id = view.selectedLooseProjectId
+    if (!id) return null
+    return projects.items.find((p) => p.id === id) ?? projects.lookup.get(id) ?? null
+  })
 
   const label = computed<ContextLabel | null>(() => {
     const client = currentClient.value

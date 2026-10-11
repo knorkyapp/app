@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import { useProjectsStore } from '@/stores/projects'
 import { useTasksStore } from '@/stores/tasks'
 import { useTaskLinksStore } from '@/stores/taskLinks'
@@ -31,6 +32,7 @@ import { useTaskGroups } from '@/composables/useTaskGroups'
 import { useTaskDrag } from '@/composables/useTaskDrag'
 import { useTaskTimerActions, todayRange } from '@/composables/useTaskTimerActions'
 import { useHighlightScroll } from '@/composables/useHighlightScroll'
+import { useNewLooseProject } from '@/composables/useNewLooseProject'
 import type { Task, Project } from '@/domain/types'
 
 // The tasks page: the selected client's (or loose project's) open tasks per
@@ -45,6 +47,8 @@ const clients = useClientsStore()
 const workspaces = useWorkspacesStore()
 const view = useViewStore()
 const { t } = useI18n()
+const router = useRouter()
+const newLoose = useNewLooseProject()
 
 const { selectedClient, looseProject, scopedProjects, visibleProjects, scopeLabel } = useTaskScope()
 const filterQuery = ref('')
@@ -95,8 +99,8 @@ const editTimeTask = computed(() =>
   editTimeTaskId.value ? (tasks.lookup.get(editTimeTaskId.value) ?? null) : null,
 )
 
+// with a client picked, a project of it; otherwise one without a client
 function openCreateProject() {
-  if (!view.selectedClientId) return
   editingProject.value = null
   showProjectModal.value = true
 }
@@ -112,7 +116,11 @@ async function onProjectSubmit(payload: { name: string; color: string }) {
     )
   } else {
     const clientId = view.selectedClientId
-    if (!clientId) return // projects always belong to the selected client
+    if (!clientId) {
+      await newLoose.create(payload)
+      showProjectModal.value = false
+      return
+    }
     const client = clients.lookup.get(clientId)
     const created = await projects.create({
       name: payload.name,
@@ -162,9 +170,15 @@ async function refresh() {
     timer.init(),
     entries.load(todayRange()),
   ])
-  // default to the first client if neither a client nor a loose project is selected yet
-  if (!view.selectedClientId && !view.selectedLooseProjectId && clients.items.length > 0) {
-    view.selectClient(clients.items[0].id)
+  // default to the first client, else the first project without one, if
+  // neither is selected yet
+  if (!view.selectedClientId && !view.selectedLooseProjectId) {
+    const loose = projects.items.find((p) => p.clientId === null)
+    if (clients.items.length > 0) view.selectClient(clients.items[0].id)
+    else if (loose) {
+      view.selectLooseProject(loose.id)
+      view.selectWorkspace(loose.workspaceId)
+    }
   }
 }
 
@@ -196,9 +210,22 @@ useHighlightScroll()
     />
 
     <LoadingHint v-if="listLoading" class="card" />
-    <p v-else-if="clients.items.length === 0 && !looseProject" class="card muted">
-      {{ $t('tasks.createClientFirst') }}
-    </p>
+    <!-- nothing picked: a project is all it takes to track time, a client is optional -->
+    <div
+      v-else-if="!selectedClient && !looseProject"
+      class="card stack empty-start"
+      data-test="tasks-start"
+    >
+      <p class="muted">{{ $t('tasks.startHint') }}</p>
+      <div class="start-actions">
+        <button data-test="start-new-project" @click="openCreateProject">
+          {{ $t('tasks.newProject') }}
+        </button>
+        <button class="secondary" data-test="start-new-client" @click="router.push('/clients/new')">
+          {{ $t('tasks.newClient') }}
+        </button>
+      </div>
+    </div>
     <div v-else-if="scopedProjects.length === 0" class="card stack empty-projects">
       <p class="muted">{{ $t('tasks.noProjects') }}</p>
       <button data-test="empty-add-project" @click="openCreateProject">
@@ -262,7 +289,13 @@ useHighlightScroll()
 </template>
 
 <style scoped>
-.empty-projects {
+.empty-projects,
+.empty-start {
   align-items: flex-start;
+}
+.start-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 </style>
