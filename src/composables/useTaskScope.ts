@@ -52,12 +52,17 @@ export function useTaskScope() {
     return selectedClient.value?.name ?? t('common.unnamedClient')
   })
 
+  /** Nothing to track on yet: no client and no project at all. */
+  const nothingYet = computed(() => clients.items.length === 0 && projects.items.length === 0)
+
   // the heading: client name, or the loose project's name labelled as a
-  // workspace project, or — once the clients are there — "no client selected"
+  // workspace project, or — once the clients are there — an invitation to
+  // pick one, or to start with a first project
   const scopeHeading = computed(() => {
     if (scopeLabel.value) return scopeLabel.value
     if (looseProject.value) return `${t('tasks.looseProjectScope')}: ${looseProject.value.name}`
-    return loading.clients.value ? t('common.loading') : t('tasks.noClientSelected')
+    if (loading.clients.value) return t('common.loading')
+    return nothingYet.value ? t('tasks.getStarted') : t('tasks.nothingSelected')
   })
 
   // identity badge for the current scope, so the header names its client the
@@ -78,6 +83,7 @@ export function useTaskScope() {
     visibleProjects,
     scopeLabel,
     scopeHeading,
+    nothingYet,
     scopeDot,
   }
 }

@@ -133,7 +133,7 @@ describe('Tasks page (merged timer + tasks)', () => {
       await flushPromises()
 
       expect(wrapper.find('[data-test="loading-hint"]').text()).toBe('Loading…')
-      expect(wrapper.text()).not.toContain('Add a client with + to get started.')
+      expect(wrapper.find('[data-test="tasks-start"]').exists()).toBe(false)
       expect(wrapper.find('.scope').text()).toBe('Loading…')
     })
 
@@ -142,18 +142,77 @@ describe('Tasks page (merged timer + tasks)', () => {
       const wrapper = mount(Tasks, { global: { stubs: routerLinkStub } })
       // no flushPromises: the page's own load has not come back yet
       expect(wrapper.find('[data-test="loading-hint"]').exists()).toBe(true)
-      expect(wrapper.text()).not.toContain('Add a client with + to get started.')
+      expect(wrapper.find('[data-test="tasks-start"]').exists()).toBe(false)
     })
 
-    it('invites adding a client once it is known there are none', async () => {
+    it('invites a first project or client once it is known there are none', async () => {
       const pinia = createPinia()
       setActivePinia(pinia)
       const wrapper = mount(Tasks, { global: { plugins: [pinia], stubs: routerLinkStub } })
       await flushPromises()
 
       expect(wrapper.find('[data-test="loading-hint"]').exists()).toBe(false)
-      expect(wrapper.text()).toContain('Add a client with + to get started.')
-      expect(wrapper.find('.scope').text()).toBe('No client selected')
+      const start = wrapper.find('[data-test="tasks-start"]')
+      expect(start.text()).toContain('A client is optional')
+      expect(start.find('[data-test="start-new-project"]').text()).toBe('New project')
+      expect(start.find('[data-test="start-new-client"]').text()).toBe('New client')
+      expect(wrapper.find('.scope').text()).toBe('Start tracking time')
+    })
+
+    it('starts tracking with a project that has no client', async () => {
+      const pinia = createPinia()
+      setActivePinia(pinia)
+      useViewStore().selectWorkspace('w1')
+      const router = createRouter({
+        history: createMemoryHistory(),
+        routes: [{ path: '/', component: Tasks }],
+      })
+      await router.push('/')
+      const wrapper = mount(Tasks, {
+        global: { plugins: [pinia, router], stubs: routerLinkStub },
+      })
+      await flushPromises()
+      await wrapper.find('[data-test="start-new-project"]').trigger('click')
+      await wrapper.find('[data-test="project-name-input"]').setValue('Garden')
+      await wrapper.find('[data-test="project-create"]').trigger('click')
+      await flushPromises()
+
+      const created = useProjectsStore().items.find((p) => p.name === 'Garden')
+      expect(created?.clientId).toBeNull()
+      expect(useViewStore().selectedLooseProjectId).toBe(created?.id)
+      expect(wrapper.find('[data-test="tasks-start"]').exists()).toBe(false)
+      expect(wrapper.find('.scope').text()).toContain('Garden')
+    })
+
+    it('opens a project without a client when there are no clients', async () => {
+      const repo = await getRepository()
+      await repo.createProject({
+        name: 'Garden',
+        color: '#00ff00',
+        clientId: null,
+        workspaceId: 'w1',
+      })
+      const pinia = createPinia()
+      setActivePinia(pinia)
+      const wrapper = mount(Tasks, { global: { plugins: [pinia], stubs: routerLinkStub } })
+      await flushPromises()
+
+      expect(wrapper.find('[data-test="tasks-start"]').exists()).toBe(false)
+      expect(wrapper.find('.scope').text()).toContain('Garden')
+    })
+
+    it('says it in German too', async () => {
+      i18n.global.locale.value = 'de'
+      try {
+        const pinia = createPinia()
+        setActivePinia(pinia)
+        const wrapper = mount(Tasks, { global: { plugins: [pinia], stubs: routerLinkStub } })
+        await flushPromises()
+        expect(wrapper.find('.scope').text()).toBe('Zeiterfassung starten')
+        expect(wrapper.find('[data-test="start-new-client"]').text()).toBe('Neuer Kunde')
+      } finally {
+        i18n.global.locale.value = 'en'
+      }
     })
 
     it('says "Lädt…" in German', async () => {
