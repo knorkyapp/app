@@ -21,6 +21,7 @@ import { useTrayIndicator } from '@/composables/useTrayIndicator'
 import { useKeymap } from '@/composables/useKeymap'
 import { useBackupScheduler } from '@/composables/useBackupScheduler'
 import { usePendingLinkFill } from '@/composables/usePendingLinkFill'
+import { useDemoMode } from '@/composables/useDemoMode'
 import DbErrorScreen from '@/components/DbErrorScreen.vue'
 import IdleDialog from '@/components/IdleDialog.vue'
 import TitleBar from '@/components/TitleBar.vue'
@@ -31,6 +32,8 @@ import ToastHost from '@/components/ToastHost.vue'
 import WindowResizeGrips from '@/components/WindowResizeGrips.vue'
 import AppSidebar from '@/components/sidebar/AppSidebar.vue'
 import FloatingPlayer from '@/components/FloatingPlayer.vue'
+import DemoBanner from '@/components/demo/DemoBanner.vue'
+import DemoWelcomeDialog from '@/components/demo/DemoWelcomeDialog.vue'
 
 const clients = useClientsStore()
 const view = useViewStore()
@@ -52,6 +55,8 @@ const taskbar = useDesktopTaskbar()
 const firstSync = useFirstSyncGate()
 const sidebar = useSidebarWidth()
 const isPhone = useIsPhone()
+// The signed-out web app keeps nothing: it says so, and offers an account.
+const { demo, welcomeOpen } = useDemoMode()
 
 // Running indicator badge on the taskbar overlay and the system tray.
 useTrayIndicator()
@@ -116,6 +121,7 @@ onMounted(async () => {
     <div class="app">
       <AppSidebar :width="sidebar.width.value" :drag="sidebar.drag" />
       <main class="content">
+        <DemoBanner v-if="demo" />
         <div class="page-scroll">
           <RouterView />
         </div>
@@ -138,6 +144,7 @@ onMounted(async () => {
       @break="timePrompt.countAsBreak"
       @not-working="timePrompt.notWorking"
     />
+    <DemoWelcomeDialog v-if="welcomeOpen" />
     <ToastHost />
     <WindowResizeGrips />
   </div>

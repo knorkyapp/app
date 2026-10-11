@@ -1,0 +1,98 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { mount, flushPromises } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { createRouter, createMemoryHistory } from 'vue-router'
+import { createMemoryAdapter } from '@/storage/memoryAdapter'
+import { __setRepository } from '@/storage'
+import { __resetDemoMode } from '@/composables/useDemoMode'
+import { useAccountStore } from '@/stores/account'
+import { i18n } from '@/i18n'
+import App from './App.vue'
+
+// The web app: no Tauri, so every backend call fails.
+vi.mock('@tauri-apps/api/core', () => ({
+  invoke: vi.fn(async () => {
+    throw new TypeError("Cannot read properties of undefined (reading 'invoke')")
+  }),
+}))
+
+const stub = { template: '<div />' }
+const router = createRouter({
+  history: createMemoryHistory(),
+  routes: [
+    { path: '/', component: stub },
+    { path: '/settings/account', component: stub },
+  ],
+})
+
+async function open(demo: boolean) {
+  __setRepository(createMemoryAdapter(), { demo })
+  const wrapper = mount(App, { global: { plugins: [router] }, attachTo: document.body })
+  await flushPromises()
+  return wrapper
+}
+
+describe('App demo mode (the signed-out web app)', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    __resetDemoMode()
+    i18n.global.locale.value = 'en'
+  })
+
+  it('welcomes with sign-in, registration and a way to just try it out', async () => {
+    const wrapper = await open(true)
+    const dialog = wrapper.find('[data-test="demo-welcome"]')
+    expect(dialog.exists()).toBe(true)
+    expect(dialog.find('[data-test="demo-welcome-register"]').exists()).toBe(true)
+    expect(dialog.find('[data-test="demo-welcome-sign-in"]').exists()).toBe(true)
+    expect(dialog.text()).toContain('Try it out')
+    wrapper.unmount()
+  })
+
+  it('closes the welcome on "Try it out" and keeps the banner with its call to register', async () => {
+    const wrapper = await open(true)
+    await wrapper.find('[data-test="demo-welcome-try"]').trigger('click')
+    expect(wrapper.find('[data-test="demo-welcome"]').exists()).toBe(false)
+    const banner = wrapper.find('[data-test="demo-banner"]')
+    expect(banner.text()).toContain('nothing is saved')
+    expect(banner.find('[data-test="demo-banner-register"]').text()).toBe('Create a free account')
+    wrapper.unmount()
+  })
+
+  it('opens registration from the banner', async () => {
+    const wrapper = await open(true)
+    const account = useAccountStore()
+    const signIn = vi.spyOn(account, 'signIn').mockResolvedValue()
+    vi.spyOn(account, 'configured', 'get').mockReturnValue(true)
+    await wrapper.find('[data-test="demo-banner-register"]').trigger('click')
+    expect(signIn).toHaveBeenCalledWith('register')
+    wrapper.unmount()
+  })
+
+  it('signs in from the welcome, which then closes', async () => {
+    const wrapper = await open(true)
+    const account = useAccountStore()
+    const signIn = vi.spyOn(account, 'signIn').mockResolvedValue()
+    vi.spyOn(account, 'configured', 'get').mockReturnValue(true)
+    await wrapper.find('[data-test="demo-welcome-sign-in"]').trigger('click')
+    await flushPromises()
+    expect(signIn).toHaveBeenCalledWith('sign-in')
+    expect(wrapper.find('[data-test="demo-welcome"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('shows neither where the data is stored (signed in, or the desktop)', async () => {
+    const wrapper = await open(false)
+    expect(wrapper.find('[data-test="demo-welcome"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="demo-banner"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('says it in German too', async () => {
+    i18n.global.locale.value = 'de'
+    const wrapper = await open(true)
+    expect(wrapper.find('[data-test="demo-welcome-try"]').text()).toBe('Ausprobieren')
+    expect(wrapper.find('[data-test="demo-banner"]').text()).toContain('Nichts wird gespeichert')
+    wrapper.unmount()
+  })
+})
