@@ -128,3 +128,19 @@ A rename never touches them.
 A new **slug** is a fresh start for every install: the data folder, the
 credential-store entry and every settings key are named after it. Nothing old
 is moved or deleted.
+
+## Changing the logo
+
+The logo has one source, `src/assets/logo/logo.svg`. The app shows it as is;
+every icon is built from it by
+
+```sh
+pnpm icons
+```
+
+which writes the web app's `public/favicon.svg`, `favicon.ico` and
+`apple-touch-icon.png`, and the desktop app's set in `src-tauri/icons/` (through
+`tauri icon`). It draws with the local Chrome, so Chrome must be installed.
+Commit what it writes. The logo is tall; the icons use a square cut of it, set
+by `SQUARE` in `scripts/icons.mjs`, which needs a look when the drawing's size
+changes.
