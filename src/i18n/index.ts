@@ -49,6 +49,7 @@ const en = {
     none: 'No changes recorded yet.',
     thisDevice: 'this device',
     otherDevice: 'another device',
+    assistant: 'AI assistant',
     empty: 'empty',
     yes: 'yes',
     no: 'no',
@@ -660,6 +661,7 @@ const en = {
   },
   timer: {
     runningElsewhere: 'Running on another device',
+    runningViaAssistant: 'Started by your AI assistant',
   },
   goal: {
     weekTitle: 'This week',
@@ -1045,6 +1047,7 @@ const de: typeof en = {
     none: 'Noch keine Änderungen aufgezeichnet.',
     thisDevice: 'dieses Gerät',
     otherDevice: 'ein anderes Gerät',
+    assistant: 'KI-Assistent',
     empty: 'leer',
     yes: 'ja',
     no: 'nein',
@@ -1655,6 +1658,7 @@ const de: typeof en = {
   },
   timer: {
     runningElsewhere: 'Läuft auf einem anderen Gerät',
+    runningViaAssistant: 'Von deinem KI-Assistenten gestartet',
   },
   goal: {
     weekTitle: 'Diese Woche',

@@ -11,6 +11,7 @@ import { useElapsed } from '@/composables/useElapsed'
 import { useTaskTotal } from '@/composables/useTaskTotal'
 import { useTimerControls } from '@/composables/useTimerControls'
 import { useFormat } from '@/composables/useFormat'
+import { elsewhereLabelKey } from '@/sync/assistant'
 import LiveClock from '@/components/LiveClock.vue'
 import StopIcon from '@/components/icons/StopIcon.vue'
 
@@ -43,6 +44,10 @@ const runsElsewhere = computed(() => {
   const e = entry.value
   return e !== null && e.ownerDeviceId !== null && !ownedByThisDevice(e)
 })
+// "Running on another device", or who started it when that was the AI assistant
+const elsewhereKey = computed(() =>
+  elsewhereLabelKey({ ownerDeviceId: entry.value?.ownerDeviceId ?? null }),
+)
 // credited, not wall-clock: parallel tracking divides time between entries
 const sessionMs = computed(() => {
   const e = entry.value
@@ -148,7 +153,7 @@ async function onAlongside(): Promise<void> {
         <Plus :size="16" />
       </button>
       <span v-if="runsElsewhere" class="elsewhere" data-test="running-elsewhere">
-        {{ $t('timer.runningElsewhere') }}
+        {{ $t(elsewhereKey) }}
       </span>
       <span class="session" data-test="player-session"><LiveClock :ms="sessionMs" /></span>
       <span class="total" data-test="player-total" :title="$t('taskInfo.timeTracked')">

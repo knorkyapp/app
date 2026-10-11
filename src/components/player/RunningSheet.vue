@@ -8,6 +8,7 @@ import { useElapsed } from '@/composables/useElapsed'
 import { useTimerControls } from '@/composables/useTimerControls'
 import { useGoToTask } from '@/composables/useGoToTask'
 import { useSwipe } from '@/composables/useSwipe'
+import { elsewhereLabelKey } from '@/sync/assistant'
 import LiveClock from '@/components/LiveClock.vue'
 import StopIcon from '@/components/icons/StopIcon.vue'
 import type { TimeEntry } from '@/domain/types'
@@ -93,8 +94,8 @@ const swipe = useSwipe(head, { down: () => emit('close') })
               @click="openTask(e.taskId)"
             >
               {{ titleFor(e.taskId) }}
-              <small v-if="elsewhere(e)" class="elsewhere">{{
-                $t('timer.runningElsewhere')
+              <small v-if="elsewhere(e)" class="elsewhere" data-test="running-elsewhere">{{
+                $t(elsewhereLabelKey(e))
               }}</small>
             </button>
             <LiveClock class="row-clock" :ms="timer.liveCreditedFor(e.id, now)" />
