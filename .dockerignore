@@ -8,6 +8,7 @@
 # The web app's image (deploy/railway/web) builds the frontend: its sources
 # and lockfile, and nothing of the desktop or the server.
 !src/
+!public/
 !index.html
 !package.json
 !pnpm-lock.yaml
