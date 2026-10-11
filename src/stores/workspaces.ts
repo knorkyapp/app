@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { getRepository } from '@/storage'
 import type { Workspace, NewWorkspace } from '@/domain/types'
-import { DEFAULT_WORKSPACE_NAME } from '@/sync/backfill'
+import { i18n } from '@/i18n'
 
 export const useWorkspacesStore = defineStore('workspaces', () => {
   const items = ref<Workspace[]>([]) // active only
@@ -96,7 +96,8 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
     await loadAll()
     const existing = allItems.value[0]
     if (existing) return existing
-    return await create({ name: DEFAULT_WORKSPACE_NAME, color: '#3257e8' })
+    // in the user's language; the seed check knows every translation of it
+    return await create({ name: i18n.global.t('workspace.defaultName'), color: '#3257e8' })
   }
 
   return {

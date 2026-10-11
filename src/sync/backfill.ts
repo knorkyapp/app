@@ -97,9 +97,11 @@ export async function queueBackfillRows(
   return queued
 }
 
-/** The name `ensureDefault` (`src/stores/workspaces.ts`) gives the workspace it
- *  seeds on every fresh install before anything else runs. */
-export const DEFAULT_WORKSPACE_NAME = 'My Workspace'
+/** The names `ensureDefault` (`src/stores/workspaces.ts`) gives the workspace
+ *  it seeds on every fresh install before anything else runs: `workspace.defaultName`
+ *  in each language. Kept by hand, here and in `src-tauri/src/sync/backfill.rs`;
+ *  a test fails when a translation is missing from this list. */
+export const DEFAULT_WORKSPACE_NAMES = ['My Workspace', 'Mein Arbeitsbereich'] as const
 
 /**
  * How many synced rows the local database holds — what a first sign-in uses
@@ -120,8 +122,9 @@ export async function localRowCount(db: SyncSql): Promise<number> {
     const seed = await getOptional(
       db,
       `SELECT 1 FROM workspaces
-       WHERE name = ? AND updated_at = created_at AND hourly_rate_cents IS NULL`,
-      [DEFAULT_WORKSPACE_NAME],
+       WHERE name IN (${DEFAULT_WORKSPACE_NAMES.map(() => '?').join(', ')})
+         AND updated_at = created_at AND hourly_rate_cents IS NULL`,
+      [...DEFAULT_WORKSPACE_NAMES],
     )
     if (seed) return 0
   }

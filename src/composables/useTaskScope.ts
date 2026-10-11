@@ -60,7 +60,7 @@ export function useTaskScope() {
   // pick one, or to start with a first project
   const scopeHeading = computed(() => {
     if (scopeLabel.value) return scopeLabel.value
-    if (looseProject.value) return `${t('tasks.looseProjectScope')}: ${looseProject.value.name}`
+    if (looseProject.value) return looseProject.value.name
     if (loading.clients.value) return t('common.loading')
     return nothingYet.value ? t('tasks.getStarted') : t('tasks.nothingSelected')
   })
