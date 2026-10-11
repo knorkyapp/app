@@ -123,7 +123,9 @@ const en = {
     accountMenu: 'Account',
     closeMenu: 'Close menu',
     switchContext: 'Switch client or project',
-    pickClient: 'Choose a client',
+    pickContext: 'Choose a project or client',
+    newProject: 'New project',
+    newClient: 'New client',
     openClient: 'Open the client dashboard',
     openProjectTasks: 'Open the project tasks',
     noClient: 'Without a client',
@@ -187,9 +189,13 @@ const en = {
     archiveHint: 'Hide this workspace from the sidebar. You can restore it later.',
     deleteHint:
       'Permanently remove this workspace and all of its clients, projects, tasks, and time.',
-    emptyClients: 'No clients in this workspace yet.',
+    emptyClients: 'No projects or clients here yet.',
     addProject: 'Add project',
     newProject: 'New project',
+    menu: 'Workspace actions',
+    // the workspace a fresh install starts with; every translation is listed
+    // in DEFAULT_WORKSPACE_NAMES (src/sync/backfill.ts)
+    defaultName: 'My Workspace',
   },
   tags: {
     title: 'Tags',
@@ -367,12 +373,15 @@ const en = {
     workToday: 'Work today',
   },
   tasks: {
-    noClientSelected: 'No client selected',
+    nothingSelected: 'Choose a project or client',
+    getStarted: 'Start tracking time',
     showDone: 'Show done',
     addProject: 'Project',
     newProject: 'New project',
     editProject: 'Edit project',
-    createClientFirst: 'Add a client with + to get started.',
+    startHint:
+      'Create a project and track time on it right away. A client is optional: add one when you bill the work to someone.',
+    newClient: 'New client',
     noProjects: 'No projects for this client yet.',
     noTasksInView: 'No tasks in this view.',
     noTasksYet: 'No tasks yet.',
@@ -402,7 +411,6 @@ const en = {
     markedDone: '”{title}” marked done',
     clickToRename: 'Click to rename',
     dragToReorder: 'Drag to reorder',
-    looseProjectScope: 'Workspace project',
     filter: 'Filter open tasks',
     filterClear: 'Clear filter',
     filterNoMatches: 'No open task matches “{query}”.',
@@ -1017,6 +1025,21 @@ const en = {
     hint: `Your data has not been changed: ${APP_NAME} has not written anything to this file. Restore a backup over it, or move it somewhere safe and start ${APP_NAME} again to begin with an empty database.`,
     path: 'Database file:',
   },
+  // The web app signed out: everything lives in the tab's memory only.
+  demo: {
+    welcomeTitle: `Welcome to ${APP_NAME}`,
+    welcomeText:
+      'Sign in or create a free account to keep your time and tasks. Your data is then saved and syncs to all your devices.',
+    welcomeTryText:
+      'Just looking? Try it out first. Nothing you enter is saved: it is gone when you reload or close this tab.',
+    signIn: 'Sign in',
+    register: 'Create a free account',
+    tryOut: 'Try it out',
+    banner:
+      'Demo mode: nothing is saved. Reloading or closing this tab deletes everything you entered.',
+    bannerRegister: 'Create a free account',
+    bannerSignIn: 'Sign in',
+  },
 }
 
 const de: typeof en = {
@@ -1130,7 +1153,9 @@ const de: typeof en = {
     accountMenu: 'Konto',
     closeMenu: 'Menü schließen',
     switchContext: 'Kunde oder Projekt wechseln',
-    pickClient: 'Kunde wählen',
+    pickContext: 'Projekt oder Kunde wählen',
+    newProject: 'Neues Projekt',
+    newClient: 'Neuer Kunde',
     openClient: 'Kunden-Dashboard öffnen',
     openProjectTasks: 'Aufgaben des Projekts öffnen',
     noClient: 'Ohne Kunde',
@@ -1194,9 +1219,11 @@ const de: typeof en = {
     archiveHint: 'Diesen Arbeitsbereich aus der Seitenleiste ausblenden. Später wiederherstellbar.',
     deleteHint:
       'Diesen Arbeitsbereich und alle Kunden, Projekte, Aufgaben und Zeiten dauerhaft entfernen.',
-    emptyClients: 'Noch keine Kunden in diesem Arbeitsbereich.',
+    emptyClients: 'Noch keine Projekte oder Kunden.',
     addProject: 'Projekt hinzufügen',
     newProject: 'Neues Projekt',
+    menu: 'Arbeitsbereich-Aktionen',
+    defaultName: 'Mein Arbeitsbereich',
   },
   tags: {
     title: 'Tags',
@@ -1371,12 +1398,15 @@ const de: typeof en = {
     workToday: 'Arbeit heute',
   },
   tasks: {
-    noClientSelected: 'Kein Kunde ausgewählt',
+    nothingSelected: 'Wähle ein Projekt oder einen Kunden',
+    getStarted: 'Zeiterfassung starten',
     showDone: 'Erledigte anzeigen',
     addProject: 'Projekt',
     newProject: 'Neues Projekt',
     editProject: 'Projekt bearbeiten',
-    createClientFirst: 'Füge mit + einen Kunden hinzu, um zu starten.',
+    startHint:
+      'Lege ein Projekt an und erfasse sofort Zeit darauf. Ein Kunde ist optional: Lege einen an, wenn du die Arbeit jemandem in Rechnung stellst.',
+    newClient: 'Neuer Kunde',
     noProjects: 'Noch keine Projekte für diesen Kunden.',
     noTasksInView: 'Keine Aufgaben in dieser Ansicht.',
     noTasksYet: 'Noch keine Aufgaben.',
@@ -1406,7 +1436,6 @@ const de: typeof en = {
     markedDone: '„{title}” als erledigt markiert',
     clickToRename: 'Zum Umbenennen klicken',
     dragToReorder: 'Zum Sortieren ziehen',
-    looseProjectScope: 'Arbeitsbereich-Projekt',
     filter: 'Offene Aufgaben filtern',
     filterClear: 'Filter löschen',
     filterNoMatches: 'Keine offene Aufgabe passt zu „{query}“.',
@@ -2028,6 +2057,20 @@ const de: typeof en = {
     title: `${APP_NAME} kann seine Datenbank nicht öffnen`,
     hint: `Deine Daten wurden nicht verändert: ${APP_NAME} hat nichts in diese Datei geschrieben. Spiele ein Backup darüber ein, oder verschiebe die Datei an einen sicheren Ort und starte ${APP_NAME} erneut, um mit einer leeren Datenbank zu beginnen.`,
     path: 'Datenbankdatei:',
+  },
+  demo: {
+    welcomeTitle: `Willkommen bei ${APP_NAME}`,
+    welcomeText:
+      'Melde dich an oder erstelle ein kostenloses Konto, um deine Zeiten und Aufgaben zu behalten. Deine Daten werden dann gespeichert und auf all deinen Geräten synchronisiert.',
+    welcomeTryText:
+      'Erst mal umsehen? Probier es aus. Nichts, was du eingibst, wird gespeichert: Es ist weg, sobald du diesen Tab neu lädst oder schließt.',
+    signIn: 'Anmelden',
+    register: 'Kostenloses Konto erstellen',
+    tryOut: 'Ausprobieren',
+    banner:
+      'Demo-Modus: Nichts wird gespeichert. Wenn du diesen Tab neu lädst oder schließt, ist alles weg, was du eingegeben hast.',
+    bannerRegister: 'Kostenloses Konto erstellen',
+    bannerSignIn: 'Anmelden',
   },
 }
 

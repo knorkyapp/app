@@ -1,6 +1,12 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest'
-import { DEFAULT_WORKSPACE_NAME, localRowCount, queueBackfill, queueBackfillRows } from './backfill'
+import {
+  DEFAULT_WORKSPACE_NAMES,
+  localRowCount,
+  queueBackfill,
+  queueBackfillRows,
+} from './backfill'
+import { i18n } from '@/i18n'
 import { SYNCED_TABLES } from './tables'
 import { openFakeSyncDb, type FakeSyncDb } from './testing/fakeSyncDb'
 
@@ -110,17 +116,28 @@ describe('the back-fill', () => {
 })
 
 describe('counting local rows', () => {
-  const seed = (db: FakeSyncDb, extra = '') =>
+  const seed = (db: FakeSyncDb, extra = '', name: string = DEFAULT_WORKSPACE_NAMES[0]) =>
     insert(
       db,
       `INSERT INTO workspaces (id, name, color, created_at, updated_at${extra ? ', hourly_rate_cents' : ''})
-       VALUES ('w', '${DEFAULT_WORKSPACE_NAME}', '#3257e8', ${STAMP}${extra ? `, ${extra}` : ''})`,
+       VALUES ('w', '${name}', '#3257e8', ${STAMP}${extra ? `, ${extra}` : ''})`,
     )
 
-  it('treats the lone untouched default workspace as empty', async () => {
-    const db = await openFakeSyncDb()
-    seed(db)
-    expect(await localRowCount(db.sql)).toBe(0)
+  it.each(DEFAULT_WORKSPACE_NAMES)(
+    'treats the lone untouched default workspace "%s" as empty',
+    async (name) => {
+      const db = await openFakeSyncDb()
+      seed(db, '', name)
+      expect(await localRowCount(db.sql)).toBe(0)
+    },
+  )
+
+  it('knows the default workspace name in every language', () => {
+    for (const locale of i18n.global.availableLocales) {
+      expect(DEFAULT_WORKSPACE_NAMES).toContain(
+        i18n.global.t('workspace.defaultName', {}, { locale }),
+      )
+    }
   })
 
   it('counts it once it is renamed, edited, given a rate, or not alone', async () => {

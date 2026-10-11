@@ -5,6 +5,10 @@ import { createRouter, createMemoryHistory } from 'vue-router'
 import { useUiStore } from '@/stores/ui'
 import { useSidebarWidth } from '@/composables/useSidebarWidth'
 import { __resetIsPhone, PHONE_MAX_WIDTH } from '@/composables/useIsPhone'
+import { useWorkspacesStore } from '@/stores/workspaces'
+import { useClientsStore } from '@/stores/clients'
+import { useProjectsStore } from '@/stores/projects'
+import type { Project, Workspace } from '@/domain/types'
 import AppSidebar from './AppSidebar.vue'
 
 // The phone layout: the sidebar is a panel over the content.
@@ -75,5 +79,46 @@ describe('AppSidebar on a phone', () => {
     await flushPromises()
     expect(back).toHaveBeenCalledTimes(1)
     back.mockRestore()
+  })
+})
+
+describe('AppSidebar workspace hint', () => {
+  const STAMP = '2026-10-01T00:00:00.000Z'
+  const ws = { id: 'w1', name: 'Studio', color: '#333333', archived: false } as Workspace
+
+  async function withProjects(list: Project[]) {
+    const { wrapper } = await mountSidebar()
+    const workspaces = useWorkspacesStore()
+    workspaces.items = [ws]
+    workspaces.allItems = [ws]
+    workspaces.loaded = true
+    useClientsStore().loaded = true
+    const projects = useProjectsStore()
+    projects.items = list
+    projects.loaded = true
+    await flushPromises()
+    return wrapper
+  }
+
+  it('says a workspace is empty only when it has neither clients nor projects', async () => {
+    expect((await withProjects([])).text()).toContain('No projects or clients here yet.')
+  })
+
+  it('lists a project without a client instead of calling the workspace empty', async () => {
+    const garden = {
+      id: 'p1',
+      workspaceId: 'w1',
+      clientId: null,
+      name: 'Garden',
+      color: '#00ff00',
+      hourlyRateCents: null,
+      archived: false,
+      createdAt: STAMP,
+      updatedAt: STAMP,
+      deletedAt: null,
+    } as Project
+    const wrapper = await withProjects([garden])
+    expect(wrapper.text()).toContain('Garden')
+    expect(wrapper.text()).not.toContain('No projects or clients here yet.')
   })
 })
