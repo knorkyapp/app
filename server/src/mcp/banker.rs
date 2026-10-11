@@ -1,0 +1,116 @@
+//! The banker: the API is the owning device of the timers an AI assistant
+//! started, so it banks them every [`BEAT`] whether or not any app is open,
+//! exactly as an owning app's heartbeat does. One transaction per user,
+//! with the user's running set locked; the patches are heartbeat-only, so
+//! the change log skips them. Two API instances overlapping during a deploy
+//! are harmless: the row locks serialize them and each banks from the
+//! stored row.
+
+use std::fmt;
+use std::time::Duration;
+
+use chrono::{DateTime, Utc};
+use sqlx::PgPool;
+
+use super::answer::ToolError;
+use super::timers::{bank_own, lock_running};
+use super::writes::Writer;
+use super::ASSISTANT_DEVICE_ID;
+use crate::schema::Columns;
+
+/// How often the banker banks, as the apps' heartbeat does.
+pub const BEAT: Duration = Duration::from_secs(15);
+
+/// Why one user's beat was not banked. The banker has no AI to answer, so
+/// it keeps the cause for its log rather than a [`ToolError`] sentence.
+#[derive(Debug)]
+pub enum BankError {
+    /// The database failed.
+    Database(sqlx::Error),
+    /// `apply_op` did not apply a bank, with its reason.
+    NotApplied(String),
+}
+
+impl fmt::Display for BankError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            BankError::Database(err) => write!(f, "database: {err}"),
+            BankError::NotApplied(reason) => write!(f, "not applied: {reason}"),
+        }
+    }
+}
+
+impl std::error::Error for BankError {}
+
+impl From<sqlx::Error> for BankError {
+    fn from(err: sqlx::Error) -> Self {
+        BankError::Database(err)
+    }
+}
+
+impl From<ToolError> for BankError {
+    fn from(err: ToolError) -> Self {
+        match err {
+            ToolError::Database(err) => BankError::Database(err),
+            other => BankError::NotApplied(other.sentence()),
+        }
+    }
+}
+
+/// Banks every user who has a running entry the assistant owns, as of
+/// `now`. One user's failure is logged and does not stop the others. The
+/// number of users banked.
+pub async fn beat(
+    pool: &PgPool,
+    columns: &Columns,
+    now: DateTime<Utc>,
+) -> Result<usize, sqlx::Error> {
+    let users = sqlx::query_scalar!(
+        "SELECT DISTINCT user_id FROM time_entries \
+         WHERE owner_device_id = $1 AND end_time IS NULL AND deleted_at IS NULL",
+        ASSISTANT_DEVICE_ID
+    )
+    .fetch_all(pool)
+    .await?;
+    let mut banked = 0;
+    for user in users {
+        match bank_user(pool, columns, &user, now).await {
+            Ok(()) => banked += 1,
+            // One user's failure must not stop the others, or the server.
+            Err(err) => {
+                tracing::warn!(user = %user, error = %err, "banker: could not bank this beat")
+            }
+        }
+    }
+    Ok(banked)
+}
+
+/// Banks `user`'s assistant-owned running entries up to `now` at the share
+/// of the user's running timers, in one transaction with the running set
+/// locked. A user with none commits an empty transaction.
+pub async fn bank_user(
+    pool: &PgPool,
+    columns: &Columns,
+    user: &str,
+    now: DateTime<Utc>,
+) -> Result<(), BankError> {
+    let mut tx = pool.begin().await?;
+    let running = lock_running(&mut tx, user).await?;
+    let mut writer = Writer::new(user, columns);
+    bank_own(&mut tx, &mut writer, &running, now).await?;
+    tx.commit().await?;
+    Ok(())
+}
+
+/// Runs [`beat`] every [`BEAT`] for as long as the server runs. A slow
+/// beat delays the next one rather than bunching the missed ones up.
+pub async fn run(pool: PgPool, columns: std::sync::Arc<Columns>) {
+    let mut tick = tokio::time::interval(BEAT);
+    tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    loop {
+        tick.tick().await;
+        if let Err(err) = beat(&pool, &columns, super::clock::now()).await {
+            tracing::warn!(error = %err, "banker: could not find the users to bank");
+        }
+    }
+}
