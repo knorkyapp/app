@@ -11,6 +11,7 @@ pub mod reads;
 pub mod server;
 pub mod tasks;
 pub mod timers;
+pub mod totals;
 pub mod writes;
 
 use std::sync::Arc;
