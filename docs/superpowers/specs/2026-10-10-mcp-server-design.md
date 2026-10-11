@@ -186,6 +186,13 @@ app is open. So the server becomes one more device:
   at most one beat). They never claim it while the server beats. If the API is
   down for more than 120 s, an app claims it — the normal handover — and the
   banker, which only banks `ai-assistant` entries, leaves it alone from then on.
+- **The app's switch stops the AI's timers.** Pressing Play in an app (the
+  switch: `start`, and `resumeTasks` through it) and Stop all end the
+  `ai-assistant` entries along with the device's own, each credited by the
+  banking rule above from the server's last beat — never from the app's own
+  clock. Timers owned by the user's other devices stay running, as before.
+  The AI's timer stands in for the user's own work, which the user has just
+  switched away from (owner ruling, final review).
 - **A stop beats a late heartbeat.** The existing rule ignores any write of
   `heartbeat_at` or `owner_device_id` on a stopped entry, so a banker beat or a
   device beat that lands after a stop changes nothing.
@@ -199,8 +206,9 @@ app is open. So the server becomes one more device:
   owning other running entries switch to the new 1/N at their next re-read, up
   to one beat later — the same bound the app accepts between two devices today.
 - **No idle detection** for the AI's timers: the server cannot know whether
-  the user is at a keyboard. They run until stopped, from Claude or from any
-  app.
+  the user is at a keyboard, and an app's idle handling and "app was closed"
+  prompt never touch them. They run until stopped, from Claude or from any
+  app — pressing Play on another task in an app stops them too.
 
 ## In the apps
 
@@ -208,6 +216,10 @@ app is open. So the server becomes one more device:
   the running marker says "Started by your AI assistant" and the Change history
   says "AI assistant" instead of "another device" (EN + DE). The id lives in one
   TypeScript constant; a server test checks that it matches the Rust one.
+- **Play stops the AI's timer.** The app's switch (`stopAll`, which `start`
+  calls) stops entries owned by this device and by `ai-assistant`, never those
+  of another device; idle handling (`stopAllAt`, `discardIdleAndResumeAll`)
+  and `creditAway` stay owner-only. See "Timers: the server is a device".
 - **Settings → Account**, signed in: a block "Connect an AI assistant" with
   **MCP address** and **Client ID**, each with a copy button, and one line:
   paste both into Claude's connector dialog, under Advanced settings.

@@ -420,8 +420,11 @@ is one more device, with the device id `ai-assistant`
   whoever owns it.
 - **Apps** show the entry as running elsewhere, "Started by your AI
   assistant", and count it in N from their next re-read. They never claim it
-  while the server beats. Idle detection and the "app was closed" prompt
-  never touch it: such a timer runs until someone stops it.
+  while the server beats. Pressing Play in an app (and Stop all) stops it
+  along with the app's own timers, credited by the rule above from the
+  server's last beat (`stopAll` in `src/stores/timer.ts`); timers another
+  device owns stay running, as before. Idle detection and the "app was
+  closed" prompt never touch it: it runs until someone stops it.
 - **A stop beats a late beat.** The rule that ignores `heartbeat_at` and
   `owner_device_id` on a stopped entry covers the banker too.
 - **Handover.** If the api is down for more than 120 s, or MCP is switched off

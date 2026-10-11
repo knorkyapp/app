@@ -583,7 +583,7 @@ describe('NowPlaying', () => {
   it('shows play, not pause, while the only timer runs on another device', async () => {
     // `toggle()` decides from ownership, so with only a foreign timer running it
     // starts something here; the button must say so rather than show the Pause
-    // bars and the "Pause timer" tooltip. Stop-all is owner-only for the same
+    // bars and the "Pause timer" tooltip. Stop-all spares other devices for the same
     // reason and would be a silent no-op, so it is not offered either.
     wrapper = mountIt()
     await flushPromises()
