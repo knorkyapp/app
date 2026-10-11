@@ -507,7 +507,7 @@ describe('App defers the default workspace to the sync gate', () => {
     const wrapper = await mountApp()
 
     expect(wrapper.findAll('[data-test="loading-hint"]').length).toBeGreaterThan(0)
-    expect(wrapper.text()).not.toContain('Use + to add a workspace')
+    expect(wrapper.find('[data-test="sidebar-new-workspace"]').exists()).toBe(false)
 
     pendingSpy.mockResolvedValue(false)
     sync.status = { ...OFF_STATUS, state: 'online', lastSyncedAt: '2026-01-01T00:00:00.000Z' }

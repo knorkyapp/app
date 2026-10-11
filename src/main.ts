@@ -6,6 +6,7 @@ import { i18n } from './i18n'
 import { installPanelGuard } from './router/panelGuard'
 import { installOverlayGuard } from './router/overlayHistory'
 import { appHistory } from './router/history'
+import { REDIRECTS } from './router/redirects'
 import App from './App.vue'
 import { isTauri } from './storage'
 import '@fontsource/iosevka/400.css'
@@ -21,7 +22,7 @@ import './styles/phone.css'
 
 const router = createRouter({
   history: appHistory(), // the desktop keeps `#/…`, the web app uses real paths
-  routes,
+  routes: [...routes, ...REDIRECTS],
 })
 installPanelGuard(router)
 installOverlayGuard(router) // a link followed inside a drawer replaces its Back entry

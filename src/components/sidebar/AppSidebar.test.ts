@@ -30,6 +30,7 @@ async function mountSidebar() {
     routes: [
       { path: '/', component: stub },
       { path: '/dashboard', component: stub },
+      { path: '/workspaces/new', component: stub },
     ],
   })
   await router.push('/')
@@ -120,5 +121,24 @@ describe('AppSidebar workspace hint', () => {
     const wrapper = await withProjects([garden])
     expect(wrapper.text()).toContain('Garden')
     expect(wrapper.text()).not.toContain('No projects or clients here yet.')
+  })
+
+  it('has no "+" for a new workspace next to Dashboard any more', async () => {
+    const wrapper = await withProjects([])
+    expect(wrapper.find('nav').findAll('button')).toHaveLength(0)
+  })
+
+  it('offers a new workspace where there is none at all', async () => {
+    const { wrapper } = await mountSidebar()
+    const workspaces = useWorkspacesStore()
+    workspaces.items = []
+    workspaces.allItems = []
+    workspaces.loaded = true
+    await flushPromises()
+    const link = wrapper.find('[data-test="sidebar-new-workspace"]')
+    expect(link.text()).toBe('New workspace')
+    await link.trigger('click')
+    await flushPromises()
+    expect(wrapper.vm.$router.currentRoute.value.path).toBe('/workspaces/new')
   })
 })

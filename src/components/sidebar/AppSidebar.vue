@@ -75,22 +75,23 @@ useBackCloses(
         <LayoutDashboard :size="16" />
         <span class="label">{{ $t('nav.dashboard') }}</span>
       </RouterLink>
-      <button
-        class="add-ws-top"
-        data-test="add-workspace-btn"
-        :title="$t('workspace.new')"
-        @click="router.push('/workspaces/new')"
-      >
-        <Plus :size="16" />
-      </button>
     </nav>
 
     <div class="workspaces">
       <template v-if="tree.workspaces.value.length === 0">
         <LoadingHint v-if="loading.workspaces.value" class="empty-hint label" />
-        <p v-else class="muted empty-hint label">
-          {{ $t('nav.addWorkspaceHint') }}
-        </p>
+        <!-- no "+" up here any more: new workspaces are made in Settings and
+             a workspace's "…" menu, and with none at all, right here -->
+        <button
+          v-else
+          type="button"
+          class="ghost empty-hint label new-ws"
+          data-test="sidebar-new-workspace"
+          @click="router.push('/workspaces/new')"
+        >
+          <Plus :size="14" />
+          {{ $t('workspace.new') }}
+        </button>
       </template>
       <SidebarWorkspace
         v-for="w in tree.workspaces.value"
@@ -151,25 +152,13 @@ nav {
   background: var(--primary-soft);
   color: var(--primary);
 }
-.add-ws-top {
-  flex: 0 0 auto;
+.new-ws {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  transition:
-    background 0.12s ease,
-    color 0.12s ease;
+  gap: var(--space-1);
+  align-self: flex-start;
 }
-.add-ws-top:hover {
-  background: var(--surface-hover);
+.new-ws:hover {
   color: var(--text);
 }
 .workspaces {
@@ -236,8 +225,8 @@ nav {
   padding: var(--space-2);
   gap: 0;
 }
-/* no add-client / add-workspace / settings buttons while collapsed */
-.sidebar.collapsed .add-ws-top,
+/* no add-client / new-workspace / settings buttons while collapsed */
+.sidebar.collapsed .new-ws,
 .sidebar.collapsed :deep(.section-head),
 .sidebar.collapsed :deep(.cog) {
   display: none;

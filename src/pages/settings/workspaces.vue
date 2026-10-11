@@ -1,18 +1,16 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { useI18n } from 'vue-i18n'
 import { Plus, Pencil } from '@lucide/vue'
 import { useWorkspacesStore } from '@/stores/workspaces'
 import { useClientsStore } from '@/stores/clients'
-import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
 
-const { t } = useI18n()
 const router = useRouter()
+// Settings → Workspaces: every workspace, archived ones too, and where a new one
+// is made. Most people only ever have the one they started with, so this lives
+// here and in a workspace's "…" menu rather than in the sidebar.
 const ws = useWorkspacesStore()
 const clients = useClientsStore()
-
-useBreadcrumbs(() => [{ label: t('nav.workspaces') }])
 
 onMounted(() => Promise.all([ws.load(), ws.loadAll(), clients.loadAll()]))
 
@@ -34,12 +32,12 @@ function open(id: string) {
 </script>
 
 <template>
-  <section class="page stack">
+  <section class="section stack">
     <div class="head">
-      <h1>{{ $t('nav.workspaces') }}</h1>
+      <h2>{{ $t('nav.workspaces') }}</h2>
       <button data-test="add-workspace" @click="router.push('/workspaces/new')">
         <Plus :size="16" />
-        {{ $t('workspace.add') }}
+        {{ $t('workspace.new') }}
       </button>
     </div>
 
@@ -83,7 +81,7 @@ function open(id: string) {
   justify-content: space-between;
   gap: var(--space-4);
 }
-.head h1 {
+.head h2 {
   margin: 0;
 }
 .cust-list {

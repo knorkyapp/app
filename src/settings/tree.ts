@@ -32,6 +32,7 @@ export const SETTINGS_TREE: SettingNode[] = [
   node('general', 'settings.nav.general', [node('datetime', 'settings.nav.datetime')]),
   node('tracking', 'settings.nav.tracking'),
   node('tasks', 'settings.tasks', [
+    node('workspaces', 'nav.workspaces'),
     node('clients', 'settings.clients'),
     node('tags', 'tags.title'),
   ]),
