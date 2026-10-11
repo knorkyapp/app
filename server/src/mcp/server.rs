@@ -69,7 +69,7 @@ pub struct CreateTask {
     pub project_id: String,
     /// The task's title, 1–500 characters.
     pub title: String,
-    /// Notes on the task; default none.
+    /// Notes on the task, at most 10 000 characters; default none.
     pub notes: Option<String>,
 }
 
