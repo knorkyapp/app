@@ -91,12 +91,14 @@ and lets it name an outside authorization server. Logto stays the only one.
 - **Protected Resource Metadata** (RFC 9728) at
   `/.well-known/oauth-protected-resource/mcp` and at the root
   `/.well-known/oauth-protected-resource`:
-  `{"resource": MCP_RESOURCE, "authorization_servers": [OIDC_ISSUER], "bearer_methods_supported": ["header"], "scopes_supported": []}`.
-  No scopes: v1 has no permissions, and the local Logto accepts an
-  authorization request without `openid`. Claude then asks only for
-  `offline_access`, which it adds itself because Logto offers it. The live
-  check below confirms Logto issues a JWT for `MCP_RESOURCE` that way; if it
-  did not, `openid` would be the one scope to list.
+  `{"resource": MCP_RESOURCE, "authorization_servers": [OIDC_ISSUER], "bearer_methods_supported": ["header"], "scopes_supported": ["openid"]}`.
+  v1 has no permissions, but the one scope `openid` is listed: the live check
+  showed the local Logto answers `access_denied` to a request with no scope,
+  or with only `offline_access` and no consent prompt, while MCP clients add
+  `offline_access` only to a non-empty scope list (SEP-2207). With `openid`
+  listed, a client asks for `openid offline_access` and Logto issues a JWT
+  for `MCP_RESOURCE`, and a refresh token when the request carries
+  `prompt=consent` (as OpenID Connect requires for `offline_access`).
 - **401** for a missing or invalid token, with
   `WWW-Authenticate: Bearer resource_metadata="<origin>/.well-known/oauth-protected-resource/mcp"`.
   Claude only reads the header on a 401. An unreachable Logto is `503` with
