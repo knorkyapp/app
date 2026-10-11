@@ -56,8 +56,8 @@ function onCanSave(v: boolean) {
 }
 
 const crumbs = computed(() => [
-  { label: t('nav.workspaces'), to: '/workspaces' },
-  { label: workspace.value?.name ?? '…', to: '/workspaces' },
+  { label: t('nav.workspaces'), to: '/settings/workspaces' },
+  { label: workspace.value?.name ?? '…', to: '/settings/workspaces' },
   { label: t('common.edit') },
 ])
 
@@ -81,7 +81,7 @@ async function archive() {
   // an archived workspace must not stay the active selection, or the next
   // "add client" would attach to a workspace hidden from the sidebar
   if (view.selectedWorkspaceId === id) view.selectWorkspace(null)
-  router.push('/workspaces')
+  router.push('/settings/workspaces')
 }
 async function remove() {
   if (!workspace.value) return
@@ -90,7 +90,7 @@ async function remove() {
   // same guard as archive(). The id is captured before the await because
   // workspace.value is gone from the store after a hard delete.
   if (view.selectedWorkspaceId === id) view.selectWorkspace(null)
-  router.push('/workspaces')
+  router.push('/settings/workspaces')
 }
 </script>
 
@@ -131,7 +131,7 @@ async function remove() {
           ref="form"
           :initial="baseline"
           @submit="save"
-          @cancel="router.push('/workspaces')"
+          @cancel="router.push('/settings/workspaces')"
           @can-save="onCanSave"
         />
       </div>

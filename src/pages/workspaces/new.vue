@@ -16,7 +16,7 @@ const form = ref<InstanceType<typeof WorkspaceForm> | null>(null)
 const canSave = ref(false)
 
 const crumbs = computed(() => [
-  { label: t('nav.workspaces'), to: '/workspaces' },
+  { label: t('nav.workspaces'), to: '/settings/workspaces' },
   { label: t('workspace.new') },
 ])
 
@@ -51,7 +51,7 @@ async function save(payload: WorkspaceFormPayload) {
       <WorkspaceForm
         ref="form"
         @submit="save"
-        @cancel="router.push('/workspaces')"
+        @cancel="router.push('/settings/workspaces')"
         @can-save="canSave = $event"
       />
     </div>

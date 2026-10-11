@@ -12,7 +12,7 @@ const router: Router = createRouter({
   history: createMemoryHistory(),
   routes: [
     { path: '/', component: { template: '<div />' } },
-    { path: '/workspaces', component: { template: '<div />' } },
+    { path: '/settings/workspaces', component: { template: '<div />' } },
     { path: '/workspace/:id/edit', component: EditWorkspace },
   ],
 })
@@ -175,7 +175,7 @@ describe('Edit workspace page', () => {
 
     const repo = await getRepository()
     expect(await repo.listWorkspaces()).toHaveLength(0) // archived -> gone from active list
-    expect(router.currentRoute.value.path).toBe('/workspaces')
+    expect(router.currentRoute.value.path).toBe('/settings/workspaces')
   })
 
   it('shows the not-found state for an unknown id', async () => {
@@ -191,6 +191,6 @@ describe('Edit workspace page', () => {
     await flushPromises()
 
     expect(await repo.listAllWorkspaces()).toHaveLength(0)
-    expect(router.currentRoute.value.path).toBe('/workspaces')
+    expect(router.currentRoute.value.path).toBe('/settings/workspaces')
   })
 })

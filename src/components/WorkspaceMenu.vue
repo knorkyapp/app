@@ -9,7 +9,7 @@ const open = ref(false)
 const triggerEl = ref<HTMLButtonElement | null>(null)
 const menuStyle = ref<{ top: string; left: string }>({ top: '0px', left: '0px' })
 
-const ESTIMATED_MENU_HEIGHT = 130
+const ESTIMATED_MENU_HEIGHT = 165
 const ESTIMATED_MENU_WIDTH = 220
 
 function positionMenu() {
@@ -102,6 +102,18 @@ function onAddClient() {
             @click="close"
           >
             {{ $t('workspace.settings') }}
+          </RouterLink>
+        </li>
+        <!-- most people have one workspace, so making another lives here and in
+             Settings → Workspaces, not as a button of its own in the sidebar -->
+        <li>
+          <RouterLink
+            to="/workspaces/new"
+            class="item"
+            data-test="ws-menu-new-workspace"
+            @click="close"
+          >
+            {{ $t('workspace.new') }}
           </RouterLink>
         </li>
       </ul>
