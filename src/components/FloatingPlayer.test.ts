@@ -174,6 +174,24 @@ describe('FloatingPlayer', () => {
       expect(w.find('[data-test="running-sheet"]').exists()).toBe(true)
     })
 
+    it('says which row the AI assistant started', async () => {
+      const repo = await getRepository()
+      const p = (await repo.listProjects())[0]
+      const gamma = (await repo.createTask({ projectId: p.id, title: 'Gamma' })).id
+      await repo.startTimer(gamma, '', 'ai-assistant') // started through the MCP server
+      await useTimerStore().init()
+      const w = await mountIt()
+      await w.find('[data-test="floating-player-extra"]').trigger('click')
+
+      const rows = w.findAll('[data-test="running-row"]')
+      const aiRow = rows.find((r) => r.text().includes('Gamma'))!
+      expect(aiRow.find('[data-test="running-elsewhere"]').text()).toBe(
+        'Started by your AI assistant',
+      )
+      const ownRow = rows.find((r) => r.text().includes('Alpha'))!
+      expect(ownRow.find('[data-test="running-elsewhere"]').exists()).toBe(false)
+    })
+
     it('stops one timer from its row, keeping the other', async () => {
       const w = await mountIt()
       await w.find('[data-test="floating-player-extra"]').trigger('click')

@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { ChevronRight } from '@lucide/vue'
 import { useAccountStore } from '@/stores/account'
 import { useDeviceStore } from '@/stores/device'
+import { changeAuthorKey } from '@/sync/assistant'
 import { useSettingsStore } from '@/stores/settings'
 import { useSyncStore, type ChangeRecord } from '@/stores/sync'
 import { formatDate } from '@/utils/datetime'
@@ -146,8 +147,7 @@ const rows = computed<Row[]>(() =>
       return {
         seq: r.seq,
         when: `${formatDate(at, settings.dateFormat)} ${fmt.time(at)}`,
-        who:
-          r.deviceId === device.id ? t('changeHistory.thisDevice') : t('changeHistory.otherDevice'),
+        who: t(changeAuthorKey(r.deviceId, device.id)),
         text: textOf(r),
         // A cascade explains itself in words; its {deleted_at: null} is noise.
         lines: r.status === 'cascade' ? [] : linesOf(r),

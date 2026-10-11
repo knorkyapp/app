@@ -1,10 +1,11 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { useAccountStore } from '@/stores/account'
 import { useDeviceStore } from '@/stores/device'
 import { useSettingsStore } from '@/stores/settings'
 import { useSyncStore, type ChangeRecord, type SyncStatusView } from '@/stores/sync'
+import { i18n } from '@/i18n'
 import ChangeHistory from './ChangeHistory.vue'
 
 function record(over: Partial<ChangeRecord>): ChangeRecord {
@@ -45,6 +46,9 @@ async function open(wrapper: ReturnType<typeof setup>['wrapper']) {
 
 describe('ChangeHistory', () => {
   beforeEach(() => vi.clearAllMocks())
+  afterEach(() => {
+    i18n.global.locale.value = 'en'
+  })
 
   it('lists edits as the server returned them, newest first, with readable fields and from/to values', async () => {
     const { wrapper, history } = setup([
@@ -72,6 +76,24 @@ describe('ChangeHistory', () => {
     expect(rows[1]!.text()).toContain('Estimate')
     expect(rows[1]!.text()).toContain('empty')
     expect(rows[1]!.text()).toContain('1h 30m')
+  })
+
+  it('names the AI assistant as the author of a change it made', async () => {
+    const { wrapper } = setup([
+      record({ deviceId: 'ai-assistant', changed: { title: 'B' }, previous: { title: 'A' } }),
+    ])
+    await open(wrapper)
+    const row = wrapper.find('[data-test="change-row"]')
+    expect(row.find('.who').text()).toBe('AI assistant')
+  })
+
+  it('names the AI assistant in German', async () => {
+    i18n.global.locale.value = 'de'
+    const { wrapper } = setup([
+      record({ deviceId: 'ai-assistant', changed: { title: 'B' }, previous: { title: 'A' } }),
+    ])
+    await open(wrapper)
+    expect(wrapper.find('[data-test="change-row"] .who').text()).toBe('KI-Assistent')
   })
 
   it('falls back to the column name for a field it has no label for', async () => {

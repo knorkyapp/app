@@ -1,0 +1,17 @@
+import { describe, expect, it } from 'vitest'
+import { ASSISTANT_DEVICE_ID, changeAuthorKey, elsewhereLabelKey } from './assistant'
+
+describe('assistant labels', () => {
+  it('names a timer the AI assistant started', () => {
+    expect(elsewhereLabelKey({ ownerDeviceId: ASSISTANT_DEVICE_ID })).toBe(
+      'timer.runningViaAssistant',
+    )
+    expect(elsewhereLabelKey({ ownerDeviceId: 'laptop' })).toBe('timer.runningElsewhere')
+    expect(elsewhereLabelKey({ ownerDeviceId: null })).toBe('timer.runningElsewhere')
+  })
+  it('names who made a change', () => {
+    expect(changeAuthorKey('me', 'me')).toBe('changeHistory.thisDevice')
+    expect(changeAuthorKey(ASSISTANT_DEVICE_ID, 'me')).toBe('changeHistory.assistant')
+    expect(changeAuthorKey('laptop', 'me')).toBe('changeHistory.otherDevice')
+  })
+})

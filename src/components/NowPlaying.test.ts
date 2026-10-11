@@ -532,6 +532,31 @@ describe('NowPlaying', () => {
     expect(marker.text()).toBe('Running on another device')
   })
 
+  it('says the AI assistant started an entry in the running-timers popover', async () => {
+    wrapper = mountIt()
+    await flushPromises()
+
+    const timer = useTimerStore()
+    const tasks = useTasksStore()
+    const device = useDeviceStore()
+    await device.load()
+    await tasks.loadAll()
+
+    const repo = await getRepository()
+    await repo.startTimer(taskId1, '', device.id!) // owned by this device
+    await repo.startTimer(taskId2, '', 'ai-assistant') // started through the MCP server
+    await timer.init()
+    await flushPromises()
+
+    await wrapper.find('[data-test="running-count"]').trigger('click')
+    await flushPromises()
+
+    const aiRow = wrapper.findAll('.running-pop li').find((r) => r.text().includes('Beta'))!
+    expect(aiRow.find('[data-test="running-elsewhere"]').text()).toBe(
+      'Started by your AI assistant',
+    )
+  })
+
   it('does not mark an entry this device owns in the running-timers popover', async () => {
     wrapper = mountIt()
     await flushPromises()
