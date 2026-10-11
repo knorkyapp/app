@@ -65,7 +65,7 @@ export function hostedConfig(): HostedConfig | null {
  * its id in here after creating it. While empty, Settings → Account shows no
  * "Connect an AI assistant" block on hosted builds.
  */
-export const HOSTED_MCP_CLIENT_ID = ''
+export const HOSTED_MCP_CLIENT_ID = 'zk1dhz74qjnvy3ff7c6ly'
 
 /**
  * The client ID an AI assistant uses to sign in to the MCP server: the build's
