@@ -8,6 +8,16 @@ export function isTauri(): boolean {
 
 let instance: Repository | null = null
 let pending: Promise<Repository> | null = null
+let demo = false
+
+/**
+ * True when the repository is the web app's signed-out demo: everything lives
+ * in this tab's memory and is gone on reload. Known once `getRepository()`
+ * has resolved.
+ */
+export function isMemoryDemo(): boolean {
+  return demo
+}
 
 /**
  * Resolves the process-wide repository.
@@ -35,11 +45,14 @@ async function open(): Promise<Repository> {
     const web = await createWebAdapter()
     if (web) return web
   }
+  demo = true
   return createMemoryAdapter()
 }
 
-/** Test-only: override or reset the singleton repository (for store/component test isolation). */
-export function __setRepository(repo: Repository | null): void {
+/** Test-only: override or reset the singleton repository (for store/component test
+ *  isolation); `demo` makes it stand for the signed-out web demo. */
+export function __setRepository(repo: Repository | null, { demo: isDemo = false } = {}): void {
   instance = repo
   pending = null
+  demo = isDemo
 }

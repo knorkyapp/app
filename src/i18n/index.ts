@@ -190,6 +190,7 @@ const en = {
     emptyClients: 'No clients in this workspace yet.',
     addProject: 'Add project',
     newProject: 'New project',
+    menu: 'Workspace actions',
   },
   tags: {
     title: 'Tags',
@@ -1017,6 +1018,21 @@ const en = {
     hint: `Your data has not been changed: ${APP_NAME} has not written anything to this file. Restore a backup over it, or move it somewhere safe and start ${APP_NAME} again to begin with an empty database.`,
     path: 'Database file:',
   },
+  // The web app signed out: everything lives in the tab's memory only.
+  demo: {
+    welcomeTitle: `Welcome to ${APP_NAME}`,
+    welcomeText:
+      'Sign in or create a free account to keep your time and tasks. Your data is then saved and syncs to all your devices.',
+    welcomeTryText:
+      'Just looking? Try it out first. Nothing you enter is saved: it is gone when you reload or close this tab.',
+    signIn: 'Sign in',
+    register: 'Create a free account',
+    tryOut: 'Try it out',
+    banner:
+      'Demo mode: nothing is saved. Reloading or closing this tab deletes everything you entered.',
+    bannerRegister: 'Create a free account',
+    bannerSignIn: 'Sign in',
+  },
 }
 
 const de: typeof en = {
@@ -1197,6 +1213,7 @@ const de: typeof en = {
     emptyClients: 'Noch keine Kunden in diesem Arbeitsbereich.',
     addProject: 'Projekt hinzufügen',
     newProject: 'Neues Projekt',
+    menu: 'Arbeitsbereich-Aktionen',
   },
   tags: {
     title: 'Tags',
@@ -2028,6 +2045,20 @@ const de: typeof en = {
     title: `${APP_NAME} kann seine Datenbank nicht öffnen`,
     hint: `Deine Daten wurden nicht verändert: ${APP_NAME} hat nichts in diese Datei geschrieben. Spiele ein Backup darüber ein, oder verschiebe die Datei an einen sicheren Ort und starte ${APP_NAME} erneut, um mit einer leeren Datenbank zu beginnen.`,
     path: 'Datenbankdatei:',
+  },
+  demo: {
+    welcomeTitle: `Willkommen bei ${APP_NAME}`,
+    welcomeText:
+      'Melde dich an oder erstelle ein kostenloses Konto, um deine Zeiten und Aufgaben zu behalten. Deine Daten werden dann gespeichert und auf all deinen Geräten synchronisiert.',
+    welcomeTryText:
+      'Erst mal umsehen? Probier es aus. Nichts, was du eingibst, wird gespeichert: Es ist weg, sobald du diesen Tab neu lädst oder schließt.',
+    signIn: 'Anmelden',
+    register: 'Kostenloses Konto erstellen',
+    tryOut: 'Ausprobieren',
+    banner:
+      'Demo-Modus: Nichts wird gespeichert. Wenn du diesen Tab neu lädst oder schließt, ist alles weg, was du eingegeben hast.',
+    bannerRegister: 'Kostenloses Konto erstellen',
+    bannerSignIn: 'Anmelden',
   },
 }
 
