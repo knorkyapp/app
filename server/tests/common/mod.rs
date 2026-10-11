@@ -9,6 +9,7 @@
 //! doesn't happen to use.
 #![allow(dead_code, unused_imports)]
 
+pub mod banker;
 pub mod mcp;
 pub mod tree;
 pub mod upload;

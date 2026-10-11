@@ -4,6 +4,7 @@
 
 pub mod answer;
 pub mod auth;
+pub mod banker;
 pub mod clock;
 pub mod limits;
 pub mod metadata;
@@ -103,11 +104,12 @@ pub fn routes(state: &AppState) -> Option<Routes> {
     Some(Routes { metadata, gated })
 }
 
-/// Background work: the banker (Task 7) and the rate-limit sweep.
+/// Background work while MCP is on: the banker and the rate-limit sweep.
 pub fn spawn_background(state: &AppState) {
     let Some(mcp) = state.mcp.clone() else {
         return;
     };
+    tokio::spawn(banker::run(state.pool.clone(), state.columns.clone()));
     tokio::spawn(async move {
         let mut tick = tokio::time::interval(SWEEP_INTERVAL);
         loop {
