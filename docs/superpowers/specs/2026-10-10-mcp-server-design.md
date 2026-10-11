@@ -97,8 +97,12 @@ and lets it name an outside authorization server. Logto stays the only one.
   or with only `offline_access` and no consent prompt, while MCP clients add
   `offline_access` only to a non-empty scope list (SEP-2207). With `openid`
   listed, a client asks for `openid offline_access` and Logto issues a JWT
-  for `MCP_RESOURCE`, and a refresh token when the request carries
-  `prompt=consent` (as OpenID Connect requires for `offline_access`).
+  for `MCP_RESOURCE`. A refresh token comes only when the request also
+  carries `prompt=consent` (OpenID Connect's rule for `offline_access`);
+  Logto's "Always issue Refresh Token" applies to traditional web
+  applications only, not to the Native one. Without it the client signs the
+  user in again when the access token expires (the resource's access token
+  expiration time, default one hour).
 - **401** for a missing or invalid token, with
   `WWW-Authenticate: Bearer resource_metadata="<origin>/.well-known/oauth-protected-resource/mcp"`.
   Claude only reads the header on a 401. An unreachable Logto is `503` with
