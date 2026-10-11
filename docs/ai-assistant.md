@@ -84,7 +84,8 @@ hour is up, and signing in again is all it takes.
   computer.
 - **They run until stopped.** There is no idle detection for them — the
   server cannot know whether you are at your desk. Stop them from Claude, or
-  from any app, like any other timer.
+  from any app, like any other timer. Pressing Play on another task in an
+  app also stops Claude's timer, just as it stops the app's own.
 - With several timers running, each gets its share of the time, exactly as
   when they run in the apps.
 

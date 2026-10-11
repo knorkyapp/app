@@ -9,6 +9,7 @@ import { useBreaksStore } from './breaks'
 import { useDeviceStore } from './device'
 import { settingKey } from '@/config/app'
 import { OWNER_SILENCE_MS } from '@/storage/sql/entries'
+import { ASSISTANT_DEVICE_ID } from '@/sync/assistant'
 
 const LAST_KEY = settingKey('lastTaskId')
 const LAST_SET_KEY = settingKey('lastRunningTaskIds')
@@ -465,8 +466,9 @@ export const useTimerStore = defineStore('timer', () => {
     }
   }
 
-  /** Stop every running timer this device owns (pause-all). The resume set is
-   *  preserved as-is so a single Play brings the whole group back. */
+  /** Stop every running timer this device owns, and any an AI assistant
+   *  started (pause-all). The resume set is preserved as-is so a single Play
+   *  brings the whole group back. */
   async function stopAll() {
     if (runningEntries.value.length === 0) return
     error.value = null
@@ -475,18 +477,25 @@ export const useTimerStore = defineStore('timer', () => {
       const repo = await getRepository()
       const device = useDeviceStore()
       await device.load()
-      // Owner-only, like stopAllAt. `start` calls this to switch tasks, and
-      // "switch to this task" is a statement about this machine — it must not
-      // end a timer the user has running on their desktop. Stopping a remote
-      // timer stays possible through `stop(id)`, which is a deliberate press on
-      // that entry rather than a side effect of starting something here.
-      const mine = runningEntries.value.filter((e) => ownedByThisDevice(e))
+      // This device's timers and the AI assistant's, never another device's.
+      // `start` calls this to switch tasks, and "switch to this task" is a
+      // statement about this machine — it must not end a timer the user has
+      // running on their desktop. An assistant's timer is the exception: it
+      // tracks the work the user is doing with it, so switching to something
+      // else in the app ends it. Stopping a remote timer stays possible through
+      // `stop(id)`, a deliberate press on that entry. Idle handling
+      // (`stopAllAt`) stays owner-only.
+      const mine = runningEntries.value.filter(
+        (e) => ownedByThisDevice(e) || e.ownerDeviceId === ASSISTANT_DEVICE_ID,
+      )
       if (mine.length === 0) return
       const now = Date.now()
       const stopped = new Set<string>()
       for (const e of mine) {
-        const seg = segments.get(e.id)
-        const banked = seg ? Math.round(liveCreditedMs(seg, now)) : e.durationMs
+        // An assistant's entry is credited like any foreign one: re-derived
+        // from the server's last beat (`segmentFor`), as `stop(id)` does.
+        const seg = segments.get(e.id) ?? segmentFor(e, now, speedFor(runningEntries.value.length))
+        const banked = Math.round(liveCreditedMs(seg, now))
         await repo.stopTimer(e.id, banked, device.id ?? '')
         segments.delete(e.id)
         useTasksStore().recordFinished(e, banked)

@@ -72,7 +72,7 @@ async function stopEverything() {
         </button>
       </li>
     </ul>
-    <!-- `stopAll` is owner-only by design (starting or pausing here must not end
+    <!-- `stopAll` spares other devices by design (starting or pausing here must not end
          a timer on the user's other machine), so with nothing of ours running it
          would be a silent no-op. The per-row stop buttons above still stop a
          foreign timer, which is a deliberate press on that entry. -->
