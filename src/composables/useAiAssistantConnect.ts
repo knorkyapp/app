@@ -1,0 +1,31 @@
+import { computed, ref } from 'vue'
+import { mcpClientId } from '@/config/hosted'
+import { getSyncBackend } from '@/platform'
+
+/**
+ * What Settings → Account shows for connecting an AI assistant: the MCP
+ * address the data server announces in its public metadata document, and the
+ * client ID the assistant signs in with. Visible only when both are known, so
+ * nothing half-working shows on a server without MCP, or in a build that has
+ * no client ID yet.
+ */
+export function useAiAssistantConnect() {
+  const address = ref<string | null>(null)
+  const clientId = mcpClientId()
+  const visible = computed(() => address.value !== null && clientId !== '')
+
+  /** Asks the data server for the address; never throws. */
+  async function load(): Promise<void> {
+    // Without a client ID the block stays hidden whatever the server says.
+    if (clientId === '') return
+    try {
+      address.value = await (await getSyncBackend()).mcpResource()
+    } catch {
+      // Offline, or the server could not answer: the block just stays hidden.
+      // Nothing else on the page depends on it.
+      address.value = null
+    }
+  }
+
+  return { address, clientId, visible, load }
+}

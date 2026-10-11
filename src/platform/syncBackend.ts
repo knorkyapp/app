@@ -44,6 +44,11 @@ export interface SyncBackend {
   rejections(includeDismissed: boolean): Promise<Rejection[]>
   dismissRejection(id: number): Promise<void>
   history(table: string, rowId: string): Promise<ChangeRecord[]>
+  /**
+   * The data server's MCP address, from its public metadata document; `null`
+   * when nobody is signed in or the server runs without MCP.
+   */
+  mcpResource(): Promise<string | null>
 
   /** Subscribes to status changes; resolves to the unsubscribe. */
   onStatus(handler: (view: SyncStatusView) => void): Promise<() => void>

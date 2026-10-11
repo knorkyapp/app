@@ -607,6 +607,15 @@ const en = {
     accountProfile: 'Profile',
     accountProfileDesc: 'Change your password, username or email address on the login server.',
     accountProfileOpen: 'Edit profile',
+    aiAssistant: 'Connect an AI assistant',
+    aiAssistantIntro:
+      'Let Claude see your tasks, start and stop timers and tell you how much time you tracked.',
+    aiAssistantAddress: 'MCP address',
+    aiAssistantClientId: 'Client ID',
+    aiAssistantHowTo:
+      'In Claude, open Settings → Connectors → Add custom connector. Paste the MCP address, then open Advanced settings and paste the client ID.',
+    aiAssistantCopy: 'Copy',
+    aiAssistantCopied: 'Copied',
     accountSignOut: 'Sign out',
     accountSignOutDesc: 'Signs this machine out. Your data stays on this machine.',
     accountSignOutDescWeb:
@@ -1603,6 +1612,15 @@ const de: typeof en = {
     accountProfile: 'Profil',
     accountProfileDesc: 'Passwort, Benutzernamen oder E-Mail-Adresse auf dem Anmeldeserver ändern.',
     accountProfileOpen: 'Profil bearbeiten',
+    aiAssistant: 'KI-Assistenten verbinden',
+    aiAssistantIntro:
+      'Claude kann dann deine Aufgaben sehen, Timer starten und stoppen und dir sagen, wie viel Zeit du erfasst hast.',
+    aiAssistantAddress: 'MCP-Adresse',
+    aiAssistantClientId: 'Client-ID',
+    aiAssistantHowTo:
+      'Öffne in Claude Einstellungen → Konnektoren → Benutzerdefinierten Konnektor hinzufügen. Füge die MCP-Adresse ein, öffne dann die erweiterten Einstellungen und füge die Client-ID ein.',
+    aiAssistantCopy: 'Kopieren',
+    aiAssistantCopied: 'Kopiert',
     accountSignOut: 'Abmelden',
     accountSignOutDesc: 'Meldet dieses Gerät ab. Deine Daten bleiben auf diesem Gerät.',
     accountSignOutDescWeb:
