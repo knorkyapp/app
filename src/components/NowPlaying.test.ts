@@ -532,6 +532,31 @@ describe('NowPlaying', () => {
     expect(marker.text()).toBe('Running on another device')
   })
 
+  it('says the AI assistant started an entry in the running-timers popover', async () => {
+    wrapper = mountIt()
+    await flushPromises()
+
+    const timer = useTimerStore()
+    const tasks = useTasksStore()
+    const device = useDeviceStore()
+    await device.load()
+    await tasks.loadAll()
+
+    const repo = await getRepository()
+    await repo.startTimer(taskId1, '', device.id!) // owned by this device
+    await repo.startTimer(taskId2, '', 'ai-assistant') // started through the MCP server
+    await timer.init()
+    await flushPromises()
+
+    await wrapper.find('[data-test="running-count"]').trigger('click')
+    await flushPromises()
+
+    const aiRow = wrapper.findAll('.running-pop li').find((r) => r.text().includes('Beta'))!
+    expect(aiRow.find('[data-test="running-elsewhere"]').text()).toBe(
+      'Started by your AI assistant',
+    )
+  })
+
   it('does not mark an entry this device owns in the running-timers popover', async () => {
     wrapper = mountIt()
     await flushPromises()
@@ -558,7 +583,7 @@ describe('NowPlaying', () => {
   it('shows play, not pause, while the only timer runs on another device', async () => {
     // `toggle()` decides from ownership, so with only a foreign timer running it
     // starts something here; the button must say so rather than show the Pause
-    // bars and the "Pause timer" tooltip. Stop-all is owner-only for the same
+    // bars and the "Pause timer" tooltip. Stop-all spares other devices for the same
     // reason and would be a silent no-op, so it is not offered either.
     wrapper = mountIt()
     await flushPromises()

@@ -17,7 +17,7 @@ export function useTimerControls() {
   const ui = useUiStore()
 
   const anyRunning = computed(() => timer.runningEntries.length > 0)
-  // What toggle() acts on. stopAll() only ever stops entries this device owns
+  // What toggle() acts on. stopAll() never stops another device's entries
   // (see the timer store), so deciding "stop vs. start" from anyRunning, which
   // also counts a foreign entry, would make Play call stopAll(), get a no-op
   // and never reach "start": the button would do nothing while a timer ran
@@ -35,7 +35,7 @@ export function useTimerControls() {
    *
    * Not done, and not already open *anywhere*. Owner-blind on purpose: a second
    * entry for a task that is already being tracked on another machine credits
-   * the same work twice, and `stopAll` is owner-only so nothing closes the first
+   * the same work twice, and `stopAll` spares other devices so nothing closes the first
    * one. This is the rule both doors into "start" have to obey — the resume set
    * and the single-task fallback below — because filtering only one of them
    * leaves the other open.
@@ -49,7 +49,7 @@ export function useTimerControls() {
    * The task Play would open a new entry for: the most recent thing this device
    * could legitimately start. Never a task already open anywhere: that would
    * add a second entry for one task, billed twice and with nothing to close the
-   * first, since `stopAll` is owner-only.
+   * first, since `stopAll` spares other devices.
    *
    * Declared before `displayId` because the display follows it, not the reverse.
    */

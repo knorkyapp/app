@@ -13,6 +13,9 @@ import { buildEnvName } from '@/config/app'
  *   VITE_KNORKY_LOGIN_URL=https://auth.example.com/oidc
  *   VITE_KNORKY_CLIENT_ID=abc123
  *   VITE_KNORKY_API_URL=https://api.example.com
+ *
+ * Separately, and on its own, `VITE_KNORKY_MCP_CLIENT_ID` sets the client ID
+ * shown for connecting an AI assistant (`mcpClientId`).
  */
 
 /**
@@ -54,6 +57,23 @@ export function hostedConfig(): HostedConfig | null {
   // less clearly than it fails here.
   if (!loginUrl || !clientId || !apiUrl) return null
   return { loginUrl, clientId, apiUrl }
+}
+
+/**
+ * The hosted Logto application AI assistants (Claude's custom connector) sign
+ * in with. Empty until that application exists in production: the owner fills
+ * its id in here after creating it. While empty, Settings → Account shows no
+ * "Connect an AI assistant" block on hosted builds.
+ */
+export const HOSTED_MCP_CLIENT_ID = 'zk1dhz74qjnvy3ff7c6ly'
+
+/**
+ * The client ID an AI assistant uses to sign in to the MCP server: the build's
+ * own (`VITE_<SLUG>_MCP_CLIENT_ID`), otherwise the hosted one. Not a secret:
+ * the application is public and uses PKCE.
+ */
+export function mcpClientId(): string {
+  return read(buildEnvName('MCP_CLIENT_ID')) || HOSTED_MCP_CLIENT_ID
 }
 
 /**

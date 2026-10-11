@@ -9,6 +9,8 @@
 //! doesn't happen to use.
 #![allow(dead_code, unused_imports)]
 
+pub mod banker;
+pub mod mcp;
 pub mod tree;
 pub mod upload;
 
@@ -23,7 +25,7 @@ use sqlx::PgPool;
 use sync_api::auth::oidc::Verifier;
 use sync_api::Config;
 
-pub use sync_api::test_support::{spawn_app, MockIssuer};
+pub use sync_api::test_support::{spawn_app, spawn_app_on, MockIssuer};
 
 /// The `aud` every test token and `Verifier` in this suite is configured
 /// with, unless a test deliberately uses a different one.
@@ -59,6 +61,7 @@ pub fn test_config(issuer: &str, audience: &str, fetch_base: Option<&str>) -> Co
         cors_allowed_origins: Vec::new(),
         integration_key_secret: None,
         linear_api_url: "http://127.0.0.1:9/unused".to_string(),
+        mcp_resource: None,
     }
 }
 

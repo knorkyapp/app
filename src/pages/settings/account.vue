@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useAccountStore } from '@/stores/account'
+import AccountAiAssistant from '@/components/settings/AccountAiAssistant.vue'
 import AccountOwnServer from '@/components/settings/AccountOwnServer.vue'
 import AccountSignedIn from '@/components/settings/AccountSignedIn.vue'
 import SyncFirstRunDialog from '@/components/SyncFirstRunDialog.vue'
@@ -109,6 +110,7 @@ function openAdvanced() {
 
     <!-- Signed in: the everyday controls, and which server it was. -->
     <AccountSignedIn v-else />
+    <AccountAiAssistant v-if="account.signedIn" />
 
     <!-- Everything below here exists for people running their own server.
            Always starts collapsed, including for an install that already uses

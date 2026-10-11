@@ -180,6 +180,18 @@ describe('TaskPlayer', () => {
     expect(marker.text()).toBe('Running on another device')
   })
 
+  it('says the AI assistant started the session', async () => {
+    const repo = await getRepository()
+    const timer = useTimerStore()
+    await repo.startTimer(task.id, '', 'ai-assistant') // started through the MCP server
+    await timer.init()
+    const wrapper = await mountFor(task)
+
+    expect(wrapper.find('[data-test="running-elsewhere"]').text()).toBe(
+      'Started by your AI assistant',
+    )
+  })
+
   it('does not mark the session when this device owns it', async () => {
     const timer = useTimerStore()
     await timer.start(task.id, '')

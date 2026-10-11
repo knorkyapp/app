@@ -30,8 +30,10 @@ export function loadEnv() {
     desktopCdpPort: 9333,
     logtoUrl: 'http://localhost:3001',
     apiUrl: 'http://localhost:8080',
+    // The checkout whose compose stack runs: this one, or the one named by
+    // COMPOSE_DIR (a git worktree has no .env and no stack of its own).
     postgresContainer: execFileSync('docker', ['compose', 'ps', '-q', 'postgres'], {
-      cwd: repoRoot,
+      cwd: process.env.COMPOSE_DIR ?? repoRoot,
       encoding: 'utf8',
     }).trim(),
     postgresUser: process.env.POSTGRES_USER ?? identity.slug,

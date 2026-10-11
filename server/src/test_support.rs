@@ -36,14 +36,25 @@ use crate::Config;
 /// bound. The server runs until the returned handle is aborted or the
 /// runtime shuts down — dropping the handle does not stop it.
 pub async fn spawn_app(config: Config) -> (SocketAddr, JoinHandle<()>) {
+    let listener = tokio::net::TcpListener::bind(&config.bind)
+        .await
+        .expect("binding the test app's listener");
+    spawn_app_on(config, listener).await
+}
+
+/// Like [`spawn_app`], on a listener the caller has already bound — for a
+/// test whose configuration must name the port (`MCP_RESOURCE` does): it
+/// binds port 0 first and keeps the socket, so no other test can take the
+/// port between learning it and serving on it.
+pub async fn spawn_app_on(
+    config: Config,
+    listener: tokio::net::TcpListener,
+) -> (SocketAddr, JoinHandle<()>) {
     let state = crate::build_state(&config)
         .await
         .expect("building app state for the test app");
     let router = crate::app::router(state);
 
-    let listener = tokio::net::TcpListener::bind(&config.bind)
-        .await
-        .expect("binding the test app's listener");
     let addr = listener.local_addr().expect("the test app's bound address");
 
     let handle = tokio::spawn(async move {

@@ -116,6 +116,10 @@ export default defineRailway(() => {
       // The web app's exact origin: without it the browser blocks every
       // request the web app makes. PowerSync already allows any origin.
       CORS_ALLOWED_ORIGINS: WEB,
+      // The MCP endpoint for AI assistants: its address, the audience of their
+      // tokens (a Logto API resource of exactly this identifier) and the only
+      // Host it accepts. Must differ from API_RESOURCE. Remove to switch it off.
+      MCP_RESOURCE: `${API}/mcp`,
     },
   })
 

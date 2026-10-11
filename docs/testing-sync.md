@@ -173,6 +173,40 @@ provider behaves before relying on it in code, for example whether a refresh
 brings a new id token with a changed name. It needs only the local stack and
 Chrome; neither app has to run.
 
+## Checking the MCP sign-in
+
+Signs the test user in to the MCP endpoint the way an AI client does, then
+calls a few tools with the token. It needs an API with `MCP_RESOURCE` set to
+exactly the address it checks, by default `http://localhost:18080/mcp`: for
+example the server from your branch, run with `cargo run` in `server/` with
+`BIND=127.0.0.1:18080` and `MCP_RESOURCE=http://localhost:18080/mcp` (the
+rest as in `.env`). The compose api on 8080 keeps running.
+
+```sh
+node scripts/sync-pair/mcp-check.mjs
+MCP_URL=http://localhost:8080/mcp node scripts/sync-pair/mcp-check.mjs  # another API
+COMPOSE_DIR=../main-checkout node scripts/sync-pair/mcp-check.mjs       # from a git worktree
+```
+
+It creates (or repairs) the API resource for that address and a Native
+application "AI assistants (test)" with Claude's and Claude Code's return
+addresses, then checks, each step printed as PASS or FAIL:
+
+- Logto accepts both return addresses.
+- The sign-in can be found from `/mcp`'s 401 alone: its `WWW-Authenticate`,
+  the resource metadata, Logto's discovery document.
+- A code flow with PKCE, asking for the scopes the metadata lists plus
+  `offline_access` and no consent prompt, brings an access token (a JWT for
+  the MCP address; its `aud`, `iss`, `sub` and `scope` are printed). Whether
+  a refresh token came too is printed as INFO: Logto withholds it from a
+  Native application without `prompt=consent`.
+- A second sign-in with `prompt=consent` brings a refresh token.
+- `initialize`, `tools/list`, `list_projects` and `get_running_timers` work
+  with that token, and `/sync/status` on both APIs refuses it.
+
+It exits non-zero if any step fails. A worktree has no `.env` and no compose
+stack of its own: `COMPOSE_DIR` names the checkout that runs it.
+
 ## Starting over
 
 - **A user's password:** run `setup.mjs` again.

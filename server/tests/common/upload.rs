@@ -12,7 +12,9 @@ use serde_json::{json, Value};
 use sqlx::PgPool;
 use tokio::task::JoinHandle;
 
-use super::{database_url, spawn_app, test_config, unique_user_id, MockIssuer, AUDIENCE};
+use super::{
+    database_url, spawn_app, spawn_app_on, test_config, unique_user_id, MockIssuer, AUDIENCE,
+};
 
 /// The upload protocol version this service speaks.
 pub const PROTOCOL: &str = sync_api::routes::upload::PROTOCOL_VERSION;
@@ -61,7 +63,28 @@ impl Harness {
         let mock = MockIssuer::start().await;
         let mut config = test_config(mock.base_url(), AUDIENCE, None);
         config.database_url = app_database_url;
-        let (addr, server) = spawn_app(config).await;
+        Harness::from_parts(mock, config).await
+    }
+
+    /// The app spawned with `config`, signing in through `mock`. The
+    /// read-back pool connects with the plain `DATABASE_URL`.
+    pub async fn from_parts(mock: MockIssuer, config: sync_api::Config) -> Harness {
+        let served = spawn_app(config).await;
+        Harness::serving(mock, served).await
+    }
+
+    /// Like [`from_parts`](Harness::from_parts), serving on `listener`,
+    /// which the caller bound already (see `spawn_app_on`).
+    pub async fn from_parts_on(
+        mock: MockIssuer,
+        config: sync_api::Config,
+        listener: tokio::net::TcpListener,
+    ) -> Harness {
+        let served = spawn_app_on(config, listener).await;
+        Harness::serving(mock, served).await
+    }
+
+    async fn serving(mock: MockIssuer, (addr, server): (SocketAddr, JoinHandle<()>)) -> Harness {
         let pool = PgPool::connect(&database_url())
             .await
             .expect("connecting the test's read-back pool");

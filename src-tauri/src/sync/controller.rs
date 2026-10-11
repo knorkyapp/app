@@ -320,6 +320,17 @@ impl SyncController {
         api.history(table, row_id).await.map_err(|e| e.to_string())
     }
 
+    /// The data server's MCP address (`sync_mcp_resource`), or `None` when
+    /// the server runs without MCP. A plain read, like [`Self::history`].
+    pub async fn mcp_resource(
+        &self,
+        tokens: Arc<dyn AccessTokenSource>,
+        session: &Session,
+    ) -> Result<Option<String>, String> {
+        let api = self.api(tokens, session)?;
+        api.mcp_resource().await.map_err(|e| e.to_string())
+    }
+
     /// What a first sign-in needs to know. Asks the API only when sync is
     /// not already on.
     ///

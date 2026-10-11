@@ -38,11 +38,13 @@ const HOSTED = {
   apiUrl: 'https://api.example.com',
 }
 let hosted: typeof HOSTED | null = HOSTED
+let mcpClientId = ''
 // Only the build-time lookup is faked; `resourceFor` is pure and keeps its
 // real behaviour.
 vi.mock('@/config/hosted', async (original) => ({
   ...(await original<typeof import('@/config/hosted')>()),
   hostedConfig: () => hosted,
+  mcpClientId: () => mcpClientId,
 }))
 
 const stored: Record<string, unknown> = {}
@@ -103,10 +105,12 @@ describe('Settings › Account', () => {
       sync_disable: null,
       sync_reset: null,
       sync_rejections: [],
+      sync_mcp_resource: null,
     }
     calls = []
     tauri = true
     hosted = HOSTED
+    mcpClientId = ''
     for (const key of Object.keys(stored)) delete stored[key]
   })
 
@@ -283,6 +287,37 @@ describe('Settings › Account', () => {
     expect(wrapper.find('[data-test="sync-advanced"]').exists()).toBe(false)
     // But it still says which server the session belongs to.
     expect(wrapper.find('[data-test="sync-server"]').text()).toContain('https://auth.example.com')
+  })
+
+  it('shows how to connect an AI assistant when the server offers MCP', async () => {
+    answers.auth_status = SIGNED_IN
+    answers.sync_mcp_resource = 'https://api.example.com/mcp'
+    mcpClientId = 'mcp-app'
+    const wrapper = await mountPage()
+
+    const block = wrapper.find('[data-test="ai-assistant"]')
+    expect(block.exists()).toBe(true)
+    expect(block.findAll('code').map((c) => c.text())).toEqual([
+      'https://api.example.com/mcp',
+      'mcp-app',
+    ])
+  })
+
+  it('shows no AI assistant block when the server has no MCP', async () => {
+    answers.auth_status = SIGNED_IN
+    mcpClientId = 'mcp-app'
+    const wrapper = await mountPage()
+
+    expect(calls.map((c) => c.cmd)).toContain('sync_mcp_resource')
+    expect(wrapper.find('[data-test="ai-assistant"]').exists()).toBe(false)
+  })
+
+  it('does not ask for the MCP address while signed out', async () => {
+    mcpClientId = 'mcp-app'
+    const wrapper = await mountPage()
+
+    expect(calls.map((c) => c.cmd)).not.toContain('sync_mcp_resource')
+    expect(wrapper.find('[data-test="ai-assistant"]').exists()).toBe(false)
   })
 
   it("opens the login server's profile page, where the password is changed", async () => {

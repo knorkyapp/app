@@ -5,6 +5,7 @@ import type { TimeEntry } from '@/domain/types'
 import { ownedByThisDevice, useTimerStore } from '@/stores/timer'
 import { useTasksStore } from '@/stores/tasks'
 import { useTimerControls } from '@/composables/useTimerControls'
+import { elsewhereLabelKey } from '@/sync/assistant'
 import LiveClock from '@/components/LiveClock.vue'
 import StopIcon from '@/components/icons/StopIcon.vue'
 
@@ -55,7 +56,7 @@ async function stopEverything() {
       <li v-for="e in timer.runningEntries" :key="e.id">
         <button class="pop-name" @click="emit('open', e.taskId)">{{ titleFor(e.taskId) }}</button>
         <span v-if="runsElsewhere(e)" class="elsewhere" data-test="running-elsewhere">
-          {{ $t('timer.runningElsewhere') }}
+          {{ $t(elsewhereLabelKey(e)) }}
         </span>
         <span class="pop-clock"><LiveClock :ms="timer.liveCreditedFor(e.id, now)" /></span>
         <!-- Stop works from any device on purpose (see timer store's stop());
@@ -71,7 +72,7 @@ async function stopEverything() {
         </button>
       </li>
     </ul>
-    <!-- `stopAll` is owner-only by design (starting or pausing here must not end
+    <!-- `stopAll` spares other devices by design (starting or pausing here must not end
          a timer on the user's other machine), so with nothing of ours running it
          would be a silent no-op. The per-row stop buttons above still stop a
          foreign timer, which is a deliberate press on that entry. -->
