@@ -33,6 +33,7 @@ import { useTaskDrag } from '@/composables/useTaskDrag'
 import { useTaskTimerActions, todayRange } from '@/composables/useTaskTimerActions'
 import { useHighlightScroll } from '@/composables/useHighlightScroll'
 import { useNewLooseProject } from '@/composables/useNewLooseProject'
+import { restoreScope } from '@/composables/useScopeRestore'
 import type { Task, Project } from '@/domain/types'
 
 // The tasks page: the selected client's (or loose project's) open tasks per
@@ -170,16 +171,8 @@ async function refresh() {
     timer.init(),
     entries.load(todayRange()),
   ])
-  // default to the first client, else the first project without one, if
-  // neither is selected yet
-  if (!view.selectedClientId && !view.selectedLooseProjectId) {
-    const loose = projects.items.find((p) => p.clientId === null)
-    if (clients.items.length > 0) view.selectClient(clients.items[0].id)
-    else if (loose) {
-      view.selectLooseProject(loose.id)
-      view.selectWorkspace(loose.workspaceId)
-    }
-  }
+  // the last-used client or project, if App's restore has not picked one yet
+  restoreScope()
 }
 
 onMounted(refresh)

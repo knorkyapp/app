@@ -1,0 +1,112 @@
+import { watch } from 'vue'
+import { settingKey } from '@/config/app'
+import { useClientsStore } from '@/stores/clients'
+import { useProjectsStore } from '@/stores/projects'
+import { useViewStore } from '@/stores/view'
+import { useDataLoading } from '@/composables/useDataLoading'
+
+/** What the tasks page was last scoped to on this device. */
+export type LastScope =
+  { kind: 'client'; id: string; projectId: 'all' | string } | { kind: 'project'; id: string }
+
+export const LAST_SCOPE_KEY = settingKey('lastScope')
+
+// A per-device convenience: browser storage can be missing or refuse (private
+// windows, blocked site data), and then the app simply opens on the first one.
+function readLast(): LastScope | null {
+  try {
+    return JSON.parse(localStorage.getItem(LAST_SCOPE_KEY) ?? 'null') as LastScope | null
+  } catch {
+    return null
+  }
+}
+function writeLast(scope: LastScope): void {
+  try {
+    localStorage.setItem(LAST_SCOPE_KEY, JSON.stringify(scope))
+  } catch {
+    // not remembered; the next launch opens on the first one instead
+  }
+}
+
+/**
+ * With no client and no project selected, and the data in: selects the client
+ * or project used last on this device — or, when that is gone, the first
+ * client, else the first project without one. Does nothing while a list may
+ * still be on its way: a first download fills it bit by bit, and the last-used
+ * client may not be among the first to arrive.
+ */
+export function restoreScope(): void {
+  const view = useViewStore()
+  const clients = useClientsStore()
+  const projects = useProjectsStore()
+  const loading = useDataLoading()
+  if (view.selectedClientId || view.selectedLooseProjectId) return
+  if (loading.clients.value || loading.projects.value) return
+
+  const last = readLast()
+  if (last?.kind === 'client') {
+    const client = clients.items.find((c) => c.id === last.id)
+    if (client) {
+      view.selectClient(client.id)
+      view.selectWorkspace(client.workspaceId)
+      const project = projects.items.find((p) => p.id === last.projectId)
+      if (project?.clientId === client.id) view.selectProject(project.id)
+      return
+    }
+  }
+  const loose = (id?: string) =>
+    projects.items.find((p) => p.clientId === null && (id === undefined || p.id === id))
+  const lastLoose = last?.kind === 'project' ? loose(last.id) : undefined
+  if (lastLoose) {
+    view.selectLooseProject(lastLoose.id)
+    view.selectWorkspace(lastLoose.workspaceId)
+    return
+  }
+  const firstClient = clients.items[0]
+  if (firstClient) {
+    view.selectClient(firstClient.id)
+    view.selectWorkspace(firstClient.workspaceId)
+    return
+  }
+  const firstLoose = loose()
+  if (firstLoose) {
+    view.selectLooseProject(firstLoose.id)
+    view.selectWorkspace(firstLoose.workspaceId)
+  }
+}
+
+/**
+ * Keeps the tasks page from ever opening on nothing: remembers every pick, and
+ * restores one (`restoreScope`) whenever nothing is selected and the data is
+ * in. "Whenever" matters after a sign-in: the account downloads after the app
+ * has opened, and a pick made at launch found nothing to pick.
+ *
+ * Installed once, in App.vue.
+ */
+export function useScopeRestore(): void {
+  const view = useViewStore()
+  const clients = useClientsStore()
+  const projects = useProjectsStore()
+  const loading = useDataLoading()
+
+  watch(
+    () => [view.selectedClientId, view.selectedProjectId, view.selectedLooseProjectId] as const,
+    ([clientId, projectId, looseId]) => {
+      if (clientId) writeLast({ kind: 'client', id: clientId, projectId })
+      else if (looseId) writeLast({ kind: 'project', id: looseId })
+    },
+  )
+
+  watch(
+    () => [
+      view.selectedClientId,
+      view.selectedLooseProjectId,
+      loading.clients.value,
+      loading.projects.value,
+      clients.items,
+      projects.items,
+    ],
+    restoreScope,
+    { immediate: true },
+  )
+}
