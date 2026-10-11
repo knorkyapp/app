@@ -189,10 +189,13 @@ const en = {
     archiveHint: 'Hide this workspace from the sidebar. You can restore it later.',
     deleteHint:
       'Permanently remove this workspace and all of its clients, projects, tasks, and time.',
-    emptyClients: 'No clients in this workspace yet.',
+    emptyClients: 'No projects or clients here yet.',
     addProject: 'Add project',
     newProject: 'New project',
     menu: 'Workspace actions',
+    // the workspace a fresh install starts with; every translation is listed
+    // in DEFAULT_WORKSPACE_NAMES (src/sync/backfill.ts)
+    defaultName: 'My Workspace',
   },
   tags: {
     title: 'Tags',
@@ -408,7 +411,6 @@ const en = {
     markedDone: '”{title}” marked done',
     clickToRename: 'Click to rename',
     dragToReorder: 'Drag to reorder',
-    looseProjectScope: 'Workspace project',
     filter: 'Filter open tasks',
     filterClear: 'Clear filter',
     filterNoMatches: 'No open task matches “{query}”.',
@@ -1217,10 +1219,11 @@ const de: typeof en = {
     archiveHint: 'Diesen Arbeitsbereich aus der Seitenleiste ausblenden. Später wiederherstellbar.',
     deleteHint:
       'Diesen Arbeitsbereich und alle Kunden, Projekte, Aufgaben und Zeiten dauerhaft entfernen.',
-    emptyClients: 'Noch keine Kunden in diesem Arbeitsbereich.',
+    emptyClients: 'Noch keine Projekte oder Kunden.',
     addProject: 'Projekt hinzufügen',
     newProject: 'Neues Projekt',
     menu: 'Arbeitsbereich-Aktionen',
+    defaultName: 'Mein Arbeitsbereich',
   },
   tags: {
     title: 'Tags',
@@ -1433,7 +1436,6 @@ const de: typeof en = {
     markedDone: '„{title}” als erledigt markiert',
     clickToRename: 'Zum Umbenennen klicken',
     dragToReorder: 'Zum Sortieren ziehen',
-    looseProjectScope: 'Arbeitsbereich-Projekt',
     filter: 'Offene Aufgaben filtern',
     filterClear: 'Filter löschen',
     filterNoMatches: 'Keine offene Aufgabe passt zu „{query}“.',

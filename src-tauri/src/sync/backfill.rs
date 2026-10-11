@@ -131,10 +131,11 @@ const TASK_ORDER: &str = "ORDER BY coalesce(
            1000000
          ), rowid";
 
-/// The name `App.vue`'s `ensureDefault` (`src/stores/workspaces.ts`) gives the
-/// workspace it seeds on every fresh install before anything else runs. Kept
-/// in sync by hand — the frontend has no constant to import from Rust.
-const DEFAULT_WORKSPACE_NAME: &str = "My Workspace";
+/// The names `App.vue`'s `ensureDefault` (`src/stores/workspaces.ts`) gives the
+/// workspace it seeds on every fresh install before anything else runs: one per
+/// language. Kept in sync by hand with `DEFAULT_WORKSPACE_NAMES` in
+/// `src/sync/backfill.ts` — the frontend has no constant to import from Rust.
+const DEFAULT_WORKSPACE_NAMES: [&str; 2] = ["My Workspace", "Mein Arbeitsbereich"];
 
 /// Whether the local database's lone synced row is exactly that seeded
 /// workspace, never touched by the user: same name, no hourly rate configured,
@@ -146,8 +147,8 @@ const DEFAULT_WORKSPACE_NAME: &str = "My Workspace";
 fn is_untouched_seed_workspace(conn: &Connection) -> Result<bool, String> {
     conn.query_row(
         "SELECT 1 FROM workspaces \
-         WHERE name = ?1 AND updated_at = created_at AND hourly_rate_cents IS NULL",
-        [DEFAULT_WORKSPACE_NAME],
+         WHERE name IN (?1, ?2) AND updated_at = created_at AND hourly_rate_cents IS NULL",
+        DEFAULT_WORKSPACE_NAMES,
         |_| Ok(true),
     )
     .or_else(|e| match e {
@@ -213,10 +214,14 @@ mod tests {
     /// same name and colour, nothing else set. `local_row_count` must treat a
     /// database holding only this row as empty.
     fn default_style_workspace(conn: &Connection) -> String {
+        default_style_workspace_named(conn, "My Workspace")
+    }
+
+    fn default_style_workspace_named(conn: &Connection, name: &str) -> String {
         rows::insert(
             conn,
             "workspaces",
-            &[("name", text("My Workspace")), ("color", text("#3257e8"))],
+            &[("name", text(name)), ("color", text("#3257e8"))],
         )
     }
 
@@ -487,6 +492,15 @@ mod tests {
         let (_dir, opened) = open_db().await;
         let conn = opened.db.writer().await.unwrap();
         default_style_workspace(&conn);
+
+        assert_eq!(local_row_count(&conn).unwrap(), 0);
+    }
+
+    #[tokio::test]
+    async fn local_row_count_treats_the_german_default_workspace_as_empty_too() {
+        let (_dir, opened) = open_db().await;
+        let conn = opened.db.writer().await.unwrap();
+        default_style_workspace_named(&conn, "Mein Arbeitsbereich");
 
         assert_eq!(local_row_count(&conn).unwrap(), 0);
     }

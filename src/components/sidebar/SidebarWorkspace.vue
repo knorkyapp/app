@@ -89,7 +89,13 @@ const loading = useDataLoading()
         @drop="tree.onClientDrop(c)"
         @dragend="tree.onClientDragEnd"
       />
-      <template v-if="tree.clientsIn(workspace.id).length === 0">
+      <!-- a project without a client is something too: no hint above it -->
+      <template
+        v-if="
+          tree.clientsIn(workspace.id).length === 0 &&
+          tree.looseProjectsIn(workspace.id).length === 0
+        "
+      >
         <LoadingHint v-if="loading.clients.value" class="empty-hint label" />
         <p v-else class="muted empty-hint label">
           {{ $t('workspace.emptyClients') }}

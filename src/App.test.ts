@@ -515,7 +515,7 @@ describe('App defers the default workspace to the sync gate', () => {
 
     // an empty account after all: now the hints are true
     expect(wrapper.find('[data-test="loading-hint"]').exists()).toBe(false)
-    expect(wrapper.text()).toContain('No clients in this workspace yet.')
+    expect(wrapper.text()).toContain('No projects or clients here yet.')
   })
 
   it('does not act again on a further status event once the default already exists', async () => {
