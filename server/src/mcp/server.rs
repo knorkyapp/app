@@ -13,6 +13,7 @@ use sqlx::PgPool;
 use super::answer::{self, ToolError};
 use super::auth::McpUser;
 use super::reads::{self, TaskFilter};
+use super::totals::{self, TotalsArgs};
 use super::{clock, tasks, timers};
 use crate::schema::Columns;
 
@@ -283,6 +284,18 @@ impl Tools {
         let outcome =
             tasks::set_done(&self.pool, &self.columns, &user, &args.task_id, args.done).await;
         respond(outcome)
+    }
+
+    #[tool(
+        description = "Tracked time between two dates (inclusive, YYYY-MM-DD) in the user's IANA time zone (e.g. Europe/Berlin — always pass the user's zone). An entry counts on the day it started, as in the app. Group by task, project (default), client or day."
+    )]
+    async fn get_time_totals(
+        &self,
+        Parameters(args): Parameters<TotalsArgs>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        let user = user(&ctx)?;
+        respond(totals::totals(&self.pool, &user, &args, clock::now()).await)
     }
 }
 
