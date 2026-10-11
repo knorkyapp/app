@@ -18,7 +18,9 @@
 //!   docker compose and by whoever is watching the service from outside.
 //!   With `TRUST_PROXY_HEADER` on, keyed by the proxy-forwarded client
 //!   address instead (`SmartIpKeyExtractor`), since behind a proxy every
-//!   peer is the proxy.
+//!   peer is the proxy. `/mcp` is exempt too: its own gate
+//!   (`mcp::auth`) limits per user, because every Claude user's requests
+//!   arrive from a few shared addresses. Its metadata routes are governed.
 //!
 //! - CORS (`tower_http::cors`), only for the origins `CORS_ALLOWED_ORIGINS`
 //!   names — the web app's own address. Outermost, so a browser's preflight
@@ -92,6 +94,12 @@ fn cors(origins: &[String]) -> Option<CorsLayer> {
 }
 
 pub fn router(state: AppState) -> Router {
+    let mcp = crate::mcp::routes(&state);
+    let (mcp_metadata, mcp_gated) = match mcp {
+        Some(routes) => (routes.metadata, routes.gated),
+        None => (Router::new(), Router::new()),
+    };
+
     // Every route but upload: the default 30 s timeout.
     let other_routes = Router::new()
         .route("/sync/status", get(status::status))
@@ -104,6 +112,7 @@ pub fn router(state: AppState) -> Router {
             put(integrations::put_key).delete(integrations::delete_key),
         )
         .route("/integrations/linear/graphql", post(integrations::graphql))
+        .merge(mcp_metadata)
         .layer(TimeoutLayer::with_status_code(
             StatusCode::REQUEST_TIMEOUT,
             DEFAULT_TIMEOUT,
@@ -137,9 +146,17 @@ pub fn router(state: AppState) -> Router {
         governed.layer(GovernorLayer::new(limit.finish().expect(NON_ZERO)))
     };
 
+    // `/mcp`: outside the per-IP limit, since every Claude user arrives from
+    // a few shared addresses; its own gate limits per user instead.
+    let mcp_route = mcp_gated.layer(TimeoutLayer::with_status_code(
+        StatusCode::REQUEST_TIMEOUT,
+        DEFAULT_TIMEOUT,
+    ));
+
     let cors = cors(&state.cors_allowed_origins);
     let router = Router::new()
         .route("/health", get(health::health))
+        .merge(mcp_route)
         .merge(governed)
         .layer(RequestBodyLimitLayer::new(MAX_BODY_BYTES))
         // Propagate first (innermost): by the time a response reaches this

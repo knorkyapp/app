@@ -129,7 +129,7 @@ async function togglePrimary() {
     data-tauri-drag-region
   >
     <!-- Ownership, not `anyRunning`, throughout this transport: `toggle()` decides
-         from ownership (stopAll is owner-only), so with only a foreign timer running
+         from ownership (stopAll spares other devices), so with only a foreign timer running
          a click starts a new timer here. The button must show Play and say so, not
          the Pause bars and "Pause timer". -->
     <button

@@ -23,6 +23,10 @@ to type into each app to sign it in by hand.
 `tokens.mjs` signs a test user in to Logto with no app at all and prints the
 token responses of a sign-in and a refresh.
 
+`mcp-check.mjs` signs a test user in to the MCP endpoint as an AI client
+would and calls a few tools; see "Checking the MCP sign-in" in
+[docs/testing-sync.md](../../docs/testing-sync.md).
+
 ## What it does
 
 1. **Logto.** Creates (or updates) two applications, "Sync pair test

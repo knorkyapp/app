@@ -149,6 +149,23 @@ pub async fn sync_history(
         .await
 }
 
+/// The data server's MCP address, from its public metadata document. `None`
+/// when nobody is signed in, or when the server runs without MCP.
+#[tauri::command]
+pub async fn sync_mcp_resource(
+    auth: State<'_, AuthState>,
+    sync: State<'_, SyncController>,
+) -> R<Option<String>> {
+    let store = auth.store.clone();
+    let loaded = blocking(move || store.load())
+        .await
+        .map_err(|e| e.to_string())?;
+    let Some(session) = loaded else {
+        return Ok(None);
+    };
+    sync.mcp_resource(auth.tokens.clone(), &session).await
+}
+
 /// Clears `knorky.sync.pausedForProtocol`. Nothing calls this automatically:
 /// it is for a "the sync server was updated, try again" affordance, and lets
 /// the frontend's tests exercise the pause path.

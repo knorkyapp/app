@@ -172,6 +172,12 @@ struct HistoryAnswer {
     changes: Vec<ChangeRecord>,
 }
 
+/// The part of the MCP server's protected-resource metadata the app shows.
+#[derive(Deserialize)]
+struct McpMetadata {
+    resource: String,
+}
+
 #[derive(Deserialize)]
 struct ErrorBody {
     error: String,
@@ -270,6 +276,18 @@ impl Api {
         let body = self.send(|| self.http.get(url.clone())).await?;
         let answer: HistoryAnswer = parse(&body)?;
         Ok(answer.changes)
+    }
+
+    /// `GET /.well-known/oauth-protected-resource/mcp`: the MCP server's
+    /// address, exactly as the server announces it. `None` when the server
+    /// answers `404`, which it does with MCP switched off.
+    pub async fn mcp_resource(&self) -> Result<Option<String>, ApiError> {
+        let url = self.url("/.well-known/oauth-protected-resource/mcp");
+        match self.send(|| self.http.get(&url)).await {
+            Ok(body) => Ok(Some(parse::<McpMetadata>(&body)?.resource)),
+            Err(ApiError::Refused(404, _)) => Ok(None),
+            Err(err) => Err(err),
+        }
     }
 
     fn url(&self, path: &str) -> String {
@@ -709,5 +727,41 @@ mod tests {
             mock.requests()[0].path,
             "/sync/history?table=tasks&rowId=a+b%26c"
         );
+    }
+    #[tokio::test]
+    async fn mcp_resource_reads_the_metadata_document() {
+        let mock = MockApi::start(vec![Reply::json(
+            200,
+            json!({ "resource": "https://api.example.test/mcp", "authorization_servers": [] }),
+        )]);
+        let resource = api(&mock, Arc::new(FakeTokens::new()))
+            .mcp_resource()
+            .await
+            .unwrap();
+        assert_eq!(resource.as_deref(), Some("https://api.example.test/mcp"));
+        assert_eq!(
+            mock.requests()[0].path,
+            "/.well-known/oauth-protected-resource/mcp"
+        );
+    }
+
+    #[tokio::test]
+    async fn mcp_resource_is_none_when_the_server_has_no_mcp() {
+        let mock = MockApi::start(vec![Reply::json(404, json!({ "error": "not found" }))]);
+        let resource = api(&mock, Arc::new(FakeTokens::new()))
+            .mcp_resource()
+            .await
+            .unwrap();
+        assert_eq!(resource, None);
+    }
+
+    #[tokio::test]
+    async fn mcp_resource_fails_on_a_server_error() {
+        let mock = MockApi::start(vec![Reply::json(500, json!({ "error": "boom" }))]);
+        let err = api(&mock, Arc::new(FakeTokens::new()))
+            .mcp_resource()
+            .await
+            .unwrap_err();
+        assert!(matches!(err, ApiError::Retryable(_)), "{err:?}");
     }
 }

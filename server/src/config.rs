@@ -56,6 +56,11 @@ pub struct Config {
     pub integration_key_secret: Option<String>,
     /// Where Linear's GraphQL API is; tests point it at a stand-in.
     pub linear_api_url: String,
+    /// `MCP_RESOURCE`: the MCP endpoint's canonical address, e.g.
+    /// `https://api.example.com/mcp`. The token audience AI clients must
+    /// carry, the `resource` in the protected-resource metadata, and (its
+    /// host) the only `Host` `/mcp` accepts. Unset, the MCP endpoint is off.
+    pub mcp_resource: Option<String>,
 }
 
 /// Every field but the two secrets, which show only whether they are set.
@@ -78,6 +83,7 @@ impl std::fmt::Debug for Config {
                 &set(self.integration_key_secret.is_some()),
             )
             .field("linear_api_url", &self.linear_api_url)
+            .field("mcp_resource", &self.mcp_resource)
             .finish()
     }
 }
@@ -116,7 +122,7 @@ impl Config {
             }
         };
 
-        Ok(Config {
+        let config = Config {
             database_url: required("DATABASE_URL", "the Postgres connection the service writes to")?,
             bind: get("BIND").unwrap_or_else(|| "0.0.0.0:8080".to_string()),
             oidc_issuer: required("OIDC_ISSUER", "the Logto issuer that signs access tokens")?,
@@ -136,7 +142,17 @@ impl Config {
             // empty counts as unset: docker compose passes `${VAR:-}` as ""
             integration_key_secret: get("INTEGRATION_KEY_SECRET").filter(|v| !v.trim().is_empty()),
             linear_api_url: get("LINEAR_API_URL").unwrap_or_else(|| DEFAULT_LINEAR_API_URL.to_string()),
-        })
+            mcp_resource: parse_mcp_resource(get("MCP_RESOURCE"))?,
+        };
+        // Each audience admits its own tokens only: were the two equal, a
+        // sync token would pass the MCP gate and an MCP token the sync routes.
+        if config.mcp_resource.as_deref() == Some(config.api_resource.as_str()) {
+            return Err(format!(
+                "MCP_RESOURCE must differ from API_RESOURCE: tokens for AI assistants and for the apps need separate audiences (both are {:?})",
+                config.api_resource
+            ));
+        }
+        Ok(config)
     }
 }
 
@@ -158,12 +174,47 @@ fn parse_origins(value: Option<String>) -> Result<Vec<String>, String> {
             let exact = url.origin().ascii_serialization();
             if !matches!(url.scheme(), "http" | "https") || exact != origin {
                 return Err(format!(
-                    "CORS_ALLOWED_ORIGINS: {origin:?} must be an origin like https://app.example.com,                      with no path or trailing slash"
+                    "CORS_ALLOWED_ORIGINS: {origin:?} must be an origin like https://app.example.com, with no path or trailing slash"
                 ));
             }
             Ok(exact)
         })
         .collect()
+}
+
+/// `MCP_RESOURCE`: empty or unset is off. Otherwise an http(s) URL with a
+/// host and no query, fragment or trailing slash, written exactly as the URL
+/// parser would write it back: Claude compares the address character for
+/// character, so an upper-case host or any other spelling the parser would
+/// normalise fails fast here rather than as a refused token later. Its path
+/// is exactly `/mcp`: the service is nested at that fixed path, while the
+/// metadata route follows the resource's path, so any other path would
+/// advertise an address nothing answers on.
+fn parse_mcp_resource(value: Option<String>) -> Result<Option<String>, String> {
+    let Some(value) = value.filter(|v| !v.trim().is_empty()) else {
+        return Ok(None);
+    };
+    let malformed = || {
+        format!(
+            "MCP_RESOURCE must be an http(s) URL like https://api.example.com/mcp, with no trailing slash, query or fragment (got {value:?})"
+        )
+    };
+    let url = reqwest::Url::parse(&value).map_err(|_| malformed())?;
+    let well_formed = matches!(url.scheme(), "http" | "https")
+        && url.host().is_some()
+        && url.query().is_none()
+        && url.fragment().is_none()
+        && !value.ends_with('/')
+        && url.as_str() == value;
+    if !well_formed {
+        return Err(malformed());
+    }
+    if url.path() != "/mcp" {
+        return Err(format!(
+            "MCP_RESOURCE must end in the path /mcp, where the server answers, like https://api.example.com/mcp (got {value:?})"
+        ));
+    }
+    Ok(Some(value))
 }
 
 /// An on/off variable: unset is off. Anything but the four spellings below
@@ -386,5 +437,85 @@ mod tests {
             let err = with_origins(Some(bad)).unwrap_err();
             assert!(err.starts_with("CORS_ALLOWED_ORIGINS"), "{bad}: {err}");
         }
+    }
+
+    fn with_mcp_resource(value: Option<&str>) -> Result<Config, String> {
+        let mut vars: HashMap<&str, &str> = HashMap::new();
+        vars.insert("DATABASE_URL", "postgres://example/db");
+        vars.insert("OIDC_ISSUER", "https://example.test/oidc");
+        vars.insert("API_RESOURCE", "https://example.test");
+        vars.insert("SYNC_SIGNING_KEY", "unused-in-this-test");
+        vars.insert("POWERSYNC_PUBLIC_URL", "https://example.test:8090");
+        if let Some(value) = value {
+            vars.insert("MCP_RESOURCE", value);
+        }
+        Config::from_source(|name| vars.get(name).map(|v| v.to_string()))
+    }
+
+    #[test]
+    fn mcp_is_off_unless_its_resource_is_named() {
+        assert_eq!(with_mcp_resource(None).unwrap().mcp_resource, None);
+        assert_eq!(with_mcp_resource(Some(" ")).unwrap().mcp_resource, None);
+    }
+
+    #[test]
+    fn an_mcp_resource_is_kept_exactly() {
+        let config = with_mcp_resource(Some("https://api.example.test/mcp")).unwrap();
+        assert_eq!(
+            config.mcp_resource.as_deref(),
+            Some("https://api.example.test/mcp")
+        );
+    }
+
+    #[test]
+    fn a_malformed_mcp_resource_fails_fast_naming_the_variable() {
+        for bad in [
+            "api.example.test/mcp",
+            "ftp://api.example.test/mcp",
+            "https://api.example.test/mcp/",
+            "https://api.example.test/mcp?x=1",
+            "https://api.example.test/mcp#x",
+            "https://API.example.test/mcp",
+        ] {
+            let err = with_mcp_resource(Some(bad)).unwrap_err();
+            assert!(err.starts_with("MCP_RESOURCE"), "{bad}: {err}");
+        }
+    }
+
+    #[test]
+    fn an_mcp_resource_must_end_in_exactly_mcp() {
+        // The service is nested at the fixed `/mcp`, while the metadata route
+        // follows the resource's path: any other path would advertise an
+        // address nothing answers on.
+        for bad in [
+            "https://api.example.test/ai/mcp",
+            "https://api.example.test/mcp2",
+            "https://api.example.test/api",
+            "https://api.example.test/MCP",
+        ] {
+            let err = with_mcp_resource(Some(bad)).unwrap_err();
+            assert!(err.starts_with("MCP_RESOURCE"), "{bad}: {err}");
+            assert!(err.contains("/mcp"), "{bad}: {err}");
+        }
+    }
+
+    #[test]
+    fn an_mcp_resource_equal_to_the_api_resource_fails_fast() {
+        // One audience for both would let a sync token through the MCP gate
+        // and an MCP token through the sync routes.
+        let mut vars: HashMap<&str, &str> = HashMap::new();
+        vars.insert("DATABASE_URL", "postgres://example/db");
+        vars.insert("OIDC_ISSUER", "https://example.test/oidc");
+        vars.insert("API_RESOURCE", "https://api.example.test/mcp");
+        vars.insert("SYNC_SIGNING_KEY", "unused-in-this-test");
+        vars.insert("POWERSYNC_PUBLIC_URL", "https://example.test:8090");
+        vars.insert("MCP_RESOURCE", "https://api.example.test/mcp");
+
+        let err = Config::from_source(|name| vars.get(name).map(|v| v.to_string())).unwrap_err();
+
+        assert!(
+            err.starts_with("MCP_RESOURCE must differ from API_RESOURCE"),
+            "{err}"
+        );
     }
 }

@@ -125,3 +125,29 @@ export async function prepareLogto(env, usernames = [env.username]) {
   for (const username of usernames) users.push(await ensureUser(env, token, username))
   return { desktopClientId, webClientId, userId: users[0] }
 }
+
+/**
+ * What an AI assistant signs in through, as docs/logto-setup.md sets it up
+ * for real: the MCP address as its own API resource, and one Native
+ * application with Claude's return address and Claude Code's fixed loopback
+ * one. Created or brought back to that state.
+ */
+export async function ensureMcp(env, resource) {
+  const token = await managementToken(env)
+  const resources = await api(env, token, 'GET', '/resources?page_size=100')
+  if (!resources.some((r) => r.indicator === resource)) {
+    await api(env, token, 'POST', '/resources', { name: 'MCP (test)', indicator: resource })
+  }
+  const clientId = await ensureApp(env, token, {
+    name: 'AI assistants (test)',
+    type: 'Native',
+    redirectUris: MCP_REDIRECT_URIS,
+  })
+  return { clientId }
+}
+
+/** Claude's (web, desktop, mobile) return address, then Claude Code's. */
+export const MCP_REDIRECT_URIS = [
+  'https://claude.ai/api/mcp/auth_callback',
+  'http://localhost:33418/callback',
+]

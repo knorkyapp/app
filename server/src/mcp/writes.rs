@@ -1,0 +1,89 @@
+//! The AI's writes go through the apps' own write path: each is an upload
+//! op applied by `apply_op` as the pseudo-device [`ASSISTANT_DEVICE_ID`],
+//! so the conflict rules, parent checks, change log and cascades all hold.
+
+use serde_json::Value;
+use sqlx::PgConnection;
+
+use super::answer::ToolError;
+use super::ASSISTANT_DEVICE_ID;
+use crate::apply::{apply_op, OpContext, OpResult, UploadOp};
+use crate::schema::Columns;
+
+/// One tool call's writes: a client id of its own and op ids 1, 2, 3….
+/// Each op runs in a savepoint, so `conn` must be inside a transaction.
+pub struct Writer<'a> {
+    user_id: String,
+    client_id: String,
+    columns: &'a Columns,
+    next_op_id: i64,
+}
+
+impl<'a> Writer<'a> {
+    pub fn new(user_id: &str, columns: &'a Columns) -> Writer<'a> {
+        Writer {
+            user_id: user_id.to_string(),
+            client_id: format!("{ASSISTANT_DEVICE_ID}:{}", uuid::Uuid::new_v4()),
+            columns,
+            next_op_id: 1,
+        }
+    }
+
+    /// The user every write lands with.
+    pub fn user_id(&self) -> &str {
+        &self.user_id
+    }
+
+    /// A `PUT` of the whole row `data` (without `id`).
+    pub async fn put(
+        &mut self,
+        conn: &mut PgConnection,
+        table: &str,
+        id: &str,
+        data: Value,
+    ) -> Result<(), ToolError> {
+        self.apply(conn, "PUT", table, id, data).await
+    }
+
+    /// A `PATCH` of the fields in `data`.
+    pub async fn patch(
+        &mut self,
+        conn: &mut PgConnection,
+        table: &str,
+        id: &str,
+        data: Value,
+    ) -> Result<(), ToolError> {
+        self.apply(conn, "PATCH", table, id, data).await
+    }
+
+    async fn apply(
+        &mut self,
+        conn: &mut PgConnection,
+        kind: &str,
+        table: &str,
+        id: &str,
+        data: Value,
+    ) -> Result<(), ToolError> {
+        let op = UploadOp {
+            op_id: self.next_op_id,
+            op: kind.to_string(),
+            table: table.to_string(),
+            id: id.to_string(),
+            data,
+            metadata: Value::Null,
+        };
+        self.next_op_id += 1;
+        let ctx = OpContext {
+            user_id: &self.user_id,
+            device_id: ASSISTANT_DEVICE_ID,
+            client_id: &self.client_id,
+            columns: self.columns,
+        };
+        match apply_op(conn, &ctx, &op).await? {
+            OpResult::Applied => Ok(()),
+            OpResult::Ignored(reason) | OpResult::Rejected { reason, .. } => Err(
+                ToolError::Refused(format!("The change was not saved: {reason}.")),
+            ),
+        }
+    }
+}

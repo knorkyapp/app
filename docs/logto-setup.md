@@ -174,6 +174,59 @@ address, not to `127.0.0.1`.
 Build the web app with that App ID in `VITE_KNORKY_CLIENT_ID` (see
 [deploy-railway.md](deploy-railway.md)).
 
+## AI assistants (MCP)
+
+Optional. The data server can offer an MCP endpoint, so Claude can read tasks
+and start timers for a signed-in user (see [ai-assistant.md](ai-assistant.md)).
+It is on when the api has `MCP_RESOURCE` set — locally, `docker compose`
+sets it to `http://localhost:8080/mcp`. Its path is always `/mcp`, where the
+server answers; the server refuses to start with any other. AI clients sign in through Logto like
+the apps, but need an API resource and an application of their own.
+
+1. **API resources → Create API.** The identifier is exactly `MCP_RESOURCE`:
+   `http://localhost:8080/mcp` locally, `https://api.knorky.com/mcp` on the
+   hosted service. Name it anything, e.g. `AI assistants`. The whitespace
+   trap from step 4 applies here too. **No permissions**, as for the data
+   server: the identifier alone binds the token to the MCP endpoint, so a
+   token for it is refused by every sync route, and a sync token by `/mcp`.
+   Its **Access token expiration time** (default 3600 s) is how long an AI
+   client stays signed in without a refresh token; see the note on refresh
+   tokens below.
+2. **Applications → Create application → Native.** Name it `AI assistants`.
+   Native is the type that is public (PKCE, no secret) and still accepts an
+   `https` redirect next to a loopback one.
+3. **Redirect URIs**, both:
+
+   ```
+   https://claude.ai/api/mcp/auth_callback
+   http://localhost:33418/callback
+   ```
+
+   The first serves claude.ai, Claude Desktop and the Claude apps; the second
+   Claude Code. Here the port **does** matter: Logto ignores it only for
+   `127.0.0.1`, and Claude Code's address is `localhost`. So the user docs
+   tell Claude Code users to pass `--callback-port 33418`.
+
+4. Copy its **App ID**. Users paste it into Claude as the client ID, and the
+   app shows it under Settings → Account → Connect an AI assistant. Build the
+   app with it in `VITE_KNORKY_MCP_CLIENT_ID`; the hosted service has it in
+   `HOSTED_MCP_CLIENT_ID` in `src/config/hosted.ts`. Without a client ID, or
+   without `MCP_RESOURCE` on the server, the app does not show that block.
+
+**Refresh tokens.** Logto gives a Native application a refresh token only
+when the client asks for `offline_access` together with `prompt=consent`, as
+OpenID Connect requires. A client that leaves out the consent prompt gets an
+access token alone and has to sign the user in again when it expires.
+Logto's "Always issue Refresh Token" does not help here: Logto applies it to
+traditional web applications only, not to Native ones (checked against Logto
+1.43 with `scripts/sync-pair/mcp-check.mjs`). To let users sign in less
+often, raise the MCP resource's access token expiration time.
+
+Self-hosted Logto has no dynamic client registration and no Client ID
+Metadata Documents (CIMD), which is why one application is registered by
+hand and users paste its ID once. Once Logto supports CIMD, Claude can
+register itself and that step goes away.
+
 ## Troubleshooting
 
 Every message below is one we actually saw, in the order we hit them.
@@ -243,6 +296,10 @@ A working setup looks like this:
 abc123exampleappid | Knorky | {"redirectUris": ["http://127.0.0.1:3737/callback"], ...}
 [http://localhost:8080]
 ```
+
+With AI assistants set up, a second Native application (`AI assistants`, with
+its two redirect URIs) and a second resource (`[http://localhost:8080/mcp]`)
+show as well.
 
 In Knorky, Settings → Account then shows **Signed in as …**, and
 **Check connection** confirms the server still agrees.

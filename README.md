@@ -44,6 +44,8 @@ for accounts. All of it starts with `docker compose up`.
 - [docs/logto-setup.md](docs/logto-setup.md) — set up sign-in
 - [docs/deploy-railway.md](docs/deploy-railway.md) — deploy to Railway
 - [docs/sync.md](docs/sync.md) — how sync works
+- [docs/ai-assistant.md](docs/ai-assistant.md) — connect Claude to your
+  tasks and timers
 
 ## Contributing
 
