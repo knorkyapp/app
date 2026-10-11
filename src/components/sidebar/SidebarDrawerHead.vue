@@ -2,19 +2,16 @@
 import { X } from '@lucide/vue'
 import { APP_NAME } from '@/config/app'
 import { useUiStore } from '@/stores/ui'
+import logoUrl from '@/assets/logo/logo.svg'
 
-// The top of the sidebar while it is a phone's slide-in panel: the logo's
-// place on the left, a close button on the right. The logo is a placeholder
-// (the app's initial) until there is a real one.
+// The top of the sidebar while it is a phone's slide-in panel: the logo on
+// the left, a close button on the right.
 const ui = useUiStore()
-const initial = APP_NAME.charAt(0).toUpperCase()
 </script>
 
 <template>
   <div class="drawer-head" data-test="sidebar-drawer-head">
-    <span class="logo" data-test="sidebar-logo" :title="APP_NAME" aria-hidden="true">
-      {{ initial }}
-    </span>
+    <img class="logo" data-test="sidebar-logo" :src="logoUrl" :title="APP_NAME" alt="" />
     <button
       type="button"
       class="close"
@@ -35,15 +32,9 @@ const initial = APP_NAME.charAt(0).toUpperCase()
   justify-content: space-between;
 }
 .logo {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius);
-  background: var(--primary-soft);
-  color: var(--primary);
-  font-weight: 700;
+  display: block;
+  height: 36px;
+  width: auto;
 }
 .close {
   width: 34px;
