@@ -13,7 +13,10 @@ pub async fn protected_resource(State(state): State<AppState>) -> Json<Value> {
         "resource": mcp.resource,
         "authorization_servers": [state.oidc_issuer],
         "bearer_methods_supported": ["header"],
-        // v1 has no permissions: the audience alone scopes the token.
-        "scopes_supported": [],
+        // v1 has no permissions: the audience alone scopes the token. But a
+        // client asks for the scopes listed here (and adds `offline_access`
+        // only to a non-empty list), and Logto refuses a request with no
+        // scope it grants: `openid` is the one it always grants.
+        "scopes_supported": ["openid"],
     }))
 }
