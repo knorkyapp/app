@@ -74,12 +74,29 @@ pub fn stopped_json(stopped: &[Stopped]) -> Value {
     Value::Array(stopped.iter().map(Stopped::answer).collect())
 }
 
+/// The namespace of the per-user advisory lock [`lock_running`] takes, so
+/// it never collides with an advisory lock taken for something else.
+const RUNNING_SET_LOCK: i32 = 0x4d43_5054;
+
 /// The user's running entries, locked until the transaction ends, in a
 /// fixed order so two callers (a tool and the banker) lock them alike.
+///
+/// Takes a per-user advisory lock first, held to the end of the transaction.
+/// Locking the rows alone serialises nothing while nothing runs, so two
+/// `start_timer` calls Claude issued in parallel would both see an empty set
+/// and both open an entry. Every MCP transaction that changes timers or
+/// tasks, and the banker, begins with this call.
 pub async fn lock_running(
     conn: &mut PgConnection,
     user: &str,
 ) -> Result<Vec<RunningEntry>, sqlx::Error> {
+    sqlx::query_scalar!(
+        r#"SELECT 1 AS "locked!" FROM pg_advisory_xact_lock($1, hashtext($2))"#,
+        RUNNING_SET_LOCK,
+        user,
+    )
+    .fetch_one(&mut *conn)
+    .await?;
     sqlx::query_as!(
         RunningEntry,
         "SELECT id, task_id, start_time, duration_ms, owner_device_id, heartbeat_at, note

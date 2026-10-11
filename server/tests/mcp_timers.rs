@@ -7,7 +7,7 @@
 mod common;
 
 use chrono::{DateTime, Duration, Utc};
-use common::mcp::{seed_catalog, Catalog, McpHarness};
+use common::mcp::{seed_catalog, Catalog, McpHarness, ToolAnswer};
 use common::unique_user_id;
 use common::upload::{new_id, put, Device};
 use serde_json::{json, Value};
@@ -708,4 +708,49 @@ async fn timer_tools_refuse_another_users_task() {
         entry_before
     );
     assert_eq!(open_count(&h, &a).await, 0);
+}
+
+/// Fires six `start_timer` calls at once, alternating `a` and `b`, and
+/// returns every answer.
+async fn six_starts_at_once(h: &McpHarness, token: &str, a: &str, b: &str) -> Vec<ToolAnswer> {
+    let start = |task: &str| h.call(token, "start_timer", json!({"task_id": task}));
+    let (r1, r2, r3, r4, r5, r6) =
+        tokio::join!(start(a), start(b), start(a), start(b), start(a), start(b));
+    vec![r1, r2, r3, r4, r5, r6]
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn parallel_starts_on_two_tasks_leave_exactly_one_timer_running() {
+    // Claude can issue tool calls in parallel. With nothing running there is
+    // no row to lock, so without a per-user lock two starts could both see an
+    // empty running set and both open an entry.
+    let h = McpHarness::start().await;
+    let user = unique_user_id("mcp");
+    let c = seed_catalog(&h, &user).await;
+    let other = add_task(&h, &c, "Second task").await;
+    let token = h.token(&user);
+
+    for round in 0..5 {
+        let answers = six_starts_at_once(&h, &token, &c.open, &other).await;
+        assert!(answers.iter().all(|a| !a.is_error), "round {round}");
+        assert_eq!(open_count(&h, &user).await, 1, "round {round}");
+        let stop = h.call(&token, "stop_all_timers", json!({})).await;
+        assert!(!stop.is_error, "{}", stop.text);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn parallel_starts_on_one_task_open_exactly_one_entry() {
+    let h = McpHarness::start().await;
+    let user = unique_user_id("mcp");
+    let c = seed_catalog(&h, &user).await;
+    let token = h.token(&user);
+
+    for round in 0..5 {
+        let answers = six_starts_at_once(&h, &token, &c.open, &c.open).await;
+        assert!(answers.iter().all(|a| !a.is_error), "round {round}");
+        assert_eq!(open_entries_of(&h, &c.open).await.len(), 1, "round {round}");
+        let stop = h.call(&token, "stop_all_timers", json!({})).await;
+        assert!(!stop.is_error, "{}", stop.text);
+    }
 }

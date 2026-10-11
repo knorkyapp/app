@@ -412,7 +412,9 @@ is one more device, with the device id `ai-assistant`
   wall-clock time: `duration_ms + (now − heartbeat_at) × 1/N`, exactly what
   an app computes for an entry it shows but does not own. N counts every
   running entry, whoever owns it.
-- **Start and stop** lock the running set and bank the assistant's own
+- **Start and stop** lock the running set (a per-user advisory lock, then
+  the running rows, so parallel calls are serialised even while nothing
+  runs) and bank the assistant's own
   entries at the old N first, so a change of N never credits time at the
   wrong speed. Starting stops every other running entry (each credited by the
   same rule) unless the assistant asks to run in parallel, and ends a running

@@ -166,6 +166,12 @@ app is open. So the server becomes one more device:
   (`server/migrations/0008_*.sql`) finds those users without scanning
   `time_entries`. Two API instances overlapping during a deploy are harmless:
   the row locks serialize them and each computes from the stored row.
+- **Locking the running set** means: a per-user advisory lock
+  (`pg_advisory_xact_lock(<namespace>, hashtext(user_id))`), then the user's
+  running rows `FOR UPDATE`. The advisory lock is what serialises two calls
+  while nothing runs — no row to lock — so parallel `start_timer` calls never
+  open two entries. Every MCP transaction that changes timers or tasks, and
+  the banker, takes it first (`lock_running` in `server/src/mcp/timers.rs`).
 - **Banking rule.** `banked = duration_ms + max(0, now − (heartbeat_at ?? start_time)) × speed(N)`,
   `speed(N) = 1` for N ≤ 1, else `1/N` — exactly what an app computes for an
   entry it shows but does not own (`segmentFor` in `src/stores/timer.ts`).
