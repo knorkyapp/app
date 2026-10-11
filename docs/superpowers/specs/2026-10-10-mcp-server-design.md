@@ -61,7 +61,9 @@ Claude ──HTTPS──▶ api /mcp ──(auth middleware: Logto JWT, aud = MC
   keeps a restart or a second instance during a deploy invisible to clients.
 - **Switch.** `MCP_RESOURCE`, e.g. `https://api.knorky.com/mcp`. It is the
   canonical address of the MCP endpoint, the token audience, the `resource` in
-  the metadata, and (its host) the only `Host` the endpoint accepts. Unset: no
+  the metadata, and (its host) the only `Host` the endpoint accepts. Its path
+  must be exactly `/mcp`, where the service is mounted; the server refuses to
+  start otherwise. Unset: no
   `/mcp`, no metadata route, and an informational line at startup —
   self-hosters opt in, and for one who never wants it this is the normal state.
 - **Writes** go through the upload write path, `apply::apply_op` — validate,

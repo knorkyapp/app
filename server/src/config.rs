@@ -174,7 +174,7 @@ fn parse_origins(value: Option<String>) -> Result<Vec<String>, String> {
             let exact = url.origin().ascii_serialization();
             if !matches!(url.scheme(), "http" | "https") || exact != origin {
                 return Err(format!(
-                    "CORS_ALLOWED_ORIGINS: {origin:?} must be an origin like https://app.example.com,                      with no path or trailing slash"
+                    "CORS_ALLOWED_ORIGINS: {origin:?} must be an origin like https://app.example.com, with no path or trailing slash"
                 ));
             }
             Ok(exact)
@@ -186,7 +186,10 @@ fn parse_origins(value: Option<String>) -> Result<Vec<String>, String> {
 /// host and no query, fragment or trailing slash, written exactly as the URL
 /// parser would write it back: Claude compares the address character for
 /// character, so an upper-case host or any other spelling the parser would
-/// normalise fails fast here rather than as a refused token later.
+/// normalise fails fast here rather than as a refused token later. Its path
+/// is exactly `/mcp`: the service is nested at that fixed path, while the
+/// metadata route follows the resource's path, so any other path would
+/// advertise an address nothing answers on.
 fn parse_mcp_resource(value: Option<String>) -> Result<Option<String>, String> {
     let Some(value) = value.filter(|v| !v.trim().is_empty()) else {
         return Ok(None);
@@ -205,6 +208,11 @@ fn parse_mcp_resource(value: Option<String>) -> Result<Option<String>, String> {
         && url.as_str() == value;
     if !well_formed {
         return Err(malformed());
+    }
+    if url.path() != "/mcp" {
+        return Err(format!(
+            "MCP_RESOURCE must end in the path /mcp, where the server answers, like https://api.example.com/mcp (got {value:?})"
+        ));
     }
     Ok(Some(value))
 }
@@ -471,6 +479,23 @@ mod tests {
         ] {
             let err = with_mcp_resource(Some(bad)).unwrap_err();
             assert!(err.starts_with("MCP_RESOURCE"), "{bad}: {err}");
+        }
+    }
+
+    #[test]
+    fn an_mcp_resource_must_end_in_exactly_mcp() {
+        // The service is nested at the fixed `/mcp`, while the metadata route
+        // follows the resource's path: any other path would advertise an
+        // address nothing answers on.
+        for bad in [
+            "https://api.example.test/ai/mcp",
+            "https://api.example.test/mcp2",
+            "https://api.example.test/api",
+            "https://api.example.test/MCP",
+        ] {
+            let err = with_mcp_resource(Some(bad)).unwrap_err();
+            assert!(err.starts_with("MCP_RESOURCE"), "{bad}: {err}");
+            assert!(err.contains("/mcp"), "{bad}: {err}");
         }
     }
 

@@ -179,7 +179,8 @@ Build the web app with that App ID in `VITE_KNORKY_CLIENT_ID` (see
 Optional. The data server can offer an MCP endpoint, so Claude can read tasks
 and start timers for a signed-in user (see [ai-assistant.md](ai-assistant.md)).
 It is on when the api has `MCP_RESOURCE` set — locally, `docker compose`
-sets it to `http://localhost:8080/mcp`. AI clients sign in through Logto like
+sets it to `http://localhost:8080/mcp`. Its path is always `/mcp`, where the
+server answers; the server refuses to start with any other. AI clients sign in through Logto like
 the apps, but need an API resource and an application of their own.
 
 1. **API resources → Create API.** The identifier is exactly `MCP_RESOURCE`:
