@@ -135,6 +135,7 @@ declare module 'vue-router/auto-routes' {
       | '/settings/tags'
       | '/settings/tasks'
       | '/settings/tracking'
+      | '/settings/workspaces'
     >,
     '/settings/': RouteRecordInfo<
       '/settings/',
@@ -248,6 +249,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/settings/workspaces': RouteRecordInfo<
+      '/settings/workspaces',
+      '/settings/workspaces',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/task/[id]/edit': RouteRecordInfo<
       '/task/[id]/edit',
       '/task/:id/edit',
@@ -260,13 +268,6 @@ declare module 'vue-router/auto-routes' {
       '/workspace/:id/edit',
       { id: ParamValue<true> },
       { id: ParamValue<false> },
-      | never
-    >,
-    '/workspaces/': RouteRecordInfo<
-      '/workspaces/',
-      '/workspaces',
-      Record<never, never>,
-      Record<never, never>,
       | never
     >,
     '/workspaces/new': RouteRecordInfo<
@@ -386,6 +387,7 @@ declare module 'vue-router/auto-routes' {
         | '/settings/tags'
         | '/settings/tasks'
         | '/settings/tracking'
+        | '/settings/workspaces'
       views:
         | 'default'
     }
@@ -485,6 +487,12 @@ declare module 'vue-router/auto-routes' {
       views:
         | never
     }
+    'src/pages/settings/workspaces.vue': {
+      routes:
+        | '/settings/workspaces'
+      views:
+        | never
+    }
     'src/pages/task/[id]/edit.vue': {
       routes:
         | '/task/[id]/edit'
@@ -494,12 +502,6 @@ declare module 'vue-router/auto-routes' {
     'src/pages/workspace/[id]/edit.vue': {
       routes:
         | '/workspace/[id]/edit'
-      views:
-        | never
-    }
-    'src/pages/workspaces/index.vue': {
-      routes:
-        | '/workspaces/'
       views:
         | never
     }
