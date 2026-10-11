@@ -5,7 +5,6 @@ import { useBreaksStore } from '@/stores/breaks'
 import { useDeviceStore } from '@/stores/device'
 import { useSettingsStore } from '@/stores/settings'
 import { useClientsStore } from '@/stores/clients'
-import { useViewStore } from '@/stores/view'
 import { useProjectsStore } from '@/stores/projects'
 import { useSavedViewsStore } from '@/stores/savedViews'
 import { useAccountStore } from '@/stores/account'
@@ -21,6 +20,7 @@ import { useTrayIndicator } from '@/composables/useTrayIndicator'
 import { useKeymap } from '@/composables/useKeymap'
 import { useBackupScheduler } from '@/composables/useBackupScheduler'
 import { usePendingLinkFill } from '@/composables/usePendingLinkFill'
+import { useScopeRestore } from '@/composables/useScopeRestore'
 import { useDemoMode } from '@/composables/useDemoMode'
 import DbErrorScreen from '@/components/DbErrorScreen.vue'
 import IdleDialog from '@/components/IdleDialog.vue'
@@ -36,7 +36,6 @@ import DemoBanner from '@/components/demo/DemoBanner.vue'
 import DemoWelcomeDialog from '@/components/demo/DemoWelcomeDialog.vue'
 
 const clients = useClientsStore()
-const view = useViewStore()
 const timer = useTimerStore()
 const breaks = useBreaksStore()
 const device = useDeviceStore()
@@ -67,6 +66,9 @@ useKeymap()
 useBackupScheduler()
 // Imported issue links that wait for Linear or GitHub to be connected.
 usePendingLinkFill()
+// Open on the client or project used last — also once a sign-in's download is
+// in, which a pick made here at launch would come too early for.
+useScopeRestore()
 
 onMounted(async () => {
   await settings.load()
@@ -94,11 +96,6 @@ onMounted(async () => {
     // tree rather than only when the report is opened
     savedViews.load(),
   ])
-  // Open on a real client view, its workspace highlighted.
-  if (!view.selectedClientId && clients.items.length > 0) {
-    view.selectClient(clients.items[0].id)
-    view.selectWorkspace(clients.items[0].workspaceId)
-  }
   await timer.init()
   await breaks.load()
   await device.load()
