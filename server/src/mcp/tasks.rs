@@ -14,6 +14,20 @@ use crate::schema::Columns;
 /// The longest title a tool accepts, in characters.
 const TITLE_MAX_CHARS: usize = 500;
 
+/// The longest notes a new task accepts, in characters.
+const NOTES_MAX_CHARS: usize = 10_000;
+
+/// `notes` as given (none is empty), or refused when too long.
+fn valid_notes(notes: Option<&str>) -> Result<String, ToolError> {
+    let notes = notes.unwrap_or("");
+    if notes.chars().count() > NOTES_MAX_CHARS {
+        return Err(ToolError::Refused(format!(
+            "The notes must be at most {NOTES_MAX_CHARS} characters."
+        )));
+    }
+    Ok(notes.to_string())
+}
+
 /// `title` trimmed, or refused when that leaves nothing or too much.
 fn valid_title(title: &str) -> Result<String, ToolError> {
     let title = title.trim();
@@ -37,7 +51,7 @@ pub async fn create(
     notes: Option<&str>,
 ) -> Result<Value, ToolError> {
     let title = valid_title(title)?;
-    let notes = notes.unwrap_or("");
+    let notes = valid_notes(notes)?;
     let mut tx = pool.begin().await?;
     let project = reads::project(&mut *tx, user, project_id)
         .await?

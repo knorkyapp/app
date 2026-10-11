@@ -198,6 +198,40 @@ async fn create_task_refuses_an_empty_or_overlong_title() {
 }
 
 #[tokio::test]
+async fn create_task_caps_notes_at_ten_thousand_characters() {
+    let h = McpHarness::start().await;
+    let user = unique_user_id("mcp");
+    let c = seed_catalog(&h, &user).await;
+    let token = h.token(&user);
+    let before = h.inner.log_count(&user).await;
+    // Unique titles: the count below reads every user's tasks.
+    let (too_long, fits) = (format!("Too long {user}"), format!("Just fits {user}"));
+
+    let over = h
+        .call(
+            &token,
+            "create_task",
+            json!({"project_id": c.website, "title": too_long, "notes": "x".repeat(10_001)}),
+        )
+        .await;
+    assert!(over.is_error, "{}", over.text);
+    assert_eq!(over.text, "The notes must be at most 10000 characters.");
+    assert_eq!(tasks_titled(&h, &too_long).await, 0);
+    assert_eq!(h.inner.log_count(&user).await, before);
+
+    // Counted in characters, not bytes: 10 000 two-byte characters fit.
+    let at_limit = h
+        .call(
+            &token,
+            "create_task",
+            json!({"project_id": c.website, "title": fits, "notes": "é".repeat(10_000)}),
+        )
+        .await;
+    assert!(!at_limit.is_error, "{}", at_limit.text);
+    assert_eq!(tasks_titled(&h, &fits).await, 1);
+}
+
+#[tokio::test]
 async fn rename_task_changes_only_the_title() {
     let h = McpHarness::start().await;
     let user = unique_user_id("mcp");
