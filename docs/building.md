@@ -131,19 +131,14 @@ is moved or deleted.
 
 ## Changing the logo
 
-The logo has two sources in `src/assets/logo/`: `logo.svg`, the logo itself,
-and `logo-small.svg`, a simpler drawing on a 16 px grid for icons of 32 px and
-less, where the logo's detail would blur. The app shows `logo.svg`; every icon
-is built from the two by
+The logo is `src/assets/logo/logo.svg`: square, and plain enough to read at
+16 px. The app shows it, and every icon is built from it by
 
 ```sh
 pnpm icons
 ```
 
-which writes the web app's `public/favicon.svg` (the small drawing),
-`favicon.ico` and `apple-touch-icon.png`, and the desktop app's set in
-`src-tauri/icons/` (through `tauri icon`, then the small drawing for the 16–32
-px images). It draws with the local Chrome, so Chrome must be installed.
-Commit what it writes. The logo is tall; the icons use a square cut of it, set
-by `SQUARE` in `scripts/icons.mjs`, which needs a look when the drawing's size
-changes.
+which writes the web app's `public/favicon.svg`, `favicon.ico` and
+`apple-touch-icon.png`, and the desktop app's set in `src-tauri/icons/`
+(through `tauri icon`). It draws with the local Chrome, so Chrome must be
+installed. Commit what it writes.
