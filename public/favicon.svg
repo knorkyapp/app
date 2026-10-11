@@ -1,7 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
-  <path fill="#ffffff" d="M6 0h4v2h3v1h1v10h-2v1h-1v2h-6v-2h-1v-1h-2v-10h1v-1h3z"/>
-  <path fill="#000" d="M7 1h2v2h3v1h1v8h-1v1h-8v-1h-1v-8h1v-1h3z"/>
-  <path fill="#ffe9b8" d="M4 5h8v6h-8z"/>
-  <path fill="#f12a12" d="M5 6h6v4h-6z"/>
-  <path fill="#000" d="M5 13h6v1h-6zM5 14h1v1h-1zM7 14h2v1h-2zM10 14h1v1h-1z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<title>Logo</title>
+<circle cx="256" cy="256" r="256" fill="#3fe6c0"/>
+<g fill="#000000">
+  <path fill-rule="evenodd" d="M148.54 108.41H363.46A11.94 11.94 0 0 1 375.4 120.35V391.65A11.94 11.94 0 0 1 363.46 403.59H148.54A11.94 11.94 0 0 1 136.6 391.65V120.35A11.94 11.94 0 0 1 148.54 108.41ZM205.6 164.78H306.4A5.97 5.97 0 0 1 312.37 170.75V341.25A5.97 5.97 0 0 1 306.4 347.22H205.6A5.97 5.97 0 0 1 199.63 341.25V170.75A5.97 5.97 0 0 1 205.6 164.78Z"/>
+  <path d="M217 114.38V108.41A5.97 5.97 0 0 0 220.74 107.09L269.45 67.98A5.97 5.97 0 0 1 278.79 70.55L291.45 104.52A5.97 5.97 0 0 0 297.04 108.41V114.38Z"/>
+  <rect x="199.63" y="381.04" width="22.55" height="68.16" rx="11.27"/>
+  <rect x="244.73" y="381.04" width="22.55" height="68.16" rx="11.27"/>
+  <rect x="289.82" y="381.04" width="22.55" height="68.16" rx="11.27"/>
+</g>
 </svg>
