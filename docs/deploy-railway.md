@@ -105,6 +105,21 @@ The last one must show `"issuer": "https://auth.knorky.com/oidc"`. If it
 shows an internal or `http://` address, `ENDPOINT` is wrong — fix it before
 anyone signs in.
 
+The api's MCP endpoint for AI assistants (on because the file sets
+`MCP_RESOURCE`) must answer through Railway's edge, unauthenticated, with a
+401 and the challenge that tells Claude where to sign in:
+
+```sh
+curl -si -X POST https://api.knorky.com/mcp   -H 'Content-Type: application/json' -d '{}' | grep -i -e '^HTTP' -e www-authenticate
+curl https://api.knorky.com/.well-known/oauth-protected-resource/mcp
+```
+
+The first must print a `401` status line and
+`www-authenticate: Bearer resource_metadata="https://api.knorky.com/.well-known/oauth-protected-resource/mcp"`;
+the second `"resource": "https://api.knorky.com/mcp"` with
+`"authorization_servers": ["https://auth.knorky.com/oidc"]`. A 404 means
+`MCP_RESOURCE` is not set on the running api.
+
 ## 5. Configure Logto
 
 Follow [logto-setup.md](logto-setup.md) at `https://auth-admin.knorky.com`,
@@ -114,7 +129,10 @@ with the production addresses:
   `API_RESOURCE`, no trailing slash;
 - the redirect URI stays `http://127.0.0.1:3737/callback` (that is on the
   user's own machine, not on Railway);
-- set up an email connector, or nobody can receive a sign-in code.
+- set up an email connector, or nobody can receive a sign-in code;
+- for AI assistants, follow "AI assistants (MCP)" with the API resource
+  `https://api.knorky.com/mcp` — exactly `MCP_RESOURCE`. Its redirect URIs
+  are the same as locally: both are Claude's, not Railway's.
 
 The web app needs an application of its own in Logto — a single-page app,
 not the desktop's native one. Create it as described under "The web app" in
@@ -144,6 +162,12 @@ pnpm tauri build
 ```
 
 Or per install: **Settings → Account → Use my own server**.
+
+The client ID AI assistants sign in with is separate and optional:
+`VITE_KNORKY_MCP_CLIENT_ID` at build time, otherwise `HOSTED_MCP_CLIENT_ID`
+in `src/config/hosted.ts`. Without one, Settings → Account shows no "Connect
+an AI assistant" block; the endpoint itself still works for anyone who has
+the ID.
 
 ## Adding the web app to a running deployment
 
@@ -178,6 +202,43 @@ needs:
 Nothing changes for desktop installs: they keep signing in and syncing as
 before.
 
+## Adding AI assistants (MCP) to a running deployment
+
+The api serves `/mcp` once `MCP_RESOURCE` is set; the file sets it to
+`https://api.knorky.com/mcp`. Until Logto knows that resource, nobody can get
+a token for it, and the app hides the "Connect an AI assistant" block until
+it has a client ID — so nothing half-working shows. To switch it on, in this
+order:
+
+1. **Logto: create the API resource** `https://api.knorky.com/mcp`, no
+   permissions, as in "AI assistants (MCP)" in
+   [logto-setup.md](logto-setup.md).
+2. **Logto: create the Native application** `AI assistants`, with the
+   redirect URIs `https://claude.ai/api/mcp/auth_callback` and
+   `http://localhost:33418/callback`. Note its App ID.
+3. **api: `MCP_RESOURCE`** in the api's `env` in the file, and apply. Check
+   it with the two `curl` lines under "Deploy and check".
+4. **The app: put the App ID into `HOSTED_MCP_CLIENT_ID`** in
+   `src/config/hosted.ts` and push to `main`. The web app rebuilds; desktop
+   installs show the block from their next release.
+5. **Check it:** in the web app, signed in, Settings → Account shows the MCP
+   address and client ID. Add them in claude.ai as a custom connector (see
+   [ai-assistant.md](ai-assistant.md)), sign in, and ask Claude to start a
+   timer: it must show as running, _Started by your AI assistant_, in the
+   web app within seconds.
+
+If step 5 signs in but every request fails with `403 Forbidden: Host header
+is not allowed`, the `Host` Railway passes on is not `MCP_RESOURCE`'s host.
+The endpoint accepts only that one host (against DNS rebinding), so
+`MCP_RESOURCE` must use the custom domain clients connect to, not the
+`*.up.railway.app` name.
+
+To switch AI assistants off again, remove `MCP_RESOURCE` and apply: `/mcp`
+and its metadata answer 404, and the app hides the block. A timer an AI
+assistant left running stays running; the first app that sees it takes it
+over after 120 s (see "Timers started by an AI assistant" in
+[sync.md](sync.md)).
+
 ## Things that will bite
 
 - **Never delete the postgres volume.** It holds every account and every
@@ -193,5 +254,9 @@ before.
 - **A build with only some of the `VITE_` variables** has no service at all:
   **Settings → Account** says so and offers only "use my own server". Set all
   three or none.
+- **`MCP_RESOURCE` is permanent once people connect.** It is the audience of
+  every AI assistant's token. Changing it means a new Logto API resource, and
+  every user removes and adds their connector again. It must also differ from
+  `API_RESOURCE`, or the api refuses to start.
 - **The init script only runs on an empty volume**, as in compose. A database
   added to it later must be created by hand on an existing deployment.

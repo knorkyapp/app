@@ -393,6 +393,46 @@ it, and `heartbeat_at` is when the owner last banked it.
   banking at its next beat.
 - Idle and gap handling act only on entries this device owns.
 
+### Timers started by an AI assistant
+
+The data server's MCP endpoint ([ai-assistant.md](ai-assistant.md)) lets an
+AI assistant start timers while no app is open. For those timers the server
+is one more device, with the device id `ai-assistant`
+(`ASSISTANT_DEVICE_ID`, in `src/sync/assistant.ts` and in
+`server/src/mcp/mod.rs`; a server test checks the two agree).
+
+- **Owner.** An entry the assistant starts has
+  `owner_device_id = 'ai-assistant'`, `heartbeat_at = start_time`.
+- **Banker.** Every 15 s the api banks the `ai-assistant` entries of every
+  user who has one, in one transaction per user that locks the user's running
+  set, and writes `duration_ms` and `heartbeat_at` through the upload write
+  path. Heartbeat-only patches, so the change log skips them. It never
+  touches an entry a device owns.
+- **Speed.** With N entries running on the account, each is credited 1/N of
+  wall-clock time: `duration_ms + (now − heartbeat_at) × 1/N`, exactly what
+  an app computes for an entry it shows but does not own. N counts every
+  running entry, whoever owns it.
+- **Start and stop** lock the running set and bank the assistant's own
+  entries at the old N first, so a change of N never credits time at the
+  wrong speed. Starting stops every other running entry (each credited by the
+  same rule) unless the assistant asks to run in parallel, and ends a running
+  break. Stopping writes what an app's stop writes. Any entry may be stopped,
+  whoever owns it.
+- **Apps** show the entry as running elsewhere, "Started by your AI
+  assistant", and count it in N from their next re-read. They never claim it
+  while the server beats. Idle detection and the "app was closed" prompt
+  never touch it: such a timer runs until someone stops it.
+- **A stop beats a late beat.** The rule that ignores `heartbeat_at` and
+  `owner_device_id` on a stopped entry covers the banker too.
+- **Handover.** If the api is down for more than 120 s, or MCP is switched off
+  (`MCP_RESOURCE` removed) while such a timer runs, the banker no longer
+  beats, and the first app that looks claims the entry — the normal handover.
+  From then on the app owns and banks it, and the banker leaves it alone: it
+  banks only `ai-assistant` entries.
+- **Known limit.** A device whose clock runs more than two minutes ahead of
+  the server sees the server's heartbeat as stale and claims the entry, as it
+  would claim another device's.
+
 ## Rejected changes
 
 PowerSync applies a downloaded checkpoint only when the upload queue is empty.
