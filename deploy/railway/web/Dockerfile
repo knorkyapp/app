@@ -14,6 +14,8 @@ RUN pnpm install --frozen-lockfile
 
 COPY index.html vite.config.ts tsconfig.json tsconfig.node.json typed-router.d.ts ./
 COPY src ./src
+# copied as is to the site's root: the favicons (built by `pnpm icons`)
+COPY public ./public
 
 # Where the web app signs in and syncs. Its Logto application is a
 # single-page app, a different one from the desktop's native app.
