@@ -1,0 +1,145 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { effectScope, nextTick, type EffectScope } from 'vue'
+import { createPinia, setActivePinia } from 'pinia'
+import { useClientsStore } from '@/stores/clients'
+import { useProjectsStore } from '@/stores/projects'
+import { useSyncStore } from '@/stores/sync'
+import { useViewStore } from '@/stores/view'
+import type { Client, Project } from '@/domain/types'
+import { LAST_SCOPE_KEY, useScopeRestore } from './useScopeRestore'
+
+const STAMP = '2026-10-01T00:00:00.000Z'
+const client = (id: string, workspaceId = 'w1') =>
+  ({ id, workspaceId, name: id, color: '#333', archived: false, goals: [] }) as unknown as Client
+const project = (id: string, clientId: string | null, workspaceId = 'w1') =>
+  ({
+    id,
+    workspaceId,
+    clientId,
+    name: id,
+    color: '#333',
+    hourlyRateCents: null,
+    archived: false,
+    createdAt: STAMP,
+    updatedAt: STAMP,
+    deletedAt: null,
+  }) as Project
+
+let scope: EffectScope
+
+/** The stores as they are once loaded, holding these. */
+function data(clients: Client[], projects: Project[]) {
+  const c = useClientsStore()
+  c.items = clients
+  c.loaded = true
+  const p = useProjectsStore()
+  p.items = projects
+  p.loaded = true
+}
+function start() {
+  scope = effectScope()
+  scope.run(() => useScopeRestore())
+}
+
+describe('useScopeRestore', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    localStorage.clear()
+  })
+  afterEach(() => {
+    scope?.stop()
+    vi.restoreAllMocks()
+  })
+
+  it('opens on the client and project used last, not the first one', () => {
+    localStorage.setItem(
+      LAST_SCOPE_KEY,
+      JSON.stringify({ kind: 'client', id: 'c2', projectId: 'p2' }),
+    )
+    data([client('c1'), client('c2', 'w2')], [project('p1', 'c1'), project('p2', 'c2', 'w2')])
+    start()
+
+    const view = useViewStore()
+    expect(view.selectedClientId).toBe('c2')
+    expect(view.selectedProjectId).toBe('p2')
+    expect(view.selectedWorkspaceId).toBe('w2')
+  })
+
+  it('opens on the project without a client used last', () => {
+    localStorage.setItem(LAST_SCOPE_KEY, JSON.stringify({ kind: 'project', id: 'garden' }))
+    data([client('c1')], [project('garden', null)])
+    start()
+    expect(useViewStore().selectedLooseProjectId).toBe('garden')
+  })
+
+  it('waits for a sign-in download, then opens on the last one once it is in', async () => {
+    localStorage.setItem(
+      LAST_SCOPE_KEY,
+      JSON.stringify({ kind: 'client', id: 'c2', projectId: 'all' }),
+    )
+    const sync = useSyncStore()
+    sync.firstSyncWaiting = true // just signed in: the account is downloading
+    data([], [])
+    start()
+    const view = useViewStore()
+
+    // the first rows arrive, but not yet the client used last
+    data([client('c1')], [])
+    await nextTick()
+    expect(view.selectedClientId).toBeNull()
+
+    data([client('c1'), client('c2')], [])
+    sync.firstSyncWaiting = false
+    await nextTick()
+    expect(view.selectedClientId).toBe('c2')
+  })
+
+  it('falls back to the first client, then to the first project without one', () => {
+    localStorage.setItem(
+      LAST_SCOPE_KEY,
+      JSON.stringify({ kind: 'client', id: 'gone', projectId: 'all' }),
+    )
+    data([client('c1')], [project('garden', null)])
+    start()
+    expect(useViewStore().selectedClientId).toBe('c1')
+
+    scope.stop()
+    setActivePinia(createPinia())
+    data([], [project('garden', null)])
+    start()
+    expect(useViewStore().selectedLooseProjectId).toBe('garden')
+  })
+
+  it('remembers every pick for the next launch', async () => {
+    data([client('c1'), client('c2')], [project('p3', 'c2'), project('garden', null)])
+    start()
+    const view = useViewStore()
+    view.selectClient('c2')
+    view.selectProject('p3')
+    await nextTick()
+    expect(JSON.parse(localStorage.getItem(LAST_SCOPE_KEY)!)).toEqual({
+      kind: 'client',
+      id: 'c2',
+      projectId: 'p3',
+    })
+
+    view.selectLooseProject('garden')
+    await nextTick()
+    expect(JSON.parse(localStorage.getItem(LAST_SCOPE_KEY)!)).toEqual({
+      kind: 'project',
+      id: 'garden',
+    })
+  })
+
+  it('still opens on something when the browser refuses its storage', () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('denied', 'SecurityError')
+    })
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('denied', 'SecurityError')
+    })
+    data([client('c1')], [])
+    start()
+    expect(useViewStore().selectedClientId).toBe('c1')
+  })
+})
