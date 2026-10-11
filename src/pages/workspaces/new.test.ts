@@ -12,7 +12,7 @@ const router: Router = createRouter({
   history: createMemoryHistory(),
   routes: [
     { path: '/', component: { template: '<div />' } },
-    { path: '/workspaces', component: { template: '<div />' } },
+    { path: '/settings/workspaces', component: { template: '<div />' } },
     { path: '/workspaces/new', component: NewWorkspace },
   ],
 })
@@ -72,6 +72,6 @@ describe('New workspace page', () => {
 
     const repo = await getRepository()
     expect(await repo.listWorkspaces()).toHaveLength(0)
-    expect(router.currentRoute.value.path).toBe('/workspaces')
+    expect(router.currentRoute.value.path).toBe('/settings/workspaces')
   })
 })

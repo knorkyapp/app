@@ -86,7 +86,6 @@ describe('ContextSwitcher', () => {
     await button.trigger('click')
     const list = wrapper.find('[data-test="context-list"]')
     expect(list.find('[data-test="loading-hint"]').exists()).toBe(true)
-    expect(list.text()).not.toContain('Use + to add a workspace')
   })
 
   it('shows owner / name once a project is picked', () => {

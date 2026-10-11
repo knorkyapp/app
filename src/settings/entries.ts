@@ -112,6 +112,12 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     descKey: 'settings.coarseDoneGroupingDesc',
   },
   {
+    id: 'workspaces',
+    sectionId: 'workspaces',
+    labelKey: 'nav.workspaces',
+    keywordKeys: ['workspace.new', 'workspace.settings'],
+  },
+  {
     id: 'show-archived',
     sectionId: 'clients',
     labelKey: 'settings.showArchived',

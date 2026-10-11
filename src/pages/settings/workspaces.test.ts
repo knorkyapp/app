@@ -4,21 +4,20 @@ import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
-import { useBreadcrumbsStore } from '@/stores/breadcrumbs'
-import WorkspacesList from './index.vue'
+import WorkspacesList from './workspaces.vue'
 
 const router: Router = createRouter({
   history: createMemoryHistory(),
   routes: [
     { path: '/', component: { template: '<div />' } },
-    { path: '/workspaces', component: WorkspacesList },
+    { path: '/settings/workspaces', component: WorkspacesList },
     { path: '/workspaces/new', component: { template: '<div />' } },
     { path: '/workspace/:id/edit', component: { template: '<div />' } },
   ],
 })
 
 async function mountList(pinia: Pinia) {
-  await router.push('/workspaces')
+  await router.push('/settings/workspaces')
   await router.isReady()
   const wrapper = mount(WorkspacesList, { global: { plugins: [pinia, router] } })
   await flushPromises()
@@ -35,7 +34,7 @@ describe('Workspaces list page', () => {
   })
   afterEach(() => __setRepository(null))
 
-  it('lists every workspace with a breadcrumb and add button', async () => {
+  it('lists every workspace with a New workspace button', async () => {
     const repo = await getRepository()
     await repo.createWorkspace({ name: 'Acme', color: '#ff0000', icon: '🚀' })
     await repo.createWorkspace({ name: 'Globex', color: '#00ff00', icon: '🌐' })
@@ -45,7 +44,6 @@ describe('Workspaces list page', () => {
     expect(rows).toHaveLength(2)
     expect(wrapper.text()).toContain('Acme')
     expect(wrapper.text()).toContain('Globex')
-    expect(useBreadcrumbsStore().items.map((c) => c.label)).toContain('Workspaces')
     expect(wrapper.find('[data-test="add-workspace"]').exists()).toBe(true)
   })
 
