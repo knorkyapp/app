@@ -20,6 +20,10 @@ const redirectUri = MCP_REDIRECT_URIS[1]
 
 let failed = 0
 let rpcId = 0
+function info(step, detail) {
+  console.log(`INFO  ${step}  ${detail}`)
+}
+
 function report(ok, step, detail = '') {
   if (!ok) failed++
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${step}${detail ? `  ${detail}` : ''}`)
@@ -54,14 +58,24 @@ for (const uri of MCP_REDIRECT_URIS) {
   await step(`Logto accepts the return address ${uri}`, () => probeRedirect(uri))
 }
 
+// As an AI client may sign in: no consent prompt. Logto then drops
+// `offline_access` for a Native application, so no refresh token comes;
+// shown, not failed, as the client decides it.
 let accessToken = null
-await step('sign-in: code flow with PKCE', async () => {
+await step('sign-in: code flow with PKCE, no prompt', async () => {
   expect(discovered, 'no token endpoint discovered')
   const signedIn = await signIn()
   accessToken = signedIn.access_token
-  const keys = Object.keys(signedIn).join(', ')
-  expect(signedIn.refresh_token, `no refresh token: ${keys}`)
-  return `scope "${auth.scope}"; got ${keys}`
+  const refresh = signedIn.refresh_token ? 'issued' : 'not issued'
+  info('refresh token without prompt=consent', `${refresh}; expires_in ${signedIn.expires_in}`)
+  return `scope "${auth.scope}"; got ${Object.keys(signedIn).join(', ')}`
+})
+// A client that asks as OpenID Connect requires gets one.
+await step('sign-in with prompt=consent brings a refresh token', async () => {
+  expect(discovered, 'no token endpoint discovered')
+  const signedIn = await signIn({ prompt: 'consent' })
+  expect(signedIn.refresh_token, `none: ${Object.keys(signedIn).join(', ')}`)
+  return 'issued'
 })
 
 if (accessToken) {
@@ -163,15 +177,14 @@ async function probeRedirect(uri) {
   return `303 → ${new URL(location, env.logtoUrl).pathname}`
 }
 
-async function signIn() {
+async function signIn(extra = {}) {
   const verifier = randomBytes(32).toString('base64url')
   const state = randomBytes(16).toString('base64url')
   const url = authorizeUrl(redirectUri, {
     code_challenge: createHash('sha256').update(verifier).digest('base64url'),
     code_challenge_method: 'S256',
     state,
-    // OpenID Connect grants `offline_access` only with a consent prompt.
-    ...(auth.scope.split(' ').includes('offline_access') ? { prompt: 'consent' } : {}),
+    ...extra,
   })
   const callback = await callbackFromBrowser(url)
   expect(callback.searchParams.get('state') === state, 'state mismatch')

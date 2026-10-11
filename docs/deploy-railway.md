@@ -212,7 +212,9 @@ order:
 
 1. **Logto: create the API resource** `https://api.knorky.com/mcp`, no
    permissions, as in "AI assistants (MCP)" in
-   [logto-setup.md](logto-setup.md).
+   [logto-setup.md](logto-setup.md). Its access token expiration time is
+   how long Claude stays signed in when it gets no refresh token; see the
+   note on refresh tokens there.
 2. **Logto: create the Native application** `AI assistants`, with the
    redirect URIs `https://claude.ai/api/mcp/auth_callback` and
    `http://localhost:33418/callback`. Note its App ID.

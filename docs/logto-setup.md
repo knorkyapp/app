@@ -188,6 +188,9 @@ the apps, but need an API resource and an application of their own.
    trap from step 4 applies here too. **No permissions**, as for the data
    server: the identifier alone binds the token to the MCP endpoint, so a
    token for it is refused by every sync route, and a sync token by `/mcp`.
+   Its **Access token expiration time** (default 3600 s) is how long an AI
+   client stays signed in without a refresh token; see the note on refresh
+   tokens below.
 2. **Applications → Create application → Native.** Name it `AI assistants`.
    Native is the type that is public (PKCE, no secret) and still accepts an
    `https` redirect next to a loopback one.
@@ -208,6 +211,15 @@ the apps, but need an API resource and an application of their own.
    app with it in `VITE_KNORKY_MCP_CLIENT_ID`; the hosted service has it in
    `HOSTED_MCP_CLIENT_ID` in `src/config/hosted.ts`. Without a client ID, or
    without `MCP_RESOURCE` on the server, the app does not show that block.
+
+**Refresh tokens.** Logto gives a Native application a refresh token only
+when the client asks for `offline_access` together with `prompt=consent`, as
+OpenID Connect requires. A client that leaves out the consent prompt gets an
+access token alone and has to sign the user in again when it expires.
+Logto's "Always issue Refresh Token" does not help here: Logto applies it to
+traditional web applications only, not to Native ones (checked against Logto
+1.43 with `scripts/sync-pair/mcp-check.mjs`). To let users sign in less
+often, raise the MCP resource's access token expiration time.
 
 Self-hosted Logto has no dynamic client registration and no Client ID
 Metadata Documents (CIMD), which is why one application is registered by

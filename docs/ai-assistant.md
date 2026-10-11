@@ -70,9 +70,10 @@ on a random port, and the login server only accepts the one it knows.
 
 Claude sends you to the login page in your browser. Sign in with the same
 account as the app — the same username or email, and the same password. Then
-the browser returns to Claude, and the connector is ready. Claude renews the
-sign-in by itself; you are asked again only if you disconnect, or the
-sign-in has not been used for a long time.
+the browser returns to Claude, and the connector is ready. The sign-in lasts
+about an hour. Whether Claude can renew it by itself depends on how it asked
+the login server; if it cannot, it sends you to the login page again when the
+hour is up, and signing in again is all it takes.
 
 ## Timers Claude starts
 

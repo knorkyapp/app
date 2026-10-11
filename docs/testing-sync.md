@@ -196,8 +196,11 @@ addresses, then checks, each step printed as PASS or FAIL:
 - The sign-in can be found from `/mcp`'s 401 alone: its `WWW-Authenticate`,
   the resource metadata, Logto's discovery document.
 - A code flow with PKCE, asking for the scopes the metadata lists plus
-  `offline_access`, brings an access token (a JWT for the MCP address; its
-  `aud`, `iss`, `sub` and `scope` are printed) and a refresh token.
+  `offline_access` and no consent prompt, brings an access token (a JWT for
+  the MCP address; its `aud`, `iss`, `sub` and `scope` are printed). Whether
+  a refresh token came too is printed as INFO: Logto withholds it from a
+  Native application without `prompt=consent`.
+- A second sign-in with `prompt=consent` brings a refresh token.
 - `initialize`, `tools/list`, `list_projects` and `get_running_timers` work
   with that token, and `/sync/status` on both APIs refuses it.
 
