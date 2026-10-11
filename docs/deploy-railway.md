@@ -110,7 +110,7 @@ The api's MCP endpoint for AI assistants (on because the file sets
 401 and the challenge that tells Claude where to sign in:
 
 ```sh
-curl -si -X POST https://api.knorky.com/mcp   -H 'Content-Type: application/json' -d '{}' | grep -i -e '^HTTP' -e www-authenticate
+curl -si -X POST https://api.knorky.com/mcp -H 'Content-Type: application/json' -d '{}' | grep -i -e '^HTTP' -e www-authenticate
 curl https://api.knorky.com/.well-known/oauth-protected-resource/mcp
 ```
 
