@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository } from '@/storage'
+import { i18n } from '@/i18n'
 import { useWorkspacesStore } from './workspaces'
 
 describe('workspacesStore', () => {
@@ -74,6 +75,15 @@ describe('workspacesStore', () => {
       const w = await store.ensureDefault()
       expect(w.name).toBe('My Workspace')
       expect(store.allItems).toHaveLength(1)
+    })
+
+    it("names it in the user's language", async () => {
+      i18n.global.locale.value = 'de'
+      try {
+        expect((await useWorkspacesStore().ensureDefault()).name).toBe('Mein Arbeitsbereich')
+      } finally {
+        i18n.global.locale.value = 'en'
+      }
     })
 
     it('returns the existing workspace when one is already present', async () => {

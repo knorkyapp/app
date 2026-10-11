@@ -2,13 +2,12 @@
 import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { LayoutDashboard, Plus } from '@lucide/vue'
-import { useProjectsStore } from '@/stores/projects'
 import { useUiStore } from '@/stores/ui'
 import { useViewStore } from '@/stores/view'
 import { useSidebarMode } from '@/composables/useSidebarMode'
 import { useSidebarTree } from '@/composables/useSidebarTree'
-import { useSidebarNavigation } from '@/composables/useSidebarNavigation'
 import { useDataLoading } from '@/composables/useDataLoading'
+import { useNewLooseProject } from '@/composables/useNewLooseProject'
 import { useBackCloses } from '@/composables/useBackCloses'
 import type { SidebarDrag } from '@/composables/useSidebarWidth'
 import ProjectModal from '@/components/ProjectModal.vue'
@@ -28,10 +27,9 @@ const route = useRoute()
 const ui = useUiStore()
 const view = useViewStore()
 const mode = useSidebarMode()
-const projects = useProjectsStore()
 const tree = useSidebarTree()
 const loading = useDataLoading()
-const nav = useSidebarNavigation()
+const newLoose = useNewLooseProject()
 
 // "Add project" from a workspace's menu: a project with no client.
 const newProjectIn = ref<string | null>(null)
@@ -39,8 +37,7 @@ async function onNewProject(payload: { name: string; color: string }) {
   const wsId = newProjectIn.value
   newProjectIn.value = null
   if (!wsId) return
-  const created = await projects.create({ ...payload, clientId: null, workspaceId: wsId })
-  if (created) nav.pickLooseProject(created.id)
+  await newLoose.create(payload, wsId)
 }
 
 // On a phone, picking anything — a page, a client, a project — closes the

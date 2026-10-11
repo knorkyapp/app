@@ -1,19 +1,26 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Check, ChevronDown } from '@lucide/vue'
+import { useRouter } from 'vue-router'
+import { Check, ChevronDown, Plus } from '@lucide/vue'
 import { useContextSwitcher } from '@/composables/useContextSwitcher'
 import { useDataLoading } from '@/composables/useDataLoading'
+import { useNewLooseProject } from '@/composables/useNewLooseProject'
 import LoadingHint from '@/components/LoadingHint.vue'
+import ProjectModal from '@/components/ProjectModal.vue'
 import type { Project } from '@/domain/types'
 
 // The phone title bar, next to the menu button: the client and project being
 // worked on, written `owner / name` like a repository on GitHub's phone site,
-// and a list to switch to another client or project of the workspace.
+// and a list to switch to another client or project of the workspace, or to
+// add one. A project needs no client: either is enough to track time.
 const switcher = useContextSwitcher()
 const open = ref(false)
 const loading = useDataLoading()
 const { t } = useI18n()
+const router = useRouter()
+const newLoose = useNewLooseProject()
+const creatingProject = ref(false)
 
 function close() {
   open.value = false
@@ -25,6 +32,18 @@ function pickClient(id: string) {
 function pickProject(project: Project) {
   close()
   switcher.pickProject(project)
+}
+function newProject() {
+  close()
+  creatingProject.value = true
+}
+async function onNewProject(payload: { name: string; color: string }) {
+  creatingProject.value = false
+  await newLoose.create(payload)
+}
+function newClient() {
+  close()
+  void router.push('/clients/new')
 }
 function onLabel() {
   if (!switcher.currentTarget.value) {
@@ -62,7 +81,7 @@ const labelTitle = computed(() => {
           <span class="name">{{ switcher.label.value.name }}</span>
         </template>
         <span v-else class="placeholder">{{
-          loading.clients.value ? $t('common.loading') : $t('nav.pickClient')
+          loading.clients.value ? $t('common.loading') : $t('nav.pickContext')
         }}</span>
       </button>
       <button
@@ -82,6 +101,7 @@ const labelTitle = computed(() => {
     <div v-if="open" class="backdrop" @click="close" />
     <ul v-if="open" class="list" role="menu" data-test="context-list">
       <!-- what the sidebar lists: clients, then the projects without one -->
+      <li v-if="switcher.clients.value.length > 0" class="heading">{{ $t('nav.clients') }}</li>
       <li v-for="client in switcher.clients.value" :key="client.id">
         <button
           type="button"
@@ -113,15 +133,46 @@ const labelTitle = computed(() => {
           <Check v-if="switcher.isCurrentProject(project)" :size="16" class="check" />
         </button>
       </li>
-      <template
-        v-if="switcher.clients.value.length === 0 && switcher.looseProjects.value.length === 0"
+      <li
+        v-if="
+          switcher.clients.value.length === 0 &&
+          switcher.looseProjects.value.length === 0 &&
+          (loading.workspaces.value || loading.clients.value)
+        "
+        class="loading-row"
       >
-        <li v-if="loading.workspaces.value || loading.clients.value" class="loading-row">
-          <LoadingHint />
-        </li>
-        <li v-else class="heading">{{ $t('nav.addWorkspaceHint') }}</li>
-      </template>
+        <LoadingHint />
+      </li>
+      <li class="adds">
+        <button
+          type="button"
+          class="row add"
+          role="menuitem"
+          data-test="context-new-project"
+          @click="newProject"
+        >
+          <Plus :size="16" aria-hidden="true" />
+          <span class="text">{{ $t('nav.newProject') }}</span>
+        </button>
+        <button
+          type="button"
+          class="row add"
+          role="menuitem"
+          data-test="context-new-client"
+          @click="newClient"
+        >
+          <Plus :size="16" aria-hidden="true" />
+          <span class="text">{{ $t('nav.newClient') }}</span>
+        </button>
+      </li>
     </ul>
+    <ProjectModal
+      v-if="creatingProject"
+      :title="$t('nav.newProject')"
+      :submit-label="$t('common.create')"
+      @submit="onNewProject"
+      @close="creatingProject = false"
+    />
   </div>
 </template>
 
@@ -258,6 +309,20 @@ const labelTitle = computed(() => {
   color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.04em;
+}
+.add {
+  color: var(--text-muted);
+}
+.adds {
+  margin-top: var(--space-1);
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--border);
+}
+/* nothing listed above: no line to set the adds apart from */
+.adds:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
 }
 .loading-row {
   padding: var(--space-2) var(--space-3);
