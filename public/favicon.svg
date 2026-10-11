@@ -1,25 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 64 260 260" width="1024" height="1024">
-<title>Logo</title>
-  <g fill="#000000" stroke="#000000" stroke-linejoin="round"><!-- thin black line -->
-    <path d="M60 124A24 24 0 0 1 84 100H100.1A12 12 0 0 0 111.74 90.9L114.81 78.61A7 7 0 0 1 128.56 81.03L127.96 86.75A12 12 0 0 0 139.9 100H156A24 24 0 0 1 180 124V238A24 24 0 0 1 156 262H84A24 24 0 0 1 60 238Z" stroke-width="21"/>
-    <path d="M84 260H156V276A6 6 0 0 1 150 282H90A6 6 0 0 1 84 276Z" stroke-width="21"/>
-    <path d="M92 282H148V306H92Z" stroke-width="29"/>
-  </g>
-  <g fill="#ffffff" stroke="#ffffff" stroke-linejoin="round"><!-- white outline with plate -->
-    <path d="M60 124A24 24 0 0 1 84 100H100.1A12 12 0 0 0 111.74 90.9L114.81 78.61A7 7 0 0 1 128.56 81.03L127.96 86.75A12 12 0 0 0 139.9 100H156A24 24 0 0 1 180 124V238A24 24 0 0 1 156 262H84A24 24 0 0 1 60 238Z" stroke-width="16"/>
-    <path d="M84 260H156V276A6 6 0 0 1 150 282H90A6 6 0 0 1 84 276Z" stroke-width="16"/>
-    <path d="M92 282H148V306H92Z" stroke-width="24"/>
-  </g>
-  <path d="M96 280V306M120 280V306M144 280V306" fill="none" stroke="#000000" stroke-width="8" stroke-linecap="round"/>
-  <path d="M63 122V238A21 21 0 0 0 84 259H156A21 21 0 0 0 177 238V122" fill="#ffe9b8"/>
-  <path d="M63 122V238A21 21 0 0 0 84 259H156A21 21 0 0 0 177 238V122" fill="none" stroke="#000000" stroke-width="6"/>
-  <path d="M64 122H72V124A6 6 0 0 0 66 130H64ZM176 122H168V124A6 6 0 0 1 174 130H176Z" fill="#000000"/>
-  <rect x="84" y="148" width="72" height="84" rx="26" fill="#b4180a"/>
-  <rect x="88" y="152" width="64" height="76" rx="22" fill="#cf220e"/>
-  <rect x="88" y="160" width="64" height="68" rx="22" fill="#f12a12"/>
-  <path d="M60 124A24 24 0 0 1 84 100H100.1A12 12 0 0 0 111.74 90.9L114.81 78.61A7 7 0 0 1 128.56 81.03L127.96 86.75A12 12 0 0 0 139.9 100H156A24 24 0 0 1 180 124Z" fill="#000000"/>
-  <path d="M84 260H156V276A6 6 0 0 1 150 282H90A6 6 0 0 1 84 276Z" fill="#000000"/>
-  <circle cx="96" cy="272" r="4" fill="#ffe9b8"/>
-  <circle cx="120" cy="272" r="4" fill="#ffe9b8"/>
-  <circle cx="144" cy="272" r="4" fill="#ffe9b8"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
+  <path fill="#ffffff" d="M6 0h4v2h3v1h1v10h-2v1h-1v2h-6v-2h-1v-1h-2v-10h1v-1h3z"/>
+  <path fill="#000" d="M7 1h2v2h3v1h1v8h-1v1h-8v-1h-1v-8h1v-1h3z"/>
+  <path fill="#ffe9b8" d="M4 5h8v6h-8z"/>
+  <path fill="#f12a12" d="M5 6h6v4h-6z"/>
+  <path fill="#000" d="M5 13h6v1h-6zM5 14h1v1h-1zM7 14h2v1h-2zM10 14h1v1h-1z"/>
 </svg>
