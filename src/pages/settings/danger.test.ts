@@ -3,7 +3,15 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
+import { useAccountStore } from '@/stores/account'
+import { WaitingChangesError } from '@/composables/useAccountDataWipe'
 import Danger from './danger.vue'
+
+const wipeAccount = vi.hoisted(() => ({ run: vi.fn() }))
+vi.mock('@/composables/useAccountDataWipe', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/composables/useAccountDataWipe')>()),
+  deleteAccountData: () => wipeAccount.run(),
+}))
 
 function mountDanger() {
   const pinia = createPinia()
@@ -205,5 +213,63 @@ describe('Settings › Danger Zone', () => {
 
     expect(wrapper.find('[data-test="rebuild-error"]').text()).toBe('disk full')
     expect(reload).not.toHaveBeenCalled()
+  })
+
+  describe('signed in', () => {
+    function signedIn() {
+      const wrapper = mountDanger()
+      useAccountStore().account = {
+        endpoint: 'https://api.example.test',
+        subject: 'sub-1',
+        email: 'ada@example.com',
+        name: null,
+      }
+      return wrapper
+    }
+    async function confirm(wrapper: ReturnType<typeof mountDanger>) {
+      await flushPromises()
+      await wrapper.find('[data-test="drop-data"]').trigger('click')
+      await wrapper.find('[data-test="drop-confirm-input"]').setValue('DELETE')
+      await wrapper.find('[data-test="drop-confirm"]').trigger('click')
+      await flushPromises()
+    }
+
+    it("offers to delete the account's data, on every device, and does it", async () => {
+      __setRepository(createMemoryAdapter())
+      const reload = vi.fn()
+      Object.defineProperty(window, 'location', { configurable: true, value: { reload } })
+      wipeAccount.run = vi.fn().mockResolvedValue(undefined)
+
+      const wrapper = signedIn()
+      await flushPromises()
+      expect(wrapper.text()).toContain('Delete all data in your account')
+      expect(wrapper.text()).toContain('on all your devices')
+
+      await confirm(wrapper)
+      expect(wipeAccount.run).toHaveBeenCalled()
+      expect(reload).toHaveBeenCalled()
+    })
+
+    it('says to wait while changes are still uploading, and does not reload', async () => {
+      __setRepository(createMemoryAdapter())
+      const reload = vi.fn()
+      Object.defineProperty(window, 'location', { configurable: true, value: { reload } })
+      wipeAccount.run = vi.fn().mockRejectedValue(new WaitingChangesError(2))
+
+      const wrapper = signedIn()
+      await confirm(wrapper)
+      expect(wrapper.find('[data-test="drop-error"]').text()).toContain('2 changes')
+      expect(reload).not.toHaveBeenCalled()
+    })
+
+    it('says nothing was deleted when the server fails', async () => {
+      __setRepository(createMemoryAdapter())
+      Object.defineProperty(window, 'location', { configurable: true, value: { reload: vi.fn() } })
+      wipeAccount.run = vi.fn().mockRejectedValue(new Error('offline'))
+
+      const wrapper = signedIn()
+      await confirm(wrapper)
+      expect(wrapper.find('[data-test="drop-error"]').text()).toContain('Nothing was deleted')
+    })
   })
 })
