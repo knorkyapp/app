@@ -14,10 +14,12 @@ import { useWindowControls } from '@/composables/useWindowControls'
 import { useSidebarMode } from '@/composables/useSidebarMode'
 import { useCommandRegistry } from '@/composables/useKeymap'
 import { useCreateTask, type NewTaskPayload } from '@/composables/useCreateTask'
+import { restoreScope } from '@/composables/useScopeRestore'
 import { runCommand } from '@/keymap/commands'
 import { todayRange } from '@/utils/datetime'
 import TaskSearch from '@/components/TaskSearch.vue'
 import AppMenu from '@/components/AppMenu.vue'
+import AppBrand from '@/components/AppBrand.vue'
 import TaskModal from '@/components/TaskModal.vue'
 import NowPlaying from '@/components/NowPlaying.vue'
 import TodayTotal from '@/components/TodayTotal.vue'
@@ -81,7 +83,9 @@ onMounted(async () => {
 
 <template>
   <header class="titlebar" data-tauri-drag-region>
-    <!-- left: burger menu (on a phone: the sidebar) -->
+    <!-- left: burger menu (on a phone: the sidebar; on the web's wide screen
+         none — the app menu there only repeats the settings icon), then the
+         logo, which leads back to the client or project last worked in -->
     <div class="tb-left" data-tauri-drag-region>
       <button
         v-if="sidebarMode.isPhone.value"
@@ -94,7 +98,17 @@ onMounted(async () => {
       >
         <Menu :size="20" />
       </button>
-      <AppMenu v-else />
+      <AppMenu v-else-if="desktop" />
+      <RouterLink
+        to="/"
+        class="tb-brand"
+        data-test="titlebar-brand"
+        :title="$t('top.backToWork')"
+        :aria-label="$t('top.backToWork')"
+        @click="restoreScope()"
+      >
+        <AppBrand :compact="sidebarMode.isPhone.value" class="tb-brand-mark" />
+      </RouterLink>
       <ContextSwitcher v-if="sidebarMode.isPhone.value" />
     </div>
 
@@ -196,6 +210,23 @@ onMounted(async () => {
   gap: var(--space-2);
   height: 100%;
   min-width: 0;
+}
+.tb-brand {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: var(--space-1);
+  border-radius: var(--radius);
+}
+/* with no burger before it (the web, wide), in line with the sidebar below */
+.tb-brand:first-child {
+  margin-left: var(--space-4);
+}
+.tb-brand:hover {
+  background: var(--surface-hover);
+}
+.tb-brand-mark {
+  height: 28px;
 }
 .tb-right {
   display: flex;
