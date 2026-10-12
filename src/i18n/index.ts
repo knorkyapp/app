@@ -536,6 +536,8 @@ const en = {
     dataLocation: 'Data file location',
     dataLocationDesc: `Your time-tracking database lives here. Changing the folder moves the file the next time ${APP_NAME} starts. (Desktop only.)`,
     changeFolder: 'Change folder…',
+    chooseDbFolder: 'Choose a folder for your {app} data',
+    dataSections: 'Import your data, or delete it, here:',
     dbMovePending: 'Moving to {path} at next restart.',
     dbMoveFailed: 'Could not move the database to {path}. It is still at its previous location.',
     dbMoveStuck: `The database was moved to {path} but could not be opened there, and could not be moved back. ${APP_NAME} now uses it at {path}.`,
@@ -1562,6 +1564,8 @@ const de: typeof en = {
     dataLocation: 'Speicherort der Daten',
     dataLocationDesc: `Hier liegt deine Zeiterfassungs-Datenbank. Ein Ordnerwechsel verschiebt die Datei beim nächsten Start von ${APP_NAME}. (Nur Desktop.)`,
     changeFolder: 'Ordner ändern…',
+    chooseDbFolder: 'Ordner für deine {app}-Daten wählen',
+    dataSections: 'Hier importierst oder löschst du deine Daten:',
     dbMovePending: 'Wird beim nächsten Neustart nach {path} verschoben.',
     dbMoveFailed:
       'Die Datenbank konnte nicht nach {path} verschoben werden. Sie ist weiterhin am bisherigen Ort.',

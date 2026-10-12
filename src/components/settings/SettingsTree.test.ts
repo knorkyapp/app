@@ -53,17 +53,10 @@ describe('SettingsTree', () => {
 
   it('starts with every branch collapsed, showing only the roots', async () => {
     const { wrapper } = await mountTree()
-    // integrations is desktopOnly — hidden under jsdom, where isTauri() is false.
+    // integrations and tracking are desktopOnly — hidden under jsdom, where
+    // isTauri() is false.
     // Account is not: the web app signs in too.
-    expect(ids(wrapper)).toEqual([
-      'account',
-      'appearance',
-      'general',
-      'tracking',
-      'tasks',
-      'keymap',
-      'data',
-    ])
+    expect(ids(wrapper)).toEqual(['account', 'appearance', 'general', 'tasks', 'keymap', 'data'])
   })
 
   it('expands the branch holding the current section', async () => {
@@ -73,7 +66,6 @@ describe('SettingsTree', () => {
       'account',
       'appearance',
       'general',
-      'tracking',
       'tasks',
       'keymap',
       'data',
@@ -150,15 +142,7 @@ describe('SettingsTree', () => {
     await flushPromises()
     api.query.value = ''
     await flushPromises()
-    expect(ids(wrapper)).toEqual([
-      'account',
-      'appearance',
-      'general',
-      'tracking',
-      'tasks',
-      'keymap',
-      'data',
-    ])
+    expect(ids(wrapper)).toEqual(['account', 'appearance', 'general', 'tasks', 'keymap', 'data'])
   })
 
   it('expands and collapses a parent from its twisty', async () => {
