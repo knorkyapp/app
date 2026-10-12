@@ -69,9 +69,22 @@ afterEach(() => {
 const mountIt = () => mount(ContextSwitcher, { global: { plugins: [pinia] } })
 
 describe('ContextSwitcher', () => {
-  it('asks to pick a project or client, in German too, before one is picked', () => {
+  it('asks to pick a project, in German too, before one is picked', () => {
     i18n.global.locale.value = 'de'
-    expect(mountIt().find('[data-test="context-label"]').text()).toBe('Projekt oder Kunde wählen')
+    expect(mountIt().find('[data-test="context-label"]').text()).toBe('Projekt wählen')
+  })
+
+  it('offers to create one when there is nothing to pick, in German too', async () => {
+    useClientsStore().items = []
+    useProjectsStore().items = []
+    i18n.global.locale.value = 'de'
+    const wrapper = mountIt()
+    const button = wrapper.find('[data-test="context-label"]')
+    expect(button.text()).toBe('Erstellen')
+
+    await button.trigger('click')
+    expect(wrapper.find('[data-test="context-new-project"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="context-new-client"]').exists()).toBe(true)
   })
 
   it('says it is loading, not "pick a client", while the clients are on their way', async () => {
@@ -81,7 +94,7 @@ describe('ContextSwitcher', () => {
     const wrapper = mountIt()
     const button = wrapper.find('[data-test="context-label"]')
     expect(button.text()).toContain('Loading')
-    expect(button.text()).not.toContain('Choose a project or client')
+    expect(button.text()).not.toContain('Create')
 
     await button.trigger('click')
     const list = wrapper.find('[data-test="context-list"]')
