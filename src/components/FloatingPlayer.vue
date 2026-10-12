@@ -111,6 +111,7 @@ useBackCloses(
   align-items: center;
   gap: var(--space-2);
   width: max-content;
+  min-width: 50vw;
   max-width: calc(100vw - 2 * var(--space-4));
   padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
   background: var(--surface);
@@ -145,7 +146,9 @@ useBackCloses(
   fill: currentColor;
 }
 .name {
+  flex: 1 1 auto;
   min-width: 0;
+  text-align: left;
   padding: 0;
   border: none;
   background: transparent;
