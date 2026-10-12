@@ -110,6 +110,45 @@ describe('useScopeRestore', () => {
     expect(useViewStore().selectedLooseProjectId).toBe('garden')
   })
 
+  it('moves off a client deleted on another device, to the next one', async () => {
+    data([client('c1'), client('c2')], [])
+    start()
+    const view = useViewStore()
+    view.selectClient('c2')
+    await nextTick()
+
+    data([client('c1')], []) // sync took c2 away
+    await nextTick()
+    expect(view.selectedClientId).toBe('c1')
+  })
+
+  it('selects nothing once everything is gone, rather than a deleted client', async () => {
+    data([client('c1')], [project('garden', null)])
+    start()
+    const view = useViewStore()
+    view.selectLooseProject('garden')
+    await nextTick()
+
+    data([], []) // all of the account's data deleted
+    await nextTick()
+    expect(view.selectedLooseProjectId).toBeNull()
+    expect(view.selectedClientId).toBeNull()
+  })
+
+  it('stays on an archived client: archived is not gone', async () => {
+    const archived = { ...client('old'), archived: true } as Client
+    data([client('c1')], [])
+    useClientsStore().lookup = new Map([
+      ['c1', client('c1')],
+      ['old', archived],
+    ])
+    start()
+    const view = useViewStore()
+    view.selectClient('old')
+    await nextTick()
+    expect(view.selectedClientId).toBe('old')
+  })
+
   it('remembers every pick for the next launch', async () => {
     data([client('c1'), client('c2')], [project('p3', 'c2'), project('garden', null)])
     start()
