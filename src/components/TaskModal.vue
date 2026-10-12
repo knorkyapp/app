@@ -12,6 +12,7 @@ import { issueProvidersKey, type ExternalIssue } from '@/integrations/issues/typ
 import { useIssueLookup } from '@/integrations/issues/useIssueLookup'
 import type { NewTaskPayload } from '@/composables/useCreateTask'
 import TaskIssueLookup from './task/TaskIssueLookup.vue'
+import TaskTitleInput from './task/TaskTitleInput.vue'
 import SelectPill from './SelectPill.vue'
 
 const props = defineProps<{
@@ -41,7 +42,7 @@ const {
   cancelCreating,
   confirmCreateClient,
   confirmCreateProject,
-} = useTaskScopePicker(props, () => titleEl.value?.focus())
+} = useTaskScopePicker(props, () => titleField.value?.focus())
 
 const title = ref('')
 const canCreate = computed(() => title.value.trim() !== '' && projectId.value !== '')
@@ -89,7 +90,7 @@ async function onTitleKeydown(e: KeyboardEvent) {
     e.preventDefault()
     acceptIssueTitle()
     await nextTick()
-    autosize()
+    titleField.value?.autosize()
     return
   }
   if (isCommitEnter(e)) {
@@ -118,18 +119,11 @@ const finalTitle = computed(() => {
   return settings.stripIssueReference ? stripIssueReference(typed) : typed
 })
 
-// autosizing title textarea
-const titleEl = ref<HTMLTextAreaElement | null>(null)
-function autosize() {
-  const el = titleEl.value
-  if (!el) return
-  el.style.height = 'auto'
-  el.style.height = `${el.scrollHeight}px`
-}
+const titleField = ref<InstanceType<typeof TaskTitleInput> | null>(null)
 onMounted(async () => {
   await nextTick()
-  titleEl.value?.focus()
-  autosize()
+  titleField.value?.focus()
+  titleField.value?.autosize()
 })
 
 function submit() {
@@ -204,24 +198,7 @@ function submit() {
         </button>
       </div>
 
-      <!-- The ghost sits in a mirror behind the textarea: the typed text drawn
-           invisibly so the completion lands exactly where the caret stopped. -->
-      <div class="title-field">
-        <div v-if="ghost" class="title-ghost" aria-hidden="true" data-test="task-title-ghost">
-          <span class="ghost-typed">{{ title }}</span
-          ><span class="ghost-hint">{{ ghost }}</span>
-        </div>
-        <textarea
-          ref="titleEl"
-          v-model="title"
-          class="title-input"
-          data-test="task-title-input"
-          rows="1"
-          :placeholder="$t('task.namePlaceholder')"
-          @input="autosize"
-          @keydown="onTitleKeydown"
-        />
-      </div>
+      <TaskTitleInput ref="titleField" v-model="title" :ghost="ghost" @keydown="onTitleKeydown" />
 
       <!-- the issue the title names, as the lookup sees it -->
       <TaskIssueLookup
@@ -296,6 +273,22 @@ function submit() {
   flex: 0 1 auto;
   min-width: 4.5rem;
 }
+/* Phone (PHONE_MAX_WIDTH): three pills on one line shrank to "Mein …",
+   "Mülle…", "Web…". There they may wrap, each as wide as its name. */
+@media (max-width: 640px) {
+  .head {
+    align-items: flex-start;
+  }
+  .meta {
+    flex-wrap: wrap;
+  }
+  .meta > * {
+    max-width: 100%;
+  }
+  .new-name-input {
+    font-size: 16px; /* under 16px, iOS zooms the page into the field */
+  }
+}
 .new-name-input {
   width: 120px;
   max-width: 100%;
@@ -331,25 +324,6 @@ function submit() {
   color: var(--text);
 }
 
-.title-input {
-  width: 100%;
-  padding: 0;
-  border: none;
-  outline: none;
-  background: transparent;
-  resize: none;
-  overflow: hidden;
-  font: inherit;
-  font-size: 1.1rem;
-  font-weight: 600;
-  line-height: 1.35;
-  color: var(--text);
-}
-.title-input::placeholder {
-  color: var(--text-muted);
-  font-weight: 500;
-}
-
 .footer {
   display: flex;
   align-items: center;
@@ -370,32 +344,5 @@ function submit() {
 .create:disabled {
   opacity: 0.45;
   cursor: default;
-}
-
-/* ---- the title and its ghosted completion ---- */
-.title-field {
-  position: relative;
-}
-/* The mirror: same box, font and wrapping as the textarea, laid underneath it.
-   The typed part is invisible — it only pushes the hint to where the text
-   ends — and the hint is the muted colour a placeholder has. */
-.title-ghost {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-  white-space: pre-wrap;
-  overflow-wrap: break-word;
-  font: inherit;
-  font-size: 1.1rem;
-  font-weight: 600;
-  line-height: 1.35;
-}
-.ghost-typed {
-  visibility: hidden;
-}
-.ghost-hint {
-  color: var(--text-muted);
-  font-weight: 500;
 }
 </style>
