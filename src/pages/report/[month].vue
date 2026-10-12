@@ -8,16 +8,16 @@ import { useTasksStore } from '@/stores/tasks'
 import { useDashboardStats } from '@/composables/useDashboardStats'
 import { presetRange, routeQueryFrom } from '@/composables/useReportQuery'
 import type { EntryQuery } from '@/domain/types'
-import { Repeat, Copy, Check, SlidersHorizontal, FileText } from '@lucide/vue'
+import { Copy, Check, SlidersHorizontal } from '@lucide/vue'
 import { formatDuration } from '@/utils/duration'
 import { useFormat } from '@/composables/useFormat'
 import { toCsv } from '@/utils/csv'
 import { useCopyFeedback } from '@/composables/useCopyFeedback'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
-import CopyButton from '@/components/CopyButton.vue'
 import TaskDrawer from '@/components/TaskDrawer.vue'
 import { isTauri } from '@/storage'
 import InvoiceExportModal from '@/components/report/InvoiceExportModal.vue'
+import MonthReportCard from '@/components/report/MonthReportCard.vue'
 import type { ClientReport } from '@/utils/monthReport'
 
 const route = useRoute('/report/[month]')
@@ -168,100 +168,17 @@ const invoicingClient = computed(() =>
       {{ $t('report.empty') }}
     </p>
 
-    <div v-for="c in report" :key="c.clientId" class="card stack" data-test="report-table">
-      <div class="cust-row">
-        <h2 class="cust">
-          <span class="dot" :style="{ background: c.clientColor }" />
-          {{ c.clientName }}
-        </h2>
-        <button
-          v-if="canInvoice"
-          type="button"
-          class="csv-btn"
-          data-test="create-invoice"
-          @click="invoicing = c"
-        >
-          <FileText :size="15" />
-          {{ $t('invoice.createInvoice') }}
-        </button>
-      </div>
-      <table class="report">
-        <thead>
-          <tr>
-            <th class="pos">#</th>
-            <th>{{ $t('report.task') }}</th>
-            <th class="num">
-              <button
-                type="button"
-                class="col-toggle"
-                :title="$t('report.cycleFormat')"
-                data-test="worked-header"
-                @click="cycleWorkedFormat"
-              >
-                {{ $t('report.worked') }}
-                <Repeat class="toggle-icon" :size="12" />
-              </button>
-            </th>
-            <th class="num">{{ $t('report.amount') }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="(row, i) in c.tasks" :key="row.taskId" data-test="report-row">
-            <td class="pos" data-test="report-pos">{{ i + 1 }}</td>
-            <td>
-              <div class="task-cell">
-                <div v-if="row.identifier" class="ident-cell" data-test="report-issue">
-                  <CopyButton :text="row.identifier" :label="$t('report.copyIssue')" />
-                  <span class="ident-value">{{ row.identifier }}</span>
-                </div>
-                <div class="title-cell">
-                  <CopyButton :text="row.title" :label="$t('report.copyTask')" />
-                  <button
-                    type="button"
-                    class="task-title"
-                    data-test="report-task-open"
-                    @click="openTaskDrawer(row.taskId)"
-                  >
-                    {{ row.title }}
-                  </button>
-                </div>
-                <div v-if="showProjects" class="proj muted">{{ row.projectName }}</div>
-              </div>
-            </td>
-            <td class="num">
-              <span class="worked-cell">
-                <span class="worked-value" data-test="worked-value">{{
-                  formatWorked(row.ms)
-                }}</span>
-                <CopyButton :text="formatWorked(row.ms)" :label="$t('report.copyWorked')" />
-              </span>
-            </td>
-            <td class="num money" data-test="report-row-amount">
-              <span class="amount-cell">
-                <span data-test="amount-value">{{ fmt.money(row.earnedCents, c.currency) }}</span>
-                <CopyButton
-                  :text="fmt.money(row.earnedCents, c.currency)"
-                  :label="$t('report.copyAmount')"
-                />
-              </span>
-            </td>
-          </tr>
-        </tbody>
-        <tfoot>
-          <tr>
-            <th colspan="2">{{ $t('report.total') }}</th>
-            <th class="num">
-              <span class="worked-value total-value" data-test="report-total">
-                {{ formatWorked(c.ms) }}
-              </span>
-            </th>
-            <th class="num money total-value" data-test="report-earned">
-              {{ fmt.money(c.earnedCents, c.currency) }}
-            </th>
-          </tr>
-        </tfoot>
-      </table>
-    </div>
+    <MonthReportCard
+      v-for="c in report"
+      :key="c.clientId"
+      :report="c"
+      :show-projects="showProjects"
+      :can-invoice="canInvoice"
+      :format-worked="formatWorked"
+      @invoice="invoicing = c"
+      @open-task="openTaskDrawer"
+      @cycle-format="cycleWorkedFormat"
+    />
 
     <TaskDrawer v-if="drawerTask" :task="drawerTask" @close="drawerTaskId = null" />
     <InvoiceExportModal
@@ -323,151 +240,23 @@ const invoicingClient = computed(() =>
 .csv-btn:hover {
   background: var(--surface-hover);
 }
-.cust-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-.cust {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: 1rem;
-  margin: 0;
-}
-.dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  flex: none;
-}
-.report {
-  width: 100%;
-  border-collapse: collapse;
-}
-.report th,
-.report td {
-  text-align: left;
-  padding: var(--space-2) var(--space-1);
-  border-bottom: 1px solid var(--border);
-}
-.report thead th {
-  font-size: 0.8rem;
-  color: var(--text-muted);
-  font-weight: 600;
-}
-.report .num {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.report .pos {
-  width: 1%;
-  text-align: right;
-  padding-right: var(--space-3);
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-/* Copy icons stay hidden until their row is hovered (or the button itself is
-   keyboard-focused), but keep their box so the columns never shift. */
-.report tbody :deep(.copy) {
-  opacity: 0;
-  transition: opacity 0.12s ease;
-}
-.report tbody tr:hover :deep(.copy),
-.report tbody :deep(.copy:focus-visible) {
-  opacity: 1;
-}
-/* Issue id and task title are stacked lines, each led by its own copy button.
-   The buttons share one column at the left edge, so the two values line up and
-   the icon you press sits next to the value it copies. */
-.task-cell {
-  --copy-w: 24px; /* CopyButton's box, which the project subline indents past */
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  min-width: 0;
-}
-.ident-cell,
-.title-cell {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-}
-.ident-value {
-  font-size: 0.78rem;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-}
-.task-title {
-  display: block;
-  padding: 0;
-  background: none;
-  border: none;
-  font: inherit;
-  font-size: 0.85rem;
-  font-weight: 500;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.task-title:hover {
-  color: var(--primary);
-  text-decoration: underline;
-}
-.proj {
-  font-size: 0.8rem;
-  /* clears the copy column so the subline hangs under the title, not the icon */
-  padding-left: calc(var(--copy-w) + var(--space-1));
-}
-.worked-cell,
-.amount-cell {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  justify-content: flex-end;
-}
-.worked-value {
-  font-variant-numeric: tabular-nums;
-}
-/* the column header is the only control that cycles the time format */
-.col-toggle {
-  background: none;
-  border: none;
-  padding: 0;
-  margin: 0;
-  font: inherit;
-  cursor: pointer;
-  border-radius: var(--radius-sm);
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: 0.8rem;
-  color: var(--text-muted);
-  font-weight: 600;
-}
-.toggle-icon {
-  flex: none;
-  opacity: 0.7;
-}
-.col-toggle:hover {
-  color: var(--primary);
-}
-.total-value {
-  font-weight: 700;
-}
-.report td.money {
-  color: var(--text-muted);
-}
-.report tfoot th.money {
-  color: var(--text);
-}
-.report tfoot th {
-  font-weight: 700;
-  border-bottom: none;
-  padding-top: var(--space-3);
+/* Phone (PHONE_MAX_WIDTH): the title and the actions shared one line, so the
+   month ran into the client name and the buttons ran off the screen. The
+   title gets its own line and the actions wrap below it. */
+@media (max-width: 640px) {
+  .rep-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .rep-title {
+    flex-wrap: wrap;
+  }
+  .rep-actions {
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-3);
+  }
+  .csv-btn {
+    min-height: 44px;
+  }
 }
 </style>

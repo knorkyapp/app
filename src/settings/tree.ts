@@ -30,7 +30,8 @@ export const SETTINGS_TREE: SettingNode[] = [
   node('account', 'settings.account'),
   node('appearance', 'settings.appearance', [node('indicators', 'settings.nav.indicators')]),
   node('general', 'settings.nav.general', [node('datetime', 'settings.nav.datetime')]),
-  node('tracking', 'settings.nav.tracking'),
+  // Idle detection, its one setting, needs the OS's idle time: desktop only.
+  node('tracking', 'settings.nav.tracking', undefined, true),
   node('tasks', 'settings.tasks', [
     node('workspaces', 'nav.workspaces'),
     node('clients', 'settings.clients'),

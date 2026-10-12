@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { mount, flushPromises, RouterLinkStub } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 
 let answers: Record<string, unknown | (() => unknown)> = {}
@@ -136,5 +136,16 @@ describe('Settings › Data', () => {
     const wrapper = await mountPage()
     expect(wrapper.find('[data-test="change-db"]').exists()).toBe(false)
     expect(wrapper.find('.path').exists()).toBe(false)
+  })
+
+  it('lists the sections under it on the web, where its own setting does not exist', async () => {
+    tauri = false
+    setActivePinia(createPinia())
+    const DataSettings = (await import('./data.vue')).default
+    const wrapper = mount(DataSettings, { global: { stubs: { RouterLink: RouterLinkStub } } })
+    await flushPromises()
+    expect(wrapper.find('[data-setting="data-location"]').exists()).toBe(false)
+    const links = wrapper.findAllComponents(RouterLinkStub).map((l) => l.props('to'))
+    expect(links).toEqual(['/settings/import', '/settings/danger'])
   })
 })

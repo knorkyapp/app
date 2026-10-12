@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { getRepository } from '@/storage'
 import { needsResync, pendingCount } from '@/utils/syncErrors'
 import SyncPendingDialog from '@/components/SyncPendingDialog.vue'
+import DangerRow from '@/components/danger/DangerRow.vue'
 
 const { t } = useI18n()
 
@@ -81,11 +82,11 @@ async function rebuildDatabase(force = false) {
     <h2>{{ $t('settings.dangerZone') }}</h2>
     <p class="muted">{{ $t('settings.dangerZoneDesc') }}</p>
 
-    <div class="danger-row" data-setting="drop-all-data">
-      <div class="danger-text">
-        <strong>{{ $t('settings.dropAllData') }}</strong>
-        <p class="muted small">{{ $t('settings.dropAllDataDesc') }}</p>
-      </div>
+    <DangerRow
+      data-setting="drop-all-data"
+      :title="$t('settings.dropAllData')"
+      :hint="$t('settings.dropAllDataDesc')"
+    >
       <button
         v-if="!confirmingWipe"
         class="danger-btn"
@@ -94,7 +95,7 @@ async function rebuildDatabase(force = false) {
       >
         {{ $t('settings.dropAllData') }}
       </button>
-    </div>
+    </DangerRow>
 
     <div v-if="confirmingWipe" class="confirm stack">
       <label class="row confirm-row">
@@ -124,11 +125,13 @@ async function rebuildDatabase(force = false) {
     </div>
 
     <!-- dev-only: rebuild the database schema -->
-    <div v-if="isDev" class="danger-row" data-test="rebuild-row" data-setting="rebuild-db">
-      <div class="danger-text">
-        <strong>{{ $t('settings.rebuildDb') }}</strong>
-        <p class="muted small">{{ $t('settings.rebuildDbDesc') }}</p>
-      </div>
+    <DangerRow
+      v-if="isDev"
+      data-test="rebuild-row"
+      data-setting="rebuild-db"
+      :title="$t('settings.rebuildDb')"
+      :hint="$t('settings.rebuildDbDesc')"
+    >
       <button
         v-if="!confirmingRebuild"
         class="danger-btn"
@@ -137,7 +140,7 @@ async function rebuildDatabase(force = false) {
       >
         {{ $t('settings.rebuildDb') }}
       </button>
-    </div>
+    </DangerRow>
 
     <div v-if="isDev && confirmingRebuild" class="confirm stack">
       <p class="muted small">{{ $t('settings.rebuildDbConfirm') }}</p>
@@ -181,42 +184,9 @@ async function rebuildDatabase(force = false) {
 .danger-zone h2 {
   color: var(--danger);
 }
-.danger-row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
-.danger-text {
-  min-width: 0;
-}
-.danger-text strong {
-  display: block;
-}
 .small {
   font-size: 0.85rem;
   margin: var(--space-1) 0 0;
-}
-.danger-btn {
-  flex: 0 0 auto;
-  background: var(--danger);
-  color: #fff;
-  border: 1px solid var(--danger);
-  border-radius: var(--radius-sm);
-  padding: var(--space-2) var(--space-4);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    filter 0.12s ease,
-    opacity 0.12s ease;
-}
-.danger-btn:hover:not(:disabled) {
-  filter: brightness(1.08);
-}
-.danger-btn:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 .confirm {
   padding: var(--space-3);

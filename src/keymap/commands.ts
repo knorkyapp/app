@@ -11,6 +11,8 @@ export interface Command {
   enabled?: () => boolean
   /** may be registered as an OS-global shortcut */
   globalCapable?: boolean
+  /** exists only in the desktop app: not listed among the web's shortcuts */
+  desktopOnly?: boolean
 }
 
 export interface CommandDeps {
@@ -64,7 +66,7 @@ export function createCommands(deps: CommandDeps): Map<string, Command> {
   const define = (
     id: string,
     run: Command['run'],
-    extra: Partial<Pick<Command, 'enabled' | 'globalCapable'>> = {},
+    extra: Partial<Pick<Command, 'enabled' | 'globalCapable' | 'desktopOnly'>> = {},
   ): [string, Command] => [id, { id, labelKey: `cmd.${id}`, run, ...extra }]
 
   return new Map<string, Command>([
@@ -83,9 +85,12 @@ export function createCommands(deps: CommandDeps): Map<string, Command> {
     // the Issues panel talks to Linear/GitHub over @tauri-apps/plugin-http and needs
     // the OS credential store — neither exists on web, so the command must be
     // unreachable there the same way app.quit is
-    define('nav.issues', () => deps.togglePanel('issues'), { enabled: () => deps.desktop }),
+    define('nav.issues', () => deps.togglePanel('issues'), {
+      enabled: () => deps.desktop,
+      desktopOnly: true,
+    }),
     define('keymap.edit', () => deps.openKeymapFile()),
-    define('app.quit', () => deps.quit(), { enabled: () => deps.desktop }),
+    define('app.quit', () => deps.quit(), { enabled: () => deps.desktop, desktopOnly: true }),
   ])
 }
 
