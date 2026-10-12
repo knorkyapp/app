@@ -88,8 +88,10 @@ async function onPicked(label: string) {
   letter-spacing: 0.05em;
   color: var(--text-muted);
 }
-.field input {
+.field input,
+.field select {
   width: 100%;
+  min-width: 0;
 }
 .two {
   display: flex;
@@ -97,9 +99,12 @@ async function onPicked(label: string) {
 }
 .grow {
   flex: 1 1 auto;
+  min-width: 0;
 }
+/* never shrinks: on a phone the tax-type select took the row and squeezed the
+   rate to a sliver too narrow for "19" */
 .cur {
-  width: 6rem;
+  flex: 0 0 6rem;
 }
 .note {
   margin: calc(-1 * var(--space-4)) 0 0;
