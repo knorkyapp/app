@@ -641,6 +641,12 @@ const en = {
     accountSwitchedDelete: 'Go to Delete all data',
     accountSwitchedAck: 'I understand',
     dropAllData: 'Delete all data',
+    dropAccountData: 'Delete all data in your account',
+    dropAccountDataDesc:
+      'Permanently deletes every client, project, task and time entry in your account — on all your devices. Connected services (Linear, GitHub, Lexware) stay connected. This cannot be undone.',
+    dropAccountDataWaiting:
+      '{n} changes from this device are still uploading. Wait until they are saved, then try again.',
+    dropAccountDataFailed: 'Your data could not be deleted: {message}. Nothing was deleted.',
     dropAllDataDesc:
       'Permanently deletes every client, project, task and time entry. Your app preferences (theme, language) are kept. This cannot be undone.',
     dropAllDataSignedIn:
@@ -1670,6 +1676,13 @@ const de: typeof en = {
     accountSwitchedDelete: 'Zu „Alle Daten löschen“',
     accountSwitchedAck: 'Verstanden',
     dropAllData: 'Alle Daten löschen',
+    dropAccountData: 'Alle Daten im Konto löschen',
+    dropAccountDataDesc:
+      'Löscht dauerhaft alle Kunden, Projekte, Aufgaben und Zeiteinträge in deinem Konto – auf allen deinen Geräten. Verbundene Dienste (Linear, GitHub, Lexware) bleiben verbunden. Das kann nicht rückgängig gemacht werden.',
+    dropAccountDataWaiting:
+      'Von diesem Gerät werden noch {n} Änderungen hochgeladen. Warte, bis sie gespeichert sind, und versuche es dann noch einmal.',
+    dropAccountDataFailed:
+      'Deine Daten konnten nicht gelöscht werden: {message}. Es wurde nichts gelöscht.',
     dropAllDataDesc:
       'Löscht dauerhaft alle Kunden, Projekte, Aufgaben und Zeiteinträge. Deine App-Einstellungen (Design, Sprache) bleiben erhalten. Dies kann nicht rückgängig gemacht werden.',
     dropAllDataSignedIn:

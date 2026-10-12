@@ -10,6 +10,9 @@ import { ApiClient, ApiError, excerpt, parse, type AccessTokenSource } from './a
 
 export { ApiError, type AccessTokenSource, type ApiErrorKind } from './apiClient'
 
+/** What `DELETE /sync/data` requires in its body; the server's own constant. */
+const DELETE_ALL_CONFIRM = 'delete all my data'
+
 /** The upload protocol this build speaks. Any other is answered `426`. */
 export const PROTOCOL = 2
 
@@ -119,6 +122,19 @@ export class SyncApi {
       )
     }
     return answer.results as OpResult[]
+  }
+
+  /**
+   * `DELETE /sync/data`: deletes all of the account's synced data on the
+   * server — from every device. Resolves to the number of rows deleted.
+   */
+  async deleteAllData(): Promise<number> {
+    const body = await this.send('/sync/data', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ confirm: DELETE_ALL_CONFIRM }),
+    })
+    return parse<{ deleted: number }>(body).deleted
   }
 
   /** `GET /sync/history?table=…&rowId=…`, newest first. */

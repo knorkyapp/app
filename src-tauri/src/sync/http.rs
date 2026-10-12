@@ -172,6 +172,14 @@ struct HistoryAnswer {
     changes: Vec<ChangeRecord>,
 }
 
+/// What `DELETE /sync/data` requires in its body; the server's own constant.
+const DELETE_ALL_CONFIRM: &str = "delete all my data";
+
+#[derive(Deserialize)]
+struct DeleteAnswer {
+    deleted: u64,
+}
+
 /// The part of the MCP server's protected-resource metadata the app shows.
 #[derive(Deserialize)]
 struct McpMetadata {
@@ -276,6 +284,23 @@ impl Api {
         let body = self.send(|| self.http.get(url.clone())).await?;
         let answer: HistoryAnswer = parse(&body)?;
         Ok(answer.changes)
+    }
+
+    /// `DELETE /sync/data`: deletes all of the account's synced data on the
+    /// server — from every device. Returns the number of rows deleted.
+    pub async fn delete_all_data(&self) -> Result<u64, ApiError> {
+        let url = self.url("/sync/data");
+        let payload = serde_json::to_vec(&serde_json::json!({ "confirm": DELETE_ALL_CONFIRM }))
+            .map_err(|e| ApiError::Retryable(format!("could not encode the request: {e}")))?;
+        let body = self
+            .send(|| {
+                self.http
+                    .delete(url.as_str())
+                    .header(CONTENT_TYPE, "application/json")
+                    .body(payload.clone())
+            })
+            .await?;
+        Ok(parse::<DeleteAnswer>(&body)?.deleted)
     }
 
     /// `GET /.well-known/oauth-protected-resource/mcp`: the MCP server's

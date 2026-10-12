@@ -26,6 +26,7 @@ export function signedOutBackend(): SyncBackend {
     rejections: async () => [],
     dismissRejection: refuse,
     history: async () => [],
+    deleteAccountData: refuse,
     mcpResource: async () => null,
     onStatus: async () => () => undefined,
     onApplied: async () => () => undefined,

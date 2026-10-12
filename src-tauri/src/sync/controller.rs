@@ -320,6 +320,18 @@ impl SyncController {
         api.history(table, row_id).await.map_err(|e| e.to_string())
     }
 
+    /// `DELETE /sync/data` (`sync_delete_account_data`): deletes all of the
+    /// account's data on the server, from every device. A plain request, like
+    /// [`Self::history`]; the frontend then rebuilds this device's copy.
+    pub async fn delete_account_data(
+        &self,
+        tokens: Arc<dyn AccessTokenSource>,
+        session: &Session,
+    ) -> Result<u64, String> {
+        let api = self.api(tokens, session)?;
+        api.delete_all_data().await.map_err(|e| e.to_string())
+    }
+
     /// The data server's MCP address (`sync_mcp_resource`), or `None` when
     /// the server runs without MCP. A plain read, like [`Self::history`].
     pub async fn mcp_resource(

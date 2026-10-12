@@ -149,6 +149,18 @@ pub async fn sync_history(
         .await
 }
 
+/// Deletes all of the account's data on the server, from every device.
+/// Returns the number of rows deleted.
+#[tauri::command]
+pub async fn sync_delete_account_data(
+    auth: State<'_, AuthState>,
+    sync: State<'_, SyncController>,
+) -> R<u64> {
+    let session = current_session(&auth).await?;
+    sync.delete_account_data(auth.tokens.clone(), &session)
+        .await
+}
+
 /// The data server's MCP address, from its public metadata document. `None`
 /// when nobody is signed in, or when the server runs without MCP.
 #[tauri::command]

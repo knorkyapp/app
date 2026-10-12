@@ -5,8 +5,15 @@ import { getRepository } from '@/storage'
 import { needsResync, pendingCount } from '@/utils/syncErrors'
 import SyncPendingDialog from '@/components/SyncPendingDialog.vue'
 import DangerRow from '@/components/danger/DangerRow.vue'
+import { useAccountStore } from '@/stores/account'
+import { deleteAccountData, WaitingChangesError } from '@/composables/useAccountDataWipe'
 
 const { t } = useI18n()
+// Signed in, this device's data is the account's: deleting it means deleting
+// the account's data, from every device, on the server (see
+// useAccountDataWipe). Signed out, only this device's copy goes.
+const account = useAccountStore()
+const accountWide = computed(() => account.signedIn)
 
 // Danger Zone: drop all data (type-to-confirm)
 const confirmingWipe = ref(false)
@@ -26,17 +33,23 @@ async function dropAllData() {
   if (!canWipe.value || wiping.value) return
   wiping.value = true
   wipeError.value = ''
-  const repo = await getRepository()
   try {
-    await repo.wipeAllData()
+    if (accountWide.value) await deleteAccountData()
+    else await (await getRepository()).wipeAllData()
   } catch (e) {
     // Signed in: a wipe would queue a delete for every row and take the data
     // with it on every other device, so the Rust side refuses it outright
     // (db::SYNC_ACTIVE_WIPE) instead of reloading into an empty app.
     const message = e instanceof Error ? e.message : String(e)
-    wipeError.value = message.startsWith('SYNC_ACTIVE')
-      ? t('settings.dropAllDataSignedIn')
-      : message
+    if (e instanceof WaitingChangesError) {
+      wipeError.value = t('settings.dropAccountDataWaiting', { n: e.pending })
+    } else if (accountWide.value) {
+      wipeError.value = t('settings.dropAccountDataFailed', { message })
+    } else {
+      wipeError.value = message.startsWith('SYNC_ACTIVE')
+        ? t('settings.dropAllDataSignedIn')
+        : message
+    }
     wiping.value = false
     return
   }
@@ -84,8 +97,8 @@ async function rebuildDatabase(force = false) {
 
     <DangerRow
       data-setting="drop-all-data"
-      :title="$t('settings.dropAllData')"
-      :hint="$t('settings.dropAllDataDesc')"
+      :title="accountWide ? $t('settings.dropAccountData') : $t('settings.dropAllData')"
+      :hint="accountWide ? $t('settings.dropAccountDataDesc') : $t('settings.dropAllDataDesc')"
     >
       <button
         v-if="!confirmingWipe"
@@ -93,7 +106,7 @@ async function rebuildDatabase(force = false) {
         data-test="drop-data"
         @click="confirmingWipe = true"
       >
-        {{ $t('settings.dropAllData') }}
+        {{ accountWide ? $t('settings.dropAccountData') : $t('settings.dropAllData') }}
       </button>
     </DangerRow>
 

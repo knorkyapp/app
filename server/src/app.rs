@@ -35,7 +35,7 @@ use std::time::Duration;
 
 use axum::extract::Request;
 use axum::http::{header, HeaderName, HeaderValue, Method, StatusCode};
-use axum::routing::{get, post, put};
+use axum::routing::{delete, get, post, put};
 use axum::Router;
 use tower_governor::governor::GovernorConfigBuilder;
 use tower_governor::key_extractor::SmartIpKeyExtractor;
@@ -47,7 +47,7 @@ use tower_http::timeout::TimeoutLayer;
 use tower_http::trace::TraceLayer;
 use tracing::Span;
 
-use crate::routes::{health, history, integrations, status, sync_token, upload};
+use crate::routes::{account_data, health, history, integrations, status, sync_token, upload};
 use crate::AppState;
 
 /// The largest request body any route accepts.
@@ -105,6 +105,7 @@ pub fn router(state: AppState) -> Router {
         .route("/sync/status", get(status::status))
         .route("/sync/token", get(sync_token::token))
         .route("/sync/history", get(history::history))
+        .route("/sync/data", delete(account_data::delete_all))
         .route("/.well-known/jwks.json", get(sync_token::jwks))
         .route("/integrations/linear", get(integrations::status))
         .route(

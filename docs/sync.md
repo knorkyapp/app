@@ -619,6 +619,16 @@ Nothing in the upload queue is dropped silently.
   reads `stuck` until a resync.
 - **Wipe all data** is refused while triggers are installed. Each delete would
   otherwise upload and erase the account on every device.
+- **Delete all data in the account** is what Settings › Danger zone offers
+  while signed in, on the web and the desktop. It refuses while this device
+  has changes waiting to upload. Then `DELETE /sync/data`, with
+  `{"confirm": "delete all my data"}` in the body, deletes every synced row of
+  the user and their change log in one transaction; integration keys stay.
+  Then this device rebuilds its database (forced), which forgets the server's
+  state and downloads again: nothing. Other devices lose the rows as the
+  deletes reach them through PowerSync. A device that still had changes
+  waiting sends them later: an edit of a deleted row is refused as usual, a
+  new row is kept.
 
 ## Schema migrations
 
