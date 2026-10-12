@@ -9,6 +9,7 @@ import { useProjectsStore } from '@/stores/projects'
 import { useSavedViewsStore } from '@/stores/savedViews'
 import { useAccountStore } from '@/stores/account'
 import { useSyncStore } from '@/stores/sync'
+import { useUiStore } from '@/stores/ui'
 import { useDatabaseStatus } from '@/composables/useDatabaseStatus'
 import { useTimePrompt } from '@/composables/useTimePrompt'
 import { useTimerSafety } from '@/composables/useTimerSafety'
@@ -36,6 +37,7 @@ import DemoBanner from '@/components/demo/DemoBanner.vue'
 import DemoWelcomeDialog from '@/components/demo/DemoWelcomeDialog.vue'
 
 const clients = useClientsStore()
+const ui = useUiStore()
 const timer = useTimerStore()
 const breaks = useBreaksStore()
 const device = useDeviceStore()
@@ -111,6 +113,7 @@ onMounted(async () => {
   <div
     v-else-if="dbError !== undefined"
     class="shell"
+    :class="{ 'player-floats': ui.playerFloats }"
     data-test="app-shell"
     :style="{ '--sidebar-w': `${sidebar.width.value}px` }"
   >
@@ -128,8 +131,9 @@ onMounted(async () => {
       <RightBar v-if="!isPhone" />
     </div>
     <StatusBar />
-    <!-- a phone's timer floats at the foot instead of sitting in the title bar -->
-    <FloatingPlayer v-if="isPhone" />
+    <!-- with no room in the title bar (a phone, a narrow window) the running
+         task floats at the foot instead -->
+    <FloatingPlayer v-if="ui.playerFloats" />
     <IdleDialog
       v-if="prompt"
       :away-seconds="prompt.awaySeconds"
@@ -193,6 +197,10 @@ onMounted(async () => {
      don't (short Tasks views) lay out identically. */
   scrollbar-gutter: stable;
   padding: var(--space-6);
+}
+/* the floating player sits over the page's foot: keep the last row clear */
+.player-floats .page-scroll {
+  padding-bottom: 72px;
 }
 /* A phone: the sidebar slides in over the content instead of taking a
    column, the rail is gone, and the page keeps a thin margin. */
