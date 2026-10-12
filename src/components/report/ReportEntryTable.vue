@@ -42,14 +42,14 @@ const rows = computed(() =>
            here would silently retarget whatever the user believes they're
            changing. -->
       <tr v-for="{ entry, meta } in rows" :key="entry.id" data-test="entry-row">
-        <td>{{ formatDate(entry.startTime, settings.dateFormat) }}</td>
-        <td>
+        <td class="date">{{ formatDate(entry.startTime, settings.dateFormat) }}</td>
+        <td class="who-cell">
           <div class="who" data-test="entry-client-project">
             <span>{{ meta?.client?.name ?? '—' }}</span>
             <span v-if="meta?.project" class="proj muted">{{ meta.project.name }}</span>
           </div>
         </td>
-        <td>{{ meta?.task.title ?? '—' }}</td>
+        <td class="task">{{ meta?.task.title ?? '—' }}</td>
         <td class="note">{{ entry.note }}</td>
         <td class="num">{{ fmt.duration(entry.durationMs) }}</td>
       </tr>
@@ -95,5 +95,69 @@ const rows = computed(() =>
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Phone (PHONE_MAX_WIDTH): five columns wrapped the date, client and task to
+   three or four lines each. Each entry becomes a small card instead: date and
+   hours on top, then the task, then client · project, then the note if any.
+   The column heads stay for screen readers only. */
+@media (max-width: 640px) {
+  .entry-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .entry-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'date hours'
+      'task task'
+      'who who'
+      'note note';
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 1px solid var(--border);
+  }
+  .entry-table tbody tr:last-child {
+    border-bottom: none;
+  }
+  .entry-table td {
+    padding: 0;
+    border-bottom: none;
+  }
+  .date {
+    grid-area: date;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+  }
+  .entry-table td.num {
+    grid-area: hours;
+  }
+  .task {
+    grid-area: task;
+    font-weight: 600;
+  }
+  .who-cell {
+    grid-area: who;
+  }
+  .who {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0 var(--space-1);
+    font-size: 0.85rem;
+  }
+  .who .proj::before {
+    content: '· ';
+  }
+  .note {
+    grid-area: note;
+    max-width: none;
+    white-space: normal;
+  }
+  .note:empty {
+    display: none;
+  }
 }
 </style>

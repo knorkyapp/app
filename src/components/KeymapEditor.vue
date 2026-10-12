@@ -155,8 +155,8 @@ function label(keys: string | null): string {
       </thead>
       <tbody>
         <tr v-for="row in rows" :key="row.id" :data-test="`keymap-row-${row.id}`">
-          <td>{{ $t(row.labelKey) }}</td>
-          <td>
+          <td class="cmd">{{ $t(row.labelKey) }}</td>
+          <td class="keys">
             <span :data-test="`keymap-keys-${row.id}`">{{ label(row.keys) }}</span>
             <span
               v-if="row.conflict"
@@ -180,14 +180,18 @@ function label(keys: string | null): string {
               >⏺</span
             >
           </td>
-          <td class="muted">
+          <td class="muted src">
             {{ row.source ? $t(`keymap.source${row.source === 'user' ? 'User' : 'Default'}`) : '' }}
           </td>
           <td class="actions">
-            <button :data-test="`keymap-record-${row.id}`" @click="startRecording(row.id)">
+            <button
+              class="secondary"
+              :data-test="`keymap-record-${row.id}`"
+              @click="startRecording(row.id)"
+            >
               {{ $t('keymap.record') }}
             </button>
-            <button :data-test="`keymap-clear-${row.id}`" @click="clear(row.id)">
+            <button class="secondary" :data-test="`keymap-clear-${row.id}`" @click="clear(row.id)">
               {{ $t('keymap.clear') }}
             </button>
           </td>
@@ -260,5 +264,51 @@ function label(keys: string | null): string {
 .foot {
   display: flex;
   gap: var(--space-2);
+}
+
+/* Phone (PHONE_MAX_WIDTH): four columns ran the buttons off the screen. Each
+   shortcut becomes two lines: the command and its keys, then where the keys
+   come from and the buttons. The column heads stay for screen readers only. */
+@media (max-width: 640px) {
+  .rows thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .rows tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'cmd keys'
+      'src actions';
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-2) 0;
+    border-top: 1px solid var(--border);
+  }
+  .rows td {
+    padding: 0;
+    border-top: none;
+  }
+  .cmd {
+    grid-area: cmd;
+    font-weight: 600;
+  }
+  .keys {
+    grid-area: keys;
+    font-variant-numeric: tabular-nums;
+  }
+  .src {
+    grid-area: src;
+    font-size: 0.8rem;
+  }
+  .actions {
+    grid-area: actions;
+  }
+  .actions button {
+    min-height: 44px;
+  }
 }
 </style>
