@@ -104,6 +104,7 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     sectionId: 'tracking',
     labelKey: 'settings.remindAfter',
     descKey: 'settings.idleDesc',
+    desktopOnly: true,
   },
   {
     id: 'coarse-done-grouping',

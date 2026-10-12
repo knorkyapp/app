@@ -69,9 +69,9 @@ describe('Settings shell', () => {
 
   it('navigates when a tree node is clicked', async () => {
     const { wrapper, router } = await mountShell('/settings/appearance')
-    await wrapper.find('[data-node="tracking"]').trigger('click')
+    await wrapper.find('[data-node="keymap"]').trigger('click')
     await flushPromises()
-    expect(router.currentRoute.value.path).toBe('/settings/tracking')
+    expect(router.currentRoute.value.path).toBe('/settings/keymap')
   })
 
   it('filters the tree from the search box', async () => {
@@ -88,18 +88,10 @@ describe('Settings shell', () => {
     await flushPromises()
     await wrapper.find('[data-test="settings-search-clear"]').trigger('click')
     await flushPromises()
-    // back to the default collapsed tree: seven roots, no children — integrations
-    // is desktopOnly and hidden under jsdom, where isTauri() is false
+    // back to the default collapsed tree: six roots, no children — integrations
+    // and tracking are desktopOnly and hidden under jsdom, where isTauri() is false
     const shown = wrapper.findAll('[data-test="tree-node"]').map((n) => n.attributes('data-node'))
-    expect(shown).toEqual([
-      'account',
-      'appearance',
-      'general',
-      'tracking',
-      'tasks',
-      'keymap',
-      'data',
-    ])
+    expect(shown).toEqual(['account', 'appearance', 'general', 'tasks', 'keymap', 'data'])
   })
 
   it('scrolls the first hit in the detail pane into view', async () => {
