@@ -6,6 +6,7 @@ import deLocale from 'vue-cal/dist/i18n/de.es.js'
 import enLocale from 'vue-cal/dist/i18n/en.es.js'
 import { useSettingsStore } from '@/stores/settings'
 import { useFormat } from '@/composables/useFormat'
+import { useIsPhone } from '@/composables/useIsPhone'
 import { mergeOverlappingEvents, buildDayCountEvents, type CalEvent } from '@/utils/calendarEvents'
 
 const props = withDefaults(
@@ -29,7 +30,14 @@ const calLocale = computed(() => (settings.locale === 'de' ? deLocale : enLocale
 const startOnSunday = computed(() => fmt.weekStart.value === 'sunday')
 const twelveHour = computed(() => fmt.twelveHour.value)
 
-const currentView = ref('week')
+// A phone has no room for seven day columns ("4 Aufgab"): it opens on one day,
+// with the week and month a tap away. The month's day boxes show only the
+// count there ("2", not "2 Au…").
+const isPhone = useIsPhone()
+const firstView = isPhone.value ? 'day' : 'week'
+const disabledViews = isPhone.value ? ['years', 'year'] : ['years', 'year', 'day']
+
+const currentView = ref(firstView)
 function onViewChange(e: { view?: string }) {
   if (e?.view) currentView.value = e.view
 }
@@ -43,7 +51,10 @@ const labelFor = computed(() => props.taskLabel ?? ((n: number) => String(n)))
 // Month view (both modes): one labeled "N tasks" box per day. Week view: summary =
 // merged blocks, detail = individual (clickable) events.
 const vcEvents = computed(() => {
-  if (currentView.value === 'month') return toVc(buildDayCountEvents(props.events, labelFor.value))
+  if (currentView.value === 'month') {
+    const label = isPhone.value ? (n: number) => String(n) : labelFor.value
+    return toVc(buildDayCountEvents(props.events, label))
+  }
   if (props.summary) return toVc(mergeOverlappingEvents(props.events, labelFor.value))
   return toVc(props.events)
 })
@@ -58,9 +69,9 @@ function onEventClick(event: { taskId?: string }) {
     class="app-cal"
     :class="{ clickable, summary }"
     :style="{ height }"
-    active-view="week"
+    :active-view="firstView"
     :locale="calLocale"
-    :disable-views="['years', 'year', 'day']"
+    :disable-views="disabledViews"
     :events="vcEvents"
     events-on-month-view="short"
     :time-from="6 * 60"
@@ -87,6 +98,24 @@ function onEventClick(event: { taskId?: string }) {
 .app-cal :deep(.vuecal__title-bar) {
   background: transparent;
   font-weight: 600;
+}
+/* The title and its arrows are buttons, and the app's button style is white
+   text on the primary colour. With vue-cal's own background cleared they were
+   white on white: the week could not be changed. Plain text, as vue-cal means. */
+.app-cal :deep(.vuecal__title-bar button) {
+  padding: var(--space-1) var(--space-2);
+  background: none;
+  border: none;
+  color: var(--text);
+  font-weight: 600;
+}
+.app-cal :deep(.vuecal__title-bar button:hover) {
+  filter: none;
+  color: var(--primary);
+}
+.app-cal :deep(.vuecal__arrow) {
+  min-width: 44px;
+  min-height: 44px;
 }
 /* today: neutral wash so it reads distinct from the primary-tinted event boxes */
 .app-cal :deep(.vuecal__cell--today),
