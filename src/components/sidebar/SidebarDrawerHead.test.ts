@@ -22,7 +22,7 @@ describe('SidebarDrawerHead', () => {
   it('shows the wordmark on the left and a close button on the right', () => {
     const { wrapper } = setup()
     const children = wrapper.find('[data-test="sidebar-drawer-head"]').element.children
-    expect(children[0].getAttribute('data-test')).toBe('sidebar-wordmark')
+    expect(children[0].getAttribute('data-test')).toBe('brand-wordmark')
     expect(children[0].querySelector('svg')).not.toBeNull()
     expect(children[children.length - 1].getAttribute('data-test')).toBe('sidebar-close')
   })

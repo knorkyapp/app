@@ -144,6 +144,6 @@ which writes the web app's `public/favicon.svg`, `favicon.ico` and
 installed. Commit what it writes.
 
 The wordmark, the logo with the name beside it, is
-`src/assets/logo/wordmark.svg`. The sidebar and the welcome screen show it.
+`src/assets/logo/wordmark.svg`. The top bar and the welcome screen show it.
 Its name is drawn in `currentColor`, so it takes the theme's text colour. The
 name is drawn as shapes, not text, so a rename needs a new wordmark too.
