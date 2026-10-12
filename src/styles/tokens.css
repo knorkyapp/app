@@ -329,6 +329,19 @@ button.ghost {
 button.ghost:hover {
   color: var(--danger);
 }
+/* A destructive action: delete, archive, wipe. Red, and kept apart from the
+   page's other buttons (see DangerRow). */
+button.danger-btn {
+  background: var(--danger);
+  color: #fff;
+  border-color: var(--danger);
+  transition:
+    filter 0.12s ease,
+    opacity 0.12s ease;
+}
+button.danger-btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
 /* outline: no fill, just a bordered outline (vs. secondary's surface fill) */
 button.outline {
   background: transparent;

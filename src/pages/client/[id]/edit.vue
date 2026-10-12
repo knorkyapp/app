@@ -2,7 +2,6 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Check } from '@lucide/vue'
 import { useClientsStore } from '@/stores/clients'
 import { useToastsStore } from '@/stores/toasts'
 import { useViewStore } from '@/stores/view'
@@ -11,6 +10,9 @@ import { useLeaveGuard } from '@/composables/useLeaveGuard'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import ClientForm, { type ClientFormPayload } from '@/components/ClientForm.vue'
 import type { Client } from '@/domain/types'
+import EditorHeader from '@/components/editor/EditorHeader.vue'
+import DangerZone from '@/components/danger/DangerZone.vue'
+import DangerRow from '@/components/danger/DangerRow.vue'
 
 const route = useRoute('/client/[id]/edit')
 const router = useRouter()
@@ -135,26 +137,18 @@ async function remove() {
 
 <template>
   <section class="page stack">
-    <header class="editor-head">
-      <h1>{{ $t('client.edit') }}</h1>
-      <div v-if="client" class="head-actions">
-        <Transition name="fade">
-          <span v-if="justSaved && !canSave" class="saved" data-test="saved-flag">
-            <Check :size="15" />
-            {{ $t('common.saved') }}
-          </span>
-        </Transition>
-        <button
-          type="button"
-          class="cta"
-          data-test="client-save"
-          :disabled="!canSave"
-          @click="form?.submit()"
-        >
-          {{ $t('common.save') }}
-        </button>
-      </div>
-    </header>
+    <EditorHeader :title="$t('client.edit')" :saved="justSaved && !canSave">
+      <button
+        v-if="client"
+        type="button"
+        class="cta"
+        data-test="client-save"
+        :disabled="!canSave"
+        @click="form?.submit()"
+      >
+        {{ $t('common.save') }}
+      </button>
+    </EditorHeader>
 
     <p v-if="wasDeleted" class="card muted" data-test="client-deleted">
       {{ $t('client.wasDeleted') }}
@@ -176,15 +170,11 @@ async function remove() {
         />
       </div>
 
-      <div class="card danger-zone">
-        <h2>{{ $t('settings.dangerZone') }}</h2>
-        <div class="danger-row">
-          <div class="danger-text">
-            <strong>{{ isArchived ? $t('common.delete') : $t('common.archive') }}</strong>
-            <p class="muted small">
-              {{ isArchived ? $t('client.deleteHint') : $t('client.archiveHint') }}
-            </p>
-          </div>
+      <DangerZone>
+        <DangerRow
+          :title="isArchived ? $t('common.delete') : $t('common.archive')"
+          :hint="isArchived ? $t('client.deleteHint') : $t('client.archiveHint')"
+        >
           <button
             v-if="!isArchived"
             type="button"
@@ -197,8 +187,8 @@ async function remove() {
           <button v-else type="button" class="danger-btn" data-test="client-delete" @click="remove">
             {{ $t('common.delete') }}
           </button>
-        </div>
-      </div>
+        </DangerRow>
+      </DangerZone>
     </template>
 
     <ConfirmDialog
@@ -214,102 +204,7 @@ async function remove() {
 </template>
 
 <style scoped>
-.editor-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
-.editor-head h1 {
-  margin: 0;
-}
-.head-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-.saved {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  color: var(--success);
-  font-size: 0.85rem;
-  font-weight: 600;
-}
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.2s ease;
-}
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-}
 .form-card {
   padding: var(--space-6);
-}
-.cta {
-  flex: 0 0 auto;
-  padding: var(--space-3) var(--space-6);
-  font-size: 0.9rem;
-  white-space: nowrap;
-  transition:
-    transform 0.1s ease,
-    filter 0.12s ease;
-}
-.cta:active:not(:disabled) {
-  transform: scale(0.97);
-}
-.cta:disabled {
-  opacity: 0.45;
-  cursor: default;
-  filter: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .cta {
-    transition: filter 0.12s ease;
-  }
-  .cta:active:not(:disabled) {
-    transform: none;
-  }
-}
-
-/* danger zone — mirrors the Settings destructive section */
-.danger-zone {
-  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
-}
-.danger-zone h2 {
-  color: var(--danger);
-  margin: 0 0 var(--space-3);
-}
-.danger-row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
-.danger-text {
-  min-width: 0;
-}
-.danger-text strong {
-  display: block;
-}
-.small {
-  font-size: 0.85rem;
-  margin: var(--space-1) 0 0;
-}
-.danger-btn {
-  flex: 0 0 auto;
-  background: var(--danger);
-  color: #fff;
-  border: 1px solid var(--danger);
-  border-radius: var(--radius-sm);
-  padding: var(--space-2) var(--space-4);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-  transition: filter 0.12s ease;
-}
-.danger-btn:hover {
-  filter: brightness(1.08);
 }
 </style>

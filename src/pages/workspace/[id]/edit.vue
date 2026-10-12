@@ -2,12 +2,14 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Check } from '@lucide/vue'
 import { useWorkspacesStore } from '@/stores/workspaces'
 import { useViewStore } from '@/stores/view'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
 import WorkspaceForm, { type WorkspaceFormPayload } from '@/components/WorkspaceForm.vue'
 import type { Workspace } from '@/domain/types'
+import EditorHeader from '@/components/editor/EditorHeader.vue'
+import DangerZone from '@/components/danger/DangerZone.vue'
+import DangerRow from '@/components/danger/DangerRow.vue'
 
 const route = useRoute('/workspace/[id]/edit')
 const router = useRouter()
@@ -96,26 +98,18 @@ async function remove() {
 
 <template>
   <section class="page stack">
-    <header class="editor-head">
-      <h1>{{ $t('workspace.edit') }}</h1>
-      <div v-if="workspace" class="head-actions">
-        <Transition name="fade">
-          <span v-if="justSaved && !canSave" class="saved" data-test="saved-flag">
-            <Check :size="15" />
-            {{ $t('common.saved') }}
-          </span>
-        </Transition>
-        <button
-          type="button"
-          class="cta"
-          data-test="workspace-save"
-          :disabled="!canSave"
-          @click="form?.submit()"
-        >
-          {{ $t('common.save') }}
-        </button>
-      </div>
-    </header>
+    <EditorHeader :title="$t('workspace.edit')" :saved="justSaved && !canSave">
+      <button
+        v-if="workspace"
+        type="button"
+        class="cta"
+        data-test="workspace-save"
+        :disabled="!canSave"
+        @click="form?.submit()"
+      >
+        {{ $t('common.save') }}
+      </button>
+    </EditorHeader>
 
     <p v-if="wasDeleted" class="card muted" data-test="workspace-deleted">
       {{ $t('workspace.wasDeleted') }}
@@ -136,15 +130,11 @@ async function remove() {
         />
       </div>
 
-      <div class="card danger-zone">
-        <h2>{{ $t('settings.dangerZone') }}</h2>
-        <div class="danger-row">
-          <div class="danger-text">
-            <strong>{{ isArchived ? $t('common.delete') : $t('common.archive') }}</strong>
-            <p class="muted small">
-              {{ isArchived ? $t('workspace.deleteHint') : $t('workspace.archiveHint') }}
-            </p>
-          </div>
+      <DangerZone>
+        <DangerRow
+          :title="isArchived ? $t('common.delete') : $t('common.archive')"
+          :hint="isArchived ? $t('workspace.deleteHint') : $t('workspace.archiveHint')"
+        >
           <button
             v-if="!isArchived"
             type="button"
@@ -163,109 +153,14 @@ async function remove() {
           >
             {{ $t('common.delete') }}
           </button>
-        </div>
-      </div>
+        </DangerRow>
+      </DangerZone>
     </template>
   </section>
 </template>
 
 <style scoped>
-.editor-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
-.editor-head h1 {
-  margin: 0;
-}
-.head-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-.saved {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  color: var(--success);
-  font-size: 0.85rem;
-  font-weight: 600;
-}
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.2s ease;
-}
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-}
 .form-card {
   padding: var(--space-6);
-}
-.cta {
-  flex: 0 0 auto;
-  padding: var(--space-3) var(--space-6);
-  font-size: 0.9rem;
-  white-space: nowrap;
-  transition:
-    transform 0.1s ease,
-    filter 0.12s ease;
-}
-.cta:active:not(:disabled) {
-  transform: scale(0.97);
-}
-.cta:disabled {
-  opacity: 0.45;
-  cursor: default;
-  filter: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .cta {
-    transition: filter 0.12s ease;
-  }
-  .cta:active:not(:disabled) {
-    transform: none;
-  }
-}
-
-/* danger zone — mirrors the Settings destructive section */
-.danger-zone {
-  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
-}
-.danger-zone h2 {
-  color: var(--danger);
-  margin: 0 0 var(--space-3);
-}
-.danger-row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
-.danger-text {
-  min-width: 0;
-}
-.danger-text strong {
-  display: block;
-}
-.small {
-  font-size: 0.85rem;
-  margin: var(--space-1) 0 0;
-}
-.danger-btn {
-  flex: 0 0 auto;
-  background: var(--danger);
-  color: #fff;
-  border: 1px solid var(--danger);
-  border-radius: var(--radius-sm);
-  padding: var(--space-2) var(--space-4);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-  transition: filter 0.12s ease;
-}
-.danger-btn:hover {
-  filter: brightness(1.08);
 }
 </style>

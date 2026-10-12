@@ -393,8 +393,24 @@ function clearFilters() {
   padding: var(--space-3) var(--space-4);
   border-top: 1px solid var(--border);
 }
+.pager button {
+  flex: 0 0 auto;
+  white-space: nowrap; /* "‹ Zurück" broke onto two lines on a phone */
+}
 .pager button:disabled {
   opacity: 0.5;
   cursor: default;
+}
+.pager > span {
+  min-width: 0;
+  text-align: center;
+}
+@media (max-width: 640px) {
+  .pager {
+    gap: var(--space-2);
+  }
+  .pager button {
+    min-height: 44px;
+  }
 }
 </style>

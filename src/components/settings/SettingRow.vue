@@ -94,6 +94,23 @@ const hit = computed(() => active.value && results.value.entries.has(props.id))
 .stacked.hit {
   padding: var(--space-2) var(--space-3);
 }
+/* Phone: a row whose control is a select stacks like 'stacked', the select at
+   full width. Beside its label a select squeezed the label to a word per line
+   and still did not fit its longest option. Toggles and short inputs stay in
+   the row. The width is PHONE_MAX_WIDTH (src/composables/useIsPhone.ts). */
+@media (max-width: 640px) {
+  .setting-row.row:has(.setting-control select) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+  .setting-row.row .setting-control:has(select) {
+    justify-self: stretch;
+  }
+  .setting-row.row .setting-control > :deep(select) {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
 /* search hit: soft persistent tint plus a one-shot flash on arrival */
 .setting-row.hit {
   background: var(--primary-soft);

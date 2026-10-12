@@ -20,6 +20,13 @@
   h2 {
     font-size: 1rem;
   }
+  /* iOS zooms the page into any field whose text is under 16px, and leaves it
+     zoomed. Fields get 16px on a phone, whatever the body size. */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
   /* The desktop floor (tokens.css) would make every page wider than a phone,
      scrolling sideways. On a phone the page is the screen. */
   .page {
