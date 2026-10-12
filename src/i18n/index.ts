@@ -349,6 +349,7 @@ const en = {
     quit: 'Quit',
   },
   top: {
+    backToWork: 'Back to your tasks',
     noTimer: 'No timer running',
     ready: 'ready to restart',
     today: 'Today',
@@ -1374,6 +1375,7 @@ const de: typeof en = {
     quit: 'Beenden',
   },
   top: {
+    backToWork: 'Zurück zu deinen Aufgaben',
     noTimer: 'Kein Timer läuft',
     ready: 'bereit zum Neustart',
     today: 'Heute',

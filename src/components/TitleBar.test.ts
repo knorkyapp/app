@@ -10,6 +10,7 @@ import { issueProvidersKey, type IssueProvider } from '@/integrations/issues/typ
 import { LOOKUP_DEBOUNCE_MS } from '@/integrations/issues/useIssueLookup'
 import { useAccountStore } from '@/stores/account'
 import { __resetIsPhone, PHONE_MAX_WIDTH } from '@/composables/useIsPhone'
+import { LAST_SCOPE_KEY } from '@/composables/useScopeRestore'
 import TitleBar from './TitleBar.vue'
 
 const router: Router = createRouter({
@@ -183,6 +184,43 @@ describe('TitleBar', () => {
     expect(settings.attributes('href')).toContain('/settings')
   })
 
+  it('has no app menu on the web: it only repeated the settings icon', async () => {
+    wrapper = mountBar()
+    await flushPromises()
+    expect(wrapper.find('[data-test="app-menu"]').exists()).toBe(false)
+  })
+
+  it('leads from the logo back to the client used last, from anywhere', async () => {
+    await router.push('/settings')
+    wrapper = mountBar()
+    await flushPromises()
+    useViewStore().selectClient(clientId)
+
+    const brand = wrapper.find('[data-test="titlebar-brand"]')
+    expect(brand.find('[data-test="brand-wordmark"]').exists()).toBe(true)
+    await brand.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/')
+    expect(useViewStore().selectedClientId).toBe(clientId)
+  })
+
+  it('with nothing selected, the logo opens the client remembered from last time', async () => {
+    localStorage.setItem(
+      LAST_SCOPE_KEY,
+      JSON.stringify({ kind: 'client', id: clientId, projectId: 'all' }),
+    )
+    await router.push('/settings')
+    wrapper = mountBar()
+    await flushPromises()
+    const view = useViewStore()
+    view.selectClient(null)
+
+    await wrapper.find('[data-test="titlebar-brand"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/')
+    expect(view.selectedClientId).toBe(clientId)
+  })
+
   it('opens the recent-tasks popup from the name and navigates via a task name', async () => {
     wrapper = mountBar()
     await flushPromises()
@@ -334,6 +372,13 @@ describe('TitleBar account control', () => {
     const bar = await mountAs(true, false)
     expect(bar.find('[data-test="user-menu"]').exists()).toBe(false)
     expect(bar.find('[data-test="titlebar-settings"]').exists()).toBe(true)
+  })
+
+  it('on a phone, the logo is the round icon alone', async () => {
+    const bar = await mountAs(true, false)
+    const brand = bar.find('[data-test="titlebar-brand"]')
+    expect(brand.find('[data-test="brand-logo"]').exists()).toBe(true)
+    expect(brand.find('[data-test="brand-wordmark"]').exists()).toBe(false)
   })
 
   it('on a wide screen, signed in: the settings icon stays', async () => {

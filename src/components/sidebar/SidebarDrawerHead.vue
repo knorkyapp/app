@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { X } from '@lucide/vue'
 import { useUiStore } from '@/stores/ui'
-import SidebarBrand from './SidebarBrand.vue'
+import AppBrand from '@/components/AppBrand.vue'
 
 // The top of the sidebar while it is a phone's slide-in panel: the wordmark on
 // the left, a close button on the right.
@@ -10,7 +10,7 @@ const ui = useUiStore()
 
 <template>
   <div class="drawer-head" data-test="sidebar-drawer-head">
-    <SidebarBrand />
+    <AppBrand class="brand" />
     <button
       type="button"
       class="close"
@@ -29,6 +29,9 @@ const ui = useUiStore()
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+.brand {
+  height: 30px;
 }
 .close {
   width: 34px;
