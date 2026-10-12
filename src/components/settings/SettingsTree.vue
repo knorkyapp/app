@@ -231,4 +231,17 @@ function onKeydown(event: KeyboardEvent, node: SettingNode, index: number) {
   margin: var(--space-3) var(--space-2) 0;
   font-size: 0.85rem;
 }
+
+/* Phone (PHONE_MAX_WIDTH): the tree is the whole settings screen there, tapped
+   with a finger, so each row and twisty is a full touch target. */
+@media (max-width: 640px) {
+  .twisty,
+  .twisty-spacer {
+    width: 32px;
+    height: 44px;
+  }
+  .node {
+    min-height: 44px;
+  }
+}
 </style>

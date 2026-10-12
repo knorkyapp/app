@@ -1,10 +1,12 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import { SETTINGS_TREE } from '@/settings/tree'
 import { resetSettingsSearch } from '@/composables/useSettingsSearch'
 import { useBreadcrumbsStore } from '@/stores/breadcrumbs'
+import { __resetIsPhone, PHONE_MAX_WIDTH } from '@/composables/useIsPhone'
+import { i18n } from '@/i18n'
 import Settings from './settings.vue'
 import SettingsIndex from './settings/index.vue'
 
@@ -115,5 +117,53 @@ describe('Settings shell', () => {
     await flushPromises()
 
     expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' })
+  })
+})
+
+describe('Settings shell on a phone', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    localStorage.clear()
+    resetSettingsSearch()
+    __resetIsPhone()
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: query === `(max-width: ${PHONE_MAX_WIDTH}px)`,
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })),
+    )
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    __resetIsPhone()
+  })
+
+  it('opens on the list of sections, without one opened beside it', async () => {
+    const { wrapper, router } = await mountShell('/settings')
+    expect(router.currentRoute.value.path).toBe('/settings')
+    expect(wrapper.find('[data-test="settings-tree"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="settings-detail"]').isVisible()).toBe(false)
+    expect(wrapper.find('[data-test="settings-back"]').exists()).toBe(false)
+  })
+
+  it('shows a section alone, with a way back to the list', async () => {
+    const { wrapper, router } = await mountShell('/settings/general')
+    expect(wrapper.find('[data-test="settings-tree"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="settings-detail"]').isVisible()).toBe(true)
+
+    await wrapper.find('[data-test="settings-back"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/settings')
+    expect(wrapper.find('[data-test="settings-tree"]').exists()).toBe(true)
+  })
+
+  it('names the way back, in German too', async () => {
+    i18n.global.locale.value = 'de'
+    const { wrapper } = await mountShell('/settings/general')
+    expect(wrapper.find('[data-test="settings-back"]').text()).toBe('Alle Einstellungen')
+    i18n.global.locale.value = 'en'
   })
 })
