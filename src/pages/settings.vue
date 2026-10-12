@@ -2,11 +2,13 @@
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
+import { ChevronLeft } from '@lucide/vue'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
 import SettingsSearch from '@/components/settings/SettingsSearch.vue'
 import SettingsTree from '@/components/settings/SettingsTree.vue'
 import { trailForPath } from '@/settings/tree'
 import { resetSettingsSearch, useSettingsSearch } from '@/composables/useSettingsSearch'
+import { useIsPhone } from '@/composables/useIsPhone'
 
 const route = useRoute()
 const { t } = useI18n()
@@ -18,6 +20,15 @@ const crumbs = computed(() => [
 ])
 
 useBreadcrumbs(crumbs)
+
+// A phone has room for one pane: /settings is the list of sections (the
+// search and the tree), a section's address is that section alone, with a way
+// back to the list. Side by side, or the tree stacked on top, the setting began
+// below the fold.
+const isPhone = useIsPhone()
+const atList = computed(() => route.path.replace(/\/$/, '') === '/settings')
+const showNav = computed(() => !isPhone.value || atList.value)
+const showDetail = computed(() => !isPhone.value || !atList.value)
 
 const detail = ref<HTMLElement | null>(null)
 
@@ -40,14 +51,18 @@ onUnmounted(resetSettingsSearch)
 
 <template>
   <section class="settings-page stack">
-    <h1>{{ $t('settings.title') }}</h1>
+    <RouterLink v-if="!showNav" to="/settings" class="back" data-test="settings-back">
+      <ChevronLeft :size="18" />
+      {{ $t('settings.allSettings') }}
+    </RouterLink>
+    <h1 v-else>{{ $t('settings.title') }}</h1>
 
     <div class="panes">
-      <aside class="nav-pane card stack">
+      <aside v-if="showNav" class="nav-pane card stack">
         <SettingsSearch />
         <SettingsTree />
       </aside>
-      <div ref="detail" class="detail-pane card" data-test="settings-detail">
+      <div v-show="showDetail" ref="detail" class="detail-pane card" data-test="settings-detail">
         <RouterView />
       </div>
     </div>
@@ -74,6 +89,20 @@ onUnmounted(resetSettingsSearch)
 }
 .detail-pane {
   min-width: 0;
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--space-1);
+  min-height: 44px;
+  padding-right: var(--space-2);
+  color: var(--text-muted);
+  font-weight: 600;
+  text-decoration: none;
+}
+.back:hover {
+  color: var(--text);
 }
 @media (max-width: 720px) {
   .panes {

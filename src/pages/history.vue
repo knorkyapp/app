@@ -235,15 +235,19 @@ onMounted(async () => {
         <ul class="list">
           <li v-for="r in g.rows" :key="r.entry.id">
             <!-- view -->
-            <div v-if="editingId !== r.entry.id" class="row">
-              <span class="title">{{ r.taskTitle }}</span>
-              <span class="muted">{{ r.projectName }} · {{ r.clientName }}</span>
-              <span v-if="r.entry.note" class="muted">"{{ r.entry.note }}"</span>
+            <div v-if="editingId !== r.entry.id" class="entry" data-test="history-entry">
+              <div class="what">
+                <span class="title">{{ r.taskTitle }}</span>
+                <span class="muted">{{ r.projectName }} · {{ r.clientName }}</span>
+                <span v-if="r.entry.note" class="muted">"{{ r.entry.note }}"</span>
+              </div>
               <span class="dur">{{ fmt.duration(r.durationMs, { seconds: true }) }}</span>
-              <button class="ghost" @click="startEdit(r)">{{ $t('common.edit') }}</button>
-              <button class="ghost" data-test="delete" @click="del(r.entry.id)">
-                {{ $t('common.delete') }}
-              </button>
+              <div class="actions">
+                <button class="ghost" @click="startEdit(r)">{{ $t('common.edit') }}</button>
+                <button class="ghost" data-test="delete" @click="del(r.entry.id)">
+                  {{ $t('common.delete') }}
+                </button>
+              </div>
             </div>
             <!-- edit -->
             <form v-else class="row edit" @submit.prevent="saveEdit(r.entry.id)">
@@ -296,17 +300,82 @@ onMounted(async () => {
   flex-direction: column;
   gap: var(--space-2);
 }
-.list .row {
-  justify-content: flex-start;
+/* An entry: what was worked on, how long, and its actions — one line on a wide
+   screen. */
+.entry {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
-.list .title {
+.what {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+}
+.title {
   font-weight: 600;
 }
-.list .dur {
-  margin-left: auto;
+.dur {
+  flex: 0 0 auto;
   font-variant-numeric: tabular-nums;
+}
+.actions {
+  flex: 0 0 auto;
+  display: flex;
 }
 .edit {
   flex-wrap: wrap;
+}
+
+/* Phone (PHONE_MAX_WIDTH): on one line the five parts broke every word onto
+   its own line and pushed Delete off the screen. Now a small card: the task
+   and its duration on top, project · client below, the actions under that. */
+@media (max-width: 640px) {
+  .filters {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-3);
+  }
+  .filters input,
+  .filters select {
+    width: 100%;
+    min-width: 0;
+  }
+  .list {
+    gap: 0;
+  }
+  .list > li + li {
+    border-top: 1px solid var(--border);
+  }
+  .entry {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-2) 0;
+  }
+  .what {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+    gap: var(--space-2);
+  }
+  .actions button {
+    min-height: 44px;
+  }
+  .edit {
+    padding: var(--space-2) 0;
+  }
+  .edit input,
+  .edit select {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
 }
 </style>

@@ -1,10 +1,19 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { ChevronRight } from '@lucide/vue'
 import { isTauri } from '@/storage'
 import SettingRow from '@/components/settings/SettingRow.vue'
 import { APP_NAME } from '@/config/app'
+import { SETTINGS_TREE } from '@/settings/tree'
 
 const desktop = isTauri()
+const { t } = useI18n()
+// On the web this section's own setting (where the database lives) does not
+// exist: the page lists the sections under it instead of standing empty.
+const subsections = (SETTINGS_TREE.find((n) => n.id === 'data')?.children ?? []).filter(
+  (n) => desktop || !n.desktopOnly,
+)
 const dbPath = ref('')
 const dbError = ref<string | null>(null)
 // `set_db_path` does not move the file in-session; it schedules the move, and
@@ -32,7 +41,7 @@ async function changeDbFolder() {
   const folder = await open({
     directory: true,
     multiple: false,
-    title: `Choose a folder for your ${APP_NAME} data`,
+    title: t('settings.chooseDbFolder', { app: APP_NAME }),
   })
   if (typeof folder !== 'string') return
   try {
@@ -56,6 +65,7 @@ onMounted(loadDbPath)
     <h2>{{ $t('settings.nav.data') }}</h2>
 
     <SettingRow
+      v-if="desktop"
       id="data-location"
       label-key="settings.dataLocation"
       desc-key="settings.dataLocationDesc"
@@ -65,6 +75,18 @@ onMounted(loadDbPath)
         {{ $t('settings.changeFolder') }}
       </button>
     </SettingRow>
+
+    <template v-if="!desktop">
+      <p class="muted">{{ $t('settings.dataSections') }}</p>
+      <ul class="sub-links" data-test="data-subsections">
+        <li v-for="n in subsections" :key="n.id">
+          <RouterLink :to="n.path">
+            {{ $t(n.labelKey) }}
+            <ChevronRight :size="16" />
+          </RouterLink>
+        </li>
+      </ul>
+    </template>
 
     <template v-if="desktop">
       <code class="path">{{ dbPath }}</code>
@@ -77,6 +99,26 @@ onMounted(loadDbPath)
 </template>
 
 <style scoped>
+.sub-links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sub-links a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  text-decoration: none;
+}
+.sub-links a:hover {
+  background: var(--surface-hover);
+}
 .path {
   display: block;
   padding: var(--space-2) var(--space-3);
