@@ -294,4 +294,38 @@ select[aria-invalid='true'] {
   align-items: center;
   gap: var(--space-1);
 }
+
+/* Phone (PHONE_MAX_WIDTH): the selects kept their desktop widths, half-empty
+   rows that wrapped at random. Two columns at full width instead: the range
+   alone, then from and to, then the two groupings, then the view switch
+   across the width and the export under it. */
+@media (max-width: 640px) {
+  .toolbar-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: end;
+  }
+  .toolbar-row:first-child > .field:first-child {
+    grid-column: 1 / -1;
+  }
+  .field select,
+  .field input {
+    width: 100%;
+    min-width: 0;
+  }
+  .mode-toggle {
+    grid-column: 1 / -1;
+    margin-left: 0;
+    display: flex;
+  }
+  .mode-btn {
+    flex: 1 1 0;
+    min-height: 44px;
+  }
+  .export-btn {
+    grid-column: 1 / -1;
+    justify-self: end;
+    min-height: 44px;
+  }
+}
 </style>

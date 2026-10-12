@@ -363,4 +363,35 @@ function clearAll() {
   background: var(--surface);
   color: var(--text);
 }
+
+/* Phone (PHONE_MAX_WIDTH): two columns at full width, the search and the
+   archived switch across both, instead of desktop-width fields that left
+   half-empty rows and cut the search placeholder short. */
+@media (max-width: 640px) {
+  .filter-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: end;
+  }
+  .field select,
+  .field input:not([type='checkbox']),
+  .picker-btn {
+    width: 100%;
+    min-width: 0;
+  }
+  .picker-btn {
+    min-height: 40px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .field:has(input[type='text']),
+  .checkbox-field,
+  .clear-btn {
+    grid-column: 1 / -1;
+  }
+  .clear-btn {
+    justify-self: end;
+  }
+}
 </style>
