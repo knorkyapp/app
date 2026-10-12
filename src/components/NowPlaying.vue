@@ -203,7 +203,9 @@ async function togglePrimary() {
   align-items: center;
   gap: var(--space-2);
   position: relative;
-  flex: 0 0 auto;
+  /* gives way to a narrow bar down to 200px, the name shortening; below that
+     the title bar floats it instead (see useTitleBarPlayerBox) */
+  flex: 0 1 auto;
   min-width: 200px;
   height: 42px;
   padding: 0 var(--space-4) 0 4px;
@@ -242,7 +244,7 @@ async function togglePrimary() {
   fill: currentColor;
 }
 .name {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
   min-width: 0;
   max-width: 380px;
   padding: 0;

@@ -19,6 +19,28 @@ export interface PlayerBoxInput {
 const PAGE_MAX = 880
 
 /**
+ * Below this box width today's total drops its words ("Work today") and shows
+ * the time alone: the running task (200px at its narrowest) and the labelled
+ * total no longer sit side by side with room to spare.
+ */
+export const COMPACT_BELOW = 480
+/**
+ * Below this the running task leaves the bar for the floating player: even at
+ * its narrowest, beside the bare time, it would run under the controls on the
+ * right — on the desktop app, the window's own buttons.
+ */
+export const FLOAT_BELOW = 290
+
+export type TopBarFit = 'full' | 'compact' | 'float'
+
+/** How the running task and today's total fit a middle box `width` wide. */
+export function topBarFit(width: number): TopBarFit {
+  if (width < FLOAT_BELOW) return 'float'
+  if (width < COMPACT_BELOW) return 'compact'
+  return 'full'
+}
+
+/**
  * The title bar's middle box, as left and right insets: the page's own box
  * (its content column, capped at the page width and centred, as .page is), so
  * what sits at its edges lines up with the page's edges below. Narrowed where
@@ -58,6 +80,7 @@ export function useTitleBarPlayerBox(
 ) {
   const left = ref(0)
   const right = ref(0)
+  const width = ref(PAGE_MAX)
   let observer: ResizeObserver | null = null
 
   function measure() {
@@ -75,6 +98,7 @@ export function useTitleBarPlayerBox(
     })
     left.value = Math.round(box.left)
     right.value = Math.round(box.right)
+    width.value = Math.round(barRect.width - box.left - box.right)
   }
 
   onMounted(() => {
@@ -92,5 +116,5 @@ export function useTitleBarPlayerBox(
   })
   onBeforeUnmount(() => observer?.disconnect())
 
-  return { left, right }
+  return { left, right, width }
 }

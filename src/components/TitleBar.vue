@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { ListPlus, Menu, Minus, Settings, Square, X } from '@lucide/vue'
 import { useTimerStore } from '@/stores/timer'
 import { useTasksStore } from '@/stores/tasks'
@@ -12,7 +12,7 @@ import { useUiStore } from '@/stores/ui'
 import { useTaskScope } from '@/composables/useTaskScope'
 import { useWindowControls } from '@/composables/useWindowControls'
 import { useSidebarMode } from '@/composables/useSidebarMode'
-import { useTitleBarPlayerBox } from '@/composables/useTitleBarPlayerBox'
+import { topBarFit, useTitleBarPlayerBox } from '@/composables/useTitleBarPlayerBox'
 import { useCommandRegistry } from '@/composables/useKeymap'
 import { useCreateTask, type NewTaskPayload } from '@/composables/useCreateTask'
 import { restoreScope } from '@/composables/useScopeRestore'
@@ -48,6 +48,14 @@ const barEl = ref<HTMLElement | null>(null)
 const leftEl = ref<HTMLElement | null>(null)
 const rightEl = ref<HTMLElement | null>(null)
 const playerBox = useTitleBarPlayerBox(barEl, leftEl, rightEl)
+// Decided by the room the middle box has, not by the window's width: the
+// controls either side (the desktop app's window buttons among them) take
+// what they take. Tight, today's total drops its words; tighter, the running
+// task floats above the status bar, as on a phone, and the total joins the
+// controls on the right.
+const fit = computed(() => (sidebarMode.isPhone.value ? 'float' : topBarFit(playerBox.width.value)))
+const inBar = computed(() => fit.value !== 'float')
+watch(inBar, (v) => ui.setPlayerFloats(!v), { immediate: true })
 
 async function onTimerChanged() {
   await Promise.all([entries.load(todayRange()), tasks.loadTotals(), tasks.loadAll()])
@@ -123,22 +131,23 @@ onMounted(async () => {
          over the content region) so it lines up with the page; overlaid so the
          side controls don't shift. -->
     <div
-      v-if="!sidebarMode.isPhone.value"
+      v-if="inBar"
       class="tb-running"
       data-test="titlebar-running"
       :style="{ left: `${playerBox.left.value}px`, right: `${playerBox.right.value}px` }"
     >
       <div class="tb-running-inner">
         <NowPlaying @changed="onTimerChanged" />
-        <TodayTotal />
+        <TodayTotal :compact="fit === 'compact'" />
       </div>
     </div>
 
-    <!-- right: search + add task + settings + window controls; on a phone,
-         today's total too (there is no middle box). A phone, signed in, gets a
-         user menu (Settings, Sign out) instead of the settings icon. -->
+    <!-- right: search + add task + settings + window controls; with the
+         running task floating (a phone, a narrow window), today's total too.
+         A phone, signed in, gets a user menu (Settings, Sign out) instead of
+         the settings icon. -->
     <div ref="rightEl" class="tb-right">
-      <TodayTotal v-if="sidebarMode.isPhone.value" />
+      <TodayTotal v-if="!inBar" compact />
       <TaskSearch />
       <button
         class="tb-icon-btn"

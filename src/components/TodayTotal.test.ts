@@ -14,8 +14,8 @@ let taskId1: string
 let taskId2: string
 let wrapper: VueWrapper | null = null
 
-function mountIt() {
-  return mount(TodayTotal, { global: { plugins: [activePinia] } })
+function mountIt(props: { compact?: boolean } = {}) {
+  return mount(TodayTotal, { props, global: { plugins: [activePinia] } })
 }
 
 /**
@@ -78,6 +78,14 @@ describe('TodayTotal', () => {
     await flushPromises()
 
     expect(wrapper.find('[data-test="today-label"]').text()).toBe('Work today')
+    expect(wrapper.find('[data-test="today-total"]').text()).toMatch(/0s$/)
+  })
+
+  it('shows the time alone when compact, where the bar has no room for the words', async () => {
+    wrapper = mountIt({ compact: true })
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="today-label"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="today-total"]').text()).toMatch(/0s$/)
   })
 

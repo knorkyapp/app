@@ -9,6 +9,9 @@ import LiveClock from '@/components/LiveClock.vue'
 // The day's total in the title bar: "Work today" and a live clock, with the
 // per-task breakdown behind a click. Lives beside the search icon rather than
 // in the player pill, so it is there before the first timer of the day too.
+/** The time alone, without its words: where the bar has no room for them. */
+defineProps<{ compact?: boolean }>()
+
 const timer = useTimerStore()
 const tasks = useTasksStore()
 const { todayTotalMs, todayByTask } = useTodayTotal()
@@ -37,7 +40,7 @@ onUnmounted(() => document.removeEventListener('click', onDocClick))
 <template>
   <div ref="root" class="today" :class="{ running: timer.runningEntries.length > 0 }">
     <button class="total" data-test="today-total" :title="$t('top.today')" @click="toggle">
-      <span class="label" data-test="today-label">{{ $t('top.workToday') }}</span>
+      <span v-if="!compact" class="label" data-test="today-label">{{ $t('top.workToday') }}</span>
       <LiveClock :ms="todayTotalMs" />
     </button>
 
@@ -101,12 +104,6 @@ onUnmounted(() => document.removeEventListener('click', onDocClick))
   font-size: 0.76rem;
   letter-spacing: -0.02em;
   white-space: nowrap;
-}
-/* the number is the point; the words go first when the bar gets tight */
-@media (max-width: 900px) {
-  .label {
-    display: none;
-  }
 }
 
 /* the breakdown, anchored to the right edge like the other title-bar popups */
