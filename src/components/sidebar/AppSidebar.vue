@@ -13,6 +13,7 @@ import type { SidebarDrag } from '@/composables/useSidebarWidth'
 import ProjectModal from '@/components/ProjectModal.vue'
 import LoadingHint from '@/components/LoadingHint.vue'
 import SidebarAccount from '@/components/SidebarAccount.vue'
+import SidebarBrand from './SidebarBrand.vue'
 import SidebarDrawerHead from './SidebarDrawerHead.vue'
 import SidebarWorkspace from './SidebarWorkspace.vue'
 import SidebarResizeHandle from './SidebarResizeHandle.vue'
@@ -70,6 +71,7 @@ useBackCloses(
     data-test="sidebar"
   >
     <SidebarDrawerHead v-if="mode.isPhone.value" />
+    <SidebarBrand v-else :collapsed="mode.collapsed.value" class="brand-row" />
     <nav>
       <RouterLink to="/dashboard" class="navlink" :title="$t('nav.dashboard')">
         <LayoutDashboard :size="16" />
@@ -127,6 +129,12 @@ useBackCloses(
   flex-direction: column;
   gap: var(--space-4);
   min-height: 0;
+}
+.brand-row {
+  padding: 0 var(--space-3);
+}
+.sidebar.collapsed .brand-row {
+  padding: 0;
 }
 nav {
   display: flex;
