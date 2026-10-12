@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { ListPlus, Menu, Minus, Settings, Square, X } from '@lucide/vue'
 import { useTimerStore } from '@/stores/timer'
 import { useTasksStore } from '@/stores/tasks'
@@ -12,6 +12,7 @@ import { useUiStore } from '@/stores/ui'
 import { useTaskScope } from '@/composables/useTaskScope'
 import { useWindowControls } from '@/composables/useWindowControls'
 import { useSidebarMode } from '@/composables/useSidebarMode'
+import { useTitleBarPlayerBox } from '@/composables/useTitleBarPlayerBox'
 import { useCommandRegistry } from '@/composables/useKeymap'
 import { useCreateTask, type NewTaskPayload } from '@/composables/useCreateTask'
 import { restoreScope } from '@/composables/useScopeRestore'
@@ -41,6 +42,12 @@ const account = useAccountStore()
 const sidebarMode = useSidebarMode()
 
 const { desktop, minimize, toggleMaximize, close } = useWindowControls()
+
+// the running-task player sits over the page column, clear of both ends' controls
+const barEl = ref<HTMLElement | null>(null)
+const leftEl = ref<HTMLElement | null>(null)
+const rightEl = ref<HTMLElement | null>(null)
+const playerBox = useTitleBarPlayerBox(barEl, leftEl, rightEl)
 
 async function onTimerChanged() {
   await Promise.all([entries.load(todayRange()), tasks.loadTotals(), tasks.loadAll()])
@@ -82,11 +89,11 @@ onMounted(async () => {
 </script>
 
 <template>
-  <header class="titlebar" data-tauri-drag-region>
+  <header ref="barEl" class="titlebar" data-tauri-drag-region>
     <!-- left: burger menu (on a phone: the sidebar; on the web's wide screen
          none — the app menu there only repeats the settings icon), then the
          logo, which leads back to the client or project last worked in -->
-    <div class="tb-left" data-tauri-drag-region>
+    <div ref="leftEl" class="tb-left" data-tauri-drag-region>
       <button
         v-if="sidebarMode.isPhone.value"
         class="tb-icon-btn"
@@ -115,17 +122,23 @@ onMounted(async () => {
     <!-- running-task player wrapped in a page-shaped box (same max-width, centered
          over the content region) so it lines up with the page; overlaid so the
          side controls don't shift. -->
-    <div v-if="!sidebarMode.isPhone.value" class="tb-running">
+    <div
+      v-if="!sidebarMode.isPhone.value"
+      class="tb-running"
+      data-test="titlebar-running"
+      :style="{ left: `${playerBox.left.value}px`, right: `${playerBox.right.value}px` }"
+    >
       <div class="tb-running-inner">
         <NowPlaying @changed="onTimerChanged" />
+        <TodayTotal />
       </div>
     </div>
 
-    <!-- right: today's total + search + add task + settings + window controls.
-         A phone, signed in, gets a user menu (Settings, Sign out) instead of
-         the settings icon. -->
-    <div class="tb-right">
-      <TodayTotal />
+    <!-- right: search + add task + settings + window controls; on a phone,
+         today's total too (there is no middle box). A phone, signed in, gets a
+         user menu (Settings, Sign out) instead of the settings icon. -->
+    <div ref="rightEl" class="tb-right">
+      <TodayTotal v-if="sidebarMode.isPhone.value" />
       <TaskSearch />
       <button
         class="tb-icon-btn"
@@ -235,28 +248,28 @@ onMounted(async () => {
   gap: var(--space-2);
   height: 100%;
 }
-/* the running-task box overlays the content region (right of the sidebar) and
-   centers a page-width box inside it — same max-width + horizontal padding as the
-   page — so the widget lines up with the page content. Overlaid + pointer-events
-   so the burger and right-hand controls keep their positions and stay clickable. */
+/* The middle box is the page's own box (useTitleBarPlayerBox measures it), so
+   the running task sits in line with the page's left edge and today's total
+   with its right edge. Worked out from the sidebar's width instead, the box
+   missed the page by its margin and padding and ran on under the right-hand
+   controls. Narrowed where it would reach under the controls at either end.
+   Overlaid + pointer-events so those controls keep their places and stay
+   clickable. */
 .tb-running {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: var(--sidebar-w, 220px);
-  right: 0;
   display: flex;
   align-items: center;
-  padding: 0 var(--space-6);
   pointer-events: none;
-  transition: left 0.16s ease;
 }
 .tb-running-inner {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
   width: 100%;
-  max-width: 880px;
-  margin: 0 auto;
+  min-width: 0;
 }
 .tb-running-inner > * {
   pointer-events: auto;
