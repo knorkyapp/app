@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { buildWeeks, type ContribDay } from '@/utils/contributions'
 import { formatDate } from '@/utils/datetime'
 import { useSettingsStore } from '@/stores/settings'
@@ -13,9 +13,10 @@ const cols = computed(() =>
   buildWeeks(props.daily, new Date(), props.weeks ?? 53, fmt.weekStart.value),
 )
 
-// short month name above the column where a new month starts
+// short month name above the column where a new month starts, in the app's
+// language (not the browser's)
 const monthLabels = computed(() => {
-  const monthFmt = new Intl.DateTimeFormat(undefined, { month: 'short' })
+  const monthFmt = new Intl.DateTimeFormat(settings.locale, { month: 'short' })
   let prev = -1
   return cols.value.map((col) => {
     const d = new Date(col[0].date + 'T00:00')
@@ -27,6 +28,16 @@ const monthLabels = computed(() => {
   })
 })
 
+// The year runs left to right, today at the right edge. When it is wider than
+// the card (a phone), open on today rather than on last year.
+const scroller = ref<HTMLElement | null>(null)
+async function showToday() {
+  await nextTick()
+  if (scroller.value) scroller.value.scrollLeft = scroller.value.scrollWidth
+}
+onMounted(showToday)
+watch(cols, showToday)
+
 function tip(day: ContribDay): string {
   if (day.future) return ''
   return `${fmt.duration(day.ms)} · ${formatDate(day.date + 'T00:00', settings.dateFormat)}`
@@ -35,7 +46,7 @@ function tip(day: ContribDay): string {
 
 <template>
   <div class="graph">
-    <div class="scroll">
+    <div ref="scroller" class="scroll" data-test="graph-scroll">
       <div class="months">
         <span v-for="(label, i) in monthLabels" :key="i" class="month">{{ label }}</span>
       </div>
@@ -81,6 +92,10 @@ function tip(day: ContribDay): string {
 }
 .month {
   flex: 0 0 11px;
+  /* a column wide, the name running on over the empty labels after it: wider
+     than its column, each name pushed the rest right, and by the year's end
+     "Okt" sat past the last column */
+  min-width: 0;
   font-size: 0.65rem;
   color: var(--text-muted);
   white-space: nowrap;
