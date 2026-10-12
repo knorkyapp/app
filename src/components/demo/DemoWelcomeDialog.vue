@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { useDemoMode } from '@/composables/useDemoMode'
 import { useAccountStore } from '@/stores/account'
+import AppWordmark from '@/components/AppWordmark.vue'
 
 // The first thing the signed-out web app shows: sign in or create an account to
 // keep your data, or try it out knowing that nothing is kept.
@@ -20,6 +21,7 @@ onMounted(() => registerBtn.value?.focus())
       aria-modal="true"
       aria-labelledby="demo-welcome-title"
     >
+      <AppWordmark class="brand" data-test="demo-welcome-wordmark" />
       <h2 id="demo-welcome-title">{{ $t('demo.welcomeTitle') }}</h2>
       <p>{{ $t('demo.welcomeText') }}</p>
       <div class="actions">
@@ -66,6 +68,10 @@ onMounted(() => registerBtn.value?.focus())
 .dialog {
   max-width: 440px;
   width: calc(100% - var(--space-8));
+}
+.brand {
+  height: 40px;
+  align-self: flex-start;
 }
 .actions {
   display: flex;

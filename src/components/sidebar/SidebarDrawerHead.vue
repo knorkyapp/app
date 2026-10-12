@@ -1,17 +1,16 @@
 <script setup lang="ts">
 import { X } from '@lucide/vue'
-import { APP_NAME } from '@/config/app'
 import { useUiStore } from '@/stores/ui'
-import logoUrl from '@/assets/logo/logo.svg'
+import SidebarBrand from './SidebarBrand.vue'
 
-// The top of the sidebar while it is a phone's slide-in panel: the logo on
+// The top of the sidebar while it is a phone's slide-in panel: the wordmark on
 // the left, a close button on the right.
 const ui = useUiStore()
 </script>
 
 <template>
   <div class="drawer-head" data-test="sidebar-drawer-head">
-    <img class="logo" data-test="sidebar-logo" :src="logoUrl" :title="APP_NAME" alt="" />
+    <SidebarBrand />
     <button
       type="button"
       class="close"
@@ -30,11 +29,6 @@ const ui = useUiStore()
   display: flex;
   align-items: center;
   justify-content: space-between;
-}
-.logo {
-  display: block;
-  height: 36px;
-  width: auto;
 }
 .close {
   width: 34px;
