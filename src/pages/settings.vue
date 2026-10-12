@@ -16,7 +16,8 @@ const { results } = useSettingsSearch()
 
 const crumbs = computed(() => [
   { label: t('settings.title'), to: '/settings' },
-  ...trailForPath(route.path).map((node) => ({ label: t(node.labelKey) })),
+  // each section a link to itself, so the "…" of a collapsed trail leads somewhere
+  ...trailForPath(route.path).map((node) => ({ label: t(node.labelKey), to: node.path })),
 ])
 
 useBreadcrumbs(crumbs)

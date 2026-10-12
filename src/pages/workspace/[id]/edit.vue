@@ -59,7 +59,7 @@ function onCanSave(v: boolean) {
 
 const crumbs = computed(() => [
   { label: t('nav.workspaces'), to: '/settings/workspaces' },
-  { label: workspace.value?.name ?? '…', to: '/settings/workspaces' },
+  { label: workspace.value?.name ?? '…' },
   { label: t('common.edit') },
 ])
 

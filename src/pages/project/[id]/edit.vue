@@ -61,7 +61,7 @@ function onCanSave(v: boolean) {
 
 const crumbs = computed(() => [
   { label: t('nav.tasks'), to: '/' },
-  { label: project.value?.name ?? '…', to: '/' },
+  { label: project.value?.name ?? '…' },
   { label: t('common.edit') },
 ])
 
