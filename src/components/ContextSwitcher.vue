@@ -53,6 +53,14 @@ function onLabel() {
   close()
   switcher.openCurrent()
 }
+// The restore (useScopeRestore) always picks one, so nothing is picked only
+// while the lists load, or when there is nothing to pick: the list then only
+// offers to create one.
+const placeholder = computed(() => {
+  if (loading.clients.value) return t('common.loading')
+  const empty = switcher.clients.value.length === 0 && switcher.looseProjects.value.length === 0
+  return empty ? t('common.create') : t('nav.pickContext')
+})
 const labelTitle = computed(() => {
   const target = switcher.currentTarget.value
   if (target === 'client') return t('nav.openClient')
@@ -80,9 +88,7 @@ const labelTitle = computed(() => {
           <span v-if="switcher.label.value.owner" class="slash" aria-hidden="true">/</span>
           <span class="name">{{ switcher.label.value.name }}</span>
         </template>
-        <span v-else class="placeholder">{{
-          loading.clients.value ? $t('common.loading') : $t('nav.pickContext')
-        }}</span>
+        <span v-else class="placeholder">{{ placeholder }}</span>
       </button>
       <button
         type="button"

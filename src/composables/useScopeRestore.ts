@@ -28,20 +28,33 @@ function writeLast(scope: LastScope): void {
   }
 }
 
+/** Whether `id` is in neither the active list nor the archived ones. */
+function gone(id: string, items: { id: string }[], lookup: Map<string, unknown>): boolean {
+  return !lookup.has(id) && !items.some((item) => item.id === id)
+}
+
 /**
  * With no client and no project selected, and the data in: selects the client
  * or project used last on this device — or, when that is gone, the first
  * client, else the first project without one. Does nothing while a list may
  * still be on its way: a first download fills it bit by bit, and the last-used
  * client may not be among the first to arrive.
+ *
+ * A selection of something that is gone counts as none: deleted on another
+ * device, or with all of the account's data, it would leave the app on
+ * nothing, with no name to show in the title bar.
  */
 export function restoreScope(): void {
   const view = useViewStore()
   const clients = useClientsStore()
   const projects = useProjectsStore()
   const loading = useDataLoading()
-  if (view.selectedClientId || view.selectedLooseProjectId) return
   if (loading.clients.value || loading.projects.value) return
+  const clientId = view.selectedClientId
+  const looseId = view.selectedLooseProjectId
+  if (clientId && !gone(clientId, clients.items, clients.lookup)) return
+  if (looseId && !gone(looseId, projects.items, projects.lookup)) return
+  if (clientId || looseId) view.selectClient(null) // clears a gone project as well
 
   const last = readLast()
   if (last?.kind === 'client') {
@@ -104,7 +117,9 @@ export function useScopeRestore(): void {
       loading.clients.value,
       loading.projects.value,
       clients.items,
+      clients.lookup,
       projects.items,
+      projects.lookup,
     ],
     restoreScope,
     { immediate: true },
