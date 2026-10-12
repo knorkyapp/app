@@ -45,6 +45,12 @@ export interface SyncBackend {
   dismissRejection(id: number): Promise<void>
   history(table: string, rowId: string): Promise<ChangeRecord[]>
   /**
+   * Deletes all of the account's data on the server — from every device.
+   * Resolves to the number of rows deleted. This device's own copy is left to
+   * the caller (a rebuild), as is refusing while changes wait to upload.
+   */
+  deleteAccountData(): Promise<number>
+  /**
    * The data server's MCP address, from its public metadata document; `null`
    * when nobody is signed in or the server runs without MCP.
    */

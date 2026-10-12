@@ -221,6 +221,14 @@ export class SyncController {
     return this.apiFor(session, tokens).history(table, rowId)
   }
 
+  /**
+   * Deletes all of the account's data on the server, from every device. A
+   * plain request, like `history`; the caller then rebuilds this device's copy.
+   */
+  deleteAccountData(session: SyncSession, tokens: AccessTokenSource): Promise<number> {
+    return this.apiFor(session, tokens).deleteAllData()
+  }
+
   /** The data server's MCP address; `null` when it runs without MCP. */
   mcpResource(session: SyncSession, tokens: AccessTokenSource): Promise<string | null> {
     return this.apiFor(session, tokens).mcpResource()
