@@ -43,6 +43,7 @@ describe('App demo mode (the signed-out web app)', () => {
     const wrapper = await open(true)
     const dialog = wrapper.find('[data-test="demo-welcome"]')
     expect(dialog.exists()).toBe(true)
+    expect(dialog.find('[data-test="demo-welcome-wordmark"] svg').exists()).toBe(true)
     expect(dialog.find('[data-test="demo-welcome-register"]').exists()).toBe(true)
     expect(dialog.find('[data-test="demo-welcome-sign-in"]').exists()).toBe(true)
     expect(dialog.text()).toContain('Try it out')
