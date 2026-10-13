@@ -3,6 +3,7 @@ import { useI18n } from 'vue-i18n'
 import { getRepository } from '@/storage'
 import { useAccountStore } from '@/stores/account'
 import { useBackupStore } from '@/stores/backup'
+import { useTimerStore } from '@/stores/timer'
 import {
   BackupFileError,
   decodeCompleteBackup,
@@ -73,9 +74,15 @@ export function useBackupRestore(reload: () => void = () => window.location.relo
     if (phase.value !== 'confirm' || !chosen) return
     phase.value = 'restoring'
     error.value = null
+    let thaw: (() => void) | null = null
     try {
       // The database refuses too; asking first spares a pointless safety backup.
       if (account.signedIn) throw new Error(SYNC_ACTIVE_RESTORE)
+      // No timer write may land between the safety backup and the reload: a
+      // beat after the commit would write live time into a restored entry.
+      thaw = await useTimerStore().freezeWrites()
+      // A scheduled backup still writing would make this one return early.
+      await backup.settle()
       if (backup.canRun && !(await backup.runBackup(new Date(), SAFETY_FORMAT))) {
         throw new SafetyBackupFailed()
       }
@@ -83,6 +90,7 @@ export function useBackupRestore(reload: () => void = () => window.location.relo
       phase.value = 'done'
       reload()
     } catch (err) {
+      thaw?.()
       fail(err)
     }
   }

@@ -138,12 +138,21 @@ const headerSchema = z.object({
   createdAt: z.iso.datetime(),
 })
 
+// A table the backup lacks was added after it was taken, so it was empty then:
+// it is restored empty. Like a missing column, this keeps every older backup
+// restorable after a migration adds a table.
+const optionalTable = tableSchema.optional().transform((t): TableData => t ?? emptyTable())
+
 const tablesSchema = z.object(
-  Object.fromEntries(DUMP_TABLES.map((t) => [t, tableSchema])) as Record<
+  Object.fromEntries(DUMP_TABLES.map((t) => [t, optionalTable])) as Record<
     DumpTable,
-    typeof tableSchema
+    typeof optionalTable
   >,
 )
+
+function emptyTable(): TableData {
+  return { columns: ['id'], rows: [] }
+}
 
 /** Reads and checks a backup file. Throws `BackupFileError` saying why it cannot be used. */
 export async function decodeCompleteBackup(bytes: Uint8Array): Promise<CompleteBackup> {

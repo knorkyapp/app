@@ -470,7 +470,17 @@ fn write_backup(folder: &str, file_name: &str, contents: &[u8]) -> R<String> {
     // Write to a sibling temp file first, then rename: a crash mid-write leaves
     // the previous backup intact instead of a truncated one.
     let tmp = std::path::Path::new(folder).join(format!("{file_name}.part"));
-    std::fs::write(&tmp, contents).map_err(|e| e.to_string())?;
+    // Flushed to disk before the rename: otherwise a power cut right after it
+    // can leave the renamed file empty on some filesystems.
+    let written = std::fs::File::create(&tmp).and_then(|mut f| {
+        use std::io::Write;
+        f.write_all(contents)?;
+        f.sync_all()
+    });
+    if let Err(e) = written {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e.to_string());
+    }
     std::fs::rename(&tmp, &path).map_err(|e| {
         let _ = std::fs::remove_file(&tmp);
         e.to_string()

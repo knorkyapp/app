@@ -100,6 +100,14 @@ export const useBackupStore = defineStore('backup', () => {
       )
   }
 
+  /** The backup being written, for `settle`. */
+  let inFlight: Promise<boolean> | null = null
+
+  /** Resolves once no backup is being written. */
+  async function settle(): Promise<void> {
+    while (inFlight) await inFlight
+  }
+
   /**
    * Write one backup now. Resolves silently when there is nothing to write to;
    * a failure is recorded in `lastError` rather than thrown, because the
@@ -112,12 +120,19 @@ export const useBackupStore = defineStore('backup', () => {
    * trigger reports identically — the scheduler and the "Back up now" button
    * cannot drift apart, and a trigger added later gets it for free.
    */
-  async function runBackup(
+  function runBackup(
     now: Date = new Date(),
     formatId: string = strategyId.value,
   ): Promise<boolean> {
-    const dir = folder.value
-    if (!dir || !desktop || running.value) return false
+    if (!folder.value || !desktop || running.value) return Promise.resolve(false)
+    const run = writeOne(folder.value, now, formatId).finally(() => {
+      if (inFlight === run) inFlight = null
+    })
+    inFlight = run
+    return run
+  }
+
+  async function writeOne(dir: string, now: Date, formatId: string): Promise<boolean> {
     running.value = true
     lastError.value = null
     try {
@@ -180,6 +195,7 @@ export const useBackupStore = defineStore('backup', () => {
     active,
     load,
     runBackup,
+    settle,
     isDue,
     tick,
   }
