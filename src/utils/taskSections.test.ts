@@ -58,14 +58,14 @@ describe('sectionRows', () => {
     expect(sections[1].rows.map((r) => r.task.id)).toEqual(['head', 'child'])
   })
 
-  it('collects subtrees never worked into a trailing section', () => {
+  it('collects subtrees never worked into a leading section', () => {
     const rows = [row('new'), row('old')]
     const worked = new Map([['old', '2026-07-01T09:00:00.000Z']])
 
     const sections = sectionRows(rows, worked, bucketOf, 'Not started')
-    expect(sections.map((s) => s.key)).toEqual(['2026-07-01', NOT_STARTED_KEY])
-    expect(sections[1].label).toBe('Not started')
-    expect(sections[1].rows.map((r) => r.task.id)).toEqual(['new'])
+    expect(sections.map((s) => s.key)).toEqual([NOT_STARTED_KEY, '2026-07-01'])
+    expect(sections[0].label).toBe('Not started')
+    expect(sections[0].rows.map((r) => r.task.id)).toEqual(['new'])
   })
 
   it('yields one section when nothing was worked, and none for no rows', () => {
