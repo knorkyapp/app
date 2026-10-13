@@ -35,11 +35,18 @@ export function useTodayTotal() {
       map.set(e.taskId, (map.get(e.taskId) ?? 0) + timer.liveCreditedFor(e.id, now.value))
     }
     return [...map.entries()]
-      .map(([taskId, ms]) => ({
-        taskId,
-        title: tasks.lookup.get(taskId)?.title ?? t('common.unnamedTask'),
-        ms,
-      }))
+      .map(([taskId, ms]) => {
+        const task = tasks.lookup.get(taskId)
+        // `known` is false for a task this device cannot see (deleted, or not
+        // synced yet): nothing to open, so its row stays inert
+        return {
+          taskId,
+          title: task?.title ?? t('common.unnamedTask'),
+          ms,
+          known: task !== undefined,
+          done: task?.done ?? false,
+        }
+      })
       .filter((r) => r.ms > 0)
       .sort((a, b) => b.ms - a.ms)
   })
