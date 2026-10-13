@@ -113,7 +113,7 @@ const swipe = useSwipe(head, { down: () => emit('close') })
         </ul>
         <p v-else class="hint">{{ $t('top.noTimer') }}</p>
         <button
-          v-if="controls.anyOwnedRunning && timer.runningEntries.length > 1"
+          v-if="controls.anyRunning && timer.runningEntries.length > 1"
           type="button"
           class="stop-all"
           data-test="running-stop-all"

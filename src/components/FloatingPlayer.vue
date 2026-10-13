@@ -25,7 +25,7 @@ const title = computed(() =>
 const root = ref<HTMLElement | null>(null)
 useAnimatedWidth(root, () => [title.value, controls.extraCount])
 
-const label = computed(() => (controls.anyOwnedRunning ? 'top.pauseTimer' : 'tasks.startTimer'))
+const label = computed(() => (controls.anyRunning ? 'top.pauseTimer' : 'tasks.startTimer'))
 
 // Swipe the bar up (or tap +N) for the sheet of running timers; Back closes it.
 const sheetOpen = ref(false)
@@ -41,7 +41,7 @@ useBackCloses(
     v-if="title"
     ref="root"
     class="floating-player"
-    :class="{ running: controls.anyOwnedRunning }"
+    :class="{ running: controls.anyRunning }"
     data-test="floating-player"
     :style="{ '--lift': `${swipe.offset.value.y}px` }"
   >
@@ -54,7 +54,7 @@ useBackCloses(
       @click="controls.toggle()"
     >
       <svg
-        v-if="controls.anyOwnedRunning"
+        v-if="controls.anyRunning"
         class="glyph"
         viewBox="0 0 24 24"
         aria-hidden="true"
