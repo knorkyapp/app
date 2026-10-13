@@ -5,13 +5,18 @@ import type { Task, TimeEntry } from '@/domain/types'
 import { getRepository } from '@/storage'
 import { localDateKey } from '@/utils/contributions'
 import TaskHistory from '@/components/TaskHistory.vue'
+import DurationInput from '@/components/DurationInput.vue'
+import { toWholeMinutes } from '@/utils/durationInput'
 
-const props = defineProps<{ task: Task }>()
+// `showHistory`: false where the task's history is already on the page behind it.
+const props = withDefaults(defineProps<{ task: Task; showHistory?: boolean }>(), {
+  showHistory: true,
+})
 const emit = defineEmits<{ close: []; saved: [] }>()
 
 const history = ref<TimeEntry[]>([])
-const hours = ref(0)
-const minutes = ref(0)
+// today's time as typed: whole minutes, or null while it is not a duration
+const target = ref<number | null>(0)
 const saving = ref(false)
 
 function isToday(iso: string): boolean {
@@ -31,16 +36,13 @@ const todayFinishedMs = computed(() =>
 // this task's timer is running — time can't be edited while it ticks
 const running = computed(() => history.value.some((e) => e.endTime === null))
 
-const targetMs = computed(
-  () => (Math.max(0, hours.value) * 60 + Math.max(0, minutes.value)) * 60_000,
+const changed = computed(
+  () => target.value !== null && target.value !== toWholeMinutes(todayFinishedMs.value),
 )
-const changed = computed(() => targetMs.value !== todayFinishedMs.value)
 const canApply = computed(() => changed.value && !running.value && !saving.value)
 
 function syncInputs() {
-  const total = Math.round(todayFinishedMs.value / 60_000)
-  hours.value = Math.floor(total / 60)
-  minutes.value = total % 60
+  target.value = toWholeMinutes(todayFinishedMs.value)
 }
 
 async function load(taskId: string) {
@@ -70,15 +72,15 @@ async function apply() {
     // replace today's logged entries with a single entry of the chosen duration
     for (const e of todayFinished.value) await repo.deleteEntry(e.id)
 
-    const target = targetMs.value
-    if (target > 0) {
+    const ms = target.value ?? 0
+    if (ms > 0) {
       const now = Date.now()
       const start = new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())
       const todayStartMs = start.getTime()
       const elapsed = now - todayStartMs
       // keep the entry within today; only spill into the future if target exceeds elapsed time
-      const startMs = target <= elapsed ? now - target : todayStartMs
-      const endMs = target <= elapsed ? now : todayStartMs + target
+      const startMs = ms <= elapsed ? now - ms : todayStartMs
+      const endMs = ms <= elapsed ? now : todayStartMs + ms
       await repo.createEntry({
         taskId: props.task.id,
         startTime: new Date(startMs).toISOString(),
@@ -109,35 +111,10 @@ async function apply() {
         </button>
       </header>
 
-      <div class="today">
-        <span class="lbl">{{ $t('editTime.today') }}</span>
+      <form class="today" @submit.prevent="apply">
         <div class="time-inputs">
-          <label class="num">
-            <input
-              v-model.number="hours"
-              data-test="edit-hours"
-              type="number"
-              min="0"
-              step="1"
-              :disabled="running"
-              @keyup.enter="apply"
-            />
-            <span class="unit">{{ $t('editTime.hours') }}</span>
-          </label>
-          <label class="num">
-            <input
-              v-model.number="minutes"
-              data-test="edit-minutes"
-              type="number"
-              min="0"
-              max="59"
-              step="1"
-              :disabled="running"
-              @keyup.enter="apply"
-            />
-            <span class="unit">{{ $t('editTime.minutes') }}</span>
-          </label>
-          <button class="apply" data-test="edit-apply" :disabled="!canApply" @click="apply">
+          <DurationInput v-model="target" :label="$t('editTime.today')" :disabled="running" />
+          <button type="submit" class="apply" data-test="edit-apply" :disabled="!canApply">
             {{ $t('editTime.apply') }}
           </button>
         </div>
@@ -145,9 +122,14 @@ async function apply() {
           {{ $t('editTime.runningHint') }}
         </p>
         <p v-else class="muted hint">{{ $t('editTime.todayHint') }}</p>
-      </div>
+      </form>
 
-      <TaskHistory :entries="history" @changed="onHistoryChanged" />
+      <TaskHistory
+        v-if="showHistory"
+        :task-id="task.id"
+        :entries="history"
+        @changed="onHistoryChanged"
+      />
     </div>
   </div>
 </template>
@@ -202,32 +184,15 @@ async function apply() {
   flex-direction: column;
   gap: var(--space-2);
 }
-.lbl {
-  font-size: 0.85rem;
-  color: var(--text-muted);
-}
 .time-inputs {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-2);
-}
-.num {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-.num input {
-  width: 4.5rem;
-}
-.num input:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-.unit {
-  color: var(--text-muted);
 }
 .apply {
   margin-left: auto;
+  /* level with the field, below its label */
+  margin-top: calc(0.78rem * 1.5 + var(--space-1));
 }
 .apply:disabled {
   opacity: 0.5;

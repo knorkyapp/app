@@ -47,7 +47,7 @@ describe('EditTimeModal', () => {
   })
   afterEach(() => __setRepository(null))
 
-  it("overrides today's total with the entered hours/minutes", async () => {
+  it("overrides today's total with the duration typed", async () => {
     const repo = await getRepository()
     const p = await repo.createProject({ name: 'Website', color: '#00ff00', workspaceId: 'w1' })
     const task = await repo.createTask({ projectId: p.id, title: 'Build' })
@@ -55,9 +55,8 @@ describe('EditTimeModal', () => {
     const wrapper = mount(EditTimeModal, { props: { task: makeTask(task.id) } })
     await flushPromises()
 
-    await wrapper.find('[data-test="edit-hours"]').setValue(2)
-    await wrapper.find('[data-test="edit-minutes"]').setValue(30)
-    await wrapper.find('[data-test="edit-apply"]').trigger('click')
+    await wrapper.find('[data-test="duration-field"]').setValue('2h30')
+    await wrapper.find('form').trigger('submit')
     await flushPromises()
 
     expect(await todayTrackedSeconds(task.id)).toBe(2.5 * 3600)
@@ -79,12 +78,42 @@ describe('EditTimeModal', () => {
     const wrapper = mount(EditTimeModal, { props: { task: makeTask(task.id) } })
     await flushPromises()
 
-    await wrapper.find('[data-test="edit-hours"]').setValue(3)
-    await wrapper.find('[data-test="edit-minutes"]').setValue(0)
-    await wrapper.find('[data-test="edit-apply"]').trigger('click')
+    await wrapper.find('[data-test="duration-field"]').setValue('3:00')
+    await wrapper.find('form').trigger('submit')
     await flushPromises()
 
     expect(await todayTrackedSeconds(task.id)).toBe(3 * 3600) // not 4h
+  })
+
+  it('saves nothing for text that is not a duration, and says why', async () => {
+    const repo = await getRepository()
+    const p = await repo.createProject({ name: 'Website', color: '#00ff00', workspaceId: 'w1' })
+    const task = await repo.createTask({ projectId: p.id, title: 'Build' })
+    const wrapper = mount(EditTimeModal, { props: { task: makeTask(task.id) } })
+    await flushPromises()
+
+    const field = wrapper.find('[data-test="duration-field"]')
+    await field.setValue('1:75')
+    await field.trigger('keydown', { key: 'Enter' })
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="duration-error"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="edit-apply"]').attributes('disabled')).toBeDefined()
+    expect(await todayTrackedSeconds(task.id)).toBe(0)
+  })
+
+  it('leaves out the history where the page already shows it', async () => {
+    const repo = await getRepository()
+    const p = await repo.createProject({ name: 'Website', color: '#00ff00', workspaceId: 'w1' })
+    const task = await repo.createTask({ projectId: p.id, title: 'Build' })
+
+    const shown = mount(EditTimeModal, { props: { task: makeTask(task.id) } })
+    const hidden = mount(EditTimeModal, { props: { task: makeTask(task.id), showHistory: false } })
+    await flushPromises()
+
+    expect(shown.find('.history').exists()).toBe(true)
+    expect(hidden.find('.history').exists()).toBe(false)
   })
 
   it('disables editing while the task timer is running', async () => {
@@ -98,7 +127,7 @@ describe('EditTimeModal', () => {
 
     // inputs + apply disabled, hint shown
     expect(wrapper.find('[data-test="edit-running-hint"]').exists()).toBe(true)
-    expect(wrapper.find('[data-test="edit-hours"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.find('[data-test="duration-field"]').attributes('disabled')).toBeDefined()
     expect(wrapper.find('[data-test="edit-apply"]').attributes('disabled')).toBeDefined()
 
     // a click does nothing; the running timer is untouched and no entry was logged

@@ -113,8 +113,9 @@ describe('parseDurationInput', () => {
     expect(parseDurationInput('0:05')).toBe(300_000)
   })
 
-  it('reads a bare number as minutes', () => {
-    expect(parseDurationInput('90')).toBe(5_400_000)
+  it('reads a bare number as hours', () => {
+    expect(parseDurationInput('2')).toBe(7_200_000)
+    expect(parseDurationInput('1.5')).toBe(5_400_000)
     expect(parseDurationInput('0')).toBe(0)
   })
 
