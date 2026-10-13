@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { Check } from '@lucide/vue'
 import type { Task, TimeEntry } from '@/domain/types'
 import { formatDate } from '@/utils/datetime'
+import { localDateKey } from '@/utils/contributions'
 import { getRepository } from '@/storage'
 import { useSettingsStore } from '@/stores/settings'
 import { useTasksStore } from '@/stores/tasks'
@@ -62,8 +63,15 @@ const billingCurrency = computed(() => {
 })
 const taskWorkspaceId = computed(() => projects.lookup.get(props.task.projectId)?.workspaceId ?? '')
 
-// total tracked time on this task (sum of its entries) — shown for done tasks
-const totalTrackedMs = computed(() => history.value.reduce((sum, e) => sum + e.durationMs, 0))
+// Today's credited time on this task: what the edit-time dialog behind it
+// sets, so the number and the dialog never disagree. The task's total is in
+// the player above it, and in the history below.
+const todayMs = computed(() => {
+  const today = localDateKey(new Date())
+  return history.value
+    .filter((e) => e.endTime !== null && localDateKey(new Date(e.startTime)) === today)
+    .reduce((sum, e) => sum + e.durationMs, 0)
+})
 
 // there's no stored completion timestamp, so use the last worked date (the most
 // recent time entry) as the completed date; fall back to updatedAt if never tracked
@@ -238,7 +246,7 @@ async function onTagsChange(tagIds: string[]) {
 
     <!-- It follows the title above it rather than the description field below:
          both are click-to-edit values, not boxes you type into. -->
-    <TaskTimeField :ms="totalTrackedMs" @edit="editingTime = true" />
+    <TaskTimeField :ms="todayMs" @edit="editingTime = true" />
 
     <dl class="meta">
       <dt>{{ $t('taskInfo.created') }}</dt>
