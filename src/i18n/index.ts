@@ -108,6 +108,7 @@ const en = {
   nav: {
     tasks: 'Tasks',
     breadcrumb: 'Breadcrumb',
+    hiddenCrumbs: 'Show the hidden part of the path',
     dashboard: 'Dashboard',
     signIn: 'Sign in',
     calendar: 'Calendar',
@@ -1147,6 +1148,7 @@ const de: typeof en = {
   nav: {
     tasks: 'Aufgaben',
     breadcrumb: 'Navigationspfad',
+    hiddenCrumbs: 'Ausgeblendeten Teil des Pfads zeigen',
     dashboard: 'Dashboard',
     signIn: 'Anmelden',
     calendar: 'Kalender',

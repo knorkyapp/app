@@ -32,8 +32,8 @@ onMounted(async () => {
 })
 
 const crumbs = computed(() => [
-  { label: t('nav.clients'), to: '/clients' },
-  { label: clientName.value ?? '…', to: '/' },
+  { label: t('nav.clients'), to: '/clients', inTitleBar: true },
+  { label: clientName.value ?? '…', to: '/', inTitleBar: true },
   { label: task.value?.title ?? '…' },
 ])
 

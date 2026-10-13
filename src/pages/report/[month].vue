@@ -114,8 +114,8 @@ const scopeName = computed(() => scopeClient.value?.name ?? t('report.allClients
 const crumbs = computed(() => {
   const base = scopeClient.value
     ? [
-        { label: t('nav.clients'), to: '/clients' },
-        { label: scopeClient.value.name, to: '/' },
+        { label: t('nav.clients'), to: '/clients', inTitleBar: true },
+        { label: scopeClient.value.name, to: '/', inTitleBar: true },
         { label: t('nav.dashboard'), to: '/client' },
       ]
     : [{ label: t('nav.dashboard'), to: '/dashboard' }]
