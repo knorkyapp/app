@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { CalendarDays, List } from '@lucide/vue'
+import { CalendarDays, List, Plus, Trash2 } from '@lucide/vue'
 import type { TimeEntry } from '@/domain/types'
 import { formatDate } from '@/utils/datetime'
 import { localDateKey } from '@/utils/contributions'
@@ -11,10 +11,12 @@ import { useToastsStore } from '@/stores/toasts'
 import { planTrackedTimeEdit, type EntryEdit } from '@/utils/trackedTimeEdit'
 import { useFormat } from '@/composables/useFormat'
 import EditableDuration from '@/components/EditableDuration.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import AddTimeForm from '@/components/task/AddTimeForm.vue'
 
 // Newest-first list of a task's time entries (parent owns loading).
-const props = defineProps<{ entries: TimeEntry[] }>()
-// A row was retimed; the parent reloads what it owns.
+const props = defineProps<{ taskId: string; entries: TimeEntry[] }>()
+// A row was retimed, added or deleted; the parent reloads what it owns.
 const emit = defineEmits<{ changed: [] }>()
 
 const { t } = useI18n()
@@ -115,6 +117,45 @@ async function applyEdits(edits: EntryEdit[], entries: TimeEntry[]): Promise<voi
   }
 }
 
+// ---- adding and deleting ----
+
+const adding = ref(false)
+function onAdded() {
+  adding.value = false
+  emit('changed')
+}
+
+// A row to delete, waiting for the user to confirm: a day row takes all of
+// that day's entries with it, as retiming it does.
+const deleting = ref<DayRow | EntryRow | null>(null)
+const deleteMessage = computed(() => {
+  const row = deleting.value
+  if (!row) return ''
+  if (row.type === 'day') {
+    return t('taskInfo.deleteDayDesc', { duration: fmt.duration(row.totalMs), date: row.label })
+  }
+  const e = row.entry
+  return t('taskInfo.deleteEntryDesc', {
+    duration: fmt.duration(entryMs(e)),
+    date: formatDate(e.startTime, settings.dateFormat),
+    range: `${timeOfDay(e.startTime)}–${timeOfDay(e.endTime ?? e.startTime)}`,
+  })
+})
+
+async function confirmDelete(): Promise<void> {
+  const row = deleting.value
+  deleting.value = null
+  if (!row) return
+  const entries = row.type === 'day' ? row.entries : [row.entry]
+  try {
+    const repo = await getRepository()
+    for (const e of entries) await repo.deleteEntry(e.id)
+  } catch (e) {
+    toasts.show({ message: t('taskInfo.deleteFailed', { message: (e as Error).message }) })
+  }
+  emit('changed') // also after a failure part-way: some rows may be gone
+}
+
 async function retime(row: DayRow | EntryRow, targetMs: number): Promise<void> {
   const entries = row.type === 'day' ? row.entries : [row.entry]
   const edits = planTrackedTimeEdit(entries, targetMs)
@@ -137,6 +178,16 @@ async function retime(row: DayRow | EntryRow, targetMs: number): Promise<void> {
           {{ fmt.duration(totalMs, { seconds: true }) }}
         </span>
         <button
+          class="icon"
+          data-test="history-add"
+          :title="$t('taskInfo.addTime')"
+          :aria-label="$t('taskInfo.addTime')"
+          :aria-expanded="adding"
+          @click="adding = !adding"
+        >
+          <Plus :size="16" />
+        </button>
+        <button
           v-if="entries.length"
           class="icon group-toggle"
           data-test="history-toggle"
@@ -147,6 +198,8 @@ async function retime(row: DayRow | EntryRow, targetMs: number): Promise<void> {
         </button>
       </div>
     </div>
+
+    <AddTimeForm v-if="adding" :task-id="taskId" @added="onAdded" @cancel="adding = false" />
 
     <p v-if="entries.length === 0" class="muted empty" data-test="history-empty">
       {{ $t('taskInfo.noHistory') }}
@@ -171,6 +224,16 @@ async function retime(row: DayRow | EntryRow, targetMs: number): Promise<void> {
               :title="$t('taskInfo.editDuration')"
               @save="retime(row, $event)"
             />
+            <button
+              v-if="!row.running"
+              class="icon delete"
+              data-test="history-delete"
+              :title="$t('taskInfo.deleteDay')"
+              :aria-label="$t('taskInfo.deleteDay')"
+              @click="deleting = row"
+            >
+              <Trash2 :size="14" />
+            </button>
           </span>
         </li>
         <li v-else class="entry" data-test="history-entry">
@@ -190,15 +253,36 @@ async function retime(row: DayRow | EntryRow, targetMs: number): Promise<void> {
           <span v-if="row.entry.endTime === null" class="entry-running">
             {{ $t('taskInfo.running') }}
           </span>
-          <EditableDuration
-            v-else
-            :ms="entryMs(row.entry)"
-            :title="$t('taskInfo.editDuration')"
-            @save="retime(row, $event)"
-          />
+          <span v-else class="entry-right">
+            <EditableDuration
+              :ms="entryMs(row.entry)"
+              :title="$t('taskInfo.editDuration')"
+              @save="retime(row, $event)"
+            />
+            <button
+              class="icon delete"
+              data-test="history-delete"
+              :title="$t('taskInfo.deleteEntry')"
+              :aria-label="$t('taskInfo.deleteEntry')"
+              @click="deleting = row"
+            >
+              <Trash2 :size="14" />
+            </button>
+          </span>
         </li>
       </template>
     </ul>
+
+    <ConfirmDialog
+      v-if="deleting"
+      :title="
+        deleting.type === 'day' ? $t('taskInfo.deleteDayTitle') : $t('taskInfo.deleteEntryTitle')
+      "
+      :message="deleteMessage"
+      :confirm-label="$t('common.delete')"
+      @confirm="confirmDelete"
+      @cancel="deleting = null"
+    />
   </section>
 </template>
 
@@ -248,6 +332,13 @@ async function retime(row: DayRow | EntryRow, targetMs: number): Promise<void> {
 .icon:hover {
   background: var(--surface-hover);
   color: var(--text);
+}
+.icon.delete {
+  width: 26px;
+  height: 26px;
+}
+.icon.delete:hover {
+  color: var(--danger);
 }
 .empty {
   margin: 0;

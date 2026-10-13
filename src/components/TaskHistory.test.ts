@@ -70,7 +70,7 @@ describe('TaskHistory', () => {
   afterEach(() => __setRepository(null))
 
   it('shows the weekday and the exact day total on a grouped row', () => {
-    const wrapper = mount(TaskHistory, { props: { entries: [entry()] } })
+    const wrapper = mount(TaskHistory, { props: { taskId: 't1', entries: [entry()] } })
 
     const day = wrapper.find('[data-test="history-day"]')
     expect(day.find('[data-test="history-weekday"]').text()).toBe('Wed')
@@ -80,6 +80,7 @@ describe('TaskHistory', () => {
   it('sums a day to the second across its entries', () => {
     const wrapper = mount(TaskHistory, {
       props: {
+        taskId: 't1',
         entries: [
           entry({ id: 'a' }), // 1h 0m 30s
           entry({
@@ -97,7 +98,7 @@ describe('TaskHistory', () => {
   })
 
   it('shows the weekday, an hour:minute range and an exact duration per entry', async () => {
-    const wrapper = mount(TaskHistory, { props: { entries: [entry()] } })
+    const wrapper = mount(TaskHistory, { props: { taskId: 't1', entries: [entry()] } })
     await wrapper.find('[data-test="history-toggle"]').trigger('click') // grouped → flat
 
     const row = wrapper.find('[data-test="history-entry"]')
@@ -110,13 +111,15 @@ describe('TaskHistory', () => {
   })
 
   it('labels a running entry instead of giving it a duration', () => {
-    const wrapper = mount(TaskHistory, { props: { entries: [entry({ endTime: null })] } })
+    const wrapper = mount(TaskHistory, {
+      props: { taskId: 't1', entries: [entry({ endTime: null })] },
+    })
     expect(wrapper.find('[data-test="history-day"] .entry-running').exists()).toBe(true)
   })
 
   it('retimes a day from its total and reports the change', async () => {
     const { taskId, entries } = await seed(3_600_000, '2026-07-01T10:00:00.000Z')
-    const wrapper = mount(TaskHistory, { props: { entries } })
+    const wrapper = mount(TaskHistory, { props: { taskId: 't1', entries } })
 
     await wrapper.find('[data-test="history-day"] [data-test="duration-edit"]').trigger('click')
     const input = wrapper.find('[data-test="duration-input"]')
@@ -132,7 +135,7 @@ describe('TaskHistory', () => {
 
   it('retimes a single entry without moving its start', async () => {
     const { taskId, entries } = await seed(3_600_000, '2026-07-01T10:00:00.000Z')
-    const wrapper = mount(TaskHistory, { props: { entries } })
+    const wrapper = mount(TaskHistory, { props: { taskId: 't1', entries } })
     await wrapper.find('[data-test="history-toggle"]').trigger('click') // grouped → flat
 
     const input = await editDuration(wrapper, '[data-test="history-entry"]', '15m')
@@ -147,7 +150,7 @@ describe('TaskHistory', () => {
 
   it('deletes the entry when the time is set to zero', async () => {
     const { taskId, entries } = await seed(3_600_000, '2026-07-01T10:00:00.000Z')
-    const wrapper = mount(TaskHistory, { props: { entries } })
+    const wrapper = mount(TaskHistory, { props: { taskId: 't1', entries } })
 
     await editDuration(wrapper, '[data-test="history-day"]', '0')
     await flushPromises()
@@ -158,7 +161,7 @@ describe('TaskHistory', () => {
 
   it('keeps unreadable text in the field and writes nothing', async () => {
     const { taskId, entries } = await seed(3_600_000, '2026-07-01T10:00:00.000Z')
-    const wrapper = mount(TaskHistory, { props: { entries } })
+    const wrapper = mount(TaskHistory, { props: { taskId: 't1', entries } })
 
     await editDuration(wrapper, '[data-test="history-day"]', 'soon')
     await flushPromises()
@@ -170,7 +173,7 @@ describe('TaskHistory', () => {
 
   it('cancels on Escape', async () => {
     const { taskId, entries } = await seed(3_600_000, '2026-07-01T10:00:00.000Z')
-    const wrapper = mount(TaskHistory, { props: { entries } })
+    const wrapper = mount(TaskHistory, { props: { taskId: 't1', entries } })
 
     await wrapper.find('[data-test="history-day"] [data-test="duration-edit"]').trigger('click')
     await wrapper.find('[data-test="duration-input"]').setValue('9h')
@@ -182,7 +185,9 @@ describe('TaskHistory', () => {
   })
 
   it('offers no editing while the row is still running', async () => {
-    const wrapper = mount(TaskHistory, { props: { entries: [entry({ endTime: null })] } })
+    const wrapper = mount(TaskHistory, {
+      props: { taskId: 't1', entries: [entry({ endTime: null })] },
+    })
     expect(wrapper.find('[data-test="duration-edit"]').exists()).toBe(false)
 
     await wrapper.find('[data-test="history-toggle"]').trigger('click') // grouped → flat
@@ -195,12 +200,90 @@ describe('TaskHistory', () => {
     settings.timeFormat = '24h'
     settings.locale = 'en'
     const { entries } = await seed(3_630_000, localIso(2026, 7, 1, 10, 0, 30))
-    const wrapper = mount(TaskHistory, { props: { entries } })
+    const wrapper = mount(TaskHistory, { props: { taskId: 't1', entries } })
     await flushPromises()
     await wrapper.find('[data-test="history-toggle"]').trigger('click') // grouped → flat, so
     // the entry range (a time-of-day) is on screen alongside the duration
     expect(wrapper.text()).toContain('1:00:30')
     expect(wrapper.text()).toContain('10:00') // the entry's end, in 24h
     expect(wrapper.text()).not.toMatch(/[AP]M/)
+  })
+
+  it('adds time for any day, and tells the host', async () => {
+    const { taskId } = await seed(3_600_000, localIso(2026, 7, 1, 10, 0))
+    const wrapper = mount(TaskHistory, { props: { taskId, entries: [] } })
+
+    await wrapper.find('[data-test="history-add"]').trigger('click')
+    await wrapper.find('[data-test="add-time-day"]').setValue('2026-06-15')
+    await wrapper.find('[data-test="add-time-duration"]').setValue('1h 30m')
+    await wrapper.find('[data-test="add-time-form"]').trigger('submit')
+    await flushPromises()
+
+    const added = (await (await getRepository()).listEntriesByTask(taskId)).find(
+      (e) => e.startTime === localIso(2026, 6, 15, 9, 0),
+    )
+    expect(added?.endTime).toBe(localIso(2026, 6, 15, 10, 30))
+    expect(wrapper.emitted('changed')).toHaveLength(1)
+    expect(wrapper.find('[data-test="add-time-form"]').exists()).toBe(false)
+  })
+
+  it('says so when the duration cannot be read, and adds nothing', async () => {
+    const { taskId } = await seed(3_600_000, localIso(2026, 7, 1, 10, 0))
+    const wrapper = mount(TaskHistory, { props: { taskId, entries: [] } })
+
+    await wrapper.find('[data-test="history-add"]').trigger('click')
+    await wrapper.find('[data-test="add-time-duration"]').setValue('lots')
+    await wrapper.find('[data-test="add-time-form"]').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="add-time-invalid"]').exists()).toBe(true)
+    expect(await storedMs(taskId)).toBe(3_600_000)
+    expect(wrapper.emitted('changed')).toBeUndefined()
+  })
+
+  it('deletes an entry only once the user confirms', async () => {
+    const { taskId, entries } = await seed(3_600_000, localIso(2026, 7, 1, 10, 0))
+    const wrapper = mount(TaskHistory, { props: { taskId, entries }, attachTo: document.body })
+    await wrapper.find('[data-test="history-toggle"]').trigger('click') // grouped → flat
+
+    await wrapper.find('[data-test="history-entry"] [data-test="history-delete"]').trigger('click')
+    expect(wrapper.find('[data-test="confirm-dialog"]').text()).toContain('1h 0m')
+    await wrapper.find('[data-test="confirm-cancel"]').trigger('click')
+    await flushPromises()
+    expect(await storedMs(taskId)).toBe(3_600_000)
+
+    await wrapper.find('[data-test="history-entry"] [data-test="history-delete"]').trigger('click')
+    await wrapper.find('[data-test="confirm-ok"]').trigger('click')
+    await flushPromises()
+    expect(await storedMs(taskId)).toBe(0)
+    expect(wrapper.emitted('changed')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it("deletes all of a day's entries from its grouped row", async () => {
+    const { taskId } = await seed(3_600_000, localIso(2026, 7, 1, 10, 0))
+    const repo = await getRepository()
+    await repo.createEntry({
+      taskId,
+      startTime: localIso(2026, 7, 1, 14, 0),
+      endTime: localIso(2026, 7, 1, 14, 30),
+    })
+    const entries = await repo.listEntriesByTask(taskId)
+    const wrapper = mount(TaskHistory, { props: { taskId, entries } })
+
+    await wrapper.find('[data-test="history-day"] [data-test="history-delete"]').trigger('click')
+    await wrapper.find('[data-test="confirm-ok"]').trigger('click')
+    await flushPromises()
+
+    expect(await storedMs(taskId)).toBe(0)
+  })
+
+  it('offers no delete for a running entry', async () => {
+    const wrapper = mount(TaskHistory, {
+      props: { taskId: 't1', entries: [entry({ endTime: null })] },
+    })
+    expect(wrapper.find('[data-test="history-delete"]').exists()).toBe(false)
+    await wrapper.find('[data-test="history-toggle"]').trigger('click')
+    expect(wrapper.find('[data-test="history-delete"]').exists()).toBe(false)
   })
 })

@@ -147,7 +147,7 @@ async function apply() {
         <p v-else class="muted hint">{{ $t('editTime.todayHint') }}</p>
       </div>
 
-      <TaskHistory :entries="history" @changed="onHistoryChanged" />
+      <TaskHistory :task-id="task.id" :entries="history" @changed="onHistoryChanged" />
     </div>
   </div>
 </template>
