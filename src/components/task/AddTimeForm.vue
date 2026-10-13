@@ -4,9 +4,8 @@ import { useI18n } from 'vue-i18n'
 import { getRepository } from '@/storage'
 import { useToastsStore } from '@/stores/toasts'
 import { localDateKey } from '@/utils/contributions'
-import { parseDurationInput } from '@/utils/duration'
 import { manualEntryRange } from '@/utils/manualEntry'
-import { vFocusEnd } from '@/utils/textarea'
+import DurationInput from '@/components/DurationInput.vue'
 
 // Time worked without the timer, added for any day: the day and how long.
 // Where on that day's clock it lands is manualEntryRange's call.
@@ -16,22 +15,16 @@ const emit = defineEmits<{ added: []; cancel: [] }>()
 const { t } = useI18n()
 const toasts = useToastsStore()
 const day = ref(localDateKey(new Date()))
-const duration = ref('')
-const invalid = ref(false)
+const duration = ref<number | null>(null) // DurationInput says what is wrong while null
 const saving = ref(false)
 
-const range = computed(() => {
-  const ms = parseDurationInput(duration.value)
-  return ms === null ? null : manualEntryRange(day.value, ms, Date.now())
-})
+const range = computed(() =>
+  duration.value === null ? null : manualEntryRange(day.value, duration.value, Date.now()),
+)
 
 async function add() {
-  if (saving.value) return
   const r = range.value
-  if (!r) {
-    invalid.value = true
-    return
-  }
+  if (saving.value || !r) return
   saving.value = true
   try {
     const repo = await getRepository()
@@ -56,27 +49,17 @@ async function add() {
       <span class="lbl">{{ $t('taskInfo.addTimeDay') }}</span>
       <input v-model="day" type="date" required data-test="add-time-day" />
     </label>
-    <label class="field">
-      <span class="lbl">{{ $t('taskInfo.addTimeDuration') }}</span>
-      <input
-        v-model="duration"
-        v-focus-end
-        type="text"
-        :class="{ invalid }"
-        :placeholder="$t('taskInfo.addTimeHint')"
-        :aria-invalid="invalid"
-        data-test="add-time-duration"
-        @input="invalid = false"
-      />
-    </label>
-    <p v-if="invalid" class="error" role="alert" data-test="add-time-invalid">
-      {{ $t('taskInfo.addTimeInvalid') }}
-    </p>
+    <DurationInput
+      v-model="duration"
+      :label="$t('taskInfo.addTimeDuration')"
+      :allow-zero="false"
+      autofocus
+    />
     <div class="actions">
       <button type="button" class="secondary" data-test="add-time-cancel" @click="emit('cancel')">
         {{ $t('common.cancel') }}
       </button>
-      <button type="submit" :disabled="saving" data-test="add-time-save">
+      <button type="submit" :disabled="saving || !range" data-test="add-time-save">
         {{ $t('taskInfo.addTime') }}
       </button>
     </div>
@@ -86,7 +69,8 @@ async function add() {
 <style scoped>
 .add-time {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* side by side where they fit, stacked on a phone */
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
   gap: var(--space-2) var(--space-3);
   padding: var(--space-3);
   background: var(--bg);
@@ -107,15 +91,6 @@ async function add() {
   width: 100%;
   min-width: 0;
   font-variant-numeric: tabular-nums;
-}
-.field input.invalid {
-  border-color: var(--danger);
-}
-.error {
-  grid-column: 1 / -1;
-  margin: 0;
-  font-size: 0.8rem;
-  color: var(--danger);
 }
 .actions {
   grid-column: 1 / -1;

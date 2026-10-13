@@ -153,9 +153,11 @@ describe('TaskDetails', () => {
 
     await wrapper.find('[data-test="task-total"]').trigger('click')
     await flushPromises()
-    await wrapper.find('[data-test="edit-hours"]').setValue(2)
-    await wrapper.find('[data-test="edit-minutes"]').setValue(30)
-    await wrapper.find('[data-test="edit-apply"]').trigger('click')
+    // the history is on the page already, so the dialog leaves it out
+    const dialog = wrapper.find('[data-test="edit-time-modal"]')
+    expect(dialog.find('.history').exists()).toBe(false)
+    await dialog.find('[data-test="duration-field"]').setValue('2:30')
+    await dialog.find('form').trigger('submit')
     await flushPromises()
 
     expect(wrapper.find('[data-test="task-total"]').text()).toBe('2h 30m')
