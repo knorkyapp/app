@@ -252,7 +252,7 @@ async function onAlongside(): Promise<void> {
   display: inline-flex;
   align-items: baseline;
   gap: 3px;
-  font-size: 0.95rem;
+  font-size: 1.2rem;
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
