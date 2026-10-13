@@ -6,14 +6,14 @@ import { ownedByThisDevice, useTimerStore } from '@/stores/timer'
 import { useTasksStore } from '@/stores/tasks'
 import { useProjectsStore } from '@/stores/projects'
 import { useClientsStore } from '@/stores/clients'
-import { useSettingsStore } from '@/stores/settings'
 import { useElapsed } from '@/composables/useElapsed'
 import { useTaskTotal } from '@/composables/useTaskTotal'
 import { useTimerControls } from '@/composables/useTimerControls'
 import { useFormat } from '@/composables/useFormat'
 import { elsewhereLabelKey } from '@/sync/assistant'
 import LiveClock from '@/components/LiveClock.vue'
-import StopIcon from '@/components/icons/StopIcon.vue'
+import TaskTransportLane from '@/components/task/TaskTransportLane.vue'
+import TaskTitleEdit from '@/components/task/TaskTitleEdit.vue'
 
 const props = defineProps<{ task: Task }>()
 
@@ -21,7 +21,6 @@ const timer = useTimerStore()
 const tasks = useTasksStore()
 const projects = useProjectsStore()
 const clients = useClientsStore()
-const settings = useSettingsStore()
 // reactive() so the nested computeds unwrap in the template, as in NowPlaying
 const controls = reactive(useTimerControls())
 const { taskTotalMs } = useTaskTotal()
@@ -102,42 +101,31 @@ async function onAlongside(): Promise<void> {
     :style="{ '--c': accent }"
     data-test="task-player"
   >
-    <!-- done tasks get a reopen button in the transport slot; ▶ returns once open -->
+    <!-- The transport lane a task card leads with, so the same control looks
+         the same in both places; the round button is NowPlaying's alone. A
+         done task gets a reopen lane in its slot; ▶ returns once it is open. -->
     <button
       v-if="task.done"
       type="button"
-      class="pp reopen"
+      class="lane reopen"
       data-test="player-reopen"
       :title="$t('tasks.markNotDone')"
       :aria-label="$t('tasks.markNotDone')"
       @click="onReopen"
     >
-      <RotateCcw :size="20" />
+      <RotateCcw :size="18" />
     </button>
-    <button
+    <TaskTransportLane
       v-else
-      type="button"
-      class="pp"
-      :class="{ stopping: running }"
+      :running="running"
       data-test="player-toggle"
-      :style="running ? {} : { background: settings.indicatorColor }"
-      :title="running ? $t('top.stopTimer') : $t('tasks.startTimer')"
-      @click="onToggle"
-    >
-      <!-- the stop disc fills the button: the same stop as everywhere else -->
-      <StopIcon v-if="running" :size="44" />
-      <svg v-else class="glyph" viewBox="0 0 24 24" aria-hidden="true">
-        <polygon
-          points="9,6.5 17.5,12 9,17.5"
-          stroke="currentColor"
-          stroke-width="2.4"
-          stroke-linejoin="round"
-        />
-      </svg>
-    </button>
+      @start="onToggle"
+      @stop="onToggle"
+    />
 
     <div class="meta">
-      <span class="np-title" data-test="player-title">{{ task.title }}</span>
+      <!-- the task page's one name: renamed here, not repeated in the details -->
+      <TaskTitleEdit :task="task" test-id="player-title" class="np-title" />
       <span class="np-artist" data-test="player-artist">{{ artist }}</span>
     </div>
 
@@ -155,7 +143,16 @@ async function onAlongside(): Promise<void> {
       <span v-if="runsElsewhere" class="elsewhere" data-test="running-elsewhere">
         {{ $t(elsewhereKey) }}
       </span>
-      <span class="session" data-test="player-session"><LiveClock :ms="sessionMs" /></span>
+      <!-- only while there is a session to show: a stopped task's 0 says nothing
+           the Σ total beside it does not -->
+      <span
+        v-if="sessionMs > 0"
+        class="session"
+        data-test="player-session"
+        :title="$t('task.sessionHint')"
+      >
+        <LiveClock :ms="sessionMs" />
+      </span>
       <span class="total" data-test="player-total" :title="$t('taskInfo.timeTracked')">
         <span class="sigma">Σ</span>{{ fmt.duration(totalMs) }}
       </span>
@@ -163,52 +160,30 @@ async function onAlongside(): Promise<void> {
   </div>
 </template>
 
+<style scoped src="./task/lane.css"></style>
 <style scoped>
 .player {
+  --lane-w: 52px;
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
+  /* the lane runs the full height and the left edge, as on a task card */
+  min-height: 68px;
+  padding: 0 var(--space-4) 0 0;
+  overflow: hidden;
   /* project-colored accent, the way TaskCard tints itself */
   border-left: 3px solid var(--c);
 }
-.pp {
-  width: 44px;
-  height: 44px;
-  flex: 0 0 auto;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  cursor: pointer;
-  transition:
-    transform 0.15s ease,
-    filter 0.15s ease;
-}
-.pp:hover {
-  filter: brightness(1.12);
-  transform: scale(1.05);
-}
-.pp.stopping {
-  background: transparent;
-}
-.pp .glyph {
-  width: 22px;
-  height: 22px;
-  fill: currentColor;
-}
-/* reopen reads as a secondary step, not as a start button: neutral, not accented */
-.pp.reopen {
-  border: 1px solid var(--border);
-  background: var(--surface-hover);
+/* the reopen lane: neutral, a secondary step rather than a start */
+.reopen {
   color: var(--text-muted);
 }
-.pp.reopen:hover {
+.reopen::after {
+  right: 0;
+}
+.reopen:hover {
+  background: var(--surface-hover);
   color: var(--text);
-  filter: none;
 }
 .meta {
   flex: 1 1 auto;
@@ -219,9 +194,9 @@ async function onAlongside(): Promise<void> {
 }
 .np-title {
   font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  /* a tight box, pulled back so the text lines up with the artist line */
+  --title-pad: 1px 4px;
+  margin: -2px -5px;
 }
 .np-artist {
   font-size: 0.8rem;
@@ -233,7 +208,9 @@ async function onAlongside(): Promise<void> {
 .right {
   flex: 0 0 auto;
   display: flex;
-  align-items: baseline;
+  /* centred in the player's height, which the 44px button sets */
+  align-self: stretch;
+  align-items: center;
   gap: var(--space-3);
 }
 .alongside {
@@ -277,7 +254,7 @@ async function onAlongside(): Promise<void> {
   display: inline-flex;
   align-items: baseline;
   gap: 3px;
-  font-size: 0.82rem;
+  font-size: 1.2rem;
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
@@ -293,7 +270,7 @@ async function onAlongside(): Promise<void> {
 .player.done {
   background: color-mix(in srgb, var(--surface) 70%, var(--bg));
 }
-.player.done .np-title {
+.player.done .np-title :deep(.title-text) {
   text-decoration: line-through;
   color: var(--text-muted);
 }

@@ -12,15 +12,17 @@ function localIso(y: number, m: number, d: number, h: number, min: number, s = 0
   return new Date(y, m - 1, d, h, min, s).toISOString()
 }
 
+/** A finished entry credited its whole clock time, unless `over` says otherwise. */
 function entry(over: Partial<TimeEntry> = {}): TimeEntry {
   const startTime = over.startTime ?? localIso(2026, 7, 1, 9, 0) // a Wednesday
+  const endTime = over.endTime === undefined ? localIso(2026, 7, 1, 10, 0, 30) : over.endTime
   return {
     id: 'e1',
     taskId: 't1',
     note: '',
     startTime,
-    endTime: localIso(2026, 7, 1, 10, 0, 30),
-    durationMs: 3_630_000,
+    endTime,
+    durationMs: endTime ? Date.parse(endTime) - Date.parse(startTime) : 0,
     createdAt: startTime,
     updatedAt: startTime,
     deletedAt: null,
@@ -287,5 +289,32 @@ describe('TaskHistory', () => {
     expect(wrapper.find('[data-test="history-delete"]').exists()).toBe(false)
     await wrapper.find('[data-test="history-toggle"]').trigger('click')
     expect(wrapper.find('[data-test="history-delete"]').exists()).toBe(false)
+  })
+
+  it('shows what a shared entry credits, not its clock time, and says it is shared', async () => {
+    // an hour on the clock beside another timer: 30 minutes credited
+    const shared = entry({ durationMs: 1_800_000 })
+    const wrapper = mount(TaskHistory, { props: { taskId: 't1', entries: [shared] } })
+
+    expect(wrapper.find('[data-test="history-total"]').text()).toBe('30m 0s')
+    expect(wrapper.find('[data-test="history-day"] .entry-dur').text()).toBe('30m 0s')
+    await wrapper.find('[data-test="history-toggle"]').trigger('click') // grouped → flat
+    expect(wrapper.find('[data-test="history-entry"] .entry-dur').text()).toBe('30m 0s')
+    expect(wrapper.find('[data-test="history-shared"]').exists()).toBe(true)
+    expect(wrapper.text()).not.toContain('1h')
+  })
+
+  it('credits a shared entry exactly what is typed, even its clock length', async () => {
+    const { taskId, entries } = await seed(3_600_000, localIso(2026, 7, 1, 10, 0))
+    const repo = await getRepository()
+    const shared = await repo.setEntryDuration(entries[0].id, 1_800_000, 'device-a')
+    const wrapper = mount(TaskHistory, { props: { taskId, entries: [shared] } })
+
+    await editDuration(wrapper, '[data-test="history-day"]', '1h')
+    await flushPromises()
+
+    const [after] = await repo.listEntriesByTask(taskId)
+    expect(after.durationMs).toBe(3_600_000)
+    expect(wrapper.emitted('changed')).toHaveLength(1)
   })
 })

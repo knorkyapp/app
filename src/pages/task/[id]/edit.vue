@@ -44,7 +44,7 @@ useBreadcrumbs(crumbs)
   <section class="page stack">
     <TaskPlayer v-if="task" :task="task" />
     <div v-if="task" class="card task-card">
-      <TaskDetails :task="task" />
+      <TaskDetails :task="task" title-in-player />
     </div>
     <p v-else-if="loaded" class="card muted" data-test="task-missing">
       {{ $t('taskInfo.notFound') }}

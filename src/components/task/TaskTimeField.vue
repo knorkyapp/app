@@ -12,9 +12,9 @@ const emit = defineEmits<{ edit: [] }>()
 const { t } = useI18n()
 const fmt = useFormat()
 
-// "Time tracked: 2h 30m" — the visible text is only the duration, and the field
+// "Tracked today: 2h 30m" — the visible text is only the duration, and the field
 // label above it is not programmatically tied to the control
-const label = computed(() => `${t('taskInfo.timeTracked')}: ${fmt.duration(props.ms)}`)
+const label = computed(() => `${t('taskInfo.timeTrackedToday')}: ${fmt.duration(props.ms)}`)
 </script>
 
 <template>
@@ -22,7 +22,7 @@ const label = computed(() => `${t('taskInfo.timeTracked')}: ${fmt.duration(props
        press, like the title above it. The standing pencil is what keeps it
        discoverable without dressing the value up as a button. -->
   <div class="time-field">
-    <span class="lbl">{{ $t('taskInfo.timeTracked') }}</span>
+    <span class="lbl">{{ $t('taskInfo.timeTrackedToday') }}</span>
     <button
       type="button"
       class="time-control"
@@ -41,9 +41,8 @@ const label = computed(() => `${t('taskInfo.timeTracked')}: ${fmt.duration(props
 /* hugs its content: a full-width box would read as a text input to type into */
 .time-field {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-1);
+  align-items: center;
+  gap: var(--space-2);
 }
 .lbl {
   font-size: 0.85rem;

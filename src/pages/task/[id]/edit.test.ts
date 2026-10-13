@@ -47,7 +47,10 @@ describe('Edit task page', () => {
   it('renders the task details and breadcrumbs for a valid id', async () => {
     const wrapper = await mountAt(taskId, pinia)
     expect(useBreadcrumbsStore().items.map((c) => c.label)).toContain('Acme')
-    expect(wrapper.find('[data-test="drawer-title"]').text()).toBe('Build login')
+    // the player names the task; the details card below does not repeat it
+    expect(wrapper.find('[data-test="player-title"]').text()).toBe('Build login')
+    expect(wrapper.find('[data-test="drawer-title"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="task-description"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="task-missing"]').exists()).toBe(false)
   })
 
@@ -64,7 +67,7 @@ describe('Edit task page', () => {
     expect(player.find('[data-test="player-title"]').text()).toBe('Build login')
 
     const html = wrapper.html()
-    expect(html.indexOf('task-player')).toBeLessThan(html.indexOf('drawer-title'))
+    expect(html.indexOf('task-player')).toBeLessThan(html.indexOf('task-description'))
   })
 
   it('requires reopening a done task before it can be played', async () => {
