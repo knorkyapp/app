@@ -1140,11 +1140,11 @@ describe('Tasks page (merged timer + tasks)', () => {
     const wrapper = mount(Tasks, { global: { plugins: [createPinia()] } })
     await flushPromises()
 
-    // the worked task leads under its date; the fresh one trails under "Not started yet"
+    // the fresh task leads under "Not started yet"; the worked one follows under its date
     const heads = wrapper.findAll('[data-test="open-date-sep"]').map((w) => w.text())
-    expect(heads).toEqual(['This week', 'Not started yet'])
+    expect(heads).toEqual(['Not started yet', 'This week'])
     const titles = wrapper.findAll('[data-test="task-title"]').map((w) => w.text())
-    expect(titles).toEqual(['Build', 'Fresh'])
+    expect(titles).toEqual(['Fresh', 'Build'])
     // the card itself carries no date chip
     expect(wrapper.find('[data-test="last-worked"]').exists()).toBe(false)
   })
