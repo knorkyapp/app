@@ -155,7 +155,16 @@ async function onAlongside(): Promise<void> {
       <span v-if="runsElsewhere" class="elsewhere" data-test="running-elsewhere">
         {{ $t(elsewhereKey) }}
       </span>
-      <span class="session" data-test="player-session"><LiveClock :ms="sessionMs" /></span>
+      <!-- only while there is a session to show: a stopped task's 0 says nothing
+           the Σ total beside it does not -->
+      <span
+        v-if="sessionMs > 0"
+        class="session"
+        data-test="player-session"
+        :title="$t('task.sessionHint')"
+      >
+        <LiveClock :ms="sessionMs" />
+      </span>
       <span class="total" data-test="player-total" :title="$t('taskInfo.timeTracked')">
         <span class="sigma">Σ</span>{{ fmt.duration(totalMs) }}
       </span>
