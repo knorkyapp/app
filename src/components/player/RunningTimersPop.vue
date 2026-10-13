@@ -18,7 +18,7 @@ const timer = useTimerStore()
 const tasks = useTasksStore()
 const { t } = useI18n()
 const controls = useTimerControls()
-const anyOwnedRunning = computed(() => controls.anyOwnedRunning.value)
+const anyRunning = computed(() => controls.anyRunning.value)
 
 function titleFor(taskId: string): string {
   return tasks.lookup.get(taskId)?.title ?? t('common.unnamedTask')
@@ -72,11 +72,7 @@ async function stopEverything() {
         </button>
       </li>
     </ul>
-    <!-- `stopAll` spares other devices by design (starting or pausing here must not end
-         a timer on the user's other machine), so with nothing of ours running it
-         would be a silent no-op. The per-row stop buttons above still stop a
-         foreign timer, which is a deliberate press on that entry. -->
-    <button v-if="anyOwnedRunning" class="stop-all" data-test="stop-all" @click="stopEverything">
+    <button v-if="anyRunning" class="stop-all" data-test="stop-all" @click="stopEverything">
       {{ $t('top.stopAll') }}
     </button>
   </div>

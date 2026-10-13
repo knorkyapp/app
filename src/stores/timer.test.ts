@@ -230,9 +230,9 @@ describe('timerStore', () => {
     expect(stillRunning[0].ownerDeviceId).toBe('device-b')
   })
 
-  it('pressing play on a task does not stop a timer running on another device', async () => {
-    // `start` switches by calling stopAll, so an unnarrowed stopAll would close
-    // the desktop's timer through a different door than the idle path.
+  it('pressing play on a task switches away from a timer running on another device', async () => {
+    // the timers are one shared set: switching here switches everywhere, so two
+    // devices never run different timers
     deviceAnswer = 'device-a'
     const repo = await getRepository()
     const [a, b] = await seedTwoTasks()
@@ -242,8 +242,8 @@ describe('timerStore', () => {
 
     await timer.start(a, '')
 
-    const stillRunning = await repo.getRunningEntries()
-    expect(stillRunning.map((e) => e.ownerDeviceId).sort()).toEqual(['device-a', 'device-b'])
+    const running = await repo.getRunningEntries()
+    expect(running.map((e) => [e.taskId, e.ownerDeviceId])).toEqual([[a, 'device-a']])
   })
 
   it('resuming after an idle prompt does not double a task running elsewhere', async () => {
@@ -998,11 +998,11 @@ describe('timer store — two devices, one database', () => {
     expect(desktop.liveCreditedFor(y.id, BASE + 70_000)).toBe(35_000)
   })
 
-  it('does not open a second entry for a task already running on the other device', async () => {
-    // One click of Play on a freshly opened second device. If `init()` recorded
-    // every open entry as this device's resume set, owner-blind, the laptop
-    // would believe it had been working on the desktop's task and "resume" it:
-    // a second open entry for the same task, double-billing it.
+  it("pauses the other device's timer from a second device, never opening a second entry", async () => {
+    // One click of the transport on a freshly opened second device: the timers
+    // are one shared set, so it shows the desktop's timer as running and the
+    // click pauses it — rather than "resuming" the same task beside it, a
+    // second open entry double-billing it.
     const [taskX] = await seedTwoTasks()
     // the desktop's timer, started before this laptop was ever opened
     await repo.startTimer(taskX, '', 'device-a')
@@ -1016,20 +1016,12 @@ describe('timer store — two devices, one database', () => {
 
     await controls.toggle()
 
-    const openForX = (await repo.getRunningEntries()).filter((e) => e.taskId === taskX)
-    expect(openForX).toHaveLength(1)
-    expect(openForX[0].ownerDeviceId).toBe('device-a')
-
-    // ...so the desktop is still the only running timer, and keeps banking at
-    // full rate rather than silently dropping to half because someone pressed
-    // Play on another machine.
-    const desktop = on(piniaA, 'device-a')
-    await desktop.init()
-    setNow(BASE + 60_000)
-    await desktop.persistRunning()
-    const rows = await repo.getRunningEntries()
-    expect(rows).toHaveLength(1)
-    expect(rows[0].durationMs).toBe(60_000)
+    expect(await repo.getRunningEntries()).toEqual([])
+    const all = await repo.listEntries({
+      from: '2000-01-01T00:00:00.000Z',
+      to: '2100-01-01T00:00:00.000Z',
+    })
+    expect(all.filter((e) => e.taskId === taskX)).toHaveLength(1)
   })
 
   it('stops banking an entry the other device has already stopped', async () => {

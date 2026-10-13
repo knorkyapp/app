@@ -125,26 +125,22 @@ async function togglePrimary() {
     v-if="primaryTitle"
     ref="root"
     class="player"
-    :class="{ running: controls.anyOwnedRunning }"
+    :class="{ running: controls.anyRunning }"
     data-tauri-drag-region
   >
-    <!-- Ownership, not `anyRunning`, throughout this transport: `toggle()` decides
-         from ownership (stopAll spares other devices), so with only a foreign timer running
-         a click starts a new timer here. The button must show Play and say so, not
-         the Pause bars and "Pause timer". -->
     <button
       class="pp"
       data-test="toggle-timer"
       :style="{ background: settings.indicatorColor }"
-      :disabled="!controls.anyOwnedRunning && !controls.startId"
-      :title="controls.anyOwnedRunning ? $t('top.pauseTimer') : $t('top.startLast')"
+      :disabled="!controls.anyRunning && !controls.startId"
+      :title="controls.anyRunning ? $t('top.pauseTimer') : $t('top.startLast')"
       @click="togglePrimary"
     >
       <!-- Pause, not stop: this toggle preserves the running set (see timer.stopAll),
            so one Play brings the whole group back. The per-task transports below end
            their task and drop it from that set, so they keep the stop square. -->
       <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
-        <template v-if="controls.anyOwnedRunning">
+        <template v-if="controls.anyRunning">
           <rect x="8" y="6.5" width="3.2" height="11" rx="1.4" />
           <rect x="12.8" y="6.5" width="3.2" height="11" rx="1.4" />
         </template>

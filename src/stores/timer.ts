@@ -9,7 +9,6 @@ import { useBreaksStore } from './breaks'
 import { useDeviceStore } from './device'
 import { settingKey } from '@/config/app'
 import { OWNER_SILENCE_MS } from '@/storage/sql/entries'
-import { ASSISTANT_DEVICE_ID } from '@/sync/assistant'
 
 const LAST_KEY = settingKey('lastTaskId')
 const LAST_SET_KEY = settingKey('lastRunningTaskIds')
@@ -243,6 +242,13 @@ export const useTimerStore = defineStore('timer', () => {
       for (const id of byId.keys()) {
         if (!fresh.some((r) => r.id === id)) segments.delete(id)
       }
+      // The resume set follows the shared set: a group started on another
+      // device is what a Play here brings back after a pause anywhere.
+      const ids = runningEntries.value.map((e) => e.taskId)
+      if (ids.length && ids.join() !== lastRunningTaskIds.value.join()) {
+        rememberRunningSet(ids)
+        rememberTask(ids[0])
+      }
     } catch (err) {
       // Not an ownership question — `getRunningEntries` never refuses for
       // that reason — so this is a genuine failure (a degraded database, a
@@ -355,18 +361,14 @@ export const useTimerStore = defineStore('timer', () => {
             : segmentFor(e, now, speed),
         )
       }
-      // Only this device's own entries. The resume set means "what THIS device
-      // was doing when it was last stopped", and a task running on another
-      // machine was never this device's work: recording it would make one press
-      // of Play "resume" it here, opening a second entry for a task already being
-      // tracked and billed elsewhere. Filtered where it is written rather than
-      // where it is read, because that is where the claim is wrong.
+      // Every device's entries: the timers are one shared set, so a group
+      // started on another device is what a Play here resumes once it is
+      // paused. It cannot open a second entry for a task still running: while
+      // anything runs, the transport pauses rather than plays.
       markLocalMutation() // the set this device knows is now this one
-      const mine = open.filter(ownedByThisDevice)
-      if (mine.length) {
-        rememberTask(mine[0].taskId)
-        // if this device's tasks were still running on load, they are its resume set
-        rememberRunningSet(mine.map((e) => e.taskId))
+      if (open.length) {
+        rememberTask(open[0].taskId)
+        rememberRunningSet(open.map((e) => e.taskId))
       }
       // Set even when `open` is empty: "this device has none of its own" is
       // itself a completed answer, and `discover()` needs exactly that answer,
@@ -466,9 +468,12 @@ export const useTimerStore = defineStore('timer', () => {
     }
   }
 
-  /** Stop every running timer this device owns, and any an AI assistant
-   *  started (pause-all). The resume set is preserved as-is so a single Play
-   *  brings the whole group back. */
+  /** Stop every running timer, on every device (pause-all). The timers are
+   *  one shared set — what runs on the desktop runs here too — so pausing or
+   *  switching here ends it everywhere, as the AI assistant's start does. The
+   *  resume set is preserved as-is so a single Play brings the whole group
+   *  back. Idle handling (`stopAllAt`) stays owner-only: being away from one
+   *  machine says nothing about work on another. */
   async function stopAll() {
     if (runningEntries.value.length === 0) return
     error.value = null
@@ -477,23 +482,11 @@ export const useTimerStore = defineStore('timer', () => {
       const repo = await getRepository()
       const device = useDeviceStore()
       await device.load()
-      // This device's timers and the AI assistant's, never another device's.
-      // `start` calls this to switch tasks, and "switch to this task" is a
-      // statement about this machine — it must not end a timer the user has
-      // running on their desktop. An assistant's timer is the exception: it
-      // tracks the work the user is doing with it, so switching to something
-      // else in the app ends it. Stopping a remote timer stays possible through
-      // `stop(id)`, a deliberate press on that entry. Idle handling
-      // (`stopAllAt`) stays owner-only.
-      const mine = runningEntries.value.filter(
-        (e) => ownedByThisDevice(e) || e.ownerDeviceId === ASSISTANT_DEVICE_ID,
-      )
-      if (mine.length === 0) return
       const now = Date.now()
       const stopped = new Set<string>()
-      for (const e of mine) {
-        // An assistant's entry is credited like any foreign one: re-derived
-        // from the server's last beat (`segmentFor`), as `stop(id)` does.
+      for (const e of runningEntries.value) {
+        // Another device's entry is credited as `stop(id)` credits it:
+        // re-derived from its owner's last beat (`segmentFor`).
         const seg = segments.get(e.id) ?? segmentFor(e, now, speedFor(runningEntries.value.length))
         const banked = Math.round(liveCreditedMs(seg, now))
         await repo.stopTimer(e.id, banked, device.id ?? '')

@@ -219,7 +219,7 @@ describe('breaks store — edge cases', () => {
     expect(useTasksStore().lookup.get(b)?.done).toBe(true)
   })
 
-  it('resume skips a task already running on another device', async () => {
+  it('resume joins a task already back on another device instead of stopping it', async () => {
     const [a, b] = await seedTwoTasks()
     const timer = useTimerStore()
     await timer.start(a, '')
@@ -233,9 +233,11 @@ describe('breaks store — edge cases', () => {
 
     await breaks.end({ resume: true })
 
-    const mine = timer.runningEntries.filter((e) => e.ownerDeviceId === 'device-a')
-    expect(mine.map((e) => e.taskId)).toEqual([a])
-    expect(timer.runningEntries.filter((e) => e.taskId === b)).toHaveLength(1)
+    const running = await repo.getRunningEntries()
+    expect(running.map((e) => [e.taskId, e.ownerDeviceId])).toEqual([
+      [b, 'device-b'], // kept, and never a second entry for it
+      [a, 'device-a'],
+    ])
   })
 
   it('a break tapped here while another device’s break runs still stops work here', async () => {
