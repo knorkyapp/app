@@ -168,6 +168,16 @@ describe('restoring a dump', () => {
     expect(everything(repo)).toEqual(before)
   })
 
+  it('is not fooled by a trigger whose name only looks like one of sync’s', async () => {
+    const { repo } = frozen()
+    await seedEveryTable(repo)
+    const dump = await repo.dumpTables()
+    // `_` is a LIKE wildcard: unescaped, `sync_crud_%` would match this name.
+    repo.database.exec('CREATE TRIGGER syncXcrudXtags AFTER INSERT ON tags BEGIN SELECT 1; END')
+
+    await expect(repo.restoreTables(dump)).resolves.toBeDefined()
+  })
+
   it('refuses a backup with a column this version does not have, and changes nothing', async () => {
     const { repo } = frozen()
     await seedEveryTable(repo)

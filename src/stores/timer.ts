@@ -199,8 +199,16 @@ export const useTimerStore = defineStore('timer', () => {
     return sum
   }
 
+  /**
+   * True while a restore replaces all data (`freezeWrites`). Nothing banks
+   * then: a beat landing after the restore's commit would write today's live
+   * time into a restored, finished entry.
+   */
+  let frozen = false
+
   /** Bank every running timer up to `now` and restart its segment at the current speed. */
   async function rebalance(now: number, persist = true) {
+    if (frozen) return
     const repo = await getRepository()
     const device = useDeviceStore()
     // Before this resolves `device.id` is null, and this device would treat its
@@ -322,7 +330,7 @@ export const useTimerStore = defineStore('timer', () => {
 
       const banked = Math.round(liveCreditedMs(seg, now))
       segments.set(e.id, { bankedMs: banked, segmentStartMs: now, speed })
-      if (!persist) continue
+      if (!persist || frozen) continue
       try {
         await repo.setEntryDuration(e.id, banked, device.id ?? '')
       } catch (err) {
@@ -534,6 +542,20 @@ export const useTimerStore = defineStore('timer', () => {
    */
   const reread = createCoalescingQueue((persist) => rebalance(clockNow(), persist))
 
+  /**
+   * Stops every timer write until the returned `thaw` is called, after the
+   * re-read already running (and its writes) has finished. A restore calls it
+   * before replacing all data; the app reloads afterwards, so `thaw` is only
+   * for a restore that failed.
+   */
+  async function freezeWrites(): Promise<() => void> {
+    frozen = true
+    await reread(false) // waits for the run in flight; the follow-up is a no-op
+    return () => {
+      frozen = false
+    }
+  }
+
   /** Persist banked durations for all running timers (called by the heartbeat). */
   async function persistRunning() {
     if (runningEntries.value.length === 0) return
@@ -683,6 +705,7 @@ export const useTimerStore = defineStore('timer', () => {
     stopAll,
     resumeTasks,
     persistRunning,
+    freezeWrites,
     stopAllAt,
     discardIdleAndResumeAll,
     creditAway,

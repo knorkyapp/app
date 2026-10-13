@@ -8,6 +8,12 @@
  * local time; durations are the credited time (what reports and invoices
  * use), not the span between start and end, which differ while timers ran in
  * parallel.
+ *
+ * Text that starts with `=` or `@`, or a tab or carriage return, gets a
+ * leading `'`, so a spreadsheet shows it instead of running it as a formula.
+ * `+` and `-` are left alone: notes like "-5 min fix" are common, and the
+ * importers would keep the `'`. Tags are joined with ", ", as Toggl and
+ * Clockify read them; a tag whose name holds a comma reads as two.
  */
 
 import type { Client, Project, Tag, Task, TimeEntry } from '@/domain/types'
@@ -42,6 +48,11 @@ export interface EntriesCsvData {
 
 const pad = (n: number): string => String(n).padStart(2, '0')
 
+/** User-written text, kept from being read as a spreadsheet formula. */
+export function safeText(value: string): string {
+  return /^[=@\t\r]/.test(value) ? `'${value}` : value
+}
+
 const localDate = (d: Date): string =>
   `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 
@@ -72,15 +83,17 @@ export function buildEntriesCsv(data: EntriesCsvData): string {
     const start = new Date(e.startTime)
     const end = new Date(e.endTime as string)
     return [
-      client?.name ?? '',
-      project?.name ?? '',
-      task?.title ?? '',
-      e.note,
+      safeText(client?.name ?? ''),
+      safeText(project?.name ?? ''),
+      safeText(task?.title ?? ''),
+      safeText(e.note),
       task?.billable === false ? 'No' : 'Yes',
-      (task?.tagIds ?? [])
-        .map((id) => tags.get(id) ?? '')
-        .filter(Boolean)
-        .join(', '),
+      safeText(
+        (task?.tagIds ?? [])
+          .map((id) => tags.get(id) ?? '')
+          .filter(Boolean)
+          .join(', '),
+      ),
       localDate(start),
       localTime(start),
       localDate(end),

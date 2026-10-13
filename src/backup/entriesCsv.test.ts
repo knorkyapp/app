@@ -6,6 +6,7 @@ import {
   clockDuration,
   ENTRIES_CSV_HEADERS,
   loadEntriesCsvData,
+  safeText,
 } from './entriesCsv'
 
 const client = { id: 'c1', name: 'Acme, Inc.' } as Client
@@ -100,6 +101,24 @@ describe('the time entries CSV', () => {
       tags: [],
     })
     expect(lines(csv)[1].startsWith(',,,,Yes,,')).toBe(true)
+  })
+
+  it('keeps text from running as a spreadsheet formula', () => {
+    expect(safeText('=HYPERLINK("http://evil")')).toBe(`'=HYPERLINK("http://evil")`)
+    expect(safeText('@SUM(A1)')).toBe(`'@SUM(A1)`)
+    expect(safeText('\tx')).toBe(`'\tx`)
+    expect(safeText('-5 min fix')).toBe('-5 min fix')
+    expect(safeText('+1 call')).toBe('+1 call')
+    expect(safeText('Plain')).toBe('Plain')
+
+    const csv = buildEntriesCsv({
+      entries: [entry({ note: '=1+1' })],
+      tasks: [task],
+      projects: [project],
+      clients: [client],
+      tags,
+    })
+    expect(lines(csv)[1]).toContain(`,'=1+1,`)
   })
 
   it('formats long durations without wrapping the hours', () => {

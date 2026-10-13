@@ -115,6 +115,18 @@ describe('the backup file', () => {
   })
 })
 
+describe('a backup from an older version', () => {
+  it('restores a table it does not have as empty', async () => {
+    const doc = buildCompleteBackup(sampleDump(), NOW)
+    const tables = Object.fromEntries(
+      Object.entries(doc.tables).filter(([name]) => name !== 'breaks'),
+    )
+    const decoded = await decodeCompleteBackup(bytesOf(JSON.stringify({ ...doc, tables })))
+    expect(decoded.tables.breaks).toEqual({ columns: ['id'], rows: [] })
+    expect(decoded.tables.tasks).toEqual(doc.tables.tasks)
+  })
+})
+
 describe('a file that cannot be restored', () => {
   const valid = (): CompleteBackup => buildCompleteBackup(sampleDump(), NOW)
   const encoded = (doc: unknown) => bytesOf(JSON.stringify(doc))
@@ -144,13 +156,6 @@ describe('a file that cannot be restored', () => {
         encoded({ ...doc, tables: { ...doc.tables, invoices_v2: { columns: ['id'], rows: [] } } }),
       ),
     ).toBe('newer-version')
-  })
-
-  it('misses a table', async () => {
-    const tables = Object.fromEntries(
-      Object.entries(valid().tables).filter(([name]) => name !== 'breaks'),
-    )
-    expect(await problemOf(encoded({ ...valid(), tables }))).toBe('damaged')
   })
 
   it('has a row that does not match its columns', async () => {
