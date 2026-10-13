@@ -685,6 +685,7 @@ const en = {
     notWorkingResult:
       'The timer stops at {time}. Nothing runs after that. | The timers stop at {time}. Nothing runs after that.',
     breakFailed: 'The break could not be saved: {error}',
+    answerFailed: 'Your answer could not be saved: {error}',
   },
   timer: {
     runningElsewhere: 'Running on another device',
@@ -1723,6 +1724,7 @@ const de: typeof en = {
     notWorkingResult:
       'Der Timer endet um {time}. Danach läuft nichts mehr. | Die Timer enden um {time}. Danach läuft nichts mehr.',
     breakFailed: 'Die Pause konnte nicht gespeichert werden: {error}',
+    answerFailed: 'Deine Antwort konnte nicht gespeichert werden: {error}',
   },
   timer: {
     runningElsewhere: 'Läuft auf einem anderen Gerät',

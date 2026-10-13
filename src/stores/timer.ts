@@ -557,9 +557,14 @@ export const useTimerStore = defineStore('timer', () => {
    * total, so we subtract each entry's share (`awayMs × its speed`) to roll the
    * saved duration back to when the user stepped away. Pass 0 for the app-closed
    * case, where the offline gap was never credited in the first place.
+   *
+   * A timer started after `idleStartIso` is left running: it did not run while
+   * the user was away (they started it on their way back, or it came from
+   * another device), and ending it then would end it before it began.
+   * Returns the entries it stopped.
    */
-  async function stopAllAt(idleStartIso: string, awayMs = 0) {
-    if (runningEntries.value.length === 0) return
+  async function stopAllAt(idleStartIso: string, awayMs = 0): Promise<TimeEntry[]> {
+    if (runningEntries.value.length === 0) return []
     error.value = null
     markLocalMutation()
     try {
@@ -570,8 +575,11 @@ export const useTimerStore = defineStore('timer', () => {
       // machine" — it says nothing about a timer running on their desktop, and
       // closing that one at this machine's idle timestamp would be a billing
       // error on someone else's clock.
-      const mine = runningEntries.value.filter((e) => ownedByThisDevice(e))
-      if (mine.length === 0) return
+      const idleStartMs = Date.parse(idleStartIso)
+      const mine = runningEntries.value.filter(
+        (e) => ownedByThisDevice(e) && Date.parse(e.startTime) < idleStartMs,
+      )
+      if (mine.length === 0) return []
       const now = Date.now()
       const stopped = new Set<string>()
       for (const e of mine) {
@@ -594,6 +602,7 @@ export const useTimerStore = defineStore('timer', () => {
       // dropping it here would make it vanish from this device's display.
       runningEntries.value = runningEntries.value.filter((e) => !stopped.has(e.id))
       markLocalMutation()
+      return mine
     } catch (e) {
       error.value = (e as Error).message
       throw e
@@ -622,13 +631,13 @@ export const useTimerStore = defineStore('timer', () => {
     markLocalMutation()
     const device = useDeviceStore()
     await device.load()
-    // Only restart what this device actually stopped. A timer running on another
-    // machine was left alone by stopAllAt; starting a second entry for its task
-    // would credit the same work twice.
-    const tasks = runningEntries.value
-      .filter((e) => ownedByThisDevice(e))
-      .map((e) => ({ taskId: e.taskId, note: e.note }))
-    await stopAllAt(idleStartIso, awayMs)
+    // Only restart what stopAllAt actually stopped. A timer it left running (on
+    // another machine, or started after the user left) would get a second entry
+    // for its task, crediting the same work twice.
+    const tasks = (await stopAllAt(idleStartIso, awayMs)).map((e) => ({
+      taskId: e.taskId,
+      note: e.note,
+    }))
     const repo = await getRepository()
     const now = Date.now()
     for (const t of tasks) {
