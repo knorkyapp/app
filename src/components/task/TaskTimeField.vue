@@ -41,9 +41,8 @@ const label = computed(() => `${t('taskInfo.timeTrackedToday')}: ${fmt.duration(
 /* hugs its content: a full-width box would read as a text input to type into */
 .time-field {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-1);
+  align-items: center;
+  gap: var(--space-2);
 }
 .lbl {
   font-size: 0.85rem;
