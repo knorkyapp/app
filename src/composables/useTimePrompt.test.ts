@@ -176,3 +176,65 @@ describe('useTimePrompt — count as break', () => {
     expect(tp.prompt.value).toBeNull()
   })
 })
+
+describe('useTimePrompt — a timer started after the user left', () => {
+  beforeEach(fresh)
+  afterEach(() => vi.useRealTimers())
+
+  // Back at 09:59, the user starts another task before the desktop is sure
+  // they are back (it waits a minute): the prompt that follows names a timer
+  // that did not run while they were away. Ending it "when they left" would
+  // end it before it began, which the store refuses, and the dialog stayed.
+  async function startedOnReturn() {
+    await runningTask()
+    const repo = await getRepository()
+    const p = await repo.createProject({ workspaceId: 'w1', name: 'Docs', color: '#0000ff' })
+    const b = await repo.createTask({ projectId: p.id, title: 'B' })
+    await useTasksStore().loadAll()
+    const tp = useTimePrompt()
+    at('2026-10-09T09:59:00.000Z')
+    await useTimerStore().start(b.id, '')
+    at('2026-10-09T10:00:00.000Z')
+    comeBack({ idleStartIso: '2026-10-09T09:30:00.000Z', awaySeconds: 1740 })
+    expect(tp.prompt.value).not.toBeNull()
+    return { tp, taskId: b.id }
+  }
+
+  it('a break leaves it running and closes the prompt', async () => {
+    const { tp, taskId } = await startedOnReturn()
+
+    await tp.countAsBreak()
+
+    expect(useTimerStore().runningEntries.map((e) => e.taskId)).toEqual([taskId])
+    expect(tp.prompt.value).toBeNull()
+  })
+
+  it('"did not work" leaves it running and closes the prompt', async () => {
+    const { tp, taskId } = await startedOnReturn()
+
+    await tp.notWorking()
+
+    expect(useTimerStore().runningEntries.map((e) => e.taskId)).toEqual([taskId])
+    expect(tp.prompt.value).toBeNull()
+  })
+})
+
+describe('useTimePrompt — an answer that fails', () => {
+  beforeEach(fresh)
+  afterEach(() => vi.useRealTimers())
+
+  it('is told, and the prompt still closes', async () => {
+    await runningTask()
+    const tp = useTimePrompt()
+    at('2026-10-09T10:00:00.000Z')
+    comeBack({ idleStartIso: '2026-10-09T09:30:00.000Z', awaySeconds: 1800 })
+    vi.spyOn(useTimerStore(), 'stopAllAt').mockRejectedValue(new Error('disk full'))
+
+    await tp.notWorking()
+
+    expect(useToastsStore().items.map((t) => t.message)).toEqual([
+      'Your answer could not be saved: disk full',
+    ])
+    expect(tp.prompt.value).toBeNull()
+  })
+})
