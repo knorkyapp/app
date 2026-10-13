@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { nextTick } from 'vue'
 import { setActivePinia, createPinia } from 'pinia'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
@@ -236,5 +237,43 @@ describe('useTimePrompt — an answer that fails', () => {
       'Your answer could not be saved: disk full',
     ])
     expect(tp.prompt.value).toBeNull()
+  })
+})
+
+describe('useTimePrompt — the timers stop while it is open', () => {
+  beforeEach(fresh)
+  afterEach(() => vi.useRealTimers())
+
+  // Paused on the phone while away: the desktop only hears of it after it
+  // asked. With no timer left to answer for, "Worked" would mean nothing.
+  it('closes, since there is nothing left to ask about', async () => {
+    await runningTask()
+    const tp = useTimePrompt()
+    at('2026-10-09T10:00:00.000Z')
+    comeBack({ idleStartIso: '2026-10-09T09:30:00.000Z', awaySeconds: 1800 })
+    expect(tp.prompt.value).not.toBeNull()
+
+    await useTimerStore().stopAll()
+    await nextTick()
+
+    expect(tp.prompt.value).toBeNull()
+  })
+
+  it('stays open while one of its timers still runs', async () => {
+    await runningTask()
+    const repo = await getRepository()
+    const p = await repo.createProject({ workspaceId: 'w1', name: 'Docs', color: '#0000ff' })
+    const b = await repo.createTask({ projectId: p.id, title: 'B' })
+    await useTasksStore().loadAll()
+    await useTimerStore().startAlongside(b.id, '')
+    const tp = useTimePrompt()
+    at('2026-10-09T10:00:00.000Z')
+    comeBack({ idleStartIso: '2026-10-09T09:30:00.000Z', awaySeconds: 1800 })
+
+    const [first] = useTimerStore().runningEntries
+    await useTimerStore().stop(first.id)
+    await nextTick()
+
+    expect(tp.prompt.value).not.toBeNull()
   })
 })

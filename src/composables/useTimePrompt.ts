@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { ownedByThisDevice, useTimerStore } from '@/stores/timer'
 import { useSettingsStore } from '@/stores/settings'
 import { useTasksStore } from '@/stores/tasks'
@@ -12,12 +12,13 @@ import { detectClosedGap, readHeartbeat } from '@/composables/timerHeartbeat'
 /**
  * A pending "what did you do while you were away?" prompt — either the user
  * went idle (desktop idle watcher) or the app was closed while a timer kept
- * running. `returnedIso` is when the user came back; `taskTitles` are the
- * timers on this device the answer applies to.
+ * running. `returnedIso` is when the user came back; `entryIds` are the
+ * timers on this device the answer applies to, `taskTitles` their tasks.
  */
 export type TimePrompt = IdleReturn & {
   reason: 'idle' | 'closed'
   returnedIso: string
+  entryIds: string[]
   taskTitles: string[]
 }
 
@@ -37,11 +38,26 @@ export function useTimePrompt() {
   const bootHeartbeat = readHeartbeat()
 
   function build(e: IdleReturn, reason: 'idle' | 'closed'): TimePrompt {
-    const taskTitles = timer.runningEntries
-      .filter(ownedByThisDevice)
-      .map((r) => tasks.lookup.get(r.taskId)?.title ?? '')
-    return { ...e, reason, returnedIso: new Date().toISOString(), taskTitles }
+    const mine = timer.runningEntries.filter(ownedByThisDevice)
+    return {
+      ...e,
+      reason,
+      returnedIso: new Date().toISOString(),
+      entryIds: mine.map((r) => r.id),
+      taskTitles: mine.map((r) => tasks.lookup.get(r.taskId)?.title ?? ''),
+    }
   }
+
+  // Its timers stopped while it was open (paused on another device while the
+  // user was away, which this one only heard of after it asked): with nothing
+  // left to answer for, the question goes too.
+  watch(
+    () => timer.runningEntries.map((e) => e.id),
+    (running) => {
+      const p = prompt.value
+      if (p && !p.entryIds.some((id) => running.includes(id))) prompt.value = null
+    },
+  )
 
   /** At launch, once the timers are loaded: was a timer here running while the app was closed? */
   function checkClosedGap(): void {
