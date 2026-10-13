@@ -150,23 +150,46 @@ describe('TaskCard title click', () => {
     __resetIsPhone()
   })
 
-  it('on a wide screen, opens the rename editor and not the info panel', async () => {
+  it('on a wide screen, opens the info panel like the rest of the card', async () => {
     fakeScreen(false)
     const wrapper = mountCard()
 
     await wrapper.find('[data-test="task-title"]').trigger('click')
 
+    expect(wrapper.find('[data-test="edit-title"]').exists()).toBe(false)
+    expect(wrapper.emitted('info')).toHaveLength(1)
+  })
+
+  it('renames from the pencil, without opening the info panel', async () => {
+    fakeScreen(false)
+    const wrapper = mountCard()
+
+    await wrapper.find('[data-test="rename-task"]').trigger('click')
+
     expect(wrapper.find('[data-test="edit-title"]').exists()).toBe(true)
     expect(wrapper.emitted('info')).toBeUndefined()
   })
 
-  it('on a phone, opens the info panel instead of renaming in place', async () => {
-    fakeScreen(true)
+  it('renames on F2 while the focus is in the card', async () => {
+    fakeScreen(false)
     const wrapper = mountCard()
 
-    await wrapper.find('[data-test="task-title"]').trigger('click')
+    await wrapper.find('[data-test="rename-task"]').trigger('keydown', { key: 'F2' })
 
+    const editor = wrapper.find('[data-test="edit-title"]')
+    expect(editor.exists()).toBe(true)
+    expect((editor.element as HTMLTextAreaElement).value).toBe('Build')
+  })
+
+  it('on a phone, offers no pencil and no F2: the info panel renames', async () => {
+    fakeScreen(true)
+    const wrapper = mountCard()
+    expect(wrapper.find('[data-test="rename-task"]').exists()).toBe(false)
+
+    await wrapper.find('[data-test="task-card"]').trigger('keydown', { key: 'F2' })
     expect(wrapper.find('[data-test="edit-title"]').exists()).toBe(false)
+
+    await wrapper.find('[data-test="task-title"]').trigger('click')
     expect(wrapper.emitted('info')).toHaveLength(1)
   })
 })
