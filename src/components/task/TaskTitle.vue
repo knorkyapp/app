@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
+import { Pencil } from '@lucide/vue'
 import { fitEditor } from '@/utils/editorFit'
 import { firstLine, isCommitEnter } from '@/utils/textarea'
 import IssueBadge from '@/components/IssueBadge.vue'
@@ -14,8 +15,9 @@ const props = defineProps<{
   /** Struck through: done, or on its way to done (TaskCard's hold). */
   struck: boolean
   /**
-   * Whether a click renames in place. Off on a phone: a tap there opens the
-   * task's info panel, which has a title editor of its own (TaskDetails).
+   * Whether the title can be renamed in place: from its pencil, or F2 (the
+   * card sets `editing`). Off on a phone, which has no hover for the pencil;
+   * a tap there opens the task's info panel, which renames it instead.
    */
   renamable: boolean
 }>()
@@ -29,11 +31,20 @@ const hasMeta = computed(
   () => !props.task.billable || !!props.issue || (props.tags?.length ?? 0) > 0,
 )
 
-/** Renaming; the card does not drag meanwhile. */
+/** Renaming, from the pencil or F2 (TaskCard); the card does not drag meanwhile. */
 const editing = defineModel<boolean>('editing', { default: false })
 
 const editTitle = ref('')
 const editEl = ref<HTMLTextAreaElement | null>(null)
+const pencil = ref<HTMLButtonElement | null>(null)
+// sync: the draft is in place before the editor renders with it
+watch(
+  editing,
+  (on) => {
+    if (on) editTitle.value = props.task.title
+  },
+  { flush: 'sync' },
+)
 
 /** Past this the editor scrolls: a rename shouldn't be able to eat the list. */
 const MAX_LINES = 6
@@ -72,18 +83,20 @@ const vEdit = {
 }
 
 function beginEdit() {
-  if (!props.renamable) return // the click goes on to the card, which opens the info panel
-  editing.value = true
-  editTitle.value = props.task.title
+  if (props.renamable) editing.value = true
 }
-function endEdit() {
+async function endEdit() {
   editing.value = false
   emit('grow', 0) // animates the row back down to a single line
+  // the editor took the focus with it: give it back to the pencil, so a
+  // keyboard user (F2, Enter) stays on this card
+  await nextTick()
+  if (document.activeElement === document.body) pencil.value?.focus()
 }
 function saveEdit() {
   if (!editing.value) return
   const title = editTitle.value.trim()
-  endEdit()
+  void endEdit()
   if (title === '' || title === props.task.title) return
   emit('rename', title)
 }
@@ -106,22 +119,31 @@ function onEditKeydown(e: KeyboardEvent) {
       data-test="edit-title"
       @input="autosize()"
       @keydown="onEditKeydown"
-      @keyup.escape="endEdit"
+      @keyup.escape="endEdit()"
       @blur="saveEdit"
     />
-    <!-- The tooltip carries the full title rather than the rename hint: in a
-         list that truncates, reading the whole name is what the pointer is for.
-         Renaming stays discoverable through the text cursor and hover tint.
-         A multi-line title shows its first line — the row has room for one. -->
-    <span
-      v-else
-      class="task-title"
-      :class="{ struck, renamable }"
-      data-test="task-title"
-      :title="task.title"
-      @click="beginEdit"
-      >{{ firstLine(task.title) }}</span
-    >
+    <!-- A click on the title opens the task like the rest of the card does;
+         renaming is the pencil's (or F2's), one target with one meaning. The
+         tooltip carries the full title: in a list that truncates, reading the
+         whole name is what the pointer is for. A multi-line title shows its
+         first line — the row has room for one. -->
+    <div v-else class="title-row">
+      <span class="task-title" :class="{ struck }" data-test="task-title" :title="task.title">{{
+        firstLine(task.title)
+      }}</span>
+      <button
+        v-if="renamable"
+        ref="pencil"
+        type="button"
+        class="rename"
+        data-test="rename-task"
+        :title="$t('tasks.renameTask')"
+        :aria-label="$t('tasks.renameTask')"
+        @click="beginEdit"
+      >
+        <Pencil :size="13" />
+      </button>
+    </div>
 
     <!-- Only with something in it: the card's height is fixed either way, so a
          card without it centres its title instead of leaving an empty line. -->
@@ -167,11 +189,37 @@ function onEditKeydown(e: KeyboardEvent) {
   border-radius: var(--radius-sm);
   user-select: none;
 }
-.task-title.renamable {
-  cursor: text;
+.title-row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
 }
-.task-title.renamable:hover {
+.title-row .task-title {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+/* Right after the name it renames, shown while the card is hovered or holds
+   the focus (TaskCard owns that rule: the card's state is its own). Hidden by
+   opacity, not removed, so the row never shifts and Tab still reaches it. */
+.rename {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+.rename:hover {
   background: color-mix(in srgb, var(--text) 7%, transparent);
+  color: var(--text);
 }
 .task-title.struck {
   text-decoration: line-through;
