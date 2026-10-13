@@ -242,7 +242,9 @@ async function onAlongside(): Promise<void> {
 .right {
   flex: 0 0 auto;
   display: flex;
-  align-items: baseline;
+  /* centred in the player's height, which the 44px button sets */
+  align-self: stretch;
+  align-items: center;
   gap: var(--space-3);
 }
 .alongside {
@@ -286,7 +288,7 @@ async function onAlongside(): Promise<void> {
   display: inline-flex;
   align-items: baseline;
   gap: 3px;
-  font-size: 0.82rem;
+  font-size: 0.95rem;
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
