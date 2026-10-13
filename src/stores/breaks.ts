@@ -158,7 +158,10 @@ export const useBreaksStore = defineStore('breaks', () => {
         const task = tasks.lookup.get(id)
         return !!task && !task.done && !timer.isTaskRunning(id)
       })
-      await timer.resumeTasks(startable)
+      // One of the group back on already (on any device: the timers are one
+      // shared set): join it rather than switch, which would stop it again.
+      if (timer.runningEntries.length === 0) await timer.resumeTasks(startable)
+      else for (const id of startable) await timer.startAlongside(id, '')
     } catch (e) {
       error.value = (e as Error).message
       throw e

@@ -580,11 +580,8 @@ describe('NowPlaying', () => {
     expect(ownRow.find('[data-test="running-elsewhere"]').exists()).toBe(false)
   })
 
-  it('shows play, not pause, while the only timer runs on another device', async () => {
-    // `toggle()` decides from ownership, so with only a foreign timer running it
-    // starts something here; the button must say so rather than show the Pause
-    // bars and the "Pause timer" tooltip. Stop-all spares other devices for the same
-    // reason and would be a silent no-op, so it is not offered either.
+  it('shows a timer running on another device as running, with Pause and stop-all', async () => {
+    // the timers are one shared set: started on the desktop, it runs here too
     wrapper = mountIt()
     await flushPromises()
 
@@ -600,27 +597,19 @@ describe('NowPlaying', () => {
     await timer.init()
     await flushPromises()
 
+    expect(wrapper.find('[data-test="active-task"]').attributes('title')).toBe('Alpha')
     const toggle = wrapper.find('[data-test="toggle-timer"]')
-    expect(toggle.findAll('polygon')).toHaveLength(1)
-    expect(toggle.findAll('rect')).toHaveLength(0)
-    expect(toggle.attributes('title')).toBe('Start last task')
-    expect(wrapper.find('.player').classes()).not.toContain('running')
+    expect(toggle.findAll('rect')).toHaveLength(2)
+    expect(toggle.attributes('title')).toBe('Pause timer')
+    expect(wrapper.find('.player').classes()).toContain('running')
 
-    // ...and the foreign timers are still listed and still counting up
     await wrapper.find('[data-test="running-count"]').trigger('click')
     await flushPromises()
     expect(wrapper.findAll('.running-pop li')).toHaveLength(2)
-    // each row stops its timer with the same stop disc as everywhere else
-    const stops = wrapper.findAll('[data-test="running-stop"]')
-    expect(stops.map((b) => b.find('[data-test="stop-icon"]').exists())).toEqual([true, true])
-    expect(wrapper.find('[data-test="stop-all"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="stop-all"]').exists()).toBe(true)
   })
 
-  it('names the task Play will start, not the one running on another device', async () => {
-    // The pill and the transport have to mean the same task. With a paused task
-    // of its own and a timer running elsewhere, showing the foreign task's name
-    // beside Play would start the *other* task on click, leave the name as it
-    // was, and turn the button into a Pause for something it is not naming.
+  it('pauses a timer running on another device from here', async () => {
     wrapper = mountIt()
     await flushPromises()
 
@@ -629,21 +618,18 @@ describe('NowPlaying', () => {
     await tasks.loadAll()
 
     const repo = await getRepository()
-    await timer.start(taskId1, '') // Alpha: this device's own paused task
-    await timer.stopAll()
-    await repo.startTimer(taskId2, '', 'device-b') // Beta: running elsewhere
+    await repo.startTimer(taskId2, '', 'device-b') // Beta: running on the desktop
     await timer.init()
     await flushPromises()
-
-    expect(wrapper.find('[data-test="active-task"]').attributes('title')).toBe('Alpha')
+    expect(wrapper.find('[data-test="active-task"]').attributes('title')).toBe('Beta')
 
     await wrapper.find('[data-test="toggle-timer"]').trigger('click')
     await flushPromises()
 
-    expect(timer.runningEntries.map((e) => e.taskId)).toContain(taskId1)
-    expect(wrapper.find('[data-test="active-task"]').attributes('title')).toBe('Alpha')
-    // and the button is now a Pause for the task it is naming
-    expect(wrapper.find('[data-test="toggle-timer"]').findAll('rect')).toHaveLength(2)
+    expect(await repo.getRunningEntries()).toEqual([])
+    // still naming it, now with Play to bring it back
+    expect(wrapper.find('[data-test="active-task"]').attributes('title')).toBe('Beta')
+    expect(wrapper.find('[data-test="toggle-timer"]').findAll('polygon')).toHaveLength(1)
   })
 
   it('stops every running timer via stop-all in the popover, without a redundant changed emit', async () => {
