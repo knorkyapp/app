@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { ownedByThisDevice, useTimerStore } from '@/stores/timer'
 import { useSettingsStore } from '@/stores/settings'
 import { useTasksStore } from '@/stores/tasks'
@@ -12,12 +12,13 @@ import { detectClosedGap, readHeartbeat } from '@/composables/timerHeartbeat'
 /**
  * A pending "what did you do while you were away?" prompt — either the user
  * went idle (desktop idle watcher) or the app was closed while a timer kept
- * running. `returnedIso` is when the user came back; `taskTitles` are the
- * timers on this device the answer applies to.
+ * running. `returnedIso` is when the user came back; `entryIds` are the
+ * timers on this device the answer applies to, `taskTitles` their tasks.
  */
 export type TimePrompt = IdleReturn & {
   reason: 'idle' | 'closed'
   returnedIso: string
+  entryIds: string[]
   taskTitles: string[]
 }
 
@@ -37,11 +38,26 @@ export function useTimePrompt() {
   const bootHeartbeat = readHeartbeat()
 
   function build(e: IdleReturn, reason: 'idle' | 'closed'): TimePrompt {
-    const taskTitles = timer.runningEntries
-      .filter(ownedByThisDevice)
-      .map((r) => tasks.lookup.get(r.taskId)?.title ?? '')
-    return { ...e, reason, returnedIso: new Date().toISOString(), taskTitles }
+    const mine = timer.runningEntries.filter(ownedByThisDevice)
+    return {
+      ...e,
+      reason,
+      returnedIso: new Date().toISOString(),
+      entryIds: mine.map((r) => r.id),
+      taskTitles: mine.map((r) => tasks.lookup.get(r.taskId)?.title ?? ''),
+    }
   }
+
+  // Its timers stopped while it was open (paused on another device while the
+  // user was away, which this one only heard of after it asked): with nothing
+  // left to answer for, the question goes too.
+  watch(
+    () => timer.runningEntries.map((e) => e.id),
+    (running) => {
+      const p = prompt.value
+      if (p && !p.entryIds.some((id) => running.includes(id))) prompt.value = null
+    },
+  )
 
   /** At launch, once the timers are loaded: was a timer here running while the app was closed? */
   function checkClosedGap(): void {
@@ -69,20 +85,37 @@ export function useTimePrompt() {
   })
 
   /**
+   * Carries out an answer, then closes the prompt whatever happened: a dialog
+   * that stays after a click reads as a dead button. A failure is told instead.
+   */
+  async function settle(apply: (p: TimePrompt) => Promise<void>): Promise<void> {
+    const p = prompt.value
+    if (!p) return
+    try {
+      await apply(p)
+    } catch (e) {
+      const error = (e as Error).message
+      useToastsStore().show({ message: i18n.global.t('idle.answerFailed', { error }) })
+    } finally {
+      prompt.value = null
+    }
+  }
+
+  /**
    * "I worked": the away time counts. An idle timer ran through it already;
    * a closed app never saw it, so it is credited now.
    */
-  async function worked(): Promise<void> {
-    const p = prompt.value
-    if (p?.reason === 'closed') await timer.creditAway(p.awaySeconds * 1000)
-    prompt.value = null
+  function worked(): Promise<void> {
+    return settle(async (p) => {
+      if (p.reason === 'closed') await timer.creditAway(p.awaySeconds * 1000)
+    })
   }
 
   /** "I did not work": the timers end when the user left, and stay stopped. */
-  async function notWorking(): Promise<void> {
-    const p = prompt.value
-    if (p) await timer.stopAllAt(p.idleStartIso, awayCredited(p))
-    prompt.value = null
+  function notWorking(): Promise<void> {
+    return settle(async (p) => {
+      await timer.stopAllAt(p.idleStartIso, awayCredited(p))
+    })
   }
 
   // How much away time the timers hold: the idle period ran on them, an
@@ -91,28 +124,22 @@ export function useTimePrompt() {
     return p.reason === 'idle' ? p.awaySeconds * 1000 : 0
   }
 
-  async function discard(): Promise<void> {
-    const p = prompt.value
-    if (p) await timer.discardIdleAndResumeAll(p.idleStartIso, awayCredited(p))
-    prompt.value = null
-  }
-
   /**
    * Discard the away time from the task, then save it as a break: it was not
    * work, but it was not nothing either. The break runs up to the moment the
    * timers start again, so no time falls between the two.
    */
-  async function countAsBreak(): Promise<void> {
-    const p = prompt.value
-    if (!p) return
-    const endIso = new Date().toISOString()
-    await discard()
-    try {
-      await useBreaksStore().record(p.idleStartIso, endIso)
-    } catch (e) {
-      const error = (e as Error).message
-      useToastsStore().show({ message: i18n.global.t('idle.breakFailed', { error }) })
-    }
+  function countAsBreak(): Promise<void> {
+    return settle(async (p) => {
+      const endIso = new Date().toISOString()
+      await timer.discardIdleAndResumeAll(p.idleStartIso, awayCredited(p))
+      try {
+        await useBreaksStore().record(p.idleStartIso, endIso)
+      } catch (e) {
+        const error = (e as Error).message
+        useToastsStore().show({ message: i18n.global.t('idle.breakFailed', { error }) })
+      }
+    })
   }
 
   return { prompt, checkClosedGap, worked, countAsBreak, notWorking }
