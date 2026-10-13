@@ -3,6 +3,7 @@
 // of truth), so they match the upcoming npm package.
 
 import type { DurationFormat } from '@/utils/formatLocale'
+import { readDuration } from '@/utils/durationInput'
 import {
   millisecondsToTimeBreakdown as breakdown,
   type TimeBreakdown,
@@ -88,33 +89,11 @@ export function calcElapsedMs(startMs: number, nowMs: number = Date.now()): numb
   return Math.max(0, nowMs - startMs)
 }
 
-const UNIT_MS: Record<string, number> = { h: 3_600_000, m: 60_000, s: 1000 }
-const UNIT_PART = /(\d+(?:[.,]\d+)?)\s*([hms])/g
-
 /**
- * Read a duration a user typed. Accepts the unit form this app prints
- * ("1h 0m 30s", "90m", "1,5h"), a clock form ("1:30" = 1h 30m, "1:30:15"),
- * and a bare number as minutes ("90"). Returns null when it is not a duration.
+ * Read a duration a user typed (see readDuration for every form it takes):
+ * its length, or null when it is empty or not one.
  */
 export function parseDurationInput(text: string): number | null {
-  const s = text.trim().toLowerCase()
-  if (s === '') return null
-
-  if (/^\d+(?::\d{1,2}){1,2}$/.test(s)) {
-    const [h, m, sec = '0'] = s.split(':')
-    if (Number(m) > 59 || Number(sec) > 59) return null
-    return Number(h) * UNIT_MS.h + Number(m) * UNIT_MS.m + Number(sec) * UNIT_MS.s
-  }
-
-  const parts = [...s.matchAll(UNIT_PART)]
-  if (parts.length > 0) {
-    // anything the unit pattern did not consume means it was not a duration
-    if (s.replace(UNIT_PART, '').trim() !== '') return null
-    let ms = 0
-    for (const [, num, unit] of parts) ms += Number(num.replace(',', '.')) * UNIT_MS[unit]
-    return Math.round(ms)
-  }
-
-  if (/^\d+(?:[.,]\d+)?$/.test(s)) return Math.round(Number(s.replace(',', '.')) * UNIT_MS.m)
-  return null
+  const reading = readDuration(text)
+  return reading.kind === 'ok' ? reading.ms : null
 }

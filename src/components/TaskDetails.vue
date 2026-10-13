@@ -299,6 +299,7 @@ async function onTagsChange(tagIds: string[]) {
     <EditTimeModal
       v-if="editingTime"
       :task="task"
+      :show-history="false"
       @saved="onTimeSaved"
       @close="editingTime = false"
     />

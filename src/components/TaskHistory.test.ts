@@ -215,7 +215,7 @@ describe('TaskHistory', () => {
 
     await wrapper.find('[data-test="history-add"]').trigger('click')
     await wrapper.find('[data-test="add-time-day"]').setValue('2026-06-15')
-    await wrapper.find('[data-test="add-time-duration"]').setValue('1h 30m')
+    await wrapper.find('[data-test="duration-field"]').setValue('1h 30m')
     await wrapper.find('[data-test="add-time-form"]').trigger('submit')
     await flushPromises()
 
@@ -232,11 +232,13 @@ describe('TaskHistory', () => {
     const wrapper = mount(TaskHistory, { props: { taskId, entries: [] } })
 
     await wrapper.find('[data-test="history-add"]').trigger('click')
-    await wrapper.find('[data-test="add-time-duration"]').setValue('lots')
+    const field = wrapper.find('[data-test="duration-field"]')
+    await field.setValue('lots')
+    await field.trigger('keydown', { key: 'Enter' })
     await wrapper.find('[data-test="add-time-form"]').trigger('submit')
     await flushPromises()
 
-    expect(wrapper.find('[data-test="add-time-invalid"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="duration-error"]').text()).toContain('not a duration')
     expect(await storedMs(taskId)).toBe(3_600_000)
     expect(wrapper.emitted('changed')).toBeUndefined()
   })
