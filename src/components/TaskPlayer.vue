@@ -6,14 +6,13 @@ import { ownedByThisDevice, useTimerStore } from '@/stores/timer'
 import { useTasksStore } from '@/stores/tasks'
 import { useProjectsStore } from '@/stores/projects'
 import { useClientsStore } from '@/stores/clients'
-import { useSettingsStore } from '@/stores/settings'
 import { useElapsed } from '@/composables/useElapsed'
 import { useTaskTotal } from '@/composables/useTaskTotal'
 import { useTimerControls } from '@/composables/useTimerControls'
 import { useFormat } from '@/composables/useFormat'
 import { elsewhereLabelKey } from '@/sync/assistant'
 import LiveClock from '@/components/LiveClock.vue'
-import StopIcon from '@/components/icons/StopIcon.vue'
+import TaskTransportLane from '@/components/task/TaskTransportLane.vue'
 
 const props = defineProps<{ task: Task }>()
 
@@ -21,7 +20,6 @@ const timer = useTimerStore()
 const tasks = useTasksStore()
 const projects = useProjectsStore()
 const clients = useClientsStore()
-const settings = useSettingsStore()
 // reactive() so the nested computeds unwrap in the template, as in NowPlaying
 const controls = reactive(useTimerControls())
 const { taskTotalMs } = useTaskTotal()
@@ -102,39 +100,27 @@ async function onAlongside(): Promise<void> {
     :style="{ '--c': accent }"
     data-test="task-player"
   >
-    <!-- done tasks get a reopen button in the transport slot; ▶ returns once open -->
+    <!-- The transport lane a task card leads with, so the same control looks
+         the same in both places; the round button is NowPlaying's alone. A
+         done task gets a reopen lane in its slot; ▶ returns once it is open. -->
     <button
       v-if="task.done"
       type="button"
-      class="pp reopen"
+      class="lane reopen"
       data-test="player-reopen"
       :title="$t('tasks.markNotDone')"
       :aria-label="$t('tasks.markNotDone')"
       @click="onReopen"
     >
-      <RotateCcw :size="20" />
+      <RotateCcw :size="18" />
     </button>
-    <button
+    <TaskTransportLane
       v-else
-      type="button"
-      class="pp"
-      :class="{ stopping: running }"
+      :running="running"
       data-test="player-toggle"
-      :style="running ? {} : { background: settings.indicatorColor }"
-      :title="running ? $t('top.stopTimer') : $t('tasks.startTimer')"
-      @click="onToggle"
-    >
-      <!-- the stop disc fills the button: the same stop as everywhere else -->
-      <StopIcon v-if="running" :size="44" />
-      <svg v-else class="glyph" viewBox="0 0 24 24" aria-hidden="true">
-        <polygon
-          points="9,6.5 17.5,12 9,17.5"
-          stroke="currentColor"
-          stroke-width="2.4"
-          stroke-linejoin="round"
-        />
-      </svg>
-    </button>
+      @start="onToggle"
+      @stop="onToggle"
+    />
 
     <div class="meta">
       <span class="np-title" data-test="player-title">{{ task.title }}</span>
@@ -172,52 +158,30 @@ async function onAlongside(): Promise<void> {
   </div>
 </template>
 
+<style scoped src="./task/lane.css"></style>
 <style scoped>
 .player {
+  --lane-w: 52px;
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
+  /* the lane runs the full height and the left edge, as on a task card */
+  min-height: 68px;
+  padding: 0 var(--space-4) 0 0;
+  overflow: hidden;
   /* project-colored accent, the way TaskCard tints itself */
   border-left: 3px solid var(--c);
 }
-.pp {
-  width: 44px;
-  height: 44px;
-  flex: 0 0 auto;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  cursor: pointer;
-  transition:
-    transform 0.15s ease,
-    filter 0.15s ease;
-}
-.pp:hover {
-  filter: brightness(1.12);
-  transform: scale(1.05);
-}
-.pp.stopping {
-  background: transparent;
-}
-.pp .glyph {
-  width: 22px;
-  height: 22px;
-  fill: currentColor;
-}
-/* reopen reads as a secondary step, not as a start button: neutral, not accented */
-.pp.reopen {
-  border: 1px solid var(--border);
-  background: var(--surface-hover);
+/* the reopen lane: neutral, a secondary step rather than a start */
+.reopen {
   color: var(--text-muted);
 }
-.pp.reopen:hover {
+.reopen::after {
+  right: 0;
+}
+.reopen:hover {
+  background: var(--surface-hover);
   color: var(--text);
-  filter: none;
 }
 .meta {
   flex: 1 1 auto;
