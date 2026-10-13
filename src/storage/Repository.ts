@@ -19,6 +19,7 @@ import type {
   Workspace,
 } from '@/domain/types'
 import { uuid } from '@/utils/uuid'
+import { clockNowIso } from '@/utils/clock'
 
 /** Injectable seams so adapters are deterministic under test. */
 export interface Clock {
@@ -30,7 +31,7 @@ export interface IdGen {
 }
 
 export const systemClock: Clock = {
-  nowIso: () => new Date().toISOString(),
+  nowIso: clockNowIso,
 }
 
 export const uuidGen: IdGen = {

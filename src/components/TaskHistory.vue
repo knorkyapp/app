@@ -16,6 +16,7 @@ import { useFormat } from '@/composables/useFormat'
 import EditableDuration from '@/components/EditableDuration.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import AddTimeForm from '@/components/task/AddTimeForm.vue'
+import { clockNow } from '@/utils/clock'
 
 // Newest-first list of a task's time entries (parent owns loading).
 const props = defineProps<{ taskId: string; entries: TimeEntry[] }>()
@@ -35,7 +36,7 @@ const timer = useTimerStore()
 // one, what it holds so far.
 function entryMs(e: TimeEntry): number {
   if (e.endTime !== null) return e.durationMs
-  return timer.liveCreditedFor(e.id, Date.now()) || e.durationMs
+  return timer.liveCreditedFor(e.id, clockNow()) || e.durationMs
 }
 function clockMs(e: TimeEntry): number {
   return e.endTime ? Date.parse(e.endTime) - Date.parse(e.startTime) : 0

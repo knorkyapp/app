@@ -3,6 +3,7 @@ import { getRepository } from '@/storage'
 import { useReportQuery } from '@/composables/useReportQuery'
 import { useSyncStore } from '@/stores/sync'
 import { breakMsInRange } from '@/utils/report/breakTime'
+import { clockNow } from '@/utils/clock'
 
 /**
  * Break time in the report's date range. Breaks belong to no workspace,
@@ -20,7 +21,7 @@ export function useBreakTotal() {
     try {
       const repo = await getRepository()
       const breaks = await repo.listBreaks(from, to)
-      if (mine === seq) ms.value = breakMsInRange(breaks, from, to, Date.now())
+      if (mine === seq) ms.value = breakMsInRange(breaks, from, to, clockNow())
     } catch {
       if (mine === seq) ms.value = 0 // the work totals still show; breaks are extra
     }
