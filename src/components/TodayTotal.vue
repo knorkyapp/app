@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useTimerStore } from '@/stores/timer'
 import { useTasksStore } from '@/stores/tasks'
 import { useTodayTotal } from '@/composables/useTodayTotal'
-import { useFormat } from '@/composables/useFormat'
+import { useGoToTask } from '@/composables/useGoToTask'
 import LiveClock from '@/components/LiveClock.vue'
+import TodayBreakdown, { type TodayRow } from '@/components/TodayBreakdown.vue'
+import TaskDrawer from '@/components/TaskDrawer.vue'
 
 // The day's total in the title bar: "Work today" and a live clock, with the
 // per-task breakdown behind a click. Lives beside the search icon rather than
@@ -15,10 +17,14 @@ defineProps<{ compact?: boolean }>()
 const timer = useTimerStore()
 const tasks = useTasksStore()
 const { todayTotalMs, todayByTask } = useTodayTotal()
-const fmt = useFormat()
+const goToTask = useGoToTask()
 
 const open = ref(false)
 const root = ref<HTMLElement | null>(null)
+const drawerTaskId = ref<string | null>(null)
+const drawerTask = computed(() =>
+  drawerTaskId.value ? (tasks.lookup.get(drawerTaskId.value) ?? null) : null,
+)
 
 async function toggle() {
   if (open.value) {
@@ -27,6 +33,15 @@ async function toggle() {
   }
   await tasks.loadTotals() // refresh today's per-task totals
   open.value = true
+}
+
+// An open task opens in the side panel, over whatever page is showing; a done
+// one is no longer in the open list, so the Tasks screen shows it in its
+// project's Done section, scrolled to and flashing.
+function pick(row: TodayRow) {
+  open.value = false
+  if (row.done) goToTask(row.taskId)
+  else drawerTaskId.value = row.taskId
 }
 
 // close when clicking anywhere outside
@@ -44,20 +59,12 @@ onUnmounted(() => document.removeEventListener('click', onDocClick))
       <LiveClock :ms="todayTotalMs" />
     </button>
 
-    <!-- today's total, broken down per task -->
-    <div v-if="open" class="pop" data-test="today-pop" @click.stop>
-      <div class="today-head">
-        <span>{{ $t('top.workedToday') }}</span>
-        <strong>{{ fmt.duration(todayTotalMs) }}</strong>
-      </div>
-      <ul v-if="todayByTask.length">
-        <li v-for="t in todayByTask" :key="t.taskId" data-test="today-task">
-          <span class="td-name">{{ t.title }}</span>
-          <span class="td-time">{{ fmt.duration(t.ms) }}</span>
-        </li>
-      </ul>
-      <p v-else class="td-empty muted">{{ $t('top.todayEmpty') }}</p>
-    </div>
+    <TodayBreakdown v-if="open" :total-ms="todayTotalMs" :rows="todayByTask" @pick="pick" />
+
+    <!-- in <body>: the title bar must not clip or stack the side panel -->
+    <Teleport to="body">
+      <TaskDrawer v-if="drawerTask" :task="drawerTask" @close="drawerTaskId = null" />
+    </Teleport>
   </div>
 </template>
 
@@ -69,19 +76,20 @@ onUnmounted(() => document.removeEventListener('click', onDocClick))
   align-items: center;
   height: 100%;
 }
-/* Reads as status, not as a button: muted while nothing runs, the accent
-   colour while a timer does. In the seven-segment style the clock carries no
-   text of its own — segments painted in `currentColor` — so these colour rules
-   are what light it up; --seg-height is what sizes it. */
+/* One pill holds the words and the clock. It reads as status, not as a
+   button: muted while nothing runs, the accent colour while a timer does. In
+   the seven-segment style the clock carries no text of its own — segments
+   painted in `currentColor` — so these colour rules are what light it up;
+   --seg-height is what sizes it. */
 .total {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
   height: 30px;
-  padding: 0 var(--space-2);
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
   color: var(--text-muted);
   font: inherit;
   cursor: pointer;
@@ -104,83 +112,5 @@ onUnmounted(() => document.removeEventListener('click', onDocClick))
   font-size: 0.76rem;
   letter-spacing: -0.02em;
   white-space: nowrap;
-}
-
-/* the breakdown, anchored to the right edge like the other title-bar popups */
-.pop {
-  position: absolute;
-  top: calc(100% + 2px);
-  right: 0;
-  z-index: 50;
-  min-width: 240px;
-  padding: var(--space-2);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
-}
-/* on a phone the bar is too narrow to anchor to a button: the breakdown spans
-   the screen under the title bar, like the client switcher's list */
-@media (max-width: 640px) {
-  .pop {
-    position: fixed;
-    top: calc(50px + var(--space-1));
-    left: var(--space-2);
-    right: var(--space-2);
-    min-width: 0;
-    max-height: 70vh;
-    overflow-y: auto;
-  }
-}
-.pop ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.pop li {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-2);
-  border-radius: 6px;
-}
-.today-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: 0 var(--space-2) var(--space-2);
-  margin-bottom: var(--space-1);
-  border-bottom: 1px solid var(--border);
-}
-.today-head span {
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--text-muted);
-}
-.today-head strong {
-  font-variant-numeric: tabular-nums;
-}
-.td-name {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 500;
-}
-.td-time {
-  flex: 0 0 auto;
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
-}
-.td-empty {
-  margin: 0;
-  padding: var(--space-1) var(--space-2);
-  font-size: 0.85rem;
 }
 </style>

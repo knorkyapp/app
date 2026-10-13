@@ -1,21 +1,51 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
+import { createRouter, createMemoryHistory } from 'vue-router'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
 import { useTimerStore } from '@/stores/timer'
 import { useTasksStore } from '@/stores/tasks'
+import { useViewStore } from '@/stores/view'
 import { formatHoursMinutes } from '@/utils/duration'
 import { i18n } from '@/i18n'
 import TodayTotal from './TodayTotal.vue'
+import TaskDrawer from './TaskDrawer.vue'
 
 let activePinia: ReturnType<typeof createPinia>
 let taskId1: string
 let taskId2: string
 let wrapper: VueWrapper | null = null
 
+let router: ReturnType<typeof createRouter>
+
 function mountIt(props: { compact?: boolean } = {}) {
-  return mount(TodayTotal, { props, global: { plugins: [activePinia] } })
+  router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/:any(.*)*', component: { template: '<div />' } }],
+  })
+  return mount(TodayTotal, {
+    props,
+    global: { plugins: [activePinia, router], stubs: { teleport: true, TaskDrawer: true } },
+  })
+}
+
+/** Ten finished minutes on `taskId` today, the tasks loaded, and the popup open. */
+async function openWithTimeOn(taskId: string) {
+  const end = new Date()
+  const repo = await getRepository()
+  await repo.createEntry({
+    taskId,
+    startTime: clampedStart(600_000, end).toISOString(),
+    endTime: end.toISOString(),
+    note: '',
+  })
+  await useTasksStore().loadAll()
+  wrapper = mountIt()
+  await flushPromises()
+  await wrapper.find('[data-test="today-total"]').trigger('click')
+  await flushPromises()
+  return wrapper
 }
 
 /**
@@ -177,6 +207,38 @@ describe('TodayTotal', () => {
     await wrapper.find('[data-test="today-total"]').trigger('click')
     await flushPromises()
 
-    expect(wrapper.find('[data-test="today-task"]').text()).toContain('Aufgabe')
+    const row = wrapper.find('[data-test="today-task"]')
+    expect(row.text()).toContain('Aufgabe')
+    // nothing to open: the row is inert
+    expect(row.attributes('disabled')).toBeDefined()
+  })
+
+  it('opens an open task in the side panel and closes the popup', async () => {
+    const w = await openWithTimeOn(taskId1)
+
+    expect(w.findComponent(TaskDrawer).exists()).toBe(false)
+    await w.find('[data-test="today-task"]').trigger('click')
+    await flushPromises()
+
+    expect(w.find('[data-test="today-pop"]').exists()).toBe(false)
+    expect(w.findComponent(TaskDrawer).props('task')).toMatchObject({ id: taskId1 })
+    expect(useViewStore().highlightTaskId).toBeNull()
+  })
+
+  it('jumps to a done task on the Tasks screen and flags it to flash', async () => {
+    const repo = await getRepository()
+    await repo.setTaskDone(taskId2, true)
+    const w = await openWithTimeOn(taskId2)
+    await router.push('/report/2026-10')
+
+    const row = w.find('[data-test="today-task"]')
+    expect(row.classes()).toContain('done')
+    await row.trigger('click')
+    await flushPromises()
+
+    expect(w.find('[data-test="today-pop"]').exists()).toBe(false)
+    expect(w.findComponent(TaskDrawer).exists()).toBe(false)
+    expect(router.currentRoute.value.path).toBe('/')
+    expect(useViewStore().highlightTaskId).toBe(taskId2)
   })
 })
