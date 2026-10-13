@@ -9,6 +9,7 @@ import { relativeBucket, coarseBucket } from '@/utils/datetime'
 import { DONE_INLINE_MONTHS, isWithinMonths, doneDate } from '@/utils/doneTasks'
 import { sectionRows, type DateBucket, type Section } from '@/utils/taskSections'
 import type { Project, Task } from '@/domain/types'
+import { clockNow } from '@/utils/clock'
 
 /** One open task as a render row: where it sits in the grouping tree. */
 /**
@@ -57,7 +58,7 @@ export function useTaskGroups(projects: Ref<Project[]>, filterQuery: Ref<string>
   // The date heading a moment falls under. Either coarse (four broad ranges) or
   // granular (relative dates), per the setting — one choice for the open list and
   // the Done section alike, so both read the same way.
-  function bucketOf(iso: string, now = new Date()): DateBucket {
+  function bucketOf(iso: string, now = new Date(clockNow())): DateBucket {
     if (!settings.coarseDoneGrouping) return relativeBucket(iso, settings.locale, now)
     const c = coarseBucket(iso, now)
     return { key: c.key, label: t(c.labelKey), order: c.order }
@@ -153,7 +154,7 @@ export function useTaskGroups(projects: Ref<Project[]>, filterQuery: Ref<string>
   }
 
   const groups = computed(() => {
-    const now = new Date()
+    const now = new Date(clockNow())
     return (
       projects.value
         .map((p) => groupOf(p, now))

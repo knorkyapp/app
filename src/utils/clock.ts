@@ -26,6 +26,20 @@ function readStoredOffset(): number {
 
 let offsetMs = readStoredOffset()
 
+type OffsetListener = (deltaMs: number) => void
+const listeners = new Set<OffsetListener>()
+
+/**
+ * Calls `listener` with the change (new offset minus old) whenever the offset
+ * changes. A running timer needs it: `clockNow()` jumps by that much, and time
+ * it measures from an earlier `clockNow()` would jump with it. Returns the
+ * unsubscribe.
+ */
+export function onClockOffsetChange(listener: OffsetListener): () => void {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
 /** The current time in Unix milliseconds, corrected to the data server's clock. */
 export function clockNow(): number {
   return Date.now() + offsetMs
@@ -43,11 +57,21 @@ export function clockOffsetMs(): number {
 
 /** Sets the correction `clockNow()` applies. A value that is not a finite number resets it to zero. */
 export function setClockOffset(ms: number): void {
+  const previous = offsetMs
   offsetMs = Number.isFinite(ms) ? Math.round(ms) : 0
   try {
     if (offsetMs === 0) localStorage.removeItem(OFFSET_KEY)
     else localStorage.setItem(OFFSET_KEY, String(offsetMs))
   } catch {
     // No storage (private mode): the offset holds until the app closes.
+  }
+  const delta = offsetMs - previous
+  if (delta === 0) return
+  for (const listener of [...listeners]) {
+    try {
+      listener(delta)
+    } catch (err) {
+      console.error('clock: an offset listener failed', err)
+    }
   }
 }

@@ -7,6 +7,7 @@ import { RANGE_PRESETS, presetRange } from '@/composables/useReportQuery'
 import type { RangePreset, ReportMode } from '@/composables/useReportQuery'
 import { localDateStartToIso } from '@/utils/datetime'
 import { useFormat } from '@/composables/useFormat'
+import { clockNow } from '@/utils/clock'
 
 // Controlled: range / dimensions / mode are owned by the page (and, through it,
 // the URL). This component only ever proposes replacements via emit — it never
@@ -35,7 +36,7 @@ const manualCustom = ref(false)
 const invalid = ref(false)
 
 const matchedPreset = computed<RangePreset | null>(() => {
-  const now = new Date()
+  const now = new Date(clockNow())
   return (
     RANGE_PRESETS.find((p) => {
       if (p === 'custom') return false
@@ -96,7 +97,7 @@ function onPresetChange(e: Event) {
   }
   manualCustom.value = false
   invalid.value = false
-  emit('update:range', presetRange(value, new Date(), fmt.weekStart.value))
+  emit('update:range', presetRange(value, new Date(clockNow()), fmt.weekStart.value))
 }
 
 // The "To" field holds the last *included* day, not the exclusive boundary

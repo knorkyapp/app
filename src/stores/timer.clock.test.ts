@@ -55,6 +55,23 @@ describe('the timer on a device whose clock is off', () => {
     expect(stopped.durationMs).toBe(30_000)
   })
 
+  it('does not count a clock correction made while it runs as worked time', async () => {
+    const taskId = await seedTask()
+    vi.useFakeTimers({ now: T })
+    const timer = useTimerStore()
+    await timer.init()
+    const entry = await timer.start(taskId, '')
+
+    vi.setSystemTime(T + 30_000)
+    setClockOffset(10 * MIN) // measured late: this clock was 10 minutes behind
+    expect(timer.liveCreditedFor(entry.id, Date.now() + 10 * MIN)).toBe(30_000)
+    vi.setSystemTime(T + 60_000)
+    await timer.stop(entry.id)
+
+    const [stopped] = await (await getRepository()).listEntriesByTask(taskId)
+    expect(stopped.durationMs).toBe(60_000)
+  })
+
   it('does not take over a timer whose owner is still beating, when this clock runs ahead', async () => {
     const taskId = await seedTask()
     const repo = await getRepository()

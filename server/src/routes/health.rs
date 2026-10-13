@@ -3,8 +3,9 @@
 //!
 //! Every answer also carries `serverTime`, the server's clock in Unix
 //! milliseconds, so the apps can tell how far their device's clock is off.
-//! It is stamped after the database round trip, as close to the reply as
-//! possible: the app assumes the stamp sits midway through its request.
+//! The app assumes the stamp sits midway through its request, so it is the
+//! midpoint of the database round trip: a slow database then delays the
+//! reply symmetrically around it instead of skewing the reading.
 
 use axum::extract::State;
 use axum::http::StatusCode;
@@ -16,10 +17,12 @@ use serde_json::json;
 use crate::AppState;
 
 pub async fn health(State(state): State<AppState>) -> impl IntoResponse {
+    let before = Utc::now().timestamp_millis();
     let alive = sqlx::query!("SELECT 1 AS alive")
         .fetch_one(&state.pool)
         .await;
-    let server_time = Utc::now().timestamp_millis();
+    let after = Utc::now().timestamp_millis();
+    let server_time = before + (after - before) / 2;
     match alive {
         Ok(_) => (
             StatusCode::OK,
