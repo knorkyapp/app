@@ -99,6 +99,8 @@ const en = {
     deleteEntryDesc: '{duration} on {date}, {range}, is removed from this task.',
     deleteDayDesc: '{duration} on {date} is removed from this task.',
     deleteFailed: 'Could not delete the time: {message}',
+    shared: 'shared',
+    sharedHint: 'Other timers ran at the same time, so this task gets its share of this time.',
     linkedIssue: 'Linked issue',
     // a link whose details are not fetched yet (imported from a backup)
     linkedIssuePending: 'not fetched yet',
@@ -1168,6 +1170,9 @@ const de: typeof en = {
     deleteEntryDesc: '{duration} am {date}, {range}, werden von dieser Aufgabe entfernt.',
     deleteDayDesc: '{duration} am {date} werden von dieser Aufgabe entfernt.',
     deleteFailed: 'Die Zeit konnte nicht gelöscht werden: {message}',
+    shared: 'geteilt',
+    sharedHint:
+      'Andere Timer liefen gleichzeitig, daher bekommt diese Aufgabe ihren Anteil an dieser Zeit.',
     linkedIssue: 'Verknüpftes Issue',
     linkedIssuePending: 'noch nicht abgerufen',
     linkedIssuePendingHint:

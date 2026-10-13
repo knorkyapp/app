@@ -97,4 +97,38 @@ describe('planTrackedTimeEdit', () => {
     const e = entry('a', '2026-07-01T10:00:00.000Z', HOUR)
     expect(planTrackedTimeEdit([e], -HOUR)).toEqual([{ kind: 'delete', id: 'a' }])
   })
+
+  // Two timers ran side by side for an hour: the task holds 30 minutes of it.
+  const shared = () => ({ ...entry('a', '2026-07-01T10:00:00.000Z', HOUR), durationMs: 0.5 * HOUR })
+
+  it('counts what an entry credits, not its clock time', () => {
+    expect(planTrackedTimeEdit([shared()], 0.5 * HOUR)).toEqual([])
+  })
+
+  it('gives a shared entry the length typed, no longer divided', () => {
+    // 30 credited minutes up to 45: the entry now lasts 45 minutes on its own
+    expect(planTrackedTimeEdit([shared()], 0.75 * HOUR)).toEqual([
+      {
+        kind: 'update',
+        id: 'a',
+        startTime: '2026-07-01T09:00:00.000Z',
+        endTime: '2026-07-01T09:45:00.000Z',
+      },
+    ])
+    // and down to 20
+    expect(planTrackedTimeEdit([shared()], HOUR / 3)).toEqual([
+      {
+        kind: 'update',
+        id: 'a',
+        startTime: '2026-07-01T09:00:00.000Z',
+        endTime: '2026-07-01T09:20:00.000Z',
+      },
+    ])
+  })
+
+  it('eats a day backwards by what each entry credits', () => {
+    const older = entry('b', '2026-07-01T08:00:00.000Z', HOUR)
+    // 1h 30m credited down to 1h: the shared newest half hour goes, the older hour stays
+    expect(planTrackedTimeEdit([shared(), older], HOUR)).toEqual([{ kind: 'delete', id: 'a' }])
+  })
 })

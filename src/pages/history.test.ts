@@ -97,6 +97,15 @@ describe('History page: inline entry editor', () => {
     __setRepository(createMemoryAdapter())
   })
 
+  it('shows the credited time of a shared entry, not its clock time', async () => {
+    await seedBanked()
+    const wrapper = mount(History, { global: { plugins: [createPinia()] } })
+    await flushPromises()
+    const text = wrapper.find('[data-test="history-list"]').text()
+    expect(text).toContain('30m 0s')
+    expect(text).not.toContain('1h 0m')
+  })
+
   it('a note-only save leaves both timestamps and the banked duration alone', async () => {
     const { repo, task, entry } = await seedBanked()
     const wrapper = await openEditor()
