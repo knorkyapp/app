@@ -1014,6 +1014,7 @@ pub fn run() {
             commands::secret_delete,
             commands::list_backup_files,
             commands::write_backup_file,
+            commands::write_backup_bytes,
             commands::delete_backup_files,
             server_clock::server_clock_sample,
             auth::commands::auth_status,

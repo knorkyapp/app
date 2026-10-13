@@ -215,6 +215,27 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     desktopOnly: true,
   },
   {
+    id: 'backup-format',
+    sectionId: 'backup',
+    labelKey: 'settings.backupFormat',
+    descKey: 'settings.backupFormatDesc',
+    desktopOnly: true,
+  },
+  {
+    id: 'backup-restore',
+    sectionId: 'backup',
+    labelKey: 'settings.restore',
+    descKey: 'settings.restoreDesc',
+    desktopOnly: true,
+  },
+  {
+    id: 'backup-export-csv',
+    sectionId: 'backup',
+    labelKey: 'settings.exportCsv',
+    descKey: 'settings.exportCsvDesc',
+    desktopOnly: true,
+  },
+  {
     id: 'drop-all-data',
     sectionId: 'danger',
     labelKey: 'settings.dropAllData',

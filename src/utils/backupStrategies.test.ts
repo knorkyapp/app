@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { createMemoryAdapter } from '@/storage/memoryAdapter'
+import { createTestSqlRepository } from '@/storage/sql/testing/testRepository'
+import { decodeCompleteBackup } from '@/backup/completeBackup'
+import { isOwnBackupFile } from './backupFile'
 import {
   BACKUP_STRATEGIES,
   DEFAULT_BACKUP_STRATEGY_ID,
@@ -33,20 +35,30 @@ describe('backup strategies', () => {
   })
 
   it('names files so rotation recognises them as ours', () => {
-    for (const s of BACKUP_STRATEGIES) {
-      expect(s.fileName(NOW)).toBe(`${APP_SLUG}-backup_2026-06-18_114546.json`)
-    }
+    for (const s of BACKUP_STRATEGIES) expect(isOwnBackupFile(s.fileName(NOW))).toBe(true)
+    expect(resolveBackupStrategy('complete-v1').fileName(NOW)).toBe(
+      `${APP_SLUG}-backup_2026-06-18_114546.json.gz`,
+    )
+    expect(resolveBackupStrategy('json-v1').fileName(NOW)).toBe(
+      `${APP_SLUG}-backup_2026-06-18_114546.json`,
+    )
   })
 
-  it('builds a serializable document from a repository', async () => {
-    const repo = createMemoryAdapter()
+  it('defaults to the complete backup', () => {
+    expect(DEFAULT_BACKUP_STRATEGY_ID).toBe('complete-v1')
+  })
+
+  it('builds each format from a repository', async () => {
+    const repo = createTestSqlRepository()
     const ws = await repo.createWorkspace({ name: 'W', color: '#112233' })
     await repo.createClient({ workspaceId: ws.id, name: 'C', color: '#112233' })
 
-    for (const s of BACKUP_STRATEGIES) {
-      const doc = await s.build(repo, NOW, 'en')
-      expect(doc).toBeTruthy()
-      expect(() => JSON.stringify(doc)).not.toThrow()
-    }
+    const complete = await resolveBackupStrategy('complete-v1').build(repo, NOW, 'en')
+    expect(complete).toBeInstanceOf(Uint8Array)
+    const decoded = await decodeCompleteBackup(complete as Uint8Array)
+    expect(decoded.tables.clients.rows).toHaveLength(1)
+
+    const sp = await resolveBackupStrategy('json-v1').build(repo, NOW, 'en')
+    expect(JSON.parse(sp as string).crossModelVersion).toBeDefined()
   })
 })
