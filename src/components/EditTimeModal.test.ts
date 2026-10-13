@@ -116,6 +116,25 @@ describe('EditTimeModal', () => {
     expect(hidden.find('.history').exists()).toBe(false)
   })
 
+  it("starts at today's credited time, not the clock time", async () => {
+    const repo = await getRepository()
+    const p = await repo.createProject({ name: 'Website', color: '#00ff00', workspaceId: 'w1' })
+    const task = await repo.createTask({ projectId: p.id, title: 'Build' })
+    const now = Date.now()
+    const e = await repo.createEntry({
+      taskId: task.id,
+      startTime: new Date(now - 3_600_000).toISOString(),
+      endTime: new Date(now).toISOString(),
+    })
+    await repo.setEntryDuration(e.id, 1_800_000, 'device-a') // shared: half the hour
+
+    const wrapper = mount(EditTimeModal, { props: { task: makeTask(task.id) } })
+    await flushPromises()
+
+    const field = wrapper.find('[data-test="duration-field"]').element as HTMLInputElement
+    expect(field.value).toBe('30m')
+  })
+
   it('disables editing while the task timer is running', async () => {
     const repo = await getRepository()
     const p = await repo.createProject({ name: 'Website', color: '#00ff00', workspaceId: 'w1' })

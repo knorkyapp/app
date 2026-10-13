@@ -8,7 +8,10 @@ import { localDateKey } from '@/utils/contributions'
 import { getRepository } from '@/storage'
 import { useSettingsStore } from '@/stores/settings'
 import { useToastsStore } from '@/stores/toasts'
-import { planTrackedTimeEdit, type EntryEdit } from '@/utils/trackedTimeEdit'
+import { planTrackedTimeEdit } from '@/utils/trackedTimeEdit'
+import { applyTrackedTimeEdits } from '@/utils/applyTrackedTimeEdits'
+import { useDeviceStore } from '@/stores/device'
+import { useTimerStore } from '@/stores/timer'
 import { useFormat } from '@/composables/useFormat'
 import EditableDuration from '@/components/EditableDuration.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
@@ -25,10 +28,20 @@ const toasts = useToastsStore()
 const fmt = useFormat()
 const grouped = ref(true) // group by day by default; toggle for the full flat list
 
+const timer = useTimerStore()
+
+// What the task is credited, the same as its "Time tracked": an entry that
+// ran beside other timers holds only its share of its clock time. A running
+// one, what it holds so far.
 function entryMs(e: TimeEntry): number {
-  const end = e.endTime ? Date.parse(e.endTime) : Date.now()
-  return Math.max(0, end - Date.parse(e.startTime))
+  if (e.endTime !== null) return e.durationMs
+  return timer.liveCreditedFor(e.id, Date.now()) || e.durationMs
 }
+function clockMs(e: TimeEntry): number {
+  return e.endTime ? Date.parse(e.endTime) - Date.parse(e.startTime) : 0
+}
+// shared with other timers: a minute or more short of its clock time
+const isShared = (e: TimeEntry) => clockMs(e) - e.durationMs >= 60_000
 
 const totalMs = computed(() => props.entries.reduce((sum, e) => sum + entryMs(e), 0))
 
@@ -87,35 +100,6 @@ const rows = computed<(DayRow | EntryRow)[]>(() => {
 // Writing happens here rather than in each host, so the drawer, the task page
 // and the edit-time dialog all change tracked time the same way; they only
 // reload afterwards, on `changed`.
-async function applyEdits(edits: EntryEdit[], entries: TimeEntry[]): Promise<void> {
-  const repo = await getRepository()
-  const byId = new Map(entries.map((e) => [e.id, e]))
-  for (const edit of edits) {
-    if (edit.kind === 'delete') {
-      await repo.deleteEntry(edit.id)
-      continue
-    }
-    const entry = byId.get(edit.id)
-    if (!entry) continue
-    await repo.updateEntry(
-      edit.id,
-      {
-        startTime: edit.startTime,
-        endTime: edit.endTime,
-        note: entry.note,
-        taskId: entry.taskId,
-      },
-      // `entry` is the loaded row (from `byId`); never rebuild the baseline
-      // from the just-submitted patch, or nothing would ever look "changed".
-      {
-        startTime: entry.startTime,
-        endTime: entry.endTime,
-        note: entry.note,
-        taskId: entry.taskId,
-      },
-    )
-  }
-}
 
 // ---- adding and deleting ----
 
@@ -161,7 +145,9 @@ async function retime(row: DayRow | EntryRow, targetMs: number): Promise<void> {
   const edits = planTrackedTimeEdit(entries, targetMs)
   if (edits.length === 0) return
   try {
-    await applyEdits(edits, entries)
+    // only finished entries are retimed, and any device may correct those
+    const deviceId = useDeviceStore().id ?? ''
+    await applyTrackedTimeEdits(await getRepository(), edits, entries, deviceId)
     emit('changed')
   } catch (e) {
     toasts.show({ message: t('taskInfo.timeEditFailed', { message: (e as Error).message }) })
@@ -248,6 +234,14 @@ async function retime(row: DayRow | EntryRow, targetMs: number): Promise<void> {
               {{ timeOfDay(row.entry.startTime) }}–{{
                 row.entry.endTime ? timeOfDay(row.entry.endTime) : '…'
               }}
+              <span
+                v-if="isShared(row.entry)"
+                class="shared"
+                data-test="history-shared"
+                :title="$t('taskInfo.sharedHint')"
+              >
+                · {{ $t('taskInfo.shared') }}
+              </span>
             </span>
           </div>
           <span v-if="row.entry.endTime === null" class="entry-running">
