@@ -238,18 +238,20 @@ function onKeydown(event: KeyboardEvent) {
   gap: var(--space-1);
   min-width: 0;
 }
-/* Same box model as the editor below it, so clicking does not shift the page:
-   transparent border at rest, tinted only on hover. */
+/* Same box model and fill as the editor below it, so clicking does not shift
+   or recolour the page. The recessed fill (the history list's) sets the text
+   apart from the card it sits on. */
 .md-rest {
   min-height: 5.5rem;
   padding: var(--space-2);
-  border: 1px solid transparent;
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
+  background: var(--bg);
   cursor: text;
   overflow-wrap: anywhere;
 }
 .md-rest:hover {
-  background: var(--surface-hover);
+  border-color: color-mix(in srgb, var(--text-muted) 40%, var(--border));
 }
 .md-rest:focus-visible {
   outline: 2px solid var(--primary-soft);
@@ -267,7 +269,7 @@ function onKeydown(event: KeyboardEvent) {
   padding: var(--space-2);
   border: 1px solid var(--primary);
   border-radius: var(--radius-sm);
-  background: var(--surface);
+  background: var(--bg);
   color: var(--text);
   resize: vertical;
   overflow-wrap: anywhere;

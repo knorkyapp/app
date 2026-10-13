@@ -80,7 +80,8 @@ function enrich(entry: TimeEntry): Row {
   const task = tasks.lookup.get(entry.taskId)
   const project = task ? projects.lookup.get(task.projectId) : undefined
   const client = project?.clientId ? clients.lookup.get(project.clientId) : undefined
-  const durationMs = entry.endTime ? Date.parse(entry.endTime) - Date.parse(entry.startTime) : 0
+  // credited, the time that counts: never the clock time of a shared entry
+  const durationMs = entry.endTime ? entry.durationMs : 0
   return {
     entry,
     taskTitle: task?.title ?? t('common.unnamedTask'),

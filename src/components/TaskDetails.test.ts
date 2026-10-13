@@ -120,7 +120,7 @@ describe('TaskDetails', () => {
     await flushPromises()
 
     const control = wrapper.find('[data-test="task-total"]')
-    expect(control.attributes('aria-label')).toBe('Time tracked: 0m')
+    expect(control.attributes('aria-label')).toBe('Tracked today: 0m')
     // the edit affordance stands on its own rather than waiting for a hover
     expect(wrapper.find('.time-pencil').exists()).toBe(true)
   })
@@ -158,9 +158,11 @@ describe('TaskDetails', () => {
     expect(dialog.find('.history').exists()).toBe(false)
     await dialog.find('[data-test="duration-field"]').setValue('2:30')
     await dialog.find('form').trigger('submit')
-    await flushPromises()
 
-    expect(wrapper.find('[data-test="task-total"]').text()).toBe('2h 30m')
+    // saving, reloading and refreshing the totals is a chain of reads whose
+    // length is not what this test is about: wait for the number, not a count
+    // of ticks (under a loaded full run, one flush was not always enough)
+    await vi.waitFor(() => expect(wrapper.find('[data-test="task-total"]').text()).toBe('2h 30m'))
   })
 
   it('shows a Done badge, the last-worked date as completed, and total time', async () => {
@@ -193,7 +195,9 @@ describe('TaskDetails', () => {
 
     expect(wrapper.find('[data-test="task-status"]').text()).toContain('Done')
     expect(wrapper.find('[data-test="task-completed"]').text()).toContain('2026-07-01')
-    expect(wrapper.find('[data-test="task-total"]').exists()).toBe(true)
+    // that hour was another day: today's field leaves it out, the history keeps it
+    expect(wrapper.find('[data-test="task-total"]').text()).toBe('0m')
+    expect(wrapper.find('[data-test="history-total"]').text()).toBe('1h 0m 0s')
   })
 
   it('saves a changed description on blur', async () => {

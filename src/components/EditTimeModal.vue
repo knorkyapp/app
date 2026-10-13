@@ -27,12 +27,8 @@ function isToday(iso: string): boolean {
 const todayFinished = computed(() =>
   history.value.filter((e) => e.endTime !== null && isToday(e.startTime)),
 )
-const todayFinishedMs = computed(() =>
-  todayFinished.value.reduce(
-    (s, e) => s + (Date.parse(e.endTime as string) - Date.parse(e.startTime)),
-    0,
-  ),
-)
+// credited, as the task's history and its "Time tracked" count it
+const todayFinishedMs = computed(() => todayFinished.value.reduce((s, e) => s + e.durationMs, 0))
 // this task's timer is running — time can't be edited while it ticks
 const running = computed(() => history.value.some((e) => e.endTime === null))
 

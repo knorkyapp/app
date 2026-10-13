@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
@@ -44,6 +44,7 @@ describe('TaskPlayer', () => {
   })
 
   afterEach(async () => {
+    vi.useRealTimers()
     setActivePinia(pinia)
     await useTimerStore().stopAll()
     __setRepository(null)
@@ -103,9 +104,11 @@ describe('TaskPlayer', () => {
   })
 
   it('shows the credited session time and the lifetime total', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
     const timer = useTimerStore()
     const tasks = useTasksStore()
     const entry = await timer.start(task.id, '')
+    vi.setSystemTime(Date.now() + 5_000) // five seconds into the session
     const wrapper = await mountFor(task)
     tasks.totals = new Map([[task.id, 3600]]) // 1h of finished entries
     await flushPromises()
@@ -116,12 +119,29 @@ describe('TaskPlayer', () => {
     expect(wrapper.find('[data-test="player-session"]').text()).toBe(
       `${Math.floor(credited / 1000)}s`,
     )
+    expect(wrapper.find('[data-test="player-session"]').attributes('title')).toContain(
+      'This session',
+    )
     expect(wrapper.find('[data-test="player-total"]').text()).toContain('1h')
   })
 
-  it('reads a zero session clock when the task is not running', async () => {
+  it('renames the task from its name', async () => {
     const wrapper = await mountFor(task)
-    expect(wrapper.find('[data-test="player-session"]').text()).toBe('0s')
+    await wrapper.find('[data-test="player-title"]').trigger('click')
+    const field = wrapper.find('[data-test="player-title"]')
+    expect(field.element.tagName).toBe('TEXTAREA')
+    await field.setValue('Renamed')
+    await field.trigger('blur')
+    await flushPromises()
+
+    const repo = await getRepository()
+    expect((await repo.listTasks()).find((t) => t.id === task.id)?.title).toBe('Renamed')
+  })
+
+  it('shows no session clock when the task is not running', async () => {
+    const wrapper = await mountFor(task)
+    expect(wrapper.find('[data-test="player-session"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="player-total"]').exists()).toBe(true)
   })
 
   it('offers reopen instead of play while the task is done', async () => {
