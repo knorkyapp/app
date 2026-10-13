@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { getRepository } from '@/storage'
 import type { Repository } from '@/storage/Repository'
 import type { Task, NewTask } from '@/domain/types'
+import { clockNow } from '@/utils/clock'
 
 /**
  * Groups are ONE level deep: a top-level task plus its direct children. The
@@ -24,7 +25,7 @@ function groupRootOf(tasks: Map<string, Task>, id: string): string {
 /** Whether an entry that started at `iso` counts toward today, in local time. */
 function startedToday(iso: string): boolean {
   const s = new Date(iso)
-  const now = new Date()
+  const now = new Date(clockNow())
   return (
     s.getFullYear() === now.getFullYear() &&
     s.getMonth() === now.getMonth() &&

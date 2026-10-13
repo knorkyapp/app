@@ -13,6 +13,7 @@ import { useUiStore } from '@/stores/ui'
 import { useDatabaseStatus } from '@/composables/useDatabaseStatus'
 import { useTimePrompt } from '@/composables/useTimePrompt'
 import { useTimerSafety } from '@/composables/useTimerSafety'
+import { useServerClock } from '@/composables/useServerClock'
 import { useDesktopTaskbar } from '@/composables/useDesktopTaskbar'
 import { useFirstSyncGate } from '@/composables/useFirstSyncGate'
 import { useSidebarWidth } from '@/composables/useSidebarWidth'
@@ -52,6 +53,7 @@ const { dbError, dbPath, dbMoveResult } = useDatabaseStatus()
 const timePrompt = useTimePrompt()
 const { prompt } = timePrompt
 useTimerSafety()
+useServerClock()
 const taskbar = useDesktopTaskbar()
 const firstSync = useFirstSyncGate()
 const sidebar = useSidebarWidth()

@@ -8,6 +8,7 @@ import { i18n } from '@/i18n'
 import { useIdleWatcher, type IdleReturn } from '@/composables/useIdleWatcher'
 import { mergeAway, shouldPrompt } from '@/composables/idle'
 import { detectClosedGap, readHeartbeat } from '@/composables/timerHeartbeat'
+import { clockNow, clockNowIso } from '@/utils/clock'
 
 /**
  * A pending "what did you do while you were away?" prompt — either the user
@@ -42,7 +43,7 @@ export function useTimePrompt() {
     return {
       ...e,
       reason,
-      returnedIso: new Date().toISOString(),
+      returnedIso: clockNowIso(),
       entryIds: mine.map((r) => r.id),
       taskTitles: mine.map((r) => tasks.lookup.get(r.taskId)?.title ?? ''),
     }
@@ -62,7 +63,7 @@ export function useTimePrompt() {
   /** At launch, once the timers are loaded: was a timer here running while the app was closed? */
   function checkClosedGap(): void {
     if (!timer.runningEntries.some(ownedByThisDevice)) return
-    const gap = detectClosedGap(bootHeartbeat, Date.now())
+    const gap = detectClosedGap(bootHeartbeat, clockNow())
     if (gap) {
       prompt.value = build(
         { idleStartIso: gap.lastSeenIso, awaySeconds: gap.awaySeconds },
@@ -131,7 +132,7 @@ export function useTimePrompt() {
    */
   function countAsBreak(): Promise<void> {
     return settle(async (p) => {
-      const endIso = new Date().toISOString()
+      const endIso = clockNowIso()
       await timer.discardIdleAndResumeAll(p.idleStartIso, awayCredited(p))
       try {
         await useBreaksStore().record(p.idleStartIso, endIso)

@@ -1,5 +1,6 @@
 import { onUnmounted, ref, watch, type Ref } from 'vue'
 import { calcElapsedMs } from '@/utils/duration'
+import { clockNow } from '@/utils/clock'
 
 /**
  * Reactive elapsed milliseconds driven by requestAnimationFrame.
@@ -13,7 +14,7 @@ export function useElapsed(startMs: () => number | null): { elapsedMs: Ref<numbe
 
   function recompute(): void {
     const start = startMs()
-    elapsedMs.value = start == null ? 0 : calcElapsedMs(start, Date.now())
+    elapsedMs.value = start == null ? 0 : calcElapsedMs(start, clockNow())
   }
 
   function frame(): void {
@@ -23,7 +24,7 @@ export function useElapsed(startMs: () => number | null): { elapsedMs: Ref<numbe
       elapsedMs.value = 0
       return
     }
-    elapsedMs.value = calcElapsedMs(start, Date.now())
+    elapsedMs.value = calcElapsedMs(start, clockNow())
     rafId = requestAnimationFrame(frame)
   }
 

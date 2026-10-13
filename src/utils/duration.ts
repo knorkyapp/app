@@ -2,6 +2,7 @@
 
 import type { DurationFormat } from '@/utils/formatLocale'
 import { readDuration } from '@/utils/durationInput'
+import { clockNow } from '@/utils/clock'
 
 export interface TimeBreakdown {
   hours: number
@@ -112,7 +113,7 @@ export function formatDuration(ms: number, opts: DurationOptions): string {
 }
 
 /** Count-up elapsed from an authoritative start timestamp, clamped at 0. */
-export function calcElapsedMs(startMs: number, nowMs: number = Date.now()): number {
+export function calcElapsedMs(startMs: number, nowMs: number = clockNow()): number {
   return Math.max(0, nowMs - startMs)
 }
 

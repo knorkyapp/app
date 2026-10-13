@@ -20,6 +20,7 @@ import type { TimeEntry } from '@/domain/types'
 import { useTimerStore } from '@/stores/timer'
 import { useElapsed } from '@/composables/useElapsed'
 import { weekRange, monthRange, finishedMsInRange, type Range } from '@/utils/workGoal'
+import { clockNow } from '@/utils/clock'
 
 /** A task the user worked on during a given day, with that day's total. */
 export interface DayTaskRow {
@@ -50,7 +51,7 @@ export function useDashboardStats(clientId: () => string | null) {
   const { elapsedMs } = useElapsed(() => (timer.runningEntries.length ? 0 : null))
   const now = computed(() => {
     void elapsedMs.value
-    return Date.now()
+    return clockNow()
   })
 
   const ownerOf = (taskId: string): EntryOwner | undefined => {

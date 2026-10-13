@@ -402,6 +402,29 @@ it, and `heartbeat_at` is when the owner last banked it.
 - Idle and gap handling act only on entries this device owns: being away from
   one machine says nothing about work on another.
 
+### One clock for every device
+
+Start, stop and heartbeat times, and the 120-second silence test, compare
+times written by different devices. A device whose clock is wrong would bank
+the wrong durations and look silent (or not) to the others. So the app does
+not read the device's clock directly: it reads `clockNow()`
+(`src/utils/clock.ts`), the device's clock plus an offset measured against the
+data server.
+
+- `GET /health` answers `serverTime`, the server's clock in Unix
+  milliseconds. It needs no sign-in and is outside the rate limit.
+- `useServerClock` measures when a data server is configured, every 30
+  minutes, and when the window becomes visible again. One measurement takes
+  three readings and keeps the one with the shortest round trip
+  (`src/sync/serverClock.ts`). The desktop reads through Rust
+  (`server_clock_sample`), so CORS does not apply.
+- An offset under 2 seconds is network noise and is not applied. A failed
+  measurement keeps the previous offset. The last offset is remembered across
+  launches.
+- With no data server, `clockNow()` is the device's own clock.
+- The desktop's idle detector stamps idle start in Rust with the device's
+  clock; `useIdleWatcher` adds the offset before the timers use it.
+
 ### Timers started by an AI assistant
 
 The data server's MCP endpoint ([ai-assistant.md](ai-assistant.md)) lets an

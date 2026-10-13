@@ -6,6 +6,7 @@ import { settingKey } from '@/config/app'
 import { useDeviceStore } from './device'
 import { ownedByThisDevice, useTimerStore } from './timer'
 import { useTasksStore } from './tasks'
+import { clockNow } from '@/utils/clock'
 
 /**
  * When a break ends: now, but never at or before its start. A break another
@@ -15,7 +16,7 @@ import { useTasksStore } from './tasks'
  */
 function endFor(b: Break): string {
   const earliest = Date.parse(b.startTime) + 1
-  return new Date(Math.max(Date.now(), earliest)).toISOString()
+  return new Date(Math.max(clockNow(), earliest)).toISOString()
 }
 
 /** What this device stopped for a break, so ending that break brings it back. */
