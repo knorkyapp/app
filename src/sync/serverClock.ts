@@ -8,15 +8,15 @@
  * `serverTime - (sentAt + receivedAt) / 2`. The reading with the shortest
  * round trip wins: it leaves the least room for that assumption to be wrong.
  *
- * Differences under `TOLERANCE_MS` are network noise, not a wrong clock, and
- * are not applied: a correct clock stays exactly the device's own.
+ * A measurement within `TOLERANCE_MS` of the offset in use is network noise,
+ * not a change, and is not applied (`nextOffset`).
  * `useServerClock` decides when to measure and applies the result.
  */
 
 import { invoke } from '@tauri-apps/api/core'
 import { isTauri } from '@/storage'
 
-/** Offsets smaller than this leave the device's clock as it is. */
+/** Measurements this close to the offset in use change nothing. */
 export const TOLERANCE_MS = 2_000
 /** A reading whose round trip took longer than this is too uncertain to use. */
 export const MAX_ROUND_TRIP_MS = 5_000
@@ -51,9 +51,15 @@ export function offsetFrom(samples: readonly ClockSample[]): number | null {
   return Math.round(best.serverTime - (best.sentAt + best.receivedAt) / 2)
 }
 
-/** The correction to apply for a measured offset: none within the tolerance. */
-export function correctionFor(offsetMs: number): number {
-  return Math.abs(offsetMs) < TOLERANCE_MS ? 0 : offsetMs
+/**
+ * The offset to use after measuring `measuredMs`: the measurement, unless it
+ * is within `TOLERANCE_MS` of the offset in use. That keeps a correct clock
+ * exactly the device's own (the offset starts at zero), and keeps a clock that
+ * is about `TOLERANCE_MS` off from flipping between corrected and not with
+ * every measurement's network noise.
+ */
+export function nextOffset(currentMs: number, measuredMs: number): number {
+  return Math.abs(measuredMs - currentMs) < TOLERANCE_MS ? currentMs : measuredMs
 }
 
 /**

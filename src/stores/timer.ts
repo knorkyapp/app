@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { createCoalescingQueue } from './coalescingQueue'
-import { computed, ref } from 'vue'
+import { computed, onScopeDispose, ref } from 'vue'
 import { getRepository } from '@/storage'
 import type { TimeEntry } from '@/domain/types'
 import { liveCreditedMs, speedFor, type RunningSegment } from '@/utils/parallelTiming'
@@ -9,7 +9,7 @@ import { useBreaksStore } from './breaks'
 import { useDeviceStore } from './device'
 import { settingKey } from '@/config/app'
 import { OWNER_SILENCE_MS } from '@/storage/sql/entries'
-import { clockNow } from '@/utils/clock'
+import { clockNow, onClockOffsetChange } from '@/utils/clock'
 
 const LAST_KEY = settingKey('lastTaskId')
 const LAST_SET_KEY = settingKey('lastRunningTaskIds')
@@ -113,6 +113,21 @@ export const useTimerStore = defineStore('timer', () => {
 
   // in-memory bookkeeping per running entry id (not reactive — read via getters)
   const segments = new Map<string, RunningSegment>()
+
+  // When the app's clock is corrected (src/utils/clock.ts), `clockNow()` jumps
+  // by `deltaMs`. This device's own segments started on the old clock: moving
+  // them by the same amount keeps the jump out of the credited time. Another
+  // device's segments are re-derived from its owner's beat, which is already
+  // on the corrected clock.
+  onScopeDispose(
+    onClockOffsetChange((deltaMs) => {
+      for (const e of runningEntries.value) {
+        const seg = segments.get(e.id)
+        if (!seg || !ownedByThisDevice(e)) continue
+        segments.set(e.id, { ...seg, segmentStartMs: seg.segmentStartMs + deltaMs })
+      }
+    }),
+  )
 
   /**
    * True once `init()` has completed at least one full pass. `discover()`

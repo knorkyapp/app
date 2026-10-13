@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { effectScope, nextTick, reactive } from 'vue'
 import type { ClockSample, ReadServerClock } from '@/sync/serverClock'
-import { clockOffsetMs, setClockOffset } from '@/utils/clock'
+import { clockOffsetMs, onClockOffsetChange, setClockOffset } from '@/utils/clock'
 import { REMEASURE_MS, VISIBLE_MIN_GAP_MS, useServerClock } from './useServerClock'
 
-const account = reactive({ effective: { apiUrl: '' } })
+const account = reactive({ loaded: true, signedIn: true, effective: { apiUrl: '' } })
 vi.mock('@/stores/account', () => ({ useAccountStore: () => account }))
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
 
@@ -31,6 +31,8 @@ describe('useServerClock', () => {
 
   beforeEach(() => {
     vi.useFakeTimers({ now: Date.parse('2026-01-01T10:00:00Z') })
+    account.loaded = true
+    account.signedIn = true
     account.effective.apiUrl = ''
     setClockOffset(0)
     scope = effectScope()
@@ -92,14 +94,46 @@ describe('useServerClock', () => {
           }
         : serverAhead(30_000),
     )
+    const applied: number[] = []
+    const stop = onClockOffsetChange(() => applied.push(clockOffsetMs()))
     start(readerFor)
     account.effective.apiUrl = 'https://new.example.com'
     await nextTick()
     releaseOld()
     await settle()
     await settle()
+    stop()
     expect(readerFor).toHaveBeenLastCalledWith('https://new.example.com')
-    expect(clockOffsetMs()).toBe(30_000)
+    expect(applied).toEqual([30_000]) // the old server's 999 000 never applied
+  })
+
+  it('waits for the account to load, keeping the remembered offset meanwhile', async () => {
+    account.loaded = false
+    account.signedIn = false
+    account.effective.apiUrl = 'https://api.example.com'
+    setClockOffset(60_000)
+    const readerFor = vi.fn(() => serverAhead(90_000))
+    start(readerFor)
+    await settle()
+    expect(readerFor).not.toHaveBeenCalled()
+    expect(clockOffsetMs()).toBe(60_000)
+
+    account.loaded = true
+    account.signedIn = true
+    await nextTick()
+    await settle()
+    expect(clockOffsetMs()).toBe(90_000)
+  })
+
+  it('never calls the server while signed out', async () => {
+    account.signedIn = false
+    account.effective.apiUrl = 'https://api.example.com'
+    setClockOffset(60_000)
+    const readerFor = vi.fn(() => serverAhead(90_000))
+    start(readerFor)
+    await settle()
+    expect(readerFor).not.toHaveBeenCalled()
+    expect(clockOffsetMs()).toBe(0)
   })
 
   it('measures again on a schedule, and when the window comes back', async () => {

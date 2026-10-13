@@ -1,8 +1,8 @@
 import { describe, it, expect, vi } from 'vitest'
 import {
-  correctionFor,
   healthUrl,
   measureOffset,
+  nextOffset,
   offsetFrom,
   serverTimeFrom,
   webClockReader,
@@ -42,16 +42,27 @@ describe('offsetFrom', () => {
   })
 })
 
-describe('correctionFor', () => {
+describe('nextOffset', () => {
   it('leaves a clock within the tolerance alone', () => {
-    expect(correctionFor(0)).toBe(0)
-    expect(correctionFor(TOLERANCE_MS - 1)).toBe(0)
-    expect(correctionFor(-(TOLERANCE_MS - 1))).toBe(0)
+    expect(nextOffset(0, 0)).toBe(0)
+    expect(nextOffset(0, TOLERANCE_MS - 1)).toBe(0)
+    expect(nextOffset(0, -(TOLERANCE_MS - 1))).toBe(0)
   })
 
   it('corrects a clock off by the tolerance or more', () => {
-    expect(correctionFor(TOLERANCE_MS)).toBe(TOLERANCE_MS)
-    expect(correctionFor(-120_000)).toBe(-120_000)
+    expect(nextOffset(0, TOLERANCE_MS)).toBe(TOLERANCE_MS)
+    expect(nextOffset(0, -120_000)).toBe(-120_000)
+  })
+
+  it('does not flip a clock about the tolerance off with every measurement', () => {
+    // Applied 2100 earlier; noise now reads 1900: stay, do not drop to 0.
+    expect(nextOffset(2100, 1900)).toBe(2100)
+    expect(nextOffset(2100, 2300)).toBe(2100)
+  })
+
+  it('follows a real change, including back to a correct clock', () => {
+    expect(nextOffset(120_000, 60_000)).toBe(60_000)
+    expect(nextOffset(120_000, 0)).toBe(0)
   })
 })
 

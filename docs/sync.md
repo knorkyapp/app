@@ -413,15 +413,20 @@ data server.
 
 - `GET /health` answers `serverTime`, the server's clock in Unix
   milliseconds. It needs no sign-in and is outside the rate limit.
-- `useServerClock` measures when a data server is configured, every 30
-  minutes, and when the window becomes visible again. One measurement takes
+- `useServerClock` measures only while signed in: a signed-out or local-only
+  install never calls the server for it and uses the device's own clock. It
+  measures on sign-in, every 30 minutes, and when the window becomes visible
+  again. One measurement takes
   three readings and keeps the one with the shortest round trip
   (`src/sync/serverClock.ts`). The desktop reads through Rust
   (`server_clock_sample`), so CORS does not apply.
-- An offset under 2 seconds is network noise and is not applied. A failed
-  measurement keeps the previous offset. The last offset is remembered across
-  launches.
-- With no data server, `clockNow()` is the device's own clock.
+- A measurement within 2 seconds of the offset in use is network noise and
+  changes nothing, so a correct clock stays exactly the device's own. A
+  failed measurement keeps the previous offset. The last offset is
+  remembered across launches.
+- When the offset changes while this device's timers run, their segments
+  move by the same amount, so the correction is never banked as worked time.
+- `/health` stamps `serverTime` at the midpoint of its database check.
 - The desktop's idle detector stamps idle start in Rust with the device's
   clock; `useIdleWatcher` adds the offset before the timers use it.
 
