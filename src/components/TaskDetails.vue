@@ -258,10 +258,10 @@ async function onTagsChange(tagIds: string[]) {
     </dl>
 
     <!-- Markdown, rendered until you click into it — the same pipeline issue
-         descriptions go through, so a description reads as what it says rather
-         than as a box waiting for input. See MarkdownEditor. -->
+         descriptions go through. See MarkdownEditor. No label above it: the
+         placeholder already says what goes here, and the field keeps the name
+         for screen readers. -->
     <div class="field" data-test="task-description">
-      <span class="lbl">{{ $t('taskInfo.description') }}</span>
       <MarkdownEditor
         v-model="description"
         :label="$t('taskInfo.description')"
