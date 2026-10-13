@@ -25,7 +25,7 @@ export interface Section<R> {
   rows: R[]
 }
 
-/** Key of the trailing section that holds subtrees nobody has worked on yet. */
+/** Key of the leading section that holds subtrees nobody has worked on yet. */
 export const NOT_STARTED_KEY = 'not-started'
 
 /**
@@ -47,7 +47,8 @@ function subtreesOf<R extends RowLike>(rows: R[]): R[][] {
  * A subtree stays whole and sits under the most recent date anyone in it was
  * worked — splitting a group across headings would break what the indent
  * means. Inside a section the hand-made order is kept as it came. Subtrees
- * never worked at all collect in one final section, `notStartedLabel`.
+ * never worked at all collect in one section, `notStartedLabel`, put first:
+ * new tasks are the ones still waiting to be picked up.
  */
 export function sectionRows<R extends RowLike>(
   rows: R[],
@@ -64,7 +65,7 @@ export function sectionRows<R extends RowLike>(
     }
     const bucket: DateBucket = latest
       ? bucketOf(latest)
-      : { key: NOT_STARTED_KEY, label: notStartedLabel, order: Number.POSITIVE_INFINITY }
+      : { key: NOT_STARTED_KEY, label: notStartedLabel, order: Number.NEGATIVE_INFINITY }
     const section = sections.get(bucket.key) ?? {
       key: bucket.key,
       label: bucket.label,
