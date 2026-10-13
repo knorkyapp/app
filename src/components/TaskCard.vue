@@ -127,10 +127,17 @@ onUnmounted(standUp)
 
 function onCardClick(e: MouseEvent) {
   // `a` covers the issue badge: clicking it should open the issue, not also
-  // pop the info drawer behind the newly-opened tab. A renamable title opens
-  // its editor instead; on a phone it is not renamable, so it opens the drawer.
-  if ((e.target as HTMLElement).closest('a, button, input, textarea, .task-title.renamable')) return
+  // pop the info drawer behind the newly-opened tab. The title opens the
+  // drawer like the rest of the card; renaming is its pencil's (a button).
+  if ((e.target as HTMLElement).closest('a, button, input, textarea')) return
   emit('info')
+}
+
+/** F2 renames the card that holds the focus, as in a file manager. */
+function onF2(e: KeyboardEvent) {
+  if (isPhone.value || editing.value) return
+  e.preventDefault()
+  editing.value = true
 }
 </script>
 
@@ -156,6 +163,7 @@ function onCardClick(e: MouseEvent) {
     data-test="task-card"
     :draggable="(draggable ?? false) && !editing"
     @click="onCardClick"
+    @keydown.f2="onF2"
     @dragstart="emit('dragstart', $event)"
     @dragenter.prevent
     @dragover.prevent="emit('dragover', $event)"
@@ -243,6 +251,11 @@ function onCardClick(e: MouseEvent) {
 </template>
 
 <style scoped>
+/* the title's rename pencil (TaskTitle) shows with the card's hover or focus */
+.task:hover :deep(.rename),
+.task:focus-within :deep(.rename) {
+  opacity: 1;
+}
 /* One fixed height for every card: the title, and under it the tag line when
    there is one (TaskTitle) — without it the title sits in the middle. Nothing
    inside may wrap, except the rename editor, which grows the row by `--grow`

@@ -1240,7 +1240,7 @@ describe('Tasks page (merged timer + tasks)', () => {
     const wrapper = mount(Tasks, { global: { plugins: [createPinia()] } })
     await flushPromises()
 
-    await wrapper.find('[data-test="task-title"]').trigger('click')
+    await wrapper.find('[data-test="rename-task"]').trigger('click')
     const input = wrapper.find('[data-test="edit-title"]')
     expect(input.exists()).toBe(true)
     await input.setValue('Build v2')
@@ -1267,7 +1267,8 @@ describe('Tasks page (merged timer + tasks)', () => {
     expect(title.exists()).toBe(true)
     expect(title.attributes('title')).toBe(long)
 
-    await title.trigger('click')
+    await title.element.parentElement!.querySelector('button')!.click()
+    await flushPromises()
     const editor = wrapper.find('[data-test="edit-title"]')
     expect(editor.element.tagName).toBe('TEXTAREA')
     expect((editor.element as HTMLTextAreaElement).value).toBe(long)
@@ -1283,7 +1284,7 @@ describe('Tasks page (merged timer + tasks)', () => {
     const wrapper = mount(Tasks, { global: { plugins: [createPinia()] } })
     await flushPromises()
 
-    await wrapper.find('[data-test="task-title"]').trigger('click')
+    await wrapper.find('[data-test="rename-task"]').trigger('click')
     const editor = wrapper.find('[data-test="edit-title"]')
     await editor.setValue('Build\nv2')
     // Shift+Enter is the line break, not the save
