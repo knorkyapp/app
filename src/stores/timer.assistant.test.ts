@@ -73,7 +73,7 @@ describe('timer store — timers started by an AI assistant', () => {
     expect(timer.runningEntries.map((e) => e.taskId)).toEqual([a])
   })
 
-  it("pressing Play still leaves another device's timer running", async () => {
+  it("pressing Play switches away from another device's timer too", async () => {
     const [a, b] = await seedTwoTasks()
     await repo.startTimer(b, '', 'device-b')
     const timer = useTimerStore()
@@ -81,8 +81,8 @@ describe('timer store — timers started by an AI assistant', () => {
 
     await timer.start(a, '')
 
-    const owners = (await repo.getRunningEntries()).map((e) => e.ownerDeviceId).sort()
-    expect(owners).toEqual(['device-a', 'device-b'])
+    const running = await repo.getRunningEntries()
+    expect(running.map((e) => [e.taskId, e.ownerDeviceId])).toEqual([[a, 'device-a']])
   })
 
   it("going idle leaves the assistant's timer running", async () => {

@@ -377,6 +377,14 @@ to devices.
 
 ## Running timers across devices
 
+The running timers are one set for the whole account, not one per device: a
+timer started on the desktop runs on the phone too, and every device's Play,
+Pause and Stop act on that one set. Starting a task (a switch) and pausing
+stop every running entry, whichever device started it (`stopAll` in
+`src/stores/timer.ts`), so two devices never run different timers. Every
+device remembers the set it last saw running as what Play resumes, so a Play
+anywhere brings back a group paused anywhere.
+
 Each running entry has an owner: `owner_device_id` is the device that started
 it, and `heartbeat_at` is when the owner last banked it.
 
@@ -391,7 +399,8 @@ it, and `heartbeat_at` is when the owner last banked it.
 - After 120 s without a heartbeat (eight missed beats), another device may
   claim it. If two claim at once, the later write wins and the loser stops
   banking at its next beat.
-- Idle and gap handling act only on entries this device owns.
+- Idle and gap handling act only on entries this device owns: being away from
+  one machine says nothing about work on another.
 
 ### Timers started by an AI assistant
 
@@ -422,9 +431,8 @@ is one more device, with the device id `ai-assistant`
 - **Apps** show the entry as running elsewhere, "Started by your AI
   assistant", and count it in N from their next re-read. They never claim it
   while the server beats. Pressing Play in an app (and Stop all) stops it
-  along with the app's own timers, credited by the rule above from the
-  server's last beat (`stopAll` in `src/stores/timer.ts`); timers another
-  device owns stay running, as before. Idle detection and the "app was
+  along with every other running timer, credited by the rule above from the
+  server's last beat (`stopAll` in `src/stores/timer.ts`). Idle detection and the "app was
   closed" prompt never touch it: it runs until someone stops it.
 - **A stop beats a late beat.** The rule that ignores `heartbeat_at` and
   `owner_device_id` on a stopped entry covers the banker too.
