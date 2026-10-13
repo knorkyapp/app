@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { millisecondsToTimeBreakdown, formatTimeBreakdown } from '@/vendor/useResilientTimer'
+import { formatBlinkingClock, millisecondsToTimeBreakdown } from '@/utils/duration'
 
 // A seven-segment (LCD-style) rendering of BlinkingClock's text: same formatter,
 // same blinking colon, drawn as SVG segments instead of glyphs. Drawn rather
@@ -16,16 +16,7 @@ const props = defineProps<{ ms: number }>()
 const seconds = computed(() =>
   props.ms < 60_000 ? String(millisecondsToTimeBreakdown(props.ms).seconds) : null,
 )
-const text = computed(() => {
-  if (seconds.value !== null) return seconds.value
-  return String(
-    formatTimeBreakdown(millisecondsToTimeBreakdown(props.ms), {
-      showHours: true,
-      showSeconds: false,
-      hoursPad: 1,
-    }),
-  )
-})
+const text = computed(() => seconds.value ?? formatBlinkingClock(props.ms))
 // what BlinkingClock would show — the one reading screen readers and tests get
 const readable = computed(() => (seconds.value !== null ? `${seconds.value}s` : text.value))
 

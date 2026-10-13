@@ -12,6 +12,7 @@ import { elsewhereLabelKey } from '@/sync/assistant'
 import LiveClock from '@/components/LiveClock.vue'
 import StopIcon from '@/components/icons/StopIcon.vue'
 import type { TimeEntry } from '@/domain/types'
+import { clockNow } from '@/utils/clock'
 
 // The phone's running timers, in a sheet the floating bar opens: the task it
 // shows and every one tracked alongside it (the cards' plus button), each with
@@ -31,7 +32,7 @@ const { t } = useI18n()
 const { elapsedMs } = useElapsed(() => (timer.runningEntries.length ? 0 : null))
 const now = computed(() => {
   void elapsedMs.value
-  return Date.now()
+  return clockNow()
 })
 
 function titleFor(taskId: string): string {

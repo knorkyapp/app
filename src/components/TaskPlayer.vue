@@ -14,6 +14,7 @@ import { elsewhereLabelKey } from '@/sync/assistant'
 import LiveClock from '@/components/LiveClock.vue'
 import TaskTransportLane from '@/components/task/TaskTransportLane.vue'
 import TaskTitleEdit from '@/components/task/TaskTitleEdit.vue'
+import { clockNow } from '@/utils/clock'
 
 const props = defineProps<{ task: Task }>()
 
@@ -30,7 +31,7 @@ const fmt = useFormat()
 const { elapsedMs } = useElapsed(() => (timer.runningEntries.length ? 0 : null))
 const now = computed(() => {
   void elapsedMs.value // depend on the rAF tick
-  return Date.now()
+  return clockNow()
 })
 
 const entry = computed(() => timer.runningEntries.find((e) => e.taskId === props.task.id) ?? null)

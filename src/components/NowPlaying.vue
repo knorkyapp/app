@@ -11,6 +11,7 @@ import { useMiddleEllipsis } from '@/composables/useMiddleEllipsis'
 import { useTimerControls } from '@/composables/useTimerControls'
 import RecentTasksPop from '@/components/player/RecentTasksPop.vue'
 import RunningTimersPop from '@/components/player/RunningTimersPop.vue'
+import { clockNow } from '@/utils/clock'
 
 const emit = defineEmits<{ changed: [] }>()
 
@@ -29,7 +30,7 @@ const controls = reactive(useTimerControls())
 const { elapsedMs } = useElapsed(() => (timer.runningEntries.length ? 0 : null))
 const now = computed(() => {
   void elapsedMs.value // depend on the rAF tick
-  return Date.now()
+  return clockNow()
 })
 
 // always the shown (first-started) task's name; the +N badge conveys the rest of

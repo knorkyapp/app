@@ -3,6 +3,7 @@
 
 import type { Task } from '@/domain/types'
 import { monthsAgo } from './datetime'
+import { clockNow } from '@/utils/clock'
 
 /** How far back the inline Done section on the task list reaches. */
 export const DONE_INLINE_MONTHS = 2
@@ -16,7 +17,11 @@ export function doneDate(task: Task, lastWorked: Map<string, string>): string {
 }
 
 /** True when `iso` is no older than `months` calendar months before `now`. */
-export function isWithinMonths(iso: string, months: number, now: Date = new Date()): boolean {
+export function isWithinMonths(
+  iso: string,
+  months: number,
+  now: Date = new Date(clockNow()),
+): boolean {
   return new Date(iso).getTime() >= monthsAgo(months, now).getTime()
 }
 
