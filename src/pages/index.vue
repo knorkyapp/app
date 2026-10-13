@@ -82,7 +82,10 @@ const hasGoal = computed(() => (selectedClient.value?.goals.length ?? 0) > 0)
 useBreadcrumbs(
   computed(() =>
     scopeLabel.value
-      ? [{ label: t('nav.clients'), to: '/clients' }, { label: scopeLabel.value }]
+      ? [
+          { label: t('nav.clients'), to: '/clients', inTitleBar: true },
+          { label: scopeLabel.value, inTitleBar: true },
+        ]
       : [{ label: t('nav.tasks') }],
   ),
 )

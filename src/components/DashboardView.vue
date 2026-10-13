@@ -70,8 +70,8 @@ function goMonthReport(monthKey: string) {
 const crumbs = computed(() =>
   client.value
     ? [
-        { label: t('nav.clients'), to: '/clients' },
-        { label: client.value.name, to: '/' },
+        { label: t('nav.clients'), to: '/clients', inTitleBar: true },
+        { label: client.value.name, to: '/', inTitleBar: true },
         { label: t('nav.dashboard') },
       ]
     : [{ label: t('nav.dashboard') }],

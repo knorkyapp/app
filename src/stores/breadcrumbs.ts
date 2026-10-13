@@ -4,6 +4,9 @@ import { ref } from 'vue'
 export interface Crumb {
   label: string
   to?: string // omit for the current (last) crumb
+  /** Named by the phone's title bar too (the client or project in its
+   *  switcher, and "Clients" before it), so a phone's trail leaves it out. */
+  inTitleBar?: boolean
 }
 
 /** The trail for whatever page is on screen, rendered by the status bar.
