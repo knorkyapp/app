@@ -13,6 +13,7 @@ import { useFormat } from '@/composables/useFormat'
 import { elsewhereLabelKey } from '@/sync/assistant'
 import LiveClock from '@/components/LiveClock.vue'
 import TaskTransportLane from '@/components/task/TaskTransportLane.vue'
+import TaskTitleEdit from '@/components/task/TaskTitleEdit.vue'
 
 const props = defineProps<{ task: Task }>()
 
@@ -123,7 +124,8 @@ async function onAlongside(): Promise<void> {
     />
 
     <div class="meta">
-      <span class="np-title" data-test="player-title">{{ task.title }}</span>
+      <!-- the task page's one name: renamed here, not repeated in the details -->
+      <TaskTitleEdit :task="task" test-id="player-title" class="np-title" />
       <span class="np-artist" data-test="player-artist">{{ artist }}</span>
     </div>
 
@@ -192,9 +194,9 @@ async function onAlongside(): Promise<void> {
 }
 .np-title {
   font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  /* a tight box, pulled back so the text lines up with the artist line */
+  --title-pad: 1px 4px;
+  margin: -2px -5px;
 }
 .np-artist {
   font-size: 0.8rem;
@@ -268,7 +270,7 @@ async function onAlongside(): Promise<void> {
 .player.done {
   background: color-mix(in srgb, var(--surface) 70%, var(--bg));
 }
-.player.done .np-title {
+.player.done .np-title :deep(.title-text) {
   text-decoration: line-through;
   color: var(--text-muted);
 }

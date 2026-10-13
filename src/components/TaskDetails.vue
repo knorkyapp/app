@@ -29,9 +29,11 @@ import MarkdownEditor from '@/components/MarkdownEditor.vue'
 import TagPicker from '@/components/TagPicker.vue'
 import TaskTimeField from '@/components/task/TaskTimeField.vue'
 import { refreshAfterTimeEdit } from '@/composables/refreshAfterTimeEdit'
-import { autoGrow, isCommitEnter, vFocusEnd } from '@/utils/textarea'
+import TaskTitleEdit from '@/components/task/TaskTitleEdit.vue'
 
-const props = defineProps<{ task: Task }>()
+// `titleInPlayer`: the task page's player shows (and renames) the task, so
+// the name is not repeated here. The drawer has no player and keeps it.
+const props = defineProps<{ task: Task; titleInPlayer?: boolean }>()
 
 const { t } = useI18n()
 
@@ -45,7 +47,6 @@ const workspaces = useWorkspacesStore()
 const toasts = useToastsStore()
 const sync = useSyncStore()
 const description = ref(props.task.notes)
-const title = ref(props.task.title)
 const history = ref<TimeEntry[]>([])
 const issueLink = computed(() => taskLinks.linkFor(props.task.id))
 // Tags are picked from the task's own workspace, resolved via its project —
@@ -84,19 +85,6 @@ const completedIso = computed(() => {
   return latest ?? props.task.updatedAt
 })
 
-// click-to-edit title: plain text until clicked, then an auto-growing textarea
-const editingTitle = ref(false)
-function onTitleInput(e: Event) {
-  autoGrow(e.target as HTMLTextAreaElement)
-}
-function beginEditTitle() {
-  title.value = props.task.title
-  editingTitle.value = true
-}
-function cancelTitle() {
-  editingTitle.value = false
-}
-
 async function loadHistory(taskId: string) {
   const repo = await getRepository()
   history.value = await repo.listEntriesByTask(taskId)
@@ -106,8 +94,6 @@ watch(
   () => props.task.id,
   (id) => {
     description.value = props.task.notes
-    title.value = props.task.title
-    editingTitle.value = false
     void loadHistory(id)
   },
   { immediate: true },
@@ -180,21 +166,6 @@ async function acceptIssueTitle() {
   if (prompt) await rename(prompt.issue.title.trim())
 }
 
-// Enter saves; Shift+Enter breaks the line
-function onTitleKeydown(e: KeyboardEvent) {
-  if (!isCommitEnter(e)) return
-  e.preventDefault()
-  void saveTitle()
-}
-
-async function saveTitle() {
-  if (!editingTitle.value) return
-  editingTitle.value = false
-  const next = title.value.trim()
-  if (!next || next === props.task.title) return // empty/unchanged → discard the edit
-  await tasks.update({ ...props.task, title: next }, props.task)
-}
-
 // Tags go through the same update path as the title/description above:
 // the picker is controlled (it only ever emits a fresh array) and this is
 // the one place that writes it back, wholesale, onto the task.
@@ -209,53 +180,28 @@ async function onTagsChange(tagIds: string[]) {
 
 <template>
   <div class="task-details">
-    <div class="drawer-title-line">
-      <textarea
-        v-if="editingTitle"
-        v-model="title"
-        v-focus-end
-        rows="1"
-        class="drawer-title"
-        data-test="drawer-title"
-        :aria-label="$t('taskInfo.title')"
-        @input="onTitleInput"
-        @blur="saveTitle"
-        @keydown="onTitleKeydown"
-        @keyup.escape="cancelTitle"
-      ></textarea>
-      <span
-        v-else
-        class="drawer-title-text"
-        data-test="drawer-title"
-        :title="$t('tasks.clickToRename')"
-        @click="beginEditTitle"
-        >{{ task.title }}</span
-      >
-    </div>
+    <TaskTitleEdit v-if="!titleInPlayer" :task="task" class="details-title" />
 
-    <span class="status-badge" :class="task.done ? 'is-done' : 'is-open'" data-test="task-status">
-      <Check v-if="task.done" :size="13" />
-      {{ task.done ? $t('tasks.done') : $t('taskInfo.statusOpen') }}
-    </span>
-    <IssueBadge v-if="issueLink" :link="issueLink" class="link-badge" />
+    <!-- What kind of task this is, at a glance: its state, its issue, its tags -->
+    <div class="badges" data-test="task-tags">
+      <span class="status-badge" :class="task.done ? 'is-done' : 'is-open'" data-test="task-status">
+        <Check v-if="task.done" :size="13" />
+        {{ task.done ? $t('tasks.done') : $t('taskInfo.statusOpen') }}
+      </span>
+      <IssueBadge v-if="issueLink" :link="issueLink" />
+      <TagPicker
+        :model-value="task.tagIds"
+        :workspace-id="taskWorkspaceId"
+        @update:model-value="onTagsChange"
+      />
+    </div>
     <!-- Not yet linked, but the title names an issue: offer to find it. Once
          linked, the badge above is what this space says instead — the offer
          draws nothing, rather than being unmounted, so the connection it just
          made still reaches the handler below. -->
     <IssueConnect :task="task" @connected="onIssueConnected" />
 
-    <!-- It follows the title above it rather than the description field below:
-         both are click-to-edit values, not boxes you type into. -->
     <TaskTimeField :ms="todayMs" @edit="editingTime = true" />
-
-    <dl class="meta">
-      <dt>{{ $t('taskInfo.created') }}</dt>
-      <dd data-test="drawer-created">{{ formatDate(task.createdAt, settings.dateFormat) }}</dd>
-      <template v-if="task.done">
-        <dt>{{ $t('taskInfo.completed') }}</dt>
-        <dd data-test="task-completed">{{ formatDate(completedIso, settings.dateFormat) }}</dd>
-      </template>
-    </dl>
 
     <!-- Markdown, rendered until you click into it — the same pipeline issue
          descriptions go through. See MarkdownEditor. No label above it: the
@@ -270,16 +216,16 @@ async function onTagsChange(tagIds: string[]) {
       />
     </div>
 
-    <div class="field" data-test="task-tags">
-      <span class="lbl">{{ $t('tags.title') }}</span>
-      <TagPicker
-        :model-value="task.tagIds"
-        :workspace-id="taskWorkspaceId"
-        @update:model-value="onTagsChange"
-      />
-    </div>
-
     <TaskHistory :task-id="task.id" :entries="history" @changed="onTimeSaved" />
+
+    <dl class="meta">
+      <dt>{{ $t('taskInfo.created') }}</dt>
+      <dd data-test="drawer-created">{{ formatDate(task.createdAt, settings.dateFormat) }}</dd>
+      <template v-if="task.done">
+        <dt>{{ $t('taskInfo.completed') }}</dt>
+        <dd data-test="task-completed">{{ formatDate(completedIso, settings.dateFormat) }}</dd>
+      </template>
+    </dl>
 
     <ChangeHistory table="tasks" :row-id="task.id" :currency="billingCurrency" />
 
@@ -322,45 +268,23 @@ async function onTagsChange(tagIds: string[]) {
   flex-direction: column;
   gap: var(--space-4);
 }
-.drawer-title-line {
-  min-width: 0;
-}
-/* text span and editor share the same box model so click-to-edit doesn't shift */
-.drawer-title-text {
-  display: block;
+.details-title {
   font-weight: 600;
-  line-height: 1.35;
-  color: var(--text);
-  padding: var(--space-2);
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  cursor: text;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap; /* a title's own line breaks are shown as such */
 }
-.drawer-title-text:hover {
-  background: var(--surface-hover);
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
 }
-.drawer-title {
-  width: 100%;
-  font: inherit;
-  font-weight: 600;
-  line-height: 1.35;
-  color: var(--text);
-  padding: var(--space-2);
-  border: 1px solid var(--primary);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  resize: none;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-}
-.drawer-title:focus {
-  outline: none;
+/* the tags take the rest of the row and wrap inside it, rather than dropping
+   below the status as one block */
+.badges > .tag-picker {
+  flex: 1 1 0;
+  min-width: 10rem;
 }
 /* clear at-a-glance done/open status */
 .status-badge {
-  align-self: flex-start;
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
@@ -376,10 +300,6 @@ async function onTagsChange(tagIds: string[]) {
 .status-badge.is-open {
   background: var(--surface-hover);
   color: var(--text-muted);
-}
-/* the details column stretches its children; the badge should hug its content */
-.link-badge {
-  align-self: flex-start;
 }
 .meta {
   display: grid;

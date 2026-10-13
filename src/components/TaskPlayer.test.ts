@@ -125,6 +125,19 @@ describe('TaskPlayer', () => {
     expect(wrapper.find('[data-test="player-total"]').text()).toContain('1h')
   })
 
+  it('renames the task from its name', async () => {
+    const wrapper = await mountFor(task)
+    await wrapper.find('[data-test="player-title"]').trigger('click')
+    const field = wrapper.find('[data-test="player-title"]')
+    expect(field.element.tagName).toBe('TEXTAREA')
+    await field.setValue('Renamed')
+    await field.trigger('blur')
+    await flushPromises()
+
+    const repo = await getRepository()
+    expect((await repo.listTasks()).find((t) => t.id === task.id)?.title).toBe('Renamed')
+  })
+
   it('shows no session clock when the task is not running', async () => {
     const wrapper = await mountFor(task)
     expect(wrapper.find('[data-test="player-session"]').exists()).toBe(false)
