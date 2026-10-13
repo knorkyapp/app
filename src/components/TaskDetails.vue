@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Check, Pencil } from '@lucide/vue'
+import { Check } from '@lucide/vue'
 import type { Task, TimeEntry } from '@/domain/types'
 import { formatDate } from '@/utils/datetime'
-import { useFormat } from '@/composables/useFormat'
 import { getRepository } from '@/storage'
 import { useSettingsStore } from '@/stores/settings'
 import { useTasksStore } from '@/stores/tasks'
@@ -27,6 +26,7 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import EditTimeModal from '@/components/EditTimeModal.vue'
 import MarkdownEditor from '@/components/MarkdownEditor.vue'
 import TagPicker from '@/components/TagPicker.vue'
+import TaskTimeField from '@/components/task/TaskTimeField.vue'
 import { refreshAfterTimeEdit } from '@/composables/refreshAfterTimeEdit'
 import { autoGrow, isCommitEnter, vFocusEnd } from '@/utils/textarea'
 
@@ -43,7 +43,6 @@ const clients = useClientsStore()
 const workspaces = useWorkspacesStore()
 const toasts = useToastsStore()
 const sync = useSyncStore()
-const fmt = useFormat()
 const description = ref(props.task.notes)
 const title = ref(props.task.title)
 const history = ref<TimeEntry[]>([])
@@ -65,12 +64,6 @@ const taskWorkspaceId = computed(() => projects.lookup.get(props.task.projectId)
 
 // total tracked time on this task (sum of its entries) — shown for done tasks
 const totalTrackedMs = computed(() => history.value.reduce((sum, e) => sum + e.durationMs, 0))
-
-// "Time tracked: 2h 30m" — the visible text is only the duration, and the field
-// label above it is not programmatically tied to the control
-const totalLabel = computed(
-  () => `${t('taskInfo.timeTracked')}: ${fmt.duration(totalTrackedMs.value)}`,
-)
 
 // there's no stored completion timestamp, so use the last worked date (the most
 // recent time entry) as the completed date; fall back to updatedAt if never tracked
@@ -243,25 +236,9 @@ async function onTagsChange(tagIds: string[]) {
          made still reaches the handler below. -->
     <IssueConnect :task="task" @connected="onIssueConnected" />
 
-    <!-- The headline number of a time tracker, and the way to correct it. It
-         follows the title above it rather than the description field below:
-         click-to-edit here is plain text that lifts on hover, not a box you
-         press. The standing pencil is what keeps it discoverable without
-         dressing the value up as a button. -->
-    <div class="field time-field">
-      <span class="lbl">{{ $t('taskInfo.timeTracked') }}</span>
-      <button
-        type="button"
-        class="time-control"
-        data-test="task-total"
-        :title="$t('tasks.editTime')"
-        :aria-label="totalLabel"
-        @click="editingTime = true"
-      >
-        <span class="time-value">{{ fmt.duration(totalTrackedMs) }}</span>
-        <Pencil class="time-pencil" :size="14" />
-      </button>
-    </div>
+    <!-- It follows the title above it rather than the description field below:
+         both are click-to-edit values, not boxes you type into. -->
+    <TaskTimeField :ms="totalTrackedMs" @edit="editingTime = true" />
 
     <dl class="meta">
       <dt>{{ $t('taskInfo.created') }}</dt>
@@ -294,7 +271,7 @@ async function onTagsChange(tagIds: string[]) {
       />
     </div>
 
-    <TaskHistory :entries="history" @changed="onTimeSaved" />
+    <TaskHistory :task-id="task.id" :entries="history" @changed="onTimeSaved" />
 
     <ChangeHistory table="tasks" :row-id="task.id" :currency="billingCurrency" />
 
@@ -408,48 +385,6 @@ async function onTagsChange(tagIds: string[]) {
 .meta dd {
   margin: 0;
   font-variant-numeric: tabular-nums;
-}
-/* hugs its content: a full-width box would read as a text input to type into */
-.time-field {
-  align-items: flex-start;
-}
-/* Same shape as the click-to-rename title: transparent border and no fill at
-   rest, so it is a value rather than a control; both states share the box model
-   so nothing shifts when the tint arrives. */
-.time-control {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  cursor: pointer;
-  transition:
-    border-color 0.12s ease,
-    background 0.12s ease;
-}
-.time-control:hover {
-  border-color: var(--border);
-  background: var(--surface-hover);
-  filter: none;
-}
-.time-value {
-  font-size: 1.25rem;
-  font-weight: 600;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-}
-/* the pencil stands rather than waiting for a hover — without a box to signal
-   it, this is the only thing saying the number can be changed */
-.time-pencil {
-  flex: none;
-  color: var(--text-muted);
-}
-.time-control:hover .time-pencil {
-  color: var(--text);
 }
 .field {
   display: flex;
