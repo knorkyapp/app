@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { createCoalescingQueue } from './coalescingQueue'
-import { computed, ref } from 'vue'
+import { computed, onScopeDispose, ref } from 'vue'
 import { getRepository } from '@/storage'
 import type { TimeEntry } from '@/domain/types'
 import { liveCreditedMs, speedFor, type RunningSegment } from '@/utils/parallelTiming'
@@ -9,6 +9,7 @@ import { useBreaksStore } from './breaks'
 import { useDeviceStore } from './device'
 import { settingKey } from '@/config/app'
 import { OWNER_SILENCE_MS } from '@/storage/sql/entries'
+import { clockNow, onClockOffsetChange } from '@/utils/clock'
 
 const LAST_KEY = settingKey('lastTaskId')
 const LAST_SET_KEY = settingKey('lastRunningTaskIds')
@@ -112,6 +113,21 @@ export const useTimerStore = defineStore('timer', () => {
 
   // in-memory bookkeeping per running entry id (not reactive — read via getters)
   const segments = new Map<string, RunningSegment>()
+
+  // When the app's clock is corrected (src/utils/clock.ts), `clockNow()` jumps
+  // by `deltaMs`. This device's own segments started on the old clock: moving
+  // them by the same amount keeps the jump out of the credited time. Another
+  // device's segments are re-derived from its owner's beat, which is already
+  // on the corrected clock.
+  onScopeDispose(
+    onClockOffsetChange((deltaMs) => {
+      for (const e of runningEntries.value) {
+        const seg = segments.get(e.id)
+        if (!seg || !ownedByThisDevice(e)) continue
+        segments.set(e.id, { ...seg, segmentStartMs: seg.segmentStartMs + deltaMs })
+      }
+    }),
+  )
 
   /**
    * True once `init()` has completed at least one full pass. `discover()`
@@ -344,7 +360,7 @@ export const useTimerStore = defineStore('timer', () => {
       await device.load()
       const open = await repo.getRunningEntries()
       runningEntries.value = open
-      const now = Date.now()
+      const now = clockNow()
       const speed = speedFor(open.length)
       // This device's own clock is ahead of storage, which only holds the last
       // beat (up to 15 s old): re-seeding from it would make the clock jump back
@@ -404,7 +420,7 @@ export const useTimerStore = defineStore('timer', () => {
       const repo = await getRepository()
       const entry = await repo.startTimer(taskId, note, await thisDeviceId())
       runningEntries.value = [...runningEntries.value, entry]
-      segments.set(entry.id, { bankedMs: 0, segmentStartMs: Date.now(), speed: 1 })
+      segments.set(entry.id, { bankedMs: 0, segmentStartMs: clockNow(), speed: 1 })
       markLocalMutation() // closes it: the new set is published locally
       rememberTask(taskId)
       rememberRunningSet([taskId]) // active set is now just this task
@@ -423,7 +439,7 @@ export const useTimerStore = defineStore('timer', () => {
       await useBreaksStore().endIfRunning() // work and a break never overlap
       await reactivateIfDone(taskId)
       const repo = await getRepository()
-      const now = Date.now()
+      const now = clockNow()
       await rebalance(now) // bank existing at old speed
       // Align the new entry's sub-second phase with the primary (first-started) entry
       // so their displayed clocks' blinking colons stay in sync.
@@ -451,7 +467,7 @@ export const useTimerStore = defineStore('timer', () => {
     markLocalMutation()
     try {
       const repo = await getRepository()
-      const now = Date.now()
+      const now = clockNow()
       const banked = Math.round(liveCreditedMs(seg, now))
       await repo.stopTimer(id, banked, await thisDeviceId())
       segments.delete(id)
@@ -482,7 +498,7 @@ export const useTimerStore = defineStore('timer', () => {
       const repo = await getRepository()
       const device = useDeviceStore()
       await device.load()
-      const now = Date.now()
+      const now = clockNow()
       const stopped = new Set<string>()
       for (const e of runningEntries.value) {
         // Another device's entry is credited as `stop(id)` credits it:
@@ -516,7 +532,7 @@ export const useTimerStore = defineStore('timer', () => {
    * asked for: a re-read that waited behind another must not bank up to a
    * moment already in the past.
    */
-  const reread = createCoalescingQueue((persist) => rebalance(Date.now(), persist))
+  const reread = createCoalescingQueue((persist) => rebalance(clockNow(), persist))
 
   /** Persist banked durations for all running timers (called by the heartbeat). */
   async function persistRunning() {
@@ -580,7 +596,7 @@ export const useTimerStore = defineStore('timer', () => {
         (e) => ownedByThisDevice(e) && Date.parse(e.startTime) < idleStartMs,
       )
       if (mine.length === 0) return []
-      const now = Date.now()
+      const now = clockNow()
       const stopped = new Set<string>()
       for (const e of mine) {
         const seg = segments.get(e.id)
@@ -615,7 +631,7 @@ export const useTimerStore = defineStore('timer', () => {
    */
   async function creditAway(awayMs: number) {
     markLocalMutation()
-    const now = Date.now()
+    const now = clockNow()
     for (const e of runningEntries.value.filter((r) => ownedByThisDevice(r))) {
       const seg = segments.get(e.id)
       if (!seg) continue
@@ -639,7 +655,7 @@ export const useTimerStore = defineStore('timer', () => {
       note: e.note,
     }))
     const repo = await getRepository()
-    const now = Date.now()
+    const now = clockNow()
     for (const t of tasks) {
       const entry = await repo.startTimer(t.taskId, t.note, device.id ?? '')
       runningEntries.value = [...runningEntries.value, entry]

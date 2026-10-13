@@ -7,10 +7,11 @@ import { useToastsStore } from '@/stores/toasts'
 import { useElapsed } from '@/composables/useElapsed'
 import { useGroupTimer } from '@/composables/useGroupTimer'
 import type { Task } from '@/domain/types'
+import { clockNow } from '@/utils/clock'
 
 /** Today, local midnight to midnight, as the entries store asks for it. */
 export function todayRange(): { from: string; to: string } {
-  const now = new Date()
+  const now = new Date(clockNow())
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate())
   const end = new Date(start.getTime() + 24 * 60 * 60 * 1000)
   return { from: start.toISOString(), to: end.toISOString() }
@@ -33,7 +34,7 @@ export function useTaskTimerActions() {
   const { elapsedMs: tick } = useElapsed(() => (timer.runningEntries.length > 0 ? 0 : null))
   const now = computed<number>(() => {
     void tick.value // subscribe to the rAF loop
-    return Date.now()
+    return clockNow()
   })
 
   const anyRunning = computed(() => timer.runningEntries.length > 0)

@@ -4,6 +4,7 @@ import type { DateRange, EntryQuery, GroupDimension, ReportMode } from '@/domain
 import { entryQuerySchema, savedViewGroupBySchema } from '@/domain/schemas'
 import type { WeekStart } from '@/utils/formatLocale'
 import { startOfWeek } from '@/utils/week'
+import { clockNow } from '@/utils/clock'
 
 // The report page keeps all its state in the URL: every filter, the range,
 // the grouping and the mode round-trip through it, so any view is
@@ -59,7 +60,7 @@ const list = (raw: unknown): string[] =>
 
 export function queryFromRoute(
   routeQuery: Record<string, unknown>,
-  now: Date = new Date(),
+  now: Date = new Date(clockNow()),
 ): { query: EntryQuery; dimensions: GroupDimension[]; mode: ReportMode } {
   const fallback = presetRange('thisMonth', now)
   const candidate = {

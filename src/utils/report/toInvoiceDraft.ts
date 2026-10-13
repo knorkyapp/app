@@ -5,6 +5,7 @@ import type {
   LexwareLineItem,
   LexwareUnitPrice,
 } from '@/integrations/lexware/types'
+import { clockNow } from '@/utils/clock'
 
 export interface InvoiceDraftInput {
   report: ClientReport
@@ -58,7 +59,7 @@ export function dayIso(day: string): string {
 }
 
 /** Today on the local calendar, as "YYYY-MM-DD". */
-export function todayKey(now: Date = new Date()): string {
+export function todayKey(now: Date = new Date(clockNow())): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }
 
