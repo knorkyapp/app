@@ -377,7 +377,8 @@ pub fn open_keymap_file(app: tauri::AppHandle) -> R<()> {
 // scope cannot express, so backup file I/O lives here instead. Every name the
 // frontend supplies is checked by `safe_backup_name` first: the delete command
 // in particular takes a list straight from the renderer, so a bare filename
-// with no separators and a .json suffix is the only thing it will act on.
+// with no separators and a .json or .json.gz suffix is the only thing it will
+// act on.
 
 /// One backup file as the rotation logic in src/utils/spBackupFile.ts sees it.
 #[derive(Debug, Clone, serde::Serialize)]
@@ -388,8 +389,10 @@ pub struct BackupFileMeta {
     pub mtime: i64,
 }
 
-/// Reject anything that is not a plain `*.json` filename in the target folder.
+/// Reject anything that is not a plain `*.json` or `*.json.gz` filename in the
+/// target folder.
 fn safe_backup_name(name: &str) -> R<()> {
+    let lower = name.to_ascii_lowercase();
     let bad = name.is_empty()
         || name.contains('/')
         || name.contains('\\')
@@ -397,7 +400,7 @@ fn safe_backup_name(name: &str) -> R<()> {
         || name.contains('\0')
         || name == "."
         || name == ".."
-        || !name.to_ascii_lowercase().ends_with(".json");
+        || !(lower.ends_with(".json") || lower.ends_with(".json.gz"));
     if bad {
         return Err(format!("Refused unsafe backup file name: {name}"));
     }
@@ -412,7 +415,7 @@ fn mtime_ms(meta: &std::fs::Metadata) -> i64 {
         .unwrap_or(0)
 }
 
-/// List the `*.json` files in `folder`. A missing folder is not an error — it
+/// List the `*.json` and `*.json.gz` files in `folder`. A missing folder is not an error — it
 /// simply has no backups yet.
 #[tauri::command]
 pub fn list_backup_files(folder: String) -> R<Vec<BackupFileMeta>> {
@@ -446,12 +449,27 @@ pub fn list_backup_files(folder: String) -> R<Vec<BackupFileMeta>> {
 /// Returns the full path written.
 #[tauri::command]
 pub fn write_backup_file(folder: String, file_name: String, contents: String) -> R<String> {
-    safe_backup_name(&file_name)?;
-    std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
-    let path = std::path::Path::new(&folder).join(&file_name);
+    write_backup(&folder, &file_name, contents.as_bytes())
+}
+
+/// [`write_backup_file`] for binary contents (the gzip-compressed complete
+/// backup), sent as base64 because the IPC carries text.
+#[tauri::command]
+pub fn write_backup_bytes(folder: String, file_name: String, contents_base64: String) -> R<String> {
+    use base64::Engine;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(contents_base64.as_bytes())
+        .map_err(|e| format!("The backup's contents are not valid base64: {e}"))?;
+    write_backup(&folder, &file_name, &bytes)
+}
+
+fn write_backup(folder: &str, file_name: &str, contents: &[u8]) -> R<String> {
+    safe_backup_name(file_name)?;
+    std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
+    let path = std::path::Path::new(folder).join(file_name);
     // Write to a sibling temp file first, then rename: a crash mid-write leaves
     // the previous backup intact instead of a truncated one.
-    let tmp = std::path::Path::new(&folder).join(format!("{file_name}.part"));
+    let tmp = std::path::Path::new(folder).join(format!("{file_name}.part"));
     std::fs::write(&tmp, contents).map_err(|e| e.to_string())?;
     std::fs::rename(&tmp, &path).map_err(|e| {
         let _ = std::fs::remove_file(&tmp);
@@ -682,6 +700,7 @@ mod backup_tests {
     fn accepts_plain_json_names() {
         assert!(safe_backup_name("app-backup_2026-06-18_114546.json").is_ok());
         assert!(safe_backup_name("BACKUP.JSON").is_ok());
+        assert!(safe_backup_name("app-backup_2026-06-18_114546.json.gz").is_ok());
     }
 
     #[test]
@@ -697,6 +716,9 @@ mod backup_tests {
             r"C:\Windows\evil.json",
             "notes.txt",
             "backup.json.exe",
+            "backup.gz",
+            "backup.json.gz.part",
+            r"..\secrets.json.gz",
         ] {
             assert!(safe_backup_name(bad).is_err(), "should refuse {bad:?}");
         }
@@ -732,6 +754,28 @@ mod backup_tests {
         write_backup_file(dir.s(), "a.json".into(), "old".into()).unwrap();
         let path = write_backup_file(dir.s(), "a.json".into(), "new".into()).unwrap();
         assert_eq!(std::fs::read_to_string(path).unwrap(), "new");
+    }
+
+    #[test]
+    fn write_bytes_round_trips_binary_contents_and_is_listed() {
+        let dir = TmpDir::new("bytes");
+        // gzip's magic number and a zero byte: content no text write could carry.
+        let path = write_backup_bytes(dir.s(), "a.json.gz".into(), "H4sIAAA=".into()).unwrap();
+        assert_eq!(
+            std::fs::read(&path).unwrap(),
+            vec![0x1f, 0x8b, 0x08, 0x00, 0x00]
+        );
+        let listed = list_backup_files(dir.s()).unwrap();
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].file_name, "a.json.gz");
+    }
+
+    #[test]
+    fn write_bytes_refuses_bad_base64_and_unsafe_names() {
+        let dir = TmpDir::new("bytes-bad");
+        assert!(write_backup_bytes(dir.s(), "a.json.gz".into(), "not base64!".into()).is_err());
+        assert!(write_backup_bytes(dir.s(), "../a.json.gz".into(), "H4sI".into()).is_err());
+        assert!(std::fs::read_dir(&dir.0).unwrap().next().is_none());
     }
 
     #[test]

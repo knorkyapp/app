@@ -7,6 +7,9 @@ import { useSettingsStore } from '@/stores/settings'
 import { useFormat } from '@/composables/useFormat'
 import { formatDate } from '@/utils/datetime'
 import SettingRow from '@/components/settings/SettingRow.vue'
+import BackupRestore from '@/components/settings/BackupRestore.vue'
+import EntriesCsvExport from '@/components/settings/EntriesCsvExport.vue'
+import { BACKUP_STRATEGIES } from '@/utils/backupStrategies'
 
 const { t } = useI18n()
 const backup = useBackupStore()
@@ -86,6 +89,18 @@ async function chooseFolder() {
     </SettingRow>
 
     <SettingRow
+      id="backup-format"
+      label-key="settings.backupFormat"
+      desc-key="settings.backupFormatDesc"
+    >
+      <select v-model="backup.strategyId" data-test="backup-format">
+        <option v-for="s in BACKUP_STRATEGIES" :key="s.id" :value="s.id">
+          {{ $t(s.labelKey) }}
+        </option>
+      </select>
+    </SettingRow>
+
+    <SettingRow
       id="backup-now"
       label-key="settings.backupNow"
       desc-key="settings.backupNowDesc"
@@ -111,6 +126,11 @@ async function chooseFolder() {
     <p v-if="backup.lastError" class="error" data-test="backup-error">
       {{ $t('settings.backupFailed', { error: backup.lastError }) }}
     </p>
+
+    <template v-if="desktop">
+      <BackupRestore />
+      <EntriesCsvExport />
+    </template>
   </section>
 </template>
 

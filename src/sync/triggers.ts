@@ -2,6 +2,7 @@ import { Schema } from '@powersync/common'
 import { rawTable } from './schema'
 import { SYNCED_TABLES, type TableColumns } from './tables'
 import type { SyncSql } from './sql'
+import { TRIGGER_PREFIX } from './triggerPrefix'
 
 /**
  * The CRUD triggers that feed PowerSync's upload queue.
@@ -16,8 +17,6 @@ import type { SyncSql } from './sql'
  * these inside one write transaction, so an install is all or nothing.
  */
 
-/** Every trigger this module creates is named `sync_crud_{table}_{op}`. */
-const TRIGGER_PREFIX = 'sync_crud_'
 const OPS = ['INSERT', 'UPDATE', 'DELETE'] as const
 
 const triggerName = (table: string, op: string) => `${TRIGGER_PREFIX}${table}_${op.toLowerCase()}`

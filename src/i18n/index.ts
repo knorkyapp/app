@@ -588,7 +588,7 @@ const en = {
     importContinue: 'Continue',
     backup: 'Backup',
     backupDesc:
-      'Writes all of your data to a folder as a JSON file so you can restore it later. Every workspace goes into one file. (Desktop only.)',
+      'Writes all of your data to a folder as one compressed file, so you can restore it later. Every workspace goes into one file. (Desktop only.)',
     backupEnabled: 'Back up automatically',
     backupEnabledDesc: `Runs on the schedule below while ${APP_NAME} is open.`,
     backupFolder: 'Backup folder',
@@ -608,6 +608,44 @@ const en = {
     backupFailed: 'Backup failed: {error}',
     backupSaved: 'Backup saved',
     backupFailedShort: 'Backup failed',
+    backupFormat: 'Backup format',
+    backupFormatDesc:
+      'The complete backup keeps everything and is what a restore reads. The Super Productivity format can be opened in Super Productivity, but keeps only the time per day.',
+    backupFormatComplete: 'Complete backup (.json.gz)',
+    backupFormatSuperProductivity: 'Super Productivity (.json)',
+    restore: 'Restore a backup',
+    restoreDesc: `Replaces all data in ${APP_NAME} with a complete backup (.json.gz). Only while signed out.`,
+    restoreChoose: 'Choose backup file…',
+    restoreReading: 'Reading…',
+    restoreQuestion: 'Replace all data with the backup from {when}?',
+    restoreHolds:
+      'The backup holds {workspaces} workspace(s), {clients} client(s), {projects} project(s), {tasks} task(s) and {entries} time entries.',
+    restoreWarningWithBackup:
+      'Everything you have now is replaced. Your current data is saved to the backup folder first, so you can go back.',
+    restoreWarningNoBackup:
+      'Everything you have now is replaced and cannot be brought back: no backup folder is set, so the current data is not saved first.',
+    restoreConfirm: 'Replace all data',
+    restoreRunning: 'Restoring…',
+    restoreNotABackup:
+      'This file is not a complete backup. Choose a file ending in .json.gz from your backup folder.',
+    restoreSuperProductivity:
+      'This is a Super Productivity backup. Read it in under Import instead; that adds its data to what you have.',
+    restoreNewer: `This backup was made by a newer version of ${APP_NAME}. Update ${APP_NAME}, then restore it.`,
+    restoreDamaged: 'This backup is damaged and cannot be restored. Nothing was changed.',
+    restoreTooLarge: 'This file is too large to be a backup. Nothing was changed.',
+    restoreSyncActive:
+      'Sign out first: while signed in, a restore would replace the data on every device. After signing in again, you can choose to upload the restored data.',
+    restoreUnavailable: 'Restoring needs the database of the desktop app.',
+    restoreSafetyFailed:
+      'The current data could not be backed up first, so nothing was restored. {error}',
+    restoreFailed: 'The restore failed. Nothing was changed. {error}',
+    exportCsv: 'Export time entries',
+    exportCsvDesc:
+      'Every finished time entry as one CSV file, for a spreadsheet or to move to Toggl Track or Clockify.',
+    exportCsvButton: 'Export CSV…',
+    exportCsvRunning: 'Exporting…',
+    exportCsvSaved: 'Time entries exported',
+    exportCsvFailed: 'Export failed: {error}',
     dangerZone: 'Danger Zone',
     allSettings: 'All settings',
     dangerZoneDesc: 'Irreversible actions. Proceed with caution.',
@@ -1661,7 +1699,7 @@ const de: typeof en = {
     importContinue: 'Weiter',
     backup: 'Backup',
     backupDesc:
-      'Schreibt alle deine Daten als JSON-Datei in einen Ordner, damit du sie später wiederherstellen kannst. Alle Arbeitsbereiche landen in einer Datei. (Nur Desktop.)',
+      'Schreibt alle deine Daten als eine komprimierte Datei in einen Ordner, damit du sie später wiederherstellen kannst. Alle Arbeitsbereiche landen in einer Datei. (Nur Desktop.)',
     backupEnabled: 'Automatisch sichern',
     backupEnabledDesc: `Läuft im unten gewählten Takt, solange ${APP_NAME} geöffnet ist.`,
     backupFolder: 'Backup-Ordner',
@@ -1681,6 +1719,45 @@ const de: typeof en = {
     backupFailed: 'Backup fehlgeschlagen: {error}',
     backupSaved: 'Backup gespeichert',
     backupFailedShort: 'Backup fehlgeschlagen',
+    backupFormat: 'Backup-Format',
+    backupFormatDesc:
+      'Das vollständige Backup behält alles und ist das, was eine Wiederherstellung liest. Das Super-Productivity-Format lässt sich in Super Productivity öffnen, behält aber nur die Zeit pro Tag.',
+    backupFormatComplete: 'Vollständiges Backup (.json.gz)',
+    backupFormatSuperProductivity: 'Super Productivity (.json)',
+    restore: 'Backup wiederherstellen',
+    restoreDesc: `Ersetzt alle Daten in ${APP_NAME} durch ein vollständiges Backup (.json.gz). Nur wenn du abgemeldet bist.`,
+    restoreChoose: 'Backup-Datei wählen…',
+    restoreReading: 'Lese…',
+    restoreQuestion: 'Alle Daten durch das Backup vom {when} ersetzen?',
+    restoreHolds:
+      'Das Backup enthält {workspaces} Arbeitsbereich(e), {clients} Kunde(n), {projects} Projekt(e), {tasks} Aufgabe(n) und {entries} Zeiteinträge.',
+    restoreWarningWithBackup:
+      'Alles, was du jetzt hast, wird ersetzt. Deine aktuellen Daten werden vorher im Backup-Ordner gesichert, damit du zurückkannst.',
+    restoreWarningNoBackup:
+      'Alles, was du jetzt hast, wird ersetzt und lässt sich nicht zurückholen: Es ist kein Backup-Ordner gewählt, daher werden die aktuellen Daten vorher nicht gesichert.',
+    restoreConfirm: 'Alle Daten ersetzen',
+    restoreRunning: 'Stelle wieder her…',
+    restoreNotABackup:
+      'Diese Datei ist kein vollständiges Backup. Wähle eine Datei mit der Endung .json.gz aus deinem Backup-Ordner.',
+    restoreSuperProductivity:
+      'Das ist ein Super-Productivity-Backup. Lies es stattdessen unter Import ein; das fügt seine Daten zu deinen hinzu.',
+    restoreNewer: `Dieses Backup stammt aus einer neueren Version von ${APP_NAME}. Aktualisiere ${APP_NAME} und stelle es dann wieder her.`,
+    restoreDamaged:
+      'Dieses Backup ist beschädigt und kann nicht wiederhergestellt werden. Es wurde nichts geändert.',
+    restoreTooLarge: 'Diese Datei ist zu groß für ein Backup. Es wurde nichts geändert.',
+    restoreSyncActive:
+      'Melde dich zuerst ab: Angemeldet würde eine Wiederherstellung die Daten auf allen Geräten ersetzen. Nach dem erneuten Anmelden kannst du wählen, die wiederhergestellten Daten hochzuladen.',
+    restoreUnavailable: 'Zum Wiederherstellen braucht es die Datenbank der Desktop-App.',
+    restoreSafetyFailed:
+      'Die aktuellen Daten konnten vorher nicht gesichert werden, daher wurde nichts wiederhergestellt. {error}',
+    restoreFailed: 'Die Wiederherstellung ist fehlgeschlagen. Es wurde nichts geändert. {error}',
+    exportCsv: 'Zeiteinträge exportieren',
+    exportCsvDesc:
+      'Alle abgeschlossenen Zeiteinträge als eine CSV-Datei, für eine Tabellenkalkulation oder zum Umzug zu Toggl Track oder Clockify.',
+    exportCsvButton: 'CSV exportieren…',
+    exportCsvRunning: 'Exportiere…',
+    exportCsvSaved: 'Zeiteinträge exportiert',
+    exportCsvFailed: 'Export fehlgeschlagen: {error}',
     dangerZone: 'Gefahrenzone',
     allSettings: 'Alle Einstellungen',
     dangerZoneDesc: 'Unwiderrufliche Aktionen. Mit Vorsicht fortfahren.',

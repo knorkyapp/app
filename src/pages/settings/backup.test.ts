@@ -3,7 +3,7 @@ import { mount } from '@vue/test-utils'
 import { setActivePinia, createPinia } from 'pinia'
 import { useBackupStore } from '@/stores/backup'
 import { useUiStore } from '@/stores/ui'
-import { createMemoryAdapter } from '@/storage/memoryAdapter'
+import { createTestSqlRepository } from '@/storage/sql/testing/testRepository'
 import { __setRepository } from '@/storage'
 import BackupPage from './backup.vue'
 import { APP_SLUG } from '@/config/app'
@@ -21,6 +21,7 @@ vi.mock('@/utils/settingsPersistence', () => ({
 vi.mock('@/utils/backupFs', () => ({
   listBackupFiles: vi.fn(async () => []),
   writeBackupFile: vi.fn(async () => `C:/backups/${APP_SLUG}-backup.json`),
+  writeBackupBytes: vi.fn(async () => `C:/backups/${APP_SLUG}-backup.json.gz`),
   deleteBackupFiles: vi.fn(async () => 0),
 }))
 
@@ -42,7 +43,7 @@ describe('settings/backup page', () => {
     pretendDesktop(true)
     // the faked Tauri global would otherwise send getRepository() at the
     // desktop adapter, whose invoke does not exist here
-    __setRepository(createMemoryAdapter())
+    __setRepository(createTestSqlRepository())
   })
 
   afterEach(() => {

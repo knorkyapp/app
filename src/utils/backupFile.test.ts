@@ -27,18 +27,27 @@ describe('backup file names', () => {
     )
   })
 
+  it('names the complete backup .json.gz', () => {
+    expect(backupFileName(new Date(2026, 5, 18, 11, 45, 46), '.json.gz')).toBe(
+      `${APP_SLUG}-backup_2026-06-18_114546.json.gz`,
+    )
+  })
+
   it('pads single-digit parts', () => {
     expect(backupTimestamp(new Date(2026, 0, 2, 3, 4, 5))).toBe('2026-01-02_030405')
   })
 
   it('recognises only its own names, so foreign files are never rotated', () => {
     expect(isOwnBackupFile(`${APP_SLUG}-backup_2026-06-18_114546.json`)).toBe(true)
+    expect(isOwnBackupFile(`${APP_SLUG}-backup_2026-06-18_114546.json.gz`)).toBe(true)
     // a date with no time, a bare timestamp, and a name another tool might write
     expect(isOwnBackupFile(`${APP_SLUG}-backup_2026-06-18.json`)).toBe(false)
     expect(isOwnBackupFile('2026-06-18_114546.json')).toBe(false)
     expect(isOwnBackupFile('sp-backup_2026-06-18_114546.json')).toBe(false)
     expect(isOwnBackupFile('notes.json')).toBe(false)
     expect(isOwnBackupFile(`${APP_SLUG}-backup_2026-06-18_114546.json.bak`)).toBe(false)
+    expect(isOwnBackupFile(`${APP_SLUG}-backup_2026-06-18_114546.json.gz.part`)).toBe(false)
+    expect(isOwnBackupFile(`${APP_SLUG}-backup_2026-06-18_114546.gz`)).toBe(false)
   })
 })
 
