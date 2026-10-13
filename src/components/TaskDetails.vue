@@ -288,10 +288,20 @@ async function onTagsChange(tagIds: string[]) {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  padding: 2px var(--space-2);
   border-radius: 999px;
-  font-size: 0.78rem;
   font-weight: 600;
+}
+/* One row, one shape: the status and the issue take the tag chips' box
+   (TagPicker's .tag-chip), so every pill in the row is the same height. */
+.badges .status-badge,
+.badges :deep(.issue-badge) {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid transparent;
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+.badges :deep(.issue-badge) {
+  border-color: var(--border);
 }
 .status-badge.is-done {
   background: color-mix(in srgb, var(--success) 18%, var(--surface));
