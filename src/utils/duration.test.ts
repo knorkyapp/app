@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   millisecondsToTimeBreakdown,
+  formatBlinkingClock,
   formatClock,
   formatClockHM,
   formatDecimalHours,
@@ -25,6 +26,33 @@ describe('millisecondsToTimeBreakdown', () => {
   it('handles zero', () => {
     const b = millisecondsToTimeBreakdown(0)
     expect(b).toMatchObject({ hours: 0, minutes: 0, seconds: 0, totalSeconds: 0 })
+  })
+
+  it('keeps the milliseconds and totals', () => {
+    expect(millisecondsToTimeBreakdown(3_661_500)).toMatchObject({
+      milliseconds: 500,
+      totalMinutes: 61,
+      totalMilliseconds: 3_661_500,
+    })
+  })
+
+  it('clamps a negative duration to zero', () => {
+    expect(millisecondsToTimeBreakdown(-5_000)).toMatchObject({ seconds: 0, totalMilliseconds: 0 })
+  })
+})
+
+describe('formatBlinkingClock', () => {
+  it('shows H:MM without seconds', () => {
+    expect(formatBlinkingClock(60_000)).toBe('0:01')
+    expect(formatBlinkingClock(H)).toBe('1:00')
+    expect(formatBlinkingClock(5_400_000)).toBe('1:30')
+    expect(formatBlinkingClock(10 * H + 5 * 60_000)).toBe('10:05')
+  })
+
+  it('blinks the colon: ":" for the first half-second, " " after', () => {
+    expect(formatBlinkingClock(H + 200)).toBe('1:00')
+    expect(formatBlinkingClock(H + 500)).toBe('1:00')
+    expect(formatBlinkingClock(H + 800)).toBe('1 00')
   })
 })
 
