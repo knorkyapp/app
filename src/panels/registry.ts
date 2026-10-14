@@ -19,10 +19,10 @@ export const PANEL_REGISTRY: Record<string, PanelDefinition> = {
     component: IssuesView,
     fullRoute: '/issues',
     titleKey: 'issues.title',
-    desktopOnly: true,
   },
-  // Deliberately not desktopOnly: the report reads from the repository like any
-  // other view and works unchanged in the browser build.
+  // Neither is desktopOnly: the report reads from the repository like any other
+  // view, and in the browser the issue trackers are reached through the
+  // account, with the token kept on the server.
   report: {
     id: 'report',
     component: ReportView,

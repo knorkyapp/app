@@ -2,12 +2,11 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { CircleDot, SlidersHorizontal } from '@lucide/vue'
-import { isTauri } from '@/storage'
 import { ISSUES_PANEL_ID, REPORT_PANEL_ID } from '@/panels/registry'
 
 // The buttons that open the side panels: the right rail stacks them on a wide
-// screen, the status bar lines them up on a phone. Each gates itself: Issues
-// needs the desktop shell, the report does not.
+// screen, the status bar lines them up on a phone. Both work in the browser
+// too: there the issue trackers are reached through the account.
 const route = useRoute()
 const router = useRouter()
 
@@ -26,7 +25,6 @@ function toggle(id: string): void {
 <template>
   <div class="panel-buttons">
     <button
-      v-if="isTauri()"
       type="button"
       class="pb-item"
       :class="{ active: openPanel === ISSUES_PANEL_ID }"

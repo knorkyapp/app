@@ -91,10 +91,10 @@ describe('SidePanel', () => {
     expect(wrapper.find('[data-test="issues-unconfigured"]').exists()).toBe(true)
   })
 
-  it('renders nothing for a desktop-only panel off the desktop', async () => {
+  it('opens the issues panel off the desktop, too', async () => {
     pretendDesktop(false)
     const wrapper = await mountAt('/?panel=issues', pinia)
-    expect(wrapper.find('[data-test="side-panel"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="side-panel"]').exists()).toBe(true)
   })
 
   it('renders nothing while already on the panel full-screen route', async () => {
