@@ -13,6 +13,7 @@ import {
   monthPlan,
   metDayShare,
   lastDayOf,
+  todayGoals,
 } from './workGoal'
 import type { TimeEntry, ClientGoal } from '@/domain/types'
 
@@ -413,5 +414,47 @@ describe('metDayShare', () => {
   it('does not count a short day, or one with nothing on it', () => {
     expect(metDayShare('partial')).toBe(false)
     expect(metDayShare('none')).toBe(false)
+  })
+})
+
+describe('todayGoals', () => {
+  // Mon 2026-07-20: 10 working days from today on, today included
+  const now = new Date(2026, 6, 20)
+  const all = defaultWorkingDays(monthDays(now))
+
+  it('gives each goal, smallest first, the share today began with', () => {
+    // 10 h this month, 2 h of it today: 8 h were done at midnight. The 30 h
+    // goal then owed 22 h over 10 days; the 60 h goal 52 h.
+    const goals = todayGoals(10 * H, 2 * H, [goal(3600, 'Max'), goal(1800, 'Min')], all, now)
+    expect(goals.map((g) => g.label)).toEqual(['Min', 'Max'])
+    expect(goals[0].shareMs).toBeCloseTo(2.2 * H, 0)
+    expect(goals[1].shareMs).toBeCloseTo(5.2 * H, 0)
+    expect(goals.map((g) => g.reached)).toEqual([false, false])
+  })
+
+  it('fills a goal once today covers its share, and only that one', () => {
+    const goals = todayGoals(11 * H, 3 * H, [goal(1800), goal(3600)], all, now)
+    expect(goals.map((g) => g.reached)).toEqual([true, false])
+  })
+
+  it('agrees with the month plan on what today still owes', () => {
+    const g = goal(1800)
+    const [today] = todayGoals(10 * H, 2 * H, [g], all, now)
+    const daily = new Map([['2026-07-20', 2 * H]])
+    const plan = monthPlan(10 * H, g, all, daily, now)
+    expect(today.shareMs - 2 * H).toBeCloseTo(plan.days.find((d) => d.isToday)!.planMs!, 0)
+  })
+
+  it('has no goals to show on a day off', () => {
+    const offToday = new Set(all)
+    offToday.delete('2026-07-20')
+    expect(todayGoals(10 * H, 2 * H, [goal(1800), goal(3600)], offToday, now)).toEqual([])
+  })
+
+  it('owes nothing once the month is reached', () => {
+    expect(todayGoals(31 * H, 0, [goal(1800)], all, now)[0]).toMatchObject({
+      shareMs: 0,
+      reached: true,
+    })
   })
 })
