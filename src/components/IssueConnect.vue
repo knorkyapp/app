@@ -2,7 +2,7 @@
 import { computed, inject, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { SOURCE_LOGOS } from '@/components/icons/sourceLogo'
-import { findIssueReference } from '@/integrations/issues/issueReference'
+import { findIssueReference, type TypedIssueReference } from '@/integrations/issues/issueReference'
 import { issueErrorMessage } from '@/integrations/issues/errorMessage'
 import { createLinearProvider } from '@/integrations/issues/linearProvider'
 import { createGithubProvider } from '@/integrations/issues/githubProvider'
@@ -14,6 +14,7 @@ import {
   type ExternalIssue,
 } from '@/integrations/issues/types'
 import { useTaskLinksStore } from '@/stores/taskLinks'
+import IssueIdForm from '@/components/IssueIdForm.vue'
 import type { Task } from '@/domain/types'
 
 /**
@@ -21,6 +22,9 @@ import type { Task } from '@/domain/types'
  * "#ENG-555" is Linear's, "#2343" is GitHub's. Nothing is fetched until it is
  * clicked: a title is not a promise that the issue exists, and asking a
  * provider about every task on screen would be a lot of requests for a guess.
+ *
+ * A title that names no issue gets "Link to an issue" instead: the user types
+ * the ID (or pastes the link) and it is looked up the same way.
  */
 const props = defineProps<{ task: Task }>()
 /** The issue that was linked. What that means for the task's own title is the
@@ -40,7 +44,9 @@ const reference = computed(() => findIssueReference(props.task.title))
 // Hidden rather than unmounted once the link exists — the badge takes over the
 // space, but this has to stay alive long enough to report what it connected.
 const linked = computed(() => links.linkFor(props.task.id) !== null)
-const source = computed(() => reference.value?.source ?? 'linear')
+/** The reference being looked up: one typed by hand, else the title's. */
+const active = ref<TypedIssueReference | null>(null)
+const source = computed(() => (active.value ?? reference.value)?.source ?? 'linear')
 const name = computed(() => SOURCE_NAME[source.value])
 const logo = computed(() => SOURCE_LOGOS[source.value])
 /** With the hash back on, so the button quotes the title rather than paraphrasing it. */
@@ -60,6 +66,7 @@ function reset(): void {
   busy.value = false
   message.value = null
   candidates.value = []
+  active.value = null
 }
 
 // A drawer is reused for whichever task is open, so a stale error or a list of
@@ -67,9 +74,10 @@ function reset(): void {
 watch(() => props.task.id, reset)
 onUnmounted(reset)
 
-async function connect(): Promise<void> {
-  const ref_ = reference.value
+async function connect(typed?: TypedIssueReference): Promise<void> {
+  const ref_ = typed ?? reference.value
   if (!ref_ || busy.value) return
+  active.value = typed ?? null
   const controller = new AbortController()
   inFlight?.abort()
   inFlight = controller
@@ -87,10 +95,16 @@ async function connect(): Promise<void> {
       })
       return
     }
-    const found = await provider.resolve(ref_.text, controller.signal)
+    const all = await provider.resolve(ref_.text, controller.signal)
     if (controller.signal.aborted) return
+    // A pasted GitHub link names its repository: the same number elsewhere is not it.
+    const repo = typed?.repo?.toLowerCase()
+    const found = repo ? all.filter((i) => i.externalId.toLowerCase().startsWith(`${repo}#`)) : all
     if (found.length === 0) {
-      message.value = t('taskInfo.connectNotFound', { name: name.value, reference: label.value })
+      message.value = t('taskInfo.connectNotFound', {
+        name: name.value,
+        reference: `#${ref_.text}`,
+      })
       return
     }
     if (found.length === 1) {
@@ -107,6 +121,11 @@ async function connect(): Promise<void> {
   } finally {
     if (inFlight === controller) busy.value = false
   }
+}
+
+function onInvalid(): void {
+  candidates.value = []
+  message.value = t('taskInfo.linkIssueInvalid')
 }
 
 function describe(error: IssueApiError): string {
@@ -128,13 +147,14 @@ async function attach(issue: ExternalIssue): Promise<void> {
 </script>
 
 <template>
-  <div v-if="reference && !linked" class="issue-connect">
+  <div v-if="!linked" class="issue-connect">
     <button
+      v-if="reference"
       type="button"
       class="chip connect"
       data-test="issue-connect"
       :disabled="busy"
-      @click="connect"
+      @click="connect()"
     >
       <component :is="logo" />
       <span>{{
@@ -143,6 +163,7 @@ async function attach(issue: ExternalIssue): Promise<void> {
           : $t('taskInfo.connectIssue', { reference: label, name })
       }}</span>
     </button>
+    <IssueIdForm v-else :busy="busy" @submit="connect" @invalid="onInvalid" @cancel="reset" />
 
     <!-- One number, several repositories: the choice is the user's, and picking
          for them would silently link the wrong issue. -->
