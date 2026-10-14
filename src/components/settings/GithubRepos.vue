@@ -2,14 +2,13 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { X } from '@lucide/vue'
-import { getSecret } from '@/integrations/secrets'
 import { integrationsRevision } from '@/integrations/revision'
 import {
   canAccessRepo,
-  GITHUB_ACCOUNT,
   listRepos,
   type GithubRepoSummary,
 } from '@/integrations/issues/githubProvider'
+import { githubAccess } from '@/integrations/issues/githubAccess'
 import { loadRepos, saveRepos } from '@/integrations/issues/githubRepos'
 import { issueErrorMessage } from '@/integrations/issues/errorMessage'
 import { IssueApiError, SOURCE_NAME } from '@/integrations/issues/types'
@@ -62,8 +61,8 @@ async function syncToken(): Promise<void> {
   // A missing credential store throws here. ProviderToken, directly above this
   // on the page, already reports that in full — a second copy of the same
   // message would be noise, so this only needs to know it has no token.
-  const present = await getSecret(GITHUB_ACCOUNT)
-    .then((token) => token !== null)
+  const present = await githubAccess()
+    .hasKey()
     .catch(() => false)
   if (present === hasToken.value) return
   hasToken.value = present

@@ -139,6 +139,7 @@ fn config(
         cors_allowed_origins: Vec::new(),
         integration_key_secret: None,
         linear_api_url: sync_api::config::DEFAULT_LINEAR_API_URL.to_string(),
+        github_api_url: sync_api::config::DEFAULT_GITHUB_API_URL.to_string(),
         mcp_resource: None,
     }
 }

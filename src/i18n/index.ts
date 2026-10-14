@@ -879,6 +879,22 @@ const en = {
     stored: 'A token is stored.',
     unavailable: 'No OS credential store is available, so the token cannot be stored securely.',
     verifyFailed: 'Could not verify the token.',
+    tokenRejected: 'The service did not accept this token.',
+    unexpectedAnswer: 'The service gave an unexpected answer. Try again later.',
+    signInFirst: 'Sign in to keep a token in your account.',
+    githubTokenDescWeb:
+      'A classic token with the repo scope. A fine-grained one reaches only the account or organization it was created for. It is stored encrypted on the server, for your account only, and never shown again.',
+    storedOnDevice: 'Kept on this device, in the system keychain.',
+    storedInAccount: 'Kept encrypted in your account — every device you sign in on uses it.',
+    place: {
+      title: 'Where should the token be kept?',
+      intro: 'You are signed in, so the token can also go into your account.',
+      device: 'Only on this device',
+      deviceDesc: 'In this computer’s keychain. Your other devices and the web app do not see it.',
+      account: 'In my account',
+      accountDesc:
+        'Encrypted on the server. Every device you sign in on, and the web app, can use it — none can read it back.',
+    },
   },
   invoice: {
     taxType: 'Tax treatment',
@@ -1955,6 +1971,24 @@ const de: typeof en = {
     unavailable:
       'Kein Anmeldeinformations-Speicher verfügbar — das Token kann nicht sicher gespeichert werden.',
     verifyFailed: 'Der Token konnte nicht überprüft werden.',
+    tokenRejected: 'Der Dienst hat diesen Token nicht akzeptiert.',
+    unexpectedAnswer: 'Der Dienst hat unerwartet geantwortet. Versuche es später erneut.',
+    signInFirst: 'Melde dich an, um einen Token in deinem Konto zu speichern.',
+    githubTokenDescWeb:
+      'Ein klassischer Token mit dem Scope „repo“. Ein Fine-grained-Token erreicht nur das Konto bzw. die Organisation, für die er erstellt wurde. Er wird verschlüsselt auf dem Server gespeichert, nur für dein Konto, und nie wieder angezeigt.',
+    storedOnDevice: 'Auf diesem Gerät gespeichert, im Schlüsselbund des Systems.',
+    storedInAccount:
+      'Verschlüsselt in deinem Konto gespeichert — jedes Gerät, auf dem du angemeldet bist, nutzt ihn.',
+    place: {
+      title: 'Wo soll der Token gespeichert werden?',
+      intro: 'Du bist angemeldet, daher kann der Token auch in deinem Konto liegen.',
+      device: 'Nur auf diesem Gerät',
+      deviceDesc:
+        'Im Schlüsselbund dieses Computers. Deine anderen Geräte und die Web-App sehen ihn nicht.',
+      account: 'In meinem Konto',
+      accountDesc:
+        'Verschlüsselt auf dem Server. Jedes Gerät, auf dem du angemeldet bist, und die Web-App können ihn nutzen — keines kann ihn wieder auslesen.',
+    },
   },
   invoice: {
     taxType: 'Steuerart',

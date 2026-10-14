@@ -3,10 +3,11 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ExternalLink } from '@lucide/vue'
 import { SecretUnavailableError } from '@/integrations/secrets'
-import { keychainVault, type TokenVault } from '@/integrations/tokenVault'
+import { keychainVault, type KeyPlace, type TokenVault } from '@/integrations/tokenVault'
 import { openExternal } from '@/utils/openExternal'
 import type { TokenCheck } from '@/integrations/issues/types'
 import SettingRow from '@/components/settings/SettingRow.vue'
+import TokenPlaceDialog from '@/components/settings/TokenPlaceDialog.vue'
 
 // One provider's credential: enter, verify, store, remove. Both integrations
 // need exactly this, and a second hand-written copy is how the two would drift
@@ -29,6 +30,10 @@ const { t } = useI18n()
 
 const token = ref('')
 const hasStored = ref(false)
+// Where the stored token is, when the vault keeps it in one of two places.
+const place = ref<KeyPlace | null>(null)
+// Open while the user picks where a new token goes.
+const choosing = ref(false)
 const busy = ref(false)
 const ok = ref<string | null>(null)
 const errorText = ref<string | null>(null)
@@ -56,9 +61,14 @@ function reset(): void {
   unavailable.value = false
 }
 
+async function readStored(): Promise<void> {
+  hasStored.value = await vault.has()
+  place.value = hasStored.value ? ((await vault.place?.()) ?? null) : null
+}
+
 onMounted(async () => {
   try {
-    hasStored.value = await vault.has()
+    await readStored()
   } catch (err) {
     report(err)
   }
@@ -74,6 +84,7 @@ async function test(): Promise<void> {
       // removed from the store behind our back: fall back to the entry state
       // rather than offering to test a credential that is not there
       hasStored.value = false
+      place.value = null
       return
     }
     show(check)
@@ -84,15 +95,36 @@ async function test(): Promise<void> {
   }
 }
 
+/** Ask where a new token goes when the vault offers two places; else save
+ *  it where the vault keeps tokens. */
+async function startSave(): Promise<void> {
+  busy.value = true
+  reset()
+  let ask = false
+  try {
+    ask = (await vault.offersChoice?.()) ?? false
+  } catch {
+    ask = false // the account cannot be asked: this device is what is left
+  }
+  busy.value = false
+  if (ask) choosing.value = true
+  else await save()
+}
+
+function choose(where: KeyPlace): void {
+  choosing.value = false
+  void save(where)
+}
+
 /** Verify a newly entered token, and store it only if it is accepted. */
-async function save(): Promise<void> {
+async function save(where?: KeyPlace): Promise<void> {
   busy.value = true
   reset()
   try {
-    const check = await vault.save(token.value.trim())
+    const check = await vault.save(token.value.trim(), where)
     if (check.ok) {
-      hasStored.value = true
       token.value = ''
+      await readStored()
     }
     show(check)
   } catch (err) {
@@ -102,16 +134,24 @@ async function save(): Promise<void> {
   }
 }
 
+const REASON = {
+  rejected: 'integrations.tokenRejected',
+  unexpected: 'integrations.unexpectedAnswer',
+  signedOut: 'integrations.signInFirst',
+} as const
+
 function show(check: TokenCheck): void {
   if (check.ok) ok.value = t('integrations.connected', { name: check.name ?? '' })
+  else if (check.reason) errorText.value = t(REASON[check.reason])
   else errorText.value = check.message ?? t('integrations.verifyFailed')
 }
 
 async function remove(): Promise<void> {
   try {
     await vault.remove()
-    hasStored.value = false
     reset()
+    // a token in the other place may be what is stored now
+    await readStored()
   } catch (err) {
     report(err)
   }
@@ -145,6 +185,10 @@ async function remove(): Promise<void> {
     />
   </SettingRow>
 
+  <p v-if="hasStored && place" class="place muted" :data-test="`${account}-place`">
+    {{ $t(place === 'account' ? 'integrations.storedInAccount' : 'integrations.storedOnDevice') }}
+  </p>
+
   <!-- Above the buttons, because it is the step before either of them: you
        cannot test or save a token you have not been given yet. -->
   <!-- href kept real so "copy link address" still works; the click is taken over
@@ -162,7 +206,11 @@ async function remove(): Promise<void> {
   </a>
 
   <div class="actions" :data-test="`${account}-actions`">
-    <button :disabled="!canAct" :data-test="`${account}-save`" @click="hasStored ? test() : save()">
+    <button
+      :disabled="!canAct"
+      :data-test="`${account}-save`"
+      @click="hasStored ? test() : startSave()"
+    >
       {{ $t(actionKey) }}
     </button>
     <button v-if="hasStored" class="ghost" :data-test="`${account}-remove`" @click="remove">
@@ -177,6 +225,8 @@ async function remove(): Promise<void> {
     {{ $t('integrations.unavailable') }}
   </p>
   <p v-else-if="errorText" class="error" :data-test="`${account}-error`">{{ errorText }}</p>
+
+  <TokenPlaceDialog v-if="choosing" @choose="choose" @cancel="choosing = false" />
 </template>
 
 <style scoped>
@@ -199,6 +249,10 @@ async function remove(): Promise<void> {
   color: var(--text-muted);
   letter-spacing: 0.1em;
   user-select: none;
+}
+.place {
+  margin: 0;
+  font-size: 0.82rem;
 }
 .ok {
   margin: 0;

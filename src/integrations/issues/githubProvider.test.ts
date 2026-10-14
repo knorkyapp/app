@@ -366,6 +366,10 @@ describe('githubProvider', () => {
     vi.doMock('@/integrations/secrets', () => ({ getSecret: async () => 'gh_test' }))
     vi.doMock('./githubRepos', () => ({ loadRepos: async () => ['acme/web'] }))
     vi.doMock('@tauri-apps/plugin-http', () => ({ fetch: httpFetch }))
+    vi.doMock('@/integrations/accountKeys', async (actual) => ({
+      ...(await actual<object>()),
+      tokensOnlyInAccount: () => false, // the desktop's default
+    }))
     const { createGithubProvider: fresh } = await import('./githubProvider')
     await fresh().search('x')
     expect(httpFetch).toHaveBeenCalledWith(
@@ -547,7 +551,7 @@ describe('githubProvider', () => {
     it('rejects a token GitHub refuses', async () => {
       const check = await verifyToken('gh_bad', async () => reply(401, {}))
       expect(check.ok).toBe(false)
-      expect(check.message).toContain('Authentication failed')
+      expect(check.reason).toBe('rejected')
     })
 
     it('rejects a response that is not a user rather than reporting success', async () => {

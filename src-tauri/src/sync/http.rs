@@ -1,5 +1,7 @@
 //! The knorky API, as the sync connector calls it: a PowerSync token, the
-//! account's status, the upload, and a row's change history.
+//! account's status, the upload, and a row's change history — and the
+//! tokens for Linear and GitHub the user keeps in their account
+//! (`/integrations/*`).
 //!
 //! Pure request and response — nothing here touches the local database. The
 //! wire format is version 1 of the upload protocol (see "Upload protocol" in
@@ -313,6 +315,51 @@ impl Api {
             Err(ApiError::Refused(404, _)) => Ok(None),
             Err(err) => Err(err),
         }
+    }
+
+    /// One request to `/integrations/*`, for the frontend: storing, checking
+    /// and removing a Linear or GitHub token kept in the account, and the
+    /// service's answers through the server. `path` must lie under
+    /// `/integrations/`, `method` be one those routes take; a `body` goes as
+    /// JSON. The answer's body as it came.
+    pub async fn integrations(
+        &self,
+        method: &str,
+        path: &str,
+        body: Option<String>,
+    ) -> Result<String, ApiError> {
+        let method = match method {
+            "GET" => reqwest::Method::GET,
+            "POST" => reqwest::Method::POST,
+            "PUT" => reqwest::Method::PUT,
+            "DELETE" => reqwest::Method::DELETE,
+            other => {
+                return Err(ApiError::Refused(
+                    400,
+                    format!("{other} is not a method the integrations take"),
+                ))
+            }
+        };
+        // only ever the integrations: the frontend must not reach the sync
+        // routes this way, past the controller
+        let under = path.strip_prefix("/integrations/").unwrap_or("");
+        if under.is_empty() || under.contains("..") || !path.chars().all(|c| c.is_ascii_graphic()) {
+            return Err(ApiError::Refused(
+                400,
+                format!("{path} is not an integrations path"),
+            ));
+        }
+        let url = self.url(path);
+        self.send(|| {
+            let request = self.http.request(method.clone(), url.as_str());
+            match &body {
+                Some(body) => request
+                    .header(CONTENT_TYPE, "application/json")
+                    .body(body.clone()),
+                None => request,
+            }
+        })
+        .await
     }
 
     fn url(&self, path: &str) -> String {
@@ -778,6 +825,46 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(resource, None);
+    }
+
+    #[tokio::test]
+    async fn integrations_sends_the_request_and_returns_the_answer_as_it_came() {
+        let mock = MockApi::start(vec![Reply::json(200, json!({ "name": "Ada" }))]);
+        let answer = api(&mock, Arc::new(FakeTokens::new()))
+            .integrations(
+                "PUT",
+                "/integrations/linear/key",
+                Some(r#"{"key":"lin_api_x"}"#.into()),
+            )
+            .await
+            .unwrap();
+        assert_eq!(answer, r#"{"name":"Ada"}"#);
+        let request = &mock.requests()[0];
+        assert_eq!(request.method, "PUT");
+        assert_eq!(request.path, "/integrations/linear/key");
+        assert_eq!(request.header("content-type"), Some("application/json"));
+        assert_eq!(request.body, r#"{"key":"lin_api_x"}"#);
+    }
+
+    #[tokio::test]
+    async fn integrations_refuses_a_path_outside_the_integrations() {
+        let mock = MockApi::start(vec![]);
+        let api = api(&mock, Arc::new(FakeTokens::new()));
+        for path in [
+            "/sync/data",
+            "/integrations/",
+            "/integrations/../sync/data",
+            "/integrations/linear key",
+        ] {
+            let err = api.integrations("GET", path, None).await.unwrap_err();
+            assert!(matches!(err, ApiError::Refused(400, _)), "{path}: {err:?}");
+        }
+        let err = api
+            .integrations("PATCH", "/integrations/linear", None)
+            .await
+            .unwrap_err();
+        assert!(matches!(err, ApiError::Refused(400, _)), "{err:?}");
+        assert!(mock.requests().is_empty());
     }
 
     #[tokio::test]

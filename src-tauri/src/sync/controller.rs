@@ -32,7 +32,7 @@ use tokio::sync::Notify;
 use tokio::task::JoinHandle;
 
 use super::connection::Connection as SyncConnection;
-use super::http::{Api, ChangeRecord, PROTOCOL};
+use super::http::{Api, ApiError, ChangeRecord, PROTOCOL};
 use super::queue::{clear_server_state, counts, keep_pending, pending_entries, NOT_SENT};
 pub use super::status::{status_view, StatusSnapshot, StatusTracker, SyncState, SyncStatusView};
 use super::{backfill, rejections, triggers};
@@ -341,6 +341,23 @@ impl SyncController {
     ) -> Result<Option<String>, String> {
         let api = self.api(tokens, session)?;
         api.mcp_resource().await.map_err(|e| e.to_string())
+    }
+
+    /// One request to `/integrations/*` (`sync_integrations`), as
+    /// [`Api::integrations`] takes it. A plain request, like
+    /// [`Self::history`]; needs a sign-in, not sync.
+    pub async fn integrations(
+        &self,
+        tokens: Arc<dyn AccessTokenSource>,
+        session: &Session,
+        method: &str,
+        path: &str,
+        body: Option<String>,
+    ) -> Result<String, ApiError> {
+        let api = self
+            .api(tokens, session)
+            .map_err(|err| ApiError::Refused(400, err))?;
+        api.integrations(method, path, body).await
     }
 
     /// What a first sign-in needs to know. Asks the API only when sync is

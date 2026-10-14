@@ -18,8 +18,8 @@ import {
   lexwareConfiguration,
   verifyToken as verifyLexware,
 } from '@/integrations/lexware/client'
-import { linearKeyOnServer } from '@/integrations/issues/linearAccess'
-import { webLinearVault } from '@/integrations/issues/linearVault'
+import { tokensOnlyInAccount } from '@/integrations/accountKeys'
+import { githubVault, linearVault } from '@/integrations/issues/vaults'
 import { integrationsRevision } from '@/integrations/revision'
 import { SOURCE_LOGOS } from '@/components/icons/sourceLogo'
 import LexwareLogo from '@/components/icons/LexwareLogo.vue'
@@ -42,9 +42,10 @@ const providers = { linear: createLinearProvider(), github: createGithubProvider
 
 const settings = useSettingsStore()
 
-// In the browser the Linear key is kept on the server, for this account.
-const linearOnServer = linearKeyOnServer()
-const linearVault = linearOnServer ? webLinearVault() : undefined
+// In the browser both issue trackers' tokens are kept on the server, for this
+// account; the desktop offers that beside its keychain while signed in.
+const onServer = tokensOnlyInAccount()
+const vaults = { linear: linearVault(), github: githubVault() }
 
 const states = ref<Record<IssueSource, ConfigurationState>>({
   linear: 'noToken',
@@ -86,12 +87,10 @@ watch(integrationsRevision, () => void refresh())
     >
       <ProviderToken
         :account="LINEAR_ACCOUNT"
-        :desc-key="
-          linearOnServer ? 'integrations.linearTokenDescWeb' : 'integrations.linearTokenDesc'
-        "
+        :desc-key="onServer ? 'integrations.linearTokenDescWeb' : 'integrations.linearTokenDesc'"
         :token-url="LINEAR_TOKEN_URL"
         :verify="verifyLinear"
-        :vault="linearVault"
+        :vault="vaults.linear"
       />
     </ProviderCard>
 
@@ -103,9 +102,10 @@ watch(integrationsRevision, () => void refresh())
     >
       <ProviderToken
         :account="GITHUB_ACCOUNT"
-        desc-key="integrations.githubTokenDesc"
+        :desc-key="onServer ? 'integrations.githubTokenDescWeb' : 'integrations.githubTokenDesc'"
         :token-url="GITHUB_TOKEN_URL"
         :verify="verifyGithub"
+        :vault="vaults.github"
       />
       <!-- Both halves live in one card because neither works alone: a token
            with no repositories searches nothing, which is exactly the state the
