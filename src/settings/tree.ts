@@ -43,10 +43,10 @@ export const SETTINGS_TREE: SettingNode[] = [
   node('integrations', 'settings.nav.integrations', undefined, true),
   node('keymap', 'keymap.title'),
   node('data', 'settings.nav.data', [
-    node('import', 'settings.import'),
     // Writes to a user-chosen folder through Rust; on web there is no filesystem
     // to write to, so the whole section is desktop-only.
     node('backup', 'settings.backup', undefined, true),
+    node('import', 'settings.import'),
     node('danger', 'settings.dangerZone'),
   ]),
 ]
