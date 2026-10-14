@@ -1,6 +1,8 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { getRepository } from '@/storage'
+import { useTasksStore } from '@/stores/tasks'
+import { useTimerStore } from '@/stores/timer'
 import type { Client, ClientUpdate, NewClient } from '@/domain/types'
 
 export const useClientsStore = defineStore('clients', () => {
@@ -66,12 +68,18 @@ export const useClientsStore = defineStore('clients', () => {
     }
   }
 
+  /** Archive a client. Its running timers stop first; the archive marks its
+   *  open tasks done, so none is left playing or offered to resume. */
   async function archive(id: string) {
     error.value = null
     try {
       const repo = await getRepository()
+      const projects = await repo.listAllProjects()
+      await useTimerStore().stopInProjects(
+        new Set(projects.filter((p) => p.clientId === id).map((p) => p.id)),
+      )
       await repo.archiveClient(id)
-      await Promise.all([load(), loadAll()])
+      await Promise.all([load(), loadAll(), useTasksStore().reload(), useTasksStore().loadAll()])
     } catch (e) {
       error.value = (e as Error).message
       throw e

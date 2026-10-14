@@ -259,7 +259,10 @@ export async function updateClient(
       // No scalar column changed, but the goal list did. The client's own
       // clock is what the reporting layer reads, so a goals-only edit must
       // still bump it — mirrors the tags-changed branch of `updateTask`.
-      const changed = await tx.run('UPDATE clients SET updated_at=? WHERE id=?', [now, c.id])
+      const changed = await tx.run(
+        'UPDATE clients SET updated_at=? WHERE id=? AND deleted_at IS NULL',
+        [now, c.id],
+      )
       if (changed === 0) throw new Error(`client ${c.id} not found`)
     }
     if (goalsChanged) {
@@ -275,13 +278,23 @@ export async function updateClient(
   })
 }
 
+/** Archive a client and mark its projects' open tasks done: work for a client
+ *  that is no longer served is finished, and must not be offered to resume. */
 export async function archiveClient(ctx: SqlContext, id: string): Promise<void> {
   return ctx.db.transaction(async (tx) => {
-    const changed = await tx.run('UPDATE clients SET archived=1, updated_at=? WHERE id=?', [
-      ctx.clock.nowIso(),
-      id,
-    ])
+    const now = ctx.clock.nowIso()
+    const changed = await tx.run(
+      'UPDATE clients SET archived=1, updated_at=?1 WHERE deleted_at IS NULL AND id=?2',
+      [now, id],
+    )
     if (changed === 0) throw new Error(`client ${id} not found`)
+    await tx.run(
+      `UPDATE tasks SET done=1, updated_at=?1
+       WHERE deleted_at IS NULL AND done = 0 AND project_id IN (
+         SELECT id FROM projects WHERE deleted_at IS NULL AND client_id = ?2
+       )`,
+      [now, id],
+    )
   })
 }
 
