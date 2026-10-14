@@ -1,3 +1,4 @@
+import { getRepository } from '@/storage'
 import { useWorkspacesStore } from './workspaces'
 import { useClientsStore } from './clients'
 import { useProjectsStore } from './projects'
@@ -50,4 +51,17 @@ export async function reloadSynced(): Promise<void> {
     entries.reload(),
     breaks.load(), // a break started or ended on another device
   ])
+}
+
+/**
+ * The repository's summary of the synced data (`dataFingerprint`), or `null`
+ * when it cannot be read — then the caller reloads, as it would without one.
+ */
+export async function syncedDataFingerprint(): Promise<string | null> {
+  try {
+    return await (await getRepository()).dataFingerprint()
+  } catch (e) {
+    console.error('sync: could not summarise the data; reloading everything', e)
+    return null
+  }
 }

@@ -52,8 +52,11 @@ vi.mock('./timer', () => ({
 }))
 
 const reloadSynced = vi.fn().mockResolvedValue(undefined)
+// `null` by default: no fingerprint to compare, so every checkpoint reloads.
+const fingerprint = vi.fn<() => Promise<string | null>>().mockResolvedValue(null)
 vi.mock('./reloadSynced', () => ({
   reloadSynced: (...args: unknown[]) => reloadSynced(...args),
+  syncedDataFingerprint: () => fingerprint(),
 }))
 
 async function freshStore() {
@@ -88,6 +91,7 @@ describe('sync store', () => {
     tauri = true
     timerDiscover.mockClear()
     reloadSynced.mockClear()
+    fingerprint.mockReset().mockResolvedValue(null)
     vi.useFakeTimers()
   })
 
@@ -215,6 +219,45 @@ describe('sync store', () => {
 
     expect(err).toHaveBeenCalled()
     expect(sync.revision).toBe(0) // the failed reload never bumped it
+    err.mockRestore()
+  })
+
+  it('only re-reads the running timers when a checkpoint left the fingerprint unchanged', async () => {
+    fingerprint.mockResolvedValue('a')
+    const sync = await freshStore()
+    await sync.load()
+
+    fire(SYNC_APPLIED_EVENT, null)
+    await vi.advanceTimersByTimeAsync(RELOAD_DEBOUNCE_MS)
+    fire(SYNC_APPLIED_EVENT, null) // a heartbeat: same fingerprint
+    await vi.advanceTimersByTimeAsync(RELOAD_DEBOUNCE_MS)
+
+    expect(reloadSynced).toHaveBeenCalledTimes(1)
+    expect(timerDiscover).toHaveBeenCalledTimes(2)
+    expect(sync.revision).toBe(1)
+
+    fingerprint.mockResolvedValue('b') // a real change
+    fire(SYNC_APPLIED_EVENT, null)
+    await vi.advanceTimersByTimeAsync(RELOAD_DEBOUNCE_MS)
+
+    expect(reloadSynced).toHaveBeenCalledTimes(2)
+    expect(sync.revision).toBe(2)
+  })
+
+  it('reloads again after a failed reload, even with an unchanged fingerprint', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {})
+    fingerprint.mockResolvedValue('a')
+    reloadSynced.mockRejectedValueOnce(new Error('db gone'))
+    const sync = await freshStore()
+    await sync.load()
+
+    fire(SYNC_APPLIED_EVENT, null)
+    await vi.advanceTimersByTimeAsync(RELOAD_DEBOUNCE_MS)
+    fire(SYNC_APPLIED_EVENT, null)
+    await vi.advanceTimersByTimeAsync(RELOAD_DEBOUNCE_MS)
+
+    expect(reloadSynced).toHaveBeenCalledTimes(2)
+    expect(sync.revision).toBe(1)
     err.mockRestore()
   })
 
