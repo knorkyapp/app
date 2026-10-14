@@ -284,4 +284,11 @@ export interface Repository {
    * for rows whose references do not resolve (`BROKEN_REFERENCES:`).
    */
   restoreTables(dump: TableDump): Promise<RestoreCounts>
+
+  /**
+   * A summary of the synced data that a running timer's heartbeat leaves
+   * unchanged and every other write changes (src/storage/sql/dataFingerprint.ts).
+   * `null` where nothing syncs, so nothing can be compared.
+   */
+  dataFingerprint(): Promise<string | null>
 }
