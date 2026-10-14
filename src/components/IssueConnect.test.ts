@@ -85,13 +85,87 @@ describe('IssueConnect', () => {
     expect(wrapper.find('[data-test="issue-connect"]').text()).toBe('Connect #2343 to GitHub')
   })
 
-  it('renders nothing when the title names no issue', async () => {
+  it('offers to link by ID when the title names no issue', async () => {
     const task = await seedTask('Fix login')
     const wrapper = mountConnect(task, {
       linear: provider('linear'),
       github: provider('github'),
     })
     expect(wrapper.find('[data-test="issue-connect"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="issue-link-start"]').text()).toBe('Link to Linear or GitHub')
+  })
+
+  describe('linking by a typed ID', () => {
+    async function typeId(wrapper: ReturnType<typeof mountConnect>, text: string) {
+      await wrapper.find('[data-test="issue-link-start"]').trigger('click')
+      await wrapper.find('[data-test="issue-link-input"]').setValue(text)
+      await wrapper.find('[data-test="issue-link-form"]').trigger('submit')
+      await flushPromises()
+    }
+
+    it('links the Linear issue the ID names and announces it', async () => {
+      const resolve = vi.fn(async () => [linearIssue])
+      const task = await seedTask('Fix login')
+      const wrapper = mountConnect(task, {
+        linear: provider('linear', { resolve }),
+        github: provider('github'),
+      })
+      await typeId(wrapper, 'eng-555')
+
+      expect(resolve).toHaveBeenCalledWith('ENG-555', expect.any(AbortSignal))
+      expect(useTaskLinksStore().linkFor(task.id)).toMatchObject({ identifier: 'ENG-555' })
+      expect(wrapper.emitted('connected')?.[0]).toEqual([linearIssue])
+    })
+
+    it('reads a number as a GitHub issue', async () => {
+      const resolve = vi.fn(async () => [ghIssue('acme/web')])
+      const task = await seedTask('Bump the parser')
+      const wrapper = mountConnect(task, {
+        linear: provider('linear'),
+        github: provider('github', { resolve }),
+      })
+      await typeId(wrapper, '#2343')
+      expect(resolve).toHaveBeenCalledWith('2343', expect.any(AbortSignal))
+      expect(useTaskLinksStore().linkFor(task.id)).toMatchObject({ externalId: 'acme/web#2343' })
+    })
+
+    // a pasted link names its repository, so the same number elsewhere is no candidate
+    it('links the repository a pasted GitHub link names', async () => {
+      const task = await seedTask('Bump the parser')
+      const wrapper = mountConnect(task, {
+        linear: provider('linear'),
+        github: provider('github', {
+          resolve: async () => [ghIssue('acme/web'), ghIssue('acme/api')],
+        }),
+      })
+      await typeId(wrapper, 'https://github.com/acme/api/issues/2343')
+      expect(wrapper.find('[data-test="issue-connect-choices"]').exists()).toBe(false)
+      expect(useTaskLinksStore().linkFor(task.id)).toMatchObject({ externalId: 'acme/api#2343' })
+    })
+
+    it('says what it expects when the input is no ID', async () => {
+      const resolve = vi.fn(async () => [linearIssue])
+      const task = await seedTask('Fix login')
+      const wrapper = mountConnect(task, {
+        linear: provider('linear', { resolve }),
+        github: provider('github', { resolve }),
+      })
+      await typeId(wrapper, 'fix login')
+      expect(resolve).not.toHaveBeenCalled()
+      expect(wrapper.find('[data-test="issue-connect-error"]').text()).toContain('ENG-123')
+    })
+
+    it('says so when the tracker knows of no such issue', async () => {
+      const task = await seedTask('Fix login')
+      const wrapper = mountConnect(task, {
+        linear: provider('linear'),
+        github: provider('github'),
+      })
+      await typeId(wrapper, 'ENG-9')
+      expect(wrapper.find('[data-test="issue-connect-error"]').text()).toBe(
+        'Linear has no issue #ENG-9.',
+      )
+    })
   })
 
   // nothing is fetched until the button is pressed: a title is not a promise

@@ -57,3 +57,31 @@ export function stripIssueReference(title: string): string {
   // A task has to keep a name: one that was nothing but its reference is left alone.
   return stripped === '' ? title : stripped
 }
+
+/** What the user typed into "Link to an issue", read as a reference — with the
+ *  repository too, when a GitHub link names it. */
+export interface TypedIssueReference extends IssueReference {
+  /** "owner/repo", from a pasted GitHub URL: one number lives in every repository. */
+  repo?: string
+}
+
+const LINEAR_URL = /linear\.app\/[^/]+\/issue\/([A-Za-z][A-Za-z0-9_]*-\d+)/
+const GITHUB_URL = /github\.com\/([^/\s]+\/[^/\s]+)\/(?:issues|pull)\/(\d+)/
+
+/**
+ * An issue the user names on purpose: "ENG-555", "#2343", or the issue's own
+ * link copied from the browser. Unlike a title, the whole input has to be the
+ * reference — "fix 12" is a typo, not issue 12.
+ */
+export function parseIssueInput(input: string): TypedIssueReference | null {
+  const text = input.trim()
+  const linear = LINEAR_URL.exec(text)
+  if (linear) return { source: 'linear', text: linear[1].toUpperCase() }
+  const github = GITHUB_URL.exec(text)
+  if (github) return { source: 'github', text: github[2], repo: github[1] }
+  const bare = text.replace(/^#/, '')
+  if (!/^([A-Za-z][A-Za-z0-9_]*-\d+|\d+)$/.test(bare)) return null
+  return /^\d+$/.test(bare)
+    ? { source: 'github', text: bare }
+    : { source: 'linear', text: bare.toUpperCase() }
+}

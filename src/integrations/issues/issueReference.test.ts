@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { findIssueReference, stripIssueReference } from './issueReference'
+import { findIssueReference, parseIssueInput, stripIssueReference } from './issueReference'
 
 describe('findIssueReference', () => {
   it('reads a Linear identifier off the title', () => {
@@ -69,5 +69,37 @@ describe('stripIssueReference', () => {
 
   it('removes only the first reference, since only that one was connected', () => {
     expect(stripIssueReference('#ENG-5 and #ENG-6')).toBe('and #ENG-6')
+  })
+})
+
+describe('parseIssueInput', () => {
+  it('reads a Linear ID, with or without the hash, in any case', () => {
+    expect(parseIssueInput('ENG-555')).toEqual({ source: 'linear', text: 'ENG-555' })
+    expect(parseIssueInput(' #eng-555 ')).toEqual({ source: 'linear', text: 'ENG-555' })
+  })
+
+  it('reads a number as a GitHub issue', () => {
+    expect(parseIssueInput('2343')).toEqual({ source: 'github', text: '2343' })
+    expect(parseIssueInput('#2343')).toEqual({ source: 'github', text: '2343' })
+  })
+
+  it('reads the issue out of a pasted link', () => {
+    expect(parseIssueInput('https://linear.app/acme/issue/ENG-555/fix-login')).toEqual({
+      source: 'linear',
+      text: 'ENG-555',
+    })
+    expect(parseIssueInput('https://github.com/acme/web/issues/42')).toEqual({
+      source: 'github',
+      text: '42',
+      repo: 'acme/web',
+    })
+    expect(parseIssueInput('https://github.com/acme/web/pull/7')?.text).toBe('7')
+  })
+
+  // the whole input is the reference: anything around it is a typo, not an issue
+  it('rejects text that is not only a reference', () => {
+    expect(parseIssueInput('fix 12')).toBeNull()
+    expect(parseIssueInput('ENG-555 login')).toBeNull()
+    expect(parseIssueInput('')).toBeNull()
   })
 })

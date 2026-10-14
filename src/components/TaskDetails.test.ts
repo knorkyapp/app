@@ -426,6 +426,29 @@ describe('TaskDetails', () => {
     await flushPromises()
     expect(wrapper.find('[data-test="task-link-badge"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="issue-connect"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="issue-link-start"]').exists()).toBe(false)
+  })
+
+  // a task typed without a reference is linked by ID, and the same question
+  // about the title follows
+  it('links a task by a typed ID and offers the issue title', async () => {
+    __setRepository(createMemoryAdapter())
+    const task = await seedTask('Login bug')
+    const found = issue('Fix login')
+    const wrapper = mount(TaskDetails, {
+      props: { task },
+      global: { provide: { [issueProvidersKey as symbol]: providers(found) } },
+    })
+    await flushPromises()
+    await wrapper.find('[data-test="issue-link-start"]').trigger('click')
+    await wrapper.find('[data-test="issue-link-input"]').setValue('ENG-555')
+    await wrapper.find('[data-test="issue-link-form"]').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="confirm-dialog"]').text()).toContain('Fix login')
+    await wrapper.find('[data-test="confirm-ok"]').trigger('click')
+    await flushPromises()
+    expect(await storedTitle(task.id)).toBe('Fix login')
   })
 })
 
