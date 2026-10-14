@@ -7,6 +7,7 @@ import { useTaskLinksStore } from '@/stores/taskLinks'
 import {
   issueProvidersKey,
   IssueApiError,
+  type ConfigurationState,
   type ExternalIssue,
   type IssueProvider,
 } from '@/integrations/issues/types'
@@ -156,8 +157,8 @@ describe('IssueConnect', () => {
     })
 
     it('says nothing once cancelled while the tracker is still being asked', async () => {
-      let answer: (state: 'unconfigured') => void = () => {}
-      const configuration = () => new Promise<'unconfigured'>((r) => (answer = r))
+      let answer: (state: ConfigurationState) => void = () => {}
+      const configuration = () => new Promise<ConfigurationState>((r) => (answer = r))
       const task = await seedTask('Fix login')
       const wrapper = mountConnect(task, {
         linear: provider('linear', { configuration }),
@@ -165,7 +166,7 @@ describe('IssueConnect', () => {
       })
       await typeId(wrapper, 'ENG-9')
       await wrapper.find('[data-test="issue-link-cancel"]').trigger('click')
-      answer('unconfigured')
+      answer('noToken')
       await flushPromises()
 
       expect(wrapper.find('[data-test="issue-connect-error"]').exists()).toBe(false)
