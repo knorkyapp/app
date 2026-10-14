@@ -127,9 +127,9 @@ export async function verifyToken(
       headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
     })
     if (response.status === 401 || response.status === 403) {
-      return { ok: false, message: 'Authentication failed' }
+      return { ok: false, reason: 'rejected' }
     }
-    if (!response.ok) return { ok: false, message: `Lexware returned ${response.status}` }
+    if (!response.ok) return { ok: false, reason: 'unexpected' }
     return { ok: true }
   } catch (err) {
     return { ok: false, message: (err as Error).message }

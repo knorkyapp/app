@@ -1032,6 +1032,7 @@ pub fn run() {
             sync::commands::sync_history,
             sync::commands::sync_delete_account_data,
             sync::commands::sync_mcp_resource,
+            sync::commands::sync_integrations,
             sync::commands::sync_clear_pause,
         ])
         .run(tauri::generate_context!())

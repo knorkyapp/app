@@ -5,10 +5,10 @@ restores a complete backup, and exports time entries as CSV.
 
 ## Formats
 
-| Format | File | Keeps | Restore |
-|---|---|---|---|
-| Complete backup (default) | `<slug>-backup_<date>_<time>.json.gz` | every row of every synced table, as stored | yes |
-| Super Productivity | `<slug>-backup_<date>_<time>.json` | clients, projects, tasks, time per day, breaks | through Import from other apps (adds, does not replace) |
+| Format                    | File                                  | Keeps                                          | Restore                                                 |
+| ------------------------- | ------------------------------------- | ---------------------------------------------- | ------------------------------------------------------- |
+| Complete backup (default) | `<slug>-backup_<date>_<time>.json.gz` | every row of every synced table, as stored     | yes                                                     |
+| Super Productivity        | `<slug>-backup_<date>_<time>.json`    | clients, projects, tasks, time per day, breaks | through Import from other apps (adds, does not replace) |
 
 Both formats rotate together: the 30 newest files are kept, plus one per day
 for the last three weeks (`src/utils/backupFile.ts`).

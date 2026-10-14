@@ -1,13 +1,15 @@
-//! `/integrations/linear*`: a user's Linear key is checked with Linear,
-//! stored sealed, used for forwarded requests, never handed back, and only
-//! ever the caller's own. Linear is a stand-in here: it knows one good key.
+//! `/integrations/{linear,github}*`: a user's token is checked with the
+//! service, stored sealed, used for forwarded requests, never handed back,
+//! and only ever the caller's own. Linear and GitHub are stand-ins here: each
+//! knows one good token.
 
 mod common;
 
 use std::net::SocketAddr;
 
+use axum::extract::{Path, RawQuery};
 use axum::http::{HeaderMap, StatusCode};
-use axum::routing::post;
+use axum::routing::{get, post};
 use axum::{Json, Router};
 use common::{database_url, spawn_app, test_config, unique_user_id, MockIssuer, AUDIENCE};
 use serde_json::{json, Value};
@@ -15,6 +17,7 @@ use sqlx::PgPool;
 use sync_api::sealed::{generate_secret_base64, KeySealer};
 
 const GOOD_KEY: &str = "lin_api_good";
+const GOOD_TOKEN: &str = "ghp_good";
 
 /// Answers like Linear: `401` for any key but `GOOD_KEY`; otherwise the
 /// viewer, or the query it was sent echoed back, with a rate-limit header.
@@ -63,6 +66,57 @@ async fn start_linear() -> String {
     format!("http://{addr}/graphql")
 }
 
+/// The rate-limit headers GitHub sends, and a `401` for any token but
+/// `GOOD_TOKEN`.
+fn github_answer(headers: &HeaderMap, body: Value) -> (StatusCode, HeaderMap, Json<Value>) {
+    let mut out = HeaderMap::new();
+    out.insert("x-ratelimit-remaining", "41".parse().unwrap());
+    out.insert("x-ratelimit-reset", "1700000000".parse().unwrap());
+    out.insert("x-other", "not passed on".parse().unwrap());
+    let auth = headers.get("authorization").and_then(|v| v.to_str().ok());
+    if auth != Some(&format!("Bearer {GOOD_TOKEN}")) {
+        return (
+            StatusCode::UNAUTHORIZED,
+            out,
+            Json(json!({ "message": "Bad credentials" })),
+        );
+    }
+    (StatusCode::OK, out, Json(body))
+}
+
+async fn start_github() -> String {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let router =
+        Router::new()
+            .route(
+                "/user",
+                get(|headers: HeaderMap| async move {
+                    github_answer(&headers, json!({ "login": "octocat" }))
+                }),
+            )
+            .route(
+                "/search/issues",
+                get(|headers: HeaderMap, RawQuery(query): RawQuery| async move {
+                    github_answer(&headers, json!({ "query": query }))
+                }),
+            )
+            .route(
+                "/repos/{owner}/{repo}/issues/{number}",
+                get(
+                    |headers: HeaderMap,
+                     Path((owner, repo, number)): Path<(String, String, u64)>| async move {
+                        github_answer(
+                            &headers,
+                            json!({ "repo": format!("{owner}/{repo}"), "number": number }),
+                        )
+                    },
+                ),
+            );
+    tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+    format!("http://{addr}")
+}
+
 struct App {
     addr: SocketAddr,
     mock: MockIssuer,
@@ -75,6 +129,7 @@ async fn app(secret: Option<String>) -> App {
     let config = sync_api::Config {
         integration_key_secret: secret.clone(),
         linear_api_url: start_linear().await,
+        github_api_url: start_github().await,
         ..test_config(mock.base_url(), AUDIENCE, None)
     };
     let (addr, _server) = spawn_app(config).await;
@@ -127,6 +182,46 @@ impl App {
             StatusCode::from_u16(response.status().as_u16()).unwrap(),
             response.json().await.unwrap_or(Value::Null),
         )
+    }
+
+    async fn put_github_token(&self, user: &str, token: &str) -> (StatusCode, Value) {
+        let response = self
+            .request(reqwest::Method::PUT, "/integrations/github/key", user)
+            .json(&json!({ "key": token }))
+            .send()
+            .await
+            .unwrap();
+        (
+            StatusCode::from_u16(response.status().as_u16()).unwrap(),
+            response.json().await.unwrap_or(Value::Null),
+        )
+    }
+
+    async fn github(&self, user: &str, path: &str) -> (StatusCode, Value) {
+        let response = self
+            .request(reqwest::Method::POST, "/integrations/github/rest", user)
+            .json(&json!({ "path": path }))
+            .send()
+            .await
+            .unwrap();
+        (
+            StatusCode::from_u16(response.status().as_u16()).unwrap(),
+            response.json().await.unwrap_or(Value::Null),
+        )
+    }
+
+    async fn provider_status(&self, user: &str, provider: &str) -> Value {
+        self.request(
+            reqwest::Method::GET,
+            &format!("/integrations/{provider}"),
+            user,
+        )
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap()
     }
 
     async fn status(&self, user: &str) -> Value {
@@ -307,6 +402,10 @@ async fn every_route_needs_a_sign_in() {
         (reqwest::Method::PUT, "/integrations/linear/key"),
         (reqwest::Method::DELETE, "/integrations/linear/key"),
         (reqwest::Method::POST, "/integrations/linear/graphql"),
+        (reqwest::Method::GET, "/integrations/github"),
+        (reqwest::Method::PUT, "/integrations/github/key"),
+        (reqwest::Method::DELETE, "/integrations/github/key"),
+        (reqwest::Method::POST, "/integrations/github/rest"),
     ] {
         let response = client
             .request(method.clone(), format!("http://{}{path}", app.addr))
@@ -349,4 +448,112 @@ async fn a_key_with_a_line_break_inside_is_refused_before_linear_is_asked() {
         body["error"],
         "the Linear key holds characters a key never has"
     );
+}
+
+#[tokio::test]
+async fn a_good_github_token_is_stored_and_used_for_forwarded_reads() {
+    let app = app_with_secret().await;
+    let user = unique_user_id("github");
+    assert_eq!(
+        app.provider_status(&user, "github").await,
+        json!({ "available": true, "connected": false })
+    );
+
+    let (status, body) = app.put_github_token(&user, GOOD_TOKEN).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body, json!({ "name": "octocat" }));
+    assert_eq!(
+        app.provider_status(&user, "github").await["connected"],
+        true
+    );
+    // one provider's token is not the other's
+    assert_eq!(app.status(&user).await["connected"], false);
+
+    let (status, body) = app.github(&user, "/repos/octo/hello/issues/7").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["status"], 200);
+    assert_eq!(body["body"], json!({ "repo": "octo/hello", "number": 7 }));
+    assert_eq!(
+        body["headers"],
+        json!({ "x-ratelimit-remaining": "41", "x-ratelimit-reset": "1700000000" })
+    );
+
+    let (_, body) = app
+        .github(&user, "/search/issues?q=repo%3Aocto%2Fhello&per_page=25")
+        .await;
+    assert_eq!(body["body"]["query"], "q=repo%3Aocto%2Fhello&per_page=25");
+}
+
+#[tokio::test]
+async fn a_token_github_rejects_is_not_stored() {
+    let app = app_with_secret().await;
+    let user = unique_user_id("github");
+
+    let (status, body) = app.put_github_token(&user, "ghp_wrong").await;
+
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["error"], "GitHub rejected the key");
+    assert_eq!(
+        app.provider_status(&user, "github").await["connected"],
+        false
+    );
+    assert_eq!(
+        app.github(&user, "/user").await,
+        (
+            StatusCode::NOT_FOUND,
+            json!({ "error": "no GitHub key is stored" })
+        )
+    );
+}
+
+/// What a stolen session could otherwise do: act in GitHub as the user.
+#[tokio::test]
+async fn only_the_paths_the_app_reads_are_forwarded_to_github() {
+    let app = app_with_secret().await;
+    let user = unique_user_id("github");
+    app.put_github_token(&user, GOOD_TOKEN).await;
+
+    for path in [
+        "/user/emails",
+        "/repos/a/b/issues/1/comments",
+        "//evil/user",
+    ] {
+        let (status, _) = app.github(&user, path).await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{path}");
+    }
+}
+
+#[tokio::test]
+async fn a_deleted_github_token_is_gone_and_linears_stays() {
+    let app = app_with_secret().await;
+    let user = unique_user_id("github");
+    app.put_github_token(&user, GOOD_TOKEN).await;
+    app.put_key(&user, GOOD_KEY).await;
+
+    let response = app
+        .request(reqwest::Method::DELETE, "/integrations/github/key", &user)
+        .send()
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), reqwest::StatusCode::NO_CONTENT);
+    assert_eq!(
+        app.provider_status(&user, "github").await["connected"],
+        false
+    );
+    assert_eq!(app.status(&user).await["connected"], true);
+}
+
+#[tokio::test]
+async fn an_unknown_provider_is_not_found() {
+    let app = app_with_secret().await;
+    let user = unique_user_id("other");
+
+    let response = app
+        .request(reqwest::Method::GET, "/integrations/jira", &user)
+        .send()
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), reqwest::StatusCode::NOT_FOUND);
 }

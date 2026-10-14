@@ -11,6 +11,7 @@ pub const DEFAULT_POWERSYNC_AUDIENCE: &str = "powersync";
 
 /// Linear's GraphQL endpoint, unless `LINEAR_API_URL` names a stand-in.
 pub const DEFAULT_LINEAR_API_URL: &str = "https://api.linear.app/graphql";
+pub const DEFAULT_GITHUB_API_URL: &str = "https://api.github.com";
 
 /// Everything the service needs to run, gathered from the environment.
 #[derive(Clone)]
@@ -56,6 +57,9 @@ pub struct Config {
     pub integration_key_secret: Option<String>,
     /// Where Linear's GraphQL API is; tests point it at a stand-in.
     pub linear_api_url: String,
+    /// Where GitHub's REST API is, without a trailing slash; tests point it
+    /// at a stand-in.
+    pub github_api_url: String,
     /// `MCP_RESOURCE`: the MCP endpoint's canonical address, e.g.
     /// `https://api.example.com/mcp`. The token audience AI clients must
     /// carry, the `resource` in the protected-resource metadata, and (its
@@ -83,6 +87,7 @@ impl std::fmt::Debug for Config {
                 &set(self.integration_key_secret.is_some()),
             )
             .field("linear_api_url", &self.linear_api_url)
+            .field("github_api_url", &self.github_api_url)
             .field("mcp_resource", &self.mcp_resource)
             .finish()
     }
@@ -142,6 +147,9 @@ impl Config {
             // empty counts as unset: docker compose passes `${VAR:-}` as ""
             integration_key_secret: get("INTEGRATION_KEY_SECRET").filter(|v| !v.trim().is_empty()),
             linear_api_url: get("LINEAR_API_URL").unwrap_or_else(|| DEFAULT_LINEAR_API_URL.to_string()),
+            github_api_url: get("GITHUB_API_URL")
+                .map(|url| url.trim_end_matches('/').to_string())
+                .unwrap_or_else(|| DEFAULT_GITHUB_API_URL.to_string()),
             mcp_resource: parse_mcp_resource(get("MCP_RESOURCE"))?,
         };
         // Each audience admits its own tokens only: were the two equal, a
@@ -294,6 +302,7 @@ mod tests {
 
         assert_eq!(config.integration_key_secret, None);
         assert_eq!(config.linear_api_url, "https://api.linear.app/graphql");
+        assert_eq!(config.github_api_url, "https://api.github.com");
     }
 
     #[test]

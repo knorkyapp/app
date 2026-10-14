@@ -150,8 +150,7 @@ describe('verifyToken', () => {
   it('reports a rejected key without throwing', async () => {
     const transport = vi.fn().mockResolvedValue(response(401))
     const check = await verifyToken('k', transport as never)
-    expect(check.ok).toBe(false)
-    expect(check.message).toBeTruthy()
+    expect(check).toEqual({ ok: false, reason: 'rejected' })
   })
 
   it('checks the candidate key, not the stored one', async () => {

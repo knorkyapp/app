@@ -7,13 +7,14 @@ import {
 } from './types'
 import { type Transport, type TransportResponse, tauriTransport } from '@/integrations/transport'
 import {
+  eitherLinearAccess,
   keychainLinearAccess,
-  linearKeyOnServer,
   LINEAR_ACCOUNT,
   LINEAR_ENDPOINT,
   type LinearAccess,
 } from './linearAccess'
-import { webLinearAccess } from './webLinearAccess'
+import { accountLinearAccess } from './accountLinearAccess'
+import { tokensOnlyInAccount } from '@/integrations/accountKeys'
 
 export { LINEAR_ACCOUNT, LINEAR_ENDPOINT }
 /** Where the key in the settings field comes from — beside the account it is
@@ -154,15 +155,16 @@ async function execute<T>(
 }
 
 /**
- * Linear with the key the desktop keychain holds, or, in the browser, the
- * one our server holds. A `transport` given means the keychain path over it.
+ * Linear with the key the desktop keychain holds, else the one kept in the
+ * account on our server — in the browser, only that one. A `transport` given
+ * means the keychain path over it.
  */
 export function createLinearProvider(transport?: Transport): IssueProvider {
-  const access =
-    transport || !linearKeyOnServer()
-      ? keychainLinearAccess(transport ?? tauriTransport)
-      : webLinearAccess()
-  return createLinearProviderOver(access)
+  if (transport) return createLinearProviderOver(keychainLinearAccess(transport))
+  if (tokensOnlyInAccount()) return createLinearProviderOver(accountLinearAccess())
+  return createLinearProviderOver(
+    eitherLinearAccess(keychainLinearAccess(tauriTransport), accountLinearAccess()),
+  )
 }
 
 export function createLinearProviderOver(access: LinearAccess): IssueProvider {
@@ -274,13 +276,13 @@ export async function verifyToken(
 /** Linear's answer to `VIEWER_QUERY`, as a check. */
 export async function readViewer(response: TransportResponse): Promise<TokenCheck> {
   if (response.status === 401 || response.status === 403) {
-    return { ok: false, message: 'Authentication failed' }
+    return { ok: false, reason: 'rejected' }
   }
   const body = (await response.json()) as {
     data?: { viewer?: { name: string } }
     errors?: { message: string }[]
   } | null
   if (body?.errors?.length) return { ok: false, message: body.errors[0].message }
-  if (!body?.data?.viewer) return { ok: false, message: 'Unexpected response from Linear' }
+  if (!body?.data?.viewer) return { ok: false, reason: 'unexpected' }
   return { ok: true, name: body.data.viewer.name }
 }
