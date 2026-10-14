@@ -1,5 +1,6 @@
 import { onMounted, onUnmounted } from 'vue'
 import { isTauri } from '@/storage'
+import { clockOffsetMs } from '@/utils/clock'
 
 export interface IdleReturn {
   idleStartIso: string
@@ -18,7 +19,9 @@ export function useIdleWatcher(onReturn: (e: IdleReturn) => void): void {
     const { listen } = await import('@tauri-apps/api/event')
     unlisten = await listen<{ idleStartMs: number; awaySeconds: number }>('idle-ended', (ev) => {
       onReturn({
-        idleStartIso: new Date(ev.payload.idleStartMs).toISOString(),
+        // Rust stamps the idle start with this device's own clock; the timers
+        // it stops run on the corrected one (src/utils/clock.ts).
+        idleStartIso: new Date(ev.payload.idleStartMs + clockOffsetMs()).toISOString(),
         awaySeconds: ev.payload.awaySeconds,
       })
     })

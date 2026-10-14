@@ -1,18 +1,35 @@
-// The app's duration formatting. The time breakdown + the blinking-colon
-// formatter are reused from the vendored useResilientTimer helpers (single source
-// of truth), so they match the upcoming npm package.
+// The app's duration formatting.
 
 import type { DurationFormat } from '@/utils/formatLocale'
 import { readDuration } from '@/utils/durationInput'
-import {
-  millisecondsToTimeBreakdown as breakdown,
-  type TimeBreakdown,
-} from '@/vendor/useResilientTimer'
+import { clockNow } from '@/utils/clock'
 
-export type { TimeBreakdown }
-/** Re-export: clamp negatives to 0 (the rest of the app assumes non-negative). */
+export interface TimeBreakdown {
+  hours: number
+  minutes: number
+  seconds: number
+  milliseconds: number
+  totalMinutes: number
+  totalSeconds: number
+  totalMilliseconds: number
+}
+
+/** Splits ms into h/m/s/ms plus totals. Negatives clamp to 0 (the app assumes non-negative). */
 export function millisecondsToTimeBreakdown(ms: number): TimeBreakdown {
-  return breakdown(Math.max(0, Math.floor(ms)))
+  const total = Math.max(0, Math.floor(ms))
+  const hours = Math.floor(total / 3_600_000)
+  const minutes = Math.floor((total % 3_600_000) / 60_000)
+  const seconds = Math.floor((total % 60_000) / 1000)
+  const totalMinutes = hours * 60 + minutes
+  return {
+    hours,
+    minutes,
+    seconds,
+    milliseconds: total % 1000,
+    totalMinutes,
+    totalSeconds: totalMinutes * 60 + seconds,
+    totalMilliseconds: total,
+  }
 }
 
 const pad = (num: number, size = 2): string => String(num).padStart(size, '0')
@@ -22,6 +39,17 @@ export function formatClock(ms: number): string {
   const { hours, minutes, seconds } = millisecondsToTimeBreakdown(ms)
   if (hours > 0) return `${hours}:${pad(minutes)}:${pad(seconds)}`
   return `${pad(minutes)}:${pad(seconds)}`
+}
+
+/**
+ * Live running clock, hours and minutes only: "1:05". The colon shows for the
+ * first half of each second and is a space for the second half, so it blinks.
+ * Callers show their own reading under a minute.
+ */
+export function formatBlinkingClock(ms: number): string {
+  const { hours, minutes, milliseconds } = millisecondsToTimeBreakdown(ms)
+  const colon = milliseconds <= 500 ? ':' : ' '
+  return `${hours}${colon}${pad(minutes)}`
 }
 
 /** Compact total for lists/summaries: "1h 1m" / "2m" / "45s" / "0m". */
@@ -85,7 +113,7 @@ export function formatDuration(ms: number, opts: DurationOptions): string {
 }
 
 /** Count-up elapsed from an authoritative start timestamp, clamped at 0. */
-export function calcElapsedMs(startMs: number, nowMs: number = Date.now()): number {
+export function calcElapsedMs(startMs: number, nowMs: number = clockNow()): number {
   return Math.max(0, nowMs - startMs)
 }
 

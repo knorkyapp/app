@@ -30,6 +30,7 @@ import TagPicker from '@/components/TagPicker.vue'
 import TaskTimeField from '@/components/task/TaskTimeField.vue'
 import { refreshAfterTimeEdit } from '@/composables/refreshAfterTimeEdit'
 import TaskTitleEdit from '@/components/task/TaskTitleEdit.vue'
+import { clockNow } from '@/utils/clock'
 
 // `titleInPlayer`: the task page's player shows (and renames) the task, so
 // the name is not repeated here. The drawer has no player and keeps it.
@@ -68,7 +69,7 @@ const taskWorkspaceId = computed(() => projects.lookup.get(props.task.projectId)
 // sets, so the number and the dialog never disagree. The task's total is in
 // the player above it, and in the history below.
 const todayMs = computed(() => {
-  const today = localDateKey(new Date())
+  const today = localDateKey(new Date(clockNow()))
   return history.value
     .filter((e) => e.endTime !== null && localDateKey(new Date(e.startTime)) === today)
     .reduce((sum, e) => sum + e.durationMs, 0)

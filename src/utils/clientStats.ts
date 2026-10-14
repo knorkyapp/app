@@ -1,4 +1,5 @@
 import type { TimeEntry } from '@/domain/types'
+import { clockNow } from '@/utils/clock'
 
 /** Totals for a dashboard (all clients or a single one). */
 export interface DashboardTotals {
@@ -47,7 +48,7 @@ export function computeDashboardTotals(
   entries: TimeEntry[],
   ownerOf: (taskId: string) => EntryOwner | undefined,
   filterClientId: string | null,
-  now: Date = new Date(),
+  now: Date = new Date(clockNow()),
 ): DashboardTotals {
   let totalMs = 0
   // accumulate time per rate, then bill each rate once — rounding the summed

@@ -3,6 +3,7 @@ import { computed, reactive, watch } from 'vue'
 import { buildActivityTree, type DayNode } from '@/utils/activityTree'
 import { useFormat } from '@/composables/useFormat'
 import MonthGroup from './MonthGroup.vue'
+import { clockNow } from '@/utils/clock'
 
 const props = defineProps<{
   daily: Map<string, number>
@@ -36,7 +37,7 @@ watch(
   (months) => {
     if (seeded || months.length === 0) return
     seeded = true
-    const now = new Date()
+    const now = new Date(clockNow())
     const currentKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
     if (months[0].key === currentKey) openMonths.add(months[0].key)
   },

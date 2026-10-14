@@ -1,4 +1,5 @@
 import { settingKey } from '@/config/app'
+import { clockNowIso } from '@/utils/clock'
 /**
  * Timer heartbeat: while a timer is running we persist a "last seen alive"
  * timestamp. If the app is killed (crash, quit-from-tray, power loss) the
@@ -29,7 +30,7 @@ export function readHeartbeat(): string | null {
   }
 }
 
-export function writeHeartbeat(iso: string = new Date().toISOString()): void {
+export function writeHeartbeat(iso: string = clockNowIso()): void {
   try {
     localStorage.setItem(HEARTBEAT_KEY, iso)
   } catch {

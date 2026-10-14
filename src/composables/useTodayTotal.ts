@@ -3,6 +3,7 @@ import { useI18n } from 'vue-i18n'
 import { useTasksStore } from '@/stores/tasks'
 import { useTimerStore } from '@/stores/timer'
 import { useElapsed } from '@/composables/useElapsed'
+import { clockNow } from '@/utils/clock'
 
 /**
  * Today's worked time across every task — finished entries plus the live,
@@ -19,7 +20,7 @@ export function useTodayTotal() {
   const { elapsedMs } = useElapsed(() => (timer.runningEntries.length ? 0 : null))
   const now = computed(() => {
     void elapsedMs.value // depend on the rAF tick
-    return Date.now()
+    return clockNow()
   })
 
   const todayTotalMs = computed(() => {
