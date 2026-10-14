@@ -114,7 +114,15 @@ watch(integrationsRevision, () => void refresh())
       <GithubRepos />
     </ProviderCard>
 
-    <ProviderCard source="lexware" name="Lexware Office" :logo="LexwareLogo" :state="lexwareState">
+    <!-- Desktop only: Lexware is called straight from the app, and the browser
+         has no keychain to keep its key in. -->
+    <ProviderCard
+      v-if="!onServer"
+      source="lexware"
+      name="Lexware Office"
+      :logo="LexwareLogo"
+      :state="lexwareState"
+    >
       <ProviderToken
         :account="LEXWARE_ACCOUNT"
         desc-key="integrations.lexwareTokenDesc"

@@ -620,6 +620,14 @@ describe('Integrations settings', () => {
       secrets.store.linear = 'lin_api_on_this_machine' // never read on the web
     })
 
+    it('leaves out Lexware, which needs the desktop', async () => {
+      const wrapper = mount(Integrations)
+      await flushPromises()
+
+      expect(wrapper.find('[data-source="lexware"]').exists()).toBe(false)
+      expect(wrapper.find('[data-source="github"]').exists()).toBe(true)
+    })
+
     it('says the key is kept on the server', async () => {
       const wrapper = mount(Integrations)
       await flushPromises()
