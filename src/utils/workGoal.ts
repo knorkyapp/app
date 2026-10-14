@@ -221,6 +221,11 @@ export interface MonthPlan {
   perDayMs: number
   /** monthlyMs ÷ workingDaysTotal — the even pace a past day is judged by. */
   normPerDayMs: number
+  /**
+   * Today's share as the day began: what was missing at midnight, over the
+   * working days from today on. 0 on a day off, and once the month is reached.
+   */
+  todayShareMs: number
   reached: boolean
 }
 
@@ -290,8 +295,44 @@ export function monthPlan(
     remainingMs,
     perDayMs,
     normPerDayMs,
+    todayShareMs: todayOnDuty ? startShareMs : 0,
     reached,
   }
+}
+
+/** One goal measured against today: has today's work covered its share? */
+export interface TodayGoal {
+  id: string
+  /** Raw label; may be empty. The view supplies the "Goal {n}" fallback. */
+  label: string
+  /** Today's share of this goal (`MonthPlan.todayShareMs`). */
+  shareMs: number
+  /** Today's hours cover the share; always so when nothing is due today. */
+  reached: boolean
+}
+
+/**
+ * Each of a client's monthly goals, smallest first, as today's share of it —
+ * the month plan's own spread, so the dashboard and this agree. `todayMs` is
+ * part of `monthMs`. None on a day off: no share is due, so there is nothing
+ * to show.
+ */
+export function todayGoals(
+  monthMs: number,
+  todayMs: number,
+  goals: ClientGoal[],
+  working: ReadonlySet<string>,
+  now: Date,
+): TodayGoal[] {
+  const todayKey = localDateKey(now)
+  if (!working.has(todayKey)) return []
+  const daily = new Map([[todayKey, todayMs]])
+  return [...goals]
+    .sort((a, b) => a.minutes - b.minutes)
+    .map((g) => {
+      const { todayShareMs } = monthPlan(monthMs, g, working, daily, now)
+      return { id: g.id, label: g.label, shareMs: todayShareMs, reached: todayMs >= todayShareMs }
+    })
 }
 
 /** Did this day carry its share — the even pace the month is judged by? */

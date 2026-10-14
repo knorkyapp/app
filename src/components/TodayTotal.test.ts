@@ -8,6 +8,7 @@ import { useTimerStore } from '@/stores/timer'
 import { useTasksStore } from '@/stores/tasks'
 import { useViewStore } from '@/stores/view'
 import { formatHoursMinutes } from '@/utils/duration'
+import { monthDays } from '@/utils/workGoal'
 import { i18n } from '@/i18n'
 import TodayTotal from './TodayTotal.vue'
 import TaskDrawer from './TaskDrawer.vue'
@@ -240,5 +241,87 @@ describe('TodayTotal', () => {
     expect(w.findComponent(TaskDrawer).exists()).toBe(false)
     expect(router.currentRoute.value.path).toBe('/')
     expect(useViewStore().highlightTaskId).toBe(taskId2)
+  })
+
+  describe('per client', () => {
+    /** Ten finished minutes today on a new task, in a new project of `clientId`. */
+    async function tenMinutesOn(clientId: string | null, title: string) {
+      const repo = await getRepository()
+      const p = await repo.createProject({
+        name: title,
+        color: '#000000',
+        clientId,
+        workspaceId: 'w1',
+      })
+      const task = await repo.createTask({ projectId: p.id, title })
+      const end = new Date()
+      await repo.createEntry({
+        taskId: task.id,
+        startTime: clampedStart(600_000, end).toISOString(),
+        endTime: end.toISOString(),
+        note: '',
+      })
+    }
+
+    async function open() {
+      // every day a working day, so a weekend run measures the same as a weekday
+      const now = new Date()
+      const key = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+      useViewStore().ensureWorkingDays(key, () => new Set(monthDays(now).map((d) => d.dateKey)))
+      await useTasksStore().loadAll()
+      wrapper = mountIt()
+      await flushPromises()
+      await wrapper.find('[data-test="today-total"]').trigger('click')
+      await flushPromises()
+      return wrapper
+    }
+
+    it('groups the tasks by client, with each client’s time and the ones without a client last', async () => {
+      const repo = await getRepository()
+      const beta = await repo.createClient({ name: 'Beta', color: '#0000ff', workspaceId: 'w1' })
+      // more time without a client than with Beta: last all the same
+      await tenMinutesOn(null, 'Loose')
+      await tenMinutesOn(null, 'Errand')
+      await tenMinutesOn(beta.id, 'Audit')
+
+      const w = await open()
+
+      const names = w.findAll('[data-test="today-client-name"]').map((n) => n.text())
+      expect(names).toEqual(['Beta', 'Without a client'])
+      const [betaGroup, loose] = w.findAll('[data-test="today-client"]')
+      expect(betaGroup.find('[data-test="today-task"]').text()).toContain('Audit')
+      expect(loose.findAll('[data-test="today-task"]')).toHaveLength(2)
+      const time = (g: typeof betaGroup) => g.find('[data-test="today-client-time"]').text()
+      expect(time(loose)).not.toBe(time(betaGroup)) // 20 minutes against 10
+    })
+
+    it('draws one circle per goal, filled once today covers that goal’s share', async () => {
+      const repo = await getRepository()
+      const beta = await repo.createClient({
+        name: 'Beta',
+        color: '#0000ff',
+        workspaceId: 'w1',
+        // a minute a month is covered by ten minutes today; 10,000 hours is not
+        goals: [
+          { label: 'Huge', minutes: 600_000 },
+          { label: 'Tiny', minutes: 1 },
+        ],
+      })
+      await tenMinutesOn(beta.id, 'Audit')
+
+      const w = await open()
+
+      const dots = w.findAll('[data-test="today-goal"]')
+      expect(dots.map((d) => d.classes().includes('reached'))).toEqual([true, false])
+      expect(dots[0].attributes('title')).toMatch(/^Tiny: /)
+      expect(w.find('[data-test="today-goals"]').attributes('aria-label')).toBe(
+        'Today’s share done for 1 of 2 goals',
+      )
+    })
+
+    it('draws no circles for a client without goals', async () => {
+      await openWithTimeOn(taskId1)
+      expect(wrapper!.find('[data-test="today-goals"]').exists()).toBe(false)
+    })
   })
 })
