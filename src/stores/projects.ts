@@ -1,7 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { getRepository } from '@/storage'
-import { useTasksStore } from '@/stores/tasks'
 import { useTimerStore } from '@/stores/timer'
 import type { Project, NewProject } from '@/domain/types'
 
@@ -73,7 +72,8 @@ export const useProjectsStore = defineStore('projects', () => {
       const repo = await getRepository()
       await useTimerStore().stopInProjects(new Set([id]))
       await repo.archiveProject(id)
-      await Promise.all([load(), useTasksStore().reload(), useTasksStore().loadAll()])
+      // the lookup too: it is what tells the player the project is archived
+      await Promise.all([load(), loadAll()])
     } catch (e) {
       error.value = (e as Error).message
       throw e
