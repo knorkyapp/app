@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
 import { flushPromises } from '@vue/test-utils'
-import { createMemoryAdapter } from '@/storage/memoryAdapter'
+import { createTestSqlRepository } from '@/storage/sql/testing/testRepository'
+import { decodeCompleteBackup } from '@/backup/completeBackup'
 import { __setRepository } from '@/storage'
 import { backupFileName } from '@/utils/backupFile'
 import { DEFAULT_BACKUP_STRATEGY_ID } from '@/utils/backupStrategies'
@@ -11,7 +12,7 @@ import { APP_SLUG, settingKey } from '@/config/app'
 
 // The real seam invokes Rust; here it is a fake disk so rotation and error
 // handling can be driven without a Tauri shell.
-const disk = new Map<string, { contents: string; mtime: number }>()
+const disk = new Map<string, { contents: string | Uint8Array; mtime: number }>()
 let writeFails: string | null = null
 
 // Settings normally branch on the same Tauri global we fake below, which would
@@ -35,6 +36,11 @@ vi.mock('@/utils/backupFs', () => ({
     disk.set(fileName, { contents, mtime: Date.now() })
     return `${folder}/${fileName}`
   }),
+  writeBackupBytes: vi.fn(async (folder: string, fileName: string, contents: Uint8Array) => {
+    if (writeFails) throw new Error(writeFails)
+    disk.set(fileName, { contents, mtime: Date.now() })
+    return `${folder}/${fileName}`
+  }),
   deleteBackupFiles: vi.fn(async (_folder: string, fileNames: string[]) => {
     for (const n of fileNames) disk.delete(n)
     return fileNames.length
@@ -50,7 +56,8 @@ function pretendDesktop(on: boolean): void {
 }
 
 async function seedRepo() {
-  const repo = createMemoryAdapter()
+  // The real SQL layer, on Node's SQLite: the complete backup reads raw tables.
+  const repo = createTestSqlRepository()
   const ws = await repo.createWorkspace({ name: 'W', color: '#112233' })
   const client = await repo.createClient({ workspaceId: ws.id, name: 'C', color: '#112233' })
   const project = await repo.createProject({
@@ -89,7 +96,7 @@ describe('backupStore', () => {
   })
 
   it('defaults to the default strategy and falls back for an unknown one', async () => {
-    prefs.set(settingKey('backup.strategyId'), 'retired-format')
+    prefs.set(settingKey('backup.format'), 'retired-format')
     const b = useBackupStore()
     await b.load()
     expect(b.strategyId).toBe(DEFAULT_BACKUP_STRATEGY_ID)
@@ -138,36 +145,61 @@ describe('backupStore', () => {
     b.folder = 'C:/backups'
     expect(b.canRun).toBe(false)
     expect(await b.runBackup()).toBe(false)
-    expect(backupFs.writeBackupFile).not.toHaveBeenCalled()
+    expect(backupFs.writeBackupBytes).not.toHaveBeenCalled()
   })
 
-  it('runBackup writes a Super Productivity file and records when', async () => {
+  it('runBackup writes a complete backup by default and records when', async () => {
     const now = new Date(2026, 5, 18, 11, 45, 46)
     const b = useBackupStore()
     await b.load()
     b.folder = 'C:/backups'
 
     expect(await b.runBackup(now)).toBe(true)
-    expect(backupFs.writeBackupFile).toHaveBeenCalledWith(
+    const name = `${APP_SLUG}-backup_2026-06-18_114546.json.gz`
+    expect(backupFs.writeBackupBytes).toHaveBeenCalledWith(
       'C:/backups',
-      `${APP_SLUG}-backup_2026-06-18_114546.json`,
-      expect.any(String),
+      name,
+      expect.any(Uint8Array),
     )
-    const written = JSON.parse(disk.get(`${APP_SLUG}-backup_2026-06-18_114546.json`)!.contents)
-    expect(written.crossModelVersion).toBe(4.5)
-    expect(written.data.project.ids).toHaveLength(1)
+    const written = await decodeCompleteBackup(disk.get(name)!.contents as Uint8Array)
+    expect(written.tables.tasks.rows).toHaveLength(1)
+    expect(written.tables.workspaces.rows).toHaveLength(1)
 
     expect(b.lastBackupAt).toBe(now.getTime())
-    expect(b.lastFile).toBe(`${APP_SLUG}-backup_2026-06-18_114546.json`)
+    expect(b.lastFile).toBe(name)
     expect(b.lastError).toBeNull()
     expect(prefs.get(settingKey('backup.lastBackupAt'))).toBe(now.getTime())
+  })
+
+  it('writes a Super Productivity file when that format is chosen, and remembers the choice', async () => {
+    const now = new Date(2026, 5, 18, 11, 45, 46)
+    const b = useBackupStore()
+    await b.load()
+    b.folder = 'C:/backups'
+    b.strategyId = 'json-v1'
+    await flushPromises()
+    expect(prefs.get(settingKey('backup.format'))).toBe('json-v1')
+
+    expect(await b.runBackup(now)).toBe(true)
+    const name = `${APP_SLUG}-backup_2026-06-18_114546.json`
+    expect(backupFs.writeBackupFile).toHaveBeenCalledWith('C:/backups', name, expect.any(String))
+    const written = JSON.parse(disk.get(name)!.contents as string)
+    expect(written.crossModelVersion).toBe(4.5)
+    expect(written.data.project.ids).toHaveLength(1)
+  })
+
+  it('ignores the old format setting, written while there was only one format', async () => {
+    prefs.set(settingKey('backup.strategyId'), 'json-v1')
+    const b = useBackupStore()
+    await b.load()
+    expect(b.strategyId).toBe(DEFAULT_BACKUP_STRATEGY_ID)
   })
 
   it('does nothing without a folder', async () => {
     const b = useBackupStore()
     await b.load()
     expect(await b.runBackup()).toBe(false)
-    expect(backupFs.writeBackupFile).not.toHaveBeenCalled()
+    expect(backupFs.writeBackupBytes).not.toHaveBeenCalled()
   })
 
   it('reports a write failure instead of throwing, and does not advance the timestamp', async () => {
@@ -250,13 +282,14 @@ describe('backupStore', () => {
     b.folder = 'C:/backups'
     await b.runBackup(now)
 
-    // 41 of ours (40 old + the new one) thinned to the newest 30. The old ones
-    // all predate the 21-day daily window, so none is held back by that rule.
+    // 41 of ours (40 old .json + the new .json.gz) thinned to the newest 30,
+    // both formats aging by the same rules. The old ones all predate the
+    // 21-day daily window, so none is held back by that rule.
     const ours = [...disk.keys()].filter((n) =>
-      new RegExp(`^${APP_SLUG}-backup_\\d{4}-\\d{2}-\\d{2}_\\d{6}\\.json$`).test(n),
+      new RegExp(`^${APP_SLUG}-backup_\\d{4}-\\d{2}-\\d{2}_\\d{6}\\.json(\\.gz)?$`).test(n),
     )
     expect(ours).toHaveLength(30)
-    expect(disk.has(backupFileName(now))).toBe(true)
+    expect(disk.has(backupFileName(now, '.json.gz'))).toBe(true)
     expect(disk.has(`${APP_SLUG}-backup_2026-06-18.json`)).toBe(true)
     expect(disk.has('my-notes.json')).toBe(true)
   })
@@ -274,7 +307,7 @@ describe('backupStore', () => {
 
     expect(await b.runBackup(now)).toBe(true)
     expect(b.lastBackupAt).toBe(now.getTime())
-    expect(disk.has(backupFileName(now))).toBe(true)
+    expect(disk.has(backupFileName(now, '.json.gz'))).toBe(true)
     expect(b.lastError).toContain('locked')
   })
 })
@@ -348,7 +381,7 @@ describe('backup scheduling', () => {
     expect(await b.tick(start)).toBe('saved')
     expect(await b.tick(new Date(start.getTime() + 60_000))).toBe('skipped')
     expect(await b.tick(new Date(start.getTime() + 5 * 60_000))).toBe('saved')
-    expect(vi.mocked(backupFs.writeBackupFile)).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(backupFs.writeBackupBytes)).toHaveBeenCalledTimes(2)
   })
 
   it('tick() tells a quiet skip apart from a real failure', async () => {

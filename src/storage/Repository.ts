@@ -19,6 +19,7 @@ import type {
   Workspace,
 } from '@/domain/types'
 import { uuid } from '@/utils/uuid'
+import type { RestoreCounts, TableDump } from './sql/tableDump'
 import { clockNowIso } from '@/utils/clock'
 
 /** Injectable seams so adapters are deterministic under test. */
@@ -273,4 +274,14 @@ export interface Repository {
    * `PENDING:<n>` unless `force`, which keeps them in the not-saved list.
    */
   rebuildDatabase(force?: boolean): Promise<void>
+
+  // complete backup (src/storage/sql/tableDump.ts)
+  /** Every row of every user table, as stored. */
+  dumpTables(): Promise<TableDump>
+  /**
+   * Replaces all data with `dump`, all or nothing. Refused while sync is on
+   * (`SYNC_ACTIVE:`), for a backup from a newer version (`NEWER_BACKUP:`) and
+   * for rows whose references do not resolve (`BROKEN_REFERENCES:`).
+   */
+  restoreTables(dump: TableDump): Promise<RestoreCounts>
 }

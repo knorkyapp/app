@@ -8,6 +8,7 @@ import * as invoiceExports from './invoiceExports'
 import * as projects from './projects'
 import * as savedViews from './savedViews'
 import * as search from './search'
+import * as tableDump from './tableDump'
 import * as tags from './tags'
 import * as taskLinks from './taskLinks'
 import * as tasks from './tasks'
@@ -111,5 +112,8 @@ export function createSqlAdapter(
 
     wipeAllData: () => maintenance.wipeAllData(),
     rebuildDatabase: (force) => maintenance.rebuildDatabase(force),
+
+    dumpTables: () => tableDump.dumpTables(ctx),
+    restoreTables: (dump) => tableDump.restoreTables(ctx, dump),
   }
 }

@@ -183,7 +183,7 @@ export const SETTING_ENTRIES: SettingEntry[] = [
   {
     id: 'sp-import',
     sectionId: 'import',
-    labelKey: 'settings.import',
+    labelKey: 'settings.importSuperProductivity',
     descKey: 'settings.importDesc',
   },
   {
@@ -212,6 +212,27 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     sectionId: 'backup',
     labelKey: 'settings.backupNow',
     descKey: 'settings.backupNowDesc',
+    desktopOnly: true,
+  },
+  {
+    id: 'backup-format',
+    sectionId: 'backup',
+    labelKey: 'settings.backupFormat',
+    descKey: 'settings.backupFormatDesc',
+    desktopOnly: true,
+  },
+  {
+    id: 'backup-restore',
+    sectionId: 'backup',
+    labelKey: 'settings.restore',
+    descKey: 'settings.restoreDesc',
+    desktopOnly: true,
+  },
+  {
+    id: 'backup-export-csv',
+    sectionId: 'backup',
+    labelKey: 'settings.exportCsv',
+    descKey: 'settings.exportCsvDesc',
     desktopOnly: true,
   },
   {

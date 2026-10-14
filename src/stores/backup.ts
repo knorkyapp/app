@@ -7,14 +7,22 @@ import { useUiStore } from '@/stores/ui'
 import { i18n } from '@/i18n'
 import { isOwnBackupFile, selectBackupFilesToDelete } from '@/utils/backupFile'
 import { DEFAULT_BACKUP_STRATEGY_ID, resolveBackupStrategy } from '@/utils/backupStrategies'
-import { deleteBackupFiles, listBackupFiles, writeBackupFile } from '@/utils/backupFs'
+import {
+  deleteBackupFiles,
+  listBackupFiles,
+  writeBackupBytes,
+  writeBackupFile,
+} from '@/utils/backupFs'
 import { settingKey } from '@/config/app'
 
 const ENABLED_KEY = settingKey('backup.enabled')
 const FOLDER_KEY = settingKey('backup.folder')
 const INTERVAL_KEY = settingKey('backup.intervalMinutes')
 const LAST_AT_KEY = settingKey('backup.lastBackupAt')
-const STRATEGY_KEY = settingKey('backup.strategyId')
+// Not the earlier `backup.strategyId`: that one was written for every user
+// while only one format existed, so it says nothing about a choice. Reading a
+// new key lets everyone start on the complete backup.
+const STRATEGY_KEY = settingKey('backup.format')
 
 /** The intervals offered in Settings, in minutes. */
 export const BACKUP_INTERVALS = [5, 30, 60] as const
@@ -34,8 +42,7 @@ export const useBackupStore = defineStore('backup', () => {
   const lastFile = ref<string | null>(null)
   const lastError = ref<string | null>(null)
   const running = ref(false)
-  // Which format backups are written in. There is only one today and no picker
-  // for it yet, but the choice is persisted so adding one is purely a UI change.
+  // Which format backups are written in (Settings → Backup's picker).
   const strategyId = ref<string>(DEFAULT_BACKUP_STRATEGY_ID)
   let loaded = false
 
@@ -93,26 +100,48 @@ export const useBackupStore = defineStore('backup', () => {
       )
   }
 
+  /** The backup being written, for `settle`. */
+  let inFlight: Promise<boolean> | null = null
+
+  /** Resolves once no backup is being written. */
+  async function settle(): Promise<void> {
+    while (inFlight) await inFlight
+  }
+
   /**
    * Write one backup now. Resolves silently when there is nothing to write to;
    * a failure is recorded in `lastError` rather than thrown, because the
    * scheduler's caller has nowhere to report it.
    *
+   * `formatId` overrides the chosen format for this one backup: a restore
+   * saves the current data as a complete backup first, whatever is chosen.
+   *
    * The status-bar flash is raised here rather than at the call sites so every
    * trigger reports identically — the scheduler and the "Back up now" button
    * cannot drift apart, and a trigger added later gets it for free.
    */
-  async function runBackup(now: Date = new Date()): Promise<boolean> {
-    const dir = folder.value
-    if (!dir || !desktop || running.value) return false
+  function runBackup(
+    now: Date = new Date(),
+    formatId: string = strategyId.value,
+  ): Promise<boolean> {
+    if (!folder.value || !desktop || running.value) return Promise.resolve(false)
+    const run = writeOne(folder.value, now, formatId).finally(() => {
+      if (inFlight === run) inFlight = null
+    })
+    inFlight = run
+    return run
+  }
+
+  async function writeOne(dir: string, now: Date, formatId: string): Promise<boolean> {
     running.value = true
     lastError.value = null
     try {
       const repo = await getRepository()
-      const strategy = resolveBackupStrategy(strategyId.value)
-      const backup = await strategy.build(repo, now, useSettingsStore().locale)
+      const strategy = resolveBackupStrategy(formatId)
+      const contents = await strategy.build(repo, now, useSettingsStore().locale)
       const fileName = strategy.fileName(now)
-      await writeBackupFile(dir, fileName, JSON.stringify(backup))
+      if (typeof contents === 'string') await writeBackupFile(dir, fileName, contents)
+      else await writeBackupBytes(dir, fileName, contents)
       lastFile.value = fileName
       lastBackupAt.value = now.getTime()
       await settingsPersistence.set(LAST_AT_KEY, lastBackupAt.value)
@@ -166,6 +195,7 @@ export const useBackupStore = defineStore('backup', () => {
     active,
     load,
     runBackup,
+    settle,
     isDue,
     tick,
   }
