@@ -1410,8 +1410,9 @@ export function repositoryContract(name: string, createRepo: RepositoryFactory):
     })
   })
 
-  describe(`${name} — archiving closes open work`, () => {
-    async function clientWithTasks(repo: Repository) {
+  describe(`${name} — archiving leaves the tasks alone`, () => {
+    it('a client’s or a project’s open tasks stay open', async () => {
+      const { repo } = fixtures()
       const workspaceId = await seedWorkspace(repo)
       const c = await repo.createClient({ workspaceId, name: 'Acme', color: '#ff0000' })
       const p = await repo.createProject({
@@ -1420,28 +1421,11 @@ export function repositoryContract(name: string, createRepo: RepositoryFactory):
         color: '#00ff00',
         clientId: c.id,
       })
-      const other = await repo.createProject({ workspaceId, name: 'Own', color: '#0000ff' })
-      const open = await repo.createTask({ projectId: p.id, title: 'Open' })
-      const elsewhere = await repo.createTask({ projectId: other.id, title: 'Elsewhere' })
-      return { c, p, open, elsewhere }
-    }
-    const isDone = async (repo: Repository, id: string) =>
-      (await repo.listTasks({ includeDone: true })).find((t) => t.id === id)?.done
-
-    it('archiving a client marks its open tasks done, and no one else’s', async () => {
-      const { repo } = fixtures()
-      const { c, open, elsewhere } = await clientWithTasks(repo)
-      await repo.archiveClient(c.id)
-      expect(await isDone(repo, open.id)).toBe(true)
-      expect(await isDone(repo, elsewhere.id)).toBe(false)
-    })
-
-    it('archiving a project marks its open tasks done, and no one else’s', async () => {
-      const { repo } = fixtures()
-      const { p, open, elsewhere } = await clientWithTasks(repo)
+      const t = await repo.createTask({ projectId: p.id, title: 'Open' })
       await repo.archiveProject(p.id)
-      expect(await isDone(repo, open.id)).toBe(true)
-      expect(await isDone(repo, elsewhere.id)).toBe(false)
+      await repo.archiveClient(c.id)
+      const tasks = await repo.listTasks({ includeDone: true })
+      expect(tasks.find((x) => x.id === t.id)?.done).toBe(false)
     })
   })
 

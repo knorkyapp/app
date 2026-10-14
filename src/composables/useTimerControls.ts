@@ -3,6 +3,7 @@ import { useTimerStore } from '@/stores/timer'
 import { useTasksStore } from '@/stores/tasks'
 import { useEntriesStore } from '@/stores/entries'
 import { useUiStore } from '@/stores/ui'
+import { useOfferedTask } from '@/composables/useOfferedTask'
 import { todayRange } from '@/utils/datetime'
 
 /**
@@ -20,10 +21,8 @@ export function useTimerControls() {
   // store): one started on the desktop runs here too, and Pause here ends it.
   const anyRunning = computed(() => timer.runningEntries.length > 0)
 
-  const notDone = (id: string) => {
-    const t = tasks.lookup.get(id)
-    return !!t && !t.done ? id : null
-  }
+  const offered = useOfferedTask()
+  const notDone = (id: string) => (offered(id) ? id : null)
 
   /**
    * May Play open a new entry for this task?
