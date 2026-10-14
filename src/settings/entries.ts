@@ -183,7 +183,7 @@ export const SETTING_ENTRIES: SettingEntry[] = [
   {
     id: 'sp-import',
     sectionId: 'import',
-    labelKey: 'settings.import',
+    labelKey: 'settings.importSuperProductivity',
     descKey: 'settings.importDesc',
   },
   {
