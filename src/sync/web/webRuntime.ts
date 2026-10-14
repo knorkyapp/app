@@ -5,6 +5,7 @@ import { SyncController, type SyncEvents, type SyncSession } from '../controller
 import { rebuildTables } from '../rebuild'
 import type { SyncStatusView } from '../status'
 import type { WebDatabase } from './webDatabase'
+import { startTabHandover, syncSharedAcrossTabs } from './tabHandover'
 import { browserSessionStore, browserSyncMarkers, hasStoredSession } from './webStorage'
 
 /**
@@ -55,6 +56,9 @@ async function build(): Promise<WebRuntime | null> {
     deviceId: device.id!,
     rebuildTables,
   })
+  // Before resuming, so a tab opened in the background does not take sync
+  // from the one in view.
+  if (!syncSharedAcrossTabs()) startTabHandover(controller)
   // At launch, as the desktop does: reconnect when sync was on. Not awaited:
   // an offline start must not hold up the app.
   void currentSyncSession()

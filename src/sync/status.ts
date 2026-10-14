@@ -27,6 +27,8 @@ export type SyncState =
   | 'stuck'
   /** Sync here was turned on by another account; `message` names it. */
   | 'switched'
+  /** Another tab of this browser syncs the database the tabs share. */
+  | 'elsewhere'
 
 /** What the status indicator shows. */
 export interface SyncStatusView {
