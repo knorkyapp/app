@@ -14,7 +14,7 @@ const router: Router = createRouter({
   ],
 })
 
-/** The panel toggles are desktop-only, and `isTauri()` sniffs this global. */
+/** `isTauri()` sniffs this global. */
 function pretendDesktop(on: boolean) {
   const w = window as unknown as Record<string, unknown>
   if (on) w.__TAURI_INTERNALS__ = {}
@@ -86,12 +86,12 @@ describe('RightBar', () => {
     expect(router.currentRoute.value.query.panel).toBe('report')
   })
 
-  // The report works on web, so the rail stays up there; only the desktop-only
-  // panel toggles drop out.
-  it('keeps the rail up off the desktop, with the panel toggles dropped', () => {
+  // Both panels work on web: the report reads the repository, the issue
+  // trackers are reached through the account.
+  it('keeps the rail up off the desktop, with both panel toggles', () => {
     const wrapper = mountBar()
     expect(wrapper.find('[data-test="rightbar"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="rightbar-report"]').exists()).toBe(true)
-    expect(wrapper.find('[data-test="rightbar-issues"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="rightbar-issues"]').exists()).toBe(true)
   })
 })

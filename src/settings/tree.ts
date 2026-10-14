@@ -37,10 +37,9 @@ export const SETTINGS_TREE: SettingNode[] = [
     node('clients', 'settings.clients'),
     node('tags', 'tags.title'),
   ]),
-  // Linear and GitHub talk to Rust via @tauri-apps/plugin-http and store their
-  // tokens in the OS credential store — neither exists on web, so saving fails
-  // with a generic verify error rather than the intended credential-store refusal.
-  node('integrations', 'settings.nav.integrations', undefined, true),
+  // On web, Linear and GitHub keep their tokens in the account; only the
+  // Lexware card, which needs the desktop, is left off there.
+  node('integrations', 'settings.nav.integrations'),
   node('keymap', 'keymap.title'),
   node('data', 'settings.nav.data', [
     // Writes to a user-chosen folder through Rust; on web there is no filesystem
