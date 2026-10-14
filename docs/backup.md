@@ -1,6 +1,6 @@
 # Backups
 
-Settings → Backup (desktop only) writes backups to a folder on a schedule,
+Settings → Data → Backup & restore (desktop only, the first entry under Data) writes backups to a folder on a schedule,
 restores a complete backup, and exports time entries as CSV.
 
 ## Formats
@@ -8,7 +8,7 @@ restores a complete backup, and exports time entries as CSV.
 | Format | File | Keeps | Restore |
 |---|---|---|---|
 | Complete backup (default) | `<slug>-backup_<date>_<time>.json.gz` | every row of every synced table, as stored | yes |
-| Super Productivity | `<slug>-backup_<date>_<time>.json` | clients, projects, tasks, time per day, breaks | through Import (adds, does not replace) |
+| Super Productivity | `<slug>-backup_<date>_<time>.json` | clients, projects, tasks, time per day, breaks | through Import from other apps (adds, does not replace) |
 
 Both formats rotate together: the 30 newest files are kept, plus one per day
 for the last three weeks (`src/utils/backupFile.ts`).
@@ -73,7 +73,9 @@ it lands, or nothing changes.
   have one (see `src/storage/schema.sql`).
 - The app reloads afterwards.
 
-A Super Productivity backup is not restored: the restore says to use Import.
+A Super Productivity backup is not restored: the restore says to use Import from other apps.
+That page in turn points to Backup & restore, for someone who came there with
+their own backup.
 
 ## Time entries as CSV
 

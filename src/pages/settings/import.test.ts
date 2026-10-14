@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { mount, flushPromises, RouterLinkStub } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository } from '@/storage'
@@ -52,5 +52,30 @@ describe('Settings › Import', () => {
     finish()
     await flushPromises()
     expect(wrapper.find('[data-test="import-overlay"]').exists()).toBe(false)
+  })
+
+  describe('pointing to the backup page', () => {
+    const setDesktop = (on: boolean) => {
+      const w = window as unknown as Record<string, unknown>
+      if (on) w.__TAURI_INTERNALS__ = {}
+      else delete w.__TAURI_INTERNALS__
+    }
+    const mountPage = () =>
+      mount(ImportSettings, { global: { stubs: { RouterLink: RouterLinkStub } } })
+    afterEach(() => setDesktop(false))
+
+    it('links to Backup & restore on desktop, for someone after their own data', () => {
+      setDesktop(true)
+      const note = mountPage().find('[data-test="import-own-backup"]')
+      expect(note.text()).toContain('Want your own data back?')
+      const link = note.findComponent(RouterLinkStub)
+      expect(link.props('to')).toBe('/settings/backup')
+      expect(link.text()).toBe('Backup & restore')
+    })
+
+    it('leaves the link out on the web, which has no backup page', () => {
+      setDesktop(false)
+      expect(mountPage().find('[data-test="import-own-backup"]').exists()).toBe(false)
+    })
   })
 })

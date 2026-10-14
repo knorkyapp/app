@@ -570,7 +570,9 @@ const en = {
     coarseDoneGrouping: 'Group tasks into broad date ranges',
     coarseDoneGroupingDesc:
       'Collapse the date headings of the task list and the Done section into Today, This week, This month and More than a month ago instead of exact relative dates.',
-    import: 'Import',
+    import: 'Import from other apps',
+    importSuperProductivity: 'Super Productivity',
+    importOwnBackup: 'Want your own data back? Restore one of your backups under {link}.',
     importDesc:
       'Import a Super Productivity backup (.json). Projects become clients, sections become projects, and tracked time is imported. Tasks created from a Linear or GitHub issue keep that link, as long as the provider is connected. Adds to your existing data.',
     importChoose: 'Choose Super Productivity file…',
@@ -586,7 +588,7 @@ const en = {
     importLinksPending:
       '{count} task(s) keep their issue link, but the issue name and address are not fetched yet. That happens on its own once Linear or GitHub is connected under Integrations.',
     importContinue: 'Continue',
-    backup: 'Backup',
+    backup: 'Backup & restore',
     backupDesc:
       'Copies of all your data, saved to a folder on this computer. Restore one to go back, or export your time entries.',
     backupEnabled: 'Back up automatically',
@@ -629,7 +631,7 @@ const en = {
     restoreNotABackup:
       'This file is not a complete backup. Choose a file ending in .json.gz from your backup folder.',
     restoreSuperProductivity:
-      'This is a Super Productivity backup. Read it in under Import instead; that adds its data to what you have.',
+      'This is a Super Productivity backup. Read it in under Import from other apps instead; that adds its data to what you have.',
     restoreNewer: `This backup was made by a newer version of ${APP_NAME}. Update ${APP_NAME}, then restore it.`,
     restoreDamaged: 'This backup is damaged and cannot be restored. Nothing was changed.',
     restoreTooLarge: 'This file is too large to be a backup. Nothing was changed.',
@@ -1681,7 +1683,10 @@ const de: typeof en = {
     coarseDoneGrouping: 'Aufgaben in grobe Zeiträume gruppieren',
     coarseDoneGroupingDesc:
       'Fasst die Datumsüberschriften der Aufgabenliste und des Erledigt-Bereichs zu Heute, Diese Woche, Diesen Monat und Vor mehr als einem Monat zusammen statt exakter relativer Daten.',
-    import: 'Import',
+    import: 'Aus anderen Apps importieren',
+    importSuperProductivity: 'Super Productivity',
+    importOwnBackup:
+      'Deine eigenen Daten zurückholen? Stell eines deiner Backups unter {link} wieder her.',
     importDesc:
       'Importiere ein Super-Productivity-Backup (.json). Projekte werden zu Kunden, Abschnitte zu Projekten, und die erfasste Zeit wird übernommen. Aufgaben aus einem Linear- oder GitHub-Issue behalten die Verknüpfung, sofern der Dienst verbunden ist. Ergänzt die vorhandenen Daten.',
     importChoose: 'Super-Productivity-Datei wählen…',
@@ -1697,7 +1702,7 @@ const de: typeof en = {
     importLinksPending:
       '{count} Aufgabe(n) behalten ihre Issue-Verknüpfung, aber Name und Adresse des Issues sind noch nicht abgerufen. Das passiert von selbst, sobald Linear oder GitHub unter Integrationen verbunden ist.',
     importContinue: 'Weiter',
-    backup: 'Backup',
+    backup: 'Backup & Wiederherstellung',
     backupDesc:
       'Kopien all deiner Daten, gespeichert in einem Ordner auf diesem Computer. Stell eine wieder her, um zurückzugehen, oder exportiere deine Zeiteinträge.',
     backupEnabled: 'Automatisch sichern',
@@ -1740,7 +1745,7 @@ const de: typeof en = {
     restoreNotABackup:
       'Diese Datei ist kein vollständiges Backup. Wähle eine Datei mit der Endung .json.gz aus deinem Backup-Ordner.',
     restoreSuperProductivity:
-      'Das ist ein Super-Productivity-Backup. Lies es stattdessen unter Import ein; das fügt seine Daten zu deinen hinzu.',
+      'Das ist ein Super-Productivity-Backup. Lies es stattdessen unter „Aus anderen Apps importieren“ ein; das fügt seine Daten zu deinen hinzu.',
     restoreNewer: `Dieses Backup stammt aus einer neueren Version von ${APP_NAME}. Aktualisiere ${APP_NAME} und stelle es dann wieder her.`,
     restoreDamaged:
       'Dieses Backup ist beschädigt und kann nicht wiederhergestellt werden. Es wurde nichts geändert.',
