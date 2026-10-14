@@ -1284,5 +1284,10 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
     async restoreTables() {
       throw new Error(BACKUP_UNAVAILABLE)
     },
+
+    // Signed out, nothing syncs: no checkpoint ever asks.
+    async dataFingerprint() {
+      return null
+    },
   }
 }

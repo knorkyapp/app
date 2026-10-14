@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { getSyncBackend } from '@/platform'
-import { reloadSynced } from './reloadSynced'
+import { reloadSynced, syncedDataFingerprint } from './reloadSynced'
 import { useTimerStore } from './timer'
 import { pendingCount } from '@/utils/syncErrors'
 export { SYNC_STATUS_EVENT, SYNC_APPLIED_EVENT } from '@/platform/events'
@@ -78,6 +78,9 @@ export const useSyncStore = defineStore('sync', () => {
   // below can enforce `RELOAD_MAX_WAIT_MS` since the *first* event rather
   // than only ever measuring from the latest one.
   let burstStartedAt: number | null = null
+  // The data's fingerprint when the stores were last reloaded (see
+  // `reloadAfterSync`); null until the first reload.
+  let reloadedFingerprint: string | null = null
 
   /**
    * Whether the launch-time `ensureDefault` gate (`App.vue`) must still
@@ -104,9 +107,21 @@ export const useSyncStore = defineStore('sync', () => {
    *  re-read the running set — whether or not a timer runs here — so a timer
    *  started or stopped on another device shows within this reload, not at
    *  the next heartbeat. The timer comes after the tasks on purpose: a timer
-   *  for a task that also just arrived would otherwise show without a name. */
+   *  for a task that also just arrived would otherwise show without a name.
+   *
+   *  A checkpoint that carried only heartbeats — every 15 s while a timer runs
+   *  anywhere — leaves the data's fingerprint where the last reload found it.
+   *  Then the timer's re-read alone brings the running entry up to date. The
+   *  fingerprint is read before the reload, so a change landing during it
+   *  still differs next time. */
   async function reloadAfterSync(): Promise<void> {
+    const fingerprint = await syncedDataFingerprint()
+    if (fingerprint !== null && fingerprint === reloadedFingerprint) {
+      await useTimerStore().discover()
+      return
+    }
     await reloadSynced()
+    reloadedFingerprint = fingerprint
     await useTimerStore().discover()
     revision.value++
   }

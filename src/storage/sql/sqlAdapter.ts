@@ -3,6 +3,7 @@ import type { SqlContext } from './common'
 import type { SqlExecutor } from './executor'
 import * as breaks from './breaks'
 import * as clients from './clients'
+import { dataFingerprint } from './dataFingerprint'
 import * as entries from './entries'
 import * as invoiceExports from './invoiceExports'
 import * as projects from './projects'
@@ -115,5 +116,7 @@ export function createSqlAdapter(
 
     dumpTables: () => tableDump.dumpTables(ctx),
     restoreTables: (dump) => tableDump.restoreTables(ctx, dump),
+
+    dataFingerprint: () => dataFingerprint(ctx),
   }
 }
