@@ -508,6 +508,45 @@ mod tests {
         .is_ok());
     }
 
+    #[tokio::test]
+    async fn a_restore_reads_columns_and_broken_references_through_the_bridge() {
+        // The complete backup's restore (src/storage/sql/tableDump.ts) reads
+        // both pragmas through their table-valued functions, in its write
+        // transaction: no `PRAGMA` statement, which the bridge refuses.
+        let dir = tempfile::tempdir().unwrap();
+        let db = open(&dir).await;
+        db.write(|c| {
+            c.execute_batch("BEGIN").unwrap(); // deferred keys are checked at COMMIT
+            let cols = run_statement(
+                c,
+                "SELECT name FROM pragma_table_info(?) ORDER BY cid",
+                &[json!("workspaces")],
+                Place::Transaction,
+            )?;
+            assert_eq!(cols.rows[0]["name"], json!("id"));
+
+            run_statement(
+                c,
+                "INSERT INTO clients (id, workspace_id, name, color, created_at, updated_at)                  VALUES ('c1', 'missing', 'C', '#000000', 'now', 'now')",
+                &[],
+                Place::Transaction,
+            )?;
+            let broken = run_statement(
+                c,
+                "SELECT \"table\", parent FROM pragma_foreign_key_check LIMIT 5",
+                &[],
+                Place::Transaction,
+            )?;
+            assert_eq!(broken.rows.len(), 1);
+            assert_eq!(broken.rows[0]["table"], json!("clients"));
+            assert_eq!(broken.rows[0]["parent"], json!("workspaces"));
+            c.execute_batch("ROLLBACK").unwrap();
+            Ok(())
+        })
+        .await
+        .unwrap();
+    }
+
     #[test]
     fn a_transaction_carries_data_statements_and_savepoints_only() {
         let conn = Connection::open_in_memory().unwrap();

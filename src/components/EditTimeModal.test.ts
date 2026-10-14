@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, onTestFinished, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
@@ -117,6 +117,12 @@ describe('EditTimeModal', () => {
   })
 
   it("starts at today's credited time, not the clock time", async () => {
+    // Local noon: the hour-long entry below must not reach back into yesterday,
+    // which it does when the suite runs shortly after midnight.
+    vi.useFakeTimers({ now: new Date(2026, 0, 15, 12, 0), toFake: ['Date'] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
     const repo = await getRepository()
     const p = await repo.createProject({ name: 'Website', color: '#00ff00', workspaceId: 'w1' })
     const task = await repo.createTask({ projectId: p.id, title: 'Build' })
