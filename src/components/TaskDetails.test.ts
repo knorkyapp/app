@@ -162,7 +162,10 @@ describe('TaskDetails', () => {
     // saving, reloading and refreshing the totals is a chain of reads whose
     // length is not what this test is about: wait for the number, not a count
     // of ticks (under a loaded full run, one flush was not always enough)
-    await vi.waitFor(() => expect(wrapper.find('[data-test="task-total"]').text()).toBe('2h 30m'))
+    await vi.waitFor(
+      () => expect(wrapper.find('[data-test="task-total"]').text()).toBe('2h 30m'),
+      { timeout: 5000 },
+    )
   })
 
   it('shows a Done badge, the last-worked date as completed, and total time', async () => {
