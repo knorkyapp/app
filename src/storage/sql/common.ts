@@ -96,16 +96,16 @@ export class SetClause {
    * timestamp, or opening and closing a form would produce a sync upload
    * every time.
    *
+   * A soft-deleted row is not written: a stale edit would otherwise move its
+   * `updated_at`, and sync would carry that change to every device.
+   *
    * `table` and the column names are literals from this folder, never user
    * input; every value is bound.
    */
   async apply(tx: SqlTx, table: string, id: string, now: string): Promise<number> {
     if (this.changes.length === 0) return 0
     const assignments = this.changes.map(([column]) => `${column} = ?`).join(', ')
-    return tx.run(`UPDATE ${table} SET ${assignments}, updated_at = ? WHERE id = ?`, [
-      ...this.changes.map(([, value]) => value),
-      now,
-      id,
-    ])
+    const sql = `UPDATE ${table} SET ${assignments}, updated_at = ? WHERE id = ? AND deleted_at IS NULL`
+    return tx.run(sql, [...this.changes.map(([, value]) => value), now, id])
   }
 }

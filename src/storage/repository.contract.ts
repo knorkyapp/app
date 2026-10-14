@@ -1445,6 +1445,99 @@ export function repositoryContract(name: string, createRepo: RepositoryFactory):
     })
   })
 
+  describe(`${name} — a deleted row takes no edits`, () => {
+    /**
+     * A client with a project, a task and a finished entry, all deleted. Any
+     * edit after that is refused and changes nothing: the fingerprint (the
+     * SQL adapter's; the memory adapter has none) covers deleted rows' clocks.
+     */
+    async function deletedClient() {
+      const { repo, tick } = fixtures()
+      const workspaceId = await seedWorkspace(repo)
+      const c = await repo.createClient({ workspaceId, name: 'Acme', color: '#ff0000' })
+      const p = await repo.createProject({
+        workspaceId,
+        name: 'Site',
+        color: '#00ff00',
+        clientId: c.id,
+      })
+      const t = await repo.createTask({ projectId: p.id, title: 'Build' })
+      const tag = await repo.createTag({ workspaceId, name: 'a', color: '#ff0000' })
+      const e = await repo.startTimer(t.id, '', 'test-device')
+      const entry = await repo.stopTimer(e.id, 0)
+      await repo.deleteClient(c.id)
+      tick()
+      const before = await repo.dataFingerprint()
+      const unchanged = async () => expect(await repo.dataFingerprint()).toBe(before)
+      return { repo, workspaceId, c, p, t, tag, entry, unchanged }
+    }
+
+    it('a client, also when only its goals change', async () => {
+      const { repo, c, unchanged } = await deletedClient()
+      await expect(repo.updateClient({ ...c, name: 'Renamed' }, c)).rejects.toThrow(/not found/i)
+      const goals = [{ id: '', label: 'Week', minutes: 600 }]
+      await expect(repo.updateClient({ ...c, goals }, c)).rejects.toThrow(/not found/i)
+      await unchanged()
+    })
+
+    it('a project', async () => {
+      const { repo, p, unchanged } = await deletedClient()
+      await expect(repo.updateProject({ ...p, name: 'Renamed' }, p)).rejects.toThrow(/not found/i)
+      await unchanged()
+    })
+
+    it('a task, also when only its tags or its done flag change', async () => {
+      const { repo, t, tag, unchanged } = await deletedClient()
+      await expect(repo.updateTask({ ...t, title: 'Renamed' }, t)).rejects.toThrow(/not found/i)
+      await expect(repo.updateTask({ ...t, tagIds: [tag.id] }, t)).rejects.toThrow(/not found/i)
+      await expect(repo.setTaskDone(t.id, true)).rejects.toThrow(/not found/i)
+      await unchanged()
+    })
+
+    it('a time entry', async () => {
+      const { repo, entry, unchanged } = await deletedClient()
+      const baseline = {
+        note: entry.note,
+        startTime: '2026-06-04T08:00:00.000Z',
+        endTime: '2026-06-04T09:00:00.000Z',
+      }
+      await expect(
+        repo.updateEntry(entry.id, { ...baseline, note: 'late' }, baseline),
+      ).rejects.toThrow(/not found/i)
+      await unchanged()
+    })
+
+    it('a workspace', async () => {
+      const { repo, tick } = fixtures()
+      const w = await repo.createWorkspace({ name: 'W', color: '#111111' })
+      await repo.createWorkspace({ name: 'Kept', color: '#222222' })
+      await repo.deleteWorkspace(w.id)
+      tick()
+      const before = await repo.dataFingerprint()
+      await expect(repo.updateWorkspace({ ...w, name: 'Renamed' }, w)).rejects.toThrow(/not found/i)
+      expect(await repo.dataFingerprint()).toBe(before)
+    })
+
+    it('a saved view', async () => {
+      const { repo, tick } = fixtures()
+      const ws = await repo.createWorkspace({ name: 'W', color: '#111111' })
+      const view = (await repo.createSavedView({
+        workspaceId: ws.id,
+        name: 'August',
+        query: { from: '2026-08-01T00:00:00.000Z', to: '2026-09-01T00:00:00.000Z' },
+        groupBy: ['client'],
+        mode: 'detailed',
+      })) as unknown as SavedView
+      await repo.deleteSavedView(view.id)
+      tick()
+      const before = await repo.dataFingerprint()
+      await expect(repo.updateSavedView({ ...view, name: 'Renamed' }, view)).rejects.toThrow(
+        /not found/i,
+      )
+      expect(await repo.dataFingerprint()).toBe(before)
+    })
+  })
+
   describe(`${name} — parallel running timers`, () => {
     it('startTimer does NOT stop other running timers', async () => {
       const { repo, taskId } = await setup()
