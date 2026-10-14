@@ -314,7 +314,8 @@ export interface TodayGoal {
 /**
  * Each of a client's monthly goals, smallest first, as today's share of it —
  * the month plan's own spread, so the dashboard and this agree. `todayMs` is
- * part of `monthMs`.
+ * part of `monthMs`. None on a day off: no share is due, so there is nothing
+ * to show.
  */
 export function todayGoals(
   monthMs: number,
@@ -323,7 +324,9 @@ export function todayGoals(
   working: ReadonlySet<string>,
   now: Date,
 ): TodayGoal[] {
-  const daily = new Map([[localDateKey(now), todayMs]])
+  const todayKey = localDateKey(now)
+  if (!working.has(todayKey)) return []
+  const daily = new Map([[todayKey, todayMs]])
   return [...goals]
     .sort((a, b) => a.minutes - b.minutes)
     .map((g) => {
