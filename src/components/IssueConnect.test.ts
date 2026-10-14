@@ -155,6 +155,22 @@ describe('IssueConnect', () => {
       expect(wrapper.find('[data-test="issue-connect-error"]').text()).toContain('ENG-123')
     })
 
+    it('says nothing once cancelled while the tracker is still being asked', async () => {
+      let answer: (state: 'unconfigured') => void = () => {}
+      const configuration = () => new Promise<'unconfigured'>((r) => (answer = r))
+      const task = await seedTask('Fix login')
+      const wrapper = mountConnect(task, {
+        linear: provider('linear', { configuration }),
+        github: provider('github'),
+      })
+      await typeId(wrapper, 'ENG-9')
+      await wrapper.find('[data-test="issue-link-cancel"]').trigger('click')
+      answer('unconfigured')
+      await flushPromises()
+
+      expect(wrapper.find('[data-test="issue-connect-error"]').exists()).toBe(false)
+    })
+
     it('says so when the tracker knows of no such issue', async () => {
       const task = await seedTask('Fix login')
       const wrapper = mountConnect(task, {

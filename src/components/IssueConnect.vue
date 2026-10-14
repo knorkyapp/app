@@ -89,6 +89,7 @@ async function connect(typed?: TypedIssueReference): Promise<void> {
     // Asked before searching: "no such issue" over an unconnected provider is a
     // diagnosis of the wrong problem, and sends the user looking at Linear.
     const state = await provider.configuration()
+    if (controller.signal.aborted) return
     if (state !== 'ready') {
       message.value = t(state === 'noScope' ? 'issues.unscoped' : 'issues.unconfigured', {
         name: name.value,
