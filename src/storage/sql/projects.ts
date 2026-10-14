@@ -98,12 +98,18 @@ export async function updateProject(
   })
 }
 
+/** Archive a project and mark its open tasks done, as `archiveClient` does. */
 export async function archiveProject(ctx: SqlContext, id: string): Promise<void> {
   return ctx.db.transaction(async (tx) => {
-    const changed = await tx.run('UPDATE projects SET archived=1, updated_at=? WHERE id=?', [
-      ctx.clock.nowIso(),
-      id,
-    ])
+    const now = ctx.clock.nowIso()
+    const changed = await tx.run(
+      'UPDATE projects SET archived=1, updated_at=?1 WHERE deleted_at IS NULL AND id=?2',
+      [now, id],
+    )
     if (changed === 0) throw new Error(`project ${id} not found`)
+    await tx.run(
+      'UPDATE tasks SET done=1, updated_at=?1 WHERE deleted_at IS NULL AND done = 0 AND project_id = ?2',
+      [now, id],
+    )
   })
 }

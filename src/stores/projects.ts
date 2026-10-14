@@ -1,6 +1,8 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { getRepository } from '@/storage'
+import { useTasksStore } from '@/stores/tasks'
+import { useTimerStore } from '@/stores/timer'
 import type { Project, NewProject } from '@/domain/types'
 
 export const useProjectsStore = defineStore('projects', () => {
@@ -64,12 +66,14 @@ export const useProjectsStore = defineStore('projects', () => {
     }
   }
 
+  /** Archive a project: as archiving a client does, for one project. */
   async function archive(id: string) {
     error.value = null
     try {
       const repo = await getRepository()
+      await useTimerStore().stopInProjects(new Set([id]))
       await repo.archiveProject(id)
-      await load()
+      await Promise.all([load(), useTasksStore().reload(), useTasksStore().loadAll()])
     } catch (e) {
       error.value = (e as Error).message
       throw e
