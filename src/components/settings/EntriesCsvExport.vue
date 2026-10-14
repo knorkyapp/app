@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { Download, FileSpreadsheet } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { getRepository } from '@/storage'
 import { buildEntriesCsv, loadEntriesCsvData } from '@/backup/entriesCsv'
@@ -8,7 +9,7 @@ import { useUiStore } from '@/stores/ui'
 import { APP_SLUG } from '@/config/app'
 import { clockNow } from '@/utils/clock'
 import { backupDatePart } from '@/utils/backupFile'
-import SettingRow from '@/components/settings/SettingRow.vue'
+import SettingsCard from '@/components/settings/SettingsCard.vue'
 
 // Every finished time entry as one CSV file, for a spreadsheet or for moving
 // to Toggl Track or Clockify (src/backup/entriesCsv.ts).
@@ -37,15 +38,29 @@ async function exportCsv(): Promise<void> {
 </script>
 
 <template>
-  <SettingRow
+  <SettingsCard
     id="backup-export-csv"
-    label-key="settings.exportCsv"
+    :icon="FileSpreadsheet"
+    title-key="settings.exportCsv"
     desc-key="settings.exportCsvDesc"
-    as="div"
   >
-    <button class="secondary" data-test="export-csv" :disabled="busy" @click="exportCsv">
-      {{ busy ? $t('settings.exportCsvRunning') : $t('settings.exportCsvButton') }}
-    </button>
-  </SettingRow>
-  <p v-if="error" class="error" role="alert" data-test="export-csv-error">{{ error }}</p>
+    <template #action>
+      <button
+        class="secondary with-icon"
+        data-test="export-csv"
+        :disabled="busy"
+        @click="exportCsv"
+      >
+        <Download :size="15" />
+        {{ busy ? $t('settings.exportCsvRunning') : $t('settings.exportCsvButton') }}
+      </button>
+    </template>
+    <p v-if="error" class="error inset" role="alert" data-test="export-csv-error">{{ error }}</p>
+  </SettingsCard>
 </template>
+
+<style scoped>
+.inset {
+  margin: 0 var(--space-3);
+}
+</style>

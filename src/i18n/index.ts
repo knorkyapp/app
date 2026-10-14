@@ -588,7 +588,7 @@ const en = {
     importContinue: 'Continue',
     backup: 'Backup',
     backupDesc:
-      'Writes all of your data to a folder as one compressed file, so you can restore it later. Every workspace goes into one file. (Desktop only.)',
+      'Copies of all your data, saved to a folder on this computer. Restore one to go back, or export your time entries.',
     backupEnabled: 'Back up automatically',
     backupEnabledDesc: `Runs on the schedule below while ${APP_NAME} is open.`,
     backupFolder: 'Backup folder',
@@ -1699,7 +1699,7 @@ const de: typeof en = {
     importContinue: 'Weiter',
     backup: 'Backup',
     backupDesc:
-      'Schreibt alle deine Daten als eine komprimierte Datei in einen Ordner, damit du sie später wiederherstellen kannst. Alle Arbeitsbereiche landen in einer Datei. (Nur Desktop.)',
+      'Kopien all deiner Daten, gespeichert in einem Ordner auf diesem Computer. Stell eine wieder her, um zurückzugehen, oder exportiere deine Zeiteinträge.',
     backupEnabled: 'Automatisch sichern',
     backupEnabledDesc: `Läuft im unten gewählten Takt, solange ${APP_NAME} geöffnet ist.`,
     backupFolder: 'Backup-Ordner',

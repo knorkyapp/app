@@ -126,6 +126,7 @@ describe('settings/backup page', () => {
   it('reports never having run, then the time of the last run', async () => {
     const w = mountPage()
     expect(w.find('[data-test="backup-status"]').text()).toContain('never')
+    expect(w.find('[data-test="backup-status"]').classes()).toContain('none')
 
     const backup = useBackupStore()
     backup.lastBackupAt = new Date(2026, 5, 18, 11, 45, 0).getTime()
@@ -135,6 +136,7 @@ describe('settings/backup page', () => {
     const text = w.find('[data-test="backup-status"]').text()
     expect(text).toContain('2026-06-18')
     expect(text).toContain(`${APP_SLUG}-backup_2026-06-18_114500.json`)
+    expect(w.find('[data-test="backup-status"]').classes()).toContain('good')
   })
 
   it('surfaces a failure', async () => {
@@ -144,6 +146,7 @@ describe('settings/backup page', () => {
     useBackupStore().lastError = 'disk full'
     await w.vm.$nextTick()
     expect(w.find('[data-test="backup-error"]').text()).toContain('disk full')
+    expect(w.find('[data-test="backup-status"]').classes()).toContain('bad')
   })
 
   it('hides the desktop-only controls on web', () => {
