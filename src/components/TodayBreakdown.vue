@@ -1,19 +1,12 @@
 <script setup lang="ts">
-import { CircleCheck } from '@lucide/vue'
+import TodayClientGroup from '@/components/TodayClientGroup.vue'
 import { useFormat } from '@/composables/useFormat'
+import type { TodayClientGroup as Group, TodayRow } from '@/composables/useTodayByClient'
 
-export interface TodayRow {
-  taskId: string
-  title: string
-  ms: number
-  known: boolean
-  done: boolean
-}
-
-// Today's total broken down per task, under the title bar's day total. Every
-// row is a button: what a click does is the owner's (TodayTotal), since the
-// side panel it opens has to outlive this popup.
-defineProps<{ totalMs: number; rows: TodayRow[] }>()
+// Today's total broken down per client, then per task, under the title bar's
+// day total. What a click on a task does is the owner's (TodayTotal), since
+// the side panel it opens has to outlive this popup.
+defineProps<{ totalMs: number; groups: Group[] }>()
 const emit = defineEmits<{ pick: [row: TodayRow] }>()
 const fmt = useFormat()
 </script>
@@ -24,40 +17,41 @@ const fmt = useFormat()
       <span>{{ $t('top.workedToday') }}</span>
       <strong>{{ fmt.duration(totalMs) }}</strong>
     </div>
-    <ul v-if="rows.length">
-      <li v-for="r in rows" :key="r.taskId">
-        <button
-          class="row"
-          :class="{ done: r.done }"
-          data-test="today-task"
-          :disabled="!r.known"
-          :title="r.known ? $t(r.done ? 'top.todayShowDone' : 'top.todayOpenTask') : undefined"
-          @click="emit('pick', r)"
-        >
-          <CircleCheck v-if="r.done" class="td-check" :size="14" :aria-label="$t('tasks.done')" />
-          <span class="td-name">{{ r.title }}</span>
-          <span class="td-time">{{ fmt.duration(r.ms) }}</span>
-        </button>
-      </li>
-    </ul>
+    <div v-if="groups.length" class="groups">
+      <TodayClientGroup
+        v-for="g in groups"
+        :key="g.clientId ?? ''"
+        :group="g"
+        @pick="emit('pick', $event)"
+      />
+    </div>
     <p v-else class="td-empty muted">{{ $t('top.todayEmpty') }}</p>
   </div>
 </template>
 
 <style scoped>
-/* the breakdown, anchored to the right edge like the other title-bar popups */
+/* The breakdown, anchored to the right edge like the other title-bar popups.
+   A raised card lit from above: a lighter top edge, a soft fall-off below. */
 .pop {
   position: absolute;
-  top: calc(100% + 2px);
+  top: calc(100% + 4px);
   right: 0;
   z-index: 50;
-  min-width: 240px;
-  max-width: 360px;
+  min-width: 260px;
+  max-width: 380px;
   padding: var(--space-2);
-  background: var(--surface);
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--surface), white 4%),
+    var(--surface) 40%,
+    color-mix(in srgb, var(--surface), black 3%)
+  );
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, white 10%, transparent),
+    0 1px 2px color-mix(in srgb, black 20%, transparent),
+    0 12px 28px color-mix(in srgb, black 28%, transparent);
 }
 /* on a phone the bar is too narrow to anchor to a button: the breakdown spans
    the screen under the title bar, like the client switcher's list */
@@ -73,43 +67,6 @@ const fmt = useFormat()
     overflow-y: auto;
   }
 }
-.pop ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  width: 100%;
-  min-height: 32px;
-  padding: var(--space-1) var(--space-2);
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.row:hover:not(:disabled),
-.row:focus-visible {
-  background: var(--surface-hover);
-}
-.row:disabled {
-  cursor: default;
-}
-.row.done .td-name {
-  color: var(--text-muted);
-}
-.td-check {
-  flex: 0 0 auto;
-  color: var(--text-muted);
-}
 .today-head {
   display: flex;
   align-items: baseline;
@@ -118,6 +75,7 @@ const fmt = useFormat()
   padding: 0 var(--space-2) var(--space-2);
   margin-bottom: var(--space-1);
   border-bottom: 1px solid var(--border);
+  box-shadow: 0 1px 0 color-mix(in srgb, white 5%, transparent);
 }
 .today-head span {
   font-size: 0.7rem;
@@ -128,18 +86,10 @@ const fmt = useFormat()
 .today-head strong {
   font-variant-numeric: tabular-nums;
 }
-.td-name {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 500;
-}
-.td-time {
-  flex: 0 0 auto;
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
 }
 .td-empty {
   margin: 0;

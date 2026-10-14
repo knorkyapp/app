@@ -388,6 +388,9 @@ const en = {
     todayShowDone: 'Show in the task list',
     workedToday: 'Worked today',
     workToday: 'Work today',
+    todayGoal: '{goal}: {done} of today’s {share}',
+    todayGoalNothingDue: '{goal}: nothing due today',
+    todayGoals: 'Today’s share done for {done} of {total} goals',
   },
   tasks: {
     nothingSelected: 'Choose a project or client',
@@ -1516,6 +1519,9 @@ const de: typeof en = {
     todayShowDone: 'In der Aufgabenliste zeigen',
     workedToday: 'Heute gearbeitet',
     workToday: 'Arbeit heute',
+    todayGoal: '{goal}: {done} von {share} für heute',
+    todayGoalNothingDue: '{goal}: heute nichts fällig',
+    todayGoals: 'Tagesanteil erreicht bei {done} von {total} Zielen',
   },
   tasks: {
     nothingSelected: 'Wähle ein Projekt oder einen Kunden',

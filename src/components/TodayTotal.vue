@@ -1,22 +1,24 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useTimerStore } from '@/stores/timer'
 import { useTasksStore } from '@/stores/tasks'
 import { useTodayTotal } from '@/composables/useTodayTotal'
+import { useTodayByClient, type TodayRow } from '@/composables/useTodayByClient'
 import { useGoToTask } from '@/composables/useGoToTask'
 import LiveClock from '@/components/LiveClock.vue'
-import TodayBreakdown, { type TodayRow } from '@/components/TodayBreakdown.vue'
+import TodayBreakdown from '@/components/TodayBreakdown.vue'
 import TaskDrawer from '@/components/TaskDrawer.vue'
 
 // The day's total in the title bar: "Work today" and a live clock, with the
-// per-task breakdown behind a click. Lives beside the search icon rather than
+// breakdown per client and task behind a click. Lives beside the search icon rather than
 // in the player pill, so it is there before the first timer of the day too.
 /** The time alone, without its words: where the bar has no room for them. */
 defineProps<{ compact?: boolean }>()
 
 const timer = useTimerStore()
 const tasks = useTasksStore()
-const { todayTotalMs, todayByTask } = useTodayTotal()
+const { todayTotalMs, todayByTask, now } = useTodayTotal()
+const { groups, refresh } = useTodayByClient(todayByTask, now)
 const goToTask = useGoToTask()
 
 const open = ref(false)
@@ -31,9 +33,19 @@ async function toggle() {
     open.value = false
     return
   }
-  await tasks.loadTotals() // refresh today's per-task totals
+  // today's per-task totals, and the month the goal shares are measured on
+  await Promise.all([tasks.loadTotals(), refresh()])
   open.value = true
 }
+
+// A timer that stops while the popup is open leaves the running set for the
+// month's finished entries, which were read before it finished.
+watch(
+  () => timer.runningEntries.map((e) => e.id).join(),
+  () => {
+    if (open.value) void refresh()
+  },
+)
 
 // An open task opens in the side panel, over whatever page is showing; a done
 // one is no longer in the open list, so the Tasks screen shows it in its
@@ -53,13 +65,19 @@ onUnmounted(() => document.removeEventListener('click', onDocClick))
 </script>
 
 <template>
-  <div ref="root" class="today" :class="{ running: timer.runningEntries.length > 0 }">
-    <button class="total" data-test="today-total" :title="$t('top.today')" @click="toggle">
+  <div ref="root" class="today" :class="{ running: timer.runningEntries.length > 0, open }">
+    <button
+      class="total"
+      data-test="today-total"
+      :title="$t('top.today')"
+      :aria-expanded="open"
+      @click="toggle"
+    >
       <span v-if="!compact" class="label" data-test="today-label">{{ $t('top.workToday') }}</span>
       <LiveClock :ms="todayTotalMs" />
     </button>
 
-    <TodayBreakdown v-if="open" :total-ms="todayTotalMs" :rows="todayByTask" @pick="pick" />
+    <TodayBreakdown v-if="open" :total-ms="todayTotalMs" :groups="groups" @pick="pick" />
 
     <!-- in <body>: the title bar must not clip or stack the side panel -->
     <Teleport to="body">
@@ -80,7 +98,10 @@ onUnmounted(() => document.removeEventListener('click', onDocClick))
    button: muted while nothing runs, the accent colour while a timer does. In
    the seven-segment style the clock carries no text of its own — segments
    painted in `currentColor` — so these colour rules are what light it up;
-   --seg-height is what sizes it. */
+   --seg-height is what sizes it.
+   Slightly raised, lit from above: a lighter top edge and a soft shadow
+   below, both mixed from the theme's own surface so every theme keeps its
+   colours. Pressed in while its popup is open. */
 .total {
   display: inline-flex;
   align-items: center;
@@ -89,18 +110,36 @@ onUnmounted(() => document.removeEventListener('click', onDocClick))
   padding: 0 var(--space-3);
   border: 1px solid var(--border);
   border-radius: 999px;
-  background: var(--surface);
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--surface), white 7%),
+    color-mix(in srgb, var(--surface), black 4%)
+  );
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, white 14%, transparent),
+    0 1px 2px color-mix(in srgb, black 22%, transparent),
+    0 2px 6px color-mix(in srgb, black 10%, transparent);
   color: var(--text-muted);
   font: inherit;
   cursor: pointer;
   transition:
     color 0.12s ease,
-    background 0.12s ease;
+    background 0.12s ease,
+    box-shadow 0.12s ease;
   --seg-height: 15px;
 }
 .total:hover {
-  background: var(--surface-hover);
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--surface-hover), white 7%),
+    color-mix(in srgb, var(--surface-hover), black 4%)
+  );
   color: var(--text);
+}
+.today.open .total,
+.total:active {
+  background: color-mix(in srgb, var(--surface), black 5%);
+  box-shadow: inset 0 1px 3px color-mix(in srgb, black 28%, transparent);
 }
 .today.running .total {
   color: var(--primary);

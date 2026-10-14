@@ -4,6 +4,7 @@ import { useTasksStore } from '@/stores/tasks'
 import { useTimerStore } from '@/stores/timer'
 import { useElapsed } from '@/composables/useElapsed'
 import { clockNow } from '@/utils/clock'
+import type { TodayRow } from '@/composables/useTodayByClient'
 
 /**
  * Today's worked time across every task — finished entries plus the live,
@@ -29,7 +30,7 @@ export function useTodayTotal() {
     return ms + timer.totalLiveCreditedMs(now.value)
   })
 
-  const todayByTask = computed(() => {
+  const todayByTask = computed<TodayRow[]>(() => {
     const map = new Map<string, number>()
     for (const [id, secs] of tasks.todayTotals) map.set(id, secs * 1000)
     for (const e of timer.runningEntries) {
@@ -52,5 +53,5 @@ export function useTodayTotal() {
       .sort((a, b) => b.ms - a.ms)
   })
 
-  return { todayTotalMs, todayByTask }
+  return { todayTotalMs, todayByTask, now }
 }
