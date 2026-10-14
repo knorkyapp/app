@@ -58,10 +58,8 @@ export async function createTag(ctx: SqlContext, input: NewTag): Promise<Tag> {
 
 /**
  * Save the fields the caller actually edited. A soft-deleted tag is not there
- * to be renamed: checked up front, because `SetClause.apply`'s plain
- * `WHERE id = ?` would otherwise write to the tombstone and bump `updated_at`
- * before the caller is told the tag does not exist — a change "the later
- * arrival wins" would carry.
+ * to be renamed: checked up front, so even an edit that changes nothing is
+ * told the tag does not exist.
  */
 export async function updateTag(ctx: SqlContext, t: Tag, baseline: Tag): Promise<Tag> {
   return ctx.db.transaction(async (tx) => {

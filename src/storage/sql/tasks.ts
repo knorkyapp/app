@@ -213,7 +213,10 @@ function saveTask(ctx: SqlContext, tx: SqlTx, t: Task, baseline: Task): Promise<
       // `task_tags` carries no timestamp of its own, so without this a
       // tag-only edit would leave no evidence anywhere — undetectable by sync,
       // reporting, or the calendar, which all read `tasks.updated_at`.
-      const changed = await sp.run('UPDATE tasks SET updated_at=? WHERE id=?', [now, t.id])
+      const changed = await sp.run(
+        'UPDATE tasks SET updated_at=? WHERE id=? AND deleted_at IS NULL',
+        [now, t.id],
+      )
       if (changed === 0) throw new Error(`task ${t.id} not found`)
     } else if (!(await taskExists(sp, t.id))) {
       // Nothing to write, but a caller saving a task that has since been
@@ -247,11 +250,10 @@ export async function updateTasks(
 
 export async function setTaskDone(ctx: SqlContext, id: string, done: boolean): Promise<void> {
   return ctx.db.transaction(async (tx) => {
-    const changed = await tx.run('UPDATE tasks SET done=?2, updated_at=?3 WHERE id=?1', [
-      id,
-      done,
-      ctx.clock.nowIso(),
-    ])
+    const changed = await tx.run(
+      'UPDATE tasks SET done=?2, updated_at=?3 WHERE id=?1 AND deleted_at IS NULL',
+      [id, done, ctx.clock.nowIso()],
+    )
     if (changed === 0) throw new Error(`task ${id} not found`)
   })
 }

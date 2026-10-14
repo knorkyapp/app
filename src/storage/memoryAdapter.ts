@@ -412,7 +412,8 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
     // unrelated field.
     async updateWorkspace(workspace: Workspace, baseline: Workspace) {
       const current = workspaces.get(workspace.id)
-      if (!current) throw new Error(`workspace ${workspace.id} not found`)
+      if (!current || current.deletedAt !== null)
+        throw new Error(`workspace ${workspace.id} not found`)
       let changed = false
       const patch: Partial<Workspace> = {}
       for (const key of WORKSPACE_DIFF_FIELDS) {
@@ -501,7 +502,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
     // right back out as this device's edit.
     async updateClient(client: ClientUpdate, baseline: Client) {
       const stored = clients.get(client.id)
-      if (!stored) throw new Error(`client ${client.id} not found`)
+      if (!stored || stored.deletedAt !== null) throw new Error(`client ${client.id} not found`)
       let changed = false
       const patch: Partial<Client> = {}
       for (const key of CLIENT_DIFF_FIELDS) {
@@ -651,7 +652,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
     // by reference — see the comment on `SAVED_VIEW_DIFF_FIELDS`.
     async updateSavedView(view: SavedView, baseline: SavedView) {
       const current = savedViews.get(view.id)
-      if (!current) throw new Error(`saved view ${view.id} not found`)
+      if (!current || current.deletedAt !== null) throw new Error(`saved view ${view.id} not found`)
       let changed = false
       const patch: Partial<SavedView> = {}
       for (const key of SAVED_VIEW_DIFF_FIELDS) {
@@ -742,7 +743,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
     // the diffed columns, so the value it validates is the one already stored.
     async updateProject(project: Project, baseline: Project) {
       const current = projects.get(project.id)
-      if (!current) throw new Error(`project ${project.id} not found`)
+      if (!current || current.deletedAt !== null) throw new Error(`project ${project.id} not found`)
       if (project.clientId) {
         const client = clients.get(project.clientId)
         if (!client) throw new Error(`client ${project.clientId} not found`)
@@ -838,7 +839,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
     // edit.
     async updateTask(task: Task, baseline: Task) {
       const current = tasks.get(task.id)
-      if (!current) throw new Error(`task ${task.id} not found`)
+      if (!current || current.deletedAt !== null) throw new Error(`task ${task.id} not found`)
       let changed = false
       const patch: Partial<Task> = {}
       for (const key of TASK_DIFF_FIELDS) {
@@ -877,7 +878,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
     },
     async setTaskDone(id: string, done: boolean) {
       const t = tasks.get(id)
-      if (!t) throw new Error(`task ${id} not found`)
+      if (!t || t.deletedAt !== null) throw new Error(`task ${id} not found`)
       tasks.set(id, { ...t, done, updatedAt: clock.nowIso() })
     },
 
@@ -1062,9 +1063,10 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
     // `duration_of` in the SQL adapter's `updateEntry`.
     async updateEntry(id: string, patch: EntryPatch, baseline: EntryPatch) {
       const e = entries.get(id)
-      if (!e) throw new Error(`entry ${id} not found`)
+      if (!e || e.deletedAt !== null) throw new Error(`entry ${id} not found`)
       const v = entryEditSchema.parse(patch)
-      if (v.taskId && !tasks.has(v.taskId)) throw new Error(`task ${v.taskId} not found`)
+      if (v.taskId && tasks.get(v.taskId)?.deletedAt !== null)
+        throw new Error(`task ${v.taskId} not found`)
 
       // edited entries are never divided: full wall-clock when finished, 0 while running
       const durationOf = (startTime: string, endTime: string | null): number =>

@@ -259,7 +259,10 @@ export async function updateClient(
       // No scalar column changed, but the goal list did. The client's own
       // clock is what the reporting layer reads, so a goals-only edit must
       // still bump it — mirrors the tags-changed branch of `updateTask`.
-      const changed = await tx.run('UPDATE clients SET updated_at=? WHERE id=?', [now, c.id])
+      const changed = await tx.run(
+        'UPDATE clients SET updated_at=? WHERE id=? AND deleted_at IS NULL',
+        [now, c.id],
+      )
       if (changed === 0) throw new Error(`client ${c.id} not found`)
     }
     if (goalsChanged) {
