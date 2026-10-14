@@ -134,7 +134,6 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     labelKey: 'integrations.token',
     descKey: 'integrations.linearTokenDesc',
     keywordKeys: ['integrations.linear'],
-    desktopOnly: true,
   },
   {
     id: 'github-token',
@@ -142,7 +141,6 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     labelKey: 'integrations.token',
     descKey: 'integrations.githubTokenDesc',
     keywordKeys: ['integrations.github'],
-    desktopOnly: true,
   },
   {
     id: 'github-repos',
@@ -150,7 +148,6 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     labelKey: 'integrations.repositories',
     descKey: 'integrations.repositoriesDesc',
     keywordKeys: ['integrations.github'],
-    desktopOnly: true,
   },
   {
     id: 'lexware-token',
@@ -166,7 +163,6 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     labelKey: 'integrations.stripReference',
     descKey: 'integrations.stripReferenceDesc',
     keywordKeys: ['integrations.linear', 'integrations.github'],
-    desktopOnly: true,
   },
   {
     id: 'keymap',

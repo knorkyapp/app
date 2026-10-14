@@ -8,7 +8,8 @@ describe('panel registry', () => {
     expect(def?.id).toBe('issues')
     expect(def?.fullRoute).toBe('/issues')
     expect(def?.titleKey).toBe('issues.title')
-    expect(def?.desktopOnly).toBe(true)
+    // the browser reaches the trackers through the account
+    expect(def?.desktopOnly).toBeFalsy()
     expect(def?.component).toBeTruthy()
   })
 
