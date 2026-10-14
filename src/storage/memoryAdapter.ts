@@ -221,14 +221,6 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
   const live = <T extends { deletedAt: string | null }>(rows: Iterable<T>): T[] =>
     [...rows].filter((r) => r.deletedAt === null)
 
-  /** Marks a project's open tasks done, as archiving it or its client does. */
-  const finishOpenTasks = (projectId: string, now: string): void => {
-    for (const t of tasks.values()) {
-      if (t.projectId !== projectId || t.deletedAt !== null || t.done) continue
-      tasks.set(t.id, { ...t, done: true, updatedAt: now })
-    }
-  }
-
   // newest first: sync can bring two running breaks (two devices offline)
   const runningBreakRow = (): Break | null =>
     live(breaks.values())
@@ -530,12 +522,8 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
     },
     async archiveClient(id: string) {
       const c = clients.get(id)
-      if (!c || c.deletedAt !== null) throw new Error(`client ${id} not found`)
-      const now = clock.nowIso()
-      clients.set(id, { ...c, archived: true, updatedAt: now })
-      for (const p of projects.values()) {
-        if (p.clientId === id && p.deletedAt === null) finishOpenTasks(p.id, now)
-      }
+      if (!c) throw new Error(`client ${id} not found`)
+      clients.set(id, { ...c, archived: true, updatedAt: clock.nowIso() })
     },
     async deleteClient(id: string) {
       const c = clients.get(id)
@@ -767,10 +755,8 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
     },
     async archiveProject(id: string) {
       const p = projects.get(id)
-      if (!p || p.deletedAt !== null) throw new Error(`project ${id} not found`)
-      const now = clock.nowIso()
-      projects.set(id, { ...p, archived: true, updatedAt: now })
-      finishOpenTasks(id, now)
+      if (!p) throw new Error(`project ${id} not found`)
+      projects.set(id, { ...p, archived: true, updatedAt: clock.nowIso() })
     },
 
     // ---- tasks ----
