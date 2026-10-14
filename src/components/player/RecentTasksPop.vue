@@ -5,6 +5,7 @@ import { useTimerStore } from '@/stores/timer'
 import { useTasksStore } from '@/stores/tasks'
 import { useTaskTotal } from '@/composables/useTaskTotal'
 import { useFormat } from '@/composables/useFormat'
+import { useOfferedTask } from '@/composables/useOfferedTask'
 import StopIcon from '@/components/icons/StopIcon.vue'
 
 // The recent-tasks quick switch under the top-bar player, laid out like the
@@ -15,6 +16,7 @@ const emit = defineEmits<{ changed: []; open: [taskId: string] }>()
 
 const timer = useTimerStore()
 const tasks = useTasksStore()
+const offered = useOfferedTask()
 const { taskTotalMs } = useTaskTotal()
 const fmt = useFormat()
 const anyRunning = computed(() => timer.runningEntries.length > 0)
@@ -32,7 +34,8 @@ const rows = computed(() => {
     const task = tasks.lookup.get(id)
     if (task === undefined) continue // task not resolvable
     const running = timer.isTaskRunning(id)
-    if (task.done && !running) continue // hide completed tasks (but never a running one)
+    // hide done tasks and archived clients' and projects' (never a running one)
+    if (!running && !offered(id)) continue
     const key = task.title.trim().toLowerCase()
     if (seenTitles.has(key)) continue // same task name already listed
     seenTitles.add(key)
