@@ -1410,6 +1410,41 @@ export function repositoryContract(name: string, createRepo: RepositoryFactory):
     })
   })
 
+  describe(`${name} — archiving closes open work`, () => {
+    async function clientWithTasks(repo: Repository) {
+      const workspaceId = await seedWorkspace(repo)
+      const c = await repo.createClient({ workspaceId, name: 'Acme', color: '#ff0000' })
+      const p = await repo.createProject({
+        workspaceId,
+        name: 'Site',
+        color: '#00ff00',
+        clientId: c.id,
+      })
+      const other = await repo.createProject({ workspaceId, name: 'Own', color: '#0000ff' })
+      const open = await repo.createTask({ projectId: p.id, title: 'Open' })
+      const elsewhere = await repo.createTask({ projectId: other.id, title: 'Elsewhere' })
+      return { c, p, open, elsewhere }
+    }
+    const isDone = async (repo: Repository, id: string) =>
+      (await repo.listTasks({ includeDone: true })).find((t) => t.id === id)?.done
+
+    it('archiving a client marks its open tasks done, and no one else’s', async () => {
+      const { repo } = fixtures()
+      const { c, open, elsewhere } = await clientWithTasks(repo)
+      await repo.archiveClient(c.id)
+      expect(await isDone(repo, open.id)).toBe(true)
+      expect(await isDone(repo, elsewhere.id)).toBe(false)
+    })
+
+    it('archiving a project marks its open tasks done, and no one else’s', async () => {
+      const { repo } = fixtures()
+      const { p, open, elsewhere } = await clientWithTasks(repo)
+      await repo.archiveProject(p.id)
+      expect(await isDone(repo, open.id)).toBe(true)
+      expect(await isDone(repo, elsewhere.id)).toBe(false)
+    })
+  })
+
   describe(`${name} — parallel running timers`, () => {
     it('startTimer does NOT stop other running timers', async () => {
       const { repo, taskId } = await setup()

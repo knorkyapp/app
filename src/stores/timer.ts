@@ -469,7 +469,12 @@ export const useTimerStore = defineStore('timer', () => {
 
   /** Bank + close one running entry, then rebalance the rest. */
   async function stop(id: string) {
-    const seg = segments.get(id)
+    const entry = runningEntries.value.find((e) => e.id === id)
+    // Another device's entry not yet seen by a beat is credited as `stopAll`
+    // credits it: from its owner's last beat.
+    const seg =
+      segments.get(id) ??
+      (entry ? segmentFor(entry, clockNow(), speedFor(runningEntries.value.length)) : undefined)
     if (!seg) return
     error.value = null
     markLocalMutation()
@@ -524,6 +529,16 @@ export const useTimerStore = defineStore('timer', () => {
       error.value = (e as Error).message
       throw e
     }
+  }
+
+  /** Stop every running timer, on any device, whose task is in one of
+   *  `projectIds` — before those projects are archived. */
+  async function stopInProjects(projectIds: ReadonlySet<string>) {
+    if (runningEntries.value.length === 0) return
+    const repo = await getRepository()
+    const all = await repo.listTasks({ includeDone: true })
+    const inScope = new Set(all.filter((t) => projectIds.has(t.projectId)).map((t) => t.id))
+    for (const e of runningEntries.value.filter((x) => inScope.has(x.taskId))) await stop(e.id)
   }
 
   /** Resume a set of tasks in parallel (used by Play after a stop). */
@@ -703,6 +718,7 @@ export const useTimerStore = defineStore('timer', () => {
     startAlongside,
     stop,
     stopAll,
+    stopInProjects,
     resumeTasks,
     persistRunning,
     freezeWrites,

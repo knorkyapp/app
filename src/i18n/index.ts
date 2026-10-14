@@ -178,7 +178,8 @@ const en = {
     empty: 'No clients yet. Add your first one to get started.',
     add: 'Add client',
     newSubtitle: 'Set a name, color, and billing details for the new client.',
-    archiveHint: 'Hide this client from the sidebar. You can restore it later.',
+    archiveHint:
+      'Hide this client from the sidebar. Its running timers stop and its open tasks are marked done. You can restore it later.',
     deleteHint: 'Permanently remove this client and all of its projects, tasks, and time.',
     goalSection: 'Work-time goals',
     goalAdd: 'Add goal',
@@ -457,7 +458,8 @@ const en = {
     rateHint: 'Leave empty to inherit the rate from the client or workspace.',
     notFound: 'Project not found.',
     wasDeleted: 'This project was deleted, possibly on another device.',
-    archiveHint: 'Hide this project from the sidebar. Its tracked time is kept.',
+    archiveHint:
+      'Hide this project from the sidebar. Its running timers stop and its open tasks are marked done. Its tracked time is kept.',
     archivedHint: 'This project is archived.',
   },
   task: {
@@ -1321,7 +1323,8 @@ const de: typeof en = {
     empty: 'Noch keine Kunden. Füge deinen ersten hinzu, um zu starten.',
     add: 'Kunde hinzufügen',
     newSubtitle: 'Lege Name, Farbe und Abrechnungsdetails für den neuen Kunden fest.',
-    archiveHint: 'Diesen Kunden aus der Seitenleiste ausblenden. Später wiederherstellbar.',
+    archiveHint:
+      'Diesen Kunden aus der Seitenleiste ausblenden. Laufende Timer stoppen, offene Aufgaben werden als erledigt markiert. Später wiederherstellbar.',
     deleteHint: 'Diesen Kunden und alle Projekte, Aufgaben und Zeiten dauerhaft entfernen.',
     goalSection: 'Arbeitszeit-Ziele',
     goalAdd: 'Ziel hinzufügen',
@@ -1595,7 +1598,8 @@ const de: typeof en = {
     rateHint: 'Leer lassen, um den Satz von Kunde oder Arbeitsbereich zu übernehmen.',
     notFound: 'Projekt nicht gefunden.',
     wasDeleted: 'Dieses Projekt wurde gelöscht, möglicherweise auf einem anderen Gerät.',
-    archiveHint: 'Dieses Projekt aus der Seitenleiste ausblenden. Erfasste Zeit bleibt erhalten.',
+    archiveHint:
+      'Dieses Projekt aus der Seitenleiste ausblenden. Laufende Timer stoppen, offene Aufgaben werden als erledigt markiert. Erfasste Zeit bleibt erhalten.',
     archivedHint: 'Dieses Projekt ist archiviert.',
   },
   task: {
