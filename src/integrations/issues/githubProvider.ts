@@ -1,4 +1,3 @@
-import { getSecret } from '@/integrations/secrets'
 import {
   type ExternalIssue,
   IssueApiError,
@@ -8,11 +7,17 @@ import {
   type TokenCheck,
 } from './types'
 import { loadRepos } from './githubRepos'
-import { type Transport, tauriTransport } from '@/integrations/transport'
+import { type Transport, type TransportResponse, tauriTransport } from '@/integrations/transport'
+import {
+  GITHUB_ACCOUNT,
+  GITHUB_ENDPOINT,
+  githubAccess,
+  githubHeaders,
+  type GithubAccess,
+} from './githubAccess'
 import { APP_NAME } from '@/config/app'
 
-export const GITHUB_ENDPOINT = 'https://api.github.com'
-export const GITHUB_ACCOUNT = 'github'
+export { GITHUB_ACCOUNT, GITHUB_ENDPOINT }
 /**
  * The classic token form, with the scope it needs already ticked.
  *
@@ -111,16 +116,6 @@ function toIssues(nodes: GithubNode[]): ExternalIssue[] {
   return out
 }
 
-function headers(token: string): Record<string, string> {
-  return {
-    Authorization: `Bearer ${token}`,
-    Accept: 'application/vnd.github+json',
-    // Pinning the version means a future default cannot reshape these payloads
-    // underneath us without a code change.
-    'X-GitHub-Api-Version': '2022-11-28',
-  }
-}
-
 /** Seconds until the limit lifts. GitHub says it two ways and neither is always
  *  present: `retry-after` is already a delta, `x-ratelimit-reset` is an absolute
  *  Unix timestamp in *seconds* (Linear's equivalent header is in milliseconds —
@@ -159,22 +154,17 @@ interface ExecuteOptions {
  *  an IssueApiError. Shared by search, suggest and get so a change to the
  *  rate-limit or auth handling can't drift apart. */
 async function execute<T>(
-  transport: Transport,
+  access: GithubAccess,
   path: string,
   signal?: AbortSignal,
   options: ExecuteOptions = {},
 ): Promise<T | null> {
-  const token = await getSecret(GITHUB_ACCOUNT)
-  if (!token) throw new IssueApiError('auth', 'No GitHub token configured')
-
   let response
   try {
-    response = await transport(`${GITHUB_ENDPOINT}${path}`, {
-      method: 'GET',
-      headers: headers(token),
-      signal,
-    })
+    response = await access.get(path, signal)
   } catch (err) {
+    // already in these terms: no token stored, or our server's refusal
+    if (err instanceof IssueApiError) throw err
     // As with Linear: the real plugin-http transport does not throw a
     // DOMException on cancellation, so the caller-owned signal is the only
     // reliable way to tell an abort from a genuine network failure.
@@ -224,8 +214,9 @@ const REPO_PAGE_LIMIT = 3
  */
 export async function listRepos(
   signal?: AbortSignal,
-  transport: Transport = tauriTransport,
+  transport?: Transport,
 ): Promise<GithubRepoSummary[]> {
+  const access = githubAccess(transport)
   const found: GithubRepoSummary[] = []
   for (let page = 1; page <= REPO_PAGE_LIMIT; page += 1) {
     const params = new URLSearchParams({
@@ -234,7 +225,7 @@ export async function listRepos(
       sort: 'updated',
       direction: 'desc',
     })
-    const nodes = await execute<RepoNode[]>(transport, `/user/repos?${params.toString()}`, signal)
+    const nodes = await execute<RepoNode[]>(access, `/user/repos?${params.toString()}`, signal)
     if (!nodes?.length) break
     for (const node of nodes) {
       // a repository with no full name is one we could not name in a query
@@ -268,14 +259,19 @@ export async function listRepos(
 export async function canAccessRepo(
   fullName: string,
   signal?: AbortSignal,
-  transport: Transport = tauriTransport,
+  transport?: Transport,
 ): Promise<boolean> {
   // Re-checked here rather than trusted: this value reaches a URL path, and the
   // callers parse it from something the user typed.
   if (!/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(fullName)) return false
-  const found = await execute<{ full_name?: string }>(transport, `/repos/${fullName}`, signal, {
-    missingAsNull: true,
-  })
+  const found = await execute<{ full_name?: string }>(
+    githubAccess(transport),
+    `/repos/${fullName}`,
+    signal,
+    {
+      missingAsNull: true,
+    },
+  )
   return found !== null
 }
 
@@ -300,7 +296,14 @@ function searchPath(q: string, sorted: boolean): string {
   return `/search/issues?${params.toString()}`
 }
 
-export function createGithubProvider(transport: Transport = tauriTransport): IssueProvider {
+/** GitHub with the token the desktop keychain holds, else the one kept in
+ *  the account — in the browser, only that one. A `transport` given means the
+ *  keychain path over it. */
+export function createGithubProvider(transport?: Transport): IssueProvider {
+  return createGithubProviderOver(githubAccess(transport))
+}
+
+export function createGithubProviderOver(access: GithubAccess): IssueProvider {
   return {
     id: 'github',
 
@@ -309,7 +312,7 @@ export function createGithubProvider(transport: Transport = tauriTransport): Iss
     // Which half is missing is the caller's to report — saving a token and then
     // being told to connect GitHub is not a diagnosis anyone can act on.
     async configuration() {
-      if ((await getSecret(GITHUB_ACCOUNT)) === null) return 'noToken'
+      if (!(await access.hasKey())) return 'noToken'
       return (await loadRepos()).length === 0 ? 'noScope' : 'ready'
     },
 
@@ -319,7 +322,7 @@ export function createGithubProvider(transport: Transport = tauriTransport): Iss
       // The term goes in unquoted so a user's own qualifiers ("label:bug",
       // "author:dana") still work — the box searches GitHub, not a substring.
       const data = await execute<{ items?: GithubNode[] }>(
-        transport,
+        access,
         searchPath(`${query} ${repoScope(repos)}`, false),
         signal,
       )
@@ -335,7 +338,7 @@ export function createGithubProvider(transport: Transport = tauriTransport): Iss
       if (options.assignedToMe) terms.push('assignee:@me')
       if (options.openOnly) terms.push('is:open')
       const data = await execute<{ items?: GithubNode[] }>(
-        transport,
+        access,
         searchPath(terms.join(' '), true),
         signal,
       )
@@ -352,12 +355,9 @@ export function createGithubProvider(transport: Transport = tauriTransport): Iss
       const found: ExternalIssue[] = []
       for (const repo of await loadRepos()) {
         // the issues endpoint serves pull requests too, so one call covers both
-        const node = await execute<GithubNode>(
-          transport,
-          `/repos/${repo}/issues/${number}`,
-          signal,
-          { missingAsNull: true },
-        )
+        const node = await execute<GithubNode>(access, `/repos/${repo}/issues/${number}`, signal, {
+          missingAsNull: true,
+        })
         if (node) found.push(toIssue(node, repo))
       }
       return found
@@ -371,7 +371,7 @@ export function createGithubProvider(transport: Transport = tauriTransport): Iss
       if (!key) return null
       // The issues endpoint serves pull requests too, so one call covers both.
       const node = await execute<GithubNode>(
-        transport,
+        access,
         `/repos/${key.repo}/issues/${key.number}`,
         signal,
         { missingAsNull: true },
@@ -406,16 +406,19 @@ export async function verifyToken(
   try {
     const response = await transport(`${GITHUB_ENDPOINT}/user`, {
       method: 'GET',
-      headers: headers(token),
+      headers: githubHeaders(token),
     })
-    if (response.status === 401 || response.status === 403) {
-      return { ok: false, message: 'Authentication failed' }
-    }
-    if (!response.ok) return { ok: false, message: `GitHub returned ${response.status}` }
-    const body = (await response.json()) as { login?: string }
-    if (!body.login) return { ok: false, message: 'Unexpected response from GitHub' }
-    return { ok: true, name: body.login }
+    return await readUser(response)
   } catch (err) {
     return { ok: false, message: (err as Error).message }
   }
+}
+
+/** GitHub's answer to `GET /user`, as a check. */
+export async function readUser(response: TransportResponse): Promise<TokenCheck> {
+  if (response.status === 401 || response.status === 403) return { ok: false, reason: 'rejected' }
+  if (!response.ok) return { ok: false, reason: 'unexpected' }
+  const body = (await response.json()) as { login?: string } | null
+  if (!body?.login) return { ok: false, reason: 'unexpected' }
+  return { ok: true, name: body.login }
 }

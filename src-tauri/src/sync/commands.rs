@@ -17,7 +17,7 @@ use crate::auth::session::Session;
 use crate::auth::{AuthError, AuthState};
 use crate::db_handle::AppDb;
 use crate::sync::controller::{FirstRunChoice, Prepared, SyncController, SyncStatusView};
-use crate::sync::http::ChangeRecord;
+use crate::sync::http::{ApiError, ChangeRecord};
 use crate::sync::rejections::{self, Rejection};
 
 type R<T> = Result<T, String>;
@@ -178,6 +178,54 @@ pub async fn sync_mcp_resource(
     sync.mcp_resource(auth.tokens.clone(), &session).await
 }
 
+/// Why a [`sync_integrations`] request failed, sorted the way the
+/// frontend's `ApiError` sorts its own (`src/sync/apiClient.ts`), so one
+/// reading serves both the web app and the desktop.
+#[derive(Debug, PartialEq, Eq, serde::Serialize)]
+pub struct IntegrationsFailure {
+    /// `retryable`, `unauthorized`, `upgrade-required` or `refused`.
+    kind: &'static str,
+    /// The API's status, for a refusal.
+    status: Option<u16>,
+    message: String,
+}
+
+impl From<ApiError> for IntegrationsFailure {
+    fn from(err: ApiError) -> Self {
+        let message = err.to_string();
+        let (kind, status) = match err {
+            ApiError::Retryable(_) => ("retryable", None),
+            ApiError::Unauthorized => ("unauthorized", Some(401)),
+            ApiError::UpgradeRequired => ("upgrade-required", Some(426)),
+            ApiError::Refused(code, _) => ("refused", Some(code)),
+        };
+        Self {
+            kind,
+            status,
+            message,
+        }
+    }
+}
+
+/// One request to the data server's `/integrations/*` with this device's
+/// sign-in: the Linear and GitHub tokens the user keeps in their account.
+/// Needs a sign-in, not sync. The answer's body as it came.
+#[tauri::command]
+pub async fn sync_integrations(
+    auth: State<'_, AuthState>,
+    sync: State<'_, SyncController>,
+    method: String,
+    path: String,
+    body: Option<String>,
+) -> Result<String, IntegrationsFailure> {
+    let session = current_session(&auth)
+        .await
+        .map_err(|_| IntegrationsFailure::from(ApiError::Unauthorized))?;
+    sync.integrations(auth.tokens.clone(), &session, &method, &path, body)
+        .await
+        .map_err(IntegrationsFailure::from)
+}
+
 /// Clears `knorky.sync.pausedForProtocol`. Nothing calls this automatically:
 /// it is for a "the sync server was updated, try again" affordance, and lets
 /// the frontend's tests exercise the pause path.
@@ -191,6 +239,24 @@ pub async fn sync_clear_pause(sync: State<'_, SyncController>) -> R<()> {
 mod tests {
     use super::*;
     use crate::sync::controller::DisableError;
+
+    /// The frontend reads `kind` and `status` as its own `ApiError`'s.
+    #[test]
+    fn an_integrations_failure_is_sorted_as_the_frontend_sorts_it() {
+        let wire = |err| serde_json::to_value(IntegrationsFailure::from(err)).unwrap();
+        assert_eq!(wire(ApiError::Unauthorized)["kind"], "unauthorized");
+        let refused = wire(ApiError::Refused(404, "no Linear key is stored".into()));
+        assert_eq!(refused["kind"], "refused");
+        assert_eq!(refused["status"], 404);
+        assert!(refused["message"]
+            .as_str()
+            .unwrap()
+            .contains("no Linear key is stored"));
+        assert_eq!(
+            wire(ApiError::Retryable("x".into()))["status"],
+            serde_json::Value::Null
+        );
+    }
 
     /// The frontend's sync UI matches on this exact prefix —
     /// pinned at the boundary this file owns, even though the

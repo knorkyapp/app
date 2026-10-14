@@ -3,7 +3,7 @@ import { ApiClient } from '@/sync/apiClient'
 import { integrationsRevision } from '@/integrations/revision'
 import { createLinearProviderOver } from './linearProvider'
 import { IssueApiError } from './types'
-import { webLinearAccess } from './webLinearAccess'
+import { accountLinearAccess } from './accountLinearAccess'
 
 const SESSION_TOKEN = 'session-token'
 
@@ -29,7 +29,7 @@ const wrapped =
   (status: number, body: unknown, rateLimitReset: string | null = null) =>
   (): [number, unknown] => [200, { status, rateLimitReset, body }]
 
-describe('webLinearAccess', () => {
+describe('accountLinearAccess', () => {
   it('searches Linear through the server, signed in with the session, not the key', async () => {
     const api = server({
       'POST /integrations/linear/graphql': wrapped(200, {
@@ -40,7 +40,7 @@ describe('webLinearAccess', () => {
         },
       }),
     })
-    const provider = createLinearProviderOver(webLinearAccess(api.client))
+    const provider = createLinearProviderOver(accountLinearAccess(api.client))
 
     const issues = await provider.search('login')
 
@@ -56,10 +56,12 @@ describe('webLinearAccess', () => {
   it("reads Linear's own refusal and rate limit from the wrapped answer", async () => {
     const reset = String(Date.now() + 30_000)
     const refused = createLinearProviderOver(
-      webLinearAccess(server({ 'POST /integrations/linear/graphql': wrapped(401, null) }).client),
+      accountLinearAccess(
+        server({ 'POST /integrations/linear/graphql': wrapped(401, null) }).client,
+      ),
     )
     const limited = createLinearProviderOver(
-      webLinearAccess(
+      accountLinearAccess(
         server({ 'POST /integrations/linear/graphql': wrapped(429, null, reset) }).client,
       ),
     )
@@ -71,7 +73,7 @@ describe('webLinearAccess', () => {
   })
 
   it('calls a missing key an auth problem, so the import stops asking', async () => {
-    const access = webLinearAccess(
+    const access = accountLinearAccess(
       server({
         'POST /integrations/linear/graphql': () => [404, { error: 'no Linear key is stored' }],
       }).client,
@@ -84,7 +86,7 @@ describe('webLinearAccess', () => {
   })
 
   it('has no key, and sends nothing, while signed out', async () => {
-    const access = webLinearAccess(async () => null)
+    const access = accountLinearAccess(async () => null)
 
     expect(await access.hasKey()).toBe(false)
     expect(await createLinearProviderOver(access).configuration()).toBe('noToken')
@@ -92,7 +94,7 @@ describe('webLinearAccess', () => {
   })
 
   it('reports whether the server holds a key', async () => {
-    const access = webLinearAccess(
+    const access = accountLinearAccess(
       server({ 'GET /integrations/linear': () => [200, { available: true, connected: true }] })
         .client,
     )
@@ -104,29 +106,29 @@ describe('webLinearAccess', () => {
     const api = server({ 'PUT /integrations/linear/key': () => [200, { name: 'Ada' }] })
     const before = integrationsRevision.value
 
-    const check = await webLinearAccess(api.client).saveKey('lin_api_x')
+    const check = await accountLinearAccess(api.client).saveKey('lin_api_x')
 
     expect(check).toEqual({ ok: true, name: 'Ada' })
     expect(JSON.parse(String(api.calls[0].init.body))).toEqual({ key: 'lin_api_x' })
     expect(integrationsRevision.value).toBe(before + 1)
   })
 
-  it("passes on the server's reason when Linear rejects the key", async () => {
+  it('says Linear rejected the key, for the screen to word', async () => {
     const api = server({
       'PUT /integrations/linear/key': () => [400, { error: 'Linear rejected the key' }],
     })
     const before = integrationsRevision.value
 
-    const check = await webLinearAccess(api.client).saveKey('lin_api_bad')
+    const check = await accountLinearAccess(api.client).saveKey('lin_api_bad')
 
-    expect(check).toEqual({ ok: false, message: 'Linear rejected the key' })
+    expect(check).toEqual({ ok: false, reason: 'rejected' })
     expect(integrationsRevision.value).toBe(before)
   })
 
   it('deletes the stored key', async () => {
     const api = server({ 'DELETE /integrations/linear/key': () => [204, null] })
 
-    await webLinearAccess(api.client).deleteKey()
+    await accountLinearAccess(api.client).deleteKey()
 
     expect(api.calls.map((c) => `${c.init.method} ${c.path}`)).toEqual([
       'DELETE /integrations/linear/key',

@@ -61,6 +61,7 @@ pub fn test_config(issuer: &str, audience: &str, fetch_base: Option<&str>) -> Co
         cors_allowed_origins: Vec::new(),
         integration_key_secret: None,
         linear_api_url: "http://127.0.0.1:9/unused".to_string(),
+        github_api_url: "http://127.0.0.1:9".to_string(),
         mcp_resource: None,
     }
 }
