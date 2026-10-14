@@ -159,6 +159,8 @@ export class SyncController {
   private connected = false
   private subject: string | null = null
   private paused = false
+  /** Another tab syncs this browser's database (`standBy`). */
+  private standby = false
   private latest: SyncStatusView = offView()
   private stopWatcher: (() => void) | null = null
   private readonly connector: SyncConnector
@@ -493,6 +495,37 @@ export class SyncController {
     })
   }
 
+  /**
+   * Another tab of this browser takes over syncing the database all tabs
+   * share. On a phone PowerSync syncs from one tab at a time, and a second
+   * tab's connect waits, without end, for the first to let go.
+   *
+   * The disconnect goes first, outside the transition lock: a connect still
+   * waiting for the other tab holds that lock, and only the disconnect
+   * releases it.
+   */
+  standBy(): Promise<void> {
+    this.standby = true
+    this.connected = false
+    this.stopWatching()
+    void this.db.disconnect().catch(() => undefined)
+    return this.lock.run(async () => {
+      if (!this.standby) return
+      await this.halt()
+      await this.publishElsewhere()
+    })
+  }
+
+  /** This tab syncs again, if sync is on here and it stood by for another. */
+  takeOver(): Promise<void> {
+    return this.lock.run(async () => {
+      if (!this.standby) return
+      this.standby = false
+      if (this.api && this.subject !== null) await this.start(this.api)
+      else await this.publishIdle()
+    })
+  }
+
   // ---- internals ----
 
   private apiFor(session: SyncSession, tokens: AccessTokenSource): SyncApi {
@@ -567,9 +600,22 @@ export class SyncController {
       await this.publishIdle()
       return
     }
+    if (this.standby) {
+      this.connected = false
+      await this.publishElsewhere()
+      return
+    }
     this.connected = true
-    await this.db.connect(this.connector)
+    // Watching first: a connect can wait a long time — for another tab's
+    // sync to let go — and the status must say "syncing" meanwhile, not "off".
     this.watch()
+    try {
+      await this.db.connect(this.connector)
+    } catch (err) {
+      this.connected = false
+      this.stopWatching()
+      throw err
+    }
   }
 
   /** Connects again with the API it last used, if it was connected. */
@@ -619,6 +665,14 @@ export class SyncController {
       ...statusView(IDLE_SNAPSHOT, pending, rejections, false, null),
       state: 'stuck',
       message,
+    })
+  }
+
+  private async publishElsewhere(): Promise<void> {
+    const { pending, rejections } = await this.countsOrZero()
+    this.publish({
+      ...statusView(IDLE_SNAPSHOT, pending, rejections, false, null),
+      state: 'elsewhere',
     })
   }
 

@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { ApiError, PROTOCOL, type AccessTokenSource } from './api'
 import { SyncController, type SyncMarkers, type SyncSession } from './controller'
 import { listRejections } from './rejections'
@@ -235,6 +235,58 @@ describe('launch', () => {
     const again = await harness({ ps: h.ps, markers: h.markers })
     expect(await again.controller.resume(h.session, h.tokens)).toBe(false)
     expect(again.controller.latestStatus().message).toMatch(/^RESYNC_NEEDED/)
+  })
+})
+
+describe('another tab syncing', () => {
+  async function relaunched(h: Harness): Promise<Harness> {
+    await enabled(h)
+    return harness({ ps: h.ps, markers: h.markers })
+  }
+
+  it('stands by at launch without connecting, and says another tab syncs', async () => {
+    const h = await relaunched(await harness())
+    await h.controller.standBy()
+    expect(await h.controller.resume(h.session, h.tokens)).toBe(true)
+    expect(h.ps.connected).toBe(false)
+    expect(h.controller.latestStatus().state).toBe('elsewhere')
+  })
+
+  it('takes over again: connects and watches the status', async () => {
+    const h = await relaunched(await harness())
+    await h.controller.standBy()
+    await h.controller.resume(h.session, h.tokens)
+    await h.controller.takeOver()
+    expect(h.ps.connected).toBe(true)
+    h.ps.setStatus({ connected: true })
+    await vi.waitFor(() => expect(h.controller.latestStatus().state).toBe('online'))
+  })
+
+  it('lets go of a connected sync', async () => {
+    const h = await relaunched(await harness())
+    await h.controller.resume(h.session, h.tokens)
+    await h.controller.standBy()
+    expect(h.ps.connected).toBe(false)
+    expect(h.controller.latestStatus().state).toBe('elsewhere')
+  })
+
+  it('says "connecting" while a connect waits, and stands by out of it', async () => {
+    const h = await relaunched(await harness())
+    h.ps.holdConnect = true
+    const resumed = h.controller.resume(h.session, h.tokens)
+    await vi.waitFor(() => expect(h.controller.latestStatus().state).toBe('connecting'))
+    await h.controller.standBy()
+    await resumed
+    expect(h.ps.connected).toBe(false)
+    expect(h.controller.latestStatus().state).toBe('elsewhere')
+  })
+
+  it('does not connect on taking over when sync is off here', async () => {
+    const h = await harness()
+    await h.controller.standBy()
+    await h.controller.takeOver()
+    expect(h.ps.connects).toBe(0)
+    expect(h.controller.latestStatus().state).toBe('off')
   })
 })
 
