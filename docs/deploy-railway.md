@@ -74,8 +74,8 @@ Railway holds (`preserve()`). Set them once under each service's
   reference.
 - **api `SYNC_SIGNING_KEY`** — generate a fresh one for production, never
   reuse the local `.env` one: `docker compose run --rm api gen-key`.
-- **api `INTEGRATION_KEY_SECRET`** — seals the Linear keys users store for
-  the web app: `docker compose run --rm api gen-secret`. Keep it: a new one
+- **api `INTEGRATION_KEY_SECRET`** — seals the Linear and GitHub tokens
+  users keep in their account: `docker compose run --rm api gen-secret`. Keep it: a new one
   makes every stored key unreadable, and users enter theirs again.
 
 Everything else is in the file, with a comment where the reason is not

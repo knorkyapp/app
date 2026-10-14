@@ -32,40 +32,52 @@ vi.mock('@/integrations/issues/linearProvider', async (actual) => ({
   verifyToken: (token: string) => verify(token),
 }))
 
-// The desktop page: tokens in the OS keychain (mocked above). The browser's
-// Linear card, which stores through the server, is covered further down.
-const linear = { onServer: false }
-vi.mock('@/integrations/issues/linearAccess', async (actual) => ({
+// The desktop page by default: tokens in the OS keychain (mocked above). The
+// browser's cards, which store through the server, are covered further down.
+const platform = { onlyAccount: false }
+vi.mock('@/integrations/accountKeys', async (actual) => ({
   ...(await actual<object>()),
-  linearKeyOnServer: () => linear.onServer,
+  tokensOnlyInAccount: () => platform.onlyAccount,
 }))
 
-// The browser's Linear key, held by the server: a fake of the server's side.
-const server = { key: null as string | null, accepts: 'lin_api_good' }
-vi.mock('@/integrations/issues/webLinearAccess', async () => {
-  const { integrationsChanged } = await import('@/integrations/revision')
-  const viewer = { data: { viewer: { id: 'u', name: 'Ada' } } }
-  return {
-    webLinearAccess: () => ({
-      hasKey: async () => server.key !== null,
-      send: async () => ({
-        status: 200,
-        ok: true,
-        headers: { get: () => null },
-        json: async () => viewer,
-      }),
-      saveKey: async (key: string) => {
-        if (key !== server.accepts) return { ok: false, message: 'Linear rejected the key' }
-        server.key = key
-        integrationsChanged()
-        return { ok: true, name: 'Ada' }
-      },
-      deleteKey: async () => {
-        server.key = null
-        integrationsChanged()
-      },
-    }),
+// Our server's `/integrations/*`: a fake of its side, signed in or not.
+const server = {
+  signedIn: false,
+  available: true,
+  keys: {} as Record<string, string | null>,
+  accepts: { linear: 'lin_api_good', github: 'ghp_good' } as Record<string, string>,
+}
+vi.mock('@/integrations/accountApi', async () => {
+  const { ApiError } = await import('@/sync/apiClient')
+  const answers: Record<string, unknown> = {
+    linear: {
+      status: 200,
+      rateLimitReset: null,
+      body: { data: { viewer: { id: 'u', name: 'Ada' } } },
+    },
+    github: { status: 200, headers: {}, body: { login: 'octo' } },
   }
+  const api = {
+    async send(path: string, init: RequestInit): Promise<string> {
+      const [, , provider, route] = path.split('/')
+      const method = init.method ?? 'GET'
+      if (method === 'GET' && !route)
+        return JSON.stringify({ available: server.available, connected: !!server.keys[provider] })
+      if (method === 'PUT' && route === 'key') {
+        const { key } = JSON.parse(String(init.body)) as { key: string }
+        if (key !== server.accepts[provider]) throw new ApiError('refused', 'rejected', 400)
+        server.keys[provider] = key
+        return JSON.stringify({ name: 'Ada' })
+      }
+      if (method === 'DELETE') {
+        server.keys[provider] = null
+        return ''
+      }
+      if (method === 'POST') return JSON.stringify(answers[provider])
+      throw new ApiError('refused', 'no route', 404)
+    },
+  }
+  return { accountApi: async () => (server.signedIn ? api : null) }
 })
 
 const openExternal = vi.fn()
@@ -87,6 +99,7 @@ import { getSecret, setSecret, deleteSecret, SecretUnavailableError } from '@/in
 import { useSettingsStore } from '@/stores/settings'
 import { saveRepos } from '@/integrations/issues/githubRepos'
 import { APP_NAME, settingKey } from '@/config/app'
+import { i18n } from '@/i18n'
 
 const statusOf = (wrapper: ReturnType<typeof mount>, provider: string) =>
   wrapper.find(`[data-source="${provider}"] [data-test="provider-status"]`)
@@ -95,8 +108,10 @@ describe('Integrations settings', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     secrets.store = {}
-    linear.onServer = false
-    server.key = null
+    platform.onlyAccount = false
+    server.signedIn = false
+    server.available = true
+    server.keys = {}
     localStorage.clear()
     verify.mockReset()
     verifyGh.mockReset()
@@ -497,10 +512,111 @@ describe('Integrations settings', () => {
     expect(unavailable.find('[data-test="linear-save"]').attributes('disabled')).toBeDefined()
   })
 
-  /** In the browser, which has no keychain: the key goes to the server. */
-  describe('Linear in the browser', () => {
+  /** On the desktop, signed in to a server that can seal tokens. */
+  describe('choosing where the token is kept', () => {
     beforeEach(() => {
-      linear.onServer = true
+      server.signedIn = true
+      verify.mockResolvedValue({ ok: true, name: 'Dana' })
+    })
+
+    async function enter(wrapper: ReturnType<typeof mount>, token: string): Promise<void> {
+      await wrapper.find('[data-test="linear-token"]').setValue(token)
+      await wrapper.find('[data-test="linear-save"]').trigger('click')
+      await flushPromises()
+    }
+
+    it('asks before storing, and keeps it in the keychain for "only this device"', async () => {
+      const wrapper = mount(Integrations, { attachTo: document.body })
+      await flushPromises()
+      await enter(wrapper, 'lin_api_good')
+
+      expect(wrapper.find('[data-test="token-place-dialog"]').exists()).toBe(true)
+      expect(secrets.store.linear ?? null).toBeNull()
+
+      await wrapper.find('[data-test="token-place-device"]').trigger('click')
+      await flushPromises()
+
+      expect(secrets.store.linear).toBe('lin_api_good')
+      expect(server.keys.linear ?? null).toBeNull()
+      expect(wrapper.find('[data-test="linear-place"]').text()).toContain('on this device')
+      wrapper.unmount()
+    })
+
+    it('stores it in the account, sealed by the server, never in the keychain', async () => {
+      const wrapper = mount(Integrations)
+      await flushPromises()
+      await enter(wrapper, 'lin_api_good')
+      await wrapper.find('[data-test="token-place-account"]').trigger('click')
+      await flushPromises()
+
+      expect(server.keys.linear).toBe('lin_api_good')
+      expect(setSecret).not.toHaveBeenCalled()
+      expect(wrapper.find('[data-test="linear-ok"]').text()).toContain('Ada')
+      expect(wrapper.find('[data-test="linear-place"]').text()).toContain('in your account')
+      expect(statusOf(wrapper, 'linear').text()).toBe('Connected')
+    })
+
+    it('stores nothing when the question is cancelled', async () => {
+      const wrapper = mount(Integrations)
+      await flushPromises()
+      await enter(wrapper, 'lin_api_good')
+      await wrapper.find('[data-test="token-place-cancel"]').trigger('click')
+      await flushPromises()
+
+      expect(wrapper.find('[data-test="token-place-dialog"]').exists()).toBe(false)
+      expect(secrets.store.linear ?? null).toBeNull()
+      expect(server.keys.linear ?? null).toBeNull()
+      expect(wrapper.find('[data-test="linear-token"]').exists()).toBe(true)
+    })
+
+    it('asks in German, too', async () => {
+      i18n.global.locale.value = 'de'
+      try {
+        const wrapper = mount(Integrations)
+        await flushPromises()
+        await enter(wrapper, 'lin_api_good')
+
+        const dialog = wrapper.find('[data-test="token-place-dialog"]')
+        expect(dialog.text()).toContain('Wo soll der Token gespeichert werden?')
+        expect(dialog.text()).toContain('Nur auf diesem Gerät')
+        expect(dialog.text()).toContain('In meinem Konto')
+      } finally {
+        i18n.global.locale.value = 'en'
+      }
+    })
+
+    it('does not ask when the server cannot store tokens', async () => {
+      server.available = false
+      const wrapper = mount(Integrations)
+      await flushPromises()
+      await enter(wrapper, 'lin_api_good')
+
+      expect(wrapper.find('[data-test="token-place-dialog"]').exists()).toBe(false)
+      expect(secrets.store.linear).toBe('lin_api_good')
+    })
+
+    it('uses a token kept in the account by another device, and removes it there', async () => {
+      server.keys.github = 'ghp_good'
+      const wrapper = mount(Integrations)
+      await flushPromises()
+
+      expect(wrapper.find('[data-test="github-stored"]').exists()).toBe(true)
+      expect(wrapper.find('[data-test="github-place"]').text()).toContain('in your account')
+
+      await wrapper.find('[data-test="github-remove"]').trigger('click')
+      await flushPromises()
+
+      expect(server.keys.github).toBeNull()
+      expect(deleteSecret).not.toHaveBeenCalled()
+      expect(wrapper.find('[data-test="github-token"]').exists()).toBe(true)
+    })
+  })
+
+  /** In the browser, which has no keychain: the token goes to the server. */
+  describe('in the browser', () => {
+    beforeEach(() => {
+      platform.onlyAccount = true
+      server.signedIn = true
       secrets.store.linear = 'lin_api_on_this_machine' // never read on the web
     })
 
@@ -512,7 +628,7 @@ describe('Integrations settings', () => {
       expect(statusOf(wrapper, 'linear').text()).toBe('Not connected')
     })
 
-    it('stores the key on the server, never in the keychain', async () => {
+    it('stores the key on the server without asking where, never in the keychain', async () => {
       const wrapper = mount(Integrations)
       await flushPromises()
 
@@ -520,13 +636,27 @@ describe('Integrations settings', () => {
       await wrapper.find('[data-test="linear-save"]').trigger('click')
       await flushPromises()
 
-      expect(server.key).toBe('lin_api_good')
+      expect(wrapper.find('[data-test="token-place-dialog"]').exists()).toBe(false)
+      expect(server.keys.linear).toBe('lin_api_good')
       expect(setSecret).not.toHaveBeenCalled()
       expect(wrapper.find('[data-test="linear-ok"]').text()).toContain('Ada')
       expect(statusOf(wrapper, 'linear').text()).toBe('Connected')
     })
 
-    it("shows the server's reason when Linear rejects the key", async () => {
+    it('stores a GitHub token on the server, too', async () => {
+      const wrapper = mount(Integrations)
+      await flushPromises()
+
+      await wrapper.find('[data-test="github-token"]').setValue('ghp_good')
+      await wrapper.find('[data-test="github-save"]').trigger('click')
+      await flushPromises()
+
+      expect(server.keys.github).toBe('ghp_good')
+      expect(setSecret).not.toHaveBeenCalled()
+      expect(wrapper.find('[data-test="github-ok"]').text()).toContain('Ada')
+    })
+
+    it('says, in words of its own, when the service rejects the key', async () => {
       const wrapper = mount(Integrations)
       await flushPromises()
 
@@ -534,19 +664,35 @@ describe('Integrations settings', () => {
       await wrapper.find('[data-test="linear-save"]').trigger('click')
       await flushPromises()
 
-      expect(server.key).toBeNull()
-      expect(wrapper.find('[data-test="linear-error"]').text()).toBe('Linear rejected the key')
+      expect(server.keys.linear ?? null).toBeNull()
+      expect(wrapper.find('[data-test="linear-error"]').text()).toBe(
+        'The service did not accept this token.',
+      )
+    })
+
+    it('asks to sign in first while signed out', async () => {
+      server.signedIn = false
+      const wrapper = mount(Integrations)
+      await flushPromises()
+
+      await wrapper.find('[data-test="linear-token"]').setValue('lin_api_good')
+      await wrapper.find('[data-test="linear-save"]').trigger('click')
+      await flushPromises()
+
+      expect(wrapper.find('[data-test="linear-error"]').text()).toBe(
+        'Sign in to keep a token in your account.',
+      )
     })
 
     it('removes the key from the server', async () => {
-      server.key = 'lin_api_good'
+      server.keys.linear = 'lin_api_good'
       const wrapper = mount(Integrations)
       await flushPromises()
 
       await wrapper.find('[data-test="linear-remove"]').trigger('click')
       await flushPromises()
 
-      expect(server.key).toBeNull()
+      expect(server.keys.linear).toBeNull()
       expect(deleteSecret).not.toHaveBeenCalled()
       expect(wrapper.find('[data-test="linear-token"]').exists()).toBe(true)
     })

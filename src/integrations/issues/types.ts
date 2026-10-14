@@ -104,6 +104,12 @@ export class IssueApiError extends Error {
 export interface TokenCheck {
   ok: boolean
   name?: string
+  /** Why it failed, for the screen to word: the service refused the token,
+   *  answered something that is no answer to the question, or the account
+   *  the token was to be kept in is signed out. */
+  reason?: 'rejected' | 'unexpected' | 'signedOut'
+  /** What went wrong in words that came from elsewhere (a network error, the
+   *  service's own message), when there is no `reason`. */
   message?: string
 }
 

@@ -107,12 +107,19 @@ pub fn router(state: AppState) -> Router {
         .route("/sync/history", get(history::history))
         .route("/sync/data", delete(account_data::delete_all))
         .route("/.well-known/jwks.json", get(sync_token::jwks))
-        .route("/integrations/linear", get(integrations::status))
+        .route("/integrations/{provider}", get(integrations::status))
         .route(
-            "/integrations/linear/key",
+            "/integrations/{provider}/key",
             put(integrations::put_key).delete(integrations::delete_key),
         )
-        .route("/integrations/linear/graphql", post(integrations::graphql))
+        .route(
+            "/integrations/linear/graphql",
+            post(integrations::linear::graphql),
+        )
+        .route(
+            "/integrations/github/rest",
+            post(integrations::github::rest),
+        )
         .merge(mcp_metadata)
         .layer(TimeoutLayer::with_status_code(
             StatusCode::REQUEST_TIMEOUT,

@@ -49,10 +49,12 @@ pub struct AppState {
     pub sealer: Option<Arc<sealed::KeySealer>>,
     /// Where `routes::integrations` forwards Linear requests.
     pub linear_api_url: String,
+    /// Where `routes::integrations` forwards GitHub requests.
+    pub github_api_url: String,
     /// The client those requests go out on.
     pub http: reqwest::Client,
-    /// How many of them one user may have in flight.
-    pub linear_slots: routes::user_slots::UserSlots,
+    /// How many of them one user may have in flight, to either service.
+    pub integration_slots: routes::user_slots::UserSlots,
     /// The Logto issuer, named in the MCP protected-resource metadata.
     pub oidc_issuer: String,
     /// The MCP endpoint's state; `None` when `MCP_RESOURCE` is unset.
@@ -155,16 +157,18 @@ async fn build_state(config: &Config) -> Result<AppState, String> {
         cors_allowed_origins: config.cors_allowed_origins.clone(),
         sealer,
         linear_api_url: config.linear_api_url.clone(),
+        github_api_url: config.github_api_url.clone(),
         http: integrations_client()?,
-        linear_slots: routes::user_slots::UserSlots::new(LINEAR_REQUESTS_PER_USER),
+        integration_slots: routes::user_slots::UserSlots::new(INTEGRATION_REQUESTS_PER_USER),
         oidc_issuer: config.oidc_issuer.clone(),
         mcp,
     })
 }
 
-/// Forwarded Linear requests one user may have in flight: the issue panel
-/// sends one or two at a time, an import fills links one after another.
-const LINEAR_REQUESTS_PER_USER: usize = 4;
+/// Forwarded requests one user may have in flight, Linear and GitHub
+/// together: the issue panel sends one or two at a time, an import fills
+/// links one after another, and GitHub's `resolve` asks each repository.
+const INTEGRATION_REQUESTS_PER_USER: usize = 4;
 
 /// How long a forwarded request to an outside service may take.
 const INTEGRATION_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(20);

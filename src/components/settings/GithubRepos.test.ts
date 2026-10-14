@@ -8,6 +8,12 @@ vi.mock('@/integrations/secrets', () => ({
   SecretUnavailableError: class extends Error {},
 }))
 
+// the desktop, with the token in the keychain mocked above
+vi.mock('@/integrations/accountKeys', async (actual) => ({
+  ...(await actual<object>()),
+  tokensOnlyInAccount: () => false,
+}))
+
 const listRepos = vi.fn()
 const canAccessRepo = vi.fn()
 vi.mock('@/integrations/issues/githubProvider', async (actual) => ({
