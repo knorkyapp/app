@@ -62,6 +62,7 @@ describe('SyncIndicator', () => {
     [{ state: 'stuck' }, 'Sync is stuck'],
     [{ state: 'switched' }, 'Another account’s data is on this device — choose what happens to it'],
     [{ state: 'off' }, 'Sync is off'],
+    [{ state: 'elsewhere' }, 'Syncing in another tab'],
   ] as const)('%o reads “%s”', (status, text) => {
     const { wrapper } = setup(status)
 

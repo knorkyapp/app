@@ -31,6 +31,8 @@ function classify(status: SyncStatusView): { key: string; count?: number; tone: 
       return { key: 'sync.switched', tone: 'alert' }
     case 'offline':
       return { key: 'sync.offline', tone: 'quiet' }
+    case 'elsewhere':
+      return { key: 'sync.elsewhere', tone: 'quiet' }
     case 'connecting':
       return { key: 'sync.syncing', tone: 'busy' }
     case 'online':

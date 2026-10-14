@@ -26,6 +26,9 @@ export interface FakePowerSync extends FakeSyncDb {
   disconnects: number
   /** Make the next `connect` throw this. */
   failConnect: Error | null
+  /** Make `connect` wait until `disconnect`, as PowerSync's does while
+   *  another tab holds the sync lock. */
+  holdConnect: boolean
   setStatus(status: Partial<FakeStatus>): void
   /** Record a completed full checkpoint, as the core would. */
   markSynced(): void
@@ -113,6 +116,7 @@ export async function openFakePowerSync(): Promise<FakePowerSync> {
     connects: 0,
     disconnects: 0,
     failConnect: null,
+    holdConnect: false,
     setStatus(next) {
       status = { ...status, ...next }
       for (const l of statusListeners) l(asSyncStatus())
@@ -125,6 +129,7 @@ export async function openFakePowerSync(): Promise<FakePowerSync> {
     db: undefined as unknown as AbstractPowerSyncDatabase,
   }
 
+  let releaseConnect: (() => void) | null = null
   const db = {
     ...base.database,
     getAll: sql.getAll,
@@ -150,10 +155,13 @@ export async function openFakePowerSync(): Promise<FakePowerSync> {
       fake.connects++
       fake.connected = true
       fake.connector = connector
+      if (fake.holdConnect) await new Promise<void>((resolve) => (releaseConnect = resolve))
     },
     async disconnect() {
       fake.disconnects++
       fake.connected = false
+      releaseConnect?.()
+      releaseConnect = null
     },
     get currentStatus() {
       return asSyncStatus()
