@@ -445,13 +445,13 @@ describe('todayGoals', () => {
     expect(today.shareMs - 2 * H).toBeCloseTo(plan.days.find((d) => d.isToday)!.planMs!, 0)
   })
 
-  it('owes nothing on a day off, or once the month is reached', () => {
+  it('has no goals to show on a day off', () => {
     const offToday = new Set(all)
     offToday.delete('2026-07-20')
-    expect(todayGoals(0, 0, [goal(1800)], offToday, now)[0]).toMatchObject({
-      shareMs: 0,
-      reached: true,
-    })
+    expect(todayGoals(10 * H, 2 * H, [goal(1800), goal(3600)], offToday, now)).toEqual([])
+  })
+
+  it('owes nothing once the month is reached', () => {
     expect(todayGoals(31 * H, 0, [goal(1800)], all, now)[0]).toMatchObject({
       shareMs: 0,
       reached: true,

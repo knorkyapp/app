@@ -93,6 +93,8 @@ onUnmounted(() => document.removeEventListener('click', onDocClick))
   display: flex;
   align-items: center;
   height: 100%;
+  /* room for the pill's shadow beside its neighbours */
+  padding: 0 var(--space-1);
 }
 /* One pill holds the words and the clock. It reads as status, not as a
    button: muted while nothing runs, the accent colour while a timer does. In
@@ -107,7 +109,7 @@ onUnmounted(() => document.removeEventListener('click', onDocClick))
   align-items: center;
   gap: var(--space-2);
   height: 30px;
-  padding: 0 var(--space-3);
+  padding: 0 calc(var(--space-3) + 2px);
   border: 1px solid var(--border);
   border-radius: 999px;
   background: linear-gradient(
