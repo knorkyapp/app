@@ -467,6 +467,7 @@ export const useAccountStore = defineStore('account', () => {
 
   return {
     account,
+    loaded,
     mode,
     self,
     hosted,

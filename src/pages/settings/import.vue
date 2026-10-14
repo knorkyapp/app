@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { isTauri } from '@/storage'
 import { useViewStore } from '@/stores/view'
 import { useWorkspacesStore } from '@/stores/workspaces'
 import { getRepository } from '@/storage'
@@ -10,6 +11,8 @@ import { createGithubProvider } from '@/integrations/issues/githubProvider'
 import SettingRow from '@/components/settings/SettingRow.vue'
 
 const view = useViewStore()
+// The backup page exists on desktop only (src/settings/tree.ts).
+const desktop = isTauri()
 const ws = useWorkspacesStore()
 
 const importFile = ref<HTMLInputElement | null>(null)
@@ -69,6 +72,19 @@ function reload() {
 <template>
   <section class="section stack">
     <h2>{{ $t('settings.import') }}</h2>
+    <!-- Your own backup is restored, not imported: say where, since a backup
+         file reads as something to import. -->
+    <i18n-t
+      v-if="desktop"
+      keypath="settings.importOwnBackup"
+      tag="p"
+      class="muted own-backup"
+      data-test="import-own-backup"
+    >
+      <template #link>
+        <RouterLink to="/settings/backup">{{ $t('settings.backup') }}</RouterLink>
+      </template>
+    </i18n-t>
     <input
       ref="importFile"
       type="file"
@@ -78,7 +94,12 @@ function reload() {
       @change="onImportFile"
     />
 
-    <SettingRow id="sp-import" label-key="settings.import" desc-key="settings.importDesc" as="div">
+    <SettingRow
+      id="sp-import"
+      label-key="settings.importSuperProductivity"
+      desc-key="settings.importDesc"
+      as="div"
+    >
       <button
         class="secondary"
         data-test="import-choose"
@@ -135,6 +156,9 @@ function reload() {
 </template>
 
 <style scoped>
+.own-backup {
+  margin: 0;
+}
 .file-hidden {
   display: none;
 }

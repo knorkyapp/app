@@ -7,6 +7,7 @@ import { localDateKey } from '@/utils/contributions'
 import TaskHistory from '@/components/TaskHistory.vue'
 import DurationInput from '@/components/DurationInput.vue'
 import { toWholeMinutes } from '@/utils/durationInput'
+import { clockNow } from '@/utils/clock'
 
 // `showHistory`: false where the task's history is already on the page behind it.
 const props = withDefaults(defineProps<{ task: Task; showHistory?: boolean }>(), {
@@ -20,7 +21,7 @@ const target = ref<number | null>(0)
 const saving = ref(false)
 
 function isToday(iso: string): boolean {
-  return localDateKey(new Date(iso)) === localDateKey(new Date())
+  return localDateKey(new Date(iso)) === localDateKey(new Date(clockNow()))
 }
 
 // today's *logged* (finished) entries for this task — what the override sets
@@ -70,8 +71,9 @@ async function apply() {
 
     const ms = target.value ?? 0
     if (ms > 0) {
-      const now = Date.now()
-      const start = new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())
+      const now = clockNow()
+      const today = new Date(now)
+      const start = new Date(today.getFullYear(), today.getMonth(), today.getDate())
       const todayStartMs = start.getTime()
       const elapsed = now - todayStartMs
       // keep the entry within today; only spill into the future if target exceeds elapsed time

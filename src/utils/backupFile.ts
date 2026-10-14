@@ -29,13 +29,18 @@ export function backupTimestamp(d: Date): string {
   return `${backupDatePart(d)}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`
 }
 
-export function backupFileName(d: Date): string {
-  return `${BACKUP_FILENAME_PREFIX}_${backupTimestamp(d)}.json`
+/** The extensions backups are written with: plain JSON, and the complete backup's. */
+export type BackupExtension = '.json' | '.json.gz'
+
+export function backupFileName(d: Date, extension: BackupExtension = '.json'): string {
+  return `${BACKUP_FILENAME_PREFIX}_${backupTimestamp(d)}${extension}`
 }
 
 /** True for a name this app wrote, so rotation never touches a foreign file. */
 export function isOwnBackupFile(fileName: string): boolean {
-  return new RegExp(`^${BACKUP_FILENAME_PREFIX}_\\d{4}-\\d{2}-\\d{2}_\\d{6}\\.json$`).test(fileName)
+  return new RegExp(`^${BACKUP_FILENAME_PREFIX}_\\d{4}-\\d{2}-\\d{2}_\\d{6}\\.json(\\.gz)?$`).test(
+    fileName,
+  )
 }
 
 export interface BackupFileMeta {

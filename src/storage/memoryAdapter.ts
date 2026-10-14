@@ -51,6 +51,7 @@ import {
   uuidGen,
 } from './Repository'
 import { OWNER_SILENCE_MS } from './sql/entries'
+import { BACKUP_UNAVAILABLE } from './sql/tableDump'
 
 export interface MemoryDeps {
   clock?: Clock
@@ -1273,6 +1274,15 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       deletedGoalIds.clear() // the goal rows are gone too, tombstones included
       workspaces.clear()
       breaks.clear()
+    },
+
+    // The signed-out web demo keeps nothing, so it has nothing to back up and
+    // nowhere a restore would last.
+    async dumpTables() {
+      throw new Error(BACKUP_UNAVAILABLE)
+    },
+    async restoreTables() {
+      throw new Error(BACKUP_UNAVAILABLE)
     },
   }
 }

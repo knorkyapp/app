@@ -320,6 +320,12 @@ button.secondary {
   color: var(--text);
   border-color: var(--border);
 }
+/* a button that leads with an icon: icon and label on one line, centred */
+button.with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
 button.ghost {
   background: transparent;
   color: var(--text-muted);

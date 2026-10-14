@@ -3,7 +3,7 @@ import { mount } from '@vue/test-utils'
 import { setActivePinia, createPinia } from 'pinia'
 import { useBackupStore } from '@/stores/backup'
 import { useUiStore } from '@/stores/ui'
-import { createMemoryAdapter } from '@/storage/memoryAdapter'
+import { createTestSqlRepository } from '@/storage/sql/testing/testRepository'
 import { __setRepository } from '@/storage'
 import BackupPage from './backup.vue'
 import { APP_SLUG } from '@/config/app'
@@ -21,6 +21,7 @@ vi.mock('@/utils/settingsPersistence', () => ({
 vi.mock('@/utils/backupFs', () => ({
   listBackupFiles: vi.fn(async () => []),
   writeBackupFile: vi.fn(async () => `C:/backups/${APP_SLUG}-backup.json`),
+  writeBackupBytes: vi.fn(async () => `C:/backups/${APP_SLUG}-backup.json.gz`),
   deleteBackupFiles: vi.fn(async () => 0),
 }))
 
@@ -42,7 +43,7 @@ describe('settings/backup page', () => {
     pretendDesktop(true)
     // the faked Tauri global would otherwise send getRepository() at the
     // desktop adapter, whose invoke does not exist here
-    __setRepository(createMemoryAdapter())
+    __setRepository(createTestSqlRepository())
   })
 
   afterEach(() => {
@@ -125,6 +126,7 @@ describe('settings/backup page', () => {
   it('reports never having run, then the time of the last run', async () => {
     const w = mountPage()
     expect(w.find('[data-test="backup-status"]').text()).toContain('never')
+    expect(w.find('[data-test="backup-status"]').classes()).toContain('none')
 
     const backup = useBackupStore()
     backup.lastBackupAt = new Date(2026, 5, 18, 11, 45, 0).getTime()
@@ -134,6 +136,7 @@ describe('settings/backup page', () => {
     const text = w.find('[data-test="backup-status"]').text()
     expect(text).toContain('2026-06-18')
     expect(text).toContain(`${APP_SLUG}-backup_2026-06-18_114500.json`)
+    expect(w.find('[data-test="backup-status"]').classes()).toContain('good')
   })
 
   it('surfaces a failure', async () => {
@@ -143,6 +146,7 @@ describe('settings/backup page', () => {
     useBackupStore().lastError = 'disk full'
     await w.vm.$nextTick()
     expect(w.find('[data-test="backup-error"]').text()).toContain('disk full')
+    expect(w.find('[data-test="backup-status"]').classes()).toContain('bad')
   })
 
   it('hides the desktop-only controls on web', () => {

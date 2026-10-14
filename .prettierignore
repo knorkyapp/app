@@ -2,7 +2,6 @@ dist/
 node_modules/
 pnpm-lock.yaml
 typed-router.d.ts
-src/vendor/
 src-tauri/gen/
 src-tauri/target/
 server/target/

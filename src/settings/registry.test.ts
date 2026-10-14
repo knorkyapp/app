@@ -50,6 +50,11 @@ describe('settings registry', () => {
     }
   })
 
+  it('lists Backup first under Data', () => {
+    const data = SETTINGS_TREE.find((n) => n.id === 'data')
+    expect(data?.children?.map((n) => n.id)).toEqual(['backup', 'import', 'danger'])
+  })
+
   it('finds nodes and their ancestry by path', () => {
     expect(findNodeByPath('/settings/appearance')?.id).toBe('appearance')
     expect(findNodeByPath('/settings/indicators')?.id).toBe('indicators')
