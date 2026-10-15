@@ -1853,15 +1853,66 @@ export function repositoryContract(name: string, createRepo: RepositoryFactory):
       expect(renamed[0].previous).toEqual({ status: 'todo', statusName: 'Todo' })
     })
 
-    it('refuses a status the app does not know', async () => {
+    // one odd answer must not keep the rest of the batch from being stored
+    it('skips a status the app does not know, and stores the others', async () => {
       const { repo, projectId } = await seed()
       await repo.createTaskFromIssue({ projectId, title: 'A' }, link)
-      await expect(
-        repo.setTaskLinkStatuses([
-          // @ts-expect-error -- what a stale or hand-edited caller could send
-          { source: link.source, externalId: link.externalId, status: 'shipped', statusName: null },
-        ]),
-      ).rejects.toThrow()
+      const other = { ...link, externalId: 'uuid-2', identifier: 'ENG-2' }
+      await repo.createTaskFromIssue({ projectId, title: 'B' }, other)
+      const changes = await repo.setTaskLinkStatuses([
+        // @ts-expect-error -- what a stale or hand-edited caller could send
+        { source: link.source, externalId: link.externalId, status: 'shipped', statusName: null },
+        { source: 'linear', externalId: 'uuid-2', status: 'done', statusName: 'Done' },
+      ])
+      expect(changes.map((c) => c.link.externalId)).toEqual(['uuid-2'])
+      expect(await repo.getTaskLinkByExternal('linear', link.externalId)).toMatchObject({
+        status: null,
+      })
+    })
+
+    it('stores a blank state name as none, and cuts an overlong one', async () => {
+      const { repo, projectId } = await seed()
+      await repo.createTaskFromIssue({ projectId, title: 'A' }, link)
+      await repo.setTaskLinkStatuses([
+        { source: 'linear', externalId: link.externalId, status: 'todo', statusName: '   ' },
+      ])
+      expect(await repo.getTaskLinkByExternal('linear', link.externalId)).toMatchObject({
+        status: 'todo',
+        statusName: null,
+      })
+      await repo.setTaskLinkStatuses([
+        {
+          source: 'linear',
+          externalId: link.externalId,
+          status: 'todo',
+          statusName: 'x'.repeat(150),
+        },
+      ])
+      const stored = await repo.getTaskLinkByExternal('linear', link.externalId)
+      expect(stored?.statusName).toHaveLength(100)
+    })
+
+    // the lookup that found the issue already said what state it is in
+    it('keeps the state an issue was linked with', async () => {
+      const { repo, projectId } = await seed()
+      const task = await repo.createTaskFromIssue(
+        { projectId, title: 'A' },
+        { ...link, status: 'inProgress', statusName: 'In Progress' },
+      )
+      expect(await repo.getTaskLink(task.id)).toMatchObject({
+        status: 'inProgress',
+        statusName: 'In Progress',
+      })
+      const other = await repo.createTask({ projectId, title: 'B' })
+      const linked = await repo.linkTask(other.id, {
+        ...link,
+        externalId: 'uuid-2',
+        identifier: 'ENG-2',
+        status: 'done',
+        statusName: 'Done',
+      })
+      expect(linked).toMatchObject({ status: 'done', statusName: 'Done' })
+      expect(await repo.getTaskLink(other.id)).toMatchObject({ status: 'done' })
     })
 
     it('stamps linkedAt on the adapter side', async () => {

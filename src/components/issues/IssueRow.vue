@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Check, GitPullRequest, Plus } from '@lucide/vue'
 import { issueLocation } from '@/panels/issueLocation'
@@ -20,6 +21,9 @@ const emit = defineEmits<{ add: []; open: [taskId: string] }>()
 const router = useRouter()
 const route = useRoute()
 const stateLabel = useIssueStateLabel()
+const state = computed(() =>
+  stateLabel(props.issue.source, props.issue.stateName, props.issue.status),
+)
 
 // The row body opens this issue's detail view — the same destination the badge
 // on a task points at. The Add control is a sibling, so it keeps its own click.
@@ -51,9 +55,7 @@ function show(): void {
       <span class="ident">{{ issue.identifier }}</span>
       <span class="title">{{ issue.title }}</span>
     </button>
-    <span v-if="stateLabel(issue.source, issue.stateName, issue.status)" class="state muted">
-      {{ stateLabel(issue.source, issue.stateName, issue.status) }}
-    </span>
+    <span v-if="state" class="state muted">{{ state }}</span>
     <button
       v-if="linkedTaskId"
       type="button"

@@ -277,6 +277,22 @@ export async function canAccessRepo(
  *  configured". With `advanced_search` a space between two `repo:` terms is
  *  an AND — no issue is in two repositories — so more than one is spelled
  *  out as an OR group. */
+/**
+ * GitHub allows five AND/OR/NOT operators per query. Five `repo:` terms take
+ * four ORs, which leaves one for the AND joining them to the rest of the
+ * query, should GitHub count an implicit one.
+ */
+export const REPOS_PER_QUERY = 5
+
+/** The repositories in groups small enough for one query each. */
+export function repoGroups(repos: string[]): string[][] {
+  const groups: string[][] = []
+  for (let i = 0; i < repos.length; i += REPOS_PER_QUERY) {
+    groups.push(repos.slice(i, i + REPOS_PER_QUERY))
+  }
+  return groups
+}
+
 export function repoScope(repos: string[]): string {
   const terms = repos.map((r) => `repo:${r}`)
   return terms.length > 1 ? `(${terms.join(' OR ')})` : terms.join('')
@@ -305,6 +321,20 @@ export function createGithubProvider(transport?: Transport): IssueProvider {
 }
 
 export function createGithubProviderOver(access: GithubAccess): IssueProvider {
+  /** One search per group of repositories, at the same time; their hits together. */
+  async function searchEach(
+    repos: string[],
+    path: (scope: string) => string,
+    signal?: AbortSignal,
+  ): Promise<GithubNode[]> {
+    const answers = await Promise.all(
+      repoGroups(repos).map((group) =>
+        execute<{ items?: GithubNode[] }>(access, path(repoScope(group)), signal),
+      ),
+    )
+    return answers.flatMap((a) => a?.items ?? [])
+  }
+
   return {
     id: 'github',
 
@@ -322,28 +352,27 @@ export function createGithubProviderOver(access: GithubAccess): IssueProvider {
       if (repos.length === 0) return []
       // The term goes in unquoted so a user's own qualifiers ("label:bug",
       // "author:dana") still work — the box searches GitHub, not a substring.
-      const data = await execute<{ items?: GithubNode[] }>(
-        access,
-        searchPath(`${query} ${repoScope(repos)}`, false),
-        signal,
+      return toIssues(
+        await searchEach(repos, (scope) => searchPath(`${query} ${scope}`, false), signal),
       )
-      return toIssues(data?.items ?? [])
     },
 
     async suggest(options: SuggestOptions, signal?: AbortSignal) {
       const repos = await loadRepos()
       if (repos.length === 0) return []
-      const terms = [repoScope(repos)]
+      const filters: string[] = []
       // assignee:@me resolves against the token's own user, so no configured
       // username is needed — the same trick as Linear's `viewer`.
-      if (options.assignedToMe) terms.push('assignee:@me')
-      if (options.openOnly) terms.push('is:open')
-      const data = await execute<{ items?: GithubNode[] }>(
-        access,
-        searchPath(terms.join(' '), true),
+      if (options.assignedToMe) filters.push('assignee:@me')
+      if (options.openOnly) filters.push('is:open')
+      const nodes = await searchEach(
+        repos,
+        (scope) => searchPath([scope, ...filters].join(' '), true),
         signal,
       )
-      return toIssues(data?.items ?? [])
+      // one list, latest first, as a single search would have answered
+      nodes.sort((a, b) => (b.updated_at ?? '').localeCompare(a.updated_at ?? ''))
+      return toIssues(nodes.slice(0, PAGE_SIZE))
     },
 
     // A number, not a search term: GitHub's search would happily return every

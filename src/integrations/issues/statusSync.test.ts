@@ -115,16 +115,16 @@ describe('syncIssueStatuses', () => {
     expect(outcome.changes.map((c) => c.link.externalId)).toEqual(['acme/web#1'])
   })
 
-  it('moves the GitHub window on for what was answered, and asks about a state never read by itself', async () => {
+  it('moves the GitHub window on for what was answered, and asks about an issue linked since by itself', async () => {
     const { repo, inView, github } = await seed()
     await github(inView.id, 'acme/web#1')
     await github(inView.id, 'acme/web#2')
-    await repo.setTaskLinkStatuses([
-      { source: 'github', externalId: 'acme/web#2', status: 'todo', statusName: 'open' },
-    ])
+    const linkedAt = (await repo.getTaskLinkByExternal('github', 'acme/web#2'))!.linkedAt
+    const after = new Date(Date.parse(linkedAt) + 60_000).toISOString()
     const { store, checkedAt } = memoryCheckedAt({
-      'acme/web#1': '2026-10-15T11:00:00.000Z',
-      'acme/web#2': '2026-10-15T11:00:00.000Z',
+      // checked before this link was made: an earlier link of the same issue
+      'acme/web#1': '2000-01-01T00:00:00.000Z',
+      'acme/web#2': after,
       'acme/web#99': 'unlinked since',
     })
     const queries: unknown[] = []
@@ -144,13 +144,39 @@ describe('syncIssueStatuses', () => {
     })
 
     expect(queries).toEqual([
-      // its state was never read: the time a check was made says nothing
+      // the link is newer than the check: what it says is about another link
       { externalId: 'acme/web#1', checkedAt: null },
-      { externalId: 'acme/web#2', checkedAt: '2026-10-15T11:00:00.000Z' },
+      { externalId: 'acme/web#2', checkedAt: after },
     ])
     expect(store.value).toEqual({
-      'acme/web#1': '2026-10-15T11:00:00.000Z',
+      'acme/web#1': '2000-01-01T00:00:00.000Z',
       'acme/web#2': NOW.toISOString(),
     })
+  })
+
+  it('stores what GitHub answered before it failed, and reports the failure', async () => {
+    const { repo, inView, github } = await seed()
+    await github(inView.id, 'acme/web#1')
+    const { store, checkedAt } = memoryCheckedAt()
+    const error = new IssueApiError('rateLimit', 'slow down', 60)
+
+    const outcome = await syncIssueStatuses({
+      repo,
+      projectIds: [inView.id],
+      sources: {
+        linear: null,
+        github: async () => ({
+          reports: [{ externalId: 'acme/web#1', status: 'done', statusName: 'closed' }],
+          checked: ['acme/web#1'],
+          error,
+        }),
+      },
+      checkedAt,
+      now: () => NOW,
+    })
+
+    expect(outcome.failures.github).toBe(error)
+    expect(outcome.changes.map((c) => c.link.externalId)).toEqual(['acme/web#1'])
+    expect(store.value).toEqual({ 'acme/web#1': NOW.toISOString() })
   })
 })

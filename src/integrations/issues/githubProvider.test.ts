@@ -118,6 +118,30 @@ describe('githubProvider', () => {
       expect(query()).toBe('login (repo:acme/web OR repo:acme/api)')
     })
 
+    // GitHub allows five AND/OR/NOT operators in one query
+    it('splits many repositories into one search per five, and joins the hits', async () => {
+      repos.list = ['a/1', 'a/2', 'a/3', 'a/4', 'a/5', 'a/6']
+      const { provider, urls } = record({ items: [issueNode] })
+      const found = await provider.search('login')
+      expect(urls.map((u) => new URL(u).searchParams.get('q'))).toEqual([
+        'login (repo:a/1 OR repo:a/2 OR repo:a/3 OR repo:a/4 OR repo:a/5)',
+        'login repo:a/6',
+      ])
+      expect(found).toHaveLength(2)
+    })
+
+    it('suggests the latest of every group first', async () => {
+      repos.list = ['a/1', 'a/2', 'a/3', 'a/4', 'a/5', 'a/6']
+      const older = { ...issueNode, number: 1, updated_at: '2026-01-01T00:00:00Z' }
+      const newer = { ...issueNode, number: 2, updated_at: '2026-02-01T00:00:00Z' }
+      let call = 0
+      const provider = createGithubProvider(async () =>
+        reply(200, { items: [call++ === 0 ? older : newer] }),
+      )
+      const found = await provider.suggest({ assignedToMe: false, openOnly: false })
+      expect(found.map((i) => i.identifier)).toEqual(['web#2', 'web#1'])
+    })
+
     it('names a single repository without a group', async () => {
       const { provider, query } = record({ items: [] })
       await provider.search('login')

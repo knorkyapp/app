@@ -26,18 +26,16 @@ const props = defineProps<{
 const emit = defineEmits<{ create: [issue: ExternalIssue]; dismiss: [] }>()
 const { t } = useI18n()
 const stateLabel = useIssueStateLabel()
+/** Each candidate's state in words, by its place in the list. */
+const candidateStates = computed(() =>
+  props.lookup.kind === 'choose'
+    ? props.lookup.candidates.map((c) => stateLabel(c.source, c.stateName, c.status))
+    : [],
+)
 
 /** The badge the created task will carry, in the shape IssueBadge reads. */
 const badgeLink = computed<TaskLink | null>(() =>
-  props.issue
-    ? {
-        taskId: '',
-        linkedAt: '',
-        status: props.issue.status,
-        statusName: props.issue.stateName,
-        ...toTaskLink(props.issue),
-      }
-    : null,
+  props.issue ? { taskId: '', linkedAt: '', ...toTaskLink(props.issue) } : null,
 )
 const lookupLogo = computed(() =>
   'source' in props.lookup ? SOURCE_LOGOS[props.lookup.source] : null,
@@ -100,7 +98,7 @@ const lookupNote = computed(() => {
     <div v-else-if="lookup.kind === 'choose'" class="issue-choices" data-test="task-issue-choices">
       <span class="issue-pick">{{ $t('taskInfo.connectPick') }}</span>
       <button
-        v-for="candidate in lookup.candidates"
+        v-for="(candidate, i) in lookup.candidates"
         :key="candidate.externalId"
         type="button"
         class="issue-line choice"
@@ -110,12 +108,7 @@ const lookupNote = computed(() => {
         <component :is="lookupLogo" class="issue-logo" />
         <span class="issue-ident">{{ candidate.identifier }}</span>
         <span class="issue-text" :title="candidate.title">{{ candidate.title }}</span>
-        <span
-          v-if="stateLabel(candidate.source, candidate.stateName, candidate.status)"
-          class="issue-state"
-        >
-          {{ stateLabel(candidate.source, candidate.stateName, candidate.status) }}
-        </span>
+        <span v-if="candidateStates[i]" class="issue-state">{{ candidateStates[i] }}</span>
       </button>
     </div>
 

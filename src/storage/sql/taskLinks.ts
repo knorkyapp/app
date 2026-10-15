@@ -1,10 +1,14 @@
 // A task's link to the issue it was created from.
 
 import type { NewTask, Task } from '@/domain/types'
-import { newTaskLinkSchema, taskLinkDetailsSchema, taskLinkStatusSchema } from '@/domain/schemas'
+import {
+  isIssueStatus,
+  newTaskLinkSchema,
+  taskLinkDetailsSchema,
+  validStatusUpdates,
+} from '@/domain/schemas'
 import type {
   IssueSource,
-  IssueStatus,
   NewTaskLink,
   TaskLink,
   TaskLinkDetails,
@@ -16,6 +20,8 @@ import { exists, first, optStr, pairId, str, type SqlContext } from './common'
 import { insertTask, validateTask } from './tasks'
 
 function mapTaskLink(row: SqlRow): TaskLink {
+  // synced: a newer build may know a category this one does not
+  const status = optStr(row, 'status')
   return {
     taskId: str(row, 'task_id'),
     source: str(row, 'source') as IssueSource,
@@ -23,13 +29,14 @@ function mapTaskLink(row: SqlRow): TaskLink {
     identifier: optStr(row, 'identifier'),
     url: optStr(row, 'url'),
     linkedAt: str(row, 'linked_at'),
-    status: optStr(row, 'status') as IssueStatus | null,
+    status: isIssueStatus(status) ? status : null,
     statusName: optStr(row, 'status_name'),
   }
 }
 
-const INSERT_LINK = `INSERT INTO task_links (id, task_id, source, external_id, identifier, url, linked_at)
-  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`
+const INSERT_LINK = `INSERT INTO task_links
+  (id, task_id, source, external_id, identifier, url, linked_at, status, status_name)
+  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)`
 
 /** SQLite's constraint messages, said in terms of links. */
 /** `issue` names it for the message: its identifier, or its id before that is known. */
@@ -65,6 +72,8 @@ export async function createTaskFromIssue(
         l.identifier,
         l.url,
         ctx.clock.nowIso(),
+        l.status,
+        l.statusName,
       ])
     } catch (err) {
       throw linkError(err, task.id, l.identifier ?? l.externalId)
@@ -102,11 +111,13 @@ export async function linkTask(
         l.identifier,
         l.url,
         linkedAt,
+        l.status,
+        l.statusName,
       ])
     } catch (err) {
       throw linkError(err, taskId, l.identifier ?? l.externalId)
     }
-    return { taskId, ...l, linkedAt, status: null, statusName: null }
+    return { taskId, ...l, linkedAt }
   })
 }
 
@@ -156,7 +167,7 @@ export async function setTaskLinkStatuses(
   ctx: SqlContext,
   updates: TaskLinkStatusUpdate[],
 ): Promise<TaskLinkStatusChange[]> {
-  const valid = updates.map((u) => taskLinkStatusSchema.parse(u))
+  const valid = validStatusUpdates(updates)
   if (valid.length === 0) return []
   return ctx.db.transaction(async (tx) => {
     const changes: TaskLinkStatusChange[] = []
