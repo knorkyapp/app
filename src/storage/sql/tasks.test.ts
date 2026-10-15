@@ -203,3 +203,18 @@ describe('tags in the database', () => {
     ).toEqual([`${task.id}:${a.id}`, `${task.id}:${b.id}`].sort())
   })
 })
+
+describe('task link states from sync', () => {
+  // a newer build, or another client, may know a category this one does not
+  it('reads a status this build does not know as none', async () => {
+    const { repo } = frozen()
+    const task = await makeTask(repo, await makeWorkspace(repo))
+    await repo.linkTask(task.id, { source: 'linear', externalId: 'uuid-1' })
+    exec(repo, "UPDATE task_links SET status = 'review', status_name = 'In Review'")
+
+    expect(await repo.getTaskLink(task.id)).toMatchObject({
+      status: null,
+      statusName: 'In Review',
+    })
+  })
+})

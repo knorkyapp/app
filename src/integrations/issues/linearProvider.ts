@@ -15,6 +15,7 @@ import {
 } from './linearAccess'
 import { accountLinearAccess } from './accountLinearAccess'
 import { tokensOnlyInAccount } from '@/integrations/accountKeys'
+import { linearStatus } from './issueStatus'
 
 export { LINEAR_ACCOUNT, LINEAR_ENDPOINT }
 /** Where the key in the settings field comes from — beside the account it is
@@ -32,7 +33,7 @@ export type { Transport }
 const SEARCH_QUERY = `
   query SearchIssues($term: String!) {
     searchIssues(term: $term, first: 25) {
-      nodes { id identifier title url state { name } }
+      nodes { id identifier title url state { name type } }
     }
   }`
 
@@ -44,7 +45,7 @@ const ASSIGNED_QUERY = `
   query AssignedIssues($filter: IssueFilter) {
     viewer {
       assignedIssues(first: 25, orderBy: updatedAt, filter: $filter) {
-        nodes { id identifier title url state { name } }
+        nodes { id identifier title url state { name type } }
       }
     }
   }`
@@ -52,7 +53,7 @@ const ASSIGNED_QUERY = `
 const ALL_QUERY = `
   query RecentIssues($filter: IssueFilter) {
     issues(first: 25, orderBy: updatedAt, filter: $filter) {
-      nodes { id identifier title url state { name } }
+      nodes { id identifier title url state { name type } }
     }
   }`
 
@@ -68,7 +69,7 @@ const ISSUE_QUERY = `
   query Issue($id: String!) {
     issue(id: $id) {
       id identifier title url description priorityLabel updatedAt
-      state { name }
+      state { name type }
       assignee { displayName }
       team { name }
       labels { nodes { name } }
@@ -80,7 +81,7 @@ interface LinearNode {
   identifier: string
   title: string
   url: string
-  state: { name: string } | null
+  state: { name: string; type?: string | null } | null
 }
 
 interface LinearIssueNode extends LinearNode {
@@ -100,6 +101,7 @@ function toIssue(node: LinearNode): ExternalIssue {
     title: node.title,
     url: node.url,
     stateName: node.state?.name ?? null,
+    status: linearStatus(node.state?.type),
     // Linear has no second kind: a pull request lives in GitHub, not here.
     kind: 'issue',
   }
@@ -108,7 +110,7 @@ function toIssue(node: LinearNode): ExternalIssue {
 /** Post one GraphQL document and hand back its `data`, with every failure mode
  *  Linear can produce already normalised into an IssueApiError. Shared by both
  *  queries so a change to the rate-limit or auth handling can't drift apart. */
-async function execute<T>(
+export async function execute<T>(
   access: LinearAccess,
   query: string,
   variables: Record<string, unknown>,
@@ -160,11 +162,14 @@ async function execute<T>(
  * means the keychain path over it.
  */
 export function createLinearProvider(transport?: Transport): IssueProvider {
-  if (transport) return createLinearProviderOver(keychainLinearAccess(transport))
-  if (tokensOnlyInAccount()) return createLinearProviderOver(accountLinearAccess())
-  return createLinearProviderOver(
-    eitherLinearAccess(keychainLinearAccess(tauriTransport), accountLinearAccess()),
-  )
+  return createLinearProviderOver(linearAccess(transport))
+}
+
+/** This platform's way to Linear, as `createLinearProvider` chooses it. */
+export function linearAccess(transport?: Transport): LinearAccess {
+  if (transport) return keychainLinearAccess(transport)
+  if (tokensOnlyInAccount()) return accountLinearAccess()
+  return eitherLinearAccess(keychainLinearAccess(tauriTransport), accountLinearAccess())
 }
 
 export function createLinearProviderOver(access: LinearAccess): IssueProvider {

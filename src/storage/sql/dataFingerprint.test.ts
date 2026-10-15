@@ -168,7 +168,7 @@ describe('dataFingerprint', () => {
     exec(repo, 'PRAGMA foreign_keys = OFF')
     exec(
       repo,
-      `INSERT INTO task_links VALUES ('l1', ?, 'linear', 'e1', 'ABC-1', 'https://x', ?, NULL)`,
+      `INSERT INTO task_links VALUES ('l1', ?, 'linear', 'e1', 'ABC-1', 'https://x', ?, NULL, NULL, NULL)`,
       task.id,
       LATER,
     )

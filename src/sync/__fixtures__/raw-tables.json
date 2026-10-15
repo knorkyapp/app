@@ -408,11 +408,26 @@
         {
           "Column": "linked_at"
         },
+        {
+          "Column": "status"
+        },
+        {
+          "Column": "status_name"
+        },
         "Rest"
       ],
-      "sql": "INSERT INTO task_links (id, task_id, source, external_id, identifier, url, linked_at, _extra) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET task_id = excluded.task_id, source = excluded.source, external_id = excluded.external_id, identifier = excluded.identifier, url = excluded.url, linked_at = excluded.linked_at, _extra = excluded._extra"
+      "sql": "INSERT INTO task_links (id, task_id, source, external_id, identifier, url, linked_at, status, status_name, _extra) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET task_id = excluded.task_id, source = excluded.source, external_id = excluded.external_id, identifier = excluded.identifier, url = excluded.url, linked_at = excluded.linked_at, status = excluded.status, status_name = excluded.status_name, _extra = excluded._extra"
     },
-    "synced_columns": ["task_id", "source", "external_id", "identifier", "url", "linked_at"],
+    "synced_columns": [
+      "task_id",
+      "source",
+      "external_id",
+      "identifier",
+      "url",
+      "linked_at",
+      "status",
+      "status_name"
+    ],
     "table_name": "task_links"
   },
   {
