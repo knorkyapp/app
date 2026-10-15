@@ -26,7 +26,7 @@ use crate::AppState;
 
 /// The upload protocol this service speaks. A client sending another
 /// version gets `426` and pauses sync until the app is updated.
-pub const PROTOCOL_VERSION: &str = "2";
+pub const PROTOCOL_VERSION: &str = "3";
 
 /// The most ops one request may carry.
 pub const MAX_OPS: usize = 500;

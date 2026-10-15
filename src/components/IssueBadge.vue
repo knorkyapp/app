@@ -5,6 +5,8 @@ import { SOURCE_LOGOS } from '@/components/icons/sourceLogo'
 import { issueLocation } from '@/panels/issueLocation'
 import { isMiddleClick, openExternalFromEvent } from '@/utils/openExternal'
 import type { TaskLink } from '@/storage/Repository'
+import IssueStatusIcon from '@/components/IssueStatusIcon.vue'
+import { useIssueStateLabel } from '@/composables/useIssueStateLabel'
 
 // One chip: the provider's logo plus its issue identifier. Stateless apart from
 // the router — every call site hands it a link it already has, so it stays safe
@@ -50,6 +52,12 @@ function openAux(event: MouseEvent): void {
 }
 
 const logo = SOURCE_LOGOS[props.link.source]
+
+// The tracker's state, once a status sync has read it (useIssueStatusSync).
+const stateLabel = useIssueStateLabel()
+const statusText = computed(() =>
+  stateLabel(props.link.source, props.link.statusName, props.link.status),
+)
 </script>
 
 <template>
@@ -61,12 +69,19 @@ const logo = SOURCE_LOGOS[props.link.source]
     :href="static || pending ? undefined : link.url"
     :target="static || pending ? undefined : '_blank'"
     :rel="static || pending ? undefined : 'noreferrer'"
-    :title="pending ? $t('taskInfo.linkedIssuePendingHint') : $t('taskInfo.linkedIssue')"
+    :title="
+      pending
+        ? $t('taskInfo.linkedIssuePendingHint')
+        : statusText
+          ? $t('taskInfo.linkedIssueStatus', { status: statusText })
+          : $t('taskInfo.linkedIssue')
+    "
     @click="static || pending ? undefined : open($event)"
     @auxclick="static || pending ? undefined : openAux($event)"
   >
     <component :is="logo" />
     <span class="ident">{{ pending ? $t('taskInfo.linkedIssuePending') : link.identifier }}</span>
+    <IssueStatusIcon v-if="link.status" :status="link.status" />
   </component>
 </template>
 

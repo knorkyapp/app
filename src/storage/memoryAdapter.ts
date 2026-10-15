@@ -31,6 +31,7 @@ import {
   newTagSchema,
   newTaskLinkSchema,
   taskLinkDetailsSchema,
+  validStatusUpdates,
   newTaskSchema,
   newWorkspaceSchema,
 } from '@/domain/schemas'
@@ -47,6 +48,8 @@ import {
   type Repository,
   type TaskLink,
   type TaskLinkDetails,
+  type TaskLinkStatusChange,
+  type TaskLinkStatusUpdate,
   systemClock,
   uuidGen,
 } from './Repository'
@@ -880,7 +883,11 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
         }
       }
       const task = await this.createTask(input)
-      taskLinks.set(task.id, { taskId: task.id, ...v, linkedAt: clock.nowIso() })
+      taskLinks.set(task.id, {
+        taskId: task.id,
+        ...v,
+        linkedAt: clock.nowIso(),
+      })
       return task
     },
     /** The same link, made for a task that already exists — the one-issue-one-task
@@ -920,6 +927,21 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       const updated = { ...own, ...d }
       taskLinks.set(own.taskId, updated)
       return updated
+    },
+    async setTaskLinkStatuses(updates: TaskLinkStatusUpdate[]) {
+      const valid = validStatusUpdates(updates)
+      const changes: TaskLinkStatusChange[] = []
+      for (const u of valid) {
+        const own = await this.getTaskLinkByExternal(u.source, u.externalId)
+        if (!own || (own.status === u.status && own.statusName === u.statusName)) continue
+        const updated = { ...own, status: u.status, statusName: u.statusName }
+        taskLinks.set(own.taskId, updated)
+        changes.push({
+          link: updated,
+          previous: { status: own.status, statusName: own.statusName },
+        })
+      }
+      return changes
     },
 
     // ---- time entries ----

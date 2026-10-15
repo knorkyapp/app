@@ -22,6 +22,7 @@ import { useTrayIndicator } from '@/composables/useTrayIndicator'
 import { useKeymap } from '@/composables/useKeymap'
 import { useBackupScheduler } from '@/composables/useBackupScheduler'
 import { usePendingLinkFill } from '@/composables/usePendingLinkFill'
+import { useIssueStatusSync } from '@/composables/useIssueStatusSync'
 import { useScopeRestore } from '@/composables/useScopeRestore'
 import { useDemoMode } from '@/composables/useDemoMode'
 import DbErrorScreen from '@/components/DbErrorScreen.vue'
@@ -70,6 +71,8 @@ useKeymap()
 useBackupScheduler()
 // Imported issue links that wait for Linear or GitHub to be connected.
 usePendingLinkFill()
+// The trackers' states of the open tasks' issues, for their badges.
+useIssueStatusSync()
 // Open on the client or project used last — also once a sign-in's download is
 // in, which a pick made here at launch would come too early for.
 useScopeRestore()

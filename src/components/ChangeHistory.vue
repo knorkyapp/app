@@ -9,14 +9,24 @@ import { useSettingsStore } from '@/stores/settings'
 import { useSyncStore, type ChangeRecord } from '@/stores/sync'
 import { formatDate } from '@/utils/datetime'
 import { useFormat } from '@/composables/useFormat'
+import { useIssueStateLabel } from '@/composables/useIssueStateLabel'
+import { linkStatusRecords } from '@/utils/linkStatusHistory'
+import type { IssueSource } from '@/storage/Repository'
 
 // A row's change history as the server saw it, read on demand. `ignored`
 // entries are left out: the server dropped them without effect (a stale or
 // repeated write), so listing them would show changes that never happened.
 // `currency` prices `hourly_rate_cents`; the app default when the host does not know it.
-const props = withDefaults(defineProps<{ table: string; rowId: string; currency?: string }>(), {
-  currency: 'EUR',
-})
+// `link` is the task's issue link: its status changes join the task's own.
+const props = withDefaults(
+  defineProps<{
+    table: string
+    rowId: string
+    currency?: string
+    link?: { rowId: string; source: IssueSource } | null
+  }>(),
+  { currency: 'EUR', link: null },
+)
 
 const { t, te } = useI18n()
 const account = useAccountStore()
@@ -24,6 +34,7 @@ const device = useDeviceStore()
 const settings = useSettingsStore()
 const sync = useSyncStore()
 const fmt = useFormat()
+const stateLabel = useIssueStateLabel()
 
 const visible = computed(
   () => account.signedIn && sync.status !== null && sync.status.state !== 'off',
@@ -42,9 +53,17 @@ async function load() {
   const mine = ++requestId
   loading.value = true
   try {
-    const result = await sync.history(props.table, props.rowId)
+    const link = props.link
+    const [own, linked] = await Promise.all([
+      sync.history(props.table, props.rowId),
+      // the issue's states are extra: without them the row's own history
+      // is still worth showing
+      link ? sync.history('task_links', link.rowId).catch(() => []) : Promise.resolve([]),
+    ])
     if (mine !== requestId) return
-    records.value = result
+    const statuses = link ? linkStatusRecords(linked, link.source, stateLabel) : []
+    // newest first, as each list comes: the server's sequence orders both
+    records.value = [...own, ...statuses].sort((a, b) => b.seq - a.seq)
     offline.value = false
   } catch {
     if (mine !== requestId) return
@@ -65,7 +84,7 @@ function toggle() {
 
 // Another row, or another device's change arriving: refetch while open.
 watch(
-  () => [props.table, props.rowId],
+  () => [props.table, props.rowId, props.link?.rowId],
   () => {
     records.value = []
     offline.value = false

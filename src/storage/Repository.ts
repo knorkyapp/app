@@ -64,6 +64,11 @@ export interface NewEntry {
 
 export type IssueSource = 'linear' | 'github'
 
+/** A linked issue's state, sorted into the app's own categories so one set
+ *  of icons serves every tracker. Linear's workflow-state types map onto it
+ *  one to one; GitHub's open/closed/merged/draft are placed in it. */
+export type IssueStatus = 'backlog' | 'todo' | 'inProgress' | 'done' | 'canceled'
+
 export interface TaskLink {
   taskId: string
   source: IssueSource
@@ -73,6 +78,32 @@ export interface TaskLink {
   identifier: string | null
   url: string | null
   linkedAt: string
+  /** The issue's state when the tracker was last asked, and the tracker's
+   *  own name for it (Linear's "In Review", GitHub's "merged"). Both null
+   *  until the first status sync. */
+  status: IssueStatus | null
+  statusName: string | null
+}
+
+/** A link row's id, derived from its pair (see `task_links` in schema.sql):
+ *  what the change log knows the row by. */
+export function taskLinkRowId(taskId: string, source: IssueSource): string {
+  return `${taskId}:${source}`
+}
+
+/** One issue's state as a tracker reports it, for `setTaskLinkStatuses`. */
+export interface TaskLinkStatusUpdate {
+  source: IssueSource
+  externalId: string
+  status: IssueStatus
+  statusName: string | null
+}
+
+/** A link whose state a status sync changed: the link as it now is, and the
+ *  state it had before. */
+export interface TaskLinkStatusChange {
+  link: TaskLink
+  previous: { status: IssueStatus | null; statusName: string | null }
 }
 
 /** A link's readable reference and page, once the tracker has told them. */
@@ -88,6 +119,9 @@ export interface NewTaskLink {
   externalId: string
   identifier?: string | null
   url?: string | null
+  /** the issue's state, when it was looked up before linking */
+  status?: IssueStatus | null
+  statusName?: string | null
 }
 
 /**
@@ -208,6 +242,11 @@ export interface Repository {
     externalId: string,
     details: TaskLinkDetails,
   ): Promise<TaskLink>
+  /** Store the trackers' states of linked issues, in one transaction. Only a
+   *  link whose state differs is written — an unchanged one would be a sync
+   *  upload and a change-log row for nothing — and an update naming no link
+   *  is skipped (unlinked meanwhile). Answers the links that changed. */
+  setTaskLinkStatuses(updates: TaskLinkStatusUpdate[]): Promise<TaskLinkStatusChange[]>
 
   // time entries
   createEntry(input: NewEntry): Promise<TimeEntry> // manual finished entry; does NOT touch a running timer
