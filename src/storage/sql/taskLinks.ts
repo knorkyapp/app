@@ -3,7 +3,8 @@
 import type { NewTask, Task } from '@/domain/types'
 import { newTaskLinkSchema, taskLinkDetailsSchema } from '@/domain/schemas'
 import type { IssueSource, NewTaskLink, TaskLink, TaskLinkDetails } from '../Repository'
-import type { SqlRow } from './executor'
+import { IssueAlreadyLinkedError, TaskAlreadyLinkedError } from '../linkErrors'
+import type { SqlRow, SqlTx } from './executor'
 import { exists, first, optStr, pairId, str, type SqlContext } from './common'
 import { insertTask, validateTask } from './tasks'
 
@@ -21,8 +22,34 @@ function mapTaskLink(row: SqlRow): TaskLink {
 const INSERT_LINK = `INSERT INTO task_links (id, task_id, source, external_id, identifier, url, linked_at)
   VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`
 
-/** SQLite's constraint messages, said in terms of links. */
-/** `issue` names it for the message: its identifier, or its id before that is known. */
+/** Who already holds what, asked before the insert so a refusal can name the
+ *  task that has the issue. `issue` names it: its identifier, or its id
+ *  before that is known. */
+async function refuseTaken(
+  tx: Pick<SqlTx, 'all'>,
+  taskId: string | null,
+  l: NewTaskLink,
+  issue: string,
+): Promise<void> {
+  const holder = await first(
+    tx,
+    'SELECT task_id FROM task_links WHERE source = ? AND external_id = ?',
+    [l.source, l.externalId],
+  )
+  if (holder) throw new IssueAlreadyLinkedError(issue, str(holder, 'task_id'))
+  if (taskId === null) return
+  const own = await first(tx, 'SELECT * FROM task_links WHERE task_id = ? AND source = ?', [
+    taskId,
+    l.source,
+  ])
+  if (own) {
+    const link = mapTaskLink(own)
+    throw new TaskAlreadyLinkedError(taskId, link.identifier ?? link.externalId)
+  }
+}
+
+/** SQLite's constraint messages, said in terms of links — for a row that
+ *  arrived by sync between the check above and the insert. */
 function linkError(err: unknown, taskId: string, issue: string): Error {
   const message = err instanceof Error ? err.message : String(err)
   if (message.includes('UNIQUE') || message.includes('PRIMARY KEY')) {
@@ -44,7 +71,9 @@ export async function createTaskFromIssue(
 ): Promise<Task> {
   const t = validateTask(input)
   const l = newTaskLinkSchema.parse(link)
+  const issue = l.identifier ?? l.externalId
   return ctx.db.transaction(async (tx) => {
+    await refuseTaken(tx, null, l, issue)
     const task = await insertTask(ctx, tx, t)
     try {
       await tx.run(INSERT_LINK, [
@@ -57,7 +86,7 @@ export async function createTaskFromIssue(
         ctx.clock.nowIso(),
       ])
     } catch (err) {
-      throw linkError(err, task.id, l.identifier ?? l.externalId)
+      throw linkError(err, task.id, issue)
     }
     return task
   })
@@ -82,6 +111,7 @@ export async function linkTask(
     if (!(await exists(tx, 'SELECT 1 FROM tasks WHERE id = ?', [taskId]))) {
       throw new Error(`task ${taskId} not found`)
     }
+    await refuseTaken(tx, taskId, l, l.identifier ?? l.externalId)
     const linkedAt = ctx.clock.nowIso()
     try {
       await tx.run(INSERT_LINK, [
