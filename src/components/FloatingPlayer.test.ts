@@ -177,12 +177,15 @@ describe('FloatingPlayer', () => {
       expect(w.find('[data-test="running-dots"]').attributes('aria-label')).toBe('2 running')
     })
 
-    it('shows no dots while the group is paused', async () => {
+    it('keeps the dots, hollow, while the group is paused', async () => {
       const w = await mountIt()
       await w.find('[data-test="floating-player-toggle"]').trigger('click')
       await flushPromises()
       expect(useTimerStore().runningEntries).toHaveLength(0)
-      expect(w.find('[data-test="running-dots"]').exists()).toBe(false)
+      const dots = w.find('[data-test="running-dots"]')
+      expect(dots.classes()).toContain('paused')
+      expect(dots.findAll('[data-test="running-dot"]')).toHaveLength(1)
+      expect(dots.attributes('aria-label')).toBe('2 paused')
     })
 
     it('says which row the AI assistant started', async () => {

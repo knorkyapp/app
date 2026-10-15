@@ -40,8 +40,7 @@ const now = computed(() => {
 const primaryTitle = computed(() =>
   controls.displayId ? (tasks.lookup.get(controls.displayId)?.title ?? null) : null,
 )
-// one dot per task running alongside the shown one; a paused group shows none
-const dotCount = computed(() => (controls.anyRunning ? controls.extraCount : 0))
+// one dot per task alongside the shown one; hollow while the group is paused
 const popOpen = ref(false)
 const root = ref<HTMLElement | null>(null)
 
@@ -166,7 +165,7 @@ async function togglePrimary() {
       {{ displayName }}
     </button>
 
-    <RunningDots :count="dotCount" />
+    <RunningDots :count="controls.extraCount" :paused="!controls.anyRunning" />
 
     <PlayerPop
       v-if="popOpen"

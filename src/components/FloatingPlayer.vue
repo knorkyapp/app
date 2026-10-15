@@ -24,8 +24,7 @@ const title = computed(() =>
 const root = ref<HTMLElement | null>(null)
 useAnimatedWidth(root, () => title.value)
 
-// one dot per task running alongside the shown one; a paused group shows none
-const dotCount = computed(() => (controls.anyRunning ? controls.extraCount : 0))
+// one dot per task alongside the shown one; hollow while the group is paused
 
 const label = computed(() => (controls.anyRunning ? 'top.pauseTimer' : 'tasks.startTimer'))
 
@@ -90,7 +89,7 @@ useBackCloses(
         {{ title }}
       </button>
     </div>
-    <RunningDots :count="dotCount" />
+    <RunningDots :count="controls.extraCount" :paused="!controls.anyRunning" />
   </div>
   <RunningSheet :open="sheetOpen" @close="sheetOpen = false" />
 </template>
