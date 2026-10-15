@@ -20,6 +20,9 @@ const text = (v: unknown): string | null => (typeof v === 'string' && v ? v : nu
  * each as one `status` change in words — the tracker's name where there is
  * one, else the category's. Its other columns (made once, when the task was
  * linked) say nothing the task's own history does not.
+ *
+ * Every device with the client open reads the same change and stores it, so
+ * the log can hold one change several times over: shown once.
  */
 export function linkStatusRecords(
   records: ChangeRecord[],
@@ -27,7 +30,9 @@ export function linkStatusRecords(
   label: StateLabel,
 ): ChangeRecord[] {
   const out: ChangeRecord[] = []
-  for (const r of records) {
+  let last: string | null = null
+  // oldest first, so the change kept is the one that happened first
+  for (const r of [...records].sort((a, b) => a.seq - b.seq)) {
     const changed = asObject(r.changed)
     if (!('status' in changed) && !('status_name' in changed)) continue
     const previous = asObject(r.previous)
@@ -35,12 +40,17 @@ export function linkStatusRecords(
       label(source, text(row.status_name), text(row.status) as IssueStatus | null)
     const to = words(changed)
     if (to === null) continue
+    // a link made with its state already known has no "before"
+    const from = r.previous === null ? null : words(previous)
+    const key = JSON.stringify([from, to])
+    // the same step again, with nothing in between, is another device's copy
+    if (key === last) continue
+    last = key
     out.push({
       ...r,
       changed: { status: to },
-      // a link made with its state already known has no "before"
-      previous: r.previous === null ? null : { status: words(previous) },
+      previous: r.previous === null ? null : { status: from },
     })
   }
-  return out
+  return out.reverse()
 }

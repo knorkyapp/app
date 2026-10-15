@@ -56,7 +56,9 @@ async function load() {
     const link = props.link
     const [own, linked] = await Promise.all([
       sync.history(props.table, props.rowId),
-      link ? sync.history('task_links', link.rowId) : Promise.resolve([]),
+      // the issue's states are extra: without them the row's own history
+      // is still worth showing
+      link ? sync.history('task_links', link.rowId).catch(() => []) : Promise.resolve([]),
     ])
     if (mine !== requestId) return
     const statuses = link ? linkStatusRecords(linked, link.source, stateLabel) : []

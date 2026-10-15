@@ -31,7 +31,7 @@ import {
   newTagSchema,
   newTaskLinkSchema,
   taskLinkDetailsSchema,
-  taskLinkStatusSchema,
+  validStatusUpdates,
   newTaskSchema,
   newWorkspaceSchema,
 } from '@/domain/schemas'
@@ -888,8 +888,6 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
         taskId: task.id,
         ...v,
         linkedAt: clock.nowIso(),
-        status: null,
-        statusName: null,
       })
       return task
     },
@@ -908,7 +906,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
           )
         }
       }
-      const created = { taskId, ...v, linkedAt: clock.nowIso(), status: null, statusName: null }
+      const created = { taskId, ...v, linkedAt: clock.nowIso() }
       taskLinks.set(taskId, created)
       return created
     },
@@ -933,7 +931,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       return updated
     },
     async setTaskLinkStatuses(updates: TaskLinkStatusUpdate[]) {
-      const valid = updates.map((u) => taskLinkStatusSchema.parse(u))
+      const valid = validStatusUpdates(updates)
       const changes: TaskLinkStatusChange[] = []
       for (const u of valid) {
         const own = await this.getTaskLinkByExternal(u.source, u.externalId)

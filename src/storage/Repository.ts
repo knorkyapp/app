@@ -119,6 +119,9 @@ export interface NewTaskLink {
   externalId: string
   identifier?: string | null
   url?: string | null
+  /** the issue's state, when it was looked up before linking */
+  status?: IssueStatus | null
+  statusName?: string | null
 }
 
 /**

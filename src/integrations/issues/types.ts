@@ -133,6 +133,8 @@ export function toTaskLink(
     externalId: issue.externalId,
     identifier: issue.identifier,
     url: issue.url,
+    status: issue.status,
+    statusName: issue.stateName,
   }
 }
 

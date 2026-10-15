@@ -4,6 +4,7 @@ import {
   type GithubNode,
   parseIssueKey,
   repoOf,
+  REPOS_PER_QUERY,
   repoScope,
   searchPath,
   toIssue,
@@ -22,6 +23,8 @@ export interface GithubStatusResult {
   reports: StatusReport[]
   /** the issues answered for, changed or not: their check time moves on */
   checked: string[]
+  /** what stopped it part-way (a rate limit, say); what came before is kept */
+  error?: unknown
 }
 
 /**
@@ -31,8 +34,7 @@ export interface GithubStatusResult {
  */
 export const SINCE_MARGIN_MS = 10 * 60_000
 
-/** GitHub allows five AND/OR/NOT operators per query: six `repo:` terms. */
-export const REPOS_PER_QUERY = 6
+export { REPOS_PER_QUERY }
 
 /** The search answers at most 100 per page. */
 const SEARCH_PAGE = 100
@@ -74,7 +76,7 @@ function report(node: GithubNode, repo: string): StatusReport | null {
  * The states of linked GitHub issues, in as few requests as GitHub allows.
  *
  * GitHub has no "these issues by number" query, but its search can say what
- * changed: one `updated:>=` search per six repositories returns every issue
+ * changed: one `updated:>=` search per five repositories returns every issue
  * touched since the oldest of the last checks — a state change touches it —
  * and an issue it does not return has not changed. Only an issue never
  * checked on this device is asked about by itself, once. When more changed
@@ -102,6 +104,32 @@ export async function fetchGithubStatuses(
     byRepo.set(key.repo, [...(byRepo.get(key.repo) ?? []), q])
   }
 
+  try {
+    await searchChanged(access, byRepo, reports, checked, single, signal)
+    for (const id of single) {
+      const r = await fetchOne(access, id, signal)
+      // a deleted issue (or one the token cannot see) keeps its last state, as
+      // Linear's does; checked all the same, so it is not asked about by
+      // itself again: the next window's search covers it
+      checked.push(id)
+      if (r && r !== 'gone') reports.push(r)
+    }
+  } catch (error) {
+    return { reports, checked, error }
+  }
+  return { reports, checked }
+}
+
+/** One `updated:>=` search per group of repositories. An issue the search may
+ *  have left out is added to `single`, to be asked about by itself. */
+async function searchChanged(
+  access: GithubAccess,
+  byRepo: Map<string, GithubStatusQuery[]>,
+  reports: StatusReport[],
+  checked: string[],
+  single: string[],
+  signal?: AbortSignal,
+): Promise<void> {
   const repos = [...byRepo.keys()]
   for (let i = 0; i < repos.length; i += REPOS_PER_QUERY) {
     const group = repos.slice(i, i + REPOS_PER_QUERY)
@@ -136,13 +164,4 @@ export async function fetchGithubStatuses(
       else single.push(id)
     }
   }
-
-  for (const id of single) {
-    const r = await fetchOne(access, id, signal)
-    // a deleted issue keeps its last state, as Linear's does
-    if (r === 'gone') continue
-    checked.push(id)
-    if (r) reports.push(r)
-  }
-  return { reports, checked }
 }

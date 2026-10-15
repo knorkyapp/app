@@ -170,6 +170,49 @@ describe('ChangeHistory', () => {
     expect(rows[1].text()).toContain('Renamed')
   })
 
+  function linkedSetup(linkHistory: () => Promise<ReturnType<typeof record>[]>) {
+    setActivePinia(createPinia())
+    useSettingsStore().dateFormat = 'iso'
+    useAccountStore().account = { subject: 'u1' } as never
+    useDeviceStore().id = 'me'
+    const sync = useSyncStore()
+    sync.status = { state: 'online' } as SyncStatusView
+    sync.history = vi.fn(async (table: string) =>
+      table === 'task_links'
+        ? linkHistory()
+        : [record({ seq: 3, changed: { title: 'Renamed' }, previous: { title: 'Old' } })],
+    )
+    return mount(ChangeHistory, {
+      props: { table: 'tasks', rowId: 't1', link: { rowId: 't1:github', source: 'github' } },
+    })
+  }
+
+  // the link's states are extra: the task's own history loaded fine
+  it('shows the task’s own history when the link’s cannot be read', async () => {
+    const wrapper = linkedSetup(async () => {
+      throw new Error('unknown table')
+    })
+    await open(wrapper)
+    const rows = wrapper.findAll('[data-test="change-row"]')
+    expect(rows).toHaveLength(1)
+    expect(rows[0].text()).toContain('Renamed')
+  })
+
+  // every device with the client open stores the same change it read
+  it('shows a status change several devices stored once', async () => {
+    const step = { changed: { status: 'done', status_name: 'merged' } }
+    const previous = { status: 'inProgress', status_name: 'open' }
+    const wrapper = linkedSetup(async () => [
+      record({ seq: 6, ...step, previous, deviceId: 'other' }),
+      record({ seq: 5, ...step, previous }),
+    ])
+    await open(wrapper)
+    const rows = wrapper.findAll('[data-test="change-row"]')
+    expect(rows).toHaveLength(2)
+    expect(rows[0].text()).toContain('Merged')
+    expect(rows[1].text()).toContain('Renamed')
+  })
+
   it('is hidden when signed out', () => {
     const { wrapper } = setup([], { signedIn: false })
     expect(wrapper.find('[data-test="change-history"]').exists()).toBe(false)

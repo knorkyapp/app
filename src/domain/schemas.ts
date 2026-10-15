@@ -67,6 +67,22 @@ const issueUrl = z
   .url({ error: 'url must be absolute' })
   .startsWith('https://', 'url must use https')
 
+/** The app's categories of an issue's state (`IssueStatus`). */
+export const ISSUE_STATUSES = ['backlog', 'todo', 'inProgress', 'done', 'canceled'] as const
+
+/** A stored value that may come from another device or a newer build. */
+export function isIssueStatus(value: unknown): value is (typeof ISSUE_STATUSES)[number] {
+  return typeof value === 'string' && (ISSUE_STATUSES as readonly string[]).includes(value)
+}
+
+// A tracker's name for a state, never markup. A workspace may name a column
+// anything: a blank one is no name, and an overlong one is cut rather than
+// refused — one odd column must not stop every other state from being stored.
+const statusName = z
+  .string()
+  .nullable()
+  .transform((v) => v?.trim().slice(0, 100) || null)
+
 export const newTaskLinkSchema = z
   .object({
     source: z.enum(['linear', 'github']),
@@ -75,21 +91,29 @@ export const newTaskLinkSchema = z
     // a backup); filled in together once the tracker is connected.
     identifier: issueIdentifier.nullable().default(null),
     url: issueUrl.nullable().default(null),
+    // known when the issue was looked up before linking; else the first sync's
+    status: z.enum(ISSUE_STATUSES).nullable().default(null),
+    statusName: statusName.default(null),
   })
   .refine((v) => (v.identifier === null) === (v.url === null), {
     message: 'identifier and url come together, or not at all',
   })
 
-/** The app's categories of an issue's state (`IssueStatus`). */
-export const ISSUE_STATUSES = ['backlog', 'todo', 'inProgress', 'done', 'canceled'] as const
-
 export const taskLinkStatusSchema = z.object({
   source: z.enum(['linear', 'github']),
   externalId: z.string().min(1, 'externalId is required'),
   status: z.enum(ISSUE_STATUSES),
-  // a tracker's name, never markup; long enough for any workflow state
-  statusName: z.string().trim().min(1).max(100).nullable(),
+  statusName: statusName,
 })
+
+/** The updates that are valid, each normalised. One a tracker answered oddly
+ *  is dropped by itself: the rest of the batch is still worth storing. */
+export function validStatusUpdates(updates: unknown[]): z.infer<typeof taskLinkStatusSchema>[] {
+  return updates.flatMap((u) => {
+    const parsed = taskLinkStatusSchema.safeParse(u)
+    return parsed.success ? [parsed.data] : []
+  })
+}
 
 /** The details a waiting link is filled in with: both, never one. */
 export const taskLinkDetailsSchema = z.object({ identifier: issueIdentifier, url: issueUrl })

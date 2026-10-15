@@ -96,7 +96,6 @@ export const useSettingsStore = defineStore('settings', () => {
   // card shows. An id from another client simply never matches, so switching
   // client falls back to that default without clearing the pick.
   const workGoalId = ref<string | null>(null)
-  let loaded = false
   /** True once the stored settings are read: before, every value is a default. */
   const isLoaded = ref(false)
 
@@ -143,93 +142,93 @@ export const useSettingsStore = defineStore('settings', () => {
 
   // write-through on change — only after the initial load so defaults don't overwrite stored values
   watch(idleThresholdMinutes, (v) => {
-    if (loaded && Number.isFinite(v) && v > 0) void settingsPersistence.set(IDLE_KEY, v)
+    if (isLoaded.value && Number.isFinite(v) && v > 0) void settingsPersistence.set(IDLE_KEY, v)
   })
   watch(dateFormat, (v) => {
-    if (loaded) void settingsPersistence.set(DATE_KEY, v)
+    if (isLoaded.value) void settingsPersistence.set(DATE_KEY, v)
   })
   watch(timeFormat, (v) => {
-    if (loaded) void settingsPersistence.set(TIME_FORMAT_KEY, v)
+    if (isLoaded.value) void settingsPersistence.set(TIME_FORMAT_KEY, v)
   })
   watch(durationFormat, (v) => {
-    if (loaded) void settingsPersistence.set(DURATION_FORMAT_KEY, v)
+    if (isLoaded.value) void settingsPersistence.set(DURATION_FORMAT_KEY, v)
   })
   watch(numberFormat, (v) => {
-    if (loaded) void settingsPersistence.set(NUMBER_FORMAT_KEY, v)
+    if (isLoaded.value) void settingsPersistence.set(NUMBER_FORMAT_KEY, v)
   })
   watch(weekStart, (v) => {
-    if (loaded) void settingsPersistence.set(WEEK_START_KEY, v)
+    if (isLoaded.value) void settingsPersistence.set(WEEK_START_KEY, v)
   })
   watch(locale, (v) => {
     i18n.global.locale.value = v // keep the active language in sync
-    if (loaded) void settingsPersistence.set(LOCALE_KEY, v)
+    if (isLoaded.value) void settingsPersistence.set(LOCALE_KEY, v)
   })
   watch(showArchivedClients, (v) => {
-    if (loaded) void settingsPersistence.set(ARCHIVED_KEY, v)
+    if (isLoaded.value) void settingsPersistence.set(ARCHIVED_KEY, v)
   })
   watch(theme, (v) => {
     applyTheme()
-    if (loaded) void settingsPersistence.set(THEME_KEY, v)
+    if (isLoaded.value) void settingsPersistence.set(THEME_KEY, v)
   })
   watch(accent, (v) => {
     applyTheme()
-    if (loaded) void settingsPersistence.set(ACCENT_KEY, v)
+    if (isLoaded.value) void settingsPersistence.set(ACCENT_KEY, v)
   })
   watch(customAccent, (v) => {
     if (accent.value === 'custom') applyTheme()
-    if (loaded) void settingsPersistence.set(CUSTOM_ACCENT_KEY, v)
+    if (isLoaded.value) void settingsPersistence.set(CUSTOM_ACCENT_KEY, v)
   })
   watch(indicatorColor, (v) => {
-    if (loaded) void settingsPersistence.set(INDICATOR_COLOR_KEY, v)
+    if (isLoaded.value) void settingsPersistence.set(INDICATOR_COLOR_KEY, v)
   })
   watch(sidebarCollapsed, (v) => {
-    if (loaded) void settingsPersistence.set(SIDEBAR_COLLAPSED_KEY, v)
+    if (isLoaded.value) void settingsPersistence.set(SIDEBAR_COLLAPSED_KEY, v)
   })
   watch(sidebarWidth, (v) => {
-    if (loaded) void settingsPersistence.set(SIDEBAR_WIDTH_KEY, v)
+    if (isLoaded.value) void settingsPersistence.set(SIDEBAR_WIDTH_KEY, v)
   })
   watch(rightPanelWidth, (v) => {
-    if (loaded) void settingsPersistence.set(RIGHT_PANEL_WIDTH_KEY, v)
+    if (isLoaded.value) void settingsPersistence.set(RIGHT_PANEL_WIDTH_KEY, v)
   })
   watch(font, (v) => {
     applyFont()
-    if (loaded) void settingsPersistence.set(FONT_KEY, v)
+    if (isLoaded.value) void settingsPersistence.set(FONT_KEY, v)
   })
   watch(clockStyle, (v) => {
-    if (loaded) void settingsPersistence.set(CLOCK_STYLE_KEY, v)
+    if (isLoaded.value) void settingsPersistence.set(CLOCK_STYLE_KEY, v)
   })
   watch(clientOrder, (v) => {
-    if (loaded) void settingsPersistence.set(CLIENT_ORDER_KEY, v)
+    if (isLoaded.value) void settingsPersistence.set(CLIENT_ORDER_KEY, v)
   })
   watch(coarseDoneGrouping, (v) => {
-    if (loaded) void settingsPersistence.set(COARSE_DONE_GROUPING_KEY, v)
+    if (isLoaded.value) void settingsPersistence.set(COARSE_DONE_GROUPING_KEY, v)
   })
   watch(collapsedWorkspaceIds, (v) => {
-    if (loaded) void settingsPersistence.set(COLLAPSED_WORKSPACES_KEY, v)
+    if (isLoaded.value) void settingsPersistence.set(COLLAPSED_WORKSPACES_KEY, v)
   })
   watch(collapsedViewGroupIds, (v) => {
-    if (loaded) void settingsPersistence.set(COLLAPSED_VIEW_GROUPS_KEY, v)
+    if (isLoaded.value) void settingsPersistence.set(COLLAPSED_VIEW_GROUPS_KEY, v)
   })
   watch(workspaceOrder, (v) => {
-    if (loaded) void settingsPersistence.set(WORKSPACE_ORDER_KEY, v)
+    if (isLoaded.value) void settingsPersistence.set(WORKSPACE_ORDER_KEY, v)
   })
   watch(stripIssueReference, (v) => {
-    if (loaded) void settingsPersistence.set(STRIP_ISSUE_REFERENCE_KEY, v)
+    if (isLoaded.value) void settingsPersistence.set(STRIP_ISSUE_REFERENCE_KEY, v)
   })
   watch(
     issueStatusSync,
     (v) => {
-      if (loaded) void settingsPersistence.set(ISSUE_STATUS_SYNC_KEY, { ...v })
+      if (isLoaded.value) void settingsPersistence.set(ISSUE_STATUS_SYNC_KEY, { ...v })
     },
     { deep: true },
   )
   watch(workGoalId, (v) => {
-    if (loaded) void settingsPersistence.set(WORK_GOAL_KEY, v)
+    if (isLoaded.value) void settingsPersistence.set(WORK_GOAL_KEY, v)
   })
 
   /** Load persisted settings (call once on app startup). */
   async function load() {
-    if (loaded) return
+    if (isLoaded.value) return
     const idle = await settingsPersistence.get<number>(IDLE_KEY)
     if (typeof idle === 'number' && idle > 0) idleThresholdMinutes.value = idle
     const df = await settingsPersistence.get<DateFormat>(DATE_KEY)
@@ -298,7 +297,6 @@ export const useSettingsStore = defineStore('settings', () => {
     }
     const wg = await settingsPersistence.get<string>(WORK_GOAL_KEY)
     if (typeof wg === 'string') workGoalId.value = wg
-    loaded = true
     isLoaded.value = true
     applyTheme() // reflect the loaded values even when they equal the defaults
     applyFont()

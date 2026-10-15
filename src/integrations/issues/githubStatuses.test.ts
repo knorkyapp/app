@@ -139,10 +139,32 @@ describe('fetchGithubStatuses', () => {
     expect(searches()[1]).toBe(`repo:acme/r${REPOS_PER_QUERY} updated:>=${since}`)
   })
 
-  it('leaves a deleted issue unchecked, so its last state stays', async () => {
+  // checked all the same: asking about it by itself on every run would cost
+  // a request each time for an answer that does not change
+  // a rate limit part-way must not throw away what was already read
+  it('keeps what it read before a failure, and hands the failure back', async () => {
+    const { fake } = access((path) =>
+      path === '/repos/acme/web/issues/1'
+        ? { status: 200, body: node('acme/web', 1) }
+        : { status: 500, body: { message: 'boom' } },
+    )
+
+    const result = await fetchGithubStatuses(fake, [
+      { externalId: 'acme/web#1', checkedAt: null },
+      { externalId: 'acme/web#2', checkedAt: null },
+    ])
+
+    expect(result.reports).toEqual([
+      { externalId: 'acme/web#1', status: 'todo', statusName: 'open' },
+    ])
+    expect(result.checked).toEqual(['acme/web#1'])
+    expect(result.error).toBeDefined()
+  })
+
+  it('keeps a deleted issue’s last state, and counts it checked', async () => {
     const { fake } = access(() => ({ status: 404 }))
     expect(
       await fetchGithubStatuses(fake, [{ externalId: 'acme/web#7', checkedAt: null }]),
-    ).toEqual({ reports: [], checked: [] })
+    ).toEqual({ reports: [], checked: ['acme/web#7'] })
   })
 })
