@@ -29,7 +29,10 @@ export const SETTINGS_TREE: SettingNode[] = [
   // First, because it is the one section about the person rather than the app.
   node('account', 'settings.account'),
   node('appearance', 'settings.appearance', [node('indicators', 'settings.nav.indicators')]),
-  node('general', 'settings.nav.general', [node('datetime', 'settings.nav.datetime')]),
+  node('general', 'settings.nav.general', [
+    node('datetime', 'settings.nav.datetime'),
+    node('sounds', 'settings.nav.sounds'),
+  ]),
   // Idle detection, its one setting, needs the OS's idle time: desktop only.
   node('tracking', 'settings.nav.tracking', undefined, true),
   node('tasks', 'settings.tasks', [

@@ -57,6 +57,20 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     keywordKeys: CLOCK_STYLES.map((c) => `settings.clockStyles.${c}`),
   },
   {
+    id: 'sound-start',
+    sectionId: 'sounds',
+    labelKey: 'settings.soundOnStart',
+    descKey: 'settings.soundOnStartDesc',
+    keywordKeys: ['settings.nav.sounds'],
+  },
+  {
+    id: 'sound-done',
+    sectionId: 'sounds',
+    labelKey: 'settings.soundOnDone',
+    descKey: 'settings.soundOnDoneDesc',
+    keywordKeys: ['settings.nav.sounds'],
+  },
+  {
     id: 'locale',
     sectionId: 'general',
     labelKey: 'settings.language',
