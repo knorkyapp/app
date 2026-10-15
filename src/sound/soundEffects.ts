@@ -1,14 +1,19 @@
-// Short sound effects for what the user does, each one off until it is turned
-// on in Settings › Sounds. The files are CC0 (Kenney "Interface Sounds"),
-// re-encoded as mono Opus in WebM — see src/assets/sounds/LICENSE.md.
-import startUrl from '@/assets/sounds/task-start.webm'
-import doneUrl from '@/assets/sounds/task-done.webm'
+// Short sounds for what the user does. Which sound each moment makes, if any,
+// is picked in Settings › Sounds; every moment is silent until then.
 import { useSettingsStore } from '@/stores/settings'
+import { SOUND_OFF, type SoundEvent, type SoundId } from './catalog'
 
-export const SOUND_EFFECTS = ['start', 'done'] as const
-export type SoundEffect = (typeof SOUND_EFFECTS)[number]
+// Eager: the URLs are a few dozen bytes. The files themselves load only when
+// played, because vite.config.ts never inlines a .webm into the bundle.
+const FILES = import.meta.glob<string>('../assets/sounds/*.webm', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+})
 
-const SOURCES: Record<SoundEffect, string> = { start: startUrl, done: doneUrl }
+export function soundUrl(id: SoundId): string | undefined {
+  return FILES[`../assets/sounds/${id}.webm`]
+}
 
 /**
  * Resuming a group starts its tasks one after another. They sound once, as
@@ -16,35 +21,33 @@ const SOURCES: Record<SoundEffect, string> = { start: startUrl, done: doneUrl }
  */
 export const REPEAT_GAP_MS = 400
 
-const lastPlayedAt = new Map<SoundEffect, number>()
+const lastPlayedAt = new Map<SoundEvent, number>()
 
-function isEnabled(effect: SoundEffect): boolean {
-  const settings = useSettingsStore()
-  return effect === 'start' ? settings.soundOnStart : settings.soundOnDone
-}
-
-function play(effect: SoundEffect): void {
-  if (typeof Audio === 'undefined') return
-  const warn = (err: unknown) => console.warn(`could not play the ${effect} sound`, err)
+function play(id: SoundId): void {
+  const url = soundUrl(id)
+  if (typeof Audio === 'undefined' || !url) return
+  const warn = (err: unknown) => console.warn(`could not play the ${id} sound`, err)
   try {
     // play() is a promise in browsers; a missing codec or a blocked autoplay rejects it
-    void Promise.resolve(new Audio(SOURCES[effect]).play()).catch(warn)
+    void Promise.resolve(new Audio(url).play()).catch(warn)
   } catch (err) {
     warn(err)
   }
 }
 
-/** Plays the effect when the user turned it on. Never throws: a sound must not stop the action. */
-export function playSoundEffect(effect: SoundEffect): void {
-  if (!isEnabled(effect)) return
+/** Plays the sound picked for this moment, if any. Never throws: a sound must not stop the action. */
+export function playSoundEffect(event: SoundEvent): void {
+  const settings = useSettingsStore()
+  const choice = event === 'start' ? settings.startSound : settings.doneSound
+  if (choice === SOUND_OFF) return
   const now = Date.now()
-  const last = lastPlayedAt.get(effect)
+  const last = lastPlayedAt.get(event)
   if (last !== undefined && now - last < REPEAT_GAP_MS) return
-  lastPlayedAt.set(effect, now)
-  play(effect)
+  lastPlayedAt.set(event, now)
+  play(choice)
 }
 
-/** Plays the effect whether or not it is turned on: the preview in Settings. */
-export function previewSoundEffect(effect: SoundEffect): void {
-  play(effect)
+/** Plays a sound whatever is picked: the preview in Settings. */
+export function previewSound(id: SoundId): void {
+  play(id)
 }

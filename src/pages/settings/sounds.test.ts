@@ -1,19 +1,19 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { useSettingsStore } from '@/stores/settings'
 import { settingKey } from '@/config/app'
-import { previewSoundEffect } from '@/sound/soundEffects'
+import { previewSound } from '@/sound/soundEffects'
+import { SOUNDS } from '@/sound/catalog'
 import Sounds from './sounds.vue'
 
-vi.mock('@/sound/soundEffects', () => ({ previewSoundEffect: vi.fn() }))
+vi.mock('@/sound/soundEffects', () => ({ previewSound: vi.fn() }))
 
 describe('Settings › Sounds', () => {
   beforeEach(() => {
     localStorage.clear()
-    vi.mocked(previewSoundEffect).mockClear()
+    vi.mocked(previewSound).mockClear()
   })
-  afterEach(() => vi.restoreAllMocks())
 
   function mountPage() {
     const pinia = createPinia()
@@ -21,41 +21,53 @@ describe('Settings › Sounds', () => {
     return mount(Sounds, { global: { plugins: [pinia] } })
   }
 
-  it('shows both sounds turned off by default', () => {
+  const select = (wrapper: ReturnType<typeof mountPage>, id: string) =>
+    wrapper.find<HTMLSelectElement>(`[data-test="${id}"]`)
+
+  it('offers Off and every sound, with Off picked by default', () => {
     const wrapper = mountPage()
-    const start = wrapper.find<HTMLInputElement>('[data-test="sound-start"]')
-    const done = wrapper.find<HTMLInputElement>('[data-test="sound-done"]')
-    expect(start.element.checked).toBe(false)
-    expect(done.element.checked).toBe(false)
+    for (const id of ['sound-start', 'sound-done']) {
+      const options = select(wrapper, id).findAll('option')
+      expect(options.map((o) => o.element.value)).toEqual(['off', ...SOUNDS])
+      expect(select(wrapper, id).element.value).toBe('off')
+    }
   })
 
-  it('turns each sound on and keeps the choice', async () => {
+  it('cannot preview while a moment is off', () => {
+    const wrapper = mountPage()
+    const button = wrapper.find('[data-test="sound-start-preview"]')
+    expect(button.attributes('disabled')).toBeDefined()
+  })
+
+  it('keeps the picked sound and plays it on picking', async () => {
     const wrapper = mountPage()
     const settings = useSettingsStore()
     await settings.load()
-    await wrapper.find('[data-test="sound-start"]').setValue(true)
-    expect(settings.soundOnStart).toBe(true)
-    expect(settings.soundOnDone).toBe(false)
-    await wrapper.find('[data-test="sound-done"]').setValue(true)
-    expect(settings.soundOnDone).toBe(true)
+    await select(wrapper, 'sound-start').setValue('rise')
+    await select(wrapper, 'sound-done').setValue('chime')
+    expect(settings.startSound).toBe('rise')
+    expect(settings.doneSound).toBe('chime')
+    expect(vi.mocked(previewSound).mock.calls).toEqual([['rise'], ['chime']])
     await flushPromises()
-    expect(localStorage.getItem(settingKey('soundOnStart'))).toBe('true')
-    expect(localStorage.getItem(settingKey('soundOnDone'))).toBe('true')
+    expect(localStorage.getItem(settingKey('startSound'))).toBe('"rise"')
+    expect(localStorage.getItem(settingKey('doneSound'))).toBe('"chime"')
   })
 
-  it('reads stored choices back', async () => {
-    localStorage.setItem(settingKey('soundOnDone'), 'true')
+  it('plays the picked sound again from its button', async () => {
+    const wrapper = mountPage()
+    useSettingsStore().doneSound = 'bong'
+    await flushPromises()
+    await wrapper.find('[data-test="sound-done-preview"]').trigger('click')
+    expect(vi.mocked(previewSound).mock.calls).toEqual([['bong']])
+  })
+
+  it('reads a stored pick back and ignores one it does not know', async () => {
+    localStorage.setItem(settingKey('startSound'), '"pop"')
+    localStorage.setItem(settingKey('doneSound'), '"gone"')
     const wrapper = mountPage()
     await useSettingsStore().load()
     await flushPromises()
-    expect(wrapper.find<HTMLInputElement>('[data-test="sound-start"]').element.checked).toBe(false)
-    expect(wrapper.find<HTMLInputElement>('[data-test="sound-done"]').element.checked).toBe(true)
-  })
-
-  it('previews each sound with its own button', async () => {
-    const wrapper = mountPage()
-    await wrapper.find('[data-test="sound-start-preview"]').trigger('click')
-    await wrapper.find('[data-test="sound-done-preview"]').trigger('click')
-    expect(vi.mocked(previewSoundEffect).mock.calls).toEqual([['start'], ['done']])
+    expect(select(wrapper, 'sound-start').element.value).toBe('pop')
+    expect(select(wrapper, 'sound-done').element.value).toBe('off')
   })
 })
