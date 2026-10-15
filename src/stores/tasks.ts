@@ -4,6 +4,7 @@ import { getRepository } from '@/storage'
 import type { Repository } from '@/storage/Repository'
 import type { Task, NewTask } from '@/domain/types'
 import { clockNow } from '@/utils/clock'
+import { playSoundEffect } from '@/sound/soundEffects'
 
 /**
  * Groups are ONE level deep: a top-level task plus its direct children. The
@@ -297,6 +298,7 @@ export const useTasksStore = defineStore('tasks', () => {
     try {
       const repo = await getRepository()
       await repo.setTaskDone(id, done)
+      if (done) playSoundEffect('done')
       await reload()
     } catch (e) {
       error.value = (e as Error).message

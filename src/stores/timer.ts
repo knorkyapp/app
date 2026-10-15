@@ -10,6 +10,7 @@ import { useDeviceStore } from './device'
 import { settingKey } from '@/config/app'
 import { OWNER_SILENCE_MS } from '@/storage/sql/entries'
 import { clockNow, onClockOffsetChange } from '@/utils/clock'
+import { playSoundEffect } from '@/sound/soundEffects'
 
 const LAST_KEY = settingKey('lastTaskId')
 const LAST_SET_KEY = settingKey('lastRunningTaskIds')
@@ -432,6 +433,7 @@ export const useTimerStore = defineStore('timer', () => {
       markLocalMutation() // closes it: the new set is published locally
       rememberTask(taskId)
       rememberRunningSet([taskId]) // active set is now just this task
+      playSoundEffect('start')
       return entry
     } catch (e) {
       error.value = (e as Error).message
@@ -460,6 +462,7 @@ export const useTimerStore = defineStore('timer', () => {
       markLocalMutation() // before the rebalance below, so that one may publish
       await rebalance(now) // apply new speed to everyone (incl. the new one)
       rememberRunningSet(runningEntries.value.map((e) => e.taskId))
+      playSoundEffect('start')
       return entry
     } catch (e) {
       error.value = (e as Error).message
