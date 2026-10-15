@@ -33,6 +33,11 @@ export default defineConfig({
   // dependency pre-bundling would break the paths they load each other by.
   optimizeDeps: { exclude: ['@powersync/web'] },
   worker: { format: 'es' },
+  build: {
+    // Sounds stay files of their own: inlined, every one would be in the
+    // bundle each user downloads, whether they ever turn a sound on or not.
+    assetsInlineLimit: (file) => (file.endsWith('.webm') ? false : undefined),
+  },
   server: {
     port: 1420,
     strictPort: true,

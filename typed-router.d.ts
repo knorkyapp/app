@@ -132,6 +132,7 @@ declare module 'vue-router/auto-routes' {
       | '/settings/indicators'
       | '/settings/integrations'
       | '/settings/keymap'
+      | '/settings/sounds'
       | '/settings/tags'
       | '/settings/tasks'
       | '/settings/tracking'
@@ -224,6 +225,13 @@ declare module 'vue-router/auto-routes' {
     '/settings/keymap': RouteRecordInfo<
       '/settings/keymap',
       '/settings/keymap',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/settings/sounds': RouteRecordInfo<
+      '/settings/sounds',
+      '/settings/sounds',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -384,6 +392,7 @@ declare module 'vue-router/auto-routes' {
         | '/settings/indicators'
         | '/settings/integrations'
         | '/settings/keymap'
+        | '/settings/sounds'
         | '/settings/tags'
         | '/settings/tasks'
         | '/settings/tracking'
@@ -466,6 +475,12 @@ declare module 'vue-router/auto-routes' {
     'src/pages/settings/keymap.vue': {
       routes:
         | '/settings/keymap'
+      views:
+        | never
+    }
+    'src/pages/settings/sounds.vue': {
+      routes:
+        | '/settings/sounds'
       views:
         | never
     }
