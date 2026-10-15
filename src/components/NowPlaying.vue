@@ -9,8 +9,8 @@ import { useSettingsStore } from '@/stores/settings'
 import { useElapsed } from '@/composables/useElapsed'
 import { useMiddleEllipsis } from '@/composables/useMiddleEllipsis'
 import { useTimerControls } from '@/composables/useTimerControls'
-import RecentTasksPop from '@/components/player/RecentTasksPop.vue'
-import RunningTimersPop from '@/components/player/RunningTimersPop.vue'
+import PlayerPop from '@/components/player/PlayerPop.vue'
+import RunningDots from '@/components/player/RunningDots.vue'
 import { clockNow } from '@/utils/clock'
 
 const emit = defineEmits<{ changed: [] }>()
@@ -33,13 +33,16 @@ const now = computed(() => {
   return clockNow()
 })
 
-// always the shown (first-started) task's name; the +N badge conveys the rest of
-// the parallel group, so the first task stays visible instead of "N tasks".
+// always the shown (first-started) task's name; the dots on the pill's edge
+// convey the rest of the parallel group, so the first task stays visible
+// instead of "N tasks".
+
 const primaryTitle = computed(() =>
   controls.displayId ? (tasks.lookup.get(controls.displayId)?.title ?? null) : null,
 )
-const open = ref(false)
-const recentOpen = ref(false)
+// one dot per task running alongside the shown one; a paused group shows none
+const dotCount = computed(() => (controls.anyRunning ? controls.extraCount : 0))
+const popOpen = ref(false)
 const root = ref<HTMLElement | null>(null)
 
 // middle-ellipsis the task name so both the start and end stay visible
@@ -81,8 +84,7 @@ watch(displayName, () => {
 // close any popover when clicking anywhere outside the player
 function onDocClick(e: MouseEvent) {
   if (root.value && !root.value.contains(e.target as Node)) {
-    recentOpen.value = false
-    open.value = false
+    popOpen.value = false
   }
 }
 onMounted(() => document.addEventListener('click', onDocClick))
@@ -91,14 +93,13 @@ onUnmounted(() => {
   window.clearTimeout(widthClearTimer)
 })
 
-async function toggleRecent() {
-  if (recentOpen.value) {
-    recentOpen.value = false
+async function togglePop() {
+  if (popOpen.value) {
+    popOpen.value = false
     return
   }
-  open.value = false // close the running-count popover if it was open
   await tasks.loadTotals() // refresh "recent" ordering
-  recentOpen.value = true
+  popOpen.value = true
 }
 
 function goTo(taskId: string) {
@@ -112,7 +113,7 @@ function goTo(taskId: string) {
 }
 
 function openTask(taskId: string) {
-  recentOpen.value = false
+  popOpen.value = false
   goTo(taskId)
 }
 
@@ -160,35 +161,19 @@ async function togglePrimary() {
       class="name"
       data-test="active-task"
       :title="primaryTitle"
-      @click="toggleRecent"
+      @click="togglePop"
     >
       {{ displayName }}
     </button>
 
-    <div class="right">
-      <button
-        v-if="controls.extraCount > 0"
-        class="count"
-        :class="{ paused: !controls.anyRunning }"
-        data-test="running-count"
-        :title="
-          controls.anyRunning
-            ? $t('top.running', { n: timer.runningEntries.length })
-            : $t('top.willResume', { n: controls.extraCount })
-        "
-        @click="controls.anyRunning && (open = !open)"
-      >
-        +{{ controls.extraCount }}
-      </button>
-    </div>
+    <RunningDots :count="dotCount" />
 
-    <RecentTasksPop v-if="recentOpen" :now="now" @changed="emit('changed')" @open="openTask" />
-    <RunningTimersPop
-      v-if="open"
+    <PlayerPop
+      v-if="popOpen"
       :now="now"
       @changed="emit('changed')"
-      @open="goTo"
-      @close="open = false"
+      @open="openTask"
+      @close="popOpen = false"
     />
   </div>
   <span v-else class="no-timer muted" data-tauri-drag-region>{{ $t('top.noTimer') }}</span>
@@ -264,49 +249,8 @@ async function togglePrimary() {
 .name:hover {
   color: var(--primary);
 }
-.right {
-  flex: none;
-  margin-left: auto; /* push the +N badge to the far right, space after the name */
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
 /* stopped/paused: dim the name so it reads differently from running */
 .player:not(.running) .name {
-  color: var(--text-muted);
-}
-/* A round badge with the count inside. Sized rather than padded: a fixed 20px box
-   centred with flex takes the text's own line box out of the vertical equation,
-   which would otherwise sit a padded pill off-centre. min-width (not width)
-   keeps it a true circle for "+2" and lets it relax into a pill at "+10". */
-.count {
-  flex: 0 0 auto;
-  min-width: 20px;
-  height: 20px;
-  /* Optical, not geometric, centring: flex centres the text's *line box*, which
-     reserves descender space below the baseline that "+N" never uses — so the
-     glyphs land ~1px high. The extra top padding pushes them back down. (Global
-     box-sizing is border-box, so this eats into the 20px rather than growing it.) */
-  padding: 2px 3px 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: none;
-  border-radius: 999px;
-  cursor: pointer;
-  /* Solid, not --primary-soft: that token is a 14% tint of --surface, and this
-     badge sits on the pill's --surface-hover fill, where the tint is invisible. */
-  background: var(--primary);
-  color: var(--on-primary);
-  font-size: 0.68rem;
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: 0; /* the pill's -0.04em tracking would pull "+N" off-centre */
-}
-.count.paused {
-  cursor: default;
-  /* not --surface-hover: that is the pill's own fill, so the badge would vanish */
-  background: var(--border);
   color: var(--text-muted);
 }
 .no-timer {

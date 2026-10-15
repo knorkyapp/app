@@ -1,5 +1,5 @@
-/* The task-list popups under the top-bar player: recent tasks (from the name)
-   and the running set (from the +N badge). */
+/* The popup under the top-bar player, opened from the task name: the running
+   timers (RunningTimersList), then recent tasks (RecentTasksList). */
 .pop {
   position: absolute;
   top: calc(100% + 6px);

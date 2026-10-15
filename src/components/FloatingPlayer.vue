@@ -2,11 +2,11 @@
 import { computed, reactive, ref } from 'vue'
 import { useTasksStore } from '@/stores/tasks'
 import { useTimerControls } from '@/composables/useTimerControls'
-import { useGoToTask } from '@/composables/useGoToTask'
 import { useAnimatedWidth } from '@/composables/useAnimatedWidth'
 import { useSwipe } from '@/composables/useSwipe'
 import { useBackCloses } from '@/composables/useBackCloses'
 import RunningSheet from '@/components/player/RunningSheet.vue'
+import RunningDots from '@/components/player/RunningDots.vue'
 
 // The phone's timer: a bar floating at the foot of the screen, with the
 // play/pause button and the task it acts on — the same task and the same action
@@ -15,21 +15,25 @@ import RunningSheet from '@/components/player/RunningSheet.vue'
 // "Pause or stop" in AGENTS.md).
 const tasks = useTasksStore()
 const controls = reactive(useTimerControls())
-const goToTask = useGoToTask()
 
 const title = computed(() =>
   controls.displayId ? (tasks.lookup.get(controls.displayId)?.title ?? null) : null,
 )
 
-// A new task (or +N) changes the bar's width: grow and shrink smoothly.
+// A new task changes the bar's width: grow and shrink smoothly.
 const root = ref<HTMLElement | null>(null)
-useAnimatedWidth(root, () => [title.value, controls.extraCount])
+useAnimatedWidth(root, () => title.value)
+
+// one dot per task running alongside the shown one; a paused group shows none
+const dotCount = computed(() => (controls.anyRunning ? controls.extraCount : 0))
 
 const label = computed(() => (controls.anyRunning ? 'top.pauseTimer' : 'tasks.startTimer'))
 
-// Swipe the bar up (or tap +N) for the sheet of running timers; Back closes it.
+// Swipe the bar up (or tap the name) for the sheet of running timers; Back
+// closes it.
 const sheetOpen = ref(false)
-const swipe = useSwipe(root, { up: () => (sheetOpen.value = true) })
+const frame = ref<HTMLElement | null>(null)
+const swipe = useSwipe(frame, { up: () => (sheetOpen.value = true) })
 useBackCloses(
   () => (sheetOpen.value = false),
   () => sheetOpen.value,
@@ -37,61 +41,56 @@ useBackCloses(
 </script>
 
 <template>
+  <!-- The bar clips its own content while its width animates; the dots sit
+       half outside its edge, so they hang off this unclipped frame instead. -->
   <div
     v-if="title"
-    ref="root"
+    ref="frame"
     class="floating-player"
     :class="{ running: controls.anyRunning }"
     data-test="floating-player"
     :style="{ '--lift': `${swipe.offset.value.y}px` }"
   >
-    <button
-      type="button"
-      class="toggle"
-      data-test="floating-player-toggle"
-      :title="$t(label)"
-      :aria-label="$t(label)"
-      @click="controls.toggle()"
-    >
-      <svg
-        v-if="controls.anyRunning"
-        class="glyph"
-        viewBox="0 0 24 24"
-        aria-hidden="true"
-        data-test="floating-player-pause"
+    <div ref="root" class="bar">
+      <button
+        type="button"
+        class="toggle"
+        data-test="floating-player-toggle"
+        :title="$t(label)"
+        :aria-label="$t(label)"
+        @click="controls.toggle()"
       >
-        <rect x="7" y="6.5" width="3.6" height="11" rx="1.4" />
-        <rect x="13.4" y="6.5" width="3.6" height="11" rx="1.4" />
-      </svg>
-      <svg v-else class="glyph" viewBox="0 0 24 24" aria-hidden="true">
-        <polygon
-          points="9,6.5 17.5,12 9,17.5"
-          stroke="currentColor"
-          stroke-width="2.4"
-          stroke-linejoin="round"
-        />
-      </svg>
-    </button>
-    <button
-      type="button"
-      class="name"
-      data-test="floating-player-name"
-      :title="title"
-      @click="controls.displayId && goToTask(controls.displayId)"
-    >
-      {{ title }}
-    </button>
-    <button
-      v-if="controls.extraCount > 0"
-      type="button"
-      class="extra"
-      data-test="floating-player-extra"
-      :title="$t('top.showRunning')"
-      :aria-label="$t('top.showRunning')"
-      @click="sheetOpen = true"
-    >
-      +{{ controls.extraCount }}
-    </button>
+        <svg
+          v-if="controls.anyRunning"
+          class="glyph"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          data-test="floating-player-pause"
+        >
+          <rect x="7" y="6.5" width="3.6" height="11" rx="1.4" />
+          <rect x="13.4" y="6.5" width="3.6" height="11" rx="1.4" />
+        </svg>
+        <svg v-else class="glyph" viewBox="0 0 24 24" aria-hidden="true">
+          <polygon
+            points="9,6.5 17.5,12 9,17.5"
+            stroke="currentColor"
+            stroke-width="2.4"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </button>
+      <button
+        type="button"
+        class="name"
+        data-test="floating-player-name"
+        :title="title"
+        aria-haspopup="dialog"
+        @click="sheetOpen = true"
+      >
+        {{ title }}
+      </button>
+    </div>
+    <RunningDots :count="dotCount" />
   </div>
   <RunningSheet :open="sheetOpen" @close="sheetOpen = false" />
 </template>
@@ -99,6 +98,7 @@ useBackCloses(
 <style scoped>
 /* Floats over the content, centred above the status bar, like a dock. */
 .floating-player {
+  touch-action: none; /* a vertical swipe here is ours, not the page's scroll */
   position: fixed;
   left: 50%;
   bottom: calc(26px + var(--gutter) + var(--space-3));
@@ -106,7 +106,9 @@ useBackCloses(
   /* --lift follows a swipe up a little, as a hint the sheet is coming */
   transform: translate(-50%, var(--lift, 0px));
   transition: transform 0.12s ease;
-  touch-action: none; /* a vertical swipe here is ours, not the page's scroll */
+  width: max-content;
+}
+.bar {
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -120,7 +122,7 @@ useBackCloses(
   overflow: hidden; /* the name must not spill out while the width animates */
   box-shadow: 0 6px 24px rgba(20, 30, 50, 0.18);
 }
-.floating-player.running {
+.running .bar {
   border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
 }
 .toggle {
@@ -158,18 +160,5 @@ useBackCloses(
   overflow: hidden;
   text-overflow: ellipsis;
   cursor: pointer;
-}
-.extra {
-  flex: none;
-  min-height: 32px;
-  padding: 0 var(--space-2);
-  border: none;
-  font-family: inherit;
-  cursor: pointer;
-  border-radius: var(--radius-sm);
-  background: var(--primary-soft);
-  color: var(--primary);
-  font-size: 0.75rem;
-  font-weight: 600;
 }
 </style>
