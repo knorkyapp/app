@@ -128,7 +128,7 @@ async fn harness_with(mock: MockApi) -> Harness {
     }
 }
 
-/// [`harness`], over a database handle without the SDK's actors — what
+/// [`harness`], over a database handle that may not sync — what
 /// the app runs on when its database could not be opened (`open_stand_in`):
 /// every read and write works, but sync cannot be connected.
 async fn harness_that_cannot_connect() -> Harness {
@@ -136,7 +136,7 @@ async fn harness_that_cannot_connect() -> Harness {
     let opened = db::open(h._dir.path().join("no-actors.db")).await.unwrap();
     h.db = AppDb::new(db::Opened {
         db: opened.db,
-        tasks: Vec::new(),
+        syncs: false,
     });
     h
 }
@@ -336,54 +336,37 @@ fn the_status_starts_off() {
     assert_eq!(c.latest_status().state, SyncState::Off);
 }
 
-/// **Canary: confirms `AppDb::close` cannot finish once sync has connected
-/// during this process.** This is why `set_db_path` (`commands.rs`) does not
-/// move the database in-session — it only records `knorky.pendingDbMove` and
-/// defers the real move to the next launch (`lib.rs`'s `apply_pending_move`,
-/// run before anything is opened, so there is no live connector to leak).
+/// Once sync has connected, closing releases the file: it can be moved.
+/// `powersync` 0.0.7 kept a clone of the database alive in its download actor
+/// for good, so this was impossible and `set_db_path` defers every move to the
+/// next launch. 0.1 ends its sync tasks on `disconnect`.
 ///
-/// The cause, read from the vendored source: `powersync` 0.0.7's `DownloadActor`
-/// (`sync/download/actor.rs`) sets `self.options = Some(options)` on every
-/// `Connect` and never clears it — not on `Disconnect`, not anywhere in the
-/// file — unlike the upload actor, which correctly drops its connected state
-/// (and the connector with it). That retained `SyncOptions` holds our
-/// connector, which holds a full `PowerSyncDatabase` clone, which keeps the
-/// actor's own coordinator channel — and so the actor task itself — alive
-/// forever. `close`'s actor-shutdown wait can never see the other side of
-/// that cycle. `close_within` is used directly (with a short timeout, via
-/// `pub(crate)`) instead of `close` so this test does not have to sit out
-/// the real, several-second one.
-///
-/// If a `powersync` upgrade fixes this, this test starts failing — which is
-/// the point: it is the signal that an in-session move is possible again.
+/// The controller is dropped first: its connector (`connection.rs`, the
+/// 0.0.7 workaround) holds a clone of the database for the controller's life.
+/// Issue #51 removes that workaround; this test then closes with the
+/// controller still alive.
 #[tokio::test]
-async fn close_cannot_finish_once_sync_has_connected_powersync_0_0_7_canary() {
+async fn close_releases_the_file_once_sync_has_connected() {
     let h = harness(false).await;
     h.enable(FirstRunChoice::Connect).await.unwrap();
     assert!(h.controller.inner.lock().await.connected);
-
     {
         let mut state = h.controller.inner.lock().await;
         h.controller.halt(&mut state, &h.db).await.unwrap();
     }
-    assert!(
-        !h.controller.inner.lock().await.connected,
-        "halted cleanly before attempting to close"
-    );
+    let Harness {
+        _dir: dir,
+        db,
+        controller,
+        ..
+    } = h;
+    drop(controller);
 
-    let err =
-        h.db.close_within(Duration::from_millis(200))
-            .await
-            .unwrap_err();
-    // Specifically the actor-timeout path, not just any "still in use" — the
-    // checkpoint itself has nothing contending with it here, so a match on
-    // the generic phrase alone could equally mean the checkpoint failed for
-    // an unrelated reason and prove nothing about the leak this canary
-    // exists to catch.
-    assert!(
-        err.contains("background task did not stop in time"),
-        "{err}"
-    );
+    db.close().await.unwrap();
+
+    let from = dir.path().join("z.db");
+    let to = dir.path().join("moved.db");
+    std::fs::rename(&from, &to).expect("the file is still held open after close()");
 }
 
 #[tokio::test]

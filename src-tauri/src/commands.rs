@@ -165,10 +165,12 @@ pub trait DbPathStore: Send + Sync {
 /// launch, and persist the choice.
 ///
 /// The move is not done in-session (close the database, rename it, reopen it
-/// there): once sync has ever connected in this process, `AppDb::close`
-/// cannot finish — see the sync controller's `powersync` canary test for the
-/// cause. Applying it at the next launch (`lib.rs`'s `apply_pending_move`,
-/// run before anything is opened) avoids the problem entirely.
+/// there). Under the `powersync` crate's 0.0.7, `AppDb::close` could not
+/// finish once sync had connected; 0.1 releases the file (the sync
+/// controller's `close_releases_the_file_once_sync_has_connected`), so an
+/// in-session move is possible now but not built. Applying it at the next
+/// launch (`lib.rs`'s `apply_pending_move`, run before anything is opened)
+/// needs no close at all.
 ///
 /// Choosing the current folder again (`DbPathDecision::Same`) clears a
 /// previously scheduled move instead of leaving it to fire later on top of
