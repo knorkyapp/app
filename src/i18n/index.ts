@@ -878,6 +878,9 @@ const en = {
     errorNetwork: 'Could not reach {name}.',
     errorApi: '{name} returned an error: {message}',
     addFailed: 'Could not add the issue: {message}',
+    alreadyLinked: '{issue} is already linked to the task “{task}”.',
+    alreadyLinkedElsewhere: '{issue} is already linked to another task.',
+    taskAlreadyLinked: 'This task is already linked to {issue}.',
     loadFailed: 'Could not load Issues: {message}',
   },
   panel: {
@@ -2021,6 +2024,9 @@ const de: typeof en = {
     errorNetwork: '{name} ist nicht erreichbar.',
     errorApi: '{name} meldet einen Fehler: {message}',
     addFailed: 'Issue konnte nicht hinzugefügt werden: {message}',
+    alreadyLinked: '{issue} ist bereits mit der Aufgabe „{task}“ verknüpft.',
+    alreadyLinkedElsewhere: '{issue} ist bereits mit einer anderen Aufgabe verknüpft.',
+    taskAlreadyLinked: 'Diese Aufgabe ist bereits mit {issue} verknüpft.',
     loadFailed: 'Issues konnten nicht geladen werden: {message}',
   },
   panel: {
