@@ -150,6 +150,20 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     keywordKeys: ['integrations.github'],
   },
   {
+    id: 'linear-status-sync',
+    sectionId: 'integrations',
+    labelKey: 'integrations.statusSync',
+    descKey: 'integrations.statusSyncDesc',
+    keywordKeys: ['integrations.linear'],
+  },
+  {
+    id: 'github-status-sync',
+    sectionId: 'integrations',
+    labelKey: 'integrations.statusSync',
+    descKey: 'integrations.statusSyncDesc',
+    keywordKeys: ['integrations.github'],
+  },
+  {
     id: 'lexware-token',
     sectionId: 'integrations',
     labelKey: 'integrations.token',

@@ -21,6 +21,7 @@ const linearIssue: ExternalIssue = {
   title: 'Fix login',
   url: 'https://linear.app/acme/issue/ENG-555',
   stateName: 'Todo',
+  status: null,
   kind: 'issue',
 }
 
@@ -32,6 +33,7 @@ function ghIssue(repo: string): ExternalIssue {
     title: 'Bump the parser',
     url: `https://github.com/${repo}/issues/2343`,
     stateName: 'Open',
+    status: null,
     kind: 'issue',
   }
 }

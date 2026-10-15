@@ -53,7 +53,9 @@ describe('githubProvider', () => {
         identifier: 'web#214',
         title: 'Fix login',
         url: 'https://github.com/acme/web/issues/214',
-        stateName: 'Open',
+        // a machine value, worded by the screen
+        stateName: 'open',
+        status: 'todo',
         kind: 'issue',
       },
     ])
@@ -77,12 +79,15 @@ describe('githubProvider', () => {
         ],
       }),
     )
-    expect((await merged.search('x'))[0].stateName).toBe('Merged')
+    expect((await merged.search('x'))[0]).toMatchObject({ stateName: 'merged', status: 'done' })
 
     const draft = createGithubProvider(async () =>
       reply(200, { items: [{ ...issueNode, draft: true, pull_request: { merged_at: null } }] }),
     )
-    expect((await draft.search('x'))[0].stateName).toBe('Draft')
+    expect((await draft.search('x'))[0]).toMatchObject({
+      stateName: 'draft',
+      status: 'inProgress',
+    })
   })
 
   it('falls back to the html url when no repository url is present', async () => {
@@ -108,7 +113,15 @@ describe('githubProvider', () => {
       repos.list = ['acme/web', 'acme/api']
       const { provider, query } = record({ items: [] })
       await provider.search('login')
-      expect(query()).toBe('login repo:acme/web repo:acme/api')
+      // advanced search reads a space between two repo: terms as AND, which
+      // no issue satisfies
+      expect(query()).toBe('login (repo:acme/web OR repo:acme/api)')
+    })
+
+    it('names a single repository without a group', async () => {
+      const { provider, query } = record({ items: [] })
+      await provider.search('login')
+      expect(query()).toBe('login repo:acme/web')
     })
 
     // Without a scope the query would answer from all of GitHub, which is a
@@ -263,7 +276,9 @@ describe('githubProvider', () => {
         identifier: 'web#214',
         title: 'Fix login',
         url: 'https://github.com/acme/web/issues/214',
-        stateName: 'Open',
+        // a machine value, worded by the screen
+        stateName: 'open',
+        status: 'todo',
         kind: 'issue',
         description: 'Steps to reproduce…',
         assigneeName: 'dana',

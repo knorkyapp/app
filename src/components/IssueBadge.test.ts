@@ -3,6 +3,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import IssueBadge from './IssueBadge.vue'
 import type { TaskLink } from '@/storage/Repository'
+import { i18n } from '@/i18n'
 
 // Whether the gesture is taken over at all belongs to openExternalFromEvent and
 // is tested there; here we only care which gestures are routed to it.
@@ -19,6 +20,8 @@ const link: TaskLink = {
   identifier: 'ENG-214',
   url: 'https://linear.app/acme/issue/ENG-214',
   linkedAt: '2026-06-09T10:00:00.000Z',
+  status: null,
+  statusName: null,
 }
 
 const ghLink: TaskLink = {
@@ -28,6 +31,8 @@ const ghLink: TaskLink = {
   identifier: 'web#42',
   url: 'https://github.com/acme/web/issues/42',
   linkedAt: '2026-08-09T10:00:00.000Z',
+  status: null,
+  statusName: null,
 }
 
 describe('IssueBadge', () => {
@@ -48,6 +53,36 @@ describe('IssueBadge', () => {
     expect(wrapper.find('[data-test="linear-logo"]').exists()).toBe(true)
     await badge.trigger('click', { ctrlKey: true })
     expect(opened).not.toHaveBeenCalled()
+  })
+
+  it('shows no state before a status sync has read one', () => {
+    const wrapper = mount(IssueBadge, { props: { link } })
+    expect(wrapper.find('[data-test="issue-status-icon"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="task-link-badge"]').attributes('title')).toBe('Linked issue')
+  })
+
+  it('shows the state as an icon, and Linear’s own name for it in the title', () => {
+    const wrapper = mount(IssueBadge, {
+      props: { link: { ...link, status: 'done', statusName: 'Shipped' } },
+    })
+    expect(wrapper.find('[data-test="issue-status-icon"]').attributes('data-status')).toBe('done')
+    expect(wrapper.find('[data-test="task-link-badge"]').attributes('title')).toBe(
+      'Linked issue · Shipped',
+    )
+  })
+
+  it('words GitHub’s state in the reader’s language', () => {
+    i18n.global.locale.value = 'de'
+    try {
+      const wrapper = mount(IssueBadge, {
+        props: { link: { ...ghLink, status: 'done', statusName: 'merged' } },
+      })
+      expect(wrapper.find('[data-test="task-link-badge"]').attributes('title')).toBe(
+        'Verknüpftes Issue · Gemergt',
+      )
+    } finally {
+      i18n.global.locale.value = 'en'
+    }
   })
 
   it('shows the provider logo next to the identifier', () => {

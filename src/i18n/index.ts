@@ -67,6 +67,7 @@ const en = {
       parent_id: 'Parent task',
       sort_order: 'Order',
       hourly_rate_cents: 'Hourly rate',
+      status: 'Issue status',
     },
   },
   taskInfo: {
@@ -103,6 +104,7 @@ const en = {
     shared: 'shared',
     sharedHint: 'Other timers ran at the same time, so this task gets its share of this time.',
     linkedIssue: 'Linked issue',
+    linkedIssueStatus: 'Linked issue · {status}',
     // a link whose details are not fetched yet (imported from a backup)
     linkedIssuePending: 'not fetched yet',
     linkedIssuePendingHint: 'Linked issue — its details appear once the tracker is connected',
@@ -879,6 +881,22 @@ const en = {
     errorApi: '{name} returned an error: {message}',
     addFailed: 'Could not add the issue: {message}',
     loadFailed: 'Could not load Issues: {message}',
+    // the app's categories of an issue's state, for its badge icon
+    status: {
+      backlog: 'Backlog',
+      todo: 'To do',
+      inProgress: 'In progress',
+      done: 'Done',
+      canceled: 'Canceled',
+    },
+    // GitHub's own states; Linear's are named by its workspace
+    githubState: {
+      open: 'Open',
+      draft: 'Draft',
+      closed: 'Closed',
+      merged: 'Merged',
+      notPlanned: 'Not planned',
+    },
   },
   panel: {
     collapse: 'Show as panel',
@@ -898,6 +916,9 @@ const en = {
     stripReference: 'Clean the title after connecting',
     stripReferenceDesc:
       'Removes the “#ENG-555” from a task title once its issue is connected — the badge says it from then on.',
+    statusSync: 'Show issue status',
+    statusSyncDesc:
+      'Reads the status of the issues linked to the open tasks of the client or project in view, every few minutes, and shows it on their badges. A change is kept in the task’s change history.',
     linearTokenDesc: 'A personal API key, from Linear’s Settings → Security & access.',
     linearTokenDescWeb:
       'A personal API key, from Linear’s Settings → Security & access. It is stored encrypted on the server, for your account only, and never shown again.',
@@ -1211,6 +1232,7 @@ const de: typeof en = {
       parent_id: 'Übergeordnete Aufgabe',
       sort_order: 'Reihenfolge',
       hourly_rate_cents: 'Stundensatz',
+      status: 'Issue-Status',
     },
   },
   taskInfo: {
@@ -1248,6 +1270,7 @@ const de: typeof en = {
     sharedHint:
       'Andere Timer liefen gleichzeitig, daher bekommt diese Aufgabe ihren Anteil an dieser Zeit.',
     linkedIssue: 'Verknüpftes Issue',
+    linkedIssueStatus: 'Verknüpftes Issue · {status}',
     linkedIssuePending: 'noch nicht abgerufen',
     linkedIssuePendingHint:
       'Verknüpftes Issue — die Details erscheinen, sobald der Tracker verbunden ist',
@@ -2022,6 +2045,20 @@ const de: typeof en = {
     errorApi: '{name} meldet einen Fehler: {message}',
     addFailed: 'Issue konnte nicht hinzugefügt werden: {message}',
     loadFailed: 'Issues konnten nicht geladen werden: {message}',
+    status: {
+      backlog: 'Backlog',
+      todo: 'Zu erledigen',
+      inProgress: 'In Arbeit',
+      done: 'Erledigt',
+      canceled: 'Abgebrochen',
+    },
+    githubState: {
+      open: 'Offen',
+      draft: 'Entwurf',
+      closed: 'Geschlossen',
+      merged: 'Gemergt',
+      notPlanned: 'Nicht geplant',
+    },
   },
   panel: {
     collapse: 'Als Panel anzeigen',
@@ -2041,6 +2078,9 @@ const de: typeof en = {
     stripReference: 'Titel nach dem Verknüpfen aufräumen',
     stripReferenceDesc:
       'Entfernt das „#ENG-555“ aus dem Aufgabentitel, sobald das Issue verknüpft ist — ab dann sagt es das Badge.',
+    statusSync: 'Issue-Status anzeigen',
+    statusSyncDesc:
+      'Liest alle paar Minuten den Status der Issues, die mit offenen Aufgaben des angezeigten Kunden oder Projekts verknüpft sind, und zeigt ihn an deren Badges. Jede Änderung steht im Änderungsverlauf der Aufgabe.',
     linearTokenDesc:
       'Ein persönlicher API-Key aus Linear unter Einstellungen → Sicherheit & Zugriff.',
     linearTokenDescWeb:

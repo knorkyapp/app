@@ -6,6 +6,7 @@ import { openExternal } from '@/utils/openExternal'
 import { formatDate } from '@/utils/datetime'
 import { useSettingsStore } from '@/stores/settings'
 import { SOURCE_NAME, type IssueDetail } from '@/integrations/issues/types'
+import { useIssueStateLabel } from '@/composables/useIssueStateLabel'
 
 // Loaded on demand: the markdown parser is the heaviest thing the app depends
 // on, and most sessions never open an issue at all — let alone one with a
@@ -20,6 +21,10 @@ const MarkdownView = defineAsyncComponent(() => import('@/components/MarkdownVie
 const props = defineProps<{ detail: IssueDetail }>()
 
 const settings = useSettingsStore()
+const stateLabel = useIssueStateLabel()
+const stateText = computed(() =>
+  stateLabel(props.detail.source, props.detail.stateName, props.detail.status),
+)
 
 const logo = computed(() => SOURCE_LOGOS[props.detail.source])
 const sourceName = computed(() => SOURCE_NAME[props.detail.source])
@@ -39,8 +44,8 @@ const ownerLabelKey = computed(() =>
         <GitPullRequest :size="12" />
         {{ $t('issues.pullRequest') }}
       </span>
-      <span v-if="detail.stateName" class="chip" data-test="detail-state">
-        {{ detail.stateName }}
+      <span v-if="stateText" class="chip" data-test="detail-state">
+        {{ stateText }}
       </span>
 
       <!-- href kept real so "copy link address" still works; the click is taken

@@ -227,15 +227,15 @@ const CLIENT_SOURCE: &str = include_str!(concat!(
     "/../src-tauri/src/sync/http.rs"
 ));
 
-/// At protocol 2, this is the sorted, hex-SHA-256-hashed
+/// At protocol 3, this is the sorted, hex-SHA-256-hashed
 /// `table:column` list of every synced column (the same surface
 /// `postgres_mirrors_every_app_column` checks) — see
 /// `column_fingerprint`. Bumping `PROTOCOL_VERSION`/`PROTOCOL` for an
 /// unrelated reason does not need this updated; adding, renaming or
 /// removing a synced column does.
-const EXPECTED_PROTOCOL: &str = "2";
+const EXPECTED_PROTOCOL: &str = "3";
 const EXPECTED_COLUMN_FINGERPRINT: &str =
-    "7bbdc2331069338b425875ea0be2fb73d82a45df0ea747b98d7f4142eba0a91a";
+    "8e83b0e712a7a975518b5fc904523b51340ae3d02913869fe5c3a935daa4b2b0";
 
 /// The sorted `table:column` pairs across the twelve synced tables, hashed —
 /// changes whenever a synced column is added, renamed or removed, and only

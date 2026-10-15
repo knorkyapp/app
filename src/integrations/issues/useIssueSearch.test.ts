@@ -9,6 +9,7 @@ const issue: ExternalIssue = {
   title: 'Fix login',
   url: 'https://linear.app/acme/issue/ENG-214',
   stateName: null,
+  status: null,
   kind: 'issue',
 }
 

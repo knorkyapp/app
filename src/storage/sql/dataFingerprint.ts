@@ -64,6 +64,8 @@ export const TASK_LINK_COLUMNS = [
   'identifier',
   'url',
   'linked_at',
+  'status',
+  'status_name',
   '_extra',
 ]
 

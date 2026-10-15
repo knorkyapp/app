@@ -1,0 +1,148 @@
+import type { GithubAccess } from './githubAccess'
+import {
+  execute,
+  type GithubNode,
+  parseIssueKey,
+  repoOf,
+  repoScope,
+  searchPath,
+  toIssue,
+} from './githubProvider'
+import type { StatusReport } from './statusReport'
+
+/** One linked GitHub issue to check, and when this device last did. */
+export interface GithubStatusQuery {
+  /** `owner/repo#123` */
+  externalId: string
+  /** ISO time of the last check that answered for it; null for never */
+  checkedAt: string | null
+}
+
+export interface GithubStatusResult {
+  reports: StatusReport[]
+  /** the issues answered for, changed or not: their check time moves on */
+  checked: string[]
+}
+
+/**
+ * GitHub's search index trails a change by up to a minute or so. Each window
+ * reaches this far behind the last check, so a change made just before it is
+ * still caught by the next one.
+ */
+export const SINCE_MARGIN_MS = 10 * 60_000
+
+/** GitHub allows five AND/OR/NOT operators per query: six `repo:` terms. */
+export const REPOS_PER_QUERY = 6
+
+/** The search answers at most 100 per page. */
+const SEARCH_PAGE = 100
+
+interface SearchAnswer {
+  total_count?: number
+  incomplete_results?: boolean
+  items?: GithubNode[]
+}
+
+/** `/repos/{repo}/issues/{n}` answers for pull requests too. */
+async function fetchOne(
+  access: GithubAccess,
+  externalId: string,
+  signal?: AbortSignal,
+): Promise<StatusReport | null | 'gone'> {
+  const key = parseIssueKey(externalId)
+  if (!key) return 'gone'
+  const node = await execute<GithubNode>(
+    access,
+    `/repos/${key.repo}/issues/${key.number}`,
+    signal,
+    {
+      missingAsNull: true,
+    },
+  )
+  if (!node) return 'gone'
+  return report(node, key.repo)
+}
+
+function report(node: GithubNode, repo: string): StatusReport | null {
+  const issue = toIssue(node, repo)
+  return issue.status
+    ? { externalId: issue.externalId, status: issue.status, statusName: issue.stateName }
+    : null
+}
+
+/**
+ * The states of linked GitHub issues, in as few requests as GitHub allows.
+ *
+ * GitHub has no "these issues by number" query, but its search can say what
+ * changed: one `updated:>=` search per six repositories returns every issue
+ * touched since the oldest of the last checks — a state change touches it —
+ * and an issue it does not return has not changed. Only an issue never
+ * checked on this device is asked about by itself, once. When more changed
+ * than one page shows, the rest are asked about one by one rather than
+ * guessed unchanged.
+ */
+export async function fetchGithubStatuses(
+  access: GithubAccess,
+  queries: GithubStatusQuery[],
+  signal?: AbortSignal,
+): Promise<GithubStatusResult> {
+  const reports: StatusReport[] = []
+  const checked: string[] = []
+  const single: string[] = []
+
+  // the known ones, by repository, each with the window it needs
+  const byRepo = new Map<string, GithubStatusQuery[]>()
+  for (const q of queries) {
+    const key = parseIssueKey(q.externalId)
+    if (!key) continue
+    if (q.checkedAt === null) {
+      single.push(q.externalId)
+      continue
+    }
+    byRepo.set(key.repo, [...(byRepo.get(key.repo) ?? []), q])
+  }
+
+  const repos = [...byRepo.keys()]
+  for (let i = 0; i < repos.length; i += REPOS_PER_QUERY) {
+    const group = repos.slice(i, i + REPOS_PER_QUERY)
+    const members = group.flatMap((r) => byRepo.get(r) ?? [])
+    const oldest = Math.min(...members.map((m) => Date.parse(m.checkedAt ?? '') || 0))
+    // GitHub's own form, to the second: YYYY-MM-DDTHH:MM:SSZ
+    const since = new Date(Math.max(0, oldest - SINCE_MARGIN_MS))
+      .toISOString()
+      .replace(/\.\d{3}Z$/, 'Z')
+    const wanted = new Set(members.map((m) => m.externalId))
+    const answer = await execute<SearchAnswer>(
+      access,
+      searchPath(`${repoScope(group)} updated:>=${since}`, true, SEARCH_PAGE),
+      signal,
+    )
+    const items = answer?.items ?? []
+    const found = new Set<string>()
+    for (const node of items) {
+      // the configured spelling, which the stored key carries; GitHub
+      // answers with the repository's canonical case
+      const owner = repoOf(node)?.toLowerCase()
+      const repo = group.find((r) => r.toLowerCase() === owner)
+      if (!repo) continue
+      const r = report(node, repo)
+      if (!r || !wanted.has(r.externalId)) continue
+      found.add(r.externalId)
+      reports.push(r)
+    }
+    const complete = !answer?.incomplete_results && (answer?.total_count ?? 0) <= items.length
+    for (const id of wanted) {
+      if (found.has(id) || complete) checked.push(id)
+      else single.push(id)
+    }
+  }
+
+  for (const id of single) {
+    const r = await fetchOne(access, id, signal)
+    // a deleted issue keeps its last state, as Linear's does
+    if (r === 'gone') continue
+    checked.push(id)
+    if (r) reports.push(r)
+  }
+  return { reports, checked }
+}
