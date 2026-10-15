@@ -387,9 +387,8 @@ struct AppliedMove {
 }
 
 /// Applies `set_db_path`'s deferred move, if one is pending, before anything
-/// else opens the database — the only way to move it without an in-session
-/// `AppDb::close`, which cannot finish once sync has ever connected in this
-/// process (see the sync controller's `powersync` canary test).
+/// else opens the database — so the move needs no in-session `AppDb::close`
+/// (see `set_db_path` for why it was deferred).
 ///
 /// Pure over paths — no `AppHandle` — so it is testable with a real temp
 /// file, the same way the `db` module's and `db_handle.rs`'s own tests are; see

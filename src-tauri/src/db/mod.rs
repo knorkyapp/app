@@ -61,14 +61,13 @@ fn new_id() -> String {
     Uuid::new_v4().to_string()
 }
 
-/// An open database and the SDK's upload and download actors running for it.
-///
-/// The actors hold the connection pool too, so the file is only released once
-/// every clone of `db` is dropped *and* these tasks have ended. See
-/// `db_handle::AppDb::close`.
+/// An open database. The SDK starts its sync tasks on `connect` and ends them
+/// on `disconnect`; the file is released once every clone of `db` is dropped.
 pub struct Opened {
     pub db: PowerSyncDatabase,
-    pub tasks: Vec<tokio::task::JoinHandle<()>>,
+    /// Whether sync may connect: `false` for the stand-in
+    /// ([`open_stand_in`]), which has nothing to sync.
+    pub syncs: bool,
 }
 
 /// Open (or create) the database at `path` under PowerSync, and bring the
@@ -93,18 +92,14 @@ pub async fn open<P: AsRef<Path>>(path: P) -> Result<Opened, String> {
     // here and the file is released at once — `relocate` relies on that to move
     // it back.
     init(&*pool.writer().await)?;
-    let env = PowerSyncEnvironment::custom(
-        reqwest::Client::new(),
-        pool,
-        PowerSyncEnvironment::tokio_timer(),
-    );
+    let env =
+        PowerSyncEnvironment::custom(reqwest::Client::new(), pool, PowerSyncEnvironment::tokio());
     let db = PowerSyncDatabase::new(env, crate::sync::schema::database_schema());
     // The SDK initialises lazily on the first lease. Take one now so a failure
     // there is reported by `open`, where the launch can show it, and not by
     // whichever command happens to run first.
     drop(db.writer().await.map_err(|e| e.to_string())?);
-    let tasks = db.async_tasks().spawn_with_tokio();
-    Ok(Opened { db, tasks })
+    Ok(Opened { db, syncs: true })
 }
 
 /// Refuse a file SQLite cannot use, in SQLite's own words.
@@ -126,8 +121,8 @@ fn check_usable(path: &Path) -> Result<(), String> {
 ///
 /// Every command takes `State<AppDb>`, and Tauri panics on unmanaged state, so
 /// a failed open must still leave something mounted. Nothing is written here:
-/// the frontend shows the error instead of the app. No migrations run and no
-/// actors are spawned — there is nothing to sync and nothing to close.
+/// the frontend shows the error instead of the app. No migrations run and sync
+/// never connects — there is nothing to sync and nothing to close.
 pub fn open_stand_in() -> Opened {
     // `prepare_writer` installs PowerSync's update hook, which needs the core
     // extension registered. If SQLite cannot even open an in-memory database,
@@ -138,11 +133,11 @@ pub fn open_stand_in() -> Opened {
     let env = PowerSyncEnvironment::custom(
         reqwest::Client::new(),
         ConnectionPool::single_connection(conn),
-        PowerSyncEnvironment::tokio_timer(),
+        PowerSyncEnvironment::tokio(),
     );
     Opened {
         db: PowerSyncDatabase::new(env, crate::sync::schema::database_schema()),
-        tasks: Vec::new(),
+        syncs: false,
     }
 }
 

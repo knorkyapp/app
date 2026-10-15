@@ -719,13 +719,15 @@ protocol fingerprint in `server/tests/schema_consistency.rs`.
 
 ## Known SDK workarounds
 
-The client uses the `powersync` crate directly, pinned at `=0.0.7`, not the
+The client uses the `powersync` crate directly, pinned at `=0.1.1`, not the
 Tauri plugin. The plugin makes JavaScript open the database; the crate lets
 Rust own it, which the app already did. The SDK is alpha: treat any version
 bump as its own change, with the full test suite.
 
-`src-tauri/src/sync/connection.rs` works around two defects of 0.0.7. Remove
-both once the SDK is upgraded past them.
+`src-tauri/src/sync/connection.rs` works around two defects of 0.0.7. Read
+from its source, 0.1 has neither: `disconnect()` stops the sync tasks for
+good, and the upload task uploads once as it starts. Both workarounds are
+still in place until tests confirm that; issue #51 removes them.
 
 **1. The connector slot.** The SDK keeps whatever connector it was first given.
 `disconnect()` only stops the running download iteration; the download actor

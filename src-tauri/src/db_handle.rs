@@ -1,15 +1,13 @@
 //! The database as Tauri-managed state: leased connections for commands, and
 //! the close/install pair a database move needs.
 //!
-//! A database move does not use `close`/`install` in-session: an SDK
-//! limitation makes `close` unable to finish once sync has ever connected in
-//! this process, so `set_db_path` defers a folder change to the next launch
-//! (`lib.rs`'s `apply_pending_move`). `close`, `close_within`, `install` and
-//! `mark_failed` have no production caller (`#[allow(dead_code)]`) but stay
-//! as `AppDb`'s general contract, tested below: `close_within` is how the
-//! sync controller's `powersync` canary test demonstrates the limitation, and
-//! they are the way back to an in-session move if a `powersync` upgrade
-//! lifts it.
+//! A database move does not use `close`/`install` in-session: `set_db_path`
+//! defers a folder change to the next launch (`lib.rs`'s
+//! `apply_pending_move`). `powersync` 0.0.7 could not release the file once
+//! sync had connected; 0.1 can (the sync controller's `close` test), so an
+//! in-session move is possible again. `close`, `install` and `mark_failed`
+//! have no production caller (`#[allow(dead_code)]`) but stay as `AppDb`'s
+//! general contract, tested below.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
@@ -18,11 +16,6 @@ use rusqlite::Connection;
 use tokio::sync::RwLock;
 
 use crate::db::Opened;
-
-/// How long `close` waits for each SDK actor task to end. Bounded: a task
-/// that never ends must not hang a settings click.
-#[allow(dead_code)]
-const ACTOR_SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// How long a reader waits on a locked file before giving up. The SDK sets a
 /// busy timeout on its writer only.
@@ -43,10 +36,10 @@ enum Slot {
 ///
 /// Commands clone the `PowerSyncDatabase` out under a read lock and lease a
 /// connection from it; the lock is not held across the query. `close` takes
-/// the write lock, disconnects sync, drops the database and waits for the
-/// SDK's actor tasks to end — the only way the file is released, because the
-/// SDK has no `close()` and the actors keep the pool alive until every clone
-/// is gone.
+/// the write lock, disconnects sync — which ends the SDK's sync tasks and
+/// their clones — and drops the database. The SDK has no `close()`: the file
+/// is released once the last clone is gone, so a command still running
+/// delays that by as long as its query runs.
 ///
 /// The second field is the handle's epoch ([`AppDb::epoch`]).
 pub struct AppDb(RwLock<Slot>, AtomicU64);
@@ -118,19 +111,8 @@ impl AppDb {
     /// checkpoint, recent writes stay in the `-wal` sidecar. If it cannot
     /// complete, nothing is closed and the error is returned.
     ///
-    /// Also an error: an actor task that has not ended within the timeout. The
-    /// database is then already dropped but the file may still be held open,
-    /// so the caller must not move it.
     #[allow(dead_code)]
     pub async fn close(&self) -> Result<(), String> {
-        self.close_within(ACTOR_SHUTDOWN_TIMEOUT).await
-    }
-
-    /// `pub(crate)` so a test outside this module can use a short timeout
-    /// instead of waiting out `close`'s real one — see the sync controller's
-    /// `powersync` canary test.
-    #[allow(dead_code)]
-    pub(crate) async fn close_within(&self, actor_timeout: Duration) -> Result<(), String> {
         let taken = {
             let mut slot = self.0.write().await;
             if let Slot::Open(opened) = &*slot {
@@ -138,42 +120,23 @@ impl AppDb {
             }
             std::mem::replace(&mut *slot, Slot::Swapping)
         };
-        let Slot::Open(Opened { db, tasks }) = taken else {
-            return Ok(());
-        };
-        // The stand-in never registered actors, and asking the SDK to
-        // disconnect actors that do not exist panics.
-        if !tasks.is_empty() {
+        if let Slot::Open(Opened { db, syncs: true }) = taken {
             db.disconnect().await;
-        }
-        drop(db);
-        let mut still_running = 0;
-        for task in tasks {
-            // The actors end once the last database clone is gone; a command
-            // still holding one delays that by as long as its query runs.
-            if tokio::time::timeout(actor_timeout, task).await.is_err() {
-                still_running += 1;
-            }
-        }
-        if still_running > 0 {
-            return Err(actor_still_in_use());
         }
         Ok(())
     }
 
-    /// Disconnect sync's upload/download actors without releasing the database
+    /// Disconnect sync without releasing the database
     /// file — unlike `close`, the connection pool stays mounted and `read`/
     /// `write` keep working. For a command about to run DDL directly on the
     /// writer (`rebuild_database`), so an in-flight checkpoint or upload
     /// cannot race the drop.
     ///
-    /// A no-op on the stand-in, which registers no actors: disconnecting a
-    /// database with none panics inside the SDK, the same hazard
-    /// `close_within` guards against.
+    /// A no-op on the stand-in, which never connects.
     pub async fn disconnect(&self) -> Result<(), String> {
         match &*self.0.read().await {
             Slot::Open(opened) => {
-                if !opened.tasks.is_empty() {
+                if opened.syncs {
                     opened.db.disconnect().await;
                 }
                 Ok(())
@@ -183,12 +146,11 @@ impl AppDb {
         }
     }
 
-    /// Start sync's upload/download actors against a service. Refused on the
-    /// stand-in, which registers no actors: asking the SDK to connect a
-    /// database without them panics, the hazard `disconnect` guards against.
+    /// Start sync against a service. Refused on the stand-in: it is the error
+    /// screen's empty database, with nothing to sync.
     pub async fn connect(&self, options: powersync::SyncOptions) -> Result<(), String> {
         match &*self.0.read().await {
-            Slot::Open(opened) if !opened.tasks.is_empty() => {
+            Slot::Open(opened) if opened.syncs => {
                 opened.db.connect(options).await;
                 Ok(())
             }
@@ -228,24 +190,11 @@ async fn checkpoint_wal(db: &powersync::PowerSyncDatabase) -> Result<(), String>
     Ok(())
 }
 
-/// The WAL checkpoint itself could not complete — a reader kept a shared
-/// lock — distinct from [`actor_still_in_use`]: the sync controller's
-/// `powersync` canary specifically wants the actor-timeout path, and needs a
-/// message it cannot also get from this one.
+/// The WAL checkpoint could not complete: a reader kept a shared lock.
 #[allow(dead_code)]
 fn checkpoint_still_in_use() -> String {
     "The database is still in use and could not be checkpointed. Nothing was moved; \
      try again in a moment."
-        .into()
-}
-
-/// An SDK actor task did not end within the timeout — the case `powersync`
-/// 0.0.7's `DownloadActor` leak (see the sync controller's canary test)
-/// always produces once sync has ever connected.
-#[allow(dead_code)]
-fn actor_still_in_use() -> String {
-    "The database is still in use: a background task did not stop in time. \
-     Nothing was moved; try again in a moment."
         .into()
 }
 
@@ -376,9 +325,7 @@ mod tests {
 
     #[tokio::test]
     async fn the_stand_in_answers_and_closes_without_panicking() {
-        // The stand-in has no actors; `disconnect()` on a database without them
-        // panics inside the SDK, and close() may be called on whatever is
-        // mounted.
+        // close() may be called on whatever is mounted, the stand-in too.
         let db = AppDb::new(crate::db::open_stand_in());
         assert!(db
             .read(|c| c
@@ -388,23 +335,6 @@ mod tests {
             .is_ok());
         db.close().await.unwrap();
         assert!(db.read(workspace_ids).await.is_err());
-    }
-
-    #[tokio::test]
-    async fn close_reports_actors_that_did_not_end() {
-        // A clone of the database kept alive elsewhere keeps the SDK's actors,
-        // and with them the file, alive. close() must say so, or the caller
-        // moves a file that is still open.
-        let dir = tempfile::tempdir().unwrap();
-        let db = open_in(&dir, "z.db").await;
-        let held = db.database().await.unwrap();
-        let err = db
-            .close_within(Duration::from_millis(200))
-            .await
-            .unwrap_err();
-        assert!(err.contains("still in use"), "{err}");
-        assert!(!err.contains("  "), "stray whitespace in: {err:?}");
-        drop(held);
     }
 
     #[tokio::test]
@@ -446,8 +376,7 @@ mod tests {
 
     #[tokio::test]
     async fn disconnect_on_the_stand_in_does_not_panic() {
-        // The stand-in has no actors; disconnecting one that has none panics
-        // inside the SDK, and rebuild_database calls this unconditionally.
+        // rebuild_database calls this unconditionally, on the stand-in too.
         let db = AppDb::new(crate::db::open_stand_in());
         db.disconnect().await.unwrap();
         assert!(db
