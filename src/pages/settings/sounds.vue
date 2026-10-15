@@ -1,40 +1,46 @@
 <script setup lang="ts">
 import { Play } from '@lucide/vue'
 import { useSettingsStore } from '@/stores/settings'
-import { previewSoundEffect, type SoundEffect } from '@/sound/soundEffects'
+import { SOUNDS, SOUND_OFF, type SoundEvent } from '@/sound/catalog'
+import { previewSound } from '@/sound/soundEffects'
 import SettingRow from '@/components/settings/SettingRow.vue'
 
 const settings = useSettingsStore()
 
 const rows: {
-  effect: SoundEffect
+  event: SoundEvent
   id: string
-  key: 'soundOnStart' | 'soundOnDone'
+  key: 'startSound' | 'doneSound'
   labelKey: string
   descKey: string
 }[] = [
   {
-    effect: 'start',
+    event: 'start',
     id: 'sound-start',
-    key: 'soundOnStart',
-    labelKey: 'settings.soundOnStart',
-    descKey: 'settings.soundOnStartDesc',
+    key: 'startSound',
+    labelKey: 'settings.startSound',
+    descKey: 'settings.startSoundDesc',
   },
   {
-    effect: 'done',
+    event: 'done',
     id: 'sound-done',
-    key: 'soundOnDone',
-    labelKey: 'settings.soundOnDone',
-    descKey: 'settings.soundOnDoneDesc',
+    key: 'doneSound',
+    labelKey: 'settings.doneSound',
+    descKey: 'settings.doneSoundDesc',
   },
 ]
+
+function preview(key: 'startSound' | 'doneSound') {
+  const choice = settings[key]
+  if (choice !== SOUND_OFF) previewSound(choice)
+}
 </script>
 
 <template>
   <section class="section stack">
     <h2>{{ $t('settings.nav.sounds') }}</h2>
 
-    <!-- a div, not a label: the row holds a button besides the checkbox -->
+    <!-- a div, not a label: the row holds a button besides the select -->
     <SettingRow
       v-for="row in rows"
       :id="row.id"
@@ -48,16 +54,21 @@ const rows: {
         :data-test="`${row.id}-preview`"
         :title="$t('settings.soundPreview')"
         :aria-label="$t('settings.soundPreview')"
-        @click="previewSoundEffect(row.effect)"
+        :disabled="settings[row.key] === SOUND_OFF"
+        @click="preview(row.key)"
       >
         <Play :size="15" />
       </button>
-      <input
+      <!-- picking a sound plays it, so the choice is judged by ear -->
+      <select
         v-model="settings[row.key]"
-        type="checkbox"
         :data-test="row.id"
         :aria-label="$t(row.labelKey)"
-      />
+        @change="preview(row.key)"
+      >
+        <option :value="SOUND_OFF">{{ $t('settings.sounds.off') }}</option>
+        <option v-for="s in SOUNDS" :key="s" :value="s">{{ $t(`settings.sounds.${s}`) }}</option>
+      </select>
     </SettingRow>
   </section>
 </template>

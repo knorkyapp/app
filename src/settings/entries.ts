@@ -5,6 +5,7 @@
 import { NAMED_THEMES, THEME_LABELS, ACCENTS } from '@/styles/themes'
 import { FONTS, FONT_LABELS } from '@/styles/fonts'
 import { CLOCK_STYLES } from '@/styles/clock'
+import { SOUNDS } from '@/sound/catalog'
 
 export interface SettingEntry {
   /** Matches the `id` prop on the setting's SettingRow. */
@@ -59,16 +60,16 @@ export const SETTING_ENTRIES: SettingEntry[] = [
   {
     id: 'sound-start',
     sectionId: 'sounds',
-    labelKey: 'settings.soundOnStart',
-    descKey: 'settings.soundOnStartDesc',
-    keywordKeys: ['settings.nav.sounds'],
+    labelKey: 'settings.startSound',
+    descKey: 'settings.startSoundDesc',
+    keywordKeys: ['settings.nav.sounds', ...SOUNDS.map((s) => `settings.sounds.${s}`)],
   },
   {
     id: 'sound-done',
     sectionId: 'sounds',
-    labelKey: 'settings.soundOnDone',
-    descKey: 'settings.soundOnDoneDesc',
-    keywordKeys: ['settings.nav.sounds'],
+    labelKey: 'settings.doneSound',
+    descKey: 'settings.doneSoundDesc',
+    keywordKeys: ['settings.nav.sounds', ...SOUNDS.map((s) => `settings.sounds.${s}`)],
   },
   {
     id: 'locale',

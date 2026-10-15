@@ -17,6 +17,7 @@ import { isAccent, isBaseMode, isTheme, type Accent, type Theme } from '@/styles
 import { isFont, FONT_STACKS, DEFAULT_FONT, type FontChoice } from '@/styles/fonts'
 import { isClockStyle, DEFAULT_CLOCK_STYLE, type ClockStyle } from '@/styles/clock'
 import { settingKey } from '@/config/app'
+import { isSoundChoice, SOUND_OFF, type SoundChoice } from '@/sound/catalog'
 
 const IDLE_KEY = settingKey('idleThresholdMinutes')
 const DATE_KEY = settingKey('dateFormat')
@@ -55,8 +56,8 @@ const COLLAPSED_VIEW_GROUPS_KEY = settingKey('collapsedViewGroupIds')
 const WORKSPACE_ORDER_KEY = settingKey('workspaceOrder')
 const STRIP_ISSUE_REFERENCE_KEY = settingKey('stripIssueReference')
 const WORK_GOAL_KEY = settingKey('workGoalId')
-const SOUND_ON_START_KEY = settingKey('soundOnStart')
-const SOUND_ON_DONE_KEY = settingKey('soundOnDone')
+const START_SOUND_KEY = settingKey('startSound')
+const DONE_SOUND_KEY = settingKey('doneSound')
 
 const DEFAULT_INDICATOR_COLOR = '#2ea043'
 const isHexColor = (v: unknown): v is string => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v)
@@ -94,9 +95,9 @@ export const useSettingsStore = defineStore('settings', () => {
   // card shows. An id from another client simply never matches, so switching
   // client falls back to that default without clearing the pick.
   const workGoalId = ref<string | null>(null)
-  // sound effects (src/sound/): every one is off until the user turns it on
-  const soundOnStart = ref(false)
-  const soundOnDone = ref(false)
+  // the sound a task's start and its completion make (src/sound/): none until picked
+  const startSound = ref<SoundChoice>(SOUND_OFF)
+  const doneSound = ref<SoundChoice>(SOUND_OFF)
   let loaded = false
 
   function applyFont() {
@@ -218,11 +219,11 @@ export const useSettingsStore = defineStore('settings', () => {
   watch(workGoalId, (v) => {
     if (loaded) void settingsPersistence.set(WORK_GOAL_KEY, v)
   })
-  watch(soundOnStart, (v) => {
-    if (loaded) void settingsPersistence.set(SOUND_ON_START_KEY, v)
+  watch(startSound, (v) => {
+    if (loaded) void settingsPersistence.set(START_SOUND_KEY, v)
   })
-  watch(soundOnDone, (v) => {
-    if (loaded) void settingsPersistence.set(SOUND_ON_DONE_KEY, v)
+  watch(doneSound, (v) => {
+    if (loaded) void settingsPersistence.set(DONE_SOUND_KEY, v)
   })
 
   /** Load persisted settings (call once on app startup). */
@@ -288,10 +289,10 @@ export const useSettingsStore = defineStore('settings', () => {
     if (typeof sir === 'boolean') stripIssueReference.value = sir
     const wg = await settingsPersistence.get<string>(WORK_GOAL_KEY)
     if (typeof wg === 'string') workGoalId.value = wg
-    const sos = await settingsPersistence.get<boolean>(SOUND_ON_START_KEY)
-    if (typeof sos === 'boolean') soundOnStart.value = sos
-    const sod = await settingsPersistence.get<boolean>(SOUND_ON_DONE_KEY)
-    if (typeof sod === 'boolean') soundOnDone.value = sod
+    const ss = await settingsPersistence.get<string>(START_SOUND_KEY)
+    if (isSoundChoice(ss)) startSound.value = ss
+    const ds = await settingsPersistence.get<string>(DONE_SOUND_KEY)
+    if (isSoundChoice(ds)) doneSound.value = ds
     loaded = true
     applyTheme() // reflect the loaded values even when they equal the defaults
     applyFont()
@@ -322,8 +323,8 @@ export const useSettingsStore = defineStore('settings', () => {
     workspaceOrder,
     stripIssueReference,
     workGoalId,
-    soundOnStart,
-    soundOnDone,
+    startSound,
+    doneSound,
     load,
   }
 })
