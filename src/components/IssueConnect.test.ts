@@ -14,6 +14,9 @@ import {
 import IssueConnect from './IssueConnect.vue'
 import type { Task } from '@/domain/types'
 
+const push = vi.fn()
+vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }))
+
 const linearIssue: ExternalIssue = {
   source: 'linear',
   externalId: 'uuid-1',
@@ -323,7 +326,11 @@ describe('IssueConnect', () => {
     })
     await wrapper.find('[data-test="issue-connect"]').trigger('click')
     await flushPromises()
-    expect(wrapper.find('[data-test="issue-connect-error"]').text()).toMatch(/already linked/i)
+    expect(wrapper.find('[data-test="issue-connect-error"]').text()).toContain(
+      'ENG-555 is already linked to the task “Also #ENG-555”.',
+    )
+    await wrapper.find('[data-test="link-refusal-open"]').trigger('click')
+    expect(push).toHaveBeenCalledWith(`/task/${other.id}/edit`)
   })
 
   // what the link means for the task's own title is the caller's business:

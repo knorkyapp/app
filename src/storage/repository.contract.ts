@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import type { Clock, IdGen, Repository } from './Repository'
 import type { SavedView, TimeEntry } from '@/domain/types'
+import { IssueAlreadyLinkedError, TaskAlreadyLinkedError } from './linkErrors'
 
 /**
  * The behaviour every Repository must share, run against each one: the
@@ -1815,12 +1816,14 @@ export function repositoryContract(name: string, createRepo: RepositoryFactory):
       expect(await repo.getTaskLinkByExternal('linear', 'nope')).toBeNull()
     })
 
-    it('refuses a second task for the same issue', async () => {
+    it('refuses a second task for the same issue, naming the task that holds it', async () => {
       const { repo, projectId } = await seed()
-      await repo.createTaskFromIssue({ projectId, title: 'Fix login' }, link)
-      await expect(repo.createTaskFromIssue({ projectId, title: 'Again' }, link)).rejects.toThrow(
-        /already linked/i,
-      )
+      const holder = await repo.createTaskFromIssue({ projectId, title: 'Fix login' }, link)
+      const err = await repo
+        .createTaskFromIssue({ projectId, title: 'Again' }, link)
+        .catch((e) => e)
+      expect(err).toBeInstanceOf(IssueAlreadyLinkedError)
+      expect(err).toMatchObject({ issue: 'ENG-214', taskId: holder.id })
     })
 
     it('creates no task when the link is rejected', async () => {
@@ -1860,16 +1863,21 @@ export function repositoryContract(name: string, createRepo: RepositoryFactory):
       const { repo, projectId } = await seed()
       const task = await repo.createTask({ projectId, title: 'Fix login' })
       await repo.linkTask(task.id, link)
-      await expect(
-        repo.linkTask(task.id, { ...link, externalId: 'uuid-2', identifier: 'ENG-215' }),
-      ).rejects.toThrow(/already linked/i)
+      const err = await repo
+        .linkTask(task.id, { ...link, externalId: 'uuid-2', identifier: 'ENG-215' })
+        .catch((e) => e)
+      expect(err).toBeInstanceOf(TaskAlreadyLinkedError)
+      expect(err).toMatchObject({ taskId: task.id, issue: 'ENG-214' })
     })
 
     it('refuses to link an issue a second task already holds', async () => {
       const { repo, projectId } = await seed()
-      await repo.createTaskFromIssue({ projectId, title: 'Fix login' }, link)
+      const holder = await repo.createTaskFromIssue({ projectId, title: 'Fix login' }, link)
       const other = await repo.createTask({ projectId, title: 'Also #ENG-214' })
-      await expect(repo.linkTask(other.id, link)).rejects.toThrow(/already linked/i)
+      const err = await repo.linkTask(other.id, link).catch((e) => e)
+      expect(err).toBeInstanceOf(IssueAlreadyLinkedError)
+      expect(err).toMatchObject({ issue: 'ENG-214', taskId: holder.id })
+      expect(await repo.getTaskLink(other.id)).toBeNull()
     })
 
     // the link's url reaches a plain <a :href> in TaskDetails.vue with no CSP —

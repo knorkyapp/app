@@ -14,7 +14,9 @@ import {
   type ExternalIssue,
 } from '@/integrations/issues/types'
 import { useTaskLinksStore } from '@/stores/taskLinks'
+import { useLinkRefusal } from '@/composables/useLinkRefusal'
 import IssueIdForm from '@/components/IssueIdForm.vue'
+import LinkRefusalNote from '@/components/issues/LinkRefusalNote.vue'
 import type { Task } from '@/domain/types'
 
 /**
@@ -33,6 +35,7 @@ const emit = defineEmits<{ connected: [issue: ExternalIssue] }>()
 
 const { t } = useI18n()
 const links = useTaskLinksStore()
+const refusal = useLinkRefusal()
 
 // injected so tests can supply fakes; falls back to the real providers in the app
 const providers = inject(issueProvidersKey, undefined) ?? {
@@ -54,6 +57,8 @@ const label = computed(() => `#${reference.value?.text ?? ''}`)
 
 const busy = ref(false)
 const message = ref<string | null>(null)
+/** The task that already holds the issue `message` refuses, to offer it. */
+const holderId = ref<string | null>(null)
 /** More than one issue can answer to "#2343" — one per configured repository —
  *  and only the user knows which was meant. */
 const candidates = ref<ExternalIssue[]>([])
@@ -65,6 +70,7 @@ function reset(): void {
   inFlight = null
   busy.value = false
   message.value = null
+  holderId.value = null
   candidates.value = []
   active.value = null
 }
@@ -83,6 +89,7 @@ async function connect(typed?: TypedIssueReference): Promise<void> {
   inFlight = controller
   busy.value = true
   message.value = null
+  holderId.value = null
   candidates.value = []
   try {
     const provider = providers[ref_.source]
@@ -126,6 +133,7 @@ async function connect(typed?: TypedIssueReference): Promise<void> {
 
 function onInvalid(): void {
   candidates.value = []
+  holderId.value = null
   message.value = t('taskInfo.linkIssueInvalid')
 }
 
@@ -142,7 +150,9 @@ async function attach(issue: ExternalIssue): Promise<void> {
     candidates.value = []
     emit('connected', issue)
   } catch (err) {
-    message.value = t('taskInfo.connectFailed', { message: (err as Error).message })
+    const said = await refusal.describe(err, 'taskInfo.connectFailed')
+    message.value = said.message
+    holderId.value = said.taskId
   }
 }
 </script>
@@ -183,7 +193,12 @@ async function attach(issue: ExternalIssue): Promise<void> {
       </button>
     </div>
 
-    <p v-if="message" class="error" data-test="issue-connect-error">{{ message }}</p>
+    <LinkRefusalNote
+      v-if="message"
+      :message="message"
+      :task-id="holderId"
+      data-test="issue-connect-error"
+    />
   </div>
 </template>
 

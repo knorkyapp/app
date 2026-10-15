@@ -145,7 +145,7 @@ function openCreateTask(projectId: string) {
   taskPreselect.value = projectId
   showTaskModal.value = true
 }
-const { createTask: createTaskFromDialog } = useCreateTask()
+const { createTask: createTaskFromDialog } = useCreateTask(() => (showTaskModal.value = false))
 async function createTask(payload: NewTaskPayload) {
   if (!(await createTaskFromDialog(payload))) return // the toast said why; keep the dialog
   showTaskModal.value = false
