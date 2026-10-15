@@ -6,7 +6,6 @@ import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
 import { useTimerStore } from '@/stores/timer'
 import { useTasksStore } from '@/stores/tasks'
-import { useViewStore } from '@/stores/view'
 import { useDeviceStore } from '@/stores/device'
 import { useProjectsStore } from '@/stores/projects'
 import FloatingPlayer from './FloatingPlayer.vue'
@@ -101,7 +100,7 @@ describe('FloatingPlayer', () => {
     )
   })
 
-  it('opens the task when its name is tapped', async () => {
+  it('opens the sheet of running timers when its name is tapped', async () => {
     await router.push('/dashboard')
     await useDeviceStore().load()
     await useTimerStore().start(alpha, '')
@@ -110,8 +109,15 @@ describe('FloatingPlayer', () => {
     await w.find('[data-test="floating-player-name"]').trigger('click')
     await flushPromises()
 
-    expect(router.currentRoute.value.path).toBe('/')
-    expect(useViewStore().selectedClientId).toBe(clientId)
+    expect(w.find('[data-test="running-sheet"]').exists()).toBe(true)
+    expect(router.currentRoute.value.path).toBe('/dashboard')
+  })
+
+  it('shows no dots for a single task', async () => {
+    await useDeviceStore().load()
+    await useTimerStore().start(alpha, '')
+    const w = await mountIt()
+    expect(w.find('[data-test="running-dots"]').exists()).toBe(false)
   })
 
   describe('the sheet of running timers', () => {
@@ -165,13 +171,18 @@ describe('FloatingPlayer', () => {
       expect(w.find('[data-test="running-sheet"]').exists()).toBe(true)
     })
 
-    it('opens from the +N badge too, for anyone who does not swipe', async () => {
+    it('shows one dot on its edge per task running alongside', async () => {
       const w = await mountIt()
-      const extra = w.find('[data-test="floating-player-extra"]')
-      expect(extra.text()).toBe('+1')
-      expect(extra.attributes('aria-label')).toBe('Show running timers')
-      await extra.trigger('click')
-      expect(w.find('[data-test="running-sheet"]').exists()).toBe(true)
+      expect(w.findAll('[data-test="running-dot"]')).toHaveLength(1)
+      expect(w.find('[data-test="running-dots"]').attributes('aria-label')).toBe('2 running')
+    })
+
+    it('shows no dots while the group is paused', async () => {
+      const w = await mountIt()
+      await w.find('[data-test="floating-player-toggle"]').trigger('click')
+      await flushPromises()
+      expect(useTimerStore().runningEntries).toHaveLength(0)
+      expect(w.find('[data-test="running-dots"]').exists()).toBe(false)
     })
 
     it('says which row the AI assistant started', async () => {
@@ -181,7 +192,7 @@ describe('FloatingPlayer', () => {
       await repo.startTimer(gamma, '', 'ai-assistant') // started through the MCP server
       await useTimerStore().init()
       const w = await mountIt()
-      await w.find('[data-test="floating-player-extra"]').trigger('click')
+      await w.find('[data-test="floating-player-name"]').trigger('click')
 
       const rows = w.findAll('[data-test="running-row"]')
       const aiRow = rows.find((r) => r.text().includes('Gamma'))!
@@ -194,7 +205,7 @@ describe('FloatingPlayer', () => {
 
     it('stops one timer from its row, keeping the other', async () => {
       const w = await mountIt()
-      await w.find('[data-test="floating-player-extra"]').trigger('click')
+      await w.find('[data-test="floating-player-name"]').trigger('click')
       // the stop disc, not an outlined square that reads as a checkbox
       const stops = w.findAll('[data-test="running-stop"]')
       expect(stops.every((b) => b.find('[data-test="stop-icon"]').exists())).toBe(true)
@@ -207,7 +218,7 @@ describe('FloatingPlayer', () => {
     it('opens a task from its row and puts the sheet away', async () => {
       await router.push('/dashboard')
       const w = await mountIt()
-      await w.find('[data-test="floating-player-extra"]').trigger('click')
+      await w.find('[data-test="floating-player-name"]').trigger('click')
       await w.findAll('.row-name')[1].trigger('click')
       await flushPromises()
       expect(router.currentRoute.value.path).toBe('/')
@@ -216,7 +227,7 @@ describe('FloatingPlayer', () => {
 
     it('closes on a swipe down on its head', async () => {
       const w = await mountIt()
-      await w.find('[data-test="floating-player-extra"]').trigger('click')
+      await w.find('[data-test="floating-player-name"]').trigger('click')
       await swipe(w.find('.sheet-head'), 300, 400)
       await flushPromises()
       expect(w.find('[data-test="running-sheet"]').exists()).toBe(false)
@@ -224,7 +235,7 @@ describe('FloatingPlayer', () => {
 
     it('closes on Back instead of leaving the page', async () => {
       const w = await mountIt()
-      await w.find('[data-test="floating-player-extra"]').trigger('click')
+      await w.find('[data-test="floating-player-name"]').trigger('click')
       await flushPromises()
       expect(window.history.state?.overlay).toBeTypeOf('number')
       window.history.back()

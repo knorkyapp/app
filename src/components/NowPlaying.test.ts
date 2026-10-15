@@ -50,7 +50,7 @@ describe('NowPlaying', () => {
     wrapper = null
   })
 
-  it('shows the +N badge when more than one timer runs', async () => {
+  it('shows a dot on its edge per task running alongside', async () => {
     wrapper = mountIt()
     await flushPromises()
 
@@ -63,12 +63,12 @@ describe('NowPlaying', () => {
     await timer.startAlongside(taskId2, '')
     await flushPromises()
 
-    // Should show "+1" badge for the extra running timer
-    expect(wrapper.find('[data-test="running-count"]').exists()).toBe(true)
-    expect(wrapper.find('[data-test="running-count"]').text()).toContain('1')
+    // one dot for the one task running alongside the shown one
+    expect(wrapper.findAll('[data-test="running-dot"]')).toHaveLength(1)
+    expect(wrapper.find('[data-test="running-dots"]').attributes('aria-label')).toBe('2 running')
   })
 
-  it('hides the badge with a single timer', async () => {
+  it('shows no dots with a single timer', async () => {
     wrapper = mountIt()
     await flushPromises()
 
@@ -78,8 +78,8 @@ describe('NowPlaying', () => {
     await timer.start(taskId1, '')
     await flushPromises()
 
-    // Only one timer running — no badge
-    expect(wrapper.find('[data-test="running-count"]').exists()).toBe(false)
+    // Only one timer running — no dots
+    expect(wrapper.find('[data-test="running-dots"]').exists()).toBe(false)
   })
 
   it('shows the primary task name when a timer is running', async () => {
@@ -178,7 +178,7 @@ describe('NowPlaying', () => {
     expect(wrapper.find('[data-test="toggle-timer"]').exists()).toBe(false)
   })
 
-  it('opens the recent-tasks popup (running task first) and starts a task on click', async () => {
+  it('opens one popup: running tasks first, then recent ones it can start', async () => {
     wrapper = mountIt()
     await flushPromises()
 
@@ -201,9 +201,10 @@ describe('NowPlaying', () => {
     await wrapper.find('[data-test="active-task"]').trigger('click')
     await flushPromises()
 
-    const rows = wrapper.findAll('.recent-pop li')
-    expect(rows.length).toBeGreaterThanOrEqual(2)
-    expect(rows[0].text()).toContain('Alpha') // running task listed first
+    // running above, recent below — each task once
+    expect(wrapper.find('.running-list').text()).toContain('Alpha')
+    const rows = wrapper.findAll('.recent-list li')
+    expect(rows.some((r) => r.text().includes('Alpha'))).toBe(false)
 
     // the play button on Beta's row starts it (the name navigates)
     const beta = rows.find((r) => r.text().includes('Beta'))!
@@ -238,8 +239,8 @@ describe('NowPlaying', () => {
     await wrapper.find('[data-test="active-task"]').trigger('click')
     await flushPromises()
 
+    expect(wrapper.find('.running-list').text()).toContain('Alpha') // running task shown
     const names = wrapper.findAll('[data-test="recent-name"]').map((n) => n.text())
-    expect(names).toContain('Alpha') // running task shown
     expect(names).not.toContain('Beta') // completed task filtered out
   })
 
@@ -286,7 +287,7 @@ describe('NowPlaying', () => {
     expect(alphaRows).toHaveLength(1) // both "Alpha" tasks collapse to one
   })
 
-  it('shows per-task totals and highlights the running task in the recent popup', async () => {
+  it('shows per-task totals for the recent tasks', async () => {
     wrapper = mountIt()
     await flushPromises()
 
@@ -294,7 +295,7 @@ describe('NowPlaying', () => {
     const tasks = useTasksStore()
     const repo = await getRepository()
     await repo.createEntry({
-      taskId: taskId1,
+      taskId: taskId2,
       startTime: new Date(Date.now() - 3_600_000).toISOString(),
       endTime: new Date(Date.now() - 1_800_000).toISOString(),
       note: '',
@@ -304,17 +305,14 @@ describe('NowPlaying', () => {
     await timer.start(taskId1, '')
     await flushPromises()
 
-    await wrapper.find('[data-test="active-task"]').trigger('click') // open recent popup
+    await wrapper.find('[data-test="active-task"]').trigger('click') // open the popup
     await flushPromises()
 
-    expect(wrapper.find('[data-test="recent-total"]').exists()).toBe(true) // totals shown
-    const runningLi = wrapper
-      .findAll('.recent-pop li')
-      .find((li) => li.classes().includes('is-running'))
-    expect(runningLi).toBeTruthy() // running task highlighted
+    const beta = wrapper.findAll('.recent-list li').find((li) => li.text().includes('Beta'))!
+    expect(beta.find('[data-test="recent-total"]').text()).toContain('30') // 30 minutes
   })
 
-  it('closes the recent popup when clicking outside', async () => {
+  it('closes the popup when clicking outside', async () => {
     wrapper = mountIt()
     await flushPromises()
 
@@ -326,12 +324,12 @@ describe('NowPlaying', () => {
 
     await wrapper.find('[data-test="active-task"]').trigger('click')
     await flushPromises()
-    expect(wrapper.find('[data-test="recent-toggle"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="player-pop"]').exists()).toBe(true)
 
     // a click anywhere outside the player closes it
     document.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await flushPromises()
-    expect(wrapper.find('[data-test="recent-toggle"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="player-pop"]').exists()).toBe(false)
   })
 
   it('navigates to a task via the task name and closes the popup', async () => {
@@ -346,10 +344,10 @@ describe('NowPlaying', () => {
 
     await wrapper.find('[data-test="active-task"]').trigger('click')
     await flushPromises()
-    await wrapper.find('[data-test="recent-name"]').trigger('click')
+    await wrapper.find('.running-list .pop-name').trigger('click')
     await flushPromises()
 
-    expect(wrapper.find('[data-test="recent-toggle"]').exists()).toBe(false) // popup closed
+    expect(wrapper.find('[data-test="player-pop"]').exists()).toBe(false) // popup closed
   })
 
   it('starts a recent task alongside via the plus button', async () => {
@@ -375,7 +373,7 @@ describe('NowPlaying', () => {
     await wrapper.find('[data-test="active-task"]').trigger('click')
     await flushPromises()
 
-    const rows = wrapper.findAll('.recent-pop li')
+    const rows = wrapper.findAll('.recent-list li')
     const beta = rows.find((r) => r.text().includes('Beta'))!
     await beta.find('[data-test="recent-alongside"]').trigger('click')
     await flushPromises()
@@ -385,7 +383,7 @@ describe('NowPlaying', () => {
     expect(wrapper.emitted('changed')).toBeTruthy()
   })
 
-  it('stops a running recent task via its play/stop button', async () => {
+  it('stops a running task from its row, keeping the popup open', async () => {
     wrapper = mountIt()
     await flushPromises()
 
@@ -398,15 +396,14 @@ describe('NowPlaying', () => {
     await wrapper.find('[data-test="active-task"]').trigger('click')
     await flushPromises()
 
-    const rows = wrapper.findAll('.recent-pop li')
-    const alpha = rows.find((r) => r.text().includes('Alpha'))!
-    await alpha.find('[data-test="recent-toggle"]').trigger('click')
+    await wrapper.find('[data-test="running-stop"]').trigger('click')
     await flushPromises()
 
     expect(timer.isTaskRunning(taskId1)).toBe(false) // stopped in place
+    expect(wrapper.find('[data-test="player-pop"]').exists()).toBe(true)
   })
 
-  it('keeps showing the first task name with a +N badge when running in parallel', async () => {
+  it('keeps showing the first task name with a dot when running in parallel', async () => {
     wrapper = mountIt()
     await flushPromises()
 
@@ -419,9 +416,9 @@ describe('NowPlaying', () => {
 
     await timer.startAlongside(taskId2, '')
     await flushPromises()
-    // the first task stays visible; the +1 badge conveys the extra parallel task
+    // the first task stays visible; a dot conveys the extra parallel task
     expect(wrapper.find('[data-test="active-task"]').text()).toBe('Alpha')
-    expect(wrapper.find('[data-test="running-count"]').text()).toContain('1')
+    expect(wrapper.findAll('[data-test="running-dot"]')).toHaveLength(1)
   })
 
   it('resumes all parallel tasks with one Play after Stop', async () => {
@@ -441,8 +438,8 @@ describe('NowPlaying', () => {
     await flushPromises()
     expect(timer.runningEntries).toHaveLength(0)
     expect(timer.lastRunningTaskIds).toEqual([taskId1, taskId2])
-    // the +N badge still shows the paused group size while stopped
-    expect(wrapper.find('[data-test="running-count"]').text()).toContain('1')
+    // a paused group shows no dots
+    expect(wrapper.find('[data-test="running-dots"]').exists()).toBe(false)
 
     // Play resumes BOTH tasks in parallel
     await wrapper.find('[data-test="toggle-timer"]').trigger('click')
@@ -469,10 +466,10 @@ describe('NowPlaying', () => {
     expect(toggle().findAll('polygon')).toHaveLength(0)
     expect(toggle().attributes('title')).toBe('Pause timer')
 
-    // the per-task transport in the recent popup ends its task, so it is a stop
+    // the per-task transport in the popup ends its task, so it is a stop
     await wrapper.find('[data-test="active-task"]').trigger('click')
     await flushPromises()
-    const runningRow = wrapper.findAll('[data-test="recent-toggle"]')[0]
+    const runningRow = wrapper.find('[data-test="running-stop"]')
     expect(runningRow.find('[data-test="stop-icon"]').exists()).toBe(true)
     expect(runningRow.attributes('title')).toBe('Stop timer')
 
@@ -494,7 +491,7 @@ describe('NowPlaying', () => {
     await timer.startAlongside(taskId2, '')
     await flushPromises()
 
-    await wrapper.find('[data-test="running-count"]').trigger('click')
+    await wrapper.find('[data-test="active-task"]').trigger('click')
     await flushPromises()
 
     // the hint has to be true of the clocks beside it: two timers => half speed each
@@ -522,11 +519,10 @@ describe('NowPlaying', () => {
     await timer.init()
     await flushPromises()
 
-    // the popover only renders once 2+ timers are running (the +N badge)
-    await wrapper.find('[data-test="running-count"]').trigger('click')
+    await wrapper.find('[data-test="active-task"]').trigger('click')
     await flushPromises()
 
-    const foreignRow = wrapper.findAll('.running-pop li').find((r) => r.text().includes('Beta'))!
+    const foreignRow = wrapper.findAll('.running-list li').find((r) => r.text().includes('Beta'))!
     const marker = foreignRow.find('[data-test="running-elsewhere"]')
     expect(marker.exists()).toBe(true)
     expect(marker.text()).toBe('Running on another device')
@@ -548,10 +544,10 @@ describe('NowPlaying', () => {
     await timer.init()
     await flushPromises()
 
-    await wrapper.find('[data-test="running-count"]').trigger('click')
+    await wrapper.find('[data-test="active-task"]').trigger('click')
     await flushPromises()
 
-    const aiRow = wrapper.findAll('.running-pop li').find((r) => r.text().includes('Beta'))!
+    const aiRow = wrapper.findAll('.running-list li').find((r) => r.text().includes('Beta'))!
     expect(aiRow.find('[data-test="running-elsewhere"]').text()).toBe(
       'Started by your AI assistant',
     )
@@ -573,10 +569,10 @@ describe('NowPlaying', () => {
     await timer.init()
     await flushPromises()
 
-    await wrapper.find('[data-test="running-count"]').trigger('click')
+    await wrapper.find('[data-test="active-task"]').trigger('click')
     await flushPromises()
 
-    const ownRow = wrapper.findAll('.running-pop li').find((r) => r.text().includes('Alpha'))!
+    const ownRow = wrapper.findAll('.running-list li').find((r) => r.text().includes('Alpha'))!
     expect(ownRow.find('[data-test="running-elsewhere"]').exists()).toBe(false)
   })
 
@@ -593,7 +589,7 @@ describe('NowPlaying', () => {
 
     const repo = await getRepository()
     await repo.startTimer(taskId1, '', 'device-b') // running only on another device
-    await repo.startTimer(taskId2, '', 'device-b') // a second one, so the popover opens
+    await repo.startTimer(taskId2, '', 'device-b') // a second one, so Stop all is offered
     await timer.init()
     await flushPromises()
 
@@ -603,10 +599,23 @@ describe('NowPlaying', () => {
     expect(toggle.attributes('title')).toBe('Pause timer')
     expect(wrapper.find('.player').classes()).toContain('running')
 
-    await wrapper.find('[data-test="running-count"]').trigger('click')
+    await wrapper.find('[data-test="active-task"]').trigger('click')
     await flushPromises()
-    expect(wrapper.findAll('.running-pop li')).toHaveLength(2)
+    expect(wrapper.findAll('.running-list li')).toHaveLength(2)
     expect(wrapper.find('[data-test="stop-all"]').exists()).toBe(true)
+  })
+
+  it('offers no Stop all for a single running timer', async () => {
+    wrapper = mountIt()
+    await flushPromises()
+    await useTasksStore().loadAll()
+    await useTimerStore().start(taskId1, '')
+    await flushPromises()
+
+    await wrapper.find('[data-test="active-task"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-test="running-stop"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="stop-all"]').exists()).toBe(false)
   })
 
   it('pauses a timer running on another device from here', async () => {
@@ -644,7 +653,7 @@ describe('NowPlaying', () => {
     await flushPromises()
 
     // Open the popover
-    await wrapper.find('[data-test="running-count"]').trigger('click')
+    await wrapper.find('[data-test="active-task"]').trigger('click')
     await flushPromises()
 
     // Trigger stop-all

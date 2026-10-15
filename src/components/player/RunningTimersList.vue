@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { TimeEntry } from '@/domain/types'
 import { ownedByThisDevice, useTimerStore } from '@/stores/timer'
@@ -9,8 +8,9 @@ import { elsewhereLabelKey } from '@/sync/assistant'
 import LiveClock from '@/components/LiveClock.vue'
 import StopIcon from '@/components/icons/StopIcon.vue'
 
-// The running set under the top-bar player (opened from the +N badge): each
-// timer with its clock and a stop, then Stop all.
+// The upper half of the player's popup: each running timer with its clock
+// and a stop, then Stop all when there is more than one. The recent tasks
+// are the lower half (RecentTasksList).
 defineProps<{ now: number }>()
 const emit = defineEmits<{ changed: []; open: [taskId: string]; close: [] }>()
 
@@ -18,7 +18,6 @@ const timer = useTimerStore()
 const tasks = useTasksStore()
 const { t } = useI18n()
 const controls = useTimerControls()
-const anyRunning = computed(() => controls.anyRunning.value)
 
 function titleFor(taskId: string): string {
   return tasks.lookup.get(taskId)?.title ?? t('common.unnamedTask')
@@ -33,9 +32,9 @@ function runsElsewhere(e: TimeEntry): boolean {
   return e.ownerDeviceId !== null && !ownedByThisDevice(e)
 }
 
+// the popup stays open: the stopped task moves down to the recent ones
 async function stopOne(id: string) {
   await timer.stop(id)
-  if (timer.runningEntries.length === 0) emit('close')
   emit('changed')
 }
 
@@ -46,7 +45,7 @@ async function stopEverything() {
 </script>
 
 <template>
-  <div class="pop running-pop" @click.stop>
+  <div class="running-list">
     <!-- the clocks below are credited at 1/N (see speedFor), which is surprising
          unless it's said out loud -->
     <p v-if="timer.runningEntries.length > 1" class="pop-hint" data-test="split-hint">
@@ -72,7 +71,12 @@ async function stopEverything() {
         </button>
       </li>
     </ul>
-    <button v-if="anyRunning" class="stop-all" data-test="stop-all" @click="stopEverything">
+    <button
+      v-if="timer.runningEntries.length > 1"
+      class="stop-all"
+      data-test="stop-all"
+      @click="stopEverything"
+    >
       {{ $t('top.stopAll') }}
     </button>
   </div>
