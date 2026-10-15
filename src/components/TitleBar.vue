@@ -77,7 +77,7 @@ const canAddTask = computed(() => commands.get('task.new')?.enabled?.() ?? true)
 function openTaskModal() {
   runCommand(commands.get('task.new'), 'task.new')
 }
-const { createTask: createTaskFromDialog } = useCreateTask()
+const { createTask: createTaskFromDialog } = useCreateTask(() => ui.closeAddTask())
 async function createTask(payload: NewTaskPayload) {
   if (!(await createTaskFromDialog(payload))) return // the toast said why; keep the dialog
   ui.closeAddTask()

@@ -1084,6 +1084,35 @@ describe('IssuesView', () => {
     expect(tasks).toHaveLength(1)
   })
 
+  // the link came by sync, after the panel read its links: it offers an Add
+  // the repository then refuses
+  it('names and opens the task that already holds the issue', async () => {
+    const wrapper = await mountPage(provider(), pinia)
+    await wrapper.find('[data-test="issue-search"]').setValue('login')
+    await vi.advanceTimersByTimeAsync(300)
+    await flushPromises()
+
+    const repo = await getRepository()
+    const [project] = await repo.listProjects()
+    const holder = await repo.createTaskFromIssue(
+      { projectId: project.id, title: 'Log-in fix' },
+      { source: 'linear', externalId: 'uuid-1', identifier: 'ENG-214', url: issue.url },
+    )
+    await repo.setTaskDone(holder.id, true)
+
+    await wrapper.find('[data-test="issue-add"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="issue-add-error"]').text()).toContain(
+      'ENG-214 is already linked to the task “Log-in fix”.',
+    )
+    // the links were read again: the row now says what is true
+    expect(wrapper.find('[data-test="issue-added"]').exists()).toBe(true)
+    await wrapper.find('[data-test="link-refusal-open"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe(`/task/${holder.id}/edit`)
+  })
+
   it('restores the last-used project from settings', async () => {
     const repo = await getRepository()
     const second = await repo.createProject({ name: 'API', color: '#0000ff', workspaceId: 'w1' })
