@@ -16,6 +16,19 @@ describe('RunningDots', () => {
     expect(w.find('[data-test="running-dots"]').exists()).toBe(false)
   })
 
+  it('marks a paused group, and names it paused', () => {
+    const w = mount(RunningDots, { props: { count: 2, paused: true } })
+    const box = w.find('[data-test="running-dots"]')
+    expect(box.classes()).toContain('paused')
+    expect(box.attributes('aria-label')).toBe('3 paused')
+    expect(w.findAll('[data-test="running-dot"]')).toHaveLength(2)
+  })
+
+  it('a running group is not marked paused', () => {
+    const w = mount(RunningDots, { props: { count: 1 } })
+    expect(w.find('[data-test="running-dots"]').classes()).not.toContain('paused')
+  })
+
   it('stops at five', () => {
     expect(dotsFor(8)).toHaveLength(5)
   })

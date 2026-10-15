@@ -438,8 +438,9 @@ describe('NowPlaying', () => {
     await flushPromises()
     expect(timer.runningEntries).toHaveLength(0)
     expect(timer.lastRunningTaskIds).toEqual([taskId1, taskId2])
-    // a paused group shows no dots
-    expect(wrapper.find('[data-test="running-dots"]').exists()).toBe(false)
+    // a paused group keeps its dots, hollow
+    expect(wrapper.find('[data-test="running-dots"]').classes()).toContain('paused')
+    expect(wrapper.findAll('[data-test="running-dot"]')).toHaveLength(1)
 
     // Play resumes BOTH tasks in parallel
     await wrapper.find('[data-test="toggle-timer"]').trigger('click')

@@ -4,10 +4,10 @@ import { computed } from 'vue'
 /**
  * The tasks running alongside the one a player shows: one dot each, sitting
  * on the round right end of the pill, clockwise from the top. A paused group
- * shows none. The parent is the positioned pill and must not clip, since the
+ * keeps its dots, hollow, so the user sees what the play button resumes. The parent is the positioned pill and must not clip, since the
  * dots sit on its outline, half outside.
  */
-const props = defineProps<{ count: number }>()
+const props = defineProps<{ count: number; paused?: boolean }>()
 
 /** Where each dot sits, in degrees clockwise from the top of the round end.
  *  Five fit; past five the dots stop, for now. */
@@ -28,8 +28,9 @@ const dots = computed(() =>
   <span
     v-if="dots.length"
     class="dots"
+    :class="{ paused }"
     role="img"
-    :aria-label="$t('top.running', { n: count + 1 })"
+    :aria-label="$t(paused ? 'top.pausedCount' : 'top.running', { n: count + 1 })"
     data-test="running-dots"
   >
     <TransitionGroup name="dot">
@@ -49,11 +50,18 @@ const dots = computed(() =>
 }
 .dot {
   position: absolute;
-  width: 9px;
-  height: 9px;
+  box-sizing: border-box;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
+  border: 1.5px solid var(--primary);
   background: var(--primary);
   transform: translate(-50%, -50%);
+  transition: background-color 0.2s ease;
+}
+/* paused: the same dots, hollow — the group is waiting, not gone */
+.paused .dot {
+  background: var(--surface);
 }
 /* a task joining pops its dot onto the edge; one ending lets it go */
 .dot-enter-active,
