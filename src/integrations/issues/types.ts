@@ -1,7 +1,7 @@
 import type { InjectionKey } from 'vue'
-import type { IssueSource, NewTaskLink } from '@/storage/Repository'
+import type { IssueSource, IssueStatus, NewTaskLink } from '@/storage/Repository'
 
-export type { IssueSource }
+export type { IssueSource, IssueStatus }
 
 /** The sources the panel offers, in the order its switcher shows them. */
 export const ISSUE_SOURCES: readonly IssueSource[] = ['linear', 'github'] as const
@@ -24,7 +24,13 @@ export interface ExternalIssue {
   identifier: string
   title: string
   url: string
+  /** The tracker's own name for the state: Linear's workflow state as the
+   *  workspace calls it, GitHub's `GithubState` machine value — which the
+   *  screen translates (`useIssueStateLabel`). */
   stateName: string | null
+  /** The state's category, for its icon. Null when the tracker said nothing
+   *  the app can place. */
+  status: IssueStatus | null
   kind: IssueKind
 }
 

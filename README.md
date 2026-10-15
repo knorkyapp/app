@@ -17,7 +17,8 @@ Built with Tauri 2, Vue 3 and Rust.
 - **Reports** — summary and detailed views, filters, CSV export and an
   invoice export for Lexware.
 - **Issue trackers** — link tasks to Linear or GitHub issues; type `#ENG-123`
-  while creating a task to look the issue up.
+  while creating a task to look the issue up. The badge shows the issue's
+  status, read back every few minutes for the open tasks in view.
 - **Keyboard first** — every action has a rebindable shortcut.
 - **Backups** — scheduled backups to a folder of your choice, and import from
   Super Productivity.

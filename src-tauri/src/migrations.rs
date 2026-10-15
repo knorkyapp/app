@@ -105,6 +105,13 @@ pub static MIGRATIONS: &[Migration] = &[
         name: "breaks",
         steps: &[Step::Sql(include_str!("../migrations/0003_breaks.sql"))],
     },
+    Migration {
+        version: 4,
+        name: "task_link_status",
+        steps: &[Step::Sql(include_str!(
+            "../migrations/0004_task_link_status.sql"
+        ))],
+    },
 ];
 
 /// The highest version in a list. Written once and shared with `run`, so the
@@ -716,6 +723,57 @@ mod tests {
     }
 
     #[test]
+    fn migration_four_adds_the_link_status_and_moves_it_out_of_extra() {
+        // A file at migration 3: one link as every desktop has it, one whose
+        // status arrived from sync before this build knew the column.
+        let c = Connection::open_in_memory().unwrap();
+        run(&c, &MIGRATIONS[..3]).unwrap();
+        c.execute_batch(
+            "INSERT INTO workspaces (id, name, color, created_at, updated_at)
+               VALUES ('w', 'W', '#000000', 't', 't');
+             INSERT INTO projects (id, workspace_id, name, color, created_at, updated_at)
+               VALUES ('p', 'w', 'P', '#000000', 't', 't');
+             INSERT INTO tasks (id, project_id, title, created_at, updated_at)
+               VALUES ('t1', 'p', 'Build', 't', 't'), ('t2', 'p', 'Ship', 't', 't');
+             INSERT INTO task_links (id, task_id, source, external_id, identifier, url, linked_at)
+               VALUES ('l1', 't1', 'linear', 'uuid-1', 'ENG-1', 'https://linear.app/x', 't');
+             INSERT INTO task_links (id, task_id, source, external_id, linked_at, _extra)
+               VALUES ('l2', 't2', 'linear', 'uuid-2', 't',
+                       '{\"status\":\"done\",\"status_name\":\"Done\",\"later\":1}');",
+        )
+        .unwrap();
+
+        assert_eq!(run(&c, MIGRATIONS).unwrap(), 4);
+
+        let row = |id: &str| -> (String, Option<String>, Option<String>, Option<String>) {
+            c.query_row(
+                "SELECT identifier IS NULL, status, status_name, _extra FROM task_links WHERE id = ?1",
+                [id],
+                |r| Ok((r.get::<_, bool>(0)?.to_string(), r.get(1)?, r.get(2)?, r.get(3)?)),
+            )
+            .unwrap()
+        };
+        assert_eq!(row("l1"), ("false".into(), None, None, None));
+        assert_eq!(
+            row("l2"),
+            (
+                "true".into(),
+                Some("done".into()),
+                Some("Done".into()),
+                Some("{\"later\":1}".into())
+            )
+        );
+        // Both unique indexes survived the rebuild.
+        assert!(c
+            .execute(
+                "INSERT INTO task_links (id, task_id, source, external_id, linked_at)
+                   VALUES ('l3', 't1', 'linear', 'uuid-3', 't')",
+                [],
+            )
+            .is_err());
+    }
+
+    #[test]
     fn migration_three_adds_an_empty_breaks_table_and_keeps_every_entry() {
         // A file at migration 2 holding a time entry, as every desktop has today.
         let c = Connection::open_in_memory().unwrap();
@@ -732,7 +790,7 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(run(&c, MIGRATIONS).unwrap(), 3);
+        assert_eq!(run(&c, &MIGRATIONS[..3]).unwrap(), 3);
 
         let breaks: i64 = c
             .query_row("SELECT COUNT(*) FROM breaks", [], |r| r.get(0))

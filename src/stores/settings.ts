@@ -17,6 +17,7 @@ import { isAccent, isBaseMode, isTheme, type Accent, type Theme } from '@/styles
 import { isFont, FONT_STACKS, DEFAULT_FONT, type FontChoice } from '@/styles/fonts'
 import { isClockStyle, DEFAULT_CLOCK_STYLE, type ClockStyle } from '@/styles/clock'
 import { settingKey } from '@/config/app'
+import type { IssueSource } from '@/storage/Repository'
 
 const IDLE_KEY = settingKey('idleThresholdMinutes')
 const DATE_KEY = settingKey('dateFormat')
@@ -54,6 +55,7 @@ const COLLAPSED_WORKSPACES_KEY = settingKey('collapsedWorkspaceIds')
 const COLLAPSED_VIEW_GROUPS_KEY = settingKey('collapsedViewGroupIds')
 const WORKSPACE_ORDER_KEY = settingKey('workspaceOrder')
 const STRIP_ISSUE_REFERENCE_KEY = settingKey('stripIssueReference')
+const ISSUE_STATUS_SYNC_KEY = settingKey('issueStatusSync')
 const WORK_GOAL_KEY = settingKey('workGoalId')
 
 const DEFAULT_INDICATOR_COLOR = '#2ea043'
@@ -86,6 +88,8 @@ export const useSettingsStore = defineStore('settings', () => {
   const workspaceOrder = ref<string[]>([]) // sidebar workspace order (ids); missing ids sort last
   // once an issue is connected, the badge says what the "#ENG-555" in the title said
   const stripIssueReference = ref(true)
+  // per tracker: whether linked issues' states are read back for the badges
+  const issueStatusSync = ref<Record<IssueSource, boolean>>({ linear: true, github: true })
   // Which goal of the selected client the work-goal card measures against —
   // the bar in the collapsed card and the month plan in the expanded one.
   // null = "whichever is the next unreached one", which is what an untouched
@@ -93,6 +97,8 @@ export const useSettingsStore = defineStore('settings', () => {
   // client falls back to that default without clearing the pick.
   const workGoalId = ref<string | null>(null)
   let loaded = false
+  /** True once the stored settings are read: before, every value is a default. */
+  const isLoaded = ref(false)
 
   function applyFont() {
     if (typeof document === 'undefined') return
@@ -210,6 +216,13 @@ export const useSettingsStore = defineStore('settings', () => {
   watch(stripIssueReference, (v) => {
     if (loaded) void settingsPersistence.set(STRIP_ISSUE_REFERENCE_KEY, v)
   })
+  watch(
+    issueStatusSync,
+    (v) => {
+      if (loaded) void settingsPersistence.set(ISSUE_STATUS_SYNC_KEY, { ...v })
+    },
+    { deep: true },
+  )
   watch(workGoalId, (v) => {
     if (loaded) void settingsPersistence.set(WORK_GOAL_KEY, v)
   })
@@ -275,9 +288,18 @@ export const useSettingsStore = defineStore('settings', () => {
     }
     const sir = await settingsPersistence.get<boolean>(STRIP_ISSUE_REFERENCE_KEY)
     if (typeof sir === 'boolean') stripIssueReference.value = sir
+    const iss = await settingsPersistence.get<unknown>(ISSUE_STATUS_SYNC_KEY)
+    if (iss && typeof iss === 'object') {
+      const stored = iss as Record<string, unknown>
+      // a tracker the stored value does not name keeps its default: on
+      for (const source of ['linear', 'github'] as const) {
+        if (typeof stored[source] === 'boolean') issueStatusSync.value[source] = stored[source]
+      }
+    }
     const wg = await settingsPersistence.get<string>(WORK_GOAL_KEY)
     if (typeof wg === 'string') workGoalId.value = wg
     loaded = true
+    isLoaded.value = true
     applyTheme() // reflect the loaded values even when they equal the defaults
     applyFont()
   }
@@ -306,7 +328,9 @@ export const useSettingsStore = defineStore('settings', () => {
     collapsedViewGroupIds,
     workspaceOrder,
     stripIssueReference,
+    issueStatusSync,
     workGoalId,
+    isLoaded,
     load,
   }
 })

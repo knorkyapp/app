@@ -92,6 +92,17 @@ watch(integrationsRevision, () => void refresh())
         :verify="verifyLinear"
         :vault="vaults.linear"
       />
+      <SettingRow
+        id="linear-status-sync"
+        label-key="integrations.statusSync"
+        desc-key="integrations.statusSyncDesc"
+      >
+        <input
+          v-model="settings.issueStatusSync.linear"
+          data-test="status-sync-linear"
+          type="checkbox"
+        />
+      </SettingRow>
     </ProviderCard>
 
     <ProviderCard
@@ -112,6 +123,17 @@ watch(integrationsRevision, () => void refresh())
            header calls out. -->
       <hr class="split" />
       <GithubRepos />
+      <SettingRow
+        id="github-status-sync"
+        label-key="integrations.statusSync"
+        desc-key="integrations.statusSyncDesc"
+      >
+        <input
+          v-model="settings.issueStatusSync.github"
+          data-test="status-sync-github"
+          type="checkbox"
+        />
+      </SettingRow>
     </ProviderCard>
 
     <!-- Desktop only: Lexware is called straight from the app, and the browser

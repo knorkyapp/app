@@ -19,7 +19,7 @@ const issueNode = {
   identifier: 'ENG-214',
   title: 'Fix login',
   url: 'https://linear.app/acme/issue/ENG-214',
-  state: { name: 'In Progress' },
+  state: { name: 'In Progress', type: 'started' },
 }
 
 describe('linearProvider', () => {
@@ -35,6 +35,7 @@ describe('linearProvider', () => {
         title: 'Fix login',
         url: 'https://linear.app/acme/issue/ENG-214',
         stateName: 'In Progress',
+        status: 'inProgress',
         kind: 'issue',
       },
     ])
@@ -144,6 +145,7 @@ describe('linearProvider', () => {
           title: 'Fix login',
           url: 'https://linear.app/acme/issue/ENG-214',
           stateName: 'In Progress',
+          status: 'inProgress',
           kind: 'issue',
         },
       ])
@@ -216,6 +218,7 @@ describe('linearProvider', () => {
         title: 'Fix login',
         url: 'https://linear.app/acme/issue/ENG-214',
         stateName: 'In Progress',
+        status: 'inProgress',
         kind: 'issue',
         description: 'Steps to reproduce…',
         assigneeName: 'Dana',

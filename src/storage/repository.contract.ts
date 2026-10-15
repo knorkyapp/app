@@ -1800,6 +1800,70 @@ export function repositoryContract(name: string, createRepo: RepositoryFactory):
       ).rejects.toThrow(/https/)
     })
 
+    it('starts a link with no status, and stores the states a sync reads', async () => {
+      const { repo, projectId } = await seed()
+      const a = await repo.createTaskFromIssue({ projectId, title: 'A' }, link)
+      const b = await repo.createTaskFromIssue(
+        { projectId, title: 'B' },
+        {
+          source: 'github',
+          externalId: 'acme/web#2',
+          identifier: 'web#2',
+          url: 'https://github.com/acme/web/issues/2',
+        },
+      )
+      expect(await repo.getTaskLink(a.id)).toMatchObject({ status: null, statusName: null })
+
+      const changes = await repo.setTaskLinkStatuses([
+        {
+          source: link.source,
+          externalId: link.externalId,
+          status: 'inProgress',
+          statusName: 'In Review',
+        },
+        { source: 'github', externalId: 'acme/web#2', status: 'done', statusName: 'merged' },
+        // unlinked meanwhile: skipped, not an error
+        { source: 'linear', externalId: 'gone', status: 'done', statusName: 'Done' },
+      ])
+
+      expect(changes.map((c) => [c.link.taskId, c.previous.status, c.link.status])).toEqual([
+        [a.id, null, 'inProgress'],
+        [b.id, null, 'done'],
+      ])
+      expect(await repo.getTaskLink(a.id)).toMatchObject({
+        status: 'inProgress',
+        statusName: 'In Review',
+      })
+      expect(await repo.getTaskLink(b.id)).toMatchObject({ status: 'done', statusName: 'merged' })
+    })
+
+    it('writes nothing for a state that has not changed', async () => {
+      const { repo, projectId } = await seed()
+      await repo.createTaskFromIssue({ projectId, title: 'A' }, link)
+      const update = {
+        source: link.source,
+        externalId: link.externalId,
+        status: 'todo' as const,
+        statusName: 'Todo',
+      }
+      expect(await repo.setTaskLinkStatuses([update])).toHaveLength(1)
+      expect(await repo.setTaskLinkStatuses([update])).toEqual([])
+      // the name alone is a change: Linear's "In Progress" to "In Review"
+      const renamed = await repo.setTaskLinkStatuses([{ ...update, statusName: 'Up next' }])
+      expect(renamed[0].previous).toEqual({ status: 'todo', statusName: 'Todo' })
+    })
+
+    it('refuses a status the app does not know', async () => {
+      const { repo, projectId } = await seed()
+      await repo.createTaskFromIssue({ projectId, title: 'A' }, link)
+      await expect(
+        repo.setTaskLinkStatuses([
+          // @ts-expect-error -- what a stale or hand-edited caller could send
+          { source: link.source, externalId: link.externalId, status: 'shipped', statusName: null },
+        ]),
+      ).rejects.toThrow()
+    })
+
     it('stamps linkedAt on the adapter side', async () => {
       const { repo, projectId } = await seed()
       const task = await repo.createTaskFromIssue({ projectId, title: 'Fix login' }, link)

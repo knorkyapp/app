@@ -80,6 +80,17 @@ export const newTaskLinkSchema = z
     message: 'identifier and url come together, or not at all',
   })
 
+/** The app's categories of an issue's state (`IssueStatus`). */
+export const ISSUE_STATUSES = ['backlog', 'todo', 'inProgress', 'done', 'canceled'] as const
+
+export const taskLinkStatusSchema = z.object({
+  source: z.enum(['linear', 'github']),
+  externalId: z.string().min(1, 'externalId is required'),
+  status: z.enum(ISSUE_STATUSES),
+  // a tracker's name, never markup; long enough for any workflow state
+  statusName: z.string().trim().min(1).max(100).nullable(),
+})
+
 /** The details a waiting link is filled in with: both, never one. */
 export const taskLinkDetailsSchema = z.object({ identifier: issueIdentifier, url: issueUrl })
 

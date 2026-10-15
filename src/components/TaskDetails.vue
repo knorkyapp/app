@@ -19,6 +19,7 @@ import { useSyncStore } from '@/stores/sync'
 import { stripIssueReference } from '@/integrations/issues/issueReference'
 import { SOURCE_NAME, type ExternalIssue } from '@/integrations/issues/types'
 import ChangeHistory from '@/components/ChangeHistory.vue'
+import { taskLinkRowId } from '@/storage/Repository'
 import TaskHistory from '@/components/TaskHistory.vue'
 import CopyButton from '@/components/CopyButton.vue'
 import IssueBadge from '@/components/IssueBadge.vue'
@@ -50,6 +51,15 @@ const sync = useSyncStore()
 const description = ref(props.task.notes)
 const history = ref<TimeEntry[]>([])
 const issueLink = computed(() => taskLinks.linkFor(props.task.id))
+// the link's status changes are part of the task's change history
+const historyLink = computed(() =>
+  issueLink.value
+    ? {
+        rowId: taskLinkRowId(props.task.id, issueLink.value.source),
+        source: issueLink.value.source,
+      }
+    : null,
+)
 // Tags are picked from the task's own workspace, resolved via its project —
 // a task carries no workspaceId of its own. `tags` and `projects` are loaded
 // here (like `taskLinks` below) so TagPicker, a pure controlled reader of the
@@ -228,7 +238,12 @@ async function onTagsChange(tagIds: string[]) {
       </template>
     </dl>
 
-    <ChangeHistory table="tasks" :row-id="task.id" :currency="billingCurrency" />
+    <ChangeHistory
+      table="tasks"
+      :row-id="task.id"
+      :currency="billingCurrency"
+      :link="historyLink"
+    />
 
     <footer class="drawer-foot">
       <span class="id-label">{{ $t('taskInfo.id') }}</span>

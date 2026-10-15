@@ -1,8 +1,16 @@
 // A task's link to the issue it was created from.
 
 import type { NewTask, Task } from '@/domain/types'
-import { newTaskLinkSchema, taskLinkDetailsSchema } from '@/domain/schemas'
-import type { IssueSource, NewTaskLink, TaskLink, TaskLinkDetails } from '../Repository'
+import { newTaskLinkSchema, taskLinkDetailsSchema, taskLinkStatusSchema } from '@/domain/schemas'
+import type {
+  IssueSource,
+  IssueStatus,
+  NewTaskLink,
+  TaskLink,
+  TaskLinkDetails,
+  TaskLinkStatusChange,
+  TaskLinkStatusUpdate,
+} from '../Repository'
 import type { SqlRow } from './executor'
 import { exists, first, optStr, pairId, str, type SqlContext } from './common'
 import { insertTask, validateTask } from './tasks'
@@ -15,6 +23,8 @@ function mapTaskLink(row: SqlRow): TaskLink {
     identifier: optStr(row, 'identifier'),
     url: optStr(row, 'url'),
     linkedAt: str(row, 'linked_at'),
+    status: optStr(row, 'status') as IssueStatus | null,
+    statusName: optStr(row, 'status_name'),
   }
 }
 
@@ -96,7 +106,7 @@ export async function linkTask(
     } catch (err) {
       throw linkError(err, taskId, l.identifier ?? l.externalId)
     }
-    return { taskId, ...l, linkedAt }
+    return { taskId, ...l, linkedAt, status: null, statusName: null }
   })
 }
 
@@ -139,5 +149,35 @@ export async function setTaskLinkDetails(
     ])
     if (!row) throw new Error(`no task is linked to ${source} issue ${externalId}`)
     return mapTaskLink(row)
+  })
+}
+
+export async function setTaskLinkStatuses(
+  ctx: SqlContext,
+  updates: TaskLinkStatusUpdate[],
+): Promise<TaskLinkStatusChange[]> {
+  const valid = updates.map((u) => taskLinkStatusSchema.parse(u))
+  if (valid.length === 0) return []
+  return ctx.db.transaction(async (tx) => {
+    const changes: TaskLinkStatusChange[] = []
+    for (const u of valid) {
+      const row = await first(tx, 'SELECT * FROM task_links WHERE source = ? AND external_id = ?', [
+        u.source,
+        u.externalId,
+      ])
+      if (!row) continue
+      const before = mapTaskLink(row)
+      if (before.status === u.status && before.statusName === u.statusName) continue
+      await tx.run('UPDATE task_links SET status = ?, status_name = ? WHERE id = ?', [
+        u.status,
+        u.statusName,
+        str(row, 'id'),
+      ])
+      changes.push({
+        link: { ...before, status: u.status, statusName: u.statusName },
+        previous: { status: before.status, statusName: before.statusName },
+      })
+    }
+    return changes
   })
 }

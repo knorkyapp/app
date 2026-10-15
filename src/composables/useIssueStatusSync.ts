@@ -1,0 +1,193 @@
+import { computed, onScopeDispose, watch } from 'vue'
+import { getRepository } from '@/storage'
+import type { IssueSource, Repository } from '@/storage/Repository'
+import { linearAccess } from '@/integrations/issues/linearProvider'
+import { githubAccess } from '@/integrations/issues/githubAccess'
+import { fetchLinearStatuses } from '@/integrations/issues/linearStatuses'
+import { fetchGithubStatuses } from '@/integrations/issues/githubStatuses'
+import {
+  syncIssueStatuses,
+  type CheckedAtStore,
+  type StatusSources,
+} from '@/integrations/issues/statusSync'
+import { IssueApiError } from '@/integrations/issues/types'
+import { integrationsRevision } from '@/integrations/revision'
+import { settingsPersistence } from '@/utils/settingsPersistence'
+import { useProjectsStore } from '@/stores/projects'
+import { useSettingsStore } from '@/stores/settings'
+import { useTaskLinksStore } from '@/stores/taskLinks'
+import { useViewStore } from '@/stores/view'
+
+/** How often the open tasks' issues are read again while the app is in view. */
+export const STATUS_SYNC_INTERVAL_MS = 5 * 60_000
+/** Coming back to the app reads them again, unless a read is this recent. */
+export const STATUS_SYNC_REFOCUS_MS = 60_000
+/** Without a word from the tracker on when, a refused rate waits this long. */
+const RATE_LIMIT_PAUSE_MS = 15 * 60_000
+
+/** Not a secret: when this device last checked each GitHub issue. */
+export const GITHUB_CHECKED_KEY = 'integrations.githubStatusCheckedAt'
+
+const checkedAtStore: CheckedAtStore = {
+  async load() {
+    const stored = await settingsPersistence.get<unknown>(GITHUB_CHECKED_KEY)
+    if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return {}
+    return Object.fromEntries(
+      Object.entries(stored as Record<string, unknown>).filter(
+        (e): e is [string, string] => typeof e[1] === 'string',
+      ),
+    )
+  },
+  async save(value) {
+    await settingsPersistence.set(GITHUB_CHECKED_KEY, value)
+  },
+}
+
+export interface IssueStatusSyncDeps {
+  repository: () => Promise<Repository>
+  /** The trackers that may be asked: those on in the settings. One with no
+   *  key stored answers nothing. */
+  sources: (enabled: Record<IssueSource, boolean>) => Promise<StatusSources>
+  checkedAt: CheckedAtStore
+  now: () => Date
+}
+
+const liveDeps: IssueStatusSyncDeps = {
+  repository: getRepository,
+  async sources(enabled) {
+    const linear = linearAccess()
+    const github = githubAccess()
+    // asked only when a linked issue of that tracker is in view: without a
+    // keychain token, whether one is stored is a question to our server
+    return {
+      linear: enabled.linear
+        ? async (ids) => ((await linear.hasKey()) ? fetchLinearStatuses(linear, ids) : [])
+        : null,
+      github: enabled.github
+        ? async (queries) =>
+            (await github.hasKey())
+              ? fetchGithubStatuses(github, queries)
+              : { reports: [], checked: [] }
+        : null,
+    }
+  },
+  checkedAt: checkedAtStore,
+  now: () => new Date(),
+}
+
+/**
+ * Keeps the issue badges of the open tasks on screen in step with their
+ * trackers: when the client or project in view changes, when a task is
+ * linked, when a tracker is connected or its sync switched on, every five
+ * minutes while the app is in view, and on coming back to it. Install once,
+ * in App.vue.
+ *
+ * One read at a time; a reason for another during one asks for one more
+ * after it. A tracker that limits the rate is left alone until it says it may
+ * be asked again, one that refuses the key until its configuration changes.
+ */
+export function useIssueStatusSync(deps: IssueStatusSyncDeps = liveDeps): void {
+  const settings = useSettingsStore()
+  const projects = useProjectsStore()
+  const view = useViewStore()
+  const links = useTaskLinksStore()
+
+  const projectIds = computed(() => {
+    if (view.selectedClientId) {
+      return projects.items.filter((p) => p.clientId === view.selectedClientId).map((p) => p.id)
+    }
+    return view.selectedLooseProjectId ? [view.selectedLooseProjectId] : []
+  })
+
+  /** Per tracker: not before this time (rate limit), or not at all (key refused). */
+  const pausedUntil: Partial<Record<IssueSource, number>> = {}
+  let running: Promise<void> | null = null
+  let again = false
+  let lastRun = 0
+
+  function enabledNow(): Record<IssueSource, boolean> {
+    const now = deps.now().getTime()
+    const open = (s: IssueSource) => settings.issueStatusSync[s] && (pausedUntil[s] ?? 0) <= now
+    return { linear: open('linear'), github: open('github') }
+  }
+
+  function pauseFor(source: IssueSource, err: unknown): void {
+    const now = deps.now().getTime()
+    if (err instanceof IssueApiError && err.kind === 'auth') {
+      pausedUntil[source] = Number.POSITIVE_INFINITY
+    } else if (err instanceof IssueApiError && err.kind === 'rateLimit') {
+      pausedUntil[source] =
+        now + (err.retryAfter !== null ? err.retryAfter * 1000 : RATE_LIMIT_PAUSE_MS)
+    }
+    // offline or a passing API error: the next reason to read tries again
+    console.warn(`could not read the ${source} issue states`, err)
+  }
+
+  async function run(): Promise<void> {
+    again = false
+    const ids = projectIds.value
+    const enabled = enabledNow()
+    if (ids.length === 0 || (!enabled.linear && !enabled.github)) return
+    lastRun = deps.now().getTime()
+    try {
+      const outcome = await syncIssueStatuses({
+        repo: await deps.repository(),
+        projectIds: ids,
+        sources: await deps.sources(enabled),
+        checkedAt: deps.checkedAt,
+        now: deps.now,
+      })
+      for (const [source, err] of Object.entries(outcome.failures)) {
+        pauseFor(source as IssueSource, err)
+      }
+      if (outcome.changes.length > 0) await links.loadAll()
+    } catch (err) {
+      // the badges work without it; the next reason to read tries again
+      console.warn('could not read the issue states', err)
+    }
+  }
+
+  function request(): void {
+    if (!settings.isLoaded) return
+    if (running) {
+      again = true
+      return
+    }
+    running = run().finally(() => {
+      running = null
+      // asked for while this one ran, even in its last moment
+      if (again) request()
+    })
+  }
+
+  watch(
+    () => [
+      settings.isLoaded,
+      projectIds.value.join(','),
+      settings.issueStatusSync.linear,
+      settings.issueStatusSync.github,
+      links.byTask.size,
+    ],
+    request,
+    { immediate: true },
+  )
+  watch(integrationsRevision, () => {
+    // a new key or repository deserves a new try, refused or not
+    delete pausedUntil.linear
+    delete pausedUntil.github
+    request()
+  })
+
+  const inView = () => typeof document === 'undefined' || document.visibilityState === 'visible'
+  const timer = setInterval(() => {
+    if (inView()) request()
+  }, STATUS_SYNC_INTERVAL_MS)
+  function onVisible(): void {
+    if (inView() && deps.now().getTime() - lastRun >= STATUS_SYNC_REFOCUS_MS) request()
+  }
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisible)
+  onScopeDispose(() => {
+    clearInterval(timer)
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisible)
+  })
+}

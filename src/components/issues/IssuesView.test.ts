@@ -31,6 +31,7 @@ const issue: ExternalIssue = {
   title: 'Fix login',
   url: 'https://linear.app/acme/issue/ENG-214',
   stateName: 'Todo',
+  status: null,
   kind: 'issue',
 }
 
@@ -51,6 +52,7 @@ const assigned: ExternalIssue = {
   title: 'Ship the export',
   url: 'https://linear.app/acme/issue/ENG-300',
   stateName: 'In Progress',
+  status: null,
   kind: 'issue',
 }
 
@@ -63,6 +65,7 @@ const ghIssue: ExternalIssue = {
   title: 'Bump the parser',
   url: 'https://github.com/acme/web/pull/42',
   stateName: 'Open',
+  status: null,
   kind: 'pull',
 }
 

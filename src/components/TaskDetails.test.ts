@@ -49,6 +49,7 @@ function issue(title: string): ExternalIssue {
     title,
     url: 'https://linear.app/acme/issue/ENG-555',
     stateName: 'Todo',
+    status: null,
     kind: 'issue',
   }
 }

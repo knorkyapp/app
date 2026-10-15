@@ -5,6 +5,7 @@ import { X } from '@lucide/vue'
 import { SOURCE_LOGOS } from '@/components/icons/sourceLogo'
 import { issueErrorMessage } from '@/integrations/issues/errorMessage'
 import { toTaskLink, type ExternalIssue } from '@/integrations/issues/types'
+import { useIssueStateLabel } from '@/composables/useIssueStateLabel'
 import type { LookupState } from '@/integrations/issues/useIssueLookup'
 import type { TaskLink } from '@/storage/Repository'
 import IssueBadge from '@/components/IssueBadge.vue'
@@ -24,10 +25,19 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ create: [issue: ExternalIssue]; dismiss: [] }>()
 const { t } = useI18n()
+const stateLabel = useIssueStateLabel()
 
 /** The badge the created task will carry, in the shape IssueBadge reads. */
 const badgeLink = computed<TaskLink | null>(() =>
-  props.issue ? { taskId: '', linkedAt: '', ...toTaskLink(props.issue) } : null,
+  props.issue
+    ? {
+        taskId: '',
+        linkedAt: '',
+        status: props.issue.status,
+        statusName: props.issue.stateName,
+        ...toTaskLink(props.issue),
+      }
+    : null,
 )
 const lookupLogo = computed(() =>
   'source' in props.lookup ? SOURCE_LOGOS[props.lookup.source] : null,
@@ -100,7 +110,12 @@ const lookupNote = computed(() => {
         <component :is="lookupLogo" class="issue-logo" />
         <span class="issue-ident">{{ candidate.identifier }}</span>
         <span class="issue-text" :title="candidate.title">{{ candidate.title }}</span>
-        <span v-if="candidate.stateName" class="issue-state">{{ candidate.stateName }}</span>
+        <span
+          v-if="stateLabel(candidate.source, candidate.stateName, candidate.status)"
+          class="issue-state"
+        >
+          {{ stateLabel(candidate.source, candidate.stateName, candidate.status) }}
+        </span>
       </button>
     </div>
 
