@@ -2,7 +2,16 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
 import { useSettingsStore } from '@/stores/settings'
 import { SOUNDS } from './catalog'
-import { playSoundEffect, previewSound, soundUrl, REPEAT_GAP_MS } from './soundEffects'
+import {
+  playSoundEffect,
+  previewCustomSound,
+  previewSound,
+  soundUrl,
+  REPEAT_GAP_MS,
+} from './soundEffects'
+import { customSoundUrl } from './customSound'
+
+vi.mock('./customSound', () => ({ customSoundUrl: vi.fn() }))
 
 let played: string[]
 let playResult: () => Promise<void>
@@ -67,6 +76,29 @@ describe('soundEffects', () => {
     vi.advanceTimersByTime(1)
     playSoundEffect('start')
     expect(played).toHaveLength(2)
+  })
+
+  it("plays the moment's own file when one is picked", async () => {
+    vi.mocked(customSoundUrl).mockImplementation(async (e) => (e === 'start' ? 'blob:own' : null))
+    const settings = useSettingsStore()
+    settings.startSound = 'custom'
+    settings.doneSound = 'custom'
+    playSoundEffect('start')
+    playSoundEffect('done') // picked, but no file kept: silent
+    await vi.runAllTimersAsync()
+    expect(played).toEqual(['blob:own'])
+    await previewCustomSound('start')
+    expect(played).toEqual(['blob:own', 'blob:own'])
+  })
+
+  it('warns, and does not throw, when the own file cannot be read', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.mocked(customSoundUrl).mockRejectedValue(new Error('quota'))
+    useSettingsStore().startSound = 'custom'
+    expect(() => playSoundEffect('start')).not.toThrow()
+    await vi.runAllTimersAsync()
+    expect(played).toEqual([])
+    expect(warn).toHaveBeenCalledWith('could not read the own start sound', expect.any(Error))
   })
 
   it('previews a sound that no moment uses', () => {

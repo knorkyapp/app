@@ -7,10 +7,16 @@ export type SoundId = (typeof SOUNDS)[number]
 
 /** No sound: what every moment starts with. */
 export const SOUND_OFF = 'off'
-export type SoundChoice = SoundId | typeof SOUND_OFF
+/** The user's own file for that moment (customSound.ts). */
+export const SOUND_CUSTOM = 'custom'
+export type SoundChoice = SoundId | typeof SOUND_OFF | typeof SOUND_CUSTOM
 
 export function isSoundChoice(v: unknown): v is SoundChoice {
-  return v === SOUND_OFF || (typeof v === 'string' && (SOUNDS as readonly string[]).includes(v))
+  return (
+    v === SOUND_OFF ||
+    v === SOUND_CUSTOM ||
+    (typeof v === 'string' && (SOUNDS as readonly string[]).includes(v))
+  )
 }
 
 /** The moments that can make a sound. */
