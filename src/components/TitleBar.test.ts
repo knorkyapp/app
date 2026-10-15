@@ -221,7 +221,7 @@ describe('TitleBar', () => {
     expect(view.selectedClientId).toBe(clientId)
   })
 
-  it('opens the recent-tasks popup from the name and navigates via a task name', async () => {
+  it('opens the player popup from the name and navigates via a task name', async () => {
     wrapper = mountBar()
     await flushPromises()
 
@@ -229,13 +229,13 @@ describe('TitleBar', () => {
     await timer.start(taskId, '')
     await flushPromises()
 
-    // clicking the widget's active task opens the recent-tasks popup rather than navigating
+    // clicking the widget's active task opens the popup rather than navigating
     await wrapper.find('[data-test="active-task"]').trigger('click')
     await flushPromises()
-    expect(wrapper.find('[data-test="recent-toggle"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="player-pop"]').exists()).toBe(true)
 
     // clicking a task name in the popup navigates to that task
-    await wrapper.find('[data-test="recent-name"]').trigger('click')
+    await wrapper.find('.running-list .pop-name').trigger('click')
     await flushPromises()
 
     const view = useViewStore()
