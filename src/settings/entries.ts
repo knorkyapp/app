@@ -7,6 +7,8 @@ import { FONTS, FONT_LABELS } from '@/styles/fonts'
 import { CLOCK_STYLES } from '@/styles/clock'
 import { SOUNDS } from '@/sound/catalog'
 
+const SOUND_KEYWORDS = [...SOUNDS, 'custom'].map((s) => `settings.sounds.${s}`)
+
 export interface SettingEntry {
   /** Matches the `id` prop on the setting's SettingRow. */
   id: string
@@ -62,14 +64,14 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     sectionId: 'sounds',
     labelKey: 'settings.startSound',
     descKey: 'settings.startSoundDesc',
-    keywordKeys: ['settings.nav.sounds', ...SOUNDS.map((s) => `settings.sounds.${s}`)],
+    keywordKeys: ['settings.nav.sounds', ...SOUND_KEYWORDS],
   },
   {
     id: 'sound-done',
     sectionId: 'sounds',
     labelKey: 'settings.doneSound',
     descKey: 'settings.doneSoundDesc',
-    keywordKeys: ['settings.nav.sounds', ...SOUNDS.map((s) => `settings.sounds.${s}`)],
+    keywordKeys: ['settings.nav.sounds', ...SOUND_KEYWORDS],
   },
   {
     id: 'locale',
