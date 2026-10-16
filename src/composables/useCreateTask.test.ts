@@ -7,6 +7,7 @@ import { __setRepository, getRepository } from '@/storage'
 import { useToastsStore } from '@/stores/toasts'
 import type { ExternalIssue } from '@/integrations/issues/types'
 import { useCreateTask } from './useCreateTask'
+import { defaultProjectId } from '@/domain/defaultProject'
 
 const push = vi.fn()
 vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }))
@@ -67,5 +68,31 @@ describe('useCreateTask', () => {
     const [toast] = useToastsStore().items
     expect(toast.message).toMatch(/^Could not add the issue: /)
     expect(toast.actionLabel).toBeUndefined()
+  })
+})
+
+describe('useCreateTask, without a project', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    __setRepository(createMemoryAdapter())
+  })
+
+  it("makes the client's no-project project with the first such task, and puts it there", async () => {
+    const repo = await getRepository()
+    const ws = await repo.createWorkspace({ name: 'Studio', color: '#333333' })
+    const acme = await repo.createClient({ workspaceId: ws.id, name: 'Acme', color: '#ff0000' })
+    const api = harness(vi.fn())
+
+    expect(await api.createTask({ projectId: defaultProjectId(acme.id), title: 'Call back' })).toBe(
+      true,
+    )
+    expect(await api.createTask({ projectId: defaultProjectId(acme.id), title: 'Mail' })).toBe(true)
+
+    const own = (await repo.listProjects()).filter((p) => p.clientId === acme.id)
+    expect(own).toHaveLength(1)
+    expect(own[0]).toMatchObject({ id: defaultProjectId(acme.id), name: 'No project' })
+    expect(own[0].color).toBe('#ff0000') // the client's
+    const titles = (await repo.listTasks({ projectId: own[0].id })).map((t) => t.title)
+    expect(titles.sort()).toEqual(['Call back', 'Mail'])
   })
 })

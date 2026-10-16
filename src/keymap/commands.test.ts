@@ -18,7 +18,7 @@ function deps(over: Partial<CommandDeps> = {}): CommandDeps {
     ui: useUiStore(),
     timerControls: { toggle: vi.fn(async () => {}), stopAll: vi.fn(async () => {}) },
     desktop: true,
-    hasProjects: () => true,
+    canAddTask: () => true,
     openKeymapFile: vi.fn(),
     quit: vi.fn(),
     togglePanel: vi.fn(),
@@ -114,10 +114,10 @@ describe('createCommands', () => {
   })
 
   it('disables task.new when there is nowhere to put a task, the same guard the Add Task button uses', () => {
-    expect(createCommands(deps({ hasProjects: () => false })).get('task.new')!.enabled!()).toBe(
+    expect(createCommands(deps({ canAddTask: () => false })).get('task.new')!.enabled!()).toBe(
       false,
     )
-    expect(createCommands(deps({ hasProjects: () => true })).get('task.new')!.enabled!()).toBe(true)
+    expect(createCommands(deps({ canAddTask: () => true })).get('task.new')!.enabled!()).toBe(true)
   })
 })
 

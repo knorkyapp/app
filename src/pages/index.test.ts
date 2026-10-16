@@ -1079,6 +1079,47 @@ describe('Tasks page (merged timer + tasks)', () => {
     expect(wrapper.text()).toContain('First task')
   })
 
+  it('adds a task to a client that has no project, and lists it right there', async () => {
+    const repo = await getRepository()
+    for (const p of await repo.listProjects()) await repo.archiveProject(p.id)
+
+    const wrapper = mount(Tasks, { global: { plugins: [createPinia()] } })
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="empty-add-project"]').exists()).toBe(true)
+    await wrapper.find('[data-test="empty-add-task"]').trigger('click')
+    expect(wrapper.find('[data-test="task-project"]').text()).toContain('No project')
+    await wrapper.find('[data-test="task-title-input"]').setValue('Call back')
+    await wrapper.find('[data-test="task-create"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Call back')
+    // alone, the no-project tasks need no pill of their own: "All" is them
+    expect(wrapper.findAll('.tab').map((t) => t.text())).toEqual(['All'])
+  })
+
+  it('lists the tasks without a project first, as "No project", beside real projects', async () => {
+    const repo = await getRepository()
+    const acme = (await repo.listClients())[0]
+    const own = await repo.ensureDefaultProject({
+      clientId: acme.id,
+      name: 'Ohne Projekt',
+    })
+    await repo.createTask({ projectId: own.id, title: 'Loose end' })
+
+    const wrapper = mount(Tasks, { global: { plugins: [createPinia()] } })
+    await flushPromises()
+
+    expect(wrapper.findAll('.tab').map((t) => t.text())).toEqual(['All', 'No project', 'Website'])
+    expect(wrapper.findAll('.group-head h2').map((h) => h.text())).toEqual([
+      'No project',
+      'Website',
+    ])
+    // its name is not the user's to edit
+    await wrapper.findAll('.tab')[1].trigger('click')
+    expect(wrapper.find(`[data-test="edit-project-${own.id}"]`).exists()).toBe(false)
+  })
+
   it('creates a project via the Add Project button and selects it', async () => {
     const pinia = createPinia()
     setActivePinia(pinia)

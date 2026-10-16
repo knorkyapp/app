@@ -16,6 +16,7 @@ import {
 } from '@/integrations/issues/types'
 import { LOOKUP_DEBOUNCE_MS } from '@/integrations/issues/useIssueLookup'
 import TaskModal from './TaskModal.vue'
+import { defaultProjectId } from '@/domain/defaultProject'
 
 function workspace(id: string, name: string): Workspace {
   return {
@@ -133,6 +134,57 @@ describe('TaskModal', () => {
     // stays on the preset client rather than falling through to clientOptions[0] (Acme)
     expect(wrapper.find('[data-test="task-client"]').text()).toContain('NoProj')
     expect(wrapper.find('[data-test="task-client"]').text()).not.toContain('Acme')
+  })
+
+  it('puts a task of a client without projects under "No project"', async () => {
+    const projectless = client('c3', 'NoProj')
+    const wrapper = mount(TaskModal, {
+      props: {
+        clients: [...clients, projectless],
+        projects,
+        workspaces,
+        presetWorkspaceId: 'w1',
+        presetClientId: 'c3',
+      },
+    })
+    expect(wrapper.find('[data-test="task-project"]').text()).toContain('No project')
+    await wrapper.find('[data-test="task-title-input"]').setValue('Call back')
+    await wrapper.find('[data-test="task-create"]').trigger('click')
+    expect(wrapper.emitted('create')?.[0]?.[0]).toEqual({
+      projectId: defaultProjectId('c3'),
+      title: 'Call back',
+    })
+  })
+
+  it('offers "No project" first beside a client’s projects, keeping the first one picked', async () => {
+    const wrapper = mount(TaskModal, {
+      props: { clients, projects, workspaces, presetWorkspaceId: 'w1', presetClientId: 'c1' },
+    })
+    expect(wrapper.find('[data-test="task-project"]').text()).toContain('Alpha')
+    await wrapper.find('[data-test="task-project"]').trigger('click')
+    const opts = wrapper.findAll('[data-test="task-project-opt"]').map((o) => o.text())
+    expect(opts.slice(0, 3)).toEqual(['No project', 'Alpha', 'Beta'])
+  })
+
+  it('lists an existing no-project project once, as "No project"', async () => {
+    const own = { ...project(defaultProjectId('c1'), 'Ohne Projekt', 'c1') }
+    const wrapper = mount(TaskModal, {
+      props: { clients, projects: [...projects, own], workspaces, presetClientId: 'c1' },
+    })
+    await wrapper.find('[data-test="task-project"]').trigger('click')
+    const opts = wrapper.findAll('[data-test="task-project-opt"]').map((o) => o.text())
+    expect(opts.filter((o) => o.includes('project') || o.includes('Projekt'))).toEqual([
+      'No project',
+      '＋ New project',
+    ])
+  })
+
+  it('finds the client from a "no project" preset alone', async () => {
+    const wrapper = mount(TaskModal, {
+      props: { clients, projects, workspaces, presetProjectId: defaultProjectId('c2') },
+    })
+    expect(wrapper.find('[data-test="task-client"]').text()).toContain('Globex')
+    expect(wrapper.find('[data-test="task-project"]').text()).toContain('No project')
   })
 
   it('still preselects a preset client that already has projects', async () => {

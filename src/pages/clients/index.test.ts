@@ -48,6 +48,22 @@ describe('Clients list page', () => {
     expect(wrapper.find('[data-test="add-client"]').exists()).toBe(true)
   })
 
+  it("does not count a client's tasks without a project as a project", async () => {
+    const repo = await getRepository()
+    const acme = (await repo.listClients()).find((c) => c.name === 'Acme')!
+    await repo.createProject({
+      name: 'Site',
+      color: '#000000',
+      clientId: acme.id,
+      workspaceId: 'w1',
+    })
+    await repo.ensureDefaultProject({ clientId: acme.id, name: 'No project' })
+    const wrapper = await mountList(pinia)
+    const row = wrapper.findAll('[data-test="client-row"]').find((r) => r.text().includes('Acme'))!
+    expect(row.text()).toContain('1 project')
+    expect(row.text()).not.toContain('1 projects')
+  })
+
   it('add button navigates to the create page', async () => {
     const wrapper = await mountList(pinia)
     await wrapper.find('[data-test="add-client"]').trigger('click')
