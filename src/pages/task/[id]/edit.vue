@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useTasksStore } from '@/stores/tasks'
 import { useProjectsStore } from '@/stores/projects'
@@ -10,6 +10,7 @@ import TaskDetails from '@/components/TaskDetails.vue'
 import TaskPlayer from '@/components/TaskPlayer.vue'
 
 const route = useRoute('/task/[id]/edit')
+const router = useRouter()
 const { t } = useI18n()
 const tasks = useTasksStore()
 const projects = useProjectsStore()
@@ -44,7 +45,7 @@ useBreadcrumbs(crumbs)
   <section class="page stack">
     <TaskPlayer v-if="task" :task="task" />
     <div v-if="task" class="card task-card">
-      <TaskDetails :task="task" title-in-player />
+      <TaskDetails :task="task" title-in-player @deleted="router.replace('/')" />
     </div>
     <p v-else-if="loaded" class="card muted" data-test="task-missing">
       {{ $t('taskInfo.notFound') }}

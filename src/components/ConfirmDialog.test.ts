@@ -42,3 +42,27 @@ describe('ConfirmDialog', () => {
     expect(w.emitted('cancel')).toHaveLength(2)
   })
 })
+
+describe('ConfirmDialog, danger', () => {
+  it('puts the focus on OK for an ordinary question', () => {
+    const w = mount(ConfirmDialog, {
+      props: { title: 'Reopen?', message: 'Sure?', confirmLabel: 'Start' },
+      global: { plugins: [i18n] },
+      attachTo: document.body,
+    })
+    expect(document.activeElement).toBe(w.get('[data-test="confirm-ok"]').element)
+    expect(w.get('[data-test="confirm-ok"]').classes()).not.toContain('danger-btn')
+    w.unmount()
+  })
+
+  it('makes OK red and puts the focus on Cancel, so Enter does not do it', () => {
+    const w = mount(ConfirmDialog, {
+      props: { title: 'Delete?', message: 'Gone for good.', confirmLabel: 'Delete', danger: true },
+      global: { plugins: [i18n] },
+      attachTo: document.body,
+    })
+    expect(document.activeElement).toBe(w.get('[data-test="confirm-cancel"]').element)
+    expect(w.get('[data-test="confirm-ok"]').classes()).toContain('danger-btn')
+    w.unmount()
+  })
+})

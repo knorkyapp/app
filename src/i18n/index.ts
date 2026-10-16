@@ -84,6 +84,14 @@ const en = {
     completed: 'Completed on:',
     timeTracked: 'Time tracked',
     timeTrackedToday: 'Tracked today',
+    delete: 'Delete',
+    deleteTitle: 'Delete this task for good?',
+    deleteDesc: '“{title}” will be deleted on all your devices. This cannot be undone.',
+    deleteDescWithTime:
+      '“{title}” and its {time} of tracked time will be deleted on all your devices. Reports for past months change with it. This cannot be undone.',
+    deleteConfirm: 'Delete for good',
+    deleted: 'Deleted “{title}”',
+    deleteTaskFailed: 'Could not delete the task: {message}',
     hourlyRate: 'Hourly rate',
     ratePerHour: '{currency} / h',
     rateFrom: {
@@ -1290,6 +1298,15 @@ const de: typeof en = {
     completed: 'Abgeschlossen am:',
     timeTracked: 'Erfasste Zeit',
     timeTrackedToday: 'Erfasste Zeit heute',
+    delete: 'Löschen',
+    deleteTitle: 'Diese Aufgabe endgültig löschen?',
+    deleteDesc:
+      '„{title}“ wird auf all deinen Geräten gelöscht. Das lässt sich nicht rückgängig machen.',
+    deleteDescWithTime:
+      '„{title}“ und die erfassten {time} werden auf all deinen Geräten gelöscht. Berichte vergangener Monate ändern sich dadurch. Das lässt sich nicht rückgängig machen.',
+    deleteConfirm: 'Endgültig löschen',
+    deleted: '„{title}“ gelöscht',
+    deleteTaskFailed: 'Die Aufgabe konnte nicht gelöscht werden: {message}',
     hourlyRate: 'Stundensatz',
     ratePerHour: '{currency} / h',
     rateFrom: {

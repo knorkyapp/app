@@ -29,6 +29,7 @@ import EditTimeModal from '@/components/EditTimeModal.vue'
 import MarkdownEditor from '@/components/MarkdownEditor.vue'
 import TagPicker from '@/components/TagPicker.vue'
 import TaskTimeField from '@/components/task/TaskTimeField.vue'
+import TaskDeleteButton from '@/components/task/TaskDeleteButton.vue'
 import TaskRateField from '@/components/task/TaskRateField.vue'
 import { refreshAfterTimeEdit } from '@/composables/refreshAfterTimeEdit'
 import TaskTitleEdit from '@/components/task/TaskTitleEdit.vue'
@@ -37,6 +38,8 @@ import { clockNow } from '@/utils/clock'
 // `titleInPlayer`: the task page's player shows (and renames) the task, so
 // the name is not repeated here. The drawer has no player and keeps it.
 const props = defineProps<{ task: Task; titleInPlayer?: boolean }>()
+// the task is gone: the host closes or leaves what showed it
+const emit = defineEmits<{ deleted: [] }>()
 
 const { t } = useI18n()
 
@@ -85,6 +88,8 @@ const todayMs = computed(() => {
     .filter((e) => e.endTime !== null && localDateKey(new Date(e.startTime)) === today)
     .reduce((sum, e) => sum + e.durationMs, 0)
 })
+
+const trackedMs = computed(() => history.value.reduce((sum, e) => sum + e.durationMs, 0))
 
 // there's no stored completion timestamp, so use the last worked date (the most
 // recent time entry) as the completed date; fall back to updatedAt if never tracked
@@ -251,6 +256,7 @@ async function onTagsChange(tagIds: string[]) {
       <span class="id-label">{{ $t('taskInfo.id') }}</span>
       <code class="id-value" data-test="drawer-task-id">{{ task.id }}</code>
       <CopyButton :text="task.id" :label="$t('taskInfo.copyId')" />
+      <TaskDeleteButton :task="task" :tracked-ms="trackedMs" @deleted="emit('deleted')" />
     </footer>
 
     <ConfirmDialog
