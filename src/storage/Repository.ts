@@ -195,6 +195,13 @@ export interface Repository {
   // (edited, as-loaded), same rule as updateTask
   updateTasks(pairs: Array<[Task, Task]>): Promise<Task[]>
   setTaskDone(id: string, done: boolean): Promise<void>
+  /**
+   * Removes a task for good, not soft-deleted: its time entries, tags and
+   * issue link go with it. Its subtasks stay, moved up to where it was.
+   * Refused while one of its entries is running (on any device: stop it
+   * first) and for a task that does not exist.
+   */
+  deleteTask(id: string): Promise<void>
 
   // task links (external issue provenance)
   createTaskFromIssue(input: NewTask, link: NewTaskLink): Promise<Task> // one transaction
