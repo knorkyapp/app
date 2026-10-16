@@ -13,10 +13,9 @@ vi.mock('@/storage', async (importOriginal) => ({
 }))
 let tauriEnabled = false
 
-// InvoiceExportModal checks for a stored Lexware key on mount. This page test
-// only cares that the modal opens with the right report; the key flow is
-// covered in InvoiceExportModal.test.ts. Stub the credential store so nothing
-// reaches the Tauri bridge, which jsdom does not have.
+// Stub the credential store so nothing reaches the Tauri bridge, which jsdom
+// does not have. The invoice itself is a page of its own, tested in
+// pages/invoice/[client]/[month].test.ts.
 vi.mock('@/integrations/secrets', () => ({
   getSecret: vi.fn().mockResolvedValue(null),
   SecretUnavailableError: class extends Error {},
@@ -27,6 +26,7 @@ const router: Router = createRouter({
   routes: [
     { path: '/report/:month', component: Report },
     { path: '/report', component: { template: '<div />' } },
+    { path: '/invoice/:client/:month', component: { template: '<div />' } },
     { path: '/dashboard', component: { template: '<div />' } },
     { path: '/client', component: { template: '<div />' } },
     { path: '/clients', component: { template: '<div />' } },
@@ -329,16 +329,15 @@ describe('invoice export', () => {
     expect(wrapper.find('[data-test="create-invoice"]').exists()).toBe(true)
   })
 
-  it('opens the export modal for the card that was pressed', async () => {
+  it("opens the invoice page for the card's client and this month", async () => {
     const pinia = createPinia()
     setActivePinia(pinia)
     __setRepository(createMemoryAdapter())
-    await seedClient('Acme', 'Build the thing', 'P', 2, 9500)
+    const acme = await seedClient('Acme', 'Build the thing', 'P', 2, 9500)
     const wrapper = await mountReport('/report/2026-07', pinia)
-    expect(wrapper.find('[data-test="invoice-modal"]').exists()).toBe(false)
     await wrapper.find('[data-test="create-invoice"]').trigger('click')
     await flushPromises()
-    expect(wrapper.find('[data-test="invoice-modal"]').exists()).toBe(true)
+    expect(router.currentRoute.value.fullPath).toBe(`/invoice/${acme.id}/2026-07`)
   })
 
   it('hides the button in the browser build, where no key can be stored', async () => {
