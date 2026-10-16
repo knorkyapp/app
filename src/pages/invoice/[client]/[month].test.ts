@@ -121,9 +121,15 @@ describe('Invoice page', () => {
       global: { plugins: [router], stubs: { RouterLink: true } },
     })
     await flushPromises()
+    // back() is the browser's: done when the router has moved, not after a tick
+    const moved = new Promise<void>((resolve) => {
+      const stop = router.afterEach(() => {
+        stop()
+        resolve()
+      })
+    })
     wrapper.findComponent(InvoiceExport).vm.$emit('close')
-    await new Promise((r) => setTimeout(r, 0))
-    await flushPromises()
+    await moved
     expect(router.currentRoute.value.fullPath).toBe('/report/2026-07')
   })
 })
