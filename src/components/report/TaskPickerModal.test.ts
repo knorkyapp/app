@@ -4,6 +4,7 @@ import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { useTasksStore } from '@/stores/tasks'
 import { useProjectsStore } from '@/stores/projects'
 import { useClientsStore } from '@/stores/clients'
+import { i18n } from '@/i18n'
 import TaskPickerModal from './TaskPickerModal.vue'
 import type { Client, Project, Task } from '@/domain/types'
 
@@ -167,5 +168,24 @@ describe('TaskPickerModal', () => {
     await wrapper.find('[data-test="task-picker-input"]').setValue('zzzz')
     await flushPromises()
     expect(wrapper.find('[data-test="task-picker-empty"]').text()).toContain('No task matches')
+  })
+
+  it('says there are no tasks yet when there is nothing to pick from at all', async () => {
+    const wrapper = await mountPicker()
+    useTasksStore().lookup = new Map()
+    await flushPromises()
+    expect(wrapper.find('[data-test="task-picker-empty"]').text()).toBe('No tasks yet.')
+  })
+
+  it('says it in German', async () => {
+    i18n.global.locale.value = 'de'
+    try {
+      const wrapper = await mountPicker()
+      useTasksStore().lookup = new Map()
+      await flushPromises()
+      expect(wrapper.find('[data-test="task-picker-empty"]').text()).toBe('Noch keine Aufgaben.')
+    } finally {
+      i18n.global.locale.value = 'en'
+    }
   })
 })
