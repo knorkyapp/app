@@ -1072,7 +1072,6 @@ const en = {
     offShort: 'Sync is off',
     elsewhere: 'Syncing in another tab',
     notSaved: '{n} change was not saved | {n} changes were not saved',
-    openSettings: 'Sync settings',
     statusTitle: 'Sync',
     turnOn: 'Turn on sync',
     turnOnDesc: 'Nothing on this device is uploaded or deleted until you choose.',
@@ -2251,7 +2250,6 @@ const de: typeof en = {
     offShort: 'Synchronisierung ist aus',
     elsewhere: 'Synchronisiert in einem anderen Tab',
     notSaved: '{n} Änderung wurde nicht gespeichert | {n} Änderungen wurden nicht gespeichert',
-    openSettings: 'Sync-Einstellungen',
     statusTitle: 'Synchronisierung',
     turnOn: 'Synchronisierung einschalten',
     turnOnDesc:
