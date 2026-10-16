@@ -1006,6 +1006,9 @@ const en = {
     contactDisconnectMessageUnnamed:
       'This client will no longer be linked to its Lexware customer. Until you connect a customer again, you cannot create Lexware invoices for this client. Invoices already created stay in Lexware, unchanged. The change takes effect when you save the client.',
     exportTitle: 'Create a Lexware invoice',
+    desktopOnly:
+      'Invoices are created in the desktop app: the Lexware key is kept in its credential store.',
+    nothingToInvoice: 'There is no tracked time to invoice for this client in this month.',
     createInvoice: 'Create invoice',
     title: 'Invoice',
     introduction: 'Services rendered in {month}',
@@ -2182,6 +2185,10 @@ const de: typeof en = {
     contactDisconnectMessageUnnamed:
       'Dieser Kunde ist dann nicht mehr mit seinem Lexware-Kunden verknüpft. Bis du wieder einen Kunden verknüpfst, kannst du für ihn keine Lexware-Rechnungen erstellen. Bereits erstellte Rechnungen bleiben unverändert in Lexware. Die Änderung gilt, sobald du den Kunden speicherst.',
     exportTitle: 'Lexware-Rechnung erstellen',
+    desktopOnly:
+      'Rechnungen werden in der Desktop-App erstellt: Der Lexware-Schlüssel liegt in deren Schlüsselbund.',
+    nothingToInvoice:
+      'Für diesen Kunden gibt es in diesem Monat keine erfasste Zeit zum Abrechnen.',
     createInvoice: 'Rechnung erstellen',
     title: 'Rechnung',
     introduction: 'Leistungen im {month}',
