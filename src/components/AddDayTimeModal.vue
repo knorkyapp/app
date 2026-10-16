@@ -22,6 +22,8 @@ import TaskModal from '@/components/TaskModal.vue'
 const props = defineProps<{
   dayKey: string
   startMinutes: number
+  /** how long, when a span was dragged out in the calendar */
+  durationMs?: number
   /** the client the calendar shows, where a new task goes by default */
   presetClientId?: string | null
 }>()
@@ -42,8 +44,9 @@ const picking = ref(false)
 const creatingTask = ref(false)
 const startHour = ref<number | string>(Math.floor(props.startMinutes / 60))
 const startMinute = ref<number | string>(props.startMinutes % 60)
-const hours = ref<number | string>('')
-const minutes = ref<number | string>('')
+const draggedMinutes = props.durationMs ? Math.round(props.durationMs / 60_000) : null
+const hours = ref<number | string>(draggedMinutes === null ? '' : Math.floor(draggedMinutes / 60))
+const minutes = ref<number | string>(draggedMinutes === null ? '' : draggedMinutes % 60)
 const saving = ref(false)
 
 const task = computed(() => (taskId.value ? (tasks.lookup.get(taskId.value) ?? null) : null))
@@ -63,18 +66,18 @@ const start = computed(() => {
   return h === null || m === null ? null : h * 60 + m
 })
 // how long, in ms; 0 while nothing is typed, null while a field is wrong
-const durationMs = computed(() => {
+const typedDurationMs = computed(() => {
   const h = readWholeNumber(hours.value, 24)
   const m = readWholeNumber(minutes.value, 59)
   return h === null || m === null ? null : (h * 60 + m) * 60_000
 })
 const range = computed(() =>
-  start.value === null || !durationMs.value
+  start.value === null || !typedDurationMs.value
     ? null
-    : manualEntryRangeAt(props.dayKey, start.value, durationMs.value),
+    : manualEntryRangeAt(props.dayKey, start.value, typedDurationMs.value),
 )
 // a start and a length that each make sense, but not together on this day
-const pastMidnight = computed(() => start.value !== null && !!durationMs.value && !range.value)
+const pastMidnight = computed(() => start.value !== null && !!typedDurationMs.value && !range.value)
 const canSave = computed(() => !saving.value && !!range.value && !!taskId.value)
 
 function onPicked(id: string) {
