@@ -117,7 +117,7 @@ const labelTitle = computed(() => {
         </button>
       </li>
       <li v-if="switcher.looseProjects.value.length > 0">
-        <p class="heading">{{ $t('nav.noClient') }}</p>
+        <p class="heading">{{ $t('nav.projects') }}</p>
         <button
           v-for="project in switcher.looseProjects.value"
           :key="project.id"

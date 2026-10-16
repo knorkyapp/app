@@ -124,17 +124,14 @@ describe('ContextSwitcher', () => {
     expect(rows[0].attributes('aria-current')).toBe('true')
   })
 
-  it('lists the projects without a client under their heading, and closes after a pick', async () => {
+  it('lists the projects without a client under "Projects", and closes after a pick', async () => {
     const loose = { ...SITE, id: 'p4', name: 'Internal', clientId: null }
     useProjectsStore().items = [SITE, loose]
     useProjectsStore().lookup = new Map([[loose.id, loose]])
     const wrapper = mountIt()
     await wrapper.find('[data-test="context-toggle"]').trigger('click')
 
-    expect(wrapper.findAll('.heading').map((h) => h.text())).toEqual([
-      'Clients',
-      'Without a client',
-    ])
+    expect(wrapper.findAll('.heading').map((h) => h.text())).toEqual(['Clients', 'Projects'])
     const project = wrapper.find('[data-test="context-project"]')
     expect(project.text()).toBe('Internal')
     await project.trigger('click')
