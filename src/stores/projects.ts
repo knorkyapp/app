@@ -50,6 +50,20 @@ export const useProjectsStore = defineStore('projects', () => {
     }
   }
 
+  /** The client's no-project project, made when missing (Repository.ensureDefaultProject). */
+  async function ensureDefault(input: { clientId: string; name: string }): Promise<Project> {
+    error.value = null
+    try {
+      const repo = await getRepository()
+      const project = await repo.ensureDefaultProject(input)
+      await Promise.all([load(), loadAll()])
+      return project
+    } catch (e) {
+      error.value = (e as Error).message
+      throw e
+    }
+  }
+
   async function update(project: Project, baseline: Project) {
     error.value = null
     try {
@@ -80,5 +94,17 @@ export const useProjectsStore = defineStore('projects', () => {
     }
   }
 
-  return { items, lookup, loading, loaded, error, load, loadAll, create, update, archive }
+  return {
+    items,
+    lookup,
+    loading,
+    loaded,
+    error,
+    load,
+    loadAll,
+    create,
+    ensureDefault,
+    update,
+    archive,
+  }
 })

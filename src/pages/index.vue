@@ -35,6 +35,7 @@ import { useHighlightScroll } from '@/composables/useHighlightScroll'
 import { useNewLooseProject } from '@/composables/useNewLooseProject'
 import { restoreScope } from '@/composables/useScopeRestore'
 import type { Task, Project } from '@/domain/types'
+import { defaultProjectId } from '@/domain/defaultProject'
 
 // The tasks page: the selected client's (or loose project's) open tasks per
 // project, with its header, project pills and the dialogs its cards open.
@@ -138,7 +139,10 @@ async function onProjectSubmit(payload: { name: string; color: string }) {
   editingProject.value = null
 }
 
-// create a task (from an empty project group)
+// create a task (from an empty project group, or a client with none)
+const clientNoProjectId = computed(() =>
+  view.selectedClientId ? defaultProjectId(view.selectedClientId) : '',
+)
 const showTaskModal = ref(false)
 const taskPreselect = ref('')
 function openCreateTask(projectId: string) {
@@ -222,11 +226,17 @@ useHighlightScroll()
         </button>
       </div>
     </div>
+    <!-- a client's tasks need no project: a task is the first thing offered -->
     <div v-else-if="scopedProjects.length === 0" class="card stack empty-projects">
-      <p class="muted">{{ $t('tasks.noProjects') }}</p>
-      <button data-test="empty-add-project" @click="openCreateProject">
-        {{ $t('tasks.newProject') }}
-      </button>
+      <p class="muted">{{ $t('tasks.clientEmpty') }}</p>
+      <div class="start-actions">
+        <button data-test="empty-add-task" @click="openCreateTask(clientNoProjectId)">
+          {{ $t('task.new') }}
+        </button>
+        <button class="secondary" data-test="empty-add-project" @click="openCreateProject">
+          {{ $t('tasks.newProject') }}
+        </button>
+      </div>
     </div>
     <p
       v-else-if="filtering && groups.length === 0"

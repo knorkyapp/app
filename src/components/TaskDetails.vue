@@ -29,6 +29,7 @@ import EditTimeModal from '@/components/EditTimeModal.vue'
 import MarkdownEditor from '@/components/MarkdownEditor.vue'
 import TagPicker from '@/components/TagPicker.vue'
 import TaskTimeField from '@/components/task/TaskTimeField.vue'
+import TaskRateField from '@/components/task/TaskRateField.vue'
 import { refreshAfterTimeEdit } from '@/composables/refreshAfterTimeEdit'
 import TaskTitleEdit from '@/components/task/TaskTitleEdit.vue'
 import { clockNow } from '@/utils/clock'
@@ -213,6 +214,7 @@ async function onTagsChange(tagIds: string[]) {
     <IssueConnect :task="task" @connected="onIssueConnected" />
 
     <TaskTimeField :ms="todayMs" @edit="editingTime = true" />
+    <TaskRateField :task="task" />
 
     <!-- Markdown, rendered until you click into it — the same pipeline issue
          descriptions go through. See MarkdownEditor. No label above it: the

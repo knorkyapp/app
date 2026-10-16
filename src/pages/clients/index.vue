@@ -12,6 +12,7 @@ import { useViewStore } from '@/stores/view'
 import { useSyncStore } from '@/stores/sync'
 import { useFormat } from '@/composables/useFormat'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
+import { isDefaultProject } from '@/domain/defaultProject'
 import type { TimeEntry } from '@/domain/types'
 
 const { t } = useI18n()
@@ -60,7 +61,8 @@ const trackedByClient = computed(() => {
 const projectCountByClient = computed(() => {
   const map = new Map<string, number>()
   for (const p of projects.lookup.values()) {
-    if (!p.clientId || p.archived) continue
+    // its tasks without a project are no project of its own
+    if (!p.clientId || p.archived || isDefaultProject(p)) continue
     map.set(p.clientId, (map.get(p.clientId) ?? 0) + 1)
   }
   return map
@@ -106,7 +108,7 @@ function edit(e: Event, id: string) {
         <div class="meta">
           <span class="name">{{ c.name }}</span>
           <span class="sub muted">
-            {{ projectCountByClient.get(c.id) ?? 0 }} {{ $t('client.projects') }}
+            {{ $t('client.projects', projectCountByClient.get(c.id) ?? 0) }}
           </span>
         </div>
         <div class="tracked">

@@ -216,6 +216,12 @@ export interface Repository {
   // never part of what this writes either way.
   updateProject(project: Project, baseline: Project): Promise<Project>
   archiveProject(id: string): Promise<void>
+  /**
+   * The client's no-project project (domain/defaultProject.ts): made with
+   * this name and the client's color when missing, brought back when deleted or archived,
+   * and otherwise returned untouched — so calling it again writes nothing.
+   */
+  ensureDefaultProject(input: { clientId: string; name: string }): Promise<Project>
 
   // tasks
   listTasks(filter?: TaskFilter): Promise<Task[]>

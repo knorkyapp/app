@@ -103,6 +103,12 @@ describe('TaskDetails', () => {
     expect(wrapper.find('[data-test="md-input"]').exists()).toBe(false)
   })
 
+  it("shows the task's own hourly rate, to override the client's", () => {
+    const wrapper = mount(TaskDetails, { props: { task: makeTask({ hourlyRateCents: 9500 }) } })
+    const input = wrapper.find<HTMLInputElement>('[data-test="task-rate-input"]')
+    expect(input.element.value).toBe('95')
+  })
+
   it('shows an Open status and no completion info for an open task', () => {
     const wrapper = mount(TaskDetails, { props: { task: makeTask({ done: false }) } })
     expect(wrapper.find('[data-test="task-status"]').text()).toContain('Open')
