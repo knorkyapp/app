@@ -35,7 +35,7 @@ function setup(status: Partial<SyncStatusView> | null, signedIn = true) {
 }
 
 function label(wrapper: ReturnType<typeof setup>['wrapper']) {
-  return wrapper.get('[data-test="sync-label"]').text()
+  return wrapper.get('[data-test="sync-label"]').attributes('aria-label')
 }
 
 describe('SyncIndicator', () => {
@@ -94,7 +94,30 @@ describe('SyncIndicator', () => {
 
     expect(label(wrapper)).toBe('Sync is off')
     expect(wrapper.getComponent(RouterLinkStub).props('to')).toBe('/settings/account')
-    expect(wrapper.get('[data-test="sync-dot"]').classes()).toContain('quiet')
+    expect(wrapper.get('[data-test="sync-label"]').classes()).toContain('quiet')
+  })
+
+  it('shows the status as an icon, its words only in the tooltip', () => {
+    const { wrapper } = setup({ state: 'paused' })
+
+    const link = wrapper.get('[data-test="sync-label"]')
+    expect(link.text()).toBe('')
+    expect(link.find('svg').exists()).toBe(true)
+    expect(link.attributes('title')).toBe(link.attributes('aria-label'))
+  })
+
+  it.each([
+    [{ state: 'online' }, 'cloud-check'],
+    [{ state: 'online', uploading: true }, 'refresh-cw'],
+    [{ state: 'online', pending: 3 }, 'cloud-upload'],
+    [{ state: 'offline' }, 'cloud-off'],
+    [{ state: 'off' }, 'cloud-off'],
+    [{ state: 'stuck' }, 'cloud-alert'],
+  ] as const)('%o shows the %s icon', (status, icon) => {
+    const { wrapper } = setup(status)
+
+    const svg = wrapper.get('[data-test="sync-label"] svg')
+    expect(svg.classes().join(' ')).toContain(icon)
   })
 
   it('says nothing about sync when signed out, even with a status', () => {

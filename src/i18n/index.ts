@@ -91,6 +91,16 @@ const en = {
     deleteConfirm: 'Delete for good',
     deleted: 'Deleted “{title}”',
     deleteTaskFailed: 'Could not delete the task: {message}',
+    hourlyRate: 'Hourly rate',
+    ratePerHour: '{currency} / h',
+    rateFrom: {
+      project: 'Project rate: {rate}',
+      client: 'Client rate: {rate}',
+      workspace: 'Workspace rate: {rate}',
+    },
+    rateUseDefault: 'Use it',
+    rateNone: 'No rate is set for the project, client or workspace.',
+    rateFailed: 'Could not save the rate: {message}',
     title: 'Title',
     running: 'running',
     groupByDay: 'Group by day',
@@ -1014,6 +1024,9 @@ const en = {
     contactDisconnectMessageUnnamed:
       'This client will no longer be linked to its Lexware customer. Until you connect a customer again, you cannot create Lexware invoices for this client. Invoices already created stay in Lexware, unchanged. The change takes effect when you save the client.',
     exportTitle: 'Create a Lexware invoice',
+    desktopOnly:
+      'Invoices are created in the desktop app: the Lexware key is kept in its credential store.',
+    nothingToInvoice: 'There is no tracked time to invoice for this client in this month.',
     createInvoice: 'Create invoice',
     title: 'Invoice',
     introduction: 'Services rendered in {month}',
@@ -1080,7 +1093,6 @@ const en = {
     offShort: 'Sync is off',
     elsewhere: 'Syncing in another tab',
     notSaved: '{n} change was not saved | {n} changes were not saved',
-    openSettings: 'Sync settings',
     statusTitle: 'Sync',
     turnOn: 'Turn on sync',
     turnOnDesc: 'Nothing on this device is uploaded or deleted until you choose.',
@@ -1272,6 +1284,16 @@ const de: typeof en = {
     deleteConfirm: 'Endgültig löschen',
     deleted: '„{title}“ gelöscht',
     deleteTaskFailed: 'Die Aufgabe konnte nicht gelöscht werden: {message}',
+    hourlyRate: 'Stundensatz',
+    ratePerHour: '{currency} / h',
+    rateFrom: {
+      project: 'Satz des Projekts: {rate}',
+      client: 'Satz des Kunden: {rate}',
+      workspace: 'Satz des Arbeitsbereichs: {rate}',
+    },
+    rateUseDefault: 'Übernehmen',
+    rateNone: 'Projekt, Kunde und Arbeitsbereich haben keinen Satz.',
+    rateFailed: 'Der Satz konnte nicht gespeichert werden: {message}',
     title: 'Titel',
     running: 'läuft',
     groupByDay: 'Nach Tag gruppieren',
@@ -2199,6 +2221,10 @@ const de: typeof en = {
     contactDisconnectMessageUnnamed:
       'Dieser Kunde ist dann nicht mehr mit seinem Lexware-Kunden verknüpft. Bis du wieder einen Kunden verknüpfst, kannst du für ihn keine Lexware-Rechnungen erstellen. Bereits erstellte Rechnungen bleiben unverändert in Lexware. Die Änderung gilt, sobald du den Kunden speicherst.',
     exportTitle: 'Lexware-Rechnung erstellen',
+    desktopOnly:
+      'Rechnungen werden in der Desktop-App erstellt: Der Lexware-Schlüssel liegt in deren Schlüsselbund.',
+    nothingToInvoice:
+      'Für diesen Kunden gibt es in diesem Monat keine erfasste Zeit zum Abrechnen.',
     createInvoice: 'Rechnung erstellen',
     title: 'Rechnung',
     introduction: 'Leistungen im {month}',
@@ -2268,7 +2294,6 @@ const de: typeof en = {
     offShort: 'Synchronisierung ist aus',
     elsewhere: 'Synchronisiert in einem anderen Tab',
     notSaved: '{n} Änderung wurde nicht gespeichert | {n} Änderungen wurden nicht gespeichert',
-    openSettings: 'Sync-Einstellungen',
     statusTitle: 'Synchronisierung',
     turnOn: 'Synchronisierung einschalten',
     turnOnDesc:

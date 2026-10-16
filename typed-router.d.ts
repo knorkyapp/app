@@ -86,6 +86,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/invoice/[client]/[month]': RouteRecordInfo<
+      '/invoice/[client]/[month]',
+      '/invoice/:client/:month',
+      { client: ParamValue<true>, month: ParamValue<true> },
+      { client: ParamValue<false>, month: ParamValue<false> },
+      | never
+    >,
     '/issues/': RouteRecordInfo<
       '/issues/',
       '/issues',
@@ -349,6 +356,12 @@ declare module 'vue-router/auto-routes' {
     'src/pages/history.vue': {
       routes:
         | '/history'
+      views:
+        | never
+    }
+    'src/pages/invoice/[client]/[month].vue': {
+      routes:
+        | '/invoice/[client]/[month]'
       views:
         | never
     }
