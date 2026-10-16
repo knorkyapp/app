@@ -317,6 +317,7 @@ const en = {
       placeholder: 'Search tasks…',
       noResults: 'No task matches that.',
       allPicked: 'No tasks left to add.',
+      noTasks: 'No tasks yet.',
     },
     // --- general report (/report) ---
     title: 'Report',
@@ -1562,6 +1563,7 @@ const de: typeof en = {
       placeholder: 'Aufgaben durchsuchen…',
       noResults: 'Keine Aufgabe passt dazu.',
       allPicked: 'Keine Aufgaben mehr zum Hinzufügen.',
+      noTasks: 'Noch keine Aufgaben.',
     },
     // --- allgemeiner Bericht (/report) ---
     title: 'Bericht',

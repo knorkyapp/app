@@ -154,7 +154,13 @@ function choose(index: number): void {
         </li>
       </ul>
       <p v-else class="empty" data-test="task-picker-empty">
-        {{ query.trim() ? $t('report.taskPicker.noResults') : $t('report.taskPicker.allPicked') }}
+        {{
+          query.trim()
+            ? $t('report.taskPicker.noResults')
+            : selectedIds.length
+              ? $t('report.taskPicker.allPicked')
+              : $t('report.taskPicker.noTasks')
+        }}
       </p>
     </div>
   </div>
