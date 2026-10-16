@@ -5,6 +5,7 @@ import { newProjectSchema } from '@/domain/schemas'
 import type { SqlRow, SqlTx } from './executor'
 import { getClient } from './clients'
 import { SetClause, bool, first, optNum, optStr, str, type SqlContext } from './common'
+import { defaultProjectId } from '@/domain/defaultProject'
 
 function mapProject(row: SqlRow): Project {
   return {
@@ -63,6 +64,37 @@ export async function createProject(ctx: SqlContext, input: NewProject): Promise
        VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, ?7, ?7, NULL)`,
       [id, p.workspaceId, p.clientId, p.name, p.color, p.hourlyRateCents, now],
     )
+    return getProject(tx, id)
+  })
+}
+
+export async function ensureDefaultProject(
+  ctx: SqlContext,
+  input: { clientId: string; name: string },
+): Promise<Project> {
+  return ctx.db.transaction(async (tx) => {
+    const client = await getClient(tx, input.clientId)
+    if (client.deletedAt !== null) throw new Error(`client ${input.clientId} not found`)
+    const id = defaultProjectId(client.id)
+    const now = ctx.clock.nowIso()
+    const row = await first(tx, 'SELECT * FROM projects WHERE id = ?', [id])
+    if (!row) {
+      const p = newProjectSchema.parse({
+        ...input,
+        color: client.color,
+        workspaceId: client.workspaceId,
+      })
+      await tx.run(
+        `INSERT INTO projects (id, workspace_id, client_id, name, color, hourly_rate_cents, archived, created_at, updated_at, deleted_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, NULL, 0, ?6, ?6, NULL)`,
+        [id, client.workspaceId, client.id, p.name, p.color, now],
+      )
+    } else if (optStr(row, 'deleted_at') !== null || bool(row, 'archived')) {
+      await tx.run(
+        'UPDATE projects SET deleted_at = NULL, archived = 0, updated_at = ?2 WHERE id = ?1',
+        [id, now],
+      )
+    }
     return getProject(tx, id)
   })
 }

@@ -93,6 +93,17 @@ describe('TitleBar', () => {
     expect(all.some((t) => t.title === 'Deploy')).toBe(true)
   })
 
+  it("opens Add Task on the client's first real project, not on its tasks without one", async () => {
+    await (await getRepository()).ensureDefaultProject({ clientId, name: 'No project' })
+    wrapper = mountBar()
+    await flushPromises()
+    useViewStore().selectClient(clientId)
+    await flushPromises()
+
+    await wrapper.find('[data-test="open-add-task"]').trigger('click')
+    expect(wrapper.find('[data-test="task-project"]').text()).not.toContain('No project')
+  })
+
   it('opens Add Task in the selected project without a client, with no client pill', async () => {
     const loose = await (
       await getRepository()
