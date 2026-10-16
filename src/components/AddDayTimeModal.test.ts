@@ -74,6 +74,17 @@ describe('AddDayTimeModal', () => {
     expect(value('[data-test="add-day-time-start-minutes"]')).toBe('30')
   })
 
+  it('fills in the duration of a span dragged out in the calendar', async () => {
+    const wrapper = mount(AddDayTimeModal, {
+      props: { dayKey: '2026-10-05', startMinutes: 9 * 60 + 15, durationMs: 105 * 60_000 },
+    })
+    await flushPromises()
+    const value = (sel: string) => (wrapper.find(sel).element as HTMLInputElement).value
+    expect(value('[data-test="add-day-time-duration-hours"]')).toBe('1')
+    expect(value('[data-test="add-day-time-duration-minutes"]')).toBe('45')
+    expect(wrapper.find('[data-test="add-day-time-ends"]').text()).toBe('Ends at 11:00')
+  })
+
   it('adds hours and minutes typed by hand to the chosen task', async () => {
     const wrapper = await mountModal()
     await pickTask(wrapper)

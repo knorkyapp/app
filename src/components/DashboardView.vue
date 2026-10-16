@@ -47,9 +47,9 @@ function goFullCalendar() {
 }
 
 // time added afterwards: a click on a day in the calendar opens the form for it
-const adding = ref<{ dayKey: string; startMinutes: number } | null>(null)
-function openAddTime(dayKey: string, startMinutes: number) {
-  adding.value = { dayKey, startMinutes }
+const adding = ref<{ dayKey: string; startMinutes: number; durationMs?: number } | null>(null)
+function openAddTime(dayKey: string, startMinutes: number, durationMs?: number) {
+  adding.value = { dayKey, startMinutes, durationMs }
 }
 async function onTimeAdded() {
   adding.value = null
@@ -188,6 +188,7 @@ clients.loadAll()
       v-if="adding"
       :day-key="adding.dayKey"
       :start-minutes="adding.startMinutes"
+      :duration-ms="adding.durationMs"
       :preset-client-id="clientId"
       @added="onTimeAdded"
       @close="adding = null"

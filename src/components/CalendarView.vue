@@ -25,7 +25,11 @@ const props = withDefaults(
   }>(),
   { clickable: false, height: '560px', summary: false, taskLabel: undefined, addable: false },
 )
-const emit = defineEmits<{ select: [string]; addTime: [dayKey: string, startMinutes: number] }>()
+const emit = defineEmits<{
+  select: [string]
+  /** `durationMs` when a span was dragged out, not when a point was clicked */
+  addTime: [dayKey: string, startMinutes: number, durationMs?: number]
+}>()
 
 const settings = useSettingsStore()
 const fmt = useFormat()
@@ -74,13 +78,39 @@ function onEventClick(event: { taskId?: string; start?: Date }) {
 // clock, so the entry starts there, on the quarter hour before it; a month
 // day has none, so it starts at the usual hour.
 function onCellClick(payload: Date | { date: Date }) {
-  if (!props.addable) return
+  // the browser's click that ends a drag is not a click of its own
+  if (!props.addable || Date.now() - draggedAt < 500) return
   const date = payload instanceof Date ? payload : payload.date
   const minutes =
     currentView.value === 'month'
       ? DEFAULT_START_MINUTES
       : Math.floor((date.getHours() * 60 + date.getMinutes()) / 15) * 15
   emit('addTime', localDateKey(date), minutes)
+}
+
+// Dragging down a day in the week or day view marks when the work started and
+// ended. Not on a phone: there the same finger movement scrolls the day.
+const dragToAdd = computed(() => props.addable && !isPhone.value)
+const editable = computed(() =>
+  dragToAdd.value
+    ? { create: true, title: false, drag: false, resize: false, delete: false }
+    : false,
+)
+// vue-cal draws the span as an event of its own while it is dragged; it goes
+// again once the form has what it marked, and the saved entry takes its place
+let removeDraft: (() => void) | null = null
+let draggedAt = 0
+function onEventCreate(_event: unknown, remove: () => void) {
+  removeDraft = remove
+  return true
+}
+function onDragCreate(event: { start: Date; end: Date }) {
+  removeDraft?.()
+  removeDraft = null
+  draggedAt = Date.now()
+  const start = event.start.getHours() * 60 + event.start.getMinutes()
+  const minutes = Math.round((event.end.getTime() - event.start.getTime()) / 60_000)
+  emit('addTime', localDateKey(event.start), start, minutes * 60_000)
 }
 </script>
 
@@ -102,7 +132,13 @@ function onCellClick(payload: Date | { date: Date }) {
     :start-week-on-sunday="startOnSunday"
     :twelve-hour="twelveHour"
     :dblclick-to-navigate="!addable"
+    :editable-events="editable"
+    :drag-to-create-event="dragToAdd"
+    :cell-click-hold="false"
+    :snap-to-time="15"
+    :on-event-create="onEventCreate"
     @cell-click="onCellClick"
+    @event-drag-create="onDragCreate"
     @event-click="onEventClick"
     @view-change="onViewChange"
   />
