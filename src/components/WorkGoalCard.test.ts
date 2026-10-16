@@ -592,9 +592,9 @@ describe('WorkGoalCard', () => {
 })
 
 describe('WorkGoalCard catch-up bar', () => {
-  // Wed 2026-09-16, 100 h a month, and two idle weeks behind: 25 h so far, all
-  // of it this Monday. A plain week (23 h) is met; the month still misses 75 h
-  // over 11 working days, so this week needs 25 h + 3 × 75/11 h ≈ 45.5 h.
+  // Wed 2026-09-16, 100 h a month, two idle weeks behind: 25 h so far, all
+  // of it this Monday. A plain week (23 h) is met; to be back on the month's
+  // pace by Sunday (14 of 22 working days, about 63.6 h) the week needs more.
   const props = {
     goals: [goal(6000, 'Month')],
     weekMs: 25 * H,
@@ -602,7 +602,7 @@ describe('WorkGoalCard catch-up bar', () => {
     daily: new Map([['2026-09-14', 25 * H]]),
     compact: true,
   }
-  const catchUpMs = 25 * H + (3 * 75 * H) / 11
+  const catchUpMs = (100 * H * 14) / 22
 
   beforeEach(() => {
     vi.useFakeTimers()
@@ -630,7 +630,7 @@ describe('WorkGoalCard catch-up bar', () => {
   it('marks where the week should be by tonight', () => {
     const w = mountCard(props)
     const mark = w.find('[data-test="goal-by-now"]')
-    const byNowMs = 25 * H + (75 * H) / 11
+    const byNowMs = (100 * H * 12) / 22
     const left = Number(/left: ([\d.]+)%/.exec(mark.attributes('style') ?? '')?.[1])
     expect(left).toBeCloseTo((byNowMs / catchUpMs) * 100, 1)
     expect(mark.attributes('title')).toContain(formatHoursMinutes(byNowMs))

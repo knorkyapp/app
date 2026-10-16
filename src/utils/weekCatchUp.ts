@@ -1,6 +1,6 @@
 import type { ClientGoal } from '@/domain/types'
 import { localDateKey } from './contributions'
-import { monthPlan, weeklyTargetMinutes, type Range } from './workGoal'
+import { monthDays, weeklyTargetMinutes, type Range } from './workGoal'
 
 const MS_PER_MIN = 60_000
 
@@ -75,40 +75,44 @@ export function plainWeekTargets(
 }
 
 /**
- * Each goal as what this week has to reach for the month to make it: what the
- * week has done, plus the month plan's shares for today and the working days
- * left in this week. Weeks gone by without work make it bigger; weeks ahead
- * of the plan make it smaller. It holds still while you work today, as the
- * plan does. Days of the week in the next month are not part of this month's
- * plan, so they add nothing. "By now" is the end of today's share.
+ * Each goal as what this week has to reach to bring the month back on pace by
+ * its end: what the month should have by the week's last day at an even pace
+ * over its working days, less what earlier weeks did. Weeks gone by without
+ * work make it bigger — after two idle weeks it asks for about three; weeks
+ * ahead of the pace make it smaller. It holds still while you work this week.
+ * A week that runs past the month's end owes the whole month. "By now" is
+ * the same pace measured to the end of today.
  */
 export function catchUpWeekTargets(
   weekMs: number,
   monthMs: number,
   goals: ClientGoal[],
   working: ReadonlySet<string>,
-  daily: ReadonlyMap<string, number> | undefined,
   now: Date,
   week: Range,
 ): WeekTarget[] {
-  const inWeek = (dateKey: string) => {
-    const at = new Date(`${dateKey}T00:00`).getTime()
-    return at >= week.fromMs && at < week.toMs
-  }
+  const monthKeys = monthDays(now)
+    .map((d) => d.dateKey)
+    .filter((key) => working.has(key))
+  const total = monthKeys.length
+  const lastOfWeek = localDateKey(new Date(week.toMs - 1))
+  const todayKey = localDateKey(now)
+  // the share of the month's working days that fall by a given day
+  const shareBy = (key: string) =>
+    total > 0 ? monthKeys.filter((k) => k <= key).length / total : 0
+  const byWeekEnd = shareBy(lastOfWeek)
+  const byTonight = shareBy(todayKey)
+
   return sortedBySize(goals).map((g) => {
-    const plan = monthPlan(monthMs, g, working, daily, now)
-    let restOfWeekMs = 0
-    let todayMs = 0
-    for (const d of plan.days) {
-      if (d.planMs === null || !inWeek(d.dateKey)) continue
-      restOfWeekMs += d.planMs
-      if (d.isToday) todayMs = d.planMs
-    }
+    const monthlyMs = g.minutes * MS_PER_MIN
+    // what the month lacks to be on pace by then; the week's own hours are in
+    // `monthMs` already, so they shrink this as much as they fill the bar
+    const lacking = (share: number) => Math.max(0, monthlyMs * share - monthMs)
     return {
       id: g.id,
       label: g.label,
-      weeklyMs: weekMs + restOfWeekMs,
-      byNowMs: weekMs + todayMs,
+      weeklyMs: weekMs + lacking(byWeekEnd),
+      byNowMs: weekMs + lacking(byTonight),
     }
   })
 }

@@ -13,56 +13,64 @@ const goal = (minutes: number): ClientGoal => ({
 // 100 h a month
 const G100 = goal(6000)
 
-// Wed 2026-09-16: the week runs Mon 14 – Sun 20. From today to the month's
-// end there are 11 working days (16–18, 21–25, 28–30).
+// Wed 2026-09-16: the week runs Mon 14 – Sun 20. September has 22 working
+// days; 14 of them fall by the end of this week, 12 by the end of today.
 const WED = new Date(2026, 8, 16, 10, 0)
 const week = weekRange(WED, 'monday')
 const working = defaultWorkingDays(monthDays(WED))
+const dueByWeekEnd = (100 * H * 14) / 22
+const dueByTonight = (100 * H * 12) / 22
 
 describe('catchUpWeekTargets', () => {
-  it('asks this week for its share of what the month still needs, not one plain week', () => {
-    // nothing done all month: two idle weeks behind, the week asks for more
-    const [t] = catchUpWeekTargets(0, 0, [G100], working, new Map(), WED, week)
-    expect(t.weeklyMs).toBeCloseTo((3 * 100 * H) / 11, -2)
-    expect(t.weeklyMs).toBeGreaterThan(weeklyTargetMinutes(6000) * 60_000)
+  it('asks this week to bring the month back on pace by its end', () => {
+    // nothing done all month: two idle weeks behind, the week owes all of it
+    const [t] = catchUpWeekTargets(0, 0, [G100], working, WED, week)
+    expect(t.weeklyMs).toBeCloseTo(dueByWeekEnd, -2)
+    expect(t.weeklyMs).toBeGreaterThan(2 * weeklyTargetMinutes(6000) * 60_000)
   })
 
-  it('counts what this week has done towards its goal', () => {
-    // 5 h on Monday: the month misses 95 h over the same 11 days
-    const daily = new Map([['2026-09-14', 5 * H]])
-    const [t] = catchUpWeekTargets(5 * H, 5 * H, [G100], working, daily, WED, week)
-    expect(t.weeklyMs).toBeCloseTo(5 * H + (3 * 95 * H) / 11, -2)
+  it('asks less when earlier weeks did their part', () => {
+    // 40 h in earlier weeks, 5 h this Monday
+    const [t] = catchUpWeekTargets(5 * H, 45 * H, [G100], working, WED, week)
+    expect(t.weeklyMs).toBeCloseTo(dueByWeekEnd - 40 * H, -2)
   })
 
-  it('holds still while you work today', () => {
-    const before = catchUpWeekTargets(0, 0, [G100], working, new Map(), WED, week)[0]
-    const daily = new Map([['2026-09-16', 2 * H]])
-    const after = catchUpWeekTargets(2 * H, 2 * H, [G100], working, daily, WED, week)[0]
+  it('holds still while you work this week', () => {
+    const before = catchUpWeekTargets(0, 0, [G100], working, WED, week)[0]
+    const after = catchUpWeekTargets(2 * H, 2 * H, [G100], working, WED, week)[0]
     expect(after.weeklyMs).toBeCloseTo(before.weeklyMs, -2)
   })
 
-  it('puts "by now" at the end of today’s share', () => {
-    const [t] = catchUpWeekTargets(0, 0, [G100], working, new Map(), WED, week)
-    expect(t.byNowMs).toBeCloseTo((100 * H) / 11, -2)
+  it('puts "by now" where the month should be by tonight', () => {
+    const [t] = catchUpWeekTargets(0, 0, [G100], working, WED, week)
+    expect(t.byNowMs).toBeCloseTo(dueByTonight, -2)
   })
 
-  it('asks nothing more once the month is reached', () => {
-    const [t] = catchUpWeekTargets(4 * H, 100 * H, [G100], working, new Map(), WED, week)
+  it('asks nothing more once the month is on pace', () => {
+    const [t] = catchUpWeekTargets(4 * H, 100 * H, [G100], working, WED, week)
     expect(t.weeklyMs).toBe(4 * H)
     expect(t.byNowMs).toBe(4 * H)
   })
 
+  it('takes a day the user switched off out of the pace', () => {
+    // one working day fewer this week: 13 of 21 by its end
+    const fewer = new Set(working)
+    fewer.delete('2026-09-18')
+    const [t] = catchUpWeekTargets(0, 0, [G100], fewer, WED, week)
+    expect(t.weeklyMs).toBeCloseTo((100 * H * 13) / 21, -2)
+  })
+
   it('gives a bigger goal the bigger target, so the rungs keep their order', () => {
-    const targets = catchUpWeekTargets(0, 0, [goal(9000), G100], working, new Map(), WED, week)
+    const targets = catchUpWeekTargets(0, 0, [goal(9000), G100], working, WED, week)
     expect(targets.map((t) => t.id)).toEqual(['g6000', 'g9000'])
     expect(targets[1].weeklyMs).toBeGreaterThan(targets[0].weeklyMs)
   })
 
-  it('leaves out the days of a week that fall in the next month', () => {
-    // Wed 30 Sep: the week runs into October, which this month's plan does not cover
+  it('asks for the whole month when the week runs past its end', () => {
+    // Wed 30 Sep: the week runs into October, so by its end the month is over
     const lastDay = new Date(2026, 8, 30, 10, 0)
     const w = weekRange(lastDay, 'monday')
-    const [t] = catchUpWeekTargets(0, 90 * H, [G100], working, new Map(), lastDay, w)
+    const [t] = catchUpWeekTargets(0, 90 * H, [G100], working, lastDay, w)
     expect(t.weeklyMs).toBeCloseTo(10 * H, -2)
   })
 })

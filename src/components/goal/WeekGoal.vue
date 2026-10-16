@@ -18,8 +18,8 @@ import type { ClientGoal } from '@/domain/types'
 
 // The work-goal card's week: its header, the bar, and on the expanded card the
 // time still owed to each goal. The bar measures the week one of two ways —
-// what it needs for the month to make it, or one plain week of the month —
-// and a tap on it switches (settings.workGoalBar).
+// what it needs to bring the month back on pace by its end, or one plain week
+// of the month — and a tap on it switches (settings.workGoalBar).
 const props = defineProps<{
   goals: ClientGoal[]
   sortedGoals: ClientGoal[]
@@ -47,9 +47,9 @@ function switchView(): void {
 const targets = computed<WeekTarget[]>(() => {
   const now = new Date()
   const week = weekRange(now, fmt.weekStart.value)
-  const { weekMs, monthMs, goals, daily } = props
+  const { weekMs, monthMs, goals } = props
   return catchUp.value
-    ? catchUpWeekTargets(weekMs, monthMs, goals, workingDays.value, daily, now, week)
+    ? catchUpWeekTargets(weekMs, monthMs, goals, workingDays.value, now, week)
     : plainWeekTargets(goals, weekWorkingDays(week, workingDays.value, now))
 })
 // the whole ladder, scaled to the largest goal
