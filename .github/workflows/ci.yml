@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   web:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64, docker]
     steps:
       - uses: actions/checkout@v7
       # Version comes from `packageManager` in package.json.
@@ -30,7 +30,7 @@ jobs:
       - run: pnpm build
 
   desktop:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64, docker]
     steps:
       - uses: actions/checkout@v7
       - name: Install system libraries
@@ -51,7 +51,7 @@ jobs:
       - run: cargo test --manifest-path src-tauri/Cargo.toml
 
   server:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64, docker]
     services:
       postgres:
         image: postgres:17
