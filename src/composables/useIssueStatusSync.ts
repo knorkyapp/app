@@ -13,6 +13,7 @@ import {
 import { IssueApiError } from '@/integrations/issues/types'
 import { integrationsRevision } from '@/integrations/revision'
 import { settingsPersistence } from '@/utils/settingsPersistence'
+import { useAccountStore } from '@/stores/account'
 import { useProjectsStore } from '@/stores/projects'
 import { useSettingsStore } from '@/stores/settings'
 import { useTaskLinksStore } from '@/stores/taskLinks'
@@ -160,16 +161,29 @@ export function useIssueStatusSync(deps: IssueStatusSyncDeps = liveDeps): void {
     })
   }
 
-  watch(
-    () => [
+  // One string, not an array: a fresh array is never equal to the last one,
+  // so every reload of a store read here would ask the trackers again — the
+  // sync's own reload after it stored a change included.
+  const reasons = computed(() =>
+    [
       settings.isLoaded,
       projectIds.value.join(','),
       settings.issueStatusSync.linear,
       settings.issueStatusSync.github,
       links.byTask.size,
-    ],
-    request,
-    { immediate: true },
+    ].join('|'),
+  )
+  watch(reasons, request, { immediate: true })
+  // a refused key may only have been an expired session: signing in again
+  // deserves a new try too
+  watch(
+    () => useAccountStore().signedIn,
+    (signedIn) => {
+      if (!signedIn) return
+      delete pausedUntil.linear
+      delete pausedUntil.github
+      request()
+    },
   )
   watch(integrationsRevision, () => {
     // a new key or repository deserves a new try, refused or not

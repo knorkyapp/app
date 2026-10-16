@@ -213,6 +213,22 @@ describe('ChangeHistory', () => {
     expect(rows[1].text()).toContain('Renamed')
   })
 
+  // what the server really logs for the second device: the row as it then
+  // was, so its "before" already is the new state
+  it('shows a status change once when another device stored it after it was made', async () => {
+    const step = { changed: { status: 'done', status_name: 'merged' } }
+    const wrapper = linkedSetup(async () => [
+      record({ seq: 6, ...step, previous: { status: 'done', status_name: 'merged' } }),
+      record({ seq: 5, ...step, previous: { status: 'inProgress', status_name: 'open' } }),
+    ])
+    await open(wrapper)
+    const rows = wrapper.findAll('[data-test="change-row"]')
+    expect(rows).toHaveLength(2)
+    expect(rows[0].text()).toContain('Open')
+    expect(rows[0].text()).toContain('Merged')
+    expect(rows[1].text()).toContain('Renamed')
+  })
+
   it('is hidden when signed out', () => {
     const { wrapper } = setup([], { signedIn: false })
     expect(wrapper.find('[data-test="change-history"]').exists()).toBe(false)
