@@ -39,6 +39,7 @@ const choice = useWorkGoalChoice(
         :sorted-goals="choice.sortedGoals.value"
         :week-ms="weekMs"
         :month-ms="monthMs"
+        :daily="daily"
         :compact="compact"
         :choices="choice.choices.value"
         :active-goal="choice.activeGoal.value"

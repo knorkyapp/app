@@ -826,6 +826,10 @@ const en = {
   },
   goal: {
     weekTitle: 'This week',
+    catchUpTitle: 'Catch up',
+    showCatchUp: 'Tap to show what this week needs for the month',
+    showPlainWeek: 'Tap to show the plain weekly goal',
+    byNow: 'By tonight: {time}',
     monthLabel: 'This month',
     expandHint: 'Show weekly details',
     collapseHint: 'Show less',
@@ -2044,6 +2048,10 @@ const de: typeof en = {
   },
   goal: {
     weekTitle: 'Diese Woche',
+    catchUpTitle: 'Aufholen',
+    showCatchUp: 'Tippen, um zu sehen, was diese Woche für den Monat braucht',
+    showPlainWeek: 'Tippen, um das einfache Wochenziel zu sehen',
+    byNow: 'Bis heute Abend: {time}',
     monthLabel: 'Diesen Monat',
     expandHint: 'Wochendetails anzeigen',
     collapseHint: 'Weniger anzeigen',

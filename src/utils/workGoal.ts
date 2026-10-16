@@ -95,32 +95,25 @@ export interface WorkGoalView {
 }
 
 /**
- * Build the weekly/monthly goal view model. `weekMs`/`monthMs` are the already
- * aggregated tracked ms for the current ISO week / calendar month. `goals` are
- * the client's MONTHLY targets; order is derived here, not trusted from the
- * caller, because a goal's rank is just its size.
+ * The week's bar from its targets, smallest first: the fill, a marker per
+ * target, and the zone the week is in. The bar scales to the largest target.
  */
-export function computeWorkGoal(
+export function weekGoalFrom(
   weekMs: number,
-  monthMs: number,
-  goals: ClientGoal[],
-): WorkGoalView {
-  const sorted = [...goals].sort((a, b) => a.minutes - b.minutes)
-  const weeklyMsOf = (g: ClientGoal) => weeklyTargetMinutes(g.minutes) * MS_PER_MIN
-  const scaleMaxMs = sorted.length ? weeklyMsOf(sorted[sorted.length - 1]) : 0
+  targets: { id: string; label: string; weeklyMs: number }[],
+): WeeklyGoal {
+  const sorted = [...targets].sort((a, b) => a.weeklyMs - b.weeklyMs)
+  const scaleMaxMs = sorted.length ? sorted[sorted.length - 1].weeklyMs : 0
   const fillFrac = scaleMaxMs > 0 ? Math.min(1, weekMs / scaleMaxMs) : 0
 
-  const markers: GoalMarker[] = sorted.map((g) => {
-    const weeklyMs = weeklyMsOf(g)
-    return {
-      id: g.id,
-      label: g.label,
-      weeklyMs,
-      frac: scaleMaxMs > 0 ? Math.min(1, weeklyMs / scaleMaxMs) : 0,
-      reached: weekMs >= weeklyMs,
-      remainingMs: Math.max(0, weeklyMs - weekMs),
-    }
-  })
+  const markers: GoalMarker[] = sorted.map((t) => ({
+    id: t.id,
+    label: t.label,
+    weeklyMs: t.weeklyMs,
+    frac: scaleMaxMs > 0 ? Math.min(1, t.weeklyMs / scaleMaxMs) : 0,
+    reached: weekMs >= t.weeklyMs,
+    remainingMs: Math.max(0, t.weeklyMs - weekMs),
+  }))
 
   const reachedCount = markers.filter((m) => m.reached).length
   // A ladder with one rung has no middle: below your only goal is under-min,
@@ -129,8 +122,27 @@ export function computeWorkGoal(
   if (markers.length > 0 && reachedCount === 0) zone = 'under-min'
   else if (markers.length > 0 && reachedCount === markers.length) zone = 'exceeded'
 
+  return { trackedMs: weekMs, scaleMaxMs, fillFrac, markers, reachedCount, zone }
+}
+
+/**
+ * Build the weekly/monthly goal view model. `weekMs`/`monthMs` are the already
+ * aggregated tracked ms for the current ISO week / calendar month. `goals` are
+ * the client's MONTHLY targets, each spread evenly over the month's weeks.
+ */
+export function computeWorkGoal(
+  weekMs: number,
+  monthMs: number,
+  goals: ClientGoal[],
+): WorkGoalView {
+  const sorted = [...goals].sort((a, b) => a.minutes - b.minutes)
+  const targets = sorted.map((g) => ({
+    id: g.id,
+    label: g.label,
+    weeklyMs: weeklyTargetMinutes(g.minutes) * MS_PER_MIN,
+  }))
   return {
-    weekly: { trackedMs: weekMs, scaleMaxMs, fillFrac, markers, reachedCount, zone },
+    weekly: weekGoalFrom(weekMs, targets),
     monthly: { trackedMs: monthMs, targetsMs: sorted.map((g) => g.minutes * MS_PER_MIN) },
   }
 }

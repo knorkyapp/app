@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed } from 'vue'
 import { Check } from '@lucide/vue'
-import { defaultWorkingDays, monthDays, monthPlan } from '@/utils/workGoal'
+import { monthPlan } from '@/utils/workGoal'
 import { useFormat } from '@/composables/useFormat'
+import { useMonthWorkingDays } from '@/composables/useMonthWorkingDays'
 import { useSettingsStore } from '@/stores/settings'
-import { useViewStore } from '@/stores/view'
 import GoalSwitch from '@/components/GoalSwitch.vue'
 import MonthGoalGrid from './MonthGoalGrid.vue'
 import type { ClientGoal } from '@/domain/types'
@@ -22,30 +22,16 @@ const props = defineProps<{
 const emit = defineEmits<{ pick: [id: string] }>()
 
 const settings = useSettingsStore()
-const viewState = useViewStore()
 const fmt = useFormat()
 
 // The card is rebuilt at most once a minute anyway; "now" is read once per
 // recompute so every derived value agrees on which day it is.
 const now = () => new Date()
 
-// "YYYY-MM" — the key the working-day selection is scoped to
-const monthKey = computed(() => {
-  const d = now()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-})
-
-// A watch rather than a computed: seeding writes to the very store field the
-// plan reads, and a computed that mutates its own dependency invalidates
-// itself. `immediate` makes the selection exist before the first render.
-watch(
-  monthKey,
-  (key) => viewState.ensureWorkingDays(key, () => defaultWorkingDays(monthDays(now()))),
-  { immediate: true },
-)
+const workingDays = useMonthWorkingDays(now)
 
 const plan = computed(() =>
-  monthPlan(props.monthMs, props.goal, viewState.workingDays, props.daily, now()),
+  monthPlan(props.monthMs, props.goal, workingDays.value, props.daily, now()),
 )
 
 const monthTitle = computed(() =>

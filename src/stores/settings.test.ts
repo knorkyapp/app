@@ -246,6 +246,18 @@ describe('settingsStore', () => {
     expect(localStorage.getItem(settingKey('workGoalId'))).toBe('"g3600"')
   })
 
+  it('defaults the work-goal bar to catch-up and persists/reads the plain week', async () => {
+    localStorage.setItem(settingKey('workGoalBar'), '"week"')
+    const s = useSettingsStore()
+    expect(s.workGoalBar).toBe('catchUp') // default before load
+    await s.load()
+    expect(s.workGoalBar).toBe('week') // applied from storage
+
+    s.workGoalBar = 'catchUp'
+    await flushPromises()
+    expect(localStorage.getItem(settingKey('workGoalBar'))).toBe('"catchUp"')
+  })
+
   it('defaults clientOrder to empty and persists/reads a saved order', async () => {
     localStorage.setItem(settingKey('clientOrder'), '["b","a","c"]')
     const s = useSettingsStore()

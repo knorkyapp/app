@@ -2,21 +2,38 @@
 import { Check } from '@lucide/vue'
 import type { WeeklyGoal } from '@/utils/workGoal'
 
-// The week's bar: the fill for what is tracked, a mark for each goal, and on
-// the collapsed card the time still left to the next goal riding on it.
+// The week's bar: the fill for what is tracked, a mark for each goal, a dotted
+// line where the week should be by tonight, and on the collapsed card the time
+// still left to the next goal riding on it. A tap switches what it measures.
 defineProps<{
   bar: WeeklyGoal
   compact?: boolean
   /** Empty text means "all reached": the badge shows a tick instead. */
   badge?: { text: string; frac: number; inside: boolean } | null
+  /** Where the week should be by tonight, as a share of the bar. */
+  byNow?: { frac: number; title: string } | null
   title?: string
+  /** What a tap does, for the bar's accessible name. */
+  switchLabel: string
 }>()
+const emit = defineEmits<{ switch: [] }>()
 
 const pct = (frac: number) => `${(frac * 100).toFixed(2)}%`
 </script>
 
 <template>
-  <div class="bar" :class="[`zone-${bar.zone}`, { compact }]" data-test="goal-bar" :title="title">
+  <div
+    class="bar"
+    :class="[`zone-${bar.zone}`, { compact }]"
+    data-test="goal-bar"
+    role="button"
+    tabindex="0"
+    :title="title"
+    :aria-label="switchLabel"
+    @click="emit('switch')"
+    @keydown.enter.prevent="emit('switch')"
+    @keydown.space.prevent="emit('switch')"
+  >
     <div class="fill" data-test="goal-fill" :style="{ width: pct(bar.fillFrac) }" />
     <div
       v-for="m in bar.markers"
@@ -25,6 +42,13 @@ const pct = (frac: number) => `${(frac * 100).toFixed(2)}%`
       :class="{ last: m.frac === 1 }"
       data-test="goal-marker"
       :style="{ left: pct(m.frac) }"
+    />
+    <span
+      v-if="byNow"
+      class="by-now"
+      data-test="goal-by-now"
+      :title="byNow.title"
+      :style="{ left: pct(byNow.frac) }"
     />
     <!-- collapsed card: the remaining time sits on the bar, at the point it
          is counted from, rather than as a line of prose beneath it -->
@@ -49,6 +73,27 @@ const pct = (frac: number) => `${(frac * 100).toFixed(2)}%`
   border-radius: 999px;
   background: var(--surface-hover);
   overflow: visible;
+  cursor: pointer;
+}
+.bar:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 45%, transparent);
+}
+/* where the week should be by tonight: dotted, so it never reads as a goal */
+.by-now {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  width: 8px;
+  transform: translateX(-4px);
+}
+.by-now::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  border-left: 2px dotted var(--text);
 }
 /* the collapsed bar carries a label, so it is a meter rather than a rule */
 .bar.compact {
