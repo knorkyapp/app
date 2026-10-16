@@ -2,11 +2,18 @@
 import { Pencil, Plus } from '@lucide/vue'
 import TaskFilterBox from './TaskFilterBox.vue'
 import { useViewStore } from '@/stores/view'
+import { computed } from 'vue'
 import type { Project } from '@/domain/types'
+import { isDefaultProject } from '@/domain/defaultProject'
 
 // The tasks page's project pills: "All" and one per project of the scope, a
 // button to add a project, and the in-page filter at the end of the row.
-defineProps<{ projects: Project[] }>()
+// The client's tasks without a project get a pill only beside real projects:
+// alone, "All" already is them. They have no name of their own to edit.
+const props = defineProps<{ projects: Project[] }>()
+const pills = computed(() =>
+  props.projects.length === 1 && isDefaultProject(props.projects[0]) ? [] : props.projects,
+)
 const emit = defineEmits<{ 'edit-project': [project: Project]; 'add-project': [] }>()
 /** What the filter field holds. */
 const query = defineModel<string>('query', { required: true })
@@ -23,7 +30,7 @@ const view = useViewStore()
       {{ $t('common.all') }}
     </button>
     <div
-      v-for="p in projects"
+      v-for="p in pills"
       :key="p.id"
       class="tab"
       :class="{ active: view.selectedProjectId === p.id }"
@@ -33,9 +40,9 @@ const view = useViewStore()
       @keyup.enter="view.selectProject(p.id)"
     >
       <span class="dot" :style="{ background: p.color }" />
-      <span class="tab-name">{{ p.name }}</span>
+      <span class="tab-name">{{ isDefaultProject(p) ? $t('task.noProject') : p.name }}</span>
       <button
-        v-if="view.selectedProjectId === p.id"
+        v-if="view.selectedProjectId === p.id && !isDefaultProject(p)"
         class="tab-edit"
         :data-test="`edit-project-${p.id}`"
         :title="$t('tasks.editProject')"

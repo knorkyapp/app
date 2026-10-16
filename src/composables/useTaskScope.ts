@@ -1,10 +1,11 @@
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useClientsStore } from '@/stores/clients'
 import { useProjectsStore } from '@/stores/projects'
 import { useViewStore } from '@/stores/view'
 import { useDataLoading } from '@/composables/useDataLoading'
 import { entityGlyph } from '@/utils/glyph'
+import { isDefaultProject } from '@/domain/defaultProject'
 
 /**
  * What the tasks page is scoped to: the selected client and its projects, or
@@ -33,11 +34,24 @@ export function useTaskScope() {
     return projects.items.find((p) => p.id === id) ?? null
   })
 
-  // projects of the selected client, or the single selected loose project
+  // projects of the selected client, its tasks without a project first; or
+  // the single selected loose project
   const scopedProjects = computed(() => {
-    if (view.selectedClientId)
-      return projects.items.filter((p) => p.clientId === view.selectedClientId)
+    if (view.selectedClientId) {
+      const own = projects.items.filter((p) => p.clientId === view.selectedClientId)
+      return [...own.filter(isDefaultProject), ...own.filter((p) => !isDefaultProject(p))]
+    }
     return looseProject.value ? [looseProject.value] : []
+  })
+
+  // "No project" alone has no pill of its own (ProjectTabs): picked while a
+  // real project still stood beside it, it would now filter with nothing on
+  // screen to say so, so the view goes back to all
+  watch(scopedProjects, (scoped) => {
+    const only = scoped.length === 1 ? scoped[0] : null
+    if (only && isDefaultProject(only) && view.selectedProjectId === only.id) {
+      view.selectProject('all')
+    }
   })
 
   // then narrowed by the project filter

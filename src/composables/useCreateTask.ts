@@ -1,6 +1,8 @@
 import { useI18n } from 'vue-i18n'
 import { useLinkRefusal } from './useLinkRefusal'
 import { useTasksStore } from '@/stores/tasks'
+import { useProjectsStore } from '@/stores/projects'
+import { clientOfDefaultProject, isDefaultProjectId } from '@/domain/defaultProject'
 import { useTaskLinksStore } from '@/stores/taskLinks'
 import { useToastsStore } from '@/stores/toasts'
 import { toTaskLink, type ExternalIssue } from '@/integrations/issues/types'
@@ -26,11 +28,23 @@ export function useCreateTask(leave: () => void = () => {}) {
   const toasts = useToastsStore()
   const { t } = useI18n()
   const refusal = useLinkRefusal()
+  const projects = useProjectsStore()
+
+  /** A task "without a project" goes to its client's no-project project,
+   *  which the first such task makes (domain/defaultProject.ts). */
+  async function ensureProject(projectId: string): Promise<void> {
+    if (!isDefaultProjectId(projectId) || projects.items.some((p) => p.id === projectId)) return
+    await projects.ensureDefault({
+      clientId: clientOfDefaultProject(projectId),
+      name: t('task.noProject'),
+    })
+  }
 
   /** True when the task exists now. */
   async function createTask(payload: NewTaskPayload): Promise<boolean> {
     const input = { projectId: payload.projectId, title: payload.title }
     try {
+      await ensureProject(payload.projectId)
       if (payload.issue) await links.createFromIssue(input, toTaskLink(payload.issue))
       else await tasks.create(input)
       return true

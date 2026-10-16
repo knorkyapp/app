@@ -2,6 +2,7 @@
 import TaskListCard from './TaskListCard.vue'
 import DoneSection from './DoneSection.vue'
 import type { TaskGroup } from '@/composables/useTaskGroups'
+import { isDefaultProject } from '@/domain/defaultProject'
 
 // One project's block on the tasks page: its open tasks under last-worked
 // headings, and its done ones folded away below them.
@@ -19,7 +20,7 @@ const emit = defineEmits<{ 'add-task': [projectId: string] }>()
   <div class="group stack">
     <div v-if="showHead" class="group-head">
       <span class="swatch" :style="{ background: group.project.color }" />
-      <h2>{{ group.project.name }}</h2>
+      <h2>{{ isDefaultProject(group.project) ? $t('task.noProject') : group.project.name }}</h2>
     </div>
 
     <ul class="cards">

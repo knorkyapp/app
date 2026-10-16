@@ -16,7 +16,6 @@ import { useCopyFeedback } from '@/composables/useCopyFeedback'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
 import TaskDrawer from '@/components/TaskDrawer.vue'
 import { isTauri } from '@/storage'
-import InvoiceExportModal from '@/components/report/InvoiceExportModal.vue'
 import MonthReportCard from '@/components/report/MonthReportCard.vue'
 import type { ClientReport } from '@/utils/monthReport'
 
@@ -128,13 +127,10 @@ useBreadcrumbs(crumbs)
 // browser build has no access to.
 const canInvoice = isTauri()
 
-// Which card's export is open. The report is carried rather than looked up
-// again, so the modal bills exactly the numbers that were on screen.
-const invoicing = ref<ClientReport | null>(null)
-
-const invoicingClient = computed(() =>
-  invoicing.value ? (clients.lookup.get(invoicing.value.clientId) ?? null) : null,
-)
+// Creating the invoice is a page of its own (pages/invoice/[client]/[month].vue)
+function openInvoice(c: ClientReport) {
+  void router.push(`/invoice/${c.clientId}/${monthKey.value}`)
+}
 </script>
 
 <template>
@@ -175,19 +171,12 @@ const invoicingClient = computed(() =>
       :show-projects="showProjects"
       :can-invoice="canInvoice"
       :format-worked="formatWorked"
-      @invoice="invoicing = c"
+      @invoice="openInvoice(c)"
       @open-task="openTaskDrawer"
       @cycle-format="cycleWorkedFormat"
     />
 
     <TaskDrawer v-if="drawerTask" :task="drawerTask" @close="drawerTaskId = null" />
-    <InvoiceExportModal
-      v-if="invoicing && invoicingClient"
-      :report="invoicing"
-      :client="invoicingClient"
-      :month-key="monthKey"
-      @close="invoicing = null"
-    />
   </section>
 </template>
 
