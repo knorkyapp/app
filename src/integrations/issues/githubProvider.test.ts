@@ -53,7 +53,9 @@ describe('githubProvider', () => {
         identifier: 'web#214',
         title: 'Fix login',
         url: 'https://github.com/acme/web/issues/214',
-        stateName: 'Open',
+        // a machine value, worded by the screen
+        stateName: 'open',
+        status: 'todo',
         kind: 'issue',
       },
     ])
@@ -77,12 +79,15 @@ describe('githubProvider', () => {
         ],
       }),
     )
-    expect((await merged.search('x'))[0].stateName).toBe('Merged')
+    expect((await merged.search('x'))[0]).toMatchObject({ stateName: 'merged', status: 'done' })
 
     const draft = createGithubProvider(async () =>
       reply(200, { items: [{ ...issueNode, draft: true, pull_request: { merged_at: null } }] }),
     )
-    expect((await draft.search('x'))[0].stateName).toBe('Draft')
+    expect((await draft.search('x'))[0]).toMatchObject({
+      stateName: 'draft',
+      status: 'inProgress',
+    })
   })
 
   it('falls back to the html url when no repository url is present', async () => {
@@ -108,7 +113,39 @@ describe('githubProvider', () => {
       repos.list = ['acme/web', 'acme/api']
       const { provider, query } = record({ items: [] })
       await provider.search('login')
-      expect(query()).toBe('login repo:acme/web repo:acme/api')
+      // advanced search reads a space between two repo: terms as AND, which
+      // no issue satisfies
+      expect(query()).toBe('login (repo:acme/web OR repo:acme/api)')
+    })
+
+    // GitHub allows five AND/OR/NOT operators in one query
+    it('splits many repositories into one search per five, and joins the hits', async () => {
+      repos.list = ['a/1', 'a/2', 'a/3', 'a/4', 'a/5', 'a/6']
+      const { provider, urls } = record({ items: [issueNode] })
+      const found = await provider.search('login')
+      expect(urls.map((u) => new URL(u).searchParams.get('q'))).toEqual([
+        'login (repo:a/1 OR repo:a/2 OR repo:a/3 OR repo:a/4 OR repo:a/5)',
+        'login repo:a/6',
+      ])
+      expect(found).toHaveLength(2)
+    })
+
+    it('suggests the latest of every group first', async () => {
+      repos.list = ['a/1', 'a/2', 'a/3', 'a/4', 'a/5', 'a/6']
+      const older = { ...issueNode, number: 1, updated_at: '2026-01-01T00:00:00Z' }
+      const newer = { ...issueNode, number: 2, updated_at: '2026-02-01T00:00:00Z' }
+      let call = 0
+      const provider = createGithubProvider(async () =>
+        reply(200, { items: [call++ === 0 ? older : newer] }),
+      )
+      const found = await provider.suggest({ assignedToMe: false, openOnly: false })
+      expect(found.map((i) => i.identifier)).toEqual(['web#2', 'web#1'])
+    })
+
+    it('names a single repository without a group', async () => {
+      const { provider, query } = record({ items: [] })
+      await provider.search('login')
+      expect(query()).toBe('login repo:acme/web')
     })
 
     // Without a scope the query would answer from all of GitHub, which is a
@@ -263,7 +300,9 @@ describe('githubProvider', () => {
         identifier: 'web#214',
         title: 'Fix login',
         url: 'https://github.com/acme/web/issues/214',
-        stateName: 'Open',
+        // a machine value, worded by the screen
+        stateName: 'open',
+        status: 'todo',
         kind: 'issue',
         description: 'Steps to reproduce…',
         assigneeName: 'dana',

@@ -381,6 +381,25 @@ describe('Integrations settings', () => {
     expect(localStorage.getItem(settingKey('stripIssueReference'))).toBe('false')
   })
 
+  it('reads the issue states of each tracker by default, and stores turning one off', async () => {
+    const wrapper = mount(Integrations)
+    await useSettingsStore().load()
+    await flushPromises()
+
+    const linear = wrapper.find('[data-test="status-sync-linear"]')
+    const github = wrapper.find('[data-test="status-sync-github"]')
+    expect((linear.element as HTMLInputElement).checked).toBe(true)
+    expect((github.element as HTMLInputElement).checked).toBe(true)
+
+    await github.setValue(false)
+    await flushPromises()
+    expect(useSettingsStore().issueStatusSync).toEqual({ linear: true, github: false })
+    expect(JSON.parse(localStorage.getItem(settingKey('issueStatusSync')) ?? 'null')).toEqual({
+      linear: true,
+      github: false,
+    })
+  })
+
   // The descriptions name a settings path; these are that path, one click away.
   it('links out to the page that issues each token', async () => {
     const wrapper = mount(Integrations)
