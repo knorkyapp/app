@@ -7,13 +7,6 @@ import { useSidebarTree } from '@/composables/useSidebarTree'
 import { useSidebarNavigation } from '@/composables/useSidebarNavigation'
 import type { Client, Project } from '@/domain/types'
 
-/** What the switcher's button says: `owner / name`, like a repository. */
-export interface ContextLabel {
-  /** The client, when a project of it is picked; null otherwise. */
-  owner: string | null
-  name: string
-}
-
 /**
  * The phone title bar's client/project switcher: what is picked, in the
  * sidebar's order what the sidebar lists for its workspace — the clients, then
@@ -41,18 +34,14 @@ export function useContextSwitcher() {
     return projects.items.find((p) => p.id === id) ?? projects.lookup.get(id) ?? null
   })
 
-  const label = computed<ContextLabel | null>(() => {
-    const client = currentClient.value
-    if (client) {
-      const picked = view.selectedProjectId
-      const project = picked === 'all' ? null : projects.lookup.get(picked)
-      return project
-        ? { owner: client.name, name: project.name }
-        : { owner: null, name: client.name }
-    }
-    const loose = currentLoose.value
-    return loose ? { owner: null, name: loose.name } : null
-  })
+  /**
+   * What the switcher's button says: one level only — the client, even with
+   * one of its projects picked (the project pills under the bar show that),
+   * or else the project without a client.
+   */
+  const label = computed<string | null>(
+    () => currentClient.value?.name ?? currentLoose.value?.name ?? null,
+  )
 
   /** The selected workspace, else the one of whatever is picked; null lists every one. */
   const workspaceId = computed(

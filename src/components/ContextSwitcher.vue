@@ -10,10 +10,10 @@ import LoadingHint from '@/components/LoadingHint.vue'
 import ProjectModal from '@/components/ProjectModal.vue'
 import type { Project } from '@/domain/types'
 
-// The phone title bar, next to the menu button: the client and project being
-// worked on, written `owner / name` like a repository on GitHub's phone site,
-// and a list to switch to another client or project of the workspace, or to
-// add one. A project needs no client: either is enough to track time.
+// The phone title bar, next to the menu button: the client being worked on (or
+// the project, when it has no client), and a list to switch to another client
+// or project of the workspace, or to add one. A project needs no client: either
+// is enough to track time.
 const switcher = useContextSwitcher()
 const open = ref(false)
 const loading = useDataLoading()
@@ -81,13 +81,7 @@ const labelTitle = computed(() => {
         :title="labelTitle"
         @click="onLabel"
       >
-        <template v-if="switcher.label.value">
-          <span v-if="switcher.label.value.owner" class="owner">{{
-            switcher.label.value.owner
-          }}</span>
-          <span v-if="switcher.label.value.owner" class="slash" aria-hidden="true">/</span>
-          <span class="name">{{ switcher.label.value.name }}</span>
-        </template>
+        <span v-if="switcher.label.value" class="name">{{ switcher.label.value }}</span>
         <span v-else class="placeholder">{{ placeholder }}</span>
       </button>
       <button
@@ -193,8 +187,6 @@ const labelTitle = computed(() => {
   max-width: 100%;
   min-width: 0;
 }
-/* owner / name: the owner muted, the name bold — the one that can shrink is
-   the owner, so the name stays readable */
 .label,
 .toggle {
   display: flex;
@@ -224,18 +216,6 @@ const labelTitle = computed(() => {
 .toggle:hover,
 .toggle[aria-expanded='true'] {
   background: var(--surface-hover);
-}
-.owner {
-  flex: 0 4 auto; /* gives way first: the name is what tells rows apart */
-  min-width: 2ch;
-  color: var(--text-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.slash {
-  flex: none;
-  color: var(--text-muted);
 }
 .name,
 .placeholder {
