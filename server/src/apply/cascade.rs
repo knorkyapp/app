@@ -5,6 +5,11 @@
 //!   app's own `delete_workspace` and `delete_client` do (and, for a
 //!   project, its tasks and their entries), with the same `deleted_at` and
 //!   `updated_at`. Each gets a `cascade` log row under the triggering op.
+//! - [`after_task_delete`]: a task deleted outright (the app's "delete for
+//!   good") takes the rows that still name it — entries, tag assignments,
+//!   its issue link, sent by another device before the delete arrived — and
+//!   its subtasks move up to where it was. A task with a running entry is
+//!   not deleted at all ([`has_running_entry`]).
 //! - [`deleted_ancestor`]: a row that arrives under an already-deleted
 //!   ancestor — a device that was offline created or moved it there —
 //!   arrives deleted; [`after_inherited_delete`] logs that, and takes a
@@ -116,8 +121,8 @@ pub async fn after_write(
     Ok(())
 }
 
-/// The live entries of a task that rule 4 wrote deleted. Not a cascade
-/// source otherwise: the app never deletes a task on its own.
+/// The live entries of a task that rule 4 wrote deleted. A task deleted
+/// outright is [`after_task_delete`]'s.
 const INHERITED_TASK_DESCENDANTS: [(&str, &str); 1] = [("time_entries", "task_id = $1")];
 
 /// After the server wrote a deleted ancestor's `deleted_at` onto the op's
@@ -142,6 +147,78 @@ pub async fn after_inherited_delete(
         log_cascade(conn, ctx, trigger.op_id, table, &ids, &changed).await?;
     }
     Ok(())
+}
+
+/// What still names a task deleted outright, removed with it.
+const DELETED_TASK_CHILDREN: [&str; 3] = ["time_entries", "task_tags", "task_links"];
+
+/// Whether a timer still runs on the task: its delete is refused, so the
+/// running time is not thrown away (the app refuses the same locally).
+pub async fn has_running_entry(
+    conn: &mut PgConnection,
+    user_id: &str,
+    task_id: &str,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM time_entries WHERE user_id = $1 AND task_id = $2          AND end_time IS NULL AND deleted_at IS NULL)",
+    )
+    .bind(user_id)
+    .bind(task_id)
+    .fetch_one(&mut *conn)
+    .await
+}
+
+/// After a task was deleted outright: deletes the rows that still name it
+/// and moves its subtasks to its own parent, each logged as a cascade under
+/// the delete. Without this, a row another device sent first would name a
+/// task that is gone, and every device's foreign keys would refuse the
+/// checkpoint holding it.
+pub async fn after_task_delete(
+    conn: &mut PgConnection,
+    ctx: &OpContext<'_>,
+    trigger: &Trigger<'_>,
+    parent_id: Option<&str>,
+) -> Result<(), sqlx::Error> {
+    for table in DELETED_TASK_CHILDREN {
+        let sql = format!("DELETE FROM {table} WHERE user_id = $1 AND task_id = $2 RETURNING id");
+        let ids: Vec<String> = sqlx::query_scalar(AssertSqlSafe(sql))
+            .bind(ctx.user_id)
+            .bind(trigger.id)
+            .fetch_all(&mut *conn)
+            .await?;
+        log_rows(
+            conn,
+            ctx,
+            trigger.op_id,
+            table,
+            &ids,
+            "DELETE",
+            &json!({}),
+            None,
+        )
+        .await?;
+    }
+    let moved: Vec<String> = sqlx::query_scalar(
+        "UPDATE tasks SET parent_id = $3, server_updated_at = now()          WHERE user_id = $1 AND parent_id = $2 RETURNING id",
+    )
+    .bind(ctx.user_id)
+    .bind(trigger.id)
+    .bind(parent_id)
+    .fetch_all(&mut *conn)
+    .await?;
+    let changed = json!({ "parent_id": parent_id });
+    let previous = json!({ "parent_id": trigger.id });
+    log_rows(
+        conn,
+        ctx,
+        trigger.op_id,
+        "tasks",
+        &moved,
+        "PATCH",
+        &changed,
+        Some(previous),
+    )
+    .await
 }
 
 async fn soft_delete(
@@ -172,15 +249,30 @@ async fn log_cascade(
     ids: &[String],
     changed: &Value,
 ) -> Result<(), sqlx::Error> {
+    let previous = Some(json!({ "deleted_at": null }));
+    log_rows(conn, ctx, op_id, table, ids, "PATCH", changed, previous).await
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn log_rows(
+    conn: &mut PgConnection,
+    ctx: &OpContext<'_>,
+    op_id: i64,
+    table: &str,
+    ids: &[String],
+    operation: &str,
+    changed: &Value,
+    previous: Option<Value>,
+) -> Result<(), sqlx::Error> {
     for id in ids {
         let entry = Entry {
             op_id,
             table,
             row_id: id,
-            operation: "PATCH",
+            operation,
             status: Status::Cascade,
             changed,
-            previous: Some(json!({ "deleted_at": null })),
+            previous: previous.clone(),
         };
         changelog::record(conn, ctx, &entry).await?;
     }

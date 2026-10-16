@@ -45,10 +45,11 @@ async function confirm() {
     for (const e of timer.runningEntries.filter((x) => x.taskId === props.task.id)) {
       await timer.stop(e.id)
     }
-    await tasks.remove(props.task.id)
+    const title = props.task.title
+    // told before the stores reload, while this button is still mounted
+    await tasks.remove(props.task.id, () => emit('deleted'))
+    toasts.show({ message: t('taskInfo.deleted', { title }) })
     await refreshAfterTimeEdit()
-    toasts.show({ message: t('taskInfo.deleted', { title: props.task.title }) })
-    emit('deleted')
   } catch (e) {
     toasts.show({ message: t('taskInfo.deleteTaskFailed', { message: (e as Error).message }) })
   } finally {
