@@ -248,6 +248,33 @@ export async function updateTasks(
   })
 }
 
+export async function deleteTask(ctx: SqlContext, id: string): Promise<void> {
+  return ctx.db.transaction(async (tx) => {
+    const task = await first(
+      tx,
+      'SELECT parent_id FROM tasks WHERE id = ? AND deleted_at IS NULL',
+      [id],
+    )
+    if (!task) throw new Error(`task ${id} not found`)
+    const running = await exists(
+      tx,
+      'SELECT 1 FROM time_entries WHERE task_id = ? AND end_time IS NULL AND deleted_at IS NULL',
+      [id],
+    )
+    if (running) throw new Error(`task ${id} has a running timer`)
+    // its subtasks move up to where it was, rather than going with it
+    await tx.run('UPDATE tasks SET parent_id = ?2, updated_at = ?3 WHERE parent_id = ?1', [
+      id,
+      optStr(task, 'parent_id'),
+      ctx.clock.nowIso(),
+    ])
+    await tx.run('DELETE FROM time_entries WHERE task_id = ?', [id])
+    await tx.run('DELETE FROM task_tags WHERE task_id = ?', [id])
+    await tx.run('DELETE FROM task_links WHERE task_id = ?', [id])
+    await tx.run('DELETE FROM tasks WHERE id = ?', [id])
+  })
+}
+
 export async function setTaskDone(ctx: SqlContext, id: string, done: boolean): Promise<void> {
   return ctx.db.transaction(async (tx) => {
     const changed = await tx.run(

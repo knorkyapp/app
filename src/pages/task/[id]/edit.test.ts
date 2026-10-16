@@ -88,4 +88,14 @@ describe('Edit task page', () => {
     const wrapper = await mountAt('nope', pinia)
     expect(wrapper.find('[data-test="task-player"]').exists()).toBe(false)
   })
+
+  it('leaves for the tasks page once the task is deleted from its details', async () => {
+    const wrapper = await mountAt(taskId, pinia)
+    await wrapper.get('[data-test="task-delete"]').trigger('click')
+    await wrapper.get('[data-test="confirm-ok"]').trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.path).toBe('/')
+    expect((await (await getRepository()).listTasks()).some((t) => t.id === taskId)).toBe(false)
+  })
 })

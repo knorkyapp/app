@@ -900,6 +900,24 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       tasks.set(id, { ...t, done, updatedAt: clock.nowIso() })
     },
 
+    async deleteTask(id: string) {
+      const t = tasks.get(id)
+      if (!t || t.deletedAt !== null) throw new Error(`task ${id} not found`)
+      const own = [...entries.values()].filter((e) => e.taskId === id)
+      if (own.some((e) => e.endTime === null && e.deletedAt === null)) {
+        throw new Error(`task ${id} has a running timer`)
+      }
+      const now = clock.nowIso()
+      for (const child of tasks.values()) {
+        if (child.parentId === id)
+          tasks.set(child.id, { ...child, parentId: t.parentId, updatedAt: now })
+      }
+      for (const e of own) entries.delete(e.id)
+      taskTags.delete(id)
+      taskLinks.delete(id)
+      tasks.delete(id)
+    },
+
     // ---- task links ----
     async createTaskFromIssue(input: NewTask, link: NewTaskLink) {
       const v = newTaskLinkSchema.parse(link)

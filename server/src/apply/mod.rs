@@ -19,7 +19,7 @@ use sqlx::PgConnection;
 use self::cascade::Trigger;
 use self::failure::Failure;
 use self::rules::Adjusted;
-use self::validate::ValidOp;
+use self::validate::{OpKind, ValidOp};
 use self::write::{CurrentRow, WriteOutcome};
 use crate::changelog::{self, Entry, Status};
 use crate::schema::Columns;
@@ -140,6 +140,13 @@ async fn run(
             } => (op, inherited_deleted_at),
             Adjusted::Ignore(reason) => return ignored(conn, ctx, op, reason).await,
         };
+    let deletes_task = adjusted.kind == OpKind::Delete && adjusted.table == "tasks";
+    if deletes_task && cascade::has_running_entry(conn, ctx.user_id, &adjusted.id).await? {
+        return Err(Failure::Rejected {
+            code: 409,
+            reason: "a timer is running on the task".to_string(),
+        });
+    }
     if let Some(reason) = parents::missing_parent(conn, ctx.user_id, &adjusted).await? {
         return Err(Failure::Rejected {
             code: 409,
@@ -164,6 +171,13 @@ async fn run(
                 .and_then(Value::as_str);
             let after = rules::deleted_at_after(&adjusted, current.as_ref());
             cascade::after_write(conn, ctx, &trigger, before, after.as_deref()).await?;
+            if deletes_task {
+                let parent = current
+                    .as_ref()
+                    .and_then(|row| row.get("parent_id"))
+                    .and_then(Value::as_str);
+                cascade::after_task_delete(conn, ctx, &trigger, parent).await?;
+            }
             Ok(OpResult::Applied)
         }
         WriteOutcome::NoSuchRow => ignored(conn, ctx, op, "no such row".to_string()).await,
