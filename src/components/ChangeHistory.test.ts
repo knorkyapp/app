@@ -130,6 +130,105 @@ describe('ChangeHistory', () => {
     expect(rows[1]!.find('[data-test="change-line"]').exists()).toBe(false)
   })
 
+  it('joins the issue link’s status changes to the task’s, in words', async () => {
+    setActivePinia(createPinia())
+    useSettingsStore().dateFormat = 'iso'
+    useAccountStore().account = { subject: 'u1' } as never
+    useDeviceStore().id = 'me'
+    const sync = useSyncStore()
+    sync.status = { state: 'online' } as SyncStatusView
+    sync.history = vi.fn(async (table: string) =>
+      table === 'task_links'
+        ? [
+            record({
+              seq: 5,
+              changed: { status: 'done', status_name: 'merged' },
+              previous: { status: 'inProgress', status_name: 'open' },
+            }),
+            // made when the task was linked: nothing about its state
+            record({
+              seq: 1,
+              operation: 'PUT',
+              changed: { url: 'https://x', identifier: 'web#1' },
+              previous: null,
+            }),
+          ]
+        : [record({ seq: 3, changed: { title: 'Renamed' }, previous: { title: 'Old' } })],
+    )
+    i18n.global.locale.value = 'de'
+    const wrapper = mount(ChangeHistory, {
+      props: { table: 'tasks', rowId: 't1', link: { rowId: 't1:github', source: 'github' } },
+    })
+    await open(wrapper)
+
+    expect(sync.history).toHaveBeenCalledWith('task_links', 't1:github')
+    const rows = wrapper.findAll('[data-test="change-row"]')
+    expect(rows).toHaveLength(2)
+    expect(rows[0].text()).toContain('Issue-Status')
+    expect(rows[0].text()).toContain('Offen')
+    expect(rows[0].text()).toContain('Gemergt')
+    expect(rows[1].text()).toContain('Renamed')
+  })
+
+  function linkedSetup(linkHistory: () => Promise<ReturnType<typeof record>[]>) {
+    setActivePinia(createPinia())
+    useSettingsStore().dateFormat = 'iso'
+    useAccountStore().account = { subject: 'u1' } as never
+    useDeviceStore().id = 'me'
+    const sync = useSyncStore()
+    sync.status = { state: 'online' } as SyncStatusView
+    sync.history = vi.fn(async (table: string) =>
+      table === 'task_links'
+        ? linkHistory()
+        : [record({ seq: 3, changed: { title: 'Renamed' }, previous: { title: 'Old' } })],
+    )
+    return mount(ChangeHistory, {
+      props: { table: 'tasks', rowId: 't1', link: { rowId: 't1:github', source: 'github' } },
+    })
+  }
+
+  // the link's states are extra: the task's own history loaded fine
+  it('shows the task’s own history when the link’s cannot be read', async () => {
+    const wrapper = linkedSetup(async () => {
+      throw new Error('unknown table')
+    })
+    await open(wrapper)
+    const rows = wrapper.findAll('[data-test="change-row"]')
+    expect(rows).toHaveLength(1)
+    expect(rows[0].text()).toContain('Renamed')
+  })
+
+  // every device with the client open stores the same change it read
+  it('shows a status change several devices stored once', async () => {
+    const step = { changed: { status: 'done', status_name: 'merged' } }
+    const previous = { status: 'inProgress', status_name: 'open' }
+    const wrapper = linkedSetup(async () => [
+      record({ seq: 6, ...step, previous, deviceId: 'other' }),
+      record({ seq: 5, ...step, previous }),
+    ])
+    await open(wrapper)
+    const rows = wrapper.findAll('[data-test="change-row"]')
+    expect(rows).toHaveLength(2)
+    expect(rows[0].text()).toContain('Merged')
+    expect(rows[1].text()).toContain('Renamed')
+  })
+
+  // what the server really logs for the second device: the row as it then
+  // was, so its "before" already is the new state
+  it('shows a status change once when another device stored it after it was made', async () => {
+    const step = { changed: { status: 'done', status_name: 'merged' } }
+    const wrapper = linkedSetup(async () => [
+      record({ seq: 6, ...step, previous: { status: 'done', status_name: 'merged' } }),
+      record({ seq: 5, ...step, previous: { status: 'inProgress', status_name: 'open' } }),
+    ])
+    await open(wrapper)
+    const rows = wrapper.findAll('[data-test="change-row"]')
+    expect(rows).toHaveLength(2)
+    expect(rows[0].text()).toContain('Open')
+    expect(rows[0].text()).toContain('Merged')
+    expect(rows[1].text()).toContain('Renamed')
+  })
+
   it('is hidden when signed out', () => {
     const { wrapper } = setup([], { signedIn: false })
     expect(wrapper.find('[data-test="change-history"]').exists()).toBe(false)

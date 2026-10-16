@@ -16,6 +16,7 @@ import {
   type GithubAccess,
 } from './githubAccess'
 import { APP_NAME } from '@/config/app'
+import { githubState, githubStatus } from './issueStatus'
 
 export { GITHUB_ACCOUNT, GITHUB_ENDPOINT }
 /**
@@ -35,12 +36,14 @@ export const GITHUB_TOKEN_URL = `https://github.com/settings/tokens/new?scopes=r
 const PAGE_SIZE = 25
 
 /** What a GitHub search hit and a single issue both carry. */
-interface GithubNode {
+export interface GithubNode {
   number: number
   title: string
   html_url: string
   /** 'open' | 'closed' — the machine value, not a display name */
   state: string
+  /** why a closed issue was closed: 'completed', 'not_planned', 'duplicate' */
+  state_reason?: string | null
   draft?: boolean
   /** present only on pull requests; that is how the two are told apart */
   pull_request?: { merged_at: string | null } | null
@@ -67,7 +70,7 @@ export function parseIssueKey(key: string): { repo: string; number: string } | n
 }
 
 /** The owning repository, read off whichever URL the payload carries. */
-function repoOf(node: GithubNode): string | null {
+export function repoOf(node: GithubNode): string | null {
   const api = /\/repos\/([A-Za-z0-9._-]+\/[A-Za-z0-9._-]+)$/.exec(node.repository_url ?? '')
   if (api) return api[1]
   const html = /^https:\/\/[^/]+\/([A-Za-z0-9._-]+\/[A-Za-z0-9._-]+)\/(?:issues|pull)\//.exec(
@@ -80,17 +83,7 @@ function kindOf(node: GithubNode): IssueKind {
   return node.pull_request ? 'pull' : 'issue'
 }
 
-/** GitHub's `state` is a machine value, so unlike Linear's workspace-defined
- *  state names it is ours to render. Merged and draft are states users think in
- *  even though the API keeps them in separate fields. */
-function stateOf(node: GithubNode): string {
-  if (node.pull_request?.merged_at) return 'Merged'
-  if (node.state === 'closed') return 'Closed'
-  if (node.draft) return 'Draft'
-  return 'Open'
-}
-
-function toIssue(node: GithubNode, repo: string): ExternalIssue {
+export function toIssue(node: GithubNode, repo: string): ExternalIssue {
   return {
     source: 'github',
     externalId: issueKey(repo, node.number),
@@ -99,7 +92,12 @@ function toIssue(node: GithubNode, repo: string): ExternalIssue {
     identifier: `${repo.split('/')[1]}#${node.number}`,
     title: node.title,
     url: node.html_url,
-    stateName: stateOf(node),
+    // GitHub's state is a machine value, so unlike Linear's workspace-defined
+    // names it is ours to word: the screen translates it (useIssueStateLabel).
+    // Merged and draft are states users think in even though the API keeps
+    // them in separate fields.
+    stateName: githubState(node),
+    status: githubStatus(node),
     kind: kindOf(node),
   }
 }
@@ -153,7 +151,7 @@ interface ExecuteOptions {
 /** One GET, with every failure mode GitHub can produce already normalised into
  *  an IssueApiError. Shared by search, suggest and get so a change to the
  *  rate-limit or auth handling can't drift apart. */
-async function execute<T>(
+export async function execute<T>(
   access: GithubAccess,
   path: string,
   signal?: AbortSignal,
@@ -275,16 +273,35 @@ export async function canAccessRepo(
   return found !== null
 }
 
-/** The repo scope, as search qualifiers. Repeated `repo:` terms are OR'd by
- *  GitHub, which is exactly "any of the repositories I configured". */
-function repoScope(repos: string[]): string {
-  return repos.map((r) => `repo:${r}`).join(' ')
+/** The repo scope, as search qualifiers: "any of the repositories I
+ *  configured". With `advanced_search` a space between two `repo:` terms is
+ *  an AND — no issue is in two repositories — so more than one is spelled
+ *  out as an OR group. */
+/**
+ * GitHub allows five AND/OR/NOT operators per query. Five `repo:` terms take
+ * four ORs, which leaves one for the AND joining them to the rest of the
+ * query, should GitHub count an implicit one.
+ */
+export const REPOS_PER_QUERY = 5
+
+/** The repositories in groups small enough for one query each. */
+export function repoGroups(repos: string[]): string[][] {
+  const groups: string[][] = []
+  for (let i = 0; i < repos.length; i += REPOS_PER_QUERY) {
+    groups.push(repos.slice(i, i + REPOS_PER_QUERY))
+  }
+  return groups
 }
 
-function searchPath(q: string, sorted: boolean): string {
+export function repoScope(repos: string[]): string {
+  const terms = repos.map((r) => `repo:${r}`)
+  return terms.length > 1 ? `(${terms.join(' OR ')})` : terms.join('')
+}
+
+export function searchPath(q: string, sorted: boolean, perPage = PAGE_SIZE): string {
   const params = new URLSearchParams({
     q,
-    per_page: String(PAGE_SIZE),
+    per_page: String(perPage),
     // GitHub's issue search moved to the advanced syntax in 2025; asking for it
     // explicitly keeps this on the supported path rather than a legacy default.
     advanced_search: 'true',
@@ -304,6 +321,20 @@ export function createGithubProvider(transport?: Transport): IssueProvider {
 }
 
 export function createGithubProviderOver(access: GithubAccess): IssueProvider {
+  /** One search per group of repositories, at the same time; their hits together. */
+  async function searchEach(
+    repos: string[],
+    path: (scope: string) => string,
+    signal?: AbortSignal,
+  ): Promise<GithubNode[]> {
+    const answers = await Promise.all(
+      repoGroups(repos).map((group) =>
+        execute<{ items?: GithubNode[] }>(access, path(repoScope(group)), signal),
+      ),
+    )
+    return answers.flatMap((a) => a?.items ?? [])
+  }
+
   return {
     id: 'github',
 
@@ -321,28 +352,27 @@ export function createGithubProviderOver(access: GithubAccess): IssueProvider {
       if (repos.length === 0) return []
       // The term goes in unquoted so a user's own qualifiers ("label:bug",
       // "author:dana") still work — the box searches GitHub, not a substring.
-      const data = await execute<{ items?: GithubNode[] }>(
-        access,
-        searchPath(`${query} ${repoScope(repos)}`, false),
-        signal,
+      return toIssues(
+        await searchEach(repos, (scope) => searchPath(`${query} ${scope}`, false), signal),
       )
-      return toIssues(data?.items ?? [])
     },
 
     async suggest(options: SuggestOptions, signal?: AbortSignal) {
       const repos = await loadRepos()
       if (repos.length === 0) return []
-      const terms = [repoScope(repos)]
+      const filters: string[] = []
       // assignee:@me resolves against the token's own user, so no configured
       // username is needed — the same trick as Linear's `viewer`.
-      if (options.assignedToMe) terms.push('assignee:@me')
-      if (options.openOnly) terms.push('is:open')
-      const data = await execute<{ items?: GithubNode[] }>(
-        access,
-        searchPath(terms.join(' '), true),
+      if (options.assignedToMe) filters.push('assignee:@me')
+      if (options.openOnly) filters.push('is:open')
+      const nodes = await searchEach(
+        repos,
+        (scope) => searchPath([scope, ...filters].join(' '), true),
         signal,
       )
-      return toIssues(data?.items ?? [])
+      // one list, latest first, as a single search would have answered
+      nodes.sort((a, b) => (b.updated_at ?? '').localeCompare(a.updated_at ?? ''))
+      return toIssues(nodes.slice(0, PAGE_SIZE))
     },
 
     // A number, not a search term: GitHub's search would happily return every

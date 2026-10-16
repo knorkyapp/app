@@ -46,7 +46,7 @@ async function seedEveryTable(repo: TestSqlRepository): Promise<void> {
   exec(repo, `INSERT INTO task_tags VALUES ('tt1', ?, 'tag1', NULL)`, task.id)
   exec(
     repo,
-    `INSERT INTO task_links VALUES ('l1', ?, 'linear', 'ext-1', 'ENG-1', 'https://x', ?, '{"keep":1}')`,
+    `INSERT INTO task_links VALUES ('l1', ?, 'linear', 'ext-1', 'ENG-1', 'https://x', ?, 'done', 'Done', '{"keep":1}')`,
     task.id,
     T,
   )

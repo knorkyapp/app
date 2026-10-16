@@ -10,6 +10,7 @@ const detail = (identifier: string, url: string): IssueDetail => ({
   title: 'An issue',
   url,
   stateName: 'Todo',
+  status: null,
   kind: 'issue',
   description: null,
   assigneeName: null,

@@ -5,6 +5,7 @@ import { X } from '@lucide/vue'
 import { SOURCE_LOGOS } from '@/components/icons/sourceLogo'
 import { issueErrorMessage } from '@/integrations/issues/errorMessage'
 import { toTaskLink, type ExternalIssue } from '@/integrations/issues/types'
+import { useIssueStateLabel } from '@/composables/useIssueStateLabel'
 import type { LookupState } from '@/integrations/issues/useIssueLookup'
 import type { TaskLink } from '@/storage/Repository'
 import IssueBadge from '@/components/IssueBadge.vue'
@@ -24,6 +25,13 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ create: [issue: ExternalIssue]; dismiss: [] }>()
 const { t } = useI18n()
+const stateLabel = useIssueStateLabel()
+/** Each candidate's state in words, by its place in the list. */
+const candidateStates = computed(() =>
+  props.lookup.kind === 'choose'
+    ? props.lookup.candidates.map((c) => stateLabel(c.source, c.stateName, c.status))
+    : [],
+)
 
 /** The badge the created task will carry, in the shape IssueBadge reads. */
 const badgeLink = computed<TaskLink | null>(() =>
@@ -90,7 +98,7 @@ const lookupNote = computed(() => {
     <div v-else-if="lookup.kind === 'choose'" class="issue-choices" data-test="task-issue-choices">
       <span class="issue-pick">{{ $t('taskInfo.connectPick') }}</span>
       <button
-        v-for="candidate in lookup.candidates"
+        v-for="(candidate, i) in lookup.candidates"
         :key="candidate.externalId"
         type="button"
         class="issue-line choice"
@@ -100,7 +108,7 @@ const lookupNote = computed(() => {
         <component :is="lookupLogo" class="issue-logo" />
         <span class="issue-ident">{{ candidate.identifier }}</span>
         <span class="issue-text" :title="candidate.title">{{ candidate.title }}</span>
-        <span v-if="candidate.stateName" class="issue-state">{{ candidate.stateName }}</span>
+        <span v-if="candidateStates[i]" class="issue-state">{{ candidateStates[i] }}</span>
       </button>
     </div>
 

@@ -11,6 +11,7 @@ function issue(over: Partial<ExternalIssue> = {}): ExternalIssue {
     title: 'Fix the thing',
     url: 'https://linear.app/x/issue/ENG-555',
     stateName: 'Todo',
+    status: null,
     kind: 'issue',
     ...over,
   }

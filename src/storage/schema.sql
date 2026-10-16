@@ -141,6 +141,12 @@ CREATE TABLE IF NOT EXISTS task_links (
   identifier  TEXT,
   url         TEXT,
   linked_at   TEXT NOT NULL,
+  -- The issue's state as the tracker last reported it, for the task's badge:
+  -- `status` one of backlog/todo/inProgress/done/canceled, `status_name` the
+  -- tracker's own name for it (Linear's workflow state, GitHub's state).
+  -- Both null until the first status sync.
+  status      TEXT,
+  status_name TEXT,
   _extra      TEXT
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_task_links_pair ON task_links(task_id, source);

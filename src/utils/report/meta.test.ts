@@ -55,6 +55,8 @@ describe('buildMetaIndex', () => {
           identifier: 'ENG-123',
           url: 'https://linear.app/issue/ENG-123',
           linkedAt: '2026-01-01T00:00:00.000Z',
+          status: null,
+          statusName: null,
         },
       ],
     })
