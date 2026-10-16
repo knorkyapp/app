@@ -170,6 +170,24 @@ describe('Month report page', () => {
     expect(drawer.find('[data-test="drawer-title"]').text()).toBe('Build login')
   })
 
+  it('drops time deleted in the task sidebar from the report', async () => {
+    await seedClient('Acme', 'Build login', 'Website', 2)
+    const wrapper = await mountReport('/report/2026-07', pinia)
+    await wrapper.find('[data-test="report-task-open"]').trigger('click')
+    await flushPromises()
+
+    const drawer = wrapper.find('[data-test="task-drawer"]')
+    if (drawer.find('[data-test="history-toggle"]').exists())
+      await drawer.find('[data-test="history-toggle"]').trigger('click')
+    await drawer.find('[data-test="history-delete"]').trigger('click')
+    await flushPromises()
+    const ok = wrapper.find('[data-test="confirm-ok"]')
+    if (ok.exists()) await ok.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="report-empty"]').exists()).toBe(true)
+  })
+
   it('stacks the linked issue id above the task title, with a copy button', async () => {
     await seedClient('Acme', 'Build login', 'Website', 2, 0, {
       source: 'linear',
