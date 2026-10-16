@@ -21,8 +21,9 @@ export interface CommandDeps {
   ui: ReturnType<typeof useUiStore>
   timerControls: { toggle(): Promise<void>; stopAll(): Promise<void> }
   desktop: boolean
-  /** whether any project exists yet, i.e. whether Add Task has anywhere to put a task */
-  hasProjects: () => boolean
+  /** whether Add Task has anywhere to put a task: a project, or a client (whose
+   *  tasks need none) */
+  canAddTask: () => boolean
   openKeymapFile: () => void | Promise<void>
   quit: () => void | Promise<void>
   togglePanel: (id: string) => void
@@ -71,7 +72,7 @@ export function createCommands(deps: CommandDeps): Map<string, Command> {
 
   return new Map<string, Command>([
     define('search.open', () => deps.ui.openSearch()),
-    define('task.new', () => deps.ui.openAddTask(), { enabled: () => deps.hasProjects() }),
+    define('task.new', () => deps.ui.openAddTask(), { enabled: () => deps.canAddTask() }),
     define('timer.toggle', () => deps.timerControls.toggle(), { globalCapable: true }),
     define('timer.stopAll', () => deps.timerControls.stopAll()),
     define('sidebar.toggle', () => {

@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
+import { defaultProjectId, isDefaultProject } from '@/domain/defaultProject'
 import type { Clock, IdGen, Repository } from './Repository'
 import type { SavedView, TimeEntry } from '@/domain/types'
 import { IssueAlreadyLinkedError, TaskAlreadyLinkedError } from './linkErrors'
@@ -1712,6 +1713,55 @@ export function repositoryContract(name: string, createRepo: RepositoryFactory):
       await repo.stopTimer(a.id, 60_000)
 
       await expect(repo.claimRunningEntry(a.id, 'device-b')).rejects.toThrow(/not running/i)
+    })
+  })
+
+  describe(`${name} — ensureDefaultProject`, () => {
+    async function seed() {
+      const repo = createRepo()
+      const workspaceId = await seedWorkspace(repo)
+      const client = await repo.createClient({ workspaceId, name: 'Acme', color: '#ff0000' })
+      return { repo, workspaceId, client }
+    }
+    const input = (clientId: string) => ({ clientId, name: 'No project' })
+
+    it("makes the client's no-project project, with the derived id, in its workspace", async () => {
+      const { repo, workspaceId, client } = await seed()
+      const p = await repo.ensureDefaultProject(input(client.id))
+      expect(p).toMatchObject({
+        id: defaultProjectId(client.id),
+        workspaceId,
+        clientId: client.id,
+        name: 'No project',
+        color: '#ff0000', // the client's
+        hourlyRateCents: null, // the client's rate applies
+        archived: false,
+      })
+      expect(isDefaultProject(p)).toBe(true)
+      const task = await repo.createTask({ projectId: p.id, title: 'Call back' })
+      expect(task.projectId).toBe(p.id)
+    })
+
+    it('returns the same project again, and writes nothing', async () => {
+      const { repo, client } = await seed()
+      const first = await repo.ensureDefaultProject(input(client.id))
+      const again = await repo.ensureDefaultProject({ ...input(client.id), name: 'Other' })
+      expect(again).toEqual(first)
+      expect((await repo.listProjects()).filter((p) => p.id === first.id)).toHaveLength(1)
+    })
+
+    it('brings an archived one back', async () => {
+      const { repo, client } = await seed()
+      const p = await repo.ensureDefaultProject(input(client.id))
+      await repo.archiveProject(p.id)
+      expect((await repo.listProjects()).some((x) => x.id === p.id)).toBe(false)
+      await repo.ensureDefaultProject(input(client.id))
+      expect((await repo.listProjects()).some((x) => x.id === p.id)).toBe(true)
+    })
+
+    it('refuses a client that does not exist', async () => {
+      const { repo } = await seed()
+      await expect(repo.ensureDefaultProject(input('nope'))).rejects.toThrow(/not found/i)
     })
   })
 

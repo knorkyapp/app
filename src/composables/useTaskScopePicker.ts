@@ -4,6 +4,12 @@ import type { Client, Project, Workspace } from '@/domain/types'
 import { useClientsStore } from '@/stores/clients'
 import { useProjectsStore } from '@/stores/projects'
 import { pickPresetColor } from '@/utils/colors'
+import {
+  clientOfDefaultProject,
+  defaultProjectId,
+  isDefaultProject,
+  isDefaultProjectId,
+} from '@/domain/defaultProject'
 import type { PillOption } from '@/components/SelectPill.vue'
 
 // pseudo-id for the "no client" bucket, which hosts client-less (loose) projects
@@ -38,13 +44,20 @@ export function useTaskScopePicker(props: TaskScopeInput, focusAfterProject: () 
    * nothing to offer and is not shown.
    */
   const clientHidden = presetProject !== undefined && presetProject.clientId == null
+  /** The preset client, or the one the preset project (made yet or not) belongs to. */
+  const presetClientId =
+    props.presetClientId ??
+    presetProject?.clientId ??
+    (props.presetProjectId && isDefaultProjectId(props.presetProjectId)
+      ? clientOfDefaultProject(props.presetProjectId)
+      : undefined)
 
   const workspaceOptions = computed<PillOption[]>(() =>
     props.workspaces.map((w) => ({ id: w.id, label: w.name, color: w.color })),
   )
 
   const initialWorkspace = (() => {
-    const presetClient = props.clients.find((c) => c.id === props.presetClientId)
+    const presetClient = props.clients.find((c) => c.id === presetClientId)
     if (presetClient && !clientHidden) return presetClient.workspaceId
     if (presetProject) return presetProject.workspaceId
     if (props.presetWorkspaceId) return props.presetWorkspaceId
@@ -56,7 +69,25 @@ export function useTaskScopePicker(props: TaskScopeInput, focusAfterProject: () 
     if (bucketId === NO_CLIENT_ID) {
       return props.projects.filter((p) => p.clientId == null && p.workspaceId === workspaceId.value)
     }
-    return props.projects.filter((p) => p.clientId === bucketId)
+    return props.projects.filter((p) => p.clientId === bucketId && !isDefaultProject(p))
+  }
+
+  /**
+   * Where a task can go: for a client, "no project" first — its no-project
+   * project, by the id it has or will have once the task makes it
+   * (useCreateTask) — then its projects.
+   */
+  function targetsOf(bucketId: string): PillOption[] {
+    const projects = projectsOf(bucketId).map((p) => ({ id: p.id, label: p.name, color: p.color }))
+    if (bucketId === NO_CLIENT_ID || !bucketId) return projects
+    return [{ id: defaultProjectId(bucketId), label: t('task.noProject') }, ...projects]
+  }
+
+  /** A client's first project, or "no project" when it has none. */
+  function firstTargetOf(bucketId: string): string {
+    const projects = projectsOf(bucketId)
+    if (projects.length > 0 || bucketId === NO_CLIENT_ID) return projects[0]?.id ?? ''
+    return targetsOf(bucketId)[0]?.id ?? ''
   }
 
   // every client in the workspace can host a new task (inline-create can always
@@ -81,12 +112,10 @@ export function useTaskScopePicker(props: TaskScopeInput, focusAfterProject: () 
     // any real client in the selected workspace is a valid preset, even one
     // with zero projects yet (its first project can be inline-created)
     if (
-      props.presetClientId &&
-      props.clients.some(
-        (c) => c.id === props.presetClientId && c.workspaceId === workspaceId.value,
-      )
+      presetClientId &&
+      props.clients.some((c) => c.id === presetClientId && c.workspaceId === workspaceId.value)
     ) {
-      return props.presetClientId
+      return presetClientId
     }
     return firstBucket()
   })()
@@ -98,30 +127,25 @@ export function useTaskScopePicker(props: TaskScopeInput, focusAfterProject: () 
     clientId.value = firstBucket()
   })
 
-  // the bucket's real projects, plus the "＋ new project" action
-  const projectOptions = computed<PillOption[]>(() => {
-    const opts: PillOption[] = projectsOf(clientId.value).map((p) => ({
-      id: p.id,
-      label: p.name,
-      color: p.color,
-    }))
-    opts.push({ id: NEW_PROJECT, label: t('task.newProject') })
-    return opts
-  })
+  // where the task can go, plus the "＋ new project" action
+  const projectOptions = computed<PillOption[]>(() => [
+    ...targetsOf(clientId.value),
+    { id: NEW_PROJECT, label: t('task.newProject') },
+  ])
 
   const initialProject = (() => {
-    const opts = projectsOf(initialClient)
+    const opts = targetsOf(initialClient)
     if (props.presetProjectId && opts.some((p) => p.id === props.presetProjectId)) {
       return props.presetProjectId
     }
-    return opts[0]?.id ?? ''
+    return firstTargetOf(initialClient)
   })()
   const projectId: Ref<string> = ref(initialProject)
 
-  // switching client jumps to that client's first REAL project (never the
-  // trailing "＋ new project" action, which projectOptions always appends)
+  // switching client jumps to that client's first project, or "no project"
+  // (never the trailing "＋ new project" action)
   watch(clientId, () => {
-    projectId.value = projectsOf(clientId.value)[0]?.id ?? ''
+    projectId.value = firstTargetOf(clientId.value)
   })
 
   // inline "＋ new client" / "＋ new project" — flips the pill into a name-only
