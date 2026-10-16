@@ -75,12 +75,13 @@ const emit = defineEmits<{ toggle: [] }>()
 }
 /* A day that carried its share, in the cell's own tier colour so the tick
    belongs to the day it sits on rather than floating over it. Pinned to the
-   bottom-left corner: out of the way of the numbers, and on the same spot in
-   every cell, so a glance down a week reads as a row of ticks. */
+   top-right corner, beside the centred day number: the lines below it are
+   where the numbers are, and on today's cell they fill the whole width. The
+   same spot in every cell, so a glance down a week reads as a row of ticks. */
 .day-won {
   position: absolute;
-  left: 3px;
-  bottom: 3px;
+  top: 2px;
+  right: 2px;
   color: inherit;
   opacity: 1;
 }
