@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises, mount } from '@vue/test-utils'
-import InvoiceExportModal from './InvoiceExportModal.vue'
+import InvoiceExport from './InvoiceExport.vue'
 import { dayIso, todayKey } from '@/utils/report/toInvoiceDraft'
 import { LexwareApiError } from '@/integrations/lexware/types'
 import { SecretUnavailableError } from '@/integrations/secrets'
@@ -111,13 +111,13 @@ const sentBefore = {
   createdAt: '2026-09-30T10:00:00.000Z',
 }
 
-const mountModal = (props: Record<string, unknown> = {}) =>
-  mount(InvoiceExportModal, {
+const mountExport = (props: Record<string, unknown> = {}) =>
+  mount(InvoiceExport, {
     props: { report: report(), client: client(), monthKey: '2026-09', ...props },
     global: { stubs: { RouterLink: true } },
   })
 
-describe('InvoiceExportModal', () => {
+describe('InvoiceExport', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
@@ -129,7 +129,7 @@ describe('InvoiceExportModal', () => {
   })
 
   it('previews one line per task with its hours and rate', async () => {
-    const wrapper = mountModal()
+    const wrapper = mountExport()
     await flushPromises()
     const rows = wrapper.findAll('[data-test="invoice-line"]')
     expect(rows).toHaveLength(1)
@@ -144,14 +144,14 @@ describe('InvoiceExportModal', () => {
     // chain is still pending. Treating this window as "not blocked" would let
     // the preview compute a draft from a client that has not cleared any of
     // the checks yet.
-    const wrapper = mountModal()
+    const wrapper = mountExport()
     expect(wrapper.find('[data-test="invoice-blocked"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="invoice-send"]').exists()).toBe(false)
   })
 
   it('blocks when no API key is stored, and points at settings', async () => {
     getSecret.mockResolvedValue(null)
-    const wrapper = mountModal()
+    const wrapper = mountExport()
     await flushPromises()
     const blocked = wrapper.find('[data-test="invoice-blocked"]')
     expect(blocked.attributes('data-reason')).toBe('noKey')
@@ -160,7 +160,7 @@ describe('InvoiceExportModal', () => {
   })
 
   it('blocks when the client has no Lexware contact, and points at the client', async () => {
-    const wrapper = mountModal({ client: client({ lexwareContactId: null }) })
+    const wrapper = mountExport({ client: client({ lexwareContactId: null }) })
     await flushPromises()
     expect(wrapper.find('[data-test="invoice-blocked"]').attributes('data-reason')).toBe(
       'noContact',
@@ -170,14 +170,14 @@ describe('InvoiceExportModal', () => {
   })
 
   it('blocks a non-EUR report before the API can refuse it', async () => {
-    const wrapper = mountModal({ report: report({ currency: 'USD' }) })
+    const wrapper = mountExport({ report: report({ currency: 'USD' }) })
     await flushPromises()
     expect(wrapper.find('[data-test="invoice-blocked"]').attributes('data-reason')).toBe('currency')
     expect(createDraftInvoice).not.toHaveBeenCalled()
   })
 
   it('blocks a month with nothing tracked', async () => {
-    const wrapper = mountModal({ report: report({ tasks: [], ms: 0, earnedCents: 0 }) })
+    const wrapper = mountExport({ report: report({ tasks: [], ms: 0, earnedCents: 0 }) })
     await flushPromises()
     expect(wrapper.find('[data-test="invoice-blocked"]').attributes('data-reason')).toBe('empty')
   })
@@ -193,7 +193,7 @@ describe('InvoiceExportModal', () => {
       currency: 'EUR',
       createdAt: '2026-09-30T10:00:00.000Z',
     })
-    const wrapper = mountModal()
+    const wrapper = mountExport()
     await flushPromises()
     expect(wrapper.find('[data-test="invoice-already"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="invoice-send"]').attributes('disabled')).toBeDefined()
@@ -204,7 +204,7 @@ describe('InvoiceExportModal', () => {
   it('dates the invoice today unless another day is picked', async () => {
     createDraftInvoice.mockResolvedValue({ id: 'inv-1', resourceUri: 'x' })
     record.mockResolvedValue({ externalId: 'inv-1' })
-    const wrapper = mountModal()
+    const wrapper = mountExport()
     await flushPromises()
 
     const field = wrapper.find<HTMLInputElement>('[data-test="invoice-date"]')
@@ -218,7 +218,7 @@ describe('InvoiceExportModal', () => {
   })
 
   it('does not send without a date', async () => {
-    const wrapper = mountModal()
+    const wrapper = mountExport()
     await flushPromises()
 
     await wrapper.find('[data-test="invoice-date"]').setValue('')
@@ -230,7 +230,7 @@ describe('InvoiceExportModal', () => {
   it('counts a month as not invoiced once Lexware no longer has the invoice', async () => {
     latestFor.mockReturnValue(sentBefore)
     invoiceStatus.mockResolvedValue('deleted')
-    const wrapper = mountModal()
+    const wrapper = mountExport()
     await flushPromises()
 
     expect(invoiceStatus).toHaveBeenCalledWith('inv-old')
@@ -242,7 +242,7 @@ describe('InvoiceExportModal', () => {
   it('keeps the warning when Lexware cannot say whether the invoice is still there', async () => {
     latestFor.mockReturnValue(sentBefore)
     invoiceStatus.mockResolvedValue('unknown')
-    const wrapper = mountModal()
+    const wrapper = mountExport()
     await flushPromises()
 
     expect(wrapper.find('[data-test="invoice-already"]').exists()).toBe(true)
@@ -253,7 +253,7 @@ describe('InvoiceExportModal', () => {
     latestFor.mockReturnValue(sentBefore)
     let answer: (status: string) => void = () => {}
     invoiceStatus.mockReturnValue(new Promise((resolve) => (answer = resolve)))
-    const wrapper = mountModal()
+    const wrapper = mountExport()
     await flushPromises()
 
     expect(wrapper.find('[data-test="invoice-send"]').exists()).toBe(false)
@@ -265,7 +265,7 @@ describe('InvoiceExportModal', () => {
   it('sends the draft, records it once, and offers the permalink', async () => {
     createDraftInvoice.mockResolvedValue({ id: 'inv-1', resourceUri: 'x' })
     record.mockResolvedValue({ externalId: 'inv-1' })
-    const wrapper = mountModal()
+    const wrapper = mountExport()
     await flushPromises()
     await wrapper.find('[data-test="invoice-send"]').trigger('click')
     await flushPromises()
@@ -285,9 +285,9 @@ describe('InvoiceExportModal', () => {
     )
   })
 
-  it('keeps the modal open and genuinely retryable after a failure, recording nothing', async () => {
+  it('stays open and genuinely retryable after a failure, recording nothing', async () => {
     createDraftInvoice.mockRejectedValueOnce(new LexwareApiError('notFound', 'gone', 404))
-    const wrapper = mountModal()
+    const wrapper = mountExport()
     await flushPromises()
     await wrapper.find('[data-test="invoice-send"]').trigger('click')
     await flushPromises()
@@ -322,7 +322,7 @@ describe('InvoiceExportModal', () => {
         'lineItems[0].name: too long',
       ]),
     )
-    const wrapper = mountModal()
+    const wrapper = mountExport()
     await flushPromises()
     await wrapper.find('[data-test="invoice-send"]').trigger('click')
     await flushPromises()
@@ -344,7 +344,7 @@ describe('InvoiceExportModal', () => {
 
   it('says before sending that a small business can only invoice VAT-free', async () => {
     fetchTaxRequirement.mockResolvedValue({ taxType: 'vatfree', reason: 'smallBusiness' })
-    const wrapper = mountModal()
+    const wrapper = mountExport()
     await flushPromises()
 
     expect(wrapper.find('[data-test="invoice-blocked"]').attributes('data-reason')).toBe('taxType')
@@ -356,7 +356,7 @@ describe('InvoiceExportModal', () => {
 
   it('lets a VAT-free client of a small business send', async () => {
     fetchTaxRequirement.mockResolvedValue({ taxType: 'vatfree', reason: 'smallBusiness' })
-    const wrapper = mountModal({ client: client({ taxType: 'vatfree' }) })
+    const wrapper = mountExport({ client: client({ taxType: 'vatfree' }) })
     await flushPromises()
 
     expect(wrapper.find('[data-test="invoice-blocked"]').exists()).toBe(false)
@@ -371,7 +371,7 @@ describe('InvoiceExportModal', () => {
     // catch it later since nothing was recorded. The screen must say so.
     createDraftInvoice.mockResolvedValue({ id: 'inv-1', resourceUri: 'x' })
     record.mockRejectedValue(new Error('disk full'))
-    const wrapper = mountModal()
+    const wrapper = mountExport()
     await flushPromises()
     await wrapper.find('[data-test="invoice-send"]').trigger('click')
     await flushPromises()
@@ -396,7 +396,7 @@ describe('InvoiceExportModal', () => {
     })
     createDraftInvoice.mockResolvedValue({ id: 'inv-2', resourceUri: 'x' })
     record.mockResolvedValue({ externalId: 'inv-2' })
-    const wrapper = mountModal()
+    const wrapper = mountExport()
     await flushPromises()
     expect(wrapper.find('[data-test="invoice-already"]').exists()).toBe(true)
 
@@ -415,7 +415,7 @@ describe('InvoiceExportModal', () => {
     createDraftInvoice.mockRejectedValue(
       new LexwareApiError('createdUnverifiable', 'unreadable body'),
     )
-    const wrapper = mountModal()
+    const wrapper = mountExport()
     await flushPromises()
     await wrapper.find('[data-test="invoice-send"]').trigger('click')
     await flushPromises()
@@ -430,7 +430,7 @@ describe('InvoiceExportModal', () => {
 
   it('falls back to the generic message when the failure is not a Lexware error', async () => {
     createDraftInvoice.mockRejectedValue(new TypeError('boom'))
-    const wrapper = mountModal()
+    const wrapper = mountExport()
     await flushPromises()
     await wrapper.find('[data-test="invoice-send"]').trigger('click')
     await flushPromises()
@@ -444,7 +444,7 @@ describe('InvoiceExportModal', () => {
     // `load()` swallows its failure into `error`. Ignoring that presents a
     // failed read as a clean "never invoiced" month — one click to a duplicate.
     loadError.value = 'database is locked'
-    const wrapper = mountModal()
+    const wrapper = mountExport()
     await flushPromises()
 
     expect(wrapper.find('[data-test="invoice-history-unknown"]').exists()).toBe(true)
@@ -453,9 +453,9 @@ describe('InvoiceExportModal', () => {
     expect(wrapper.find('[data-test="invoice-send"]').attributes('disabled')).toBeUndefined()
   })
 
-  it('says so when there is no credential store, instead of showing an empty modal', async () => {
+  it('says so when there is no credential store, instead of showing an empty page', async () => {
     getSecret.mockRejectedValue(new SecretUnavailableError('no credential store'))
-    const wrapper = mountModal()
+    const wrapper = mountExport()
     await flushPromises()
 
     expect(wrapper.find('[data-test="invoice-key-error"]').attributes('data-kind')).toBe(
@@ -468,7 +468,7 @@ describe('InvoiceExportModal', () => {
 
   it('falls back to the generic message when the key read fails some other way', async () => {
     getSecret.mockRejectedValue(new Error('keychain is locked'))
-    const wrapper = mountModal()
+    const wrapper = mountExport()
     await flushPromises()
 
     expect(wrapper.find('[data-test="invoice-key-error"]').attributes('data-kind')).toBe('unknown')
@@ -477,7 +477,7 @@ describe('InvoiceExportModal', () => {
   it('previews the lines that will actually be sent, and sums to the printed total', async () => {
     // The mapper drops a line whose hours round to 0.00. Showing it anyway
     // prints a row Lexware never sees and a money column that does not add up.
-    const wrapper = mountModal({
+    const wrapper = mountExport({
       report: report({
         ms: 8_898_000,
         earnedCents: 26_089,
@@ -533,11 +533,11 @@ describe('InvoiceExportModal', () => {
   })
 
   it('shows the rounding notice only when the two totals disagree', async () => {
-    const agreeing = mountModal()
+    const agreeing = mountExport()
     await flushPromises()
     expect(agreeing.find('[data-test="invoice-rounding"]').exists()).toBe(false)
 
-    const drifting = mountModal({
+    const drifting = mountExport({
       report: report({
         earnedCents: 14660,
         ms: 5_555_000,
@@ -557,5 +557,32 @@ describe('InvoiceExportModal', () => {
     })
     await flushPromises()
     expect(drifting.find('[data-test="invoice-rounding"]').exists()).toBe(true)
+  })
+})
+
+describe('InvoiceExport, leaving', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.clearAllMocks()
+    getSecret.mockResolvedValue('key-1')
+    fetchTaxRequirement.mockResolvedValue(null)
+    invoiceStatus.mockResolvedValue('exists')
+    latestFor.mockReturnValue(null)
+    loadError.value = null
+  })
+
+  it('asks to leave from Cancel', async () => {
+    const wrapper = mountExport()
+    await flushPromises()
+    await wrapper.get('[data-test="invoice-close"]').trigger('click')
+    expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+
+  it('lets a fix-it link navigate by itself, without asking to leave as well', async () => {
+    getSecret.mockResolvedValue(null)
+    const wrapper = mountExport()
+    await flushPromises()
+    await wrapper.get('[data-test="invoice-fix-key"]').trigger('click')
+    expect(wrapper.emitted('close')).toBeUndefined()
   })
 })
