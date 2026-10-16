@@ -191,7 +191,8 @@ describe('StatusBar', () => {
       }
       await wrapper.vm.$nextTick()
 
-      expect(wrapper.get('[data-test="sync-indicator"]').text()).toContain(
+      // an icon; its words are the link's name
+      expect(wrapper.get('[data-test="sync-label"]').attributes('aria-label')).toBe(
         'Offline — changes are kept',
       )
     })
