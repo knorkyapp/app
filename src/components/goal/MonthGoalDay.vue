@@ -1,0 +1,183 @@
+<script setup lang="ts">
+import { CircleCheck } from '@lucide/vue'
+import type { MonthPlanDay } from '@/utils/workGoal'
+
+// One day of the month plan's calendar: its number, what it holds, and a tap
+// that counts it as a working day or not.
+defineProps<{
+  day: MonthPlanDay & { amount: string; sub: string | null; won: boolean; title: string }
+  /** The grid column of the month's first day; the rest flow on from it. */
+  column?: number
+}>()
+const emit = defineEmits<{ toggle: [] }>()
+</script>
+
+<template>
+  <button
+    type="button"
+    class="day-card pace-cell"
+    :class="[
+      day.isPast ? `tier-${day.tier}` : null,
+      { today: day.isToday, off: !day.isWorking, past: day.isPast },
+    ]"
+    :data-test="`goal-month-day-${day.dateKey}`"
+    :title="day.title"
+    :aria-pressed="day.isWorking"
+    :style="column ? { gridColumnStart: column } : undefined"
+    @click="emit('toggle')"
+  >
+    <span class="pace-day-head">
+      <span class="pace-day-num">{{ day.dayOfMonth }}</span>
+    </span>
+    <!-- this day carried its share of the month; the tint says the same
+         thing, and colour alone should never have to. It sits in the
+         corner, out of the numbers' way, so it costs the cell no room. -->
+    <CircleCheck v-if="day.won" class="day-won" :size="14" data-test="goal-month-won" />
+    <span class="day-time" :class="{ 'day-today': day.isToday }">{{ day.amount }}</span>
+    <!-- always rendered, blank unless today: three line boxes on every
+         cell is what keeps the rows the same height -->
+    <span class="day-sub" data-test="goal-month-sub">{{ day.sub ?? '' }}</span>
+  </button>
+</template>
+
+<style scoped>
+/* a real <button>, so the global button fill has to be undone here; the tier
+   rules below re-colour it where a past day earned it */
+.day-card {
+  position: relative; /* anchors the share tick to the cell's corner */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: var(--space-1) 2px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--surface-hover);
+  min-width: 0;
+  font: inherit;
+  color: var(--text);
+  cursor: pointer;
+  transition:
+    border-color 0.12s ease,
+    background 0.12s ease;
+}
+.pace-cell:hover {
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+}
+.pace-cell:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text) 45%, transparent);
+}
+.day-time {
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+/* A day that carried its share, in the cell's own tier colour so the tick
+   belongs to the day it sits on rather than floating over it. Pinned to the
+   bottom-left corner: out of the way of the numbers, and on the same spot in
+   every cell, so a glance down a week reads as a row of ticks. */
+.day-won {
+  position: absolute;
+  left: 3px;
+  bottom: 3px;
+  color: inherit;
+  opacity: 1;
+}
+/* the day number's own line, held at a fixed height so every row lines up */
+.pace-day-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 12px;
+}
+.pace-day-num {
+  font-size: 0.62rem;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+/* a day the user has switched off: hollow, like a free day */
+.pace-cell.off {
+  background: color-mix(in srgb, var(--text-muted) 14%, var(--surface));
+}
+.pace-cell.off .day-time {
+  color: var(--text-muted);
+  opacity: 0.6;
+}
+.pace-cell.off .pace-day-num {
+  opacity: 0.55;
+}
+/* A past day reports what was tracked, so its tier outranks the free-day tint:
+   the hours happened whether or not the day counts towards the plan. These sit
+   after .off deliberately — equal specificity, later wins. */
+.pace-cell.tier-partial {
+  background: color-mix(in srgb, #e8a13c 20%, var(--surface));
+  color: #b8791f;
+}
+.pace-cell.tier-full {
+  background: color-mix(in srgb, var(--success) 20%, var(--surface));
+  color: var(--success);
+}
+.pace-cell.tier-over {
+  background: color-mix(in srgb, #8b5cf6 20%, var(--surface));
+  color: #7c4ddb;
+}
+.pace-cell.tier-partial .day-time,
+.pace-cell.tier-full .day-time,
+.pace-cell.tier-over .day-time {
+  color: inherit;
+  opacity: 1;
+}
+/* What today still asks for is the one number in the grid worth finding at a
+   glance, so it is the only bold one — and it takes full contrast rather than
+   the tier colour the rest of its cell wears. */
+.pace-cell .day-time.day-today {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text);
+  opacity: 1;
+}
+/* a firmer ring than the 1px border every other cell shares */
+.pace-cell.today {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+.pace-cell.today:focus-visible {
+  box-shadow:
+    inset 0 0 0 1px var(--primary),
+    0 0 0 2px color-mix(in srgb, var(--text) 45%, transparent);
+}
+/* Today's second number: the total so far, under what is still to do. The
+   element is on every cell and empty on most of them — an empty block is 0px
+   tall, so the reserved line has to be asked for explicitly. */
+.day-sub {
+  font-size: 0.62rem;
+  line-height: 1.1;
+  /* one line of this element's own text — 1.1em resolves to exactly the
+     line-height above, and unlike `1lh` it works everywhere */
+  min-height: 1.1em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+.pace-cell.tier-partial .day-sub,
+.pace-cell.tier-full .day-sub,
+.pace-cell.tier-over .day-sub {
+  color: inherit;
+  opacity: 0.75;
+}
+/* history is dimmer than the plan ahead — it is context, not a to-do */
+.pace-cell.past .pace-day-num {
+  opacity: 0.75;
+}
+.pace-cell.past.tier-none .day-time {
+  color: var(--text-muted);
+  opacity: 0.6;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pace-cell {
+    transition: none;
+  }
+}
+</style>
