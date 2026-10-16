@@ -348,6 +348,13 @@ The API applies each op in this order: validate, lock the caller's current row
    workspace, client or project, the API soft-deletes that user's live
    descendants, as the app's own delete does. This catches children created by
    a device that was offline at the time.
+9. **A task deleted for good takes what names it.** Tasks are the one row the
+   app deletes outright ("delete for good" in the task details). When a `DELETE`
+   of a task applies, the API deletes that user's time entries, tag assignments
+   and issue link of the task, also those another device sent before the
+   delete arrived, and moves its subtasks to the task's own parent. Each is a
+   `cascade` log row. A task with a running time entry is refused `409`, so a
+   timer running on another device does not lose its time.
 
 Postgres has no foreign keys on purpose: a stale device can legitimately send
 a child whose parent was deleted elsewhere, and an enforced constraint would

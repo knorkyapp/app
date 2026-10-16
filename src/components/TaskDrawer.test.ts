@@ -83,3 +83,14 @@ describe('TaskDrawer', () => {
     expect(router.currentRoute.value.path).toBe('/task/t42/edit')
   })
 })
+
+describe('TaskDrawer, deleting the task', () => {
+  it('closes once the task is deleted', async () => {
+    __setRepository(createMemoryAdapter())
+    const wrapper = mountDrawer(makeTask())
+    await flushPromises()
+    wrapper.findComponent({ name: 'TaskDetails' }).vm.$emit('deleted')
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    __setRepository(null)
+  })
+})
