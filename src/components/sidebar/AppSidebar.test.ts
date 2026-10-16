@@ -10,6 +10,7 @@ import { useClientsStore } from '@/stores/clients'
 import { useProjectsStore } from '@/stores/projects'
 import type { Project, Workspace } from '@/domain/types'
 import AppSidebar from './AppSidebar.vue'
+import SidebarWorkspace from './SidebarWorkspace.vue'
 
 // The phone layout: the sidebar is a panel over the content.
 function phoneScreen() {
@@ -22,7 +23,7 @@ function phoneScreen() {
 }
 
 const stub = { template: '<div />' }
-async function mountSidebar() {
+async function mountSidebar(attachTo?: HTMLElement) {
   const pinia = createPinia()
   setActivePinia(pinia)
   const router = createRouter({
@@ -39,6 +40,7 @@ async function mountSidebar() {
   const wrapper = mount(AppSidebar, {
     props: { width: 240, drag },
     global: { plugins: [pinia, router] },
+    attachTo,
   })
   return { wrapper, ui: useUiStore() }
 }
@@ -80,6 +82,28 @@ describe('AppSidebar on a phone', () => {
     await flushPromises()
     expect(back).toHaveBeenCalledTimes(1)
     back.mockRestore()
+  })
+
+  it('closes for "Add project", so the dialog is what the user sees and types in', async () => {
+    const host = document.body.appendChild(document.createElement('div'))
+    const { wrapper, ui } = await mountSidebar(host)
+    const ws = { id: 'w1', name: 'Studio', color: '#333333', archived: false } as Workspace
+    const workspaces = useWorkspacesStore()
+    workspaces.items = [ws]
+    workspaces.allItems = [ws]
+    workspaces.loaded = true
+    ui.openDrawer()
+    await flushPromises()
+
+    wrapper.findComponent(SidebarWorkspace).vm.$emit('add-project')
+    await flushPromises()
+
+    expect(ui.drawerOpen).toBe(false)
+    const input = document.body.querySelector('[data-test="project-name-input"]')
+    expect(input).not.toBeNull()
+    expect(document.activeElement).toBe(input)
+    wrapper.unmount()
+    host.remove()
   })
 })
 

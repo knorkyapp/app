@@ -31,8 +31,13 @@ const tree = useSidebarTree()
 const loading = useDataLoading()
 const newLoose = useNewLooseProject()
 
-// "Add project" from a workspace's menu: a project with no client.
+// "Add project" from a workspace's menu: a project with no client. On a
+// phone the panel closes first, so the dialog is all there is to see.
 const newProjectIn = ref<string | null>(null)
+function addProject(wsId: string) {
+  ui.closeDrawer()
+  newProjectIn.value = wsId
+}
 async function onNewProject(payload: { name: string; color: string }) {
   const wsId = newProjectIn.value
   newProjectIn.value = null
@@ -98,7 +103,7 @@ useBackCloses(
         :key="w.id"
         :workspace="w"
         :tree="tree"
-        @add-project="newProjectIn = w.id"
+        @add-project="addProject(w.id)"
       />
     </div>
     <SidebarAccount :collapsed="mode.collapsed.value" />
