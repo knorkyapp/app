@@ -9,13 +9,13 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use futures_lite::StreamExt as _;
-use powersync::PowerSyncDatabase;
+use powersync::{PowerSyncDatabase, SyncOptions};
 
 use super::{
     counts, status_view, sync_target, AccessTokenSource, Api, AppDb, Session, Shared, State,
     StatusSnapshot, StatusTracker, SyncController, SyncState, SyncStatusView, TICK,
 };
-use crate::sync::connection::Paused;
+use crate::sync::connector::{Paused, SyncConnector, Turn};
 use rusqlite::Connection;
 
 impl SyncController {
@@ -38,26 +38,29 @@ impl SyncController {
     ) -> Result<(), String> {
         stop_watcher(state).await;
         state.api = Some(api.clone());
+        let turn = Turn::begin(&self.shared.turns);
         if self.shared.paused.load(Ordering::SeqCst) {
-            self.shared.connection.cut();
             state.connected = false;
             self.publish_idle(db).await;
             return Ok(());
         }
         let database = db.database().await?;
-        // Weak: the connector lives in `Shared` (through its connection), so
-        // a strong reference back would keep both, and the database, alive
-        // for good.
+        // Weak: the connector lives in the SDK's sync tasks, which must not
+        // keep the controller alive.
         let shared = Arc::downgrade(&self.shared);
         let for_pause = database.clone();
-        let paused = move || -> Paused {
-            Arc::new(move |protocol| {
-                if let Some(shared) = shared.upgrade() {
-                    shared.pause(protocol, for_pause.clone());
-                }
-            })
+        let paused: Paused = Arc::new(move |protocol| {
+            if let Some(shared) = shared.upgrade() {
+                shared.pause(protocol, for_pause.clone());
+            }
+        });
+        let connector = SyncConnector {
+            db: database.clone(),
+            api,
+            turn,
+            paused,
         };
-        self.shared.connection.start(db, api, paused).await?;
+        db.connect(SyncOptions::new(connector)).await?;
         state.connected = true;
         state.watcher = Some(tokio::spawn(watch(database, self.shared.clone())));
         Ok(())
@@ -102,9 +105,8 @@ impl SyncController {
 
     /// Stops the watcher and disconnects.
     pub(super) async fn halt(&self, state: &mut State, db: &AppDb) -> Result<(), String> {
-        // Before the disconnect: the SDK will reconnect by itself with the
-        // connector it holds, and that connector must reach nothing.
-        self.shared.connection.cut();
+        // Before anything that waits: nothing new may go out from here on.
+        self.shared.turns.end();
         stop_watcher(state).await;
         db.disconnect().await?;
         state.connected = false;

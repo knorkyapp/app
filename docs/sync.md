@@ -724,41 +724,30 @@ Changing a synced table touches three places: a local migration (filling a new
 column from `_extra`), a server migration (additive, with a default), and the
 protocol fingerprint in `server/tests/schema_consistency.rs`.
 
-## Known SDK workarounds
+## The PowerSync SDK
 
 The client uses the `powersync` crate directly, pinned at `=0.1.1`, not the
 Tauri plugin. The plugin makes JavaScript open the database; the crate lets
 Rust own it, which the app already did. The SDK is alpha: treat any version
 bump as its own change, with the full test suite.
 
-`src-tauri/src/sync/connection.rs` works around two defects of 0.0.7. Read
-from its source, 0.1 has neither: `disconnect()` stops the sync tasks for
-good, and the upload task uploads once as it starts. Both workarounds are
-still in place until tests confirm that; issue #51 removes them.
+Up to 0.0.7 the client worked around two SDK defects: `disconnect()` did not
+stop the download side, which reconnected by itself with the connector it
+kept, and `connect()` did not upload a change queued while disconnected. 0.1
+has neither (issue #51), so each start now builds a new connector, and a halt
+simply disconnects. Tests pin both down: `after_a_halt_nothing_reaches_the_api`
+and `a_change_queued_while_halted_uploads_on_restart_without_another_write`
+(`src-tauri/src/sync/controller_tests/reconnect.rs`).
 
-**1. The connector slot.** The SDK keeps whatever connector it was first given.
-`disconnect()` only stops the running download iteration; the download actor
-then waits its retry delay and reconnects by itself with the options it kept.
-It accepts new options only while idle, so a `connect()` that arrives while it
-is running or waiting is ignored. A fresh connector per connection therefore
-cannot work: after a stop and a start, the download side may still use the old
-one while the upload side has moved on.
-
-Instead, each database handle has one connector for its whole life
-(`Connection`). What that connector talks through is swappable: an `ApiSlot`.
-Every halt empties the slot before disconnecting, so the SDK's own reconnect
-reaches nothing and both connector calls fail with "sync is off on this
-device". Every start fills the slot, then disconnects and connects again with
-the same options. If the SDK ignores that connect, its own retry picks up the
-same connector, now with a filled slot.
-
-**2. The upload nudge.** `connect()` does not upload a change queued while
-disconnected. The upload actor starts watching the queue only once connected,
-and otherwise uploads only when the download side has just opened a stream,
-which never happens while fetching credentials fails. After connecting,
-`nudge_uploads` runs a no-op update on the oldest `ps_crud` row. That fires the
-SDK's change notification, and the waiting change goes out without another
-local write.
+One guard stays, and it is not about the SDK: a halt must take effect the
+moment it begins. `disconnect()` takes a moment, and so does what a halt waits
+for before it; an upload that starts in between would send the queue of an
+account just signed out with the new account's token, or an edit a resync is
+about to set aside. So each start is a *turn* (`Turns` in
+`src-tauri/src/sync/connector.rs`): every halt and every pause ends the
+current turn first thing, and a connector of an ended turn refuses every call.
+That also covers a start racing a pause (`426`), which ends the turn from
+inside an upload, outside the controller's lock.
 
 Related constraints of the same SDK:
 

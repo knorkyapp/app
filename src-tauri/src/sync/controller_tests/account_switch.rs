@@ -38,7 +38,6 @@ async fn preparing_for_another_account_stops_the_previous_accounts_sync() {
         "user-1's queue must not upload with user-2's token"
     );
     assert!(state.api.is_none());
-    assert!(h.controller.shared.connection.is_cut());
 }
 
 #[tokio::test]

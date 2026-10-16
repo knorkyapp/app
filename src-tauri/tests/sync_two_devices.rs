@@ -675,8 +675,7 @@ async fn scenario_8_wipe_refused_while_syncing(a: &Device, b: &Device) {
 
 /// Scenario 9: A signs out (`SyncController::disable`, the real path) → a
 /// change B makes afterwards does not reach A, and A sends nothing more to
-/// the API or PowerSync: `powersync` 0.0.7 reconnects by itself after a
-/// disconnect, and the controller's gate is what makes that reach nothing.
+/// the API or PowerSync, not even past the SDK's retry delay.
 async fn scenario_9_signed_out_reaches_nothing(a: &Device, b: &Device, tree: &Tree) {
     /// Longer than the SDK's retry delay (5 s), several times over.
     const QUIET_FOR: Duration = Duration::from_secs(15);
@@ -704,12 +703,11 @@ async fn scenario_9_signed_out_reaches_nothing(a: &Device, b: &Device, tree: &Tr
 
 /// Scenario 10: A's SDK is halted (`AppDb::disconnect`), A queues a change,
 /// and sync starts again (`SyncController::resume`) → the change reaches B
-/// without another local write. This proves the end-to-end path, not the
-/// upload nudge on its own: here the restart opens a fresh download stream,
-/// after which the SDK uploads by itself. The nudge is proven by the
-/// controller's unit test, in which no stream can open.
+/// without another local write. The SDK uploads what is queued as it
+/// connects; the controller's unit test proves that on its own, with no
+/// download stream open.
 async fn scenario_10_queued_while_halted_uploads_on_restart(a: &Device, b: &Device, tree: &Tree) {
-    /// Past the SDK's own reconnect (5 s retry delay), which does not upload.
+    /// Past the SDK's retry delay (5 s): a halted SDK must not wake up.
     const HALTED_FOR: Duration = Duration::from_secs(7);
 
     a.halt_sdk().await;
@@ -735,8 +733,7 @@ async fn scenario_10_queued_while_halted_uploads_on_restart(a: &Device, b: &Devi
 
 /// Scenario 11: A resyncs from the server (`SyncController::reset`: the
 /// real halt, forget, start) → B's next change reaches A, and A's own later
-/// edit reaches B. After a halt and a start `powersync` 0.0.7 may keep the
-/// connector it had; the controller's one connector keeps that working.
+/// edit reaches B: the start after the halt connects a new connector.
 async fn scenario_11_sync_works_after_a_resync(a: &Device, b: &Device, tree: &Tree) {
     drained(a, &[a, b]).await;
     a.reset().await;

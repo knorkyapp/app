@@ -9,7 +9,6 @@
 //! have no production caller (`#[allow(dead_code)]`) but stay as `AppDb`'s
 //! general contract, tested below.
 
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use rusqlite::Connection;
@@ -40,31 +39,11 @@ enum Slot {
 /// their clones — and drops the database. The SDK has no `close()`: the file
 /// is released once the last clone is gone, so a command still running
 /// delays that by as long as its query runs.
-///
-/// The second field is the handle's epoch ([`AppDb::epoch`]).
-pub struct AppDb(RwLock<Slot>, AtomicU64);
-
-/// Epochs are unique across every `AppDb` in the process, so two handles
-/// never share one.
-static EPOCHS: AtomicU64 = AtomicU64::new(1);
-
-fn next_epoch() -> u64 {
-    EPOCHS.fetch_add(1, Ordering::SeqCst)
-}
+pub struct AppDb(RwLock<Slot>);
 
 impl AppDb {
     pub fn new(opened: Opened) -> Self {
-        Self(
-            RwLock::new(Slot::Open(opened)),
-            AtomicU64::new(next_epoch()),
-        )
-    }
-
-    /// Which open database this is: changes whenever [`Self::install`] puts
-    /// a new one in place. The sync connector is built once per epoch
-    /// (`sync::connection`), because it holds the database handle.
-    pub fn epoch(&self) -> u64 {
-        self.1.load(Ordering::SeqCst)
+        Self(RwLock::new(Slot::Open(opened)))
     }
 
     /// A clone of the open database, for the sync connector.
@@ -165,7 +144,6 @@ impl AppDb {
     pub async fn install(&self, opened: Opened) {
         let mut slot = self.0.write().await;
         *slot = Slot::Open(opened);
-        self.1.store(next_epoch(), Ordering::SeqCst);
     }
 
     /// Record that the database is closed and could not be reopened, so every
