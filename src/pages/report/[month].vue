@@ -33,7 +33,7 @@ const scopeClientId = computed(() => {
   return typeof q === 'string' && q.length ? q : null
 })
 
-const { monthReport } = useDashboardStats(() => scopeClientId.value)
+const { monthReport, reload } = useDashboardStats(() => scopeClientId.value)
 const report = computed(() => monthReport(monthKey.value))
 
 const monthLabel = computed(() => fmt.month(monthKey.value))
@@ -176,7 +176,12 @@ function openInvoice(c: ClientReport) {
       @cycle-format="cycleWorkedFormat"
     />
 
-    <TaskDrawer v-if="drawerTask" :task="drawerTask" @close="drawerTaskId = null" />
+    <TaskDrawer
+      v-if="drawerTask"
+      :task="drawerTask"
+      @close="drawerTaskId = null"
+      @time-changed="reload"
+    />
   </section>
 </template>
 
