@@ -56,6 +56,9 @@ export default defineConfig({
   server: {
     port: 1420,
     strictPort: true,
+    // Cargo writes and locks files under src-tauri/target while it builds; on
+    // Windows watching them fails with EBUSY and takes the dev server down.
+    watch: { ignored: ['**/src-tauri/**'] },
     headers: {
       'Cross-Origin-Opener-Policy': 'same-origin',
       'Cross-Origin-Embedder-Policy': 'require-corp',
