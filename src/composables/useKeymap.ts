@@ -3,6 +3,7 @@ import { useRouter } from 'vue-router'
 import { isTauri } from '@/storage'
 import { useKeymapStore } from '@/stores/keymap'
 import { useProjectsStore } from '@/stores/projects'
+import { useClientsStore } from '@/stores/clients'
 import { useSettingsStore } from '@/stores/settings'
 import { useUiStore } from '@/stores/ui'
 import { createCommands, knownCommands, runCommand, type Command } from '@/keymap/commands'
@@ -27,6 +28,7 @@ export function useCommandRegistry(): {
   const settings = useSettingsStore()
   const ui = useUiStore()
   const projects = useProjectsStore()
+  const clients = useClientsStore()
   const timerControls = useTimerControls()
   const desktop = isTauri()
 
@@ -36,7 +38,7 @@ export function useCommandRegistry(): {
     ui,
     timerControls,
     desktop,
-    hasProjects: () => projects.items.length > 0,
+    canAddTask: () => projects.items.length > 0 || clients.items.length > 0,
     openKeymapFile: async () => {
       if (!desktop) {
         await router.push('/settings')

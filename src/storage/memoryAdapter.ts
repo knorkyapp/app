@@ -53,6 +53,7 @@ import {
 import { OWNER_SILENCE_MS } from './sql/entries'
 import { BACKUP_UNAVAILABLE } from './sql/tableDump'
 import { IssueAlreadyLinkedError, TaskAlreadyLinkedError } from './linkErrors'
+import { defaultProjectId } from '@/domain/defaultProject'
 
 export interface MemoryDeps {
   clock?: Clock
@@ -725,6 +726,36 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       }
       projects.set(project.id, project)
       return project
+    },
+    async ensureDefaultProject(input: { clientId: string; name: string }) {
+      const client = clients.get(input.clientId)
+      if (!client || client.deletedAt !== null)
+        throw new Error(`client ${input.clientId} not found`)
+      const id = defaultProjectId(client.id)
+      const now = clock.nowIso()
+      const found = projects.get(id)
+      if (!found) {
+        const v = newProjectSchema.parse({
+          ...input,
+          color: client.color,
+          workspaceId: client.workspaceId,
+        })
+        projects.set(id, {
+          id,
+          workspaceId: client.workspaceId,
+          clientId: client.id,
+          name: v.name,
+          color: v.color,
+          hourlyRateCents: null,
+          archived: false,
+          createdAt: now,
+          updatedAt: now,
+          deletedAt: null,
+        })
+      } else if (found.deletedAt !== null || found.archived) {
+        projects.set(id, { ...found, deletedAt: null, archived: false, updatedAt: now })
+      }
+      return projects.get(id)!
     },
     // `baseline` is the row the caller loaded before editing, same contract as
     // `updateTask`. The consistency check runs before anything is diffed or
