@@ -8,10 +8,8 @@
 //! offline drops every new connection as soon as it is accepted, and the
 //! open ones, so the device's uploads and its download stream fail exactly
 //! as they do when a laptop loses its Wi-Fi, and the SDK's own retry brings
-//! them back. The SDK's
-//! `disconnect()` cannot stand in for that in `powersync` 0.0.7: its download
-//! actor reconnects by itself about five seconds later (see
-//! `src/sync/connection.rs`).
+//! them back. The SDK's `disconnect()` cannot stand in for that: it stops
+//! sync for good, where a lost network is something the SDK retries.
 
 use std::future::Future;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -416,11 +414,9 @@ impl Device {
 
     /// Disconnects and gives up everything but the database's directory.
     ///
-    /// The file itself is only released once the runtime shuts down:
-    /// `powersync` 0.0.7's download actor keeps the connector — and through
-    /// it the database — alive for as long as its task runs (see the
-    /// controller's `powersync_0_0_7_canary` test). So the caller keeps the
-    /// directory until after the runtime is gone, then removes it.
+    /// The caller keeps the directory until after the runtime is gone, then
+    /// removes it: the controller and the database handle still hold the
+    /// file until they are dropped.
     pub async fn shut_down(self) -> TempDir {
         self.link.set(false);
         if let Err(e) = self.db.disconnect().await {

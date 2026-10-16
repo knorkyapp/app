@@ -31,7 +31,7 @@ use serde::Serialize;
 use tokio::sync::Notify;
 use tokio::task::JoinHandle;
 
-use super::connection::Connection as SyncConnection;
+use super::connector::Turns;
 use super::http::{Api, ApiError, ChangeRecord, PROTOCOL};
 use super::queue::{clear_server_state, counts, keep_pending, pending_entries, NOT_SENT};
 pub use super::status::{status_view, StatusSnapshot, StatusTracker, SyncState, SyncStatusView};
@@ -207,14 +207,11 @@ struct Shared {
     events: Arc<dyn SyncEvents>,
     markers: Arc<dyn SyncMarkers>,
     paused: AtomicBool,
+    /// Ended by every halt and pause, first thing (`connector.rs`).
+    turns: Arc<Turns>,
     /// Wakes the watcher so it sees `paused` and ends.
     wake: Notify,
     latest: Mutex<SyncStatusView>,
-    /// The database's one connector and what it talks through. Cut by
-    /// every halt and pause before the SDK is disconnected, because
-    /// `powersync` 0.0.7 reconnects by itself after `disconnect()`
-    /// (`connection.rs`).
-    connection: SyncConnection,
 }
 
 impl Shared {
@@ -235,10 +232,10 @@ impl Shared {
     /// the database outlives the connection (`AppDb::close` waits for every
     /// clone to go).
     fn pause(&self, protocol: u32, db: PowerSyncDatabase) {
-        // Paused first: a `start` racing this either sees it and stays cut,
-        // or filled the slot before it and is cut again right below.
+        // Paused first: a `start` racing this either sees it and does not
+        // connect, or took its turn before it and that turn ends right below.
         self.paused.store(true, Ordering::SeqCst);
-        self.connection.cut();
+        self.turns.end();
         self.markers.set_paused_for(Some(protocol));
         self.wake.notify_one();
         tokio::spawn(async move { db.disconnect().await });
@@ -260,9 +257,9 @@ impl SyncController {
                 events,
                 markers: markers.clone(),
                 paused: AtomicBool::new(false),
+                turns: Arc::default(),
                 wake: Notify::new(),
                 latest: Mutex::new(SyncStatusView::off()),
-                connection: SyncConnection::default(),
             }),
             markers,
             device_id: device_id.into(),

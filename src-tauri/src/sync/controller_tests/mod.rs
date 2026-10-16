@@ -336,15 +336,10 @@ fn the_status_starts_off() {
     assert_eq!(c.latest_status().state, SyncState::Off);
 }
 
-/// Once sync has connected, closing releases the file: it can be moved.
-/// `powersync` 0.0.7 kept a clone of the database alive in its download actor
-/// for good, so this was impossible and `set_db_path` defers every move to the
-/// next launch. 0.1 ends its sync tasks on `disconnect`.
-///
-/// The controller is dropped first: its connector (`connection.rs`, the
-/// 0.0.7 workaround) holds a clone of the database for the controller's life.
-/// Issue #51 removes that workaround; this test then closes with the
-/// controller still alive.
+/// Once sync has connected, closing releases the file: it can be moved —
+/// with the controller still alive. A halt leaves nothing that holds the
+/// database: the SDK ends its sync tasks on `disconnect`, and the connector
+/// they held goes with them.
 #[tokio::test]
 async fn close_releases_the_file_once_sync_has_connected() {
     let h = harness(false).await;
@@ -354,18 +349,11 @@ async fn close_releases_the_file_once_sync_has_connected() {
         let mut state = h.controller.inner.lock().await;
         h.controller.halt(&mut state, &h.db).await.unwrap();
     }
-    let Harness {
-        _dir: dir,
-        db,
-        controller,
-        ..
-    } = h;
-    drop(controller);
 
-    db.close().await.unwrap();
+    h.db.close().await.unwrap();
 
-    let from = dir.path().join("z.db");
-    let to = dir.path().join("moved.db");
+    let from = h._dir.path().join("z.db");
+    let to = h._dir.path().join("moved.db");
     std::fs::rename(&from, &to).expect("the file is still held open after close()");
 }
 

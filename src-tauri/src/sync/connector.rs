@@ -20,18 +20,18 @@
 //!   completed. Completing lets the next checkpoint revert the refused
 //!   change locally; after that the snapshot could no longer be taken.
 //!
-//! Both entry points first take the API from the connector's [`ApiSlot`]:
-//! while the controller has sync halted the slot is empty and both refuse,
-//! so the SDK reconnecting by itself reaches nothing (see `connection.rs`).
+//! Each start builds a new connector for its [`Turn`]; the SDK drops it on
+//! `disconnect()`. Both entry points refuse once that turn has ended (see
+//! [`Turns`]).
 
 use std::collections::VecDeque;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 use async_trait::async_trait;
 use powersync::error::PowerSyncError;
 use powersync::{BackendConnector, CrudEntry, PowerSyncCredentials, PowerSyncDatabase};
 
-use super::connection::ApiSlot;
 use super::http::{Api, ApiError, OpResult, UploadOp, PROTOCOL};
 use super::rejections::{self, op_name};
 
@@ -50,13 +50,56 @@ const MAX_CHUNK_BYTES: usize = 1024 * 1024;
 
 const SAVEPOINT: &str = "sync_rejections";
 
+/// Called with the protocol version the API refused (`426`).
+pub type Paused = Arc<dyn Fn(u32) + Send + Sync>;
+
+/// The controller's turns: each start of sync is one. Every halt and every
+/// pause ends the current turn the moment it begins — before the SDK has
+/// disconnected, which takes a moment in which it may still call the
+/// connector, and before anything else the halt waits for. So nothing new
+/// goes out once a halt has begun: not a queue that belongs to the account
+/// just signed out, nor an edit a resync is about to set aside.
+///
+/// A pause ends the turn from inside an upload, outside the controller's
+/// lock, so a start can race it and connect after it; its connector belongs
+/// to the turn the pause ended and refuses too.
+#[derive(Default)]
+pub struct Turns(AtomicU64);
+
+impl Turns {
+    pub fn end(&self) {
+        self.0.fetch_add(1, Ordering::SeqCst);
+    }
+}
+
+/// The turn one connector belongs to.
+pub struct Turn {
+    turns: Arc<Turns>,
+    mine: u64,
+}
+
+impl Turn {
+    /// The current turn. Taken before the start checks whether sync is
+    /// paused, so a pause in between ends it.
+    pub fn begin(turns: &Arc<Turns>) -> Self {
+        Self {
+            turns: turns.clone(),
+            mine: turns.0.load(Ordering::SeqCst),
+        }
+    }
+
+    fn is_over(&self) -> bool {
+        self.turns.0.load(Ordering::SeqCst) != self.mine
+    }
+}
+
 pub struct SyncConnector {
     pub db: PowerSyncDatabase,
-    /// What it talks through; empty while sync is halted.
-    pub slot: Arc<ApiSlot>,
+    pub api: Arc<Api>,
+    pub turn: Turn,
     /// Called with [`PROTOCOL`] when the API refuses it (`426`). The
-    /// controller persists the pause and stops reconnecting.
-    pub paused: Arc<dyn Fn(u32) + Send + Sync>,
+    /// controller persists the pause and disconnects.
+    pub paused: Paused,
 }
 
 /// One refused operation: its index in the transaction, code and reason.
@@ -64,6 +107,17 @@ type Refusal = (usize, u16, String);
 
 fn upload_error(message: impl Into<String>) -> PowerSyncError {
     PowerSyncError::upload_error(std::io::Error::other(message.into()))
+}
+
+impl SyncConnector {
+    /// The API, or the error every call returns once this connector's turn
+    /// has ended: nothing is sent, nothing is read from the queue.
+    fn api(&self) -> Result<&Api, PowerSyncError> {
+        if self.turn.is_over() {
+            return Err(upload_error("sync is halted on this device"));
+        }
+        Ok(&self.api)
+    }
 }
 
 /// `ops`'s serialized size in bytes — an approximation of the request body
@@ -179,8 +233,7 @@ impl SyncConnector {
 #[async_trait]
 impl BackendConnector for SyncConnector {
     async fn fetch_credentials(&self) -> Result<PowerSyncCredentials, PowerSyncError> {
-        self.slot
-            .current()?
+        self.api()?
             .powersync_token()
             .await
             .map_err(PowerSyncError::upload_error)
@@ -188,14 +241,14 @@ impl BackendConnector for SyncConnector {
 
     async fn upload_data(&self) -> Result<(), PowerSyncError> {
         // Refused before the queue is even read: nothing is sent or completed.
-        let api = self.slot.current()?;
+        let api = self.api()?;
         let Some(tx) = self.db.next_crud_transaction().await? else {
             return Ok(());
         };
         let client_id = self.client_id().await?;
         let ops: Vec<UploadOp> = tx.crud.iter().map(UploadOp::from_entry).collect();
 
-        let refused = self.send_all(&api, &client_id, &ops).await?;
+        let refused = self.send_all(api, &client_id, &ops).await?;
         if !refused.is_empty() {
             // Before `complete()`: see the module comment.
             self.record(&tx.crud, &refused).await?;
@@ -220,6 +273,7 @@ mod tests {
         mock: MockApi,
         tokens: Arc<FakeTokens>,
         paused: Arc<Mutex<Vec<u32>>>,
+        turns: Arc<Turns>,
         connector: SyncConnector,
     }
 
@@ -249,11 +303,11 @@ mod tests {
         );
         let paused = Arc::new(Mutex::new(Vec::new()));
         let seen = paused.clone();
-        let slot = Arc::new(ApiSlot::default());
-        slot.set(api);
+        let turns = Arc::new(Turns::default());
         let connector = SyncConnector {
             db: opened.db.clone(),
-            slot,
+            api,
+            turn: Turn::begin(&turns),
             paused: Arc::new(move |protocol| seen.lock().unwrap().push(protocol)),
         };
         Harness {
@@ -262,6 +316,7 @@ mod tests {
             mock,
             tokens,
             paused,
+            turns,
             connector,
         }
     }
@@ -1109,45 +1164,22 @@ mod tests {
         .await;
     }
 
-    /// `powersync` 0.0.7 reconnects by itself after `disconnect()`, with the
-    /// connector it retained. While the controller has sync halted (the slot
-    /// empty), that connector reaches nothing: no request, and the queue
-    /// untouched. Once the slot is filled again, the very same connector
-    /// works — which is what heals a `connect()` the SDK ignored.
+    /// Once its turn has ended — a halt or a pause, the moment it begins —
+    /// the connector reaches nothing, though the SDK may still call it until
+    /// it has disconnected: no request, and the queue untouched.
     #[tokio::test]
-    async fn while_halted_the_connector_neither_fetches_credentials_nor_uploads() {
-        let h = harness_with(MockApi::start_with(|request| match request.path.as_str() {
-            "/sync/token" => (
-                200,
-                json!({ "token": "t", "endpoint": "http://ps" }).to_string(),
-            ),
-            _ => (200, test_support::apply_all(request)),
-        }))
-        .await;
-        let live = h.connector.slot.current().unwrap();
-        h.connector
-            .fetch_credentials()
-            .await
-            .expect("a connected connector works");
-        assert_eq!(h.mock.requests().len(), 1);
-
-        h.connector.slot.clear(); // what every halt does before disconnecting
-        h.write(|c| insert_workspace(c, "w1", "queued while halted"))
+    async fn once_its_turn_has_ended_the_connector_neither_fetches_credentials_nor_uploads() {
+        let h = harness(vec![]).await;
+        h.write(|c| insert_workspace(c, "w1", "queued at the halt"))
             .await;
         let queued = h.queue().await;
+
+        h.turns.end();
+
         assert!(h.connector.fetch_credentials().await.is_err());
         assert!(h.connector.upload_data().await.is_err());
-        assert_eq!(h.mock.requests().len(), 1, "nothing reached the API");
+        assert!(h.mock.requests().is_empty(), "nothing reached the API");
         assert_eq!(h.queue().await, queued, "the queue is untouched");
-
-        h.connector.slot.set(live); // what start does
-        h.connector
-            .fetch_credentials()
-            .await
-            .expect("the same connector works again");
-        h.connector.upload_data().await.expect("and uploads");
-        assert!(h.queue().await.is_empty());
-        assert_eq!(h.mock.uploads().len(), 1);
     }
 
     #[tokio::test]
