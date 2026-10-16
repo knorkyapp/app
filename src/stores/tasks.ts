@@ -293,6 +293,24 @@ export const useTasksStore = defineStore('tasks', () => {
     }
   }
 
+  /**
+   * Deletes a task for good (Repository.deleteTask). `deleted` runs between
+   * the delete and the reload: the reload unmounts every screen showing the
+   * task, and a component that is gone can no longer tell its host.
+   */
+  async function remove(id: string, deleted?: () => void) {
+    error.value = null
+    try {
+      const repo = await getRepository()
+      await repo.deleteTask(id)
+      deleted?.()
+      await Promise.all([reload(), loadAll()])
+    } catch (e) {
+      error.value = (e as Error).message
+      throw e
+    }
+  }
+
   async function toggleDone(id: string, done: boolean) {
     error.value = null
     try {
@@ -328,5 +346,6 @@ export const useTasksStore = defineStore('tasks', () => {
     ungroup,
     siblingsOf,
     toggleDone,
+    remove,
   }
 })
