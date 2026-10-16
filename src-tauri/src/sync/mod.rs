@@ -6,7 +6,6 @@
 
 pub mod backfill;
 pub mod commands;
-pub mod connection;
 pub mod connector;
 pub mod controller;
 pub mod http;
