@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   web:
-    runs-on: [self-hosted, linux, x64, docker]
+    runs-on: [self-hosted, linux, x64]
     steps:
       - uses: actions/checkout@v7
       # Node first: pnpm's installer needs a newer Node than the runner has.
@@ -31,7 +31,7 @@ jobs:
       - run: pnpm build
 
   desktop:
-    runs-on: [self-hosted, linux, x64, docker]
+    runs-on: [self-hosted, linux, x64]
     steps:
       - uses: actions/checkout@v7
       - name: Install system libraries
@@ -52,7 +52,7 @@ jobs:
       - run: cargo test --manifest-path src-tauri/Cargo.toml
 
   server:
-    runs-on: [self-hosted, linux, x64, docker]
+    runs-on: [self-hosted, linux, x64]
     services:
       postgres:
         image: postgres:17
@@ -60,20 +60,16 @@ jobs:
           POSTGRES_USER: ci
           POSTGRES_PASSWORD: ci
           POSTGRES_DB: postgres
+        ports: ['5432:5432']
         options: >-
           --health-cmd "pg_isready -U ci -d postgres"
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       # The tests' own database. The query macros don't use it: they read the
       # committed `server/.sqlx/`, like every other build of the server.
-      DATABASE_URL: postgres://ci:ci@postgres:5432/postgres
+      DATABASE_URL: postgres://ci:ci@127.0.0.1:5432/postgres
       SQLX_OFFLINE: 'true'
     steps:
-      # The runner is itself a Docker container, beside the database's one
-      # rather than under it: it joins the database's network to reach it by
-      # name. The last step leaves again, or the network cannot be removed.
-      - name: Join the database's network
-        run: docker network connect "${{ job.services.postgres.network }}" "$(hostname)"
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -90,13 +86,10 @@ jobs:
       - name: Check that server/.sqlx is up to date
         working-directory: server
         env:
-          DATABASE_URL: postgres://ci:ci@postgres:5432/sqlx_prepare
+          DATABASE_URL: postgres://ci:ci@127.0.0.1:5432/sqlx_prepare
         run: |
           sqlx database create
           sqlx migrate run --source migrations
           cargo sqlx prepare --check -- --all-targets
       - run: cargo clippy --manifest-path server/Cargo.toml --all-targets -- -D warnings
       - run: cargo test --manifest-path server/Cargo.toml
-      - name: Leave the database's network
-        if: always()
-        run: docker network disconnect "${{ job.services.postgres.network }}" "$(hostname)" || true
