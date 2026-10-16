@@ -299,10 +299,18 @@ const labelTitle = computed(() => {
 .add {
   color: var(--text-muted);
 }
+/* the two adds side by side, sharing the row */
 .adds {
+  display: flex;
+  gap: var(--space-1);
   margin-top: var(--space-1);
   padding-top: var(--space-1);
   border-top: 1px solid var(--border);
+}
+.adds .row {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
 }
 /* nothing listed above: no line to set the adds apart from */
 .adds:first-child {
