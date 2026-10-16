@@ -293,6 +293,19 @@ export const useTasksStore = defineStore('tasks', () => {
     }
   }
 
+  /** Deletes a task for good (Repository.deleteTask). */
+  async function remove(id: string) {
+    error.value = null
+    try {
+      const repo = await getRepository()
+      await repo.deleteTask(id)
+      await Promise.all([reload(), loadAll()])
+    } catch (e) {
+      error.value = (e as Error).message
+      throw e
+    }
+  }
+
   async function toggleDone(id: string, done: boolean) {
     error.value = null
     try {
@@ -328,5 +341,6 @@ export const useTasksStore = defineStore('tasks', () => {
     ungroup,
     siblingsOf,
     toggleDone,
+    remove,
   }
 })

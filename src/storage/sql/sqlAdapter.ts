@@ -79,6 +79,7 @@ export function createSqlAdapter(
     updateTask: (t, baseline) => tasks.updateTask(ctx, t, baseline),
     updateTasks: (pairs) => tasks.updateTasks(ctx, pairs),
     setTaskDone: (id, done) => tasks.setTaskDone(ctx, id, done),
+    deleteTask: (id) => tasks.deleteTask(ctx, id),
 
     createTaskFromIssue: (input, link) => taskLinks.createTaskFromIssue(ctx, input, link),
     linkTask: (taskId, link) => taskLinks.linkTask(ctx, taskId, link),

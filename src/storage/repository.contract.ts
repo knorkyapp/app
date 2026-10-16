@@ -1715,6 +1715,67 @@ export function repositoryContract(name: string, createRepo: RepositoryFactory):
     })
   })
 
+  describe(`${name} — deleteTask`, () => {
+    async function seed() {
+      const repo = createRepo()
+      const workspaceId = await seedWorkspace(repo)
+      const p = await repo.createProject({ name: 'Web', color: '#00ff00', workspaceId })
+      const tag = await repo.createTag({ workspaceId, name: 'urgent', color: '#ff0000' })
+      const task = await repo.createTaskFromIssue(
+        { projectId: p.id, title: 'Fix login', tagIds: [tag.id] },
+        {
+          source: 'linear',
+          externalId: 'uuid-1',
+          identifier: 'ENG-1',
+          url: 'https://linear.app/acme/issue/ENG-1',
+        },
+      )
+      const other = await repo.createTask({ projectId: p.id, title: 'Keep me' })
+      const e1 = await repo.startTimer(task.id, '', 'test-device')
+      await repo.stopTimer(e1.id, 60_000)
+      const kept = await repo.startTimer(other.id, '', 'test-device')
+      await repo.stopTimer(kept.id, 30_000)
+      return { repo, projectId: p.id, task, other, tag }
+    }
+
+    it('removes the task with its entries, tags and link, and nothing else', async () => {
+      const { repo, task, other, tag } = await seed()
+      await repo.deleteTask(task.id)
+
+      const left = await repo.listTasks({ includeDone: true })
+      expect(left.map((t) => t.id)).toEqual([other.id])
+      expect(await repo.listEntriesByTask(task.id)).toEqual([])
+      expect(await repo.listEntriesByTask(other.id)).toHaveLength(1)
+      expect(await repo.getTaskLink(task.id)).toBeNull()
+      expect((await repo.listTags()).map((t) => t.id)).toEqual([tag.id]) // the tag itself stays
+    })
+
+    it('moves its subtasks up to where it was', async () => {
+      const { repo, projectId, task } = await seed()
+      const child = await repo.createTask({ projectId, title: 'Child' })
+      await repo.updateTask({ ...child, parentId: task.id }, child)
+
+      await repo.deleteTask(task.id)
+
+      const moved = (await repo.listTasks()).find((t) => t.id === child.id)
+      expect(moved?.parentId).toBeNull()
+    })
+
+    it('refuses a task with a running timer, and changes nothing', async () => {
+      const { repo, task } = await seed()
+      await repo.startTimer(task.id, '', 'other-device')
+
+      await expect(repo.deleteTask(task.id)).rejects.toThrow(/running/i)
+      expect((await repo.listTasks()).some((t) => t.id === task.id)).toBe(true)
+      expect(await repo.listEntriesByTask(task.id)).toHaveLength(2)
+    })
+
+    it('refuses a task that does not exist', async () => {
+      const { repo } = await seed()
+      await expect(repo.deleteTask('nope')).rejects.toThrow(/not found/i)
+    })
+  })
+
   describe(`${name} — task links`, () => {
     async function seed() {
       const repo = createRepo()
