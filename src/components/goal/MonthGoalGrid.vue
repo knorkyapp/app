@@ -1,0 +1,98 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { metDayShare, type MonthPlanDay } from '@/utils/workGoal'
+import { weekdayIndex } from '@/utils/week'
+import { useFormat } from '@/composables/useFormat'
+import { useSettingsStore } from '@/stores/settings'
+import { useViewStore } from '@/stores/view'
+import MonthGoalDay from './MonthGoalDay.vue'
+
+// The month plan's calendar: a week per row, from the configured first day.
+const props = defineProps<{ days: MonthPlanDay[] }>()
+
+const { t } = useI18n()
+const settings = useSettingsStore()
+const viewState = useViewStore()
+const fmt = useFormat()
+
+// localized short weekday names, starting on the week-start setting
+// (2024-01-01 is a Monday, 2024-01-07 is a Sunday)
+const weekdayNames = computed(() => {
+  const f = new Intl.DateTimeFormat(settings.locale, { weekday: 'short' })
+  const firstDay = fmt.weekStart.value === 'sunday' ? 7 : 1
+  return Array.from({ length: 7 }, (_, i) => f.format(new Date(2024, 0, firstDay + i)))
+})
+
+/** Which grid column a month-plan day's cell starts in, per the week-start setting. */
+const columnOf = (d: { dateKey: string }) =>
+  weekdayIndex(new Date(d.dateKey + 'T00:00'), fmt.weekStart.value) + 1
+
+/**
+ * Every day of the month. A day that has started reports the time tracked on
+ * it; a working day still ahead reports the share to do; a day that is neither
+ * reports nothing. Today is both at once — what is still left on it, and
+ * underneath, its total so far.
+ */
+const cells = computed(() => {
+  const df = new Intl.DateTimeFormat(settings.locale, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'numeric',
+  })
+  return props.days.map((d) => {
+    const started = d.isPast || d.isToday
+    // only today shows two numbers: what is still to do leads, because that is
+    // the question the cell is looked at for, and the total so far sits under
+    // it. A past day has no share left; a future day's single number is the share.
+    const twoLines = d.isToday && d.planMs !== null
+    const amount = twoLines
+      ? `+${fmt.duration(d.planMs as number)}`
+      : started
+        ? fmt.duration(d.trackedMs)
+        : d.planMs === null
+          ? '–'
+          : fmt.duration(d.planMs)
+    const sub = twoLines ? fmt.duration(d.trackedMs) : null
+
+    // a day that carried its share is marked, not just tinted
+    const won = metDayShare(d.tier)
+
+    const parts = [df.format(new Date(d.dateKey))]
+    if (started) parts.push(`${fmt.duration(d.trackedMs)} ${t('goal.dayTracked')}`)
+    if (d.planMs !== null) parts.push(`${fmt.duration(d.planMs)} ${t('goal.dayPlanned')}`)
+    if (!d.isWorking) parts.push(t('goal.dayOff'))
+    if (won) parts.push(t('goal.dayShareMet'))
+
+    return { ...d, amount, sub, won, title: parts.join(' · ') }
+  })
+})
+</script>
+
+<template>
+  <div class="pace-grid" data-test="goal-month-grid">
+    <span v-for="(n, i) in weekdayNames" :key="i" class="grid-weekday">{{ n }}</span>
+    <MonthGoalDay
+      v-for="d in cells"
+      :key="d.dateKey"
+      :day="d"
+      :column="d.dayOfMonth === 1 ? columnOf(d) : undefined"
+      @toggle="viewState.toggleWorkingDay(d.dateKey)"
+    />
+  </div>
+</template>
+
+<style scoped>
+.pace-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: var(--space-1);
+}
+.grid-weekday {
+  font-size: 0.62rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  text-align: center;
+  color: var(--text-muted);
+}
+</style>
