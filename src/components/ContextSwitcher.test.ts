@@ -101,13 +101,13 @@ describe('ContextSwitcher', () => {
     expect(list.find('[data-test="loading-hint"]').exists()).toBe(true)
   })
 
-  it('shows owner / name once a project is picked', () => {
+  it('names only the client once one of its projects is picked', () => {
     const view = useViewStore()
     view.selectClient('c1')
     view.selectProject('p1')
     const button = mountIt().find('[data-test="context-label"]')
-    expect(button.find('.owner').text()).toBe('Acme')
-    expect(button.find('.name').text()).toBe('Website')
+    expect(button.text()).toBe('Acme')
+    expect(button.text()).not.toContain('Website')
   })
 
   it('lists each client once, like the sidebar, even beside a project of the same name', async () => {

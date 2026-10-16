@@ -71,19 +71,19 @@ beforeEach(() => {
 describe('useContextSwitcher', () => {
   it('names the client alone while all its projects are shown', () => {
     useViewStore().selectClient('c1')
-    expect(useContextSwitcher().label.value).toEqual({ owner: null, name: 'Müller GmbH' })
+    expect(useContextSwitcher().label.value).toBe('Müller GmbH')
   })
 
-  it('names client and project, like owner / repo, once a project is picked', () => {
+  it('still names only the client once one of its projects is picked', () => {
     const view = useViewStore()
     view.selectClient('c1')
     view.selectProject('p2')
-    expect(useContextSwitcher().label.value).toEqual({ owner: 'Müller GmbH', name: 'Shop' })
+    expect(useContextSwitcher().label.value).toBe('Müller GmbH')
   })
 
   it('names a project without a client on its own', () => {
     useViewStore().selectLooseProject('p4')
-    expect(useContextSwitcher().label.value).toEqual({ owner: null, name: 'Internal' })
+    expect(useContextSwitcher().label.value).toBe('Internal')
   })
 
   it('has no label before anything is picked', () => {
