@@ -1,6 +1,9 @@
 /// <reference types="vite/client" />
 /// <reference types="unplugin-vue-router/client" />
 
+/** The build's id (vite.config.ts); not defined under test. */
+declare const __BUILD_ID__: string | undefined
+
 declare module '*.vue' {
   import type { DefineComponent } from 'vue'
   const component: DefineComponent<object, object, unknown>
