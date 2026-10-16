@@ -2,20 +2,30 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check } from '@lucide/vue'
-import { computeWorkGoal, weekRange, lastDayOf } from '@/utils/workGoal'
+import { weekGoalFrom, weekRange, lastDayOf } from '@/utils/workGoal'
+import {
+  catchUpWeekTargets,
+  plainWeekTargets,
+  weekWorkingDays,
+  type WeekTarget,
+} from '@/utils/weekCatchUp'
 import { useFormat } from '@/composables/useFormat'
+import { useMonthWorkingDays } from '@/composables/useMonthWorkingDays'
 import { useSettingsStore } from '@/stores/settings'
 import GoalSwitch from '@/components/GoalSwitch.vue'
 import WeekGoalBar from './WeekGoalBar.vue'
 import type { ClientGoal } from '@/domain/types'
 
 // The work-goal card's week: its header, the bar, and on the expanded card the
-// time still owed to each goal.
+// time still owed to each goal. The bar measures the week one of two ways —
+// what it needs for the month to make it, or one plain week of the month —
+// and a tap on it switches (settings.workGoalBar).
 const props = defineProps<{
   goals: ClientGoal[]
   sortedGoals: ClientGoal[]
   weekMs: number
   monthMs: number
+  daily?: Map<string, number>
   compact?: boolean
   choices: { id: string; name: string }[]
   activeGoal: ClientGoal | null
@@ -27,7 +37,23 @@ const { t } = useI18n()
 const settings = useSettingsStore()
 const fmt = useFormat()
 
-const view = computed(() => computeWorkGoal(props.weekMs, props.monthMs, props.goals))
+const workingDays = useMonthWorkingDays()
+const catchUp = computed(() => settings.workGoalBar === 'catchUp')
+function switchView(): void {
+  settings.workGoalBar = catchUp.value ? 'week' : 'catchUp'
+}
+
+/** Each goal as this week's target, in the view the bar is in. */
+const targets = computed<WeekTarget[]>(() => {
+  const now = new Date()
+  const week = weekRange(now, fmt.weekStart.value)
+  const { weekMs, monthMs, goals, daily } = props
+  return catchUp.value
+    ? catchUpWeekTargets(weekMs, monthMs, goals, workingDays.value, daily, now, week)
+    : plainWeekTargets(goals, weekWorkingDays(week, workingDays.value, now))
+})
+// the whole ladder, scaled to the largest goal
+const ladder = computed(() => weekGoalFrom(props.weekMs, targets.value))
 
 // the span of the current week, from the configured first day, e.g. "6.–12. Juli" / "Jul 6 – 12"
 const weekRangeLabel = computed(() => {
@@ -45,7 +71,7 @@ const weekRangeLabel = computed(() => {
 })
 
 const goalLines = computed(() =>
-  view.value.weekly.markers.map((m, i) => ({
+  ladder.value.markers.map((m, i) => ({
     id: m.id,
     name: props.nameOf(m, i),
     reached: m.reached,
@@ -62,10 +88,29 @@ const goalLines = computed(() =>
  */
 const weekBar = computed(() => {
   const g = props.activeGoal
-  if (!props.compact || !g) return view.value.weekly
-  const upToActive = props.sortedGoals.filter((x) => x.minutes <= g.minutes)
-  return computeWorkGoal(props.weekMs, props.monthMs, upToActive).weekly
+  if (!props.compact || !g) return ladder.value
+  const upToActive = new Set(
+    props.sortedGoals.filter((x) => x.minutes <= g.minutes).map((x) => x.id),
+  )
+  return weekGoalFrom(
+    props.weekMs,
+    targets.value.filter((t) => upToActive.has(t.id)),
+  )
 })
+
+/** Where the week should be by tonight, for the goal the switch has picked. */
+const byNow = computed(() => {
+  const list = targets.value
+  const target = list.find((x) => x.id === props.activeGoal?.id) ?? list[list.length - 1]
+  const scale = weekBar.value.scaleMaxMs
+  if (!target || target.byNowMs === null || scale <= 0) return null
+  return {
+    frac: Math.min(1, target.byNowMs / scale),
+    title: t('goal.byNow', { time: fmt.duration(target.byNowMs) }),
+  }
+})
+
+const switchLabel = computed(() => t(catchUp.value ? 'goal.showPlainWeek' : 'goal.showCatchUp'))
 
 /**
  * What the collapsed card still owes you, as one number riding the bar: the
@@ -86,7 +131,7 @@ const barBadge = computed(() => {
 })
 
 /** The whole ladder, on hover — the bar itself only shows the next rung. */
-const barTitle = computed(() =>
+const ladderTitle = computed(() =>
   goalLines.value
     .map((l) =>
       l.reached
@@ -95,13 +140,20 @@ const barTitle = computed(() =>
     )
     .join(' · '),
 )
+const barTitle = computed(() =>
+  props.compact
+    ? `${ladderTitle.value}
+${switchLabel.value}`
+    : switchLabel.value,
+)
+const title = computed(() => t(catchUp.value ? 'goal.catchUpTitle' : 'goal.weekTitle'))
 </script>
 
 <template>
   <!-- compact header: week label + date span on the left, tracked / target on the right -->
   <div v-if="compact" class="goal-head">
     <span class="goal-title">
-      {{ $t('goal.weekTitle') }}
+      {{ title }}
       <span class="goal-range" data-test="goal-week-range">{{ weekRangeLabel }}</span>
     </span>
     <!-- which goal the bar below is measured against; the expanded card
@@ -121,19 +173,20 @@ const barTitle = computed(() =>
   <!-- full header: week label + date span, then the big week total -->
   <div v-else class="goal-head">
     <span class="goal-title">
-      {{ $t('goal.weekTitle') }}
+      {{ title }}
       <span class="goal-range" data-test="goal-week-range">{{ weekRangeLabel }}</span>
     </span>
-    <span class="goal-week-total" data-test="goal-week-total">{{
-      fmt.duration(view.weekly.trackedMs)
-    }}</span>
+    <span class="goal-week-total" data-test="goal-week-total">{{ fmt.duration(weekMs) }}</span>
   </div>
 
   <WeekGoalBar
     :bar="weekBar"
     :compact="compact"
     :badge="barBadge"
-    :title="compact ? barTitle : undefined"
+    :by-now="byNow"
+    :title="barTitle"
+    :switch-label="switchLabel"
+    @switch="switchView"
   />
 
   <!-- Week, in one line: what is still owed to each rung, with the rung's

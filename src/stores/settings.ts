@@ -58,11 +58,14 @@ const WORKSPACE_ORDER_KEY = settingKey('workspaceOrder')
 const STRIP_ISSUE_REFERENCE_KEY = settingKey('stripIssueReference')
 const ISSUE_STATUS_SYNC_KEY = settingKey('issueStatusSync')
 const WORK_GOAL_KEY = settingKey('workGoalId')
+const WORK_GOAL_BAR_KEY = settingKey('workGoalBar')
 const START_SOUND_KEY = settingKey('startSound')
 const DONE_SOUND_KEY = settingKey('doneSound')
 
 const DEFAULT_INDICATOR_COLOR = '#2ea043'
 const isHexColor = (v: unknown): v is string => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v)
+
+export type WorkGoalBar = 'catchUp' | 'week'
 
 export const useSettingsStore = defineStore('settings', () => {
   const idleThresholdMinutes = ref(5)
@@ -99,6 +102,10 @@ export const useSettingsStore = defineStore('settings', () => {
   // card shows. An id from another client simply never matches, so switching
   // client falls back to that default without clearing the pick.
   const workGoalId = ref<string | null>(null)
+  // What the work-goal card's week bar measures against: 'catchUp' is what
+  // this week needs for the month to make it, 'week' the month spread evenly
+  // over its weeks. A tap on the bar switches.
+  const workGoalBar = ref<WorkGoalBar>('catchUp')
   // the sound a task's start and its completion make (src/sound/): none until picked
   const startSound = ref<SoundChoice>(SOUND_OFF)
   const doneSound = ref<SoundChoice>(SOUND_OFF)
@@ -231,6 +238,9 @@ export const useSettingsStore = defineStore('settings', () => {
   watch(workGoalId, (v) => {
     if (isLoaded.value) void settingsPersistence.set(WORK_GOAL_KEY, v)
   })
+  watch(workGoalBar, (v) => {
+    if (isLoaded.value) void settingsPersistence.set(WORK_GOAL_BAR_KEY, v)
+  })
   watch(startSound, (v) => {
     if (isLoaded.value) void settingsPersistence.set(START_SOUND_KEY, v)
   })
@@ -309,6 +319,8 @@ export const useSettingsStore = defineStore('settings', () => {
     }
     const wg = await settingsPersistence.get<string>(WORK_GOAL_KEY)
     if (typeof wg === 'string') workGoalId.value = wg
+    const wgb = await settingsPersistence.get<string>(WORK_GOAL_BAR_KEY)
+    if (wgb === 'week' || wgb === 'catchUp') workGoalBar.value = wgb
     const ss = await settingsPersistence.get<string>(START_SOUND_KEY)
     if (isSoundChoice(ss)) startSound.value = ss
     const ds = await settingsPersistence.get<string>(DONE_SOUND_KEY)
@@ -344,6 +356,7 @@ export const useSettingsStore = defineStore('settings', () => {
     stripIssueReference,
     issueStatusSync,
     workGoalId,
+    workGoalBar,
     startSound,
     doneSound,
     isLoaded,

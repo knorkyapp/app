@@ -35,6 +35,8 @@ function mountCard(props: {
 beforeEach(() => {
   pinia = createPinia()
   setActivePinia(pinia)
+  // most of these describe the plain week; the catch-up bar has its own block
+  useSettingsStore().workGoalBar = 'week'
 })
 
 describe('WorkGoalCard', () => {
@@ -586,5 +588,76 @@ describe('WorkGoalCard', () => {
       await btn.trigger('click')
       expect(w.emitted('toggle')).toHaveLength(1)
     })
+  })
+})
+
+describe('WorkGoalCard catch-up bar', () => {
+  // Wed 2026-09-16, 100 h a month, and two idle weeks behind: 25 h so far, all
+  // of it this Monday. A plain week (23 h) is met; the month still misses 75 h
+  // over 11 working days, so this week needs 25 h + 3 × 75/11 h ≈ 45.5 h.
+  const props = {
+    goals: [goal(6000, 'Month')],
+    weekMs: 25 * H,
+    monthMs: 25 * H,
+    daily: new Map([['2026-09-14', 25 * H]]),
+    compact: true,
+  }
+  const catchUpMs = 25 * H + (3 * 75 * H) / 11
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 8, 16, 10, 0, 0))
+    useSettingsStore().workGoalBar = 'catchUp'
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('measures the week against what the month still needs, not one plain week', () => {
+    const w = mountCard(props)
+    expect(w.find('[data-test="goal-bar"]').classes()).not.toContain('zone-exceeded')
+    expect(w.find('[data-test="goal-compact-total"]').text()).toContain(
+      formatHoursMinutes(catchUpMs),
+    )
+    expect(w.find('[data-test="goal-bar-badge"]').text()).toBe(
+      `+${formatHoursMinutes(catchUpMs - 25 * H)}`,
+    )
+  })
+
+  it('names the view it shows', () => {
+    const w = mountCard(props)
+    expect(w.find('.goal-title').text()).toContain('Catch up')
+  })
+
+  it('marks where the week should be by tonight', () => {
+    const w = mountCard(props)
+    const mark = w.find('[data-test="goal-by-now"]')
+    const byNowMs = 25 * H + (75 * H) / 11
+    const left = Number(/left: ([\d.]+)%/.exec(mark.attributes('style') ?? '')?.[1])
+    expect(left).toBeCloseTo((byNowMs / catchUpMs) * 100, 1)
+    expect(mark.attributes('title')).toContain(formatHoursMinutes(byNowMs))
+  })
+
+  it('switches to the plain week with a tap on the bar, and back', async () => {
+    const w = mountCard(props)
+    await w.find('[data-test="goal-bar"]').trigger('click')
+    expect(useSettingsStore().workGoalBar).toBe('week')
+    expect(w.find('[data-test="goal-bar"]').classes()).toContain('zone-exceeded')
+    expect(w.find('.goal-title').text()).toContain('This week')
+
+    await w.find('[data-test="goal-bar"]').trigger('keydown', { key: 'Enter' })
+    expect(useSettingsStore().workGoalBar).toBe('catchUp')
+  })
+
+  it('says on the bar what a tap does', () => {
+    const w = mountCard(props)
+    const bar = w.find('[data-test="goal-bar"]')
+    expect(bar.attributes('role')).toBe('button')
+    expect(bar.attributes('aria-label')).toBe('Tap to show the plain weekly goal')
+  })
+
+  it('counts the time owed to each goal in the expanded card from the same view', () => {
+    const w = mountCard({ ...props, compact: false })
+    expect(w.find('[data-test="goal-remaining-g6000"]').text()).toContain(
+      `+${formatHoursMinutes(catchUpMs - 25 * H)}`,
+    )
   })
 })
