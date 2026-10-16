@@ -6,7 +6,9 @@ import TaskDetails from '@/components/TaskDetails.vue'
 import { useBackCloses } from '@/composables/useBackCloses'
 
 const props = defineProps<{ task: Task }>()
-const emit = defineEmits<{ close: [] }>()
+// `timeChanged`: time was added, edited or deleted in the drawer, so a page
+// behind it that shows time (a calendar, totals) can load it again
+const emit = defineEmits<{ close: []; timeChanged: [] }>()
 
 const router = useRouter()
 // Back closes the drawer rather than leaving the page under it
@@ -44,7 +46,11 @@ function openFull() {
         </button>
       </header>
 
-      <TaskDetails :task="task" @deleted="emit('close')" />
+      <TaskDetails
+        :task="task"
+        @deleted="emit('close')"
+        @time-changed="emit('timeChanged')"
+      />
     </aside>
   </div>
 </template>

@@ -114,6 +114,29 @@ describe('DashboardView', () => {
     expect(wrapper.find('[data-test="calendar-stub"]').exists()).toBe(true)
   })
 
+  it('opens the add-time form from a day in its calendar', async () => {
+    const wrapper = mount(DashboardView, {
+      props: { clientId: null },
+      global: {
+        plugins: [createPinia()],
+        stubs: {
+          CalendarView: {
+            template: `<button data-test="fake-day" @click="$emit('add-time', '2026-07-14', 600)" />`,
+            emits: ['add-time'],
+          },
+        },
+      },
+    })
+    await flushPromises()
+    await wrapper.find('[data-test="view-calendar"]').trigger('click')
+    expect(wrapper.find('[data-test="add-day-time"]').exists()).toBe(false)
+
+    await wrapper.find('[data-test="fake-day"]').trigger('click')
+    expect(wrapper.find('[data-test="add-day-time"]').exists()).toBe(true)
+    await wrapper.find('[data-test="add-day-time-cancel"]').trigger('click')
+    expect(wrapper.find('[data-test="add-day-time"]').exists()).toBe(false)
+  })
+
   it('prompts when the filtered client is unknown', async () => {
     const wrapper = mount(DashboardView, {
       props: { clientId: 'nope' },

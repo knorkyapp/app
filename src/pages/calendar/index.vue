@@ -6,8 +6,10 @@ import { useClientsStore } from '@/stores/clients'
 import { useTasksStore } from '@/stores/tasks'
 import { useDashboardStats } from '@/composables/useDashboardStats'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
+import { refreshAfterTimeEdit } from '@/composables/refreshAfterTimeEdit'
 import CalendarView from '@/components/CalendarView.vue'
 import TaskDrawer from '@/components/TaskDrawer.vue'
+import AddDayTimeModal from '@/components/AddDayTimeModal.vue'
 
 const route = useRoute()
 const { t } = useI18n()
@@ -19,7 +21,7 @@ const scopeClientId = computed(() => {
   return typeof q === 'string' && q.length ? q : null
 })
 
-const { calendarEvents } = useDashboardStats(() => scopeClientId.value)
+const { calendarEvents, reload } = useDashboardStats(() => scopeClientId.value)
 
 // same summary behaviour as the Dashboard calendar: week = merged blocks (parallel
 // work → one "N tasks" block), month = per-day task count
@@ -33,6 +35,16 @@ const drawerTask = computed(() =>
 )
 function openTaskDrawer(taskId: string) {
   drawerTaskId.value = taskId
+}
+
+// time added afterwards: a click on a day opens the form for that day
+const adding = ref<{ dayKey: string; startMinutes: number } | null>(null)
+function openAddTime(dayKey: string, startMinutes: number) {
+  adding.value = { dayKey, startMinutes }
+}
+async function onTimeAdded() {
+  adding.value = null
+  await Promise.all([reload(), refreshAfterTimeEdit()])
 }
 
 const scopeClient = computed(() =>
@@ -69,12 +81,28 @@ clients.loadAll()
         :clickable="true"
         :summary="true"
         :task-label="taskCountLabel"
+        :addable="true"
         height="calc(100vh - 220px)"
         @select="openTaskDrawer"
+        @add-time="openAddTime"
       />
     </div>
 
-    <TaskDrawer v-if="drawerTask" :task="drawerTask" @close="drawerTaskId = null" />
+    <AddDayTimeModal
+      v-if="adding"
+      :day-key="adding.dayKey"
+      :start-minutes="adding.startMinutes"
+      :preset-client-id="scopeClientId"
+      @added="onTimeAdded"
+      @close="adding = null"
+    />
+
+    <TaskDrawer
+      v-if="drawerTask"
+      :task="drawerTask"
+      @close="drawerTaskId = null"
+      @time-changed="reload"
+    />
   </section>
 </template>
 

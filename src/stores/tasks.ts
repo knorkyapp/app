@@ -280,13 +280,14 @@ export const useTasksStore = defineStore('tasks', () => {
     }
   }
 
-  async function create(input: NewTask) {
+  async function create(input: NewTask): Promise<Task> {
     error.value = null
     try {
       const repo = await getRepository()
-      await repo.createTask(input)
+      const task = await repo.createTask(input)
       if (!projectId.value) projectId.value = input.projectId
       await reload()
+      return task
     } catch (e) {
       error.value = (e as Error).message
       throw e

@@ -40,14 +40,15 @@ export function useCreateTask(leave: () => void = () => {}) {
     })
   }
 
-  /** True when the task exists now. */
-  async function createTask(payload: NewTaskPayload): Promise<boolean> {
+  /** The new task's id, or null when it could not be created. */
+  async function createTask(payload: NewTaskPayload): Promise<string | null> {
     const input = { projectId: payload.projectId, title: payload.title }
     try {
       await ensureProject(payload.projectId)
-      if (payload.issue) await links.createFromIssue(input, toTaskLink(payload.issue))
-      else await tasks.create(input)
-      return true
+      const task = payload.issue
+        ? await links.createFromIssue(input, toTaskLink(payload.issue))
+        : await tasks.create(input)
+      return task.id
     } catch (err) {
       const { message, taskId } = await refusal.describe(err, 'issues.addFailed')
       if (taskId === null) toasts.show({ message })
@@ -60,7 +61,7 @@ export function useCreateTask(leave: () => void = () => {}) {
             refusal.openTask(taskId)
           },
         })
-      return false
+      return null
     }
   }
 

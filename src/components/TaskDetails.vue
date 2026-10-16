@@ -37,8 +37,9 @@ import { clockNow } from '@/utils/clock'
 // `titleInPlayer`: the task page's player shows (and renames) the task, so
 // the name is not repeated here. The drawer has no player and keeps it.
 const props = defineProps<{ task: Task; titleInPlayer?: boolean }>()
-// the task is gone: the host closes or leaves what showed it
-const emit = defineEmits<{ deleted: [] }>()
+// `deleted`: the task is gone, the host closes or leaves what showed it.
+// `timeChanged`: the task's tracked time changed here, for a host that shows it too.
+const emit = defineEmits<{ deleted: []; timeChanged: [] }>()
 
 const { t } = useI18n()
 
@@ -132,6 +133,7 @@ const editingTime = ref(false)
 async function onTimeSaved() {
   await loadHistory(props.task.id)
   await refreshAfterTimeEdit()
+  emit('timeChanged')
 }
 
 // ---- what connecting an issue does to this task's title ----
