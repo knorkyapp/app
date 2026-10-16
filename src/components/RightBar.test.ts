@@ -11,6 +11,7 @@ const router: Router = createRouter({
     { path: '/issues', component: { template: '<div />' } },
     { path: '/client', component: { template: '<div />' } },
     { path: '/report', component: { template: '<div />' } },
+    { path: '/calendar', component: { template: '<div />' } },
   ],
 })
 
@@ -93,5 +94,15 @@ describe('RightBar', () => {
     expect(wrapper.find('[data-test="rightbar"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="rightbar-report"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="rightbar-issues"]').exists()).toBe(true)
+  })
+
+  it('goes to the calendar from anywhere', async () => {
+    await router.push('/client')
+    const wrapper = mountBar()
+
+    await wrapper.find('[data-test="rightbar-calendar"]').trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.path).toBe('/calendar')
   })
 })

@@ -12,6 +12,8 @@ import CalendarView from '@/components/CalendarView.vue'
 import ActivityBreakdown from '@/components/ActivityBreakdown.vue'
 import DayTasksModal from '@/components/DayTasksModal.vue'
 import TaskDrawer from '@/components/TaskDrawer.vue'
+import AddDayTimeModal from '@/components/AddDayTimeModal.vue'
+import { refreshAfterTimeEdit } from '@/composables/refreshAfterTimeEdit'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
 import type { DayNode } from '@/utils/activityTree'
 
@@ -27,7 +29,7 @@ const client = computed(() =>
 )
 const hasGoal = computed(() => (client.value?.goals.length ?? 0) > 0)
 
-const { stats, daily, tasksForDay, calendarEvents, weekMs, monthMs } = useDashboardStats(
+const { stats, daily, tasksForDay, calendarEvents, weekMs, monthMs, reload } = useDashboardStats(
   () => props.clientId,
 )
 
@@ -42,6 +44,16 @@ function goFullCalendar() {
     path: '/calendar',
     query: props.clientId ? { client: props.clientId } : {},
   })
+}
+
+// time added afterwards: a click on a day in the calendar opens the form for it
+const adding = ref<{ dayKey: string; startMinutes: number } | null>(null)
+function openAddTime(dayKey: string, startMinutes: number) {
+  adding.value = { dayKey, startMinutes }
+}
+async function onTimeAdded() {
+  adding.value = null
+  await Promise.all([reload(), refreshAfterTimeEdit()])
 }
 
 // day → tasks modal
@@ -135,6 +147,8 @@ clients.loadAll()
             :clickable="false"
             :summary="true"
             :task-label="taskCountLabel"
+            :addable="true"
+            @add-time="openAddTime"
           />
           <button
             type="button"
@@ -164,7 +178,20 @@ clients.loadAll()
       @select="openTaskDrawer"
       @close="openDay = null"
     />
-    <TaskDrawer v-if="drawerTask" :task="drawerTask" @close="drawerTaskId = null" />
+    <TaskDrawer
+      v-if="drawerTask"
+      :task="drawerTask"
+      @close="drawerTaskId = null"
+      @time-changed="reload"
+    />
+    <AddDayTimeModal
+      v-if="adding"
+      :day-key="adding.dayKey"
+      :start-minutes="adding.startMinutes"
+      :preset-client-id="clientId"
+      @added="onTimeAdded"
+      @close="adding = null"
+    />
   </section>
 </template>
 

@@ -47,8 +47,13 @@ async function mountPage(pinia: Pinia) {
       plugins: [pinia, router],
       stubs: {
         CalendarView: {
-          template: `<button data-test="fake-event" @click="$emit('select', '${taskId}')" />`,
-          emits: ['select'],
+          props: ['events'],
+          template: `<div>
+            <span data-test="event-count">{{ events.length }}</span>
+            <button data-test="fake-event" @click="$emit('select', '${taskId}')" />
+            <button data-test="fake-day" @click="$emit('add-time', '2026-07-14', 600)" />
+          </div>`,
+          emits: ['select', 'add-time'],
         },
       },
     },
@@ -78,5 +83,43 @@ describe('Calendar page', () => {
     expect(drawer.exists()).toBe(true)
     // the title renders as plain text (click-to-edit)
     expect(drawer.find('[data-test="drawer-title"]').text()).toBe('Build login')
+  })
+
+  it('adds time to a task from a clicked day', async () => {
+    const wrapper = await mountPage(pinia)
+    await wrapper.find('[data-test="fake-day"]').trigger('click')
+    await flushPromises()
+
+    await wrapper.find('[data-test="add-day-time-task"]').trigger('click')
+    await wrapper.find('[data-test="task-picker-input"]').setValue('login')
+    await wrapper.find('[data-test="task-picker-result"]').trigger('click')
+    await wrapper.find('[data-test="add-day-time-duration-hours"]').setValue('2')
+    await wrapper.find('[data-test="add-day-time"]').trigger('submit')
+    await flushPromises()
+
+    const added = (await (await getRepository()).listEntriesByTask(taskId)).find(
+      (e) => e.startTime === new Date('2026-07-14T10:00:00').toISOString(),
+    )
+    expect(added?.endTime).toBe(new Date('2026-07-14T12:00:00').toISOString())
+    expect(wrapper.find('[data-test="add-day-time"]').exists()).toBe(false)
+  })
+
+  it('drops time deleted in the task drawer from the calendar', async () => {
+    const wrapper = await mountPage(pinia)
+    expect(wrapper.find('[data-test="event-count"]').text()).toBe('1')
+
+    await wrapper.find('[data-test="fake-event"]').trigger('click')
+    await flushPromises()
+    const drawer = wrapper.find('[data-test="task-drawer"]')
+    if (drawer.find('[data-test="history-toggle"]').exists())
+      await drawer.find('[data-test="history-toggle"]').trigger('click')
+    await drawer.find('[data-test="history-delete"]').trigger('click')
+    await flushPromises()
+    const ok = wrapper.find('[data-test="confirm-ok"]')
+    if (ok.exists()) await ok.trigger('click')
+    await flushPromises()
+
+    expect(await (await getRepository()).listEntriesByTask(taskId)).toHaveLength(0)
+    expect(wrapper.find('[data-test="event-count"]').text()).toBe('0')
   })
 })

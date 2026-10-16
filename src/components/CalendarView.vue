@@ -8,6 +8,8 @@ import { useSettingsStore } from '@/stores/settings'
 import { useFormat } from '@/composables/useFormat'
 import { useIsPhone } from '@/composables/useIsPhone'
 import { mergeOverlappingEvents, buildDayCountEvents, type CalEvent } from '@/utils/calendarEvents'
+import { localDateKey } from '@/utils/contributions'
+import { DEFAULT_START_MINUTES } from '@/utils/manualEntry'
 
 const props = withDefaults(
   defineProps<{
@@ -18,10 +20,12 @@ const props = withDefaults(
     summary?: boolean
     /** label for a merged block's distinct-task count (summary + week) */
     taskLabel?: (count: number) => string
+    /** a click on a day asks to add time there (`addTime`) */
+    addable?: boolean
   }>(),
-  { clickable: false, height: '560px', summary: false, taskLabel: undefined },
+  { clickable: false, height: '560px', summary: false, taskLabel: undefined, addable: false },
 )
-const emit = defineEmits<{ select: [string] }>()
+const emit = defineEmits<{ select: [string]; addTime: [dayKey: string, startMinutes: number] }>()
 
 const settings = useSettingsStore()
 const fmt = useFormat()
@@ -59,15 +63,31 @@ const vcEvents = computed(() => {
   return toVc(props.events)
 })
 
-function onEventClick(event: { taskId?: string }) {
+function onEventClick(event: { taskId?: string; start?: Date }) {
   if (props.clickable && event?.taskId) emit('select', event.taskId)
+  // a month day's "N tasks" box fills most of the day: clicking it is clicking the day
+  else if (props.addable && currentView.value === 'month' && event?.start)
+    emit('addTime', localDateKey(event.start), DEFAULT_START_MINUTES)
+}
+
+// vue-cal hands over the time under the cursor. The week and day views have a
+// clock, so the entry starts there, on the quarter hour before it; a month
+// day has none, so it starts at the usual hour.
+function onCellClick(payload: Date | { date: Date }) {
+  if (!props.addable) return
+  const date = payload instanceof Date ? payload : payload.date
+  const minutes =
+    currentView.value === 'month'
+      ? DEFAULT_START_MINUTES
+      : Math.floor((date.getHours() * 60 + date.getMinutes()) / 15) * 15
+  emit('addTime', localDateKey(date), minutes)
 }
 </script>
 
 <template>
   <VueCal
     class="app-cal"
-    :class="{ clickable, summary }"
+    :class="{ clickable, summary, addable }"
     :style="{ height }"
     :active-view="firstView"
     :locale="calLocale"
@@ -81,6 +101,8 @@ function onEventClick(event: { taskId?: string }) {
     :min-event-width="0"
     :start-week-on-sunday="startOnSunday"
     :twelve-hour="twelveHour"
+    :dblclick-to-navigate="!addable"
+    @cell-click="onCellClick"
     @event-click="onEventClick"
     @view-change="onViewChange"
   />
@@ -143,6 +165,9 @@ function onEventClick(event: { taskId?: string }) {
 }
 .app-cal.clickable :deep(.vuecal__event) {
   cursor: pointer;
+}
+.app-cal.addable :deep(.vuecal__cell) {
+  cursor: copy;
 }
 .app-cal :deep(.vuecal__event-title) {
   font-size: 0.75rem;

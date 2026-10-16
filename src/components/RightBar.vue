@@ -1,10 +1,21 @@
 <script setup lang="ts">
+import { CalendarDays } from '@lucide/vue'
 import PanelButtons from '@/components/PanelButtons.vue'
 </script>
 
 <template>
   <!-- The rail stands up on web too, carrying whichever panels apply there. -->
   <aside class="rightbar" data-test="rightbar">
+    <!-- the calendar is a page, not a panel: a link, a step away from anywhere -->
+    <RouterLink
+      to="/calendar"
+      class="rb-link"
+      data-test="rightbar-calendar"
+      :title="$t('nav.calendar')"
+      :aria-label="$t('nav.calendar')"
+    >
+      <CalendarDays :size="16" />
+    </RouterLink>
     <PanelButtons class="rb-buttons" />
   </aside>
 </template>
@@ -36,5 +47,26 @@ import PanelButtons from '@/components/PanelButtons.vue'
 }
 .rb-buttons {
   flex-direction: column;
+}
+/* looks like the panel buttons below it */
+.rb-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-bottom: var(--space-1);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  transition:
+    background 0.12s ease,
+    color 0.12s ease;
+}
+.rb-link:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.rb-link.router-link-active {
+  color: var(--primary);
 }
 </style>

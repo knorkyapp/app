@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { manualEntryRange } from './manualEntry'
+import { manualEntryRange, manualEntryRangeAt, readWholeNumber } from './manualEntry'
 
 const H = 3_600_000
 /** Local wall clock, so the tests never depend on the runner's time zone. */
@@ -39,5 +39,47 @@ describe('manualEntryRange', () => {
     expect(manualEntryRange('2026-10-05', 0, NOW)).toBeNull()
     expect(manualEntryRange('2026-10-05', 25 * H, NOW)).toBeNull()
     expect(manualEntryRange('', H, NOW)).toBeNull()
+  })
+})
+
+describe('manualEntryRangeAt', () => {
+  it('starts at the given time of that day', () => {
+    expect(manualEntryRangeAt('2026-10-05', 14 * 60 + 30, 90 * 60_000)).toEqual({
+      startTime: local(5, 14, 30),
+      endTime: local(5, 16),
+    })
+  })
+
+  it('may end exactly at midnight', () => {
+    expect(manualEntryRangeAt('2026-10-05', 22 * 60, 2 * H)).toEqual({
+      startTime: local(5, 22),
+      endTime: local(6, 0),
+    })
+  })
+
+  it('refuses work that would run into the next day', () => {
+    expect(manualEntryRangeAt('2026-10-05', 23 * 60, 2 * H)).toBeNull()
+  })
+
+  it('refuses no time, a time the day does not have, and a day it cannot read', () => {
+    expect(manualEntryRangeAt('2026-10-05', 9 * 60, 0)).toBeNull()
+    expect(manualEntryRangeAt('2026-10-05', -1, H)).toBeNull()
+    expect(manualEntryRangeAt('2026-10-05', 24 * 60, H)).toBeNull()
+    expect(manualEntryRangeAt('', 9 * 60, H)).toBeNull()
+  })
+})
+
+describe('readWholeNumber', () => {
+  it('reads a whole number up to the limit, and an empty field as 0', () => {
+    expect(readWholeNumber(7, 23)).toBe(7)
+    expect(readWholeNumber('45', 59)).toBe(45)
+    expect(readWholeNumber('', 59)).toBe(0)
+  })
+
+  it('refuses what is past the limit, negative, or not whole', () => {
+    expect(readWholeNumber(24, 23)).toBeNull()
+    expect(readWholeNumber(-1, 59)).toBeNull()
+    expect(readWholeNumber(1.5, 59)).toBeNull()
+    expect(readWholeNumber('abc', 59)).toBeNull()
   })
 })

@@ -52,7 +52,7 @@ describe('useCreateTask', () => {
 
     const made = await harness(leave).createTask({ projectId: p.id, title: 'Again', issue })
 
-    expect(made).toBe(false)
+    expect(made).toBeNull()
     const toasts = useToastsStore()
     const [toast] = toasts.items
     expect(toast.message).toBe('KTS-992 is already linked to the task “Serve security.txt”.')
@@ -64,7 +64,7 @@ describe('useCreateTask', () => {
 
   it('any other failure: a toast with nothing to open', async () => {
     const made = await harness(vi.fn()).createTask({ projectId: 'nope', title: 'X' })
-    expect(made).toBe(false)
+    expect(made).toBeNull()
     const [toast] = useToastsStore().items
     expect(toast.message).toMatch(/^Could not add the issue: /)
     expect(toast.actionLabel).toBeUndefined()
@@ -83,10 +83,8 @@ describe('useCreateTask, without a project', () => {
     const acme = await repo.createClient({ workspaceId: ws.id, name: 'Acme', color: '#ff0000' })
     const api = harness(vi.fn())
 
-    expect(await api.createTask({ projectId: defaultProjectId(acme.id), title: 'Call back' })).toBe(
-      true,
-    )
-    expect(await api.createTask({ projectId: defaultProjectId(acme.id), title: 'Mail' })).toBe(true)
+    const callBack = await api.createTask({ projectId: defaultProjectId(acme.id), title: 'Call back' })
+    const mail = await api.createTask({ projectId: defaultProjectId(acme.id), title: 'Mail' })
 
     const own = (await repo.listProjects()).filter((p) => p.clientId === acme.id)
     expect(own).toHaveLength(1)
@@ -94,5 +92,7 @@ describe('useCreateTask, without a project', () => {
     expect(own[0].color).toBe('#ff0000') // the client's
     const titles = (await repo.listTasks({ projectId: own[0].id })).map((t) => t.title)
     expect(titles.sort()).toEqual(['Call back', 'Mail'])
+    const ids = (await repo.listTasks({ projectId: own[0].id })).map((t) => t.id)
+    expect(ids.sort()).toEqual([callBack, mail].sort()) // the ids it returned
   })
 })
