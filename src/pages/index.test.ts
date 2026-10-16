@@ -1120,6 +1120,25 @@ describe('Tasks page (merged timer + tasks)', () => {
     expect(wrapper.find(`[data-test="edit-project-${own.id}"]`).exists()).toBe(false)
   })
 
+  it('goes back to all once "No project" is picked and its last neighbour is archived', async () => {
+    const repo = await getRepository()
+    const acme = (await repo.listClients())[0]
+    const own = await repo.ensureDefaultProject({ clientId: acme.id, name: 'No project' })
+    await repo.createTask({ projectId: own.id, title: 'Loose end' })
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const wrapper = mount(Tasks, { global: { plugins: [pinia] } })
+    await flushPromises()
+
+    useViewStore().selectProject(own.id)
+    const website = useProjectsStore().items.find((p) => p.name === 'Website')!
+    await useProjectsStore().archive(website.id)
+    await flushPromises()
+
+    expect(useViewStore().selectedProjectId).toBe('all')
+    expect(wrapper.text()).toContain('Loose end')
+  })
+
   it('creates a project via the Add Project button and selects it', async () => {
     const pinia = createPinia()
     setActivePinia(pinia)

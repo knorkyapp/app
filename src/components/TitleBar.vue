@@ -27,6 +27,7 @@ import TodayTotal from '@/components/TodayTotal.vue'
 import UserMenu from '@/components/UserMenu.vue'
 import ContextSwitcher from '@/components/ContextSwitcher.vue'
 import { useAccountStore } from '@/stores/account'
+import { isDefaultProject } from '@/domain/defaultProject'
 
 const timer = useTimerStore()
 const tasks = useTasksStore()
@@ -67,7 +68,8 @@ const { scopedProjects } = useTaskScope()
 const modalPreselect = computed(() => {
   const sel = view.selectedProjectId
   if (sel !== 'all' && scopedProjects.value.some((p) => p.id === sel)) return sel
-  return scopedProjects.value[0]?.id ?? ''
+  // a client's first real project; with none, the dialog picks "No project"
+  return scopedProjects.value.find((p) => !isDefaultProject(p))?.id ?? ''
 })
 // the button and the task.new command (Ctrl+N) share this one guard via the
 // command's `enabled`, so they can never disagree about whether there's
