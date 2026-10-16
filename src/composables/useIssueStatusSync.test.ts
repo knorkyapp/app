@@ -7,6 +7,7 @@ import type { IssueSource, Repository } from '@/storage/Repository'
 import { IssueApiError } from '@/integrations/issues/types'
 import type { StatusSources } from '@/integrations/issues/statusSync'
 import { integrationsChanged } from '@/integrations/revision'
+import { useAccountStore } from '@/stores/account'
 import { useProjectsStore } from '@/stores/projects'
 import { useSettingsStore } from '@/stores/settings'
 import { useTaskLinksStore } from '@/stores/taskLinks'
@@ -117,6 +118,47 @@ describe('useIssueStatusSync', () => {
 
     integrationsChanged()
     await flushPromises()
+    expect(linear).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not ask again when a store it reads is only reloaded', async () => {
+    const repo = createMemoryAdapter()
+    const { clientId } = await seed(repo)
+    useSettingsStore().isLoaded = true
+    const linear = vi.fn(done)
+    mountHost(repo, linear)
+    useViewStore().selectedClientId = clientId
+    await flushPromises()
+    expect(linear).toHaveBeenCalledOnce()
+
+    // what every loadAll() does: the same contents, in new objects
+    const links = useTaskLinksStore()
+    links.byTask = new Map(links.byTask)
+    useProjectsStore().items = [...useProjectsStore().items]
+    await flushPromises()
+
+    expect(linear).toHaveBeenCalledOnce()
+  })
+
+  it('asks a tracker that refused the key again once the user signs in again', async () => {
+    const repo = createMemoryAdapter()
+    const { clientId } = await seed(repo)
+    useSettingsStore().isLoaded = true
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const linear = vi.fn(async () => {
+      throw new IssueApiError('auth', 'session expired')
+    })
+    mountHost(repo, linear)
+    useViewStore().selectedClientId = clientId
+    await flushPromises()
+    expect(linear).toHaveBeenCalledOnce()
+
+    const account = useAccountStore()
+    account.account = null
+    await flushPromises()
+    account.account = { subject: 'u1' } as never
+    await flushPromises()
+
     expect(linear).toHaveBeenCalledTimes(2)
   })
 

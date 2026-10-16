@@ -42,6 +42,9 @@ export function linkStatusRecords(
     if (to === null) continue
     // a link made with its state already known has no "before"
     const from = r.previous === null ? null : words(previous)
+    // another device storing the change already made: the server logs the
+    // row as it then was, so before and after read the same
+    if (from === to) continue
     const key = JSON.stringify([from, to])
     // the same step again, with nothing in between, is another device's copy
     if (key === last) continue
