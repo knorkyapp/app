@@ -743,7 +743,7 @@ One guard stays, and it is not about the SDK: a halt must take effect the
 moment it begins. `disconnect()` takes a moment, and so does what a halt waits
 for before it; an upload that starts in between would send the queue of an
 account just signed out with the new account's token, or an edit a resync is
-about to set aside. So each start is a *turn* (`Turns` in
+about to set aside. So each start is a _turn_ (`Turns` in
 `src-tauri/src/sync/connector.rs`): every halt and every pause ends the
 current turn first thing, and a connector of an ended turn refuses every call.
 That also covers a start racing a pause (`426`), which ends the turn from
