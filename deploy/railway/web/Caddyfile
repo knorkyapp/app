@@ -26,8 +26,22 @@
 	@page not path /assets/*
 	header @page Cache-Control "no-cache"
 
-	# A single-page app: every path that is not a file — /settings, the
-	# sign-in return at /auth/callback — is the app itself.
-	try_files {path} /index.html
-	file_server
+	# A code file that is not here is a 404, never the app: a tab still on
+	# the build before a deploy asks for files that are gone, and must learn
+	# that (src/platform/webUpdate.ts), not get a page cached as code for good.
+	handle /assets/* {
+		file_server
+	}
+
+	# A single-page app: every other path that is not a file — /settings,
+	# the sign-in return at /auth/callback — is the app itself.
+	handle {
+		try_files {path} /index.html
+		file_server
+	}
+
+	handle_errors {
+		header Cache-Control no-store
+		respond "{err.status_code} {err.status_text}" {err.status_code}
+	}
 }

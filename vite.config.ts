@@ -11,6 +11,10 @@ const APP_NAME: string = JSON.parse(
   readFileSync(new URL('./src/config/app-identity.json', import.meta.url), 'utf8'),
 ).name
 
+// One id per build. The app knows its own, and `version.json` beside it tells
+// an open tab which build the server has now (src/platform/webUpdate.ts).
+const BUILD_ID = Date.now().toString(36)
+
 export default defineConfig({
   plugins: [
     // VueRouter must be registered BEFORE the vue plugin.
@@ -24,6 +28,17 @@ export default defineConfig({
     {
       name: 'app-name',
       transformIndexHtml: (html) => html.replaceAll('%APP_NAME%', APP_NAME),
+    },
+    {
+      name: 'build-id',
+      config: () => ({ define: { __BUILD_ID__: JSON.stringify(BUILD_ID) } }),
+      generateBundle() {
+        this.emitFile({
+          type: 'asset',
+          fileName: 'version.json',
+          source: JSON.stringify({ id: BUILD_ID }),
+        })
+      },
     },
   ],
   resolve: {

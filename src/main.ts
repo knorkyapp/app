@@ -37,6 +37,12 @@ async function start(): Promise<void> {
     // should be on: start over, as the signing tab does.
     const { watchSessionInOtherTabs } = await import('./sync/web/webStorage')
     watchSessionInOtherTabs(() => window.location.reload())
+    // A deploy while this tab is open: load the new build at the next page
+    // change, or at once when a page's code file is gone.
+    if (import.meta.env.PROD) {
+      const { installWebUpdate } = await import('./platform/webUpdate')
+      installWebUpdate(router)
+    }
   }
   createApp(App).use(createPinia()).use(router).use(i18n).mount('#app')
   // Dev server only: `__seedDemo()` in the console, or `?seed` in the address,
