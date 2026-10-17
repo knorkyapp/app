@@ -12,7 +12,6 @@ import {
 import { useFormat } from '@/composables/useFormat'
 import { useMonthWorkingDays } from '@/composables/useMonthWorkingDays'
 import { useSettingsStore } from '@/stores/settings'
-import GoalSwitch from '@/components/GoalSwitch.vue'
 import WeekGoalBar from './WeekGoalBar.vue'
 import type { ClientGoal } from '@/domain/types'
 
@@ -27,11 +26,9 @@ const props = defineProps<{
   monthMs: number
   daily?: Map<string, number>
   compact?: boolean
-  choices: { id: string; name: string }[]
   activeGoal: ClientGoal | null
   nameOf: (m: { label: string }, i: number) => string
 }>()
-const emit = defineEmits<{ pick: [id: string] }>()
 
 const { t } = useI18n()
 const settings = useSettingsStore()
@@ -156,21 +153,14 @@ const title = computed(() => t(catchUp.value ? 'goal.catchUpTitle' : 'goal.weekT
 </script>
 
 <template>
-  <!-- compact header: week label + date span on the left, tracked / target on the right -->
+  <!-- compact header: week label + date span on the left, tracked / target on
+       the right. The goal it is measured against is picked in the month row
+       above it (MonthGoalRow). -->
   <div v-if="compact" class="goal-head">
-    <span class="goal-title">
+    <span class="goal-title" data-test="goal-week-title">
       {{ title }}
       <span class="goal-range" data-test="goal-week-range">{{ weekRangeLabel }}</span>
     </span>
-    <!-- which goal the bar below is measured against; the expanded card
-         carries the same switch over its month plan -->
-    <GoalSwitch
-      v-if="choices.length > 1"
-      class="head-switch"
-      :choices="choices"
-      :active-id="activeGoal?.id ?? null"
-      @select="emit('pick', $event)"
-    />
     <span class="goal-compact-total" data-test="goal-compact-total">
       {{ fmt.duration(weekBar.trackedMs) }}
       <span class="goal-target">/ {{ fmt.duration(weekBar.scaleMaxMs) }}</span>
@@ -178,7 +168,7 @@ const title = computed(() => t(catchUp.value ? 'goal.catchUpTitle' : 'goal.weekT
   </div>
   <!-- full header: week label + date span, then the big week total -->
   <div v-else class="goal-head">
-    <span class="goal-title">
+    <span class="goal-title" data-test="goal-week-title">
       {{ title }}
       <span class="goal-range" data-test="goal-week-range">{{ weekRangeLabel }}</span>
     </span>
@@ -218,36 +208,8 @@ const title = computed(() => t(catchUp.value ? 'goal.catchUpTitle' : 'goal.weekT
 </template>
 
 <style scoped src="./goalStrip.css"></style>
+<style scoped src="./goalHead.css"></style>
 <style scoped>
-.goal-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-}
-.goal-range {
-  margin-left: var(--space-1);
-  text-transform: none;
-  letter-spacing: normal;
-  font-weight: 500;
-  color: var(--text-muted);
-  opacity: 0.8;
-}
-/* the switch belongs to the week label on its left, not to the total on the
-   right, so it takes the header's slack rather than sharing it */
-.head-switch {
-  align-self: center;
-  margin-left: var(--space-3);
-  margin-right: auto;
-}
-.goal-compact-total {
-  font-size: 0.95rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-.goal-target {
-  color: var(--text-muted);
-  font-weight: 600;
-}
 .goal-week-total {
   font-size: 1.4rem;
   font-weight: 700;
