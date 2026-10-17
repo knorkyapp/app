@@ -46,11 +46,7 @@ function openFull() {
         </button>
       </header>
 
-      <TaskDetails
-        :task="task"
-        @deleted="emit('close')"
-        @time-changed="emit('timeChanged')"
-      />
+      <TaskDetails :task="task" @deleted="emit('close')" @time-changed="emit('timeChanged')" />
     </aside>
   </div>
 </template>

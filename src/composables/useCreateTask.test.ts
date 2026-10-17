@@ -83,7 +83,10 @@ describe('useCreateTask, without a project', () => {
     const acme = await repo.createClient({ workspaceId: ws.id, name: 'Acme', color: '#ff0000' })
     const api = harness(vi.fn())
 
-    const callBack = await api.createTask({ projectId: defaultProjectId(acme.id), title: 'Call back' })
+    const callBack = await api.createTask({
+      projectId: defaultProjectId(acme.id),
+      title: 'Call back',
+    })
     const mail = await api.createTask({ projectId: defaultProjectId(acme.id), title: 'Mail' })
 
     const own = (await repo.listProjects()).filter((p) => p.clientId === acme.id)
