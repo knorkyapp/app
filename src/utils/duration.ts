@@ -90,6 +90,8 @@ export interface DurationOptions {
   seconds?: boolean
   /** Number locale for the decimal style; ignored by the other two. */
   locale?: string
+  /** hm only: a whole hour reads "80h", not "80h 0m". */
+  dropZeroMinutes?: boolean
 }
 
 /**
@@ -107,8 +109,12 @@ export function formatDuration(ms: number, opts: DurationOptions): string {
     case 'decimal':
       return formatDecimalHours(ms, opts.locale ?? 'en-US')
     case 'hm':
-    default:
-      return opts.seconds ? formatHoursMinutesSeconds(ms) : formatHoursMinutes(ms)
+    default: {
+      if (opts.seconds) return formatHoursMinutesSeconds(ms)
+      const { hours, minutes } = millisecondsToTimeBreakdown(ms)
+      if (opts.dropZeroMinutes && hours > 0 && minutes === 0) return `${hours}h`
+      return formatHoursMinutes(ms)
+    }
   }
 }
 

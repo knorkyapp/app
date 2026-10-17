@@ -9,18 +9,18 @@ import type { MonthPlan } from '@/utils/workGoal'
 defineProps<{ plan: MonthPlan; monthMs: number; past: boolean }>()
 
 const fmt = useFormat()
+// round figures: "80h" reads faster than "80h 0m"
+const hours = (ms: number) => fmt.duration(ms, { dropZeroMinutes: true })
 </script>
 
 <template>
   <div class="strip stats" data-test="goal-month-stats">
     <span class="strip-item">
-      <span class="strip-value" data-test="goal-stat-tracked">{{ fmt.duration(monthMs) }}</span>
+      <span class="strip-value" data-test="goal-stat-tracked">{{ hours(monthMs) }}</span>
       <span class="strip-label">{{ $t('goal.statTracked') }}</span>
     </span>
     <span class="strip-item">
-      <span class="strip-value" data-test="goal-stat-target">{{
-        fmt.duration(plan.monthlyMs)
-      }}</span>
+      <span class="strip-value" data-test="goal-stat-target">{{ hours(plan.monthlyMs) }}</span>
       <span class="strip-label">{{ $t('goal.statTarget') }}</span>
     </span>
     <span class="strip-item">
@@ -32,7 +32,7 @@ const fmt = useFormat()
       </template>
       <template v-else>
         <span class="strip-value" data-test="goal-stat-remaining">{{
-          fmt.duration(plan.remainingMs)
+          hours(plan.remainingMs)
         }}</span>
         <span class="strip-label">{{ $t(past ? 'goal.statShort' : 'goal.statRemaining') }}</span>
       </template>
@@ -47,9 +47,7 @@ const fmt = useFormat()
         <span class="strip-label">{{ $t('goal.statDaysLeft') }}</span>
       </span>
       <span class="strip-item">
-        <span class="strip-value" data-test="goal-stat-perday">{{
-          fmt.duration(plan.perDayMs)
-        }}</span>
+        <span class="strip-value" data-test="goal-stat-perday">{{ hours(plan.perDayMs) }}</span>
         <span class="strip-label">{{ $t('goal.statPerDay') }}</span>
       </span>
     </template>

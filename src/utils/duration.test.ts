@@ -168,6 +168,15 @@ describe('formatDuration', () => {
     expect(formatDuration(0, { style: 'hm', seconds: true })).toBe('0s')
   })
 
+  it('hm: drops the minutes of a whole hour when asked, and only then', () => {
+    expect(formatDuration(80 * H, { style: 'hm', dropZeroMinutes: true })).toBe('80h')
+    expect(formatDuration(80 * H + 5 * MIN, { style: 'hm', dropZeroMinutes: true })).toBe('80h 5m')
+    expect(formatDuration(0, { style: 'hm', dropZeroMinutes: true })).toBe('0m')
+    expect(formatDuration(80 * H, { style: 'hm' })).toBe('80h 0m')
+    // the other styles have no unit to drop
+    expect(formatDuration(80 * H, { style: 'clock', dropZeroMinutes: true })).toBe('80:00')
+  })
+
   it('clock: H:MM for totals, H:MM:SS when seconds are asked for', () => {
     expect(formatDuration(H + 5 * MIN + 30_000, { style: 'clock' })).toBe('1:05')
     expect(formatDuration(H + 5 * MIN + 30_000, { style: 'clock', seconds: true })).toBe('1:05:30')
