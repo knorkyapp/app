@@ -81,7 +81,8 @@ pub async fn rest(
 }
 
 /// The paths the app reads: who the token belongs to, the repositories it
-/// reaches, one repository, one issue, and the issue search. Each segment is
+/// reaches, one repository, one issue, the first page of an issue's timeline
+/// (the pull requests that mention it), and the issue search. Each segment is
 /// what GitHub allows in a name, so nothing climbs out of these with `..`.
 fn is_allowed_path(path: &str) -> bool {
     if path.len() > MAX_PATH_LEN || !path.chars().all(|c| c.is_ascii_graphic()) {
@@ -97,14 +98,21 @@ fn is_allowed_path(path: &str) -> bool {
         ["user", "repos"] | ["search", "issues"] => true,
         ["repos", owner, repo] => query.is_empty() && is_name(owner) && is_name(repo),
         ["repos", owner, repo, "issues", number] => {
-            query.is_empty()
-                && is_name(owner)
-                && is_name(repo)
-                && !number.is_empty()
-                && number.chars().all(|c| c.is_ascii_digit())
+            query.is_empty() && is_issue(owner, repo, number)
+        }
+        ["repos", owner, repo, "issues", number, "timeline"] => {
+            query == "per_page=100" && is_issue(owner, repo, number)
         }
         _ => false,
     }
+}
+
+/// One issue of one repository, by its number.
+fn is_issue(owner: &str, repo: &str, number: &str) -> bool {
+    is_name(owner)
+        && is_name(repo)
+        && !number.is_empty()
+        && number.chars().all(|c| c.is_ascii_digit())
 }
 
 /// An owner or repository name: letters, digits, dot, dash, underscore, and
@@ -166,6 +174,7 @@ mod tests {
             "/user/repos?per_page=100&page=1&sort=updated&direction=desc",
             "/repos/octo-org/hello.world",
             "/repos/octo_org/repo/issues/42",
+            "/repos/octo_org/repo/issues/42/timeline?per_page=100",
             "/search/issues?q=repo%3Aa%2Fb+is%3Aopen&per_page=25",
         ] {
             assert!(is_allowed_path(path), "{path}");
@@ -181,6 +190,9 @@ mod tests {
             "/user/emails",
             "/user?x=1",
             "/repos/a/b/issues/1/comments",
+            "/repos/a/b/issues/1/timeline",
+            "/repos/a/b/issues/1/timeline?per_page=100&page=2",
+            "/repos/a/b/issues/x/timeline?per_page=100",
             "/repos/a/b/issues/x",
             "/repos/../b",
             "/repos/a/..",

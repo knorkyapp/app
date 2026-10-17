@@ -49,11 +49,19 @@ export interface GithubNode {
   pull_request?: { merged_at: string | null } | null
   /** https://api.github.com/repos/{owner}/{repo} */
   repository_url?: string
+  /** the timeline's nodes carry their repository whole, not as a URL */
+  repository?: { full_name: string } | null
   body?: string | null
   updated_at?: string | null
   assignee?: { login: string } | null
   assignees?: { login: string }[] | null
   labels?: ({ name: string } | string)[] | null
+}
+
+/** One entry of an issue's timeline: only cross-references are read. */
+interface TimelineEvent {
+  event: string
+  source?: { type?: string; issue?: GithubNode }
 }
 
 /** `owner/repo#123` — the externalId. Stable, unambiguous, and enough on its own
@@ -71,6 +79,7 @@ export function parseIssueKey(key: string): { repo: string; number: string } | n
 
 /** The owning repository, read off whichever URL the payload carries. */
 export function repoOf(node: GithubNode): string | null {
+  if (node.repository?.full_name) return node.repository.full_name
   const api = /\/repos\/([A-Za-z0-9._-]+\/[A-Za-z0-9._-]+)$/.exec(node.repository_url ?? '')
   if (api) return api[1]
   const html = /^https:\/\/[^/]+\/([A-Za-z0-9._-]+\/[A-Za-z0-9._-]+)\/(?:issues|pull)\//.exec(
@@ -391,6 +400,30 @@ export function createGithubProviderOver(access: GithubAccess): IssueProvider {
         if (node) found.push(toIssue(node, repo))
       }
       return found
+    },
+
+    async pullsFor(externalId: string, signal?: AbortSignal) {
+      const key = parseIssueKey(externalId)
+      if (!key) return []
+      // A pull request that mentions the issue ("Fixes #214", or a link to it)
+      // leaves a cross-reference on the issue's timeline. One page is plenty
+      // for the PRs worth offering.
+      const events = await execute<TimelineEvent[]>(
+        access,
+        `/repos/${key.repo}/issues/${key.number}/timeline?per_page=100`,
+        signal,
+        { missingAsNull: true },
+      )
+      const found = new Map<string, ExternalIssue>()
+      for (const e of events ?? []) {
+        const node = e.event === 'cross-referenced' ? e.source?.issue : undefined
+        if (!node?.pull_request) continue
+        const repo = repoOf(node)
+        if (!repo) continue
+        const pull = toIssue(node, repo)
+        if (!found.has(pull.externalId)) found.set(pull.externalId, pull)
+      }
+      return [...found.values()]
     },
 
     async get(externalId: string, signal?: AbortSignal) {
