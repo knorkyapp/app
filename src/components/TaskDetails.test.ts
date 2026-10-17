@@ -414,8 +414,8 @@ describe('TaskDetails', () => {
   })
 
   // the badge is what this space says once the link exists; offering the
-  // title's issue again would be an offer already taken. GitHub is still open.
-  it('offers only the other tracker once the task is linked in one', async () => {
+  // title's issue again would be an offer already taken. More links can follow.
+  it('stops offering the title’s issue once it is linked, and keeps "Link"', async () => {
     __setRepository(createMemoryAdapter())
     const repo = await getRepository()
     const p = await repo.createProject({ name: 'Web', color: '#00ff00', workspaceId: 'w1' })
@@ -433,12 +433,10 @@ describe('TaskDetails', () => {
     await flushPromises()
     expect(wrapper.find('[data-test="task-link-badge"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="issue-connect"]').exists()).toBe(false)
-    expect(wrapper.find('[data-test="issue-link-start"]').attributes('aria-label')).toBe(
-      'Link to GitHub',
-    )
+    expect(wrapper.find('[data-test="issue-link-start"]').exists()).toBe(true)
   })
 
-  it('shows a badge for each tracker the task is linked in, and no more offer', async () => {
+  it('shows a badge for each link, and still offers another', async () => {
     __setRepository(createMemoryAdapter())
     const repo = await getRepository()
     const p = await repo.createProject({ name: 'Web', color: '#00ff00', workspaceId: 'w1' })
@@ -462,9 +460,7 @@ describe('TaskDetails', () => {
     await flushPromises()
     const badges = wrapper.findAll('[data-test="task-link-badge"]')
     expect(badges.map((b) => b.text())).toEqual(['ENG-214', 'web#42'])
-    expect(wrapper.find('[data-test="issue-link-start"]').exists()).toBe(false)
-    // the offer sits in the row of pills, beside the tags
-    expect(wrapper.find('[data-test="task-tags"] .issue-connect').exists()).toBe(false)
+    expect(wrapper.find('[data-test="issue-link-start"]').exists()).toBe(true)
   })
 
   it('puts the link offer in the row of pills, beside the tags', async () => {

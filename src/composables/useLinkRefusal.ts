@@ -2,7 +2,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useTasksStore } from '@/stores/tasks'
 import { useTaskLinksStore } from '@/stores/taskLinks'
-import { IssueAlreadyLinkedError, TaskAlreadyLinkedError } from '@/storage/linkErrors'
+import { IssueAlreadyLinkedError } from '@/storage/linkErrors'
 
 /** A failed link or add, worded for the screen: what to say, and the task to offer. */
 export interface LinkRefusal {
@@ -37,9 +37,6 @@ export function useLinkRefusal() {
             taskId: task.id,
           }
         : { message: t('issues.alreadyLinkedElsewhere', { issue: err.issue }), taskId: null }
-    }
-    if (err instanceof TaskAlreadyLinkedError) {
-      return { message: t('issues.taskAlreadyLinked', { issue: err.issue }), taskId: null }
     }
     return { message: t(failedKey, { message: (err as Error).message }), taskId: null }
   }

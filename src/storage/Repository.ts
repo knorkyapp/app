@@ -70,6 +70,8 @@ export type IssueSource = 'linear' | 'github'
 export type IssueStatus = 'backlog' | 'todo' | 'inProgress' | 'done' | 'canceled'
 
 export interface TaskLink {
+  /** The row's id: what sync and the change log know it by. */
+  id: string
   taskId: string
   source: IssueSource
   externalId: string
@@ -85,10 +87,11 @@ export interface TaskLink {
   statusName: string | null
 }
 
-/** A link row's id, derived from its pair (see `task_links` in schema.sql):
- *  what the change log knows the row by. */
-export function taskLinkRowId(taskId: string, source: IssueSource): string {
-  return `${taskId}:${source}`
+/** A new link row's id, derived from what it links (see `task_links` in
+ *  schema.sql). Links made before a task could hold several kept the older
+ *  "task:source": read a link's `id`, never rebuild it. */
+export function taskLinkRowId(taskId: string, source: IssueSource, externalId: string): string {
+  return `${taskId}:${source}:${externalId}`
 }
 
 /** One issue's state as a tracker reports it, for `setTaskLinkStatuses`. */

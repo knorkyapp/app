@@ -4,7 +4,7 @@ import { mount } from '@vue/test-utils'
 import { setActivePinia, createPinia } from 'pinia'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
-import { IssueAlreadyLinkedError, TaskAlreadyLinkedError } from '@/storage/linkErrors'
+import { IssueAlreadyLinkedError } from '@/storage/linkErrors'
 import { useTaskLinksStore } from '@/stores/taskLinks'
 import { useLinkRefusal } from './useLinkRefusal'
 
@@ -78,14 +78,6 @@ describe('useLinkRefusal', () => {
       message: 'KTS-992 is already linked to another task.',
       taskId: null,
     })
-  })
-
-  it('words a task that has an issue already', async () => {
-    const refusal = await harness().describe(
-      new TaskAlreadyLinkedError('t1', 'KTS-1'),
-      'taskInfo.connectFailed',
-    )
-    expect(refusal).toEqual({ message: 'This task is already linked to KTS-1.', taskId: null })
   })
 
   it('words any other failure with the given key', async () => {

@@ -45,7 +45,7 @@ describe('taskLinks store', () => {
     expect(store.linkFor(task.id)?.url).toBe(link.url)
   })
 
-  describe('a task linked in both trackers', () => {
+  describe('a task with several links', () => {
     const github = {
       source: 'github' as const,
       externalId: 'acme/web#42',
@@ -73,6 +73,18 @@ describe('taskLinks store', () => {
       const store = useTaskLinksStore()
       await store.loadAll()
       expect(store.linksFor(task.id)).toHaveLength(2)
+    })
+
+    it('keeps two issues of one tracker side by side', async () => {
+      const store = useTaskLinksStore()
+      const repo = await getRepository()
+      const task = await repo.createTask({ projectId, title: 'Fix login' })
+      await store.link(task.id, github)
+      await store.link(task.id, { ...github, externalId: 'acme/web#51', identifier: 'web#51' })
+      expect(store.linksFor(task.id).map((l) => l.externalId)).toEqual([
+        'acme/web#42',
+        'acme/web#51',
+      ])
     })
 
     it('has no links for a task without any', () => {

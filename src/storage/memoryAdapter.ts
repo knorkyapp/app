@@ -51,11 +51,12 @@ import {
   type TaskLinkStatusChange,
   type TaskLinkStatusUpdate,
   systemClock,
+  taskLinkRowId,
   uuidGen,
 } from './Repository'
 import { OWNER_SILENCE_MS } from './sql/entries'
 import { BACKUP_UNAVAILABLE } from './sql/tableDump'
-import { IssueAlreadyLinkedError, TaskAlreadyLinkedError } from './linkErrors'
+import { IssueAlreadyLinkedError } from './linkErrors'
 import { defaultProjectId } from '@/domain/defaultProject'
 
 export interface MemoryDeps {
@@ -180,9 +181,8 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
   const projects = new Map<string, Project>()
   const tasks = new Map<string, Task>()
   const entries = new Map<string, TimeEntry>()
-  // one link per task and tracker, as the SQL table's (task_id, source) key
-  const taskLinks = new Map<string, TaskLink>() // `${taskId}|${source}` -> link
-  const linkKey = (l: Pick<TaskLink, 'taskId' | 'source'>) => `${l.taskId}|${l.source}`
+  // by row id, in the order they were made; a task holds any number
+  const taskLinks = new Map<string, TaskLink>()
   const tags = new Map<string, Tag>()
   // Goal ids this repository has seen removed, per client. `replaceGoals` in
   // The SQL adapter soft-deletes the row and keeps it, which is what lets its
@@ -919,7 +919,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       }
       for (const e of own) entries.delete(e.id)
       taskTags.delete(id)
-      for (const l of [...taskLinks.values()]) if (l.taskId === id) taskLinks.delete(linkKey(l))
+      for (const l of [...taskLinks.values()]) if (l.taskId === id) taskLinks.delete(l.id)
       tasks.delete(id)
     },
 
@@ -934,8 +934,13 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
         }
       }
       const task = await this.createTask(input)
-      const created = { taskId: task.id, ...v, linkedAt: clock.nowIso() }
-      taskLinks.set(linkKey(created), created)
+      const created = {
+        id: taskLinkRowId(task.id, v.source, v.externalId),
+        taskId: task.id,
+        ...v,
+        linkedAt: clock.nowIso(),
+      }
+      taskLinks.set(created.id, created)
       return task
     },
     /** The same link, made for a task that already exists — the one-issue-one-task
@@ -950,11 +955,13 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
           throw new IssueAlreadyLinkedError(v.identifier ?? v.externalId, existing.taskId)
         }
       }
-      // one issue per tracker: a Linear issue and a GitHub one can both be on it
-      const own = taskLinks.get(linkKey({ taskId, source: v.source }))
-      if (own) throw new TaskAlreadyLinkedError(taskId, own.identifier ?? own.externalId)
-      const created = { taskId, ...v, linkedAt: clock.nowIso() }
-      taskLinks.set(linkKey(created), created)
+      const created = {
+        id: taskLinkRowId(taskId, v.source, v.externalId),
+        taskId,
+        ...v,
+        linkedAt: clock.nowIso(),
+      }
+      taskLinks.set(created.id, created)
       return created
     },
     async getTaskLink(taskId: string) {
@@ -975,7 +982,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       const own = await this.getTaskLinkByExternal(source, externalId)
       if (!own) throw new Error(`no task is linked to ${source} issue ${externalId}`)
       const updated = { ...own, ...d }
-      taskLinks.set(linkKey(updated), updated)
+      taskLinks.set(updated.id, updated)
       return updated
     },
     async setTaskLinkStatuses(updates: TaskLinkStatusUpdate[]) {
@@ -985,7 +992,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
         const own = await this.getTaskLinkByExternal(u.source, u.externalId)
         if (!own || (own.status === u.status && own.statusName === u.statusName)) continue
         const updated = { ...own, status: u.status, statusName: u.statusName }
-        taskLinks.set(linkKey(updated), updated)
+        taskLinks.set(updated.id, updated)
         changes.push({
           link: updated,
           previous: { status: own.status, statusName: own.statusName },

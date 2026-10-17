@@ -15,15 +15,17 @@ import type {
   TaskLinkStatusChange,
   TaskLinkStatusUpdate,
 } from '../Repository'
-import { IssueAlreadyLinkedError, TaskAlreadyLinkedError } from '../linkErrors'
+import { taskLinkRowId } from '../Repository'
+import { IssueAlreadyLinkedError } from '../linkErrors'
 import type { SqlRow, SqlTx } from './executor'
-import { exists, first, optStr, pairId, str, type SqlContext } from './common'
+import { exists, first, optStr, str, type SqlContext } from './common'
 import { insertTask, validateTask } from './tasks'
 
 function mapTaskLink(row: SqlRow): TaskLink {
   // synced: a newer build may know a category this one does not
   const status = optStr(row, 'status')
   return {
+    id: str(row, 'id'),
     taskId: str(row, 'task_id'),
     source: str(row, 'source') as IssueSource,
     externalId: str(row, 'external_id'),
@@ -39,31 +41,20 @@ const INSERT_LINK = `INSERT INTO task_links
   (id, task_id, source, external_id, identifier, url, linked_at, status, status_name)
   VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)`
 
-/** Who already holds what, asked before the insert so a refusal can name the
- *  task that has the issue. `issue` names it: its identifier, or its id
- *  before that is known. */
-async function refuseTaken(
-  tx: Pick<SqlTx, 'all'>,
-  taskId: string | null,
-  l: NewTaskLink,
-  issue: string,
-): Promise<void> {
+/** Who already holds the issue, asked before the insert so a refusal can
+ *  name that task. `issue` names it: its identifier, or its id before that
+ *  is known. A task may hold any number of issues; an issue, one task. */
+async function refuseTaken(tx: Pick<SqlTx, 'all'>, l: NewTaskLink, issue: string): Promise<void> {
   const holder = await first(
     tx,
     'SELECT task_id FROM task_links WHERE source = ? AND external_id = ?',
     [l.source, l.externalId],
   )
   if (holder) throw new IssueAlreadyLinkedError(issue, str(holder, 'task_id'))
-  if (taskId === null) return
-  const own = await first(tx, 'SELECT * FROM task_links WHERE task_id = ? AND source = ?', [
-    taskId,
-    l.source,
-  ])
-  if (own) {
-    const link = mapTaskLink(own)
-    throw new TaskAlreadyLinkedError(taskId, link.identifier ?? link.externalId)
-  }
 }
+
+/** The order a task's links are listed in: the order they were made. */
+const LINK_ORDER = 'ORDER BY linked_at, rowid'
 
 /** SQLite's constraint messages, said in terms of links — for a row that
  *  arrived by sync between the check above and the insert. */
@@ -90,11 +81,11 @@ export async function createTaskFromIssue(
   const l = newTaskLinkSchema.parse(link)
   const issue = l.identifier ?? l.externalId
   return ctx.db.transaction(async (tx) => {
-    await refuseTaken(tx, null, l, issue)
+    await refuseTaken(tx, l, issue)
     const task = await insertTask(ctx, tx, t)
     try {
       await tx.run(INSERT_LINK, [
-        pairId(task.id, l.source),
+        taskLinkRowId(task.id, l.source, l.externalId),
         task.id,
         l.source,
         l.externalId,
@@ -113,9 +104,8 @@ export async function createTaskFromIssue(
 
 /**
  * Link a task that already exists — the same row `createTaskFromIssue`
- * writes, made after the fact. The unique index on (task_id, source) refuses
- * a second issue for the task; the one on (source, external_id) refuses a
- * second task for the issue.
+ * writes, made after the fact. A task takes any number of links; the unique
+ * index on (source, external_id) refuses a second task for the issue.
  */
 export async function linkTask(
   ctx: SqlContext,
@@ -130,11 +120,12 @@ export async function linkTask(
     if (!(await exists(tx, 'SELECT 1 FROM tasks WHERE id = ?', [taskId]))) {
       throw new Error(`task ${taskId} not found`)
     }
-    await refuseTaken(tx, taskId, l, l.identifier ?? l.externalId)
+    await refuseTaken(tx, l, l.identifier ?? l.externalId)
     const linkedAt = ctx.clock.nowIso()
+    const id = taskLinkRowId(taskId, l.source, l.externalId)
     try {
       await tx.run(INSERT_LINK, [
-        pairId(taskId, l.source),
+        id,
         taskId,
         l.source,
         l.externalId,
@@ -147,12 +138,14 @@ export async function linkTask(
     } catch (err) {
       throw linkError(err, taskId, l.identifier ?? l.externalId)
     }
-    return { taskId, ...l, linkedAt }
+    return { id, taskId, ...l, linkedAt }
   })
 }
 
 export async function getTaskLink(ctx: SqlContext, taskId: string): Promise<TaskLink | null> {
-  const row = await first(ctx.db, 'SELECT * FROM task_links WHERE task_id = ?', [taskId])
+  const row = await first(ctx.db, `SELECT * FROM task_links WHERE task_id = ? ${LINK_ORDER}`, [
+    taskId,
+  ])
   return row ? mapTaskLink(row) : null
 }
 
@@ -169,7 +162,7 @@ export async function getTaskLinkByExternal(
 }
 
 export async function listTaskLinks(ctx: SqlContext): Promise<TaskLink[]> {
-  return (await ctx.db.all('SELECT * FROM task_links')).map(mapTaskLink)
+  return (await ctx.db.all(`SELECT * FROM task_links ${LINK_ORDER}`)).map(mapTaskLink)
 }
 
 export async function setTaskLinkDetails(

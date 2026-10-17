@@ -351,16 +351,21 @@ The API applies each op in this order: validate, lock the caller's current row
 9. **A task deleted for good takes what names it.** Tasks are the one row the
    app deletes outright ("delete for good" in the task details). When a `DELETE`
    of a task applies, the API deletes that user's time entries, tag assignments
-   and issue link of the task, also those another device sent before the
+   and issue links of the task, also those another device sent before the
    delete arrived, and moves its subtasks to the task's own parent. Each is a
    `cascade` log row. A task with a running time entry is refused `409`, so a
    timer running on another device does not lose its time.
 
 Postgres has no foreign keys on purpose: a stale device can legitimately send
 a child whose parent was deleted elsewhere, and an enforced constraint would
-fail that batch forever. The per-user unique indexes on `task_links` and
-`task_tags` do exist, mirroring the local ones. If Postgres accepted a pair the
-local index refuses, the next checkpoint would fail on every device.
+fail that batch forever. The per-user unique indexes on `task_links` (one task
+per issue) and `task_tags` do exist, mirroring the local ones. If Postgres
+accepted a pair the local index refuses, the next checkpoint would fail on every
+device.
+
+A task holds any number of issue links (server migration 0010, desktop
+migration 5). Builds before that refuse a second link of one tracker on one
+task locally, so such a link stops their sync until they update.
 
 ### The change log
 

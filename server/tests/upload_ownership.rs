@@ -133,8 +133,10 @@ async fn a_second_link_for_the_same_source_and_external_id_is_409() {
     assert_eq!(theirs, vec![applied()]);
 }
 
+// An issue and the pull requests that solve it: a task holds any number of
+// links, one tracker or several.
 #[tokio::test]
-async fn a_second_link_for_the_same_task_and_source_is_409() {
+async fn a_second_link_for_the_same_task_and_source_is_applied() {
     let h = Harness::start().await;
     let device = h.device(&unique_user_id("links-task"), "desktop");
     let task = &device.task;
@@ -149,6 +151,5 @@ async fn a_second_link_for_the_same_task_and_source_is_409() {
         )
         .await;
 
-    assert_eq!(statuses(&results), ["applied", "rejected"]);
-    assert_eq!(results[1]["code"], 409);
+    assert_eq!(statuses(&results), ["applied", "applied"]);
 }

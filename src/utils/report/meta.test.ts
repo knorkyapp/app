@@ -49,6 +49,7 @@ describe('buildMetaIndex', () => {
       tags: [tag],
       taskLinks: [
         {
+          id: 'link-1',
           taskId: 't1',
           source: 'linear',
           externalId: 'ext-1',
@@ -74,6 +75,7 @@ describe('buildMetaIndex', () => {
       tags: [tag],
       taskLinks: [
         {
+          id: 'link-2',
           taskId: 't1',
           source: 'linear',
           externalId: 'ext-1',
@@ -84,6 +86,7 @@ describe('buildMetaIndex', () => {
           statusName: null,
         },
         {
+          id: 'link-3',
           taskId: 't1',
           source: 'github',
           externalId: 'acme/web#4',

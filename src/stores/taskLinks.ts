@@ -5,8 +5,8 @@ import type { IssueSource, NewTaskLink, TaskLink } from '@/storage/Repository'
 import type { NewTask, Task } from '@/domain/types'
 
 export const useTaskLinksStore = defineStore('taskLinks', () => {
-  // A task holds at most one issue per tracker: a Linear one, a GitHub one,
-  // or both. In the order they were listed or linked.
+  // A task holds any number of issues and pull requests, in either tracker,
+  // in the order they were linked.
   const byTask = ref<Map<string, readonly TaskLink[]>>(new Map())
   const error = ref<string | null>(null)
 
@@ -55,8 +55,7 @@ export const useTaskLinksStore = defineStore('taskLinks', () => {
     try {
       const repo = await getRepository()
       const created = await repo.linkTask(taskId, input)
-      const others = linksFor(taskId).filter((l) => l.source !== created.source)
-      byTask.value = new Map(byTask.value).set(taskId, [...others, created])
+      byTask.value = new Map(byTask.value).set(taskId, [...linksFor(taskId), created])
       return created
     } catch (e) {
       error.value = (e as Error).message

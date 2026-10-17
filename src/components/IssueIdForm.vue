@@ -1,28 +1,17 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { nextTick, ref } from 'vue'
 import { X } from '@lucide/vue'
 import { SOURCE_LOGOS } from '@/components/icons/sourceLogo'
 import { parseIssueInput, type TypedIssueReference } from '@/integrations/issues/issueReference'
-import { SOURCE_NAME, type IssueSource } from '@/integrations/issues/types'
 
 /**
  * "Link" for a task whose title names no issue: a chip until it is taken,
  * then a field for the issue's ID or link. The ID's shape says which tracker
- * it belongs to, so there is no picker for that. The chip shows the logos of
- * the trackers it can still link to, as short as a tag; the full sentence is
- * its accessible name.
+ * it belongs to, so there is no picker for that. The chip shows the trackers'
+ * logos, as short as a tag; the full sentence is its accessible name.
  */
-const props = defineProps<{ busy: boolean; sources: IssueSource[] }>()
+defineProps<{ busy: boolean }>()
 const emit = defineEmits<{ submit: [reference: TypedIssueReference]; invalid: []; cancel: [] }>()
-
-const { t } = useI18n()
-
-const startLabel = computed(() =>
-  props.sources.length === 1
-    ? t('taskInfo.linkIssueOne', { name: SOURCE_NAME[props.sources[0]] })
-    : t('taskInfo.linkIssue'),
-)
 
 const open = ref(false)
 const text = ref('')
@@ -54,11 +43,11 @@ function submit(): void {
     type="button"
     class="connect"
     data-test="issue-link-start"
-    :aria-label="startLabel"
-    :title="startLabel"
+    :aria-label="$t('taskInfo.linkIssue')"
+    :title="$t('taskInfo.linkIssue')"
     @click="start"
   >
-    <component :is="SOURCE_LOGOS[s]" v-for="s in sources" :key="s" />
+    <component :is="logo" v-for="(logo, s) in SOURCE_LOGOS" :key="s" />
     <span>{{ $t('taskInfo.linkIssueShort') }}</span>
   </button>
   <form v-else class="issue-id-form" data-test="issue-link-form" @submit.prevent="submit">
