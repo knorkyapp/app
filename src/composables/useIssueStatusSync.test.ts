@@ -33,21 +33,24 @@ async function seed(repo: Repository) {
 
 function mountHost(repo: Repository, linear: StatusSources['linear']) {
   const asked: Record<IssueSource, boolean>[] = []
+  const attachments: boolean[] = []
   const Host = defineComponent({
     setup: () => {
       useIssueStatusSync({
         repository: async () => repo,
-        sources: async (enabled) => {
+        sources: async (enabled, options) => {
           asked.push({ ...enabled })
+          attachments.push(options.attachments)
           return { linear: enabled.linear ? linear : null, github: null }
         },
         checkedAt: { load: async () => ({}), save: async () => {} },
+        carried: { load: async () => [], save: async () => {} },
         now: () => new Date(),
       })
       return () => null
     },
   })
-  return { wrapper: mount(Host), asked }
+  return { wrapper: mount(Host), asked, attachments }
 }
 
 const done: StatusSources['linear'] = async (ids) =>
@@ -77,6 +80,36 @@ describe('useIssueStatusSync', () => {
     expect(linear).toHaveBeenCalledWith(['uuid-1'])
     expect((await repo.getTaskLink(taskId))?.status).toBe('done')
     expect(loadAll).toHaveBeenCalledOnce()
+  })
+
+  it('links the GitHub pages Linear attached, unless that is switched off', async () => {
+    const repo = createMemoryAdapter()
+    const { clientId, taskId } = await seed(repo)
+    const settings = useSettingsStore()
+    settings.isLoaded = true
+    settings.linkGithubFromLinear = false
+    const loadAll = vi.mocked(useTaskLinksStore().loadAll)
+    const linear = vi.fn(async (ids: string[]) =>
+      ids.map((externalId) => ({
+        externalId,
+        status: 'inProgress' as const,
+        statusName: 'In Progress',
+        attachedUrls: ['https://github.com/acme/web/pull/51'],
+      })),
+    )
+    const { attachments } = mountHost(repo, linear)
+    useViewStore().selectedClientId = clientId
+    await flushPromises()
+    expect(attachments).toEqual([false])
+    expect((await repo.listTaskLinks()).filter((l) => l.source === 'github')).toEqual([])
+
+    // switching it on is a reason to read again
+    settings.linkGithubFromLinear = true
+    await flushPromises()
+    expect(attachments).toEqual([false, true])
+    const github = (await repo.listTaskLinks()).filter((l) => l.source === 'github')
+    expect(github.map((l) => [l.taskId, l.externalId])).toEqual([[taskId, 'acme/web#51']])
+    expect(loadAll).toHaveBeenCalled()
   })
 
   it('asks a tracker switched off in the settings nothing', async () => {

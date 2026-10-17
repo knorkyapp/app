@@ -10,6 +10,7 @@ import {
   type CheckedAtStore,
   type StatusSources,
 } from '@/integrations/issues/statusSync'
+import type { CarriedStore } from '@/integrations/issues/linearGithubLinks'
 import { IssueApiError } from '@/integrations/issues/types'
 import { integrationsRevision } from '@/integrations/revision'
 import { settingsPersistence } from '@/utils/settingsPersistence'
@@ -28,6 +29,8 @@ const RATE_LIMIT_PAUSE_MS = 15 * 60_000
 
 /** Not a secret: when this device last checked each GitHub issue. */
 export const GITHUB_CHECKED_KEY = 'integrations.githubStatusCheckedAt'
+/** Not a secret: which GitHub links this device carried over from Linear. */
+export const LINEAR_GITHUB_CARRIED_KEY = 'integrations.linearGithubCarried'
 
 const checkedAtStore: CheckedAtStore = {
   async load() {
@@ -44,25 +47,41 @@ const checkedAtStore: CheckedAtStore = {
   },
 }
 
+const carriedStore: CarriedStore = {
+  async load() {
+    const stored = await settingsPersistence.get<unknown>(LINEAR_GITHUB_CARRIED_KEY)
+    return Array.isArray(stored) ? stored.filter((p): p is string => typeof p === 'string') : []
+  },
+  async save(value) {
+    await settingsPersistence.set(LINEAR_GITHUB_CARRIED_KEY, value)
+  },
+}
+
 export interface IssueStatusSyncDeps {
   repository: () => Promise<Repository>
   /** The trackers that may be asked: those on in the settings. One with no
-   *  key stored answers nothing. */
-  sources: (enabled: Record<IssueSource, boolean>) => Promise<StatusSources>
+   *  key stored answers nothing. With `attachments`, Linear also says which
+   *  pages are attached to its issues. */
+  sources: (
+    enabled: Record<IssueSource, boolean>,
+    options: { attachments: boolean },
+  ) => Promise<StatusSources>
   checkedAt: CheckedAtStore
+  carried: CarriedStore
   now: () => Date
 }
 
 const liveDeps: IssueStatusSyncDeps = {
   repository: getRepository,
-  async sources(enabled) {
+  async sources(enabled, options) {
     const linear = linearAccess()
     const github = githubAccess()
     // asked only when a linked issue of that tracker is in view: without a
     // keychain token, whether one is stored is a question to our server
     return {
       linear: enabled.linear
-        ? async (ids) => ((await linear.hasKey()) ? fetchLinearStatuses(linear, ids) : [])
+        ? async (ids) =>
+            (await linear.hasKey()) ? fetchLinearStatuses(linear, ids, undefined, options) : []
         : null,
       github: enabled.github
         ? async (queries) =>
@@ -73,6 +92,7 @@ const liveDeps: IssueStatusSyncDeps = {
     }
   },
   checkedAt: checkedAtStore,
+  carried: carriedStore,
   now: () => new Date(),
 }
 
@@ -130,18 +150,20 @@ export function useIssueStatusSync(deps: IssueStatusSyncDeps = liveDeps): void {
     const enabled = enabledNow()
     if (ids.length === 0 || (!enabled.linear && !enabled.github)) return
     lastRun = deps.now().getTime()
+    const carry = enabled.linear && settings.linkGithubFromLinear
     try {
       const outcome = await syncIssueStatuses({
         repo: await deps.repository(),
         projectIds: ids,
-        sources: await deps.sources(enabled),
+        sources: await deps.sources(enabled, { attachments: carry }),
         checkedAt: deps.checkedAt,
+        carried: carry ? deps.carried : undefined,
         now: deps.now,
       })
       for (const [source, err] of Object.entries(outcome.failures)) {
         pauseFor(source as IssueSource, err)
       }
-      if (outcome.changes.length > 0) await links.loadAll()
+      if (outcome.changes.length > 0 || outcome.linked.length > 0) await links.loadAll()
     } catch (err) {
       // the badges work without it; the next reason to read tries again
       console.warn('could not read the issue states', err)
@@ -170,6 +192,7 @@ export function useIssueStatusSync(deps: IssueStatusSyncDeps = liveDeps): void {
       projectIds.value.join(','),
       settings.issueStatusSync.linear,
       settings.issueStatusSync.github,
+      settings.linkGithubFromLinear,
       links.linkCount,
     ].join('|'),
   )

@@ -400,6 +400,25 @@ describe('Integrations settings', () => {
     })
   })
 
+  it('adds the GitHub links from Linear by default, only while Linear’s states are read', async () => {
+    const wrapper = mount(Integrations)
+    await useSettingsStore().load()
+    await flushPromises()
+
+    const carry = wrapper.find('[data-test="link-github-from-linear"]')
+    const input = carry.element as HTMLInputElement
+    expect(input.checked).toBe(true)
+    expect(input.disabled).toBe(false)
+
+    await carry.setValue(false)
+    await flushPromises()
+    expect(useSettingsStore().linkGithubFromLinear).toBe(false)
+    expect(localStorage.getItem(settingKey('linkGithubFromLinear'))).toBe('false')
+
+    await wrapper.find('[data-test="status-sync-linear"]').setValue(false)
+    expect(input.disabled).toBe(true)
+  })
+
   // The descriptions name a settings path; these are that path, one click away.
   it('links out to the page that issues each token', async () => {
     const wrapper = mount(Integrations)

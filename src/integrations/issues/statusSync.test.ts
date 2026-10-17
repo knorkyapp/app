@@ -89,6 +89,40 @@ describe('syncIssueStatuses', () => {
     expect(linearSource).not.toHaveBeenCalled()
   })
 
+  it('carries the GitHub pages Linear attached over to the task, when asked to', async () => {
+    const { repo, inView, linear } = await seed()
+    const task = await linear(inView.id, 'lin-1')
+    const sources: StatusSources = {
+      linear: async (ids) =>
+        ids.map((externalId) => ({
+          externalId,
+          status: 'inProgress',
+          statusName: 'In Progress',
+          attachedUrls: ['https://github.com/acme/web/pull/51'],
+        })),
+      github: null,
+    }
+    const input = {
+      repo,
+      projectIds: [inView.id],
+      sources,
+      checkedAt: memoryCheckedAt().checkedAt,
+      now: () => NOW,
+    }
+
+    // not asked to: the states only
+    expect((await syncIssueStatuses(input)).linked).toEqual([])
+    expect((await repo.listTaskLinks()).filter((l) => l.source === 'github')).toEqual([])
+
+    const saved: string[][] = []
+    const { linked } = await syncIssueStatuses({
+      ...input,
+      carried: { load: async () => [], save: async (v) => void saved.push(v) },
+    })
+    expect(linked.map((l) => [l.taskId, l.externalId])).toEqual([[task.id, 'acme/web#51']])
+    expect(saved).toEqual([['lin-1>acme/web#51']])
+  })
+
   it('stores one tracker’s answers when the other fails', async () => {
     const { repo, inView, linear, github } = await seed()
     await linear(inView.id, 'a')

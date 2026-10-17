@@ -103,6 +103,19 @@ watch(integrationsRevision, () => void refresh())
           type="checkbox"
         />
       </SettingRow>
+      <!-- read along with the states, so it needs their sync on -->
+      <SettingRow
+        id="linear-github-links"
+        label-key="integrations.linkGithubFromLinear"
+        desc-key="integrations.linkGithubFromLinearDesc"
+      >
+        <input
+          v-model="settings.linkGithubFromLinear"
+          data-test="link-github-from-linear"
+          type="checkbox"
+          :disabled="!settings.issueStatusSync.linear"
+        />
+      </SettingRow>
     </ProviderCard>
 
     <ProviderCard

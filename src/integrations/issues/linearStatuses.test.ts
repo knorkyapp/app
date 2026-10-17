@@ -61,6 +61,29 @@ describe('fetchLinearStatuses', () => {
     ])
   })
 
+  it('reads the attached pages only when asked to', async () => {
+    const withLinks = (id: string) => ({
+      ...node(id, 'started', 'In Progress'),
+      attachments: { nodes: [{ url: 'https://github.com/acme/web/pull/51' }] },
+    })
+    const { fake, sent } = access((ids) => ({ issues: { nodes: ids.map(withLinks) } }))
+
+    const plain = await fetchLinearStatuses(fake, ['a'])
+    expect(sent[0].query).not.toMatch(/attachments/)
+    expect(plain[0]).not.toHaveProperty('attachedUrls')
+
+    const attached = await fetchLinearStatuses(fake, ['a'], undefined, { attachments: true })
+    expect(sent[1].query).toMatch(/attachments\(first: \d+\) \{ nodes \{ url \} \}/)
+    expect(attached).toEqual([
+      {
+        externalId: 'a',
+        status: 'inProgress',
+        statusName: 'In Progress',
+        attachedUrls: ['https://github.com/acme/web/pull/51'],
+      },
+    ])
+  })
+
   it('asks nothing for no issues', async () => {
     const { fake, sent } = access(() => ({}))
     expect(await fetchLinearStatuses(fake, [])).toEqual([])
