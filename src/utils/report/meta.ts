@@ -47,7 +47,9 @@ export function buildMetaIndex(sources: MetaSources): MetaIndex {
   const clients = new Map(sources.clients.map((c) => [c.id, c]))
   const projects = new Map(sources.projects.map((p) => [p.id, p]))
   const tags = new Map(sources.tags.map((t) => [t.id, t]))
-  const taskLinks = new Map((sources.taskLinks ?? []).map((l) => [l.taskId, l]))
+  // a task linked in both trackers is named by its first link, as on its card
+  const taskLinks = new Map<string, TaskLink>()
+  for (const l of sources.taskLinks ?? []) if (!taskLinks.has(l.taskId)) taskLinks.set(l.taskId, l)
 
   const byTask = new Map<string, EntryMeta>()
   for (const task of sources.tasks) {

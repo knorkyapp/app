@@ -157,7 +157,7 @@ describe('ChangeHistory', () => {
     )
     i18n.global.locale.value = 'de'
     const wrapper = mount(ChangeHistory, {
-      props: { table: 'tasks', rowId: 't1', link: { rowId: 't1:github', source: 'github' } },
+      props: { table: 'tasks', rowId: 't1', links: [{ rowId: 't1:github', source: 'github' }] },
     })
     await open(wrapper)
 
@@ -183,11 +183,45 @@ describe('ChangeHistory', () => {
         : [record({ seq: 3, changed: { title: 'Renamed' }, previous: { title: 'Old' } })],
     )
     return mount(ChangeHistory, {
-      props: { table: 'tasks', rowId: 't1', link: { rowId: 't1:github', source: 'github' } },
+      props: { table: 'tasks', rowId: 't1', links: [{ rowId: 't1:github', source: 'github' }] },
     })
   }
 
   // the link's states are extra: the task's own history loaded fine
+  it('joins the status changes of every link, Linear’s and GitHub’s', async () => {
+    setActivePinia(createPinia())
+    useAccountStore().account = { subject: 'u1' } as never
+    useDeviceStore().id = 'me'
+    const sync = useSyncStore()
+    sync.status = { state: 'online' } as SyncStatusView
+    sync.history = vi.fn(async (table: string, rowId: string) =>
+      table === 'task_links'
+        ? [
+            record({
+              seq: rowId === 't1:linear' ? 7 : 5,
+              changed: { status: 'done', status_name: 'Done' },
+              previous: { status: 'todo', status_name: 'Todo' },
+            }),
+          ]
+        : [],
+    )
+    const wrapper = mount(ChangeHistory, {
+      props: {
+        table: 'tasks',
+        rowId: 't1',
+        links: [
+          { rowId: 't1:linear', source: 'linear' },
+          { rowId: 't1:github', source: 'github' },
+        ],
+      },
+    })
+    await open(wrapper)
+
+    expect(sync.history).toHaveBeenCalledWith('task_links', 't1:linear')
+    expect(sync.history).toHaveBeenCalledWith('task_links', 't1:github')
+    expect(wrapper.findAll('[data-test="change-row"]')).toHaveLength(2)
+  })
+
   it('shows the task’s own history when the link’s cannot be read', async () => {
     const wrapper = linkedSetup(async () => {
       throw new Error('unknown table')

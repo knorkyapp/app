@@ -106,7 +106,7 @@ const index = computed(() =>
     projects: [...projects.lookup.values()],
     tasks: [...tasks.lookup.values()],
     tags: [...tags.lookup.values()],
-    taskLinks: [...taskLinks.byTask.values()],
+    taskLinks: [...taskLinks.byTask.values()].flat(),
   }),
 )
 

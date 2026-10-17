@@ -2096,6 +2096,26 @@ export function repositoryContract(name: string, createRepo: RepositoryFactory):
       expect(err).toMatchObject({ taskId: task.id, issue: 'ENG-214' })
     })
 
+    it('links one issue from each tracker to the same task', async () => {
+      const { repo, projectId } = await seed()
+      const task = await repo.createTask({ projectId, title: 'Fix login' })
+      await repo.linkTask(task.id, link)
+      await repo.linkTask(task.id, {
+        source: 'github',
+        externalId: 'acme/web#42',
+        identifier: 'acme/web#42',
+        url: 'https://github.com/acme/web/issues/42',
+      })
+      const own = (await repo.listTaskLinks()).filter((l) => l.taskId === task.id)
+      expect(own.map((l) => l.source).sort()).toEqual(['github', 'linear'])
+      expect(await repo.getTaskLinkByExternal('linear', 'uuid-1')).toMatchObject({
+        taskId: task.id,
+      })
+      // both go with the task
+      await repo.deleteTask(task.id)
+      expect(await repo.listTaskLinks()).toEqual([])
+    })
+
     it('refuses to link an issue a second task already holds', async () => {
       const { repo, projectId } = await seed()
       const holder = await repo.createTaskFromIssue({ projectId, title: 'Fix login' }, link)
