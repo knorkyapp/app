@@ -279,7 +279,6 @@ const en = {
   calendar: {
     addTitle: 'Add time for {day}',
     task: 'Task',
-    changeTask: 'Change',
     start: 'Start',
     chooseTask: 'Choose task',
     hour: 'Hour',
@@ -1526,7 +1525,6 @@ const de: typeof en = {
   calendar: {
     addTitle: 'Zeit für {day} hinzufügen',
     task: 'Aufgabe',
-    changeTask: 'Ändern',
     start: 'Beginn',
     chooseTask: 'Aufgabe wählen',
     hour: 'Stunde',
