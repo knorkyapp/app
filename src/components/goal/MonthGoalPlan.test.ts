@@ -69,13 +69,23 @@ describe('MonthGoalPlan, other months', () => {
   it('states a past month by what was tracked in it and what it fell short by', async () => {
     const w = mountPlan()
     await w.find('[data-test="goal-month-back"]').trigger('click')
-    expect(w.find('[data-test="goal-stat-tracked"]').text()).toBe(formatHoursMinutes(6 * H))
-    expect(w.find('[data-test="goal-stat-target"]').text()).toBe(formatHoursMinutes(60 * H))
-    expect(w.find('[data-test="goal-stat-remaining"]').text()).toBe(formatHoursMinutes(54 * H))
+    expect(w.find('[data-test="goal-stat-tracked"]').text()).toBe('6h')
+    expect(w.find('[data-test="goal-stat-target"]').text()).toBe('60h')
+    expect(w.find('[data-test="goal-stat-remaining"]').text()).toBe('54h')
     expect(w.find('[data-test="goal-stat-workdays"]').text()).toBe('22')
     // nothing is left to plan in a month gone by
     expect(w.find('[data-test="goal-pace-days"]').exists()).toBe(false)
     expect(w.find('[data-test="goal-stat-perday"]').exists()).toBe(false)
+  })
+
+  it('keeps the minutes of a total that is not a whole hour', () => {
+    const w = mountPlan()
+    w.setProps({ monthMs: 5 * H + 20 * 60_000 })
+    return w.vm.$nextTick().then(() => {
+      expect(w.find('[data-test="goal-stat-tracked"]').text()).toBe(
+        formatHoursMinutes(5 * H + 20 * 60_000),
+      )
+    })
   })
 
   it('goes back to this month in one tap', async () => {

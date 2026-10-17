@@ -20,10 +20,14 @@ export function useFormat() {
   const twelveHour = computed(() => isTwelveHour(hourCycle.value, settings.locale))
 
   /** Totals and stored entry lengths. Running timers keep formatClock. */
-  const duration = (ms: number, opts: { seconds?: boolean } = {}): string =>
+  const duration = (
+    ms: number,
+    opts: { seconds?: boolean; dropZeroMinutes?: boolean } = {},
+  ): string =>
     formatDuration(ms, {
       style: settings.durationFormat,
       seconds: opts.seconds,
+      dropZeroMinutes: opts.dropZeroMinutes,
       locale: numberLocale.value,
     })
 

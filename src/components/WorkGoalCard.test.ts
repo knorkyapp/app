@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import WorkGoalCard from './WorkGoalCard.vue'
 import { monthDays, defaultWorkingDays, monthPlan } from '@/utils/workGoal'
 import { useSettingsStore } from '@/stores/settings'
-import { formatHoursMinutes } from '@/utils/duration'
+import { formatDuration, formatHoursMinutes } from '@/utils/duration'
 import type { ClientGoal } from '@/domain/types'
 
 const H = 3_600_000
@@ -46,19 +46,20 @@ describe('WorkGoalCard', () => {
     monthMs: 42 * H,
   }
 
-  it('renders one marker per goal', () => {
+  // the last goal is where the bar ends, so it needs no line of its own
+  it('marks every goal but the last, which is the end of the bar', () => {
     const w = mountCard(base)
+    expect(w.findAll('[data-test="goal-marker"]')).toHaveLength(1)
+  })
+
+  it('marks two of three goals', () => {
+    const w = mountCard({ ...base, goals: [goal(3600), goal(4800), goal(7200)] })
     expect(w.findAll('[data-test="goal-marker"]')).toHaveLength(2)
   })
 
-  it('renders three markers for three goals', () => {
-    const w = mountCard({ ...base, goals: [goal(3600), goal(4800), goal(7200)] })
-    expect(w.findAll('[data-test="goal-marker"]')).toHaveLength(3)
-  })
-
-  it('renders a single marker for a single goal', () => {
+  it('marks nothing for a single goal', () => {
     const w = mountCard({ ...base, goals: [goal(3600)] })
-    expect(w.findAll('[data-test="goal-marker"]')).toHaveLength(1)
+    expect(w.findAll('[data-test="goal-marker"]')).toHaveLength(0)
   })
 
   it('falls back to a positional name for an unlabelled goal', () => {
@@ -106,9 +107,10 @@ describe('WorkGoalCard', () => {
 
   it('states the month against the goal in play, not against every goal', () => {
     const w = mountCard(base)
-    expect(w.find('[data-test="goal-stat-tracked"]').text()).toBe(formatHoursMinutes(42 * H))
-    expect(w.find('[data-test="goal-stat-target"]').text()).toBe(formatHoursMinutes(60 * H))
-    expect(w.find('[data-test="goal-stat-remaining"]').text()).toBe(formatHoursMinutes(18 * H))
+    // whole hours drop their "0m"
+    expect(w.find('[data-test="goal-stat-tracked"]').text()).toBe('42h')
+    expect(w.find('[data-test="goal-stat-target"]').text()).toBe('60h')
+    expect(w.find('[data-test="goal-stat-remaining"]').text()).toBe('18h')
     // the other goal's 80h belongs to the switch, not to five numbers at once
     expect(w.find('[data-test="goal-month-stats"]').text()).not.toContain(
       formatHoursMinutes(80 * H),
@@ -161,7 +163,7 @@ describe('WorkGoalCard', () => {
       const perDay = w.find('[data-test="goal-stat-perday"]').text()
       expect(perDay).not.toBe(before)
       expect(perDay).toBe(formatHoursMinutes(expected.perDayMs))
-      expect(w.find('[data-test="goal-stat-target"]').text()).toBe(formatHoursMinutes(80 * H))
+      expect(w.find('[data-test="goal-stat-target"]').text()).toBe('80h')
       expect(w.find('[data-test="goal-pick-g4800"]').classes()).toContain('active')
     })
 
@@ -342,7 +344,7 @@ describe('WorkGoalCard', () => {
       expect(after.daysLeft).toBe(expected.daysLeft - 1)
       if (after.daysLeft > 0) {
         expect(w.find('[data-test="goal-stat-perday"]').text()).toBe(
-          formatHoursMinutes(after.perDayMs),
+          formatDuration(after.perDayMs, { style: 'hm', dropZeroMinutes: true }),
         )
       }
     })
@@ -424,13 +426,13 @@ describe('WorkGoalCard', () => {
     const weeklyMax = () => weekly(4800)
     const weeklyMin = () => weekly(3600)
 
-    it('shows a slim bar with markers and a tracked / target total', () => {
+    it('shows a slim bar and a tracked / target total', () => {
       const w = mountCard({ ...base, compact: true })
       expect(w.find('.goal').classes()).toContain('compact')
       expect(w.find('[data-test="goal-bar"]').exists()).toBe(true)
       // 42h tracked this month: Minimum is the goal in play, so the bar is its
-      // ladder alone — one rung, at the end of the track
-      expect(w.findAll('[data-test="goal-marker"]')).toHaveLength(1)
+      // ladder alone — one rung, which is the end of the track and needs no line
+      expect(w.findAll('[data-test="goal-marker"]')).toHaveLength(0)
       const total = w.find('[data-test="goal-compact-total"]').text()
       expect(total).toContain('9h') // tracked
       expect(total).toContain(formatHoursMinutes(weeklyMin())) // ≈ 13h 51m
@@ -507,7 +509,7 @@ describe('WorkGoalCard', () => {
 
       expect(w.find('[data-test="goal-pick-g4800"]').classes()).toContain('active')
       // the track now runs to Desired, so Minimum joins it as a rung on the way
-      expect(w.findAll('[data-test="goal-marker"]')).toHaveLength(2)
+      expect(w.findAll('[data-test="goal-marker"]')).toHaveLength(1)
       expect(w.find('[data-test="goal-compact-total"]').text()).toContain(
         formatHoursMinutes(weeklyMax()),
       )

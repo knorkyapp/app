@@ -2,9 +2,10 @@
 import { Check } from '@lucide/vue'
 import type { WeeklyGoal } from '@/utils/workGoal'
 
-// The week's bar: the fill for what is tracked, a mark for each goal, a dotted
-// line where the week should be by tonight, and on the collapsed card the time
-// still left to the next goal riding on it. A tap switches what it measures.
+// The week's bar: the fill for what is tracked, a mark for each goal but the
+// last (the bar ends there, so its end is that mark), a dotted line where the
+// week should be by tonight, and on the collapsed card the time still left to
+// the next goal riding on it. A tap switches what it measures.
 defineProps<{
   bar: WeeklyGoal
   compact?: boolean
@@ -36,10 +37,9 @@ const pct = (frac: number) => `${(frac * 100).toFixed(2)}%`
   >
     <div class="fill" data-test="goal-fill" :style="{ width: pct(bar.fillFrac) }" />
     <div
-      v-for="m in bar.markers"
+      v-for="m in bar.markers.slice(0, -1)"
       :key="m.id"
       class="marker"
-      :class="{ last: m.frac === 1 }"
       data-test="goal-marker"
       :style="{ left: pct(m.frac) }"
     />
@@ -153,8 +153,5 @@ const pct = (frac: number) => `${(frac * 100).toFixed(2)}%`
 }
 .bar.compact .marker {
   height: 20px;
-}
-.marker.last {
-  opacity: 0.85;
 }
 </style>
