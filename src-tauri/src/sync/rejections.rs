@@ -220,7 +220,7 @@ pub fn dismiss_backfilled(conn: &Connection, reason: &str) -> Result<usize, Stri
 }
 
 /// The code the API refuses an op with when another row already holds its
-/// unique key (a `task_links` pair linked on another device first).
+/// unique key (an issue linked to another task on another device first).
 pub const CONFLICT: u16 = 409;
 
 /// Takes every insert the server refused as a [`CONFLICT`] off this device,

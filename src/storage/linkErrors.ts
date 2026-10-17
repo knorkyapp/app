@@ -13,15 +13,3 @@ export class IssueAlreadyLinkedError extends Error {
     this.name = 'IssueAlreadyLinkedError'
   }
 }
-
-/** The task already has an issue from this tracker. */
-export class TaskAlreadyLinkedError extends Error {
-  constructor(
-    readonly taskId: string,
-    /** the issue it is linked to */
-    readonly issue: string,
-  ) {
-    super(`task ${taskId} is already linked to ${issue}`)
-    this.name = 'TaskAlreadyLinkedError'
-  }
-}

@@ -199,6 +199,7 @@ describe('toDetailedCsv', () => {
       tags: [],
       taskLinks: [
         {
+          id: 'link-1',
           taskId: 't1',
           source: 'linear',
           externalId: 'ext-1',

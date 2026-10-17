@@ -12,7 +12,6 @@ import {
   SOURCE_NAME,
   toTaskLink,
   type ExternalIssue,
-  type IssueSource,
 } from '@/integrations/issues/types'
 import { useTaskLinksStore } from '@/stores/taskLinks'
 import { useLinkRefusal } from '@/composables/useLinkRefusal'
@@ -29,8 +28,9 @@ import type { Task } from '@/domain/types'
  * A title that names no issue gets "Link" instead: the user types the ID (or
  * pastes the link) and it is looked up the same way.
  *
- * A task holds one issue per tracker, so this stays on offer for whichever
- * tracker it has none in yet, and goes once it has one in each.
+ * A task holds any number of issues and pull requests, so "Link" stays on
+ * offer. The title's own issue is offered until the task has a link in its
+ * tracker.
  */
 const props = defineProps<{ task: Task }>()
 /** The issue that was linked. What that means for the task's own title is the
@@ -48,18 +48,12 @@ const providers = inject(issueProvidersKey, undefined) ?? {
 }
 
 const reference = computed(() => findIssueReference(props.task.title))
-/** The trackers this task has no issue in yet. */
-const openSources = computed(() => {
-  const taken = new Set(links.linksFor(props.task.id).map((l) => l.source))
-  return (Object.keys(SOURCE_NAME) as IssueSource[]).filter((s) => !taken.has(s))
+/** The title's issue, until the task has a link in its tracker. */
+const titleOffer = computed(() => {
+  const named = reference.value
+  if (!named) return null
+  return links.linksFor(props.task.id).some((l) => l.source === named.source) ? null : named
 })
-// Hidden rather than unmounted once every tracker is linked — the badges take
-// over, but this has to stay alive long enough to report what it connected.
-const allLinked = computed(() => openSources.value.length === 0)
-/** The title's issue, while its tracker is still open to a link. */
-const titleOffer = computed(() =>
-  reference.value && openSources.value.includes(reference.value.source) ? reference.value : null,
-)
 /** The reference being looked up: one typed by hand, else the title's. */
 const active = ref<TypedIssueReference | null>(null)
 const source = computed(() => (active.value ?? titleOffer.value)?.source ?? 'linear')
@@ -69,6 +63,8 @@ const logo = computed(() => SOURCE_LOGOS[source.value])
 const label = computed(() => `#${titleOffer.value?.text ?? ''}`)
 
 const busy = ref(false)
+/** Bumped after a link is made, so the ID field starts over closed. */
+const formKey = ref(0)
 const message = ref<string | null>(null)
 /** The task that already holds the issue `message` refuses, to offer it. */
 const holderId = ref<string | null>(null)
@@ -96,17 +92,6 @@ onUnmounted(reset)
 async function connect(typed?: TypedIssueReference): Promise<void> {
   const ref_ = typed ?? titleOffer.value
   if (!ref_ || busy.value) return
-  // one issue per tracker: no need to ask the tracker to learn the answer
-  const held = links.linksFor(props.task.id).find((l) => l.source === ref_.source)
-  if (held) {
-    candidates.value = []
-    holderId.value = null
-    message.value = t('taskInfo.alreadyLinked', {
-      identifier: held.identifier ?? held.externalId,
-      name: SOURCE_NAME[ref_.source],
-    })
-    return
-  }
   active.value = typed ?? null
   const controller = new AbortController()
   inFlight?.abort()
@@ -169,9 +154,20 @@ function describe(error: IssueApiError): string {
 /** Store the link. The badge that replaces this button is drawn from the same
  *  store, so nothing here has to tell the parent it succeeded. */
 async function attach(issue: ExternalIssue): Promise<void> {
+  // on this very task already: nothing to do, and "linked to the task …" with
+  // a way to open it would only point back here
+  const own = links.linksFor(props.task.id)
+  if (own.some((l) => l.source === issue.source && l.externalId === issue.externalId)) {
+    candidates.value = []
+    holderId.value = null
+    message.value = t('issues.taskAlreadyLinked', { issue: issue.identifier })
+    return
+  }
   try {
     await links.link(props.task.id, toTaskLink(issue))
     candidates.value = []
+    // the field folds back into "Link", ready for the next one
+    formKey.value++
     emit('connected', issue)
   } catch (err) {
     const said = await refusal.describe(err, 'taskInfo.connectFailed')
@@ -182,7 +178,7 @@ async function attach(issue: ExternalIssue): Promise<void> {
 </script>
 
 <template>
-  <div v-if="!allLinked" class="issue-connect">
+  <div class="issue-connect">
     <button
       v-if="titleOffer"
       type="button"
@@ -200,8 +196,8 @@ async function attach(issue: ExternalIssue): Promise<void> {
     </button>
     <IssueIdForm
       v-else
+      :key="formKey"
       :busy="busy"
-      :sources="openSources"
       @submit="connect"
       @invalid="onInvalid"
       @cancel="reset"

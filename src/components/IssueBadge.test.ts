@@ -14,6 +14,7 @@ vi.mock('@/utils/openExternal', async (importOriginal) => {
 })
 
 const link: TaskLink = {
+  id: 'link-1',
   taskId: 't1',
   source: 'linear',
   externalId: 'uuid-1',
@@ -25,6 +26,7 @@ const link: TaskLink = {
 }
 
 const ghLink: TaskLink = {
+  id: 'link-2',
   taskId: 't2',
   source: 'github',
   externalId: 'acme/web#42',

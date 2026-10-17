@@ -112,6 +112,13 @@ pub static MIGRATIONS: &[Migration] = &[
             "../migrations/0004_task_link_status.sql"
         ))],
     },
+    Migration {
+        version: 5,
+        name: "task_links_many",
+        steps: &[Step::Sql(include_str!(
+            "../migrations/0005_task_links_many.sql"
+        ))],
+    },
 ];
 
 /// The highest version in a list. Written once and shared with `run`, so the
@@ -743,7 +750,7 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(run(&c, MIGRATIONS).unwrap(), 4);
+        assert_eq!(run(&c, &MIGRATIONS[..4]).unwrap(), 4);
 
         let row = |id: &str| -> (String, Option<String>, Option<String>, Option<String>) {
             c.query_row(
@@ -768,6 +775,50 @@ mod tests {
             .execute(
                 "INSERT INTO task_links (id, task_id, source, external_id, linked_at)
                    VALUES ('l3', 't1', 'linear', 'uuid-3', 't')",
+                [],
+            )
+            .is_err());
+    }
+
+    #[test]
+    fn migration_five_lets_a_task_hold_several_issues_of_one_tracker() {
+        // A file at migration 4, with a task linked to one Linear issue.
+        let c = Connection::open_in_memory().unwrap();
+        run(&c, &MIGRATIONS[..4]).unwrap();
+        c.execute_batch(
+            "INSERT INTO workspaces (id, name, color, created_at, updated_at)
+               VALUES ('w', 'W', '#000000', 't', 't');
+             INSERT INTO projects (id, workspace_id, name, color, created_at, updated_at)
+               VALUES ('p', 'w', 'P', '#000000', 't', 't');
+             INSERT INTO tasks (id, project_id, title, created_at, updated_at)
+               VALUES ('t1', 'p', 'Build', 't', 't'), ('t2', 'p', 'Ship', 't', 't');
+             INSERT INTO task_links (id, task_id, source, external_id, linked_at)
+               VALUES ('t1:linear', 't1', 'linear', 'uuid-1', 't');",
+        )
+        .unwrap();
+
+        assert_eq!(run(&c, MIGRATIONS).unwrap(), 5);
+
+        // a second issue of the same tracker on the same task
+        c.execute(
+            "INSERT INTO task_links (id, task_id, source, external_id, linked_at)
+               VALUES ('t1:linear:uuid-2', 't1', 'linear', 'uuid-2', 't')",
+            [],
+        )
+        .unwrap();
+        let count: i64 = c
+            .query_row(
+                "SELECT count(*) FROM task_links WHERE task_id = 't1'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(count, 2);
+        // one issue still belongs to one task
+        assert!(c
+            .execute(
+                "INSERT INTO task_links (id, task_id, source, external_id, linked_at)
+                   VALUES ('t2:linear:uuid-1', 't2', 'linear', 'uuid-1', 't')",
                 [],
             )
             .is_err());

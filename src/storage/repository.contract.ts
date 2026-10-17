@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { defaultProjectId, isDefaultProject } from '@/domain/defaultProject'
 import type { Clock, IdGen, Repository } from './Repository'
 import type { SavedView, TimeEntry } from '@/domain/types'
-import { IssueAlreadyLinkedError, TaskAlreadyLinkedError } from './linkErrors'
+import { IssueAlreadyLinkedError } from './linkErrors'
 
 /**
  * The behaviour every Repository must share, run against each one: the
@@ -2085,15 +2085,23 @@ export function repositoryContract(name: string, createRepo: RepositoryFactory):
       await expect(repo.linkTask('nope', link)).rejects.toThrow(/not found/i)
     })
 
-    it('refuses a second issue for the same task', async () => {
+    // an issue and the pull requests that solve it, or two issues of one job
+    it('links a second issue from the same tracker to the task', async () => {
       const { repo, projectId } = await seed()
       const task = await repo.createTask({ projectId, title: 'Fix login' })
       await repo.linkTask(task.id, link)
-      const err = await repo
-        .linkTask(task.id, { ...link, externalId: 'uuid-2', identifier: 'ENG-215' })
-        .catch((e) => e)
-      expect(err).toBeInstanceOf(TaskAlreadyLinkedError)
-      expect(err).toMatchObject({ taskId: task.id, issue: 'ENG-214' })
+      await repo.linkTask(task.id, { ...link, externalId: 'uuid-2', identifier: 'ENG-215' })
+      const own = (await repo.listTaskLinks()).filter((l) => l.taskId === task.id)
+      expect(own.map((l) => l.identifier)).toEqual(['ENG-214', 'ENG-215'])
+    })
+
+    it('gives each link a row id of its own', async () => {
+      const { repo, projectId } = await seed()
+      const task = await repo.createTask({ projectId, title: 'Fix login' })
+      const a = await repo.linkTask(task.id, link)
+      const b = await repo.linkTask(task.id, { ...link, externalId: 'uuid-2' })
+      expect(a.id).not.toBe(b.id)
+      expect((await repo.listTaskLinks()).map((l) => l.id).sort()).toEqual([a.id, b.id].sort())
     })
 
     it('links one issue from each tracker to the same task', async () => {

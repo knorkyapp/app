@@ -97,7 +97,9 @@ describe('time entries in the database', () => {
 })
 
 describe('the smaller tables in the database', () => {
-  it('a task link id is derived from the task and the source', async () => {
+  // derived, never random: two devices linking the same issue to the same
+  // task make the same row, so the second write is an update
+  it('a task link id is derived from the task, the source and the issue', async () => {
     const { repo } = frozen()
     const task = await makeTask(repo, await makeWorkspace(repo))
     await repo.linkTask(task.id, {
@@ -106,7 +108,7 @@ describe('the smaller tables in the database', () => {
       identifier: 'ENG-1',
       url: 'https://linear.app/x/issue/ENG-1',
     })
-    expect(scalar(repo, 'SELECT id FROM task_links')).toBe(`${task.id}:linear`)
+    expect(scalar(repo, 'SELECT id FROM task_links')).toBe(`${task.id}:linear:uuid-1`)
   })
 
   it('a deleted saved view keeps its row, tombstoned', async () => {

@@ -106,7 +106,7 @@ describe('IssueConnect', () => {
     expect(start.find('[data-test="github-logo"]').exists()).toBe(true)
   })
 
-  describe('a task already linked in one tracker', () => {
+  describe('a task that already has a link', () => {
     async function linkedToLinear(title: string): Promise<Task> {
       const task = await seedTask(title)
       const repo = await getRepository()
@@ -120,33 +120,67 @@ describe('IssueConnect', () => {
       return task
     }
 
-    it('still offers the other tracker', async () => {
+    async function typeId(wrapper: ReturnType<typeof mountConnect>, text: string) {
+      await wrapper.find('[data-test="issue-link-start"]').trigger('click')
+      await wrapper.find('[data-test="issue-link-input"]').setValue(text)
+      await wrapper.find('[data-test="issue-link-form"]').trigger('submit')
+      await flushPromises()
+    }
+
+    it('still offers both trackers: a task holds any number of links', async () => {
       const task = await linkedToLinear('Fix login')
       const wrapper = mountConnect(task, { linear: provider('linear'), github: provider('github') })
       const start = wrapper.find('[data-test="issue-link-start"]')
-      expect(start.attributes('aria-label')).toBe('Link to GitHub')
-      expect(start.find('[data-test="linear-logo"]').exists()).toBe(false)
+      expect(start.attributes('aria-label')).toBe('Link to Linear or GitHub')
+      expect(start.find('[data-test="linear-logo"]').exists()).toBe(true)
       expect(start.find('[data-test="github-logo"]').exists()).toBe(true)
     })
 
-    it('links a GitHub issue beside the Linear one', async () => {
+    it('links a GitHub issue beside the Linear one, and keeps offering', async () => {
       const task = await linkedToLinear('Fix login')
       const wrapper = mountConnect(task, {
         linear: provider('linear'),
         github: provider('github', { resolve: async () => [ghIssue('acme/web')] }),
       })
-      await wrapper.find('[data-test="issue-link-start"]').trigger('click')
-      await wrapper.find('[data-test="issue-link-input"]').setValue('#2343')
-      await wrapper.find('[data-test="issue-link-form"]').trigger('submit')
-      await flushPromises()
+      await typeId(wrapper, '#2343')
 
       expect(
         useTaskLinksStore()
           .linksFor(task.id)
           .map((l) => l.source),
       ).toEqual(['linear', 'github'])
-      // both trackers are linked now: nothing left to offer
-      expect(wrapper.find('[data-test="issue-link-start"]').exists()).toBe(false)
+      expect(wrapper.find('[data-test="issue-link-start"]').exists()).toBe(true)
+    })
+
+    it('links a second issue of the same tracker', async () => {
+      const second = { ...linearIssue, externalId: 'uuid-7', identifier: 'ENG-777' }
+      const task = await linkedToLinear('Fix login')
+      const wrapper = mountConnect(task, {
+        linear: provider('linear', { resolve: async () => [second] }),
+        github: provider('github'),
+      })
+      await typeId(wrapper, 'ENG-777')
+
+      expect(
+        useTaskLinksStore()
+          .linksFor(task.id)
+          .map((l) => l.identifier),
+      ).toEqual(['ENG-555', 'ENG-777'])
+    })
+
+    it('says so when the issue typed is already on this task', async () => {
+      const task = await linkedToLinear('Fix login')
+      const wrapper = mountConnect(task, {
+        linear: provider('linear', { resolve: async () => [linearIssue] }),
+        github: provider('github'),
+      })
+      await typeId(wrapper, 'ENG-555')
+
+      expect(wrapper.find('[data-test="issue-connect-error"]').text()).toBe(
+        'This task is already linked to ENG-555.',
+      )
+      expect(useTaskLinksStore().linksFor(task.id)).toHaveLength(1)
+      expect(wrapper.emitted('connected')).toBeUndefined()
     })
 
     it('does not offer the title’s issue again in the tracker that has one', async () => {
@@ -154,24 +188,6 @@ describe('IssueConnect', () => {
       const wrapper = mountConnect(task, { linear: provider('linear'), github: provider('github') })
       expect(wrapper.find('[data-test="issue-connect"]').exists()).toBe(false)
       expect(wrapper.find('[data-test="issue-link-start"]').exists()).toBe(true)
-    })
-
-    it('says so, without asking the tracker, when the typed ID is for the linked one', async () => {
-      const resolve = vi.fn(async () => [linearIssue])
-      const task = await linkedToLinear('Fix login')
-      const wrapper = mountConnect(task, {
-        linear: provider('linear', { resolve }),
-        github: provider('github'),
-      })
-      await wrapper.find('[data-test="issue-link-start"]').trigger('click')
-      await wrapper.find('[data-test="issue-link-input"]').setValue('ENG-777')
-      await wrapper.find('[data-test="issue-link-form"]').trigger('submit')
-      await flushPromises()
-
-      expect(resolve).not.toHaveBeenCalled()
-      expect(wrapper.find('[data-test="issue-connect-error"]').text()).toBe(
-        'This task is already linked to ENG-555 in Linear.',
-      )
     })
   })
 

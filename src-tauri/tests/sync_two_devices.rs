@@ -873,12 +873,13 @@ async fn edit_task(device: &Device, id: &str, column: &str, value: &str) {
 }
 
 /// Links `task` to the Linear issue every device in scenario 5 links to.
-/// The id is derived from the task and the source, as the app derives it.
+/// The id is derived from the task, the source and the issue, as the app
+/// derives it.
 fn link_issue(conn: &Connection, task: &str) -> Result<(), String> {
     rows::insert_with_id(
         conn,
         "task_links",
-        &format!("{task}:linear"),
+        &format!("{task}:linear:e2e-issue-1"),
         &[
             ("task_id", text(task)),
             ("source", text("linear")),

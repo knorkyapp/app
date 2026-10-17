@@ -35,7 +35,7 @@ const candidateStates = computed(() =>
 
 /** The badge the created task will carry, in the shape IssueBadge reads. */
 const badgeLink = computed<TaskLink | null>(() =>
-  props.issue ? { taskId: '', linkedAt: '', ...toTaskLink(props.issue) } : null,
+  props.issue ? { id: '', taskId: '', linkedAt: '', ...toTaskLink(props.issue) } : null,
 )
 const lookupLogo = computed(() =>
   'source' in props.lookup ? SOURCE_LOGOS[props.lookup.source] : null,

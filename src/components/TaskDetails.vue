@@ -19,7 +19,6 @@ import { useSyncStore } from '@/stores/sync'
 import { stripIssueReference } from '@/integrations/issues/issueReference'
 import { SOURCE_NAME, type ExternalIssue } from '@/integrations/issues/types'
 import ChangeHistory from '@/components/ChangeHistory.vue'
-import { taskLinkRowId } from '@/storage/Repository'
 import TaskHistory from '@/components/TaskHistory.vue'
 import CopyButton from '@/components/CopyButton.vue'
 import IssueBadge from '@/components/IssueBadge.vue'
@@ -54,14 +53,11 @@ const toasts = useToastsStore()
 const sync = useSyncStore()
 const description = ref(props.task.notes)
 const history = ref<TimeEntry[]>([])
-// at most one issue per tracker: Linear's, GitHub's, or both
+// every issue and pull request the task is linked to, in the order linked
 const issueLinks = computed(() => taskLinks.linksFor(props.task.id))
 // the links' status changes are part of the task's change history
 const historyLinks = computed(() =>
-  issueLinks.value.map((l) => ({
-    rowId: taskLinkRowId(props.task.id, l.source),
-    source: l.source,
-  })),
+  issueLinks.value.map((l) => ({ rowId: l.id, source: l.source })),
 )
 // Tags are picked from the task's own workspace, resolved via its project —
 // a task carries no workspaceId of its own. `tags` and `projects` are loaded
@@ -204,7 +200,7 @@ async function onTagsChange(tagIds: string[]) {
         <Check v-if="task.done" :size="13" />
         {{ task.done ? $t('tasks.done') : $t('taskInfo.statusOpen') }}
       </span>
-      <IssueBadge v-for="l in issueLinks" :key="l.source" :link="l" />
+      <IssueBadge v-for="l in issueLinks" :key="l.id" :link="l" />
       <TagPicker
         :model-value="task.tagIds"
         :workspace-id="taskWorkspaceId"
