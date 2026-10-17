@@ -4,11 +4,13 @@ import { ChevronDown, ChevronUp } from '@lucide/vue'
 import { useHeightTransition } from '@/composables/useHeightTransition'
 import { useWorkGoalChoice } from '@/composables/useWorkGoalChoice'
 import WeekGoal from '@/components/goal/WeekGoal.vue'
+import MonthGoalRow from '@/components/goal/MonthGoalRow.vue'
 import MonthGoalPlan from '@/components/goal/MonthGoalPlan.vue'
 import type { ClientGoal } from '@/domain/types'
 
-// A client's work goals: the week against them, and expanded, the month's
-// plan to reach the one picked. The parts live in `components/goal/`.
+// A client's work goals. Collapsed: the month against the goal picked, then
+// the week. Expanded: the week, then the month's plan to reach that goal. The
+// parts live in `components/goal/`.
 const props = defineProps<{
   goals: ClientGoal[]
   weekMs: number
@@ -34,6 +36,13 @@ const choice = useWorkGoalChoice(
   <div class="card goal" :class="{ compact, toggleable }">
     <!-- the height of this box is animated when the variant changes -->
     <div ref="body" class="stack goal-body">
+      <MonthGoalRow
+        v-if="compact"
+        :month-ms="monthMs"
+        :goal="choice.activeGoal.value"
+        :choices="choice.choices.value"
+        @pick="choice.pick"
+      />
       <WeekGoal
         :goals="goals"
         :sorted-goals="choice.sortedGoals.value"
@@ -41,10 +50,8 @@ const choice = useWorkGoalChoice(
         :month-ms="monthMs"
         :daily="daily"
         :compact="compact"
-        :choices="choice.choices.value"
         :active-goal="choice.activeGoal.value"
         :name-of="choice.nameOf"
-        @pick="choice.pick"
       />
       <template v-if="!compact && choice.activeGoal.value">
         <div class="rule" />

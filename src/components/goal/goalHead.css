@@ -1,0 +1,31 @@
+/* A header row of the work-goal card: its label and span on the left, its
+   total on the right. Shared by the week and the compact card's month row. */
+.goal-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.goal-range {
+  margin-left: var(--space-1);
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 500;
+  color: var(--text-muted);
+  opacity: 0.8;
+}
+/* the switch belongs to the label on its left, not to the total on the
+   right, so it takes the row's slack rather than sharing it */
+.head-switch {
+  align-self: center;
+  margin-left: var(--space-3);
+  margin-right: auto;
+}
+.goal-compact-total {
+  font-size: 0.95rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.goal-target {
+  color: var(--text-muted);
+  font-weight: 600;
+}

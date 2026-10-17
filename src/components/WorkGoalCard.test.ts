@@ -409,6 +409,10 @@ describe('WorkGoalCard', () => {
       expect(w.findAll('[data-test="goal-month-won"]')).toHaveLength(0)
     })
 
+    it('leaves the month row to the compact card: the plan says it in full', () => {
+      expect(mountCard(base).find('[data-test="goal-month-row"]').exists()).toBe(false)
+    })
+
     it('renders no month plan in the compact card', () => {
       const w = mountCard({ ...base, compact: true })
       expect(w.find('[data-test="goal-pace"]').exists()).toBe(false)
@@ -489,6 +493,34 @@ describe('WorkGoalCard', () => {
     it('carries no badge when there is nothing to aim at', () => {
       const w = mountCard({ ...base, goals: [], compact: true })
       expect(w.find('[data-test="goal-bar-badge"]').exists()).toBe(false)
+    })
+
+    // the month is what the goals are about, so it leads
+    it('leads with the month: its total against the goal in play, above the week', () => {
+      const w = mountCard({ ...base, compact: true })
+      const row = w.find('[data-test="goal-month-row"]')
+      expect(row.exists()).toBe(true)
+      expect(row.text()).toContain(
+        new Intl.DateTimeFormat('en', { month: 'long' }).format(new Date()),
+      )
+      // 42h tracked of Minimum's 60h, whole hours without "0m"
+      expect(row.find('[data-test="goal-month-total"]').text()).toBe('42h / 60h')
+      const html = w.html()
+      expect(html.indexOf('goal-month-row')).toBeLessThan(html.indexOf('goal-week-range'))
+      // the switch picks the goal of both rows, so it sits in the first
+      expect(row.find('[data-test="goal-pick"]').exists()).toBe(true)
+      expect(w.findAll('[data-test="goal-pick"]')).toHaveLength(1)
+    })
+
+    it('measures the month against the goal you switch to', async () => {
+      const w = mountCard({ ...base, compact: true })
+      await w.find('[data-test="goal-pick-g4800"]').trigger('click')
+      expect(w.find('[data-test="goal-month-total"]').text()).toBe('42h / 80h')
+    })
+
+    it('shows the month total without a target when there are no goals', () => {
+      const w = mountCard({ ...base, goals: [], compact: true })
+      expect(w.find('[data-test="goal-month-total"]').text()).toBe('42h')
     })
 
     it('offers the goal switch, marking the goal in play', () => {
@@ -626,7 +658,7 @@ describe('WorkGoalCard catch-up bar', () => {
 
   it('names the view it shows', () => {
     const w = mountCard(props)
-    expect(w.find('.goal-title').text()).toContain('Catch up')
+    expect(w.find('[data-test="goal-week-title"]').text()).toContain('Catch up')
   })
 
   it('marks where the week should be by tonight', () => {
@@ -651,7 +683,7 @@ describe('WorkGoalCard catch-up bar', () => {
     await w.find('[data-test="goal-bar"]').trigger('click')
     expect(useSettingsStore().workGoalBar).toBe('week')
     expect(w.find('[data-test="goal-bar"]').classes()).toContain('zone-exceeded')
-    expect(w.find('.goal-title').text()).toContain('This week')
+    expect(w.find('[data-test="goal-week-title"]').text()).toContain('This week')
 
     await w.find('[data-test="goal-bar"]').trigger('keydown', { key: 'Enter' })
     expect(useSettingsStore().workGoalBar).toBe('catchUp')
