@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { defaultWorkingDays, monthDays } from '@/utils/workGoal'
 
 /** UI view state shared between the sidebar (client selection) and the Tasks screen. */
 export const useViewStore = defineStore('view', () => {
@@ -18,10 +19,9 @@ export const useViewStore = defineStore('view', () => {
   // survives route changes but is deliberately not persisted
   const collapsedGroups = ref(new Set<string>())
   // The days the user counts as working days in the month plan, as local date
-  // keys, plus the month ("YYYY-MM") they were picked for. Deliberately not
-  // persisted: it is a what-if knob on a hint, not a setting.
-  const workingDays = ref(new Set<string>())
-  const workingDaysMonth = ref<string | null>(null)
+  // keys, by month ("YYYY-MM"). Only a month the user has tapped a day of is
+  // here; the rest are Monday to Friday. Kept for the session, not persisted.
+  const pickedWorkingDays = ref(new Map<string, ReadonlySet<string>>())
 
   function selectWorkspace(id: string | null) {
     selectedWorkspaceId.value = id
@@ -56,24 +56,21 @@ export const useViewStore = defineStore('view', () => {
     collapsedGroups.value.delete(id)
   }
 
-  /**
-   * Seed the working-day selection for `month` ("YYYY-MM") from `fallback`,
-   * unless it is already the month in hand — reseeding then would throw away
-   * what the user clicked. Rolling past midnight into a new month resets it,
-   * which is the only sensible default for days that do not exist yet.
-   */
-  function ensureWorkingDays(month: string, fallback: () => Set<string>) {
-    if (workingDaysMonth.value === month) return
-    workingDaysMonth.value = month
-    workingDays.value = fallback()
+  /** A month's working days ("YYYY-MM"): the user's picks, or Monday to Friday. */
+  function workingDaysOf(month: string): ReadonlySet<string> {
+    const picked = pickedWorkingDays.value.get(month)
+    if (picked) return picked
+    const [year, m] = month.split('-').map(Number)
+    return defaultWorkingDays(monthDays(new Date(), new Date(year, m - 1, 1)))
   }
 
   function toggleWorkingDay(dateKey: string) {
+    const month = dateKey.slice(0, 7)
     // replaced rather than mutated so the computed views that read it re-run
-    const next = new Set(workingDays.value)
+    const next = new Set(workingDaysOf(month))
     if (next.has(dateKey)) next.delete(dateKey)
     else next.add(dateKey)
-    workingDays.value = next
+    pickedWorkingDays.value = new Map(pickedWorkingDays.value).set(month, next)
   }
 
   return {
@@ -90,9 +87,7 @@ export const useViewStore = defineStore('view', () => {
     collapsedGroups,
     toggleGroup,
     expandGroup,
-    workingDays,
-    workingDaysMonth,
-    ensureWorkingDays,
+    workingDaysOf,
     toggleWorkingDay,
   }
 })

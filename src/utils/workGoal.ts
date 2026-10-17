@@ -163,10 +163,28 @@ export interface MonthDay {
   isToday: boolean
 }
 
-/** Every day of the calendar month containing `now`, 1st → last. */
-export function monthDays(now: Date): MonthDay[] {
-  const first = new Date(now.getFullYear(), now.getMonth(), 1)
-  const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1)
+/** The month a date falls in, as "YYYY-MM": the key a month's picks are kept under. */
+export function monthKeyOf(d: Date): string {
+  return localDateKey(d).slice(0, 7)
+}
+
+/** A month's tracked time ("YYYY-MM"), from the per-day totals. */
+export function trackedInMonth(
+  daily: ReadonlyMap<string, number> | undefined,
+  month: string,
+): number {
+  let sum = 0
+  for (const [key, ms] of daily ?? []) if (key.startsWith(month)) sum += ms
+  return sum
+}
+
+/**
+ * Every day of the calendar month containing `month`, 1st → last, each one
+ * past, today or ahead as seen from `now`. `month` defaults to `now`'s own.
+ */
+export function monthDays(now: Date, month: Date = now): MonthDay[] {
+  const first = new Date(month.getFullYear(), month.getMonth(), 1)
+  const nextMonth = new Date(month.getFullYear(), month.getMonth() + 1, 1)
   const todayKey = localDateKey(now)
   const days: MonthDay[] = []
   // local date arithmetic (DST-safe) rather than adding 86.4e6 ms per step
@@ -249,7 +267,8 @@ export interface MonthPlan {
  * was missing at midnight, over the days from today on. Today's hours are then
  * taken off today's share alone, so the days ahead hold still while you work.
  * Which days are working days is the caller's decision: `working` holds their
- * date keys.
+ * date keys. `month` picks another month to lay out; one gone by has no day
+ * left to plan, only what was tracked and how each day measured up.
  */
 export function monthPlan(
   monthMs: number,
@@ -257,8 +276,9 @@ export function monthPlan(
   working: ReadonlySet<string>,
   daily: ReadonlyMap<string, number> | undefined,
   now: Date,
+  month: Date = now,
 ): MonthPlan {
-  const days = monthDays(now)
+  const days = monthDays(now, month)
   const isWorking = (d: MonthDay) => working.has(d.dateKey)
   const workingDaysTotal = days.filter(isWorking).length
   const daysLeft = days.filter((d) => !d.isPast && isWorking(d)).length
