@@ -638,6 +638,14 @@ describe('WorkGoalCard catch-up bar', () => {
     expect(mark.attributes('title')).toContain(formatHoursMinutes(byNowMs))
   })
 
+  it('drops the mark once it reaches the end of the bar', () => {
+    // Saturday: the week's working days are over, so by tonight is the whole
+    // week, which is where the bar ends anyway
+    vi.setSystemTime(new Date(2026, 8, 19, 10, 0, 0))
+    const w = mountCard(props)
+    expect(w.find('[data-test="goal-by-now"]').exists()).toBe(false)
+  })
+
   it('switches to the plain week with a tap on the bar, and back', async () => {
     const w = mountCard(props)
     await w.find('[data-test="goal-bar"]').trigger('click')

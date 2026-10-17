@@ -98,14 +98,20 @@ const weekBar = computed(() => {
   )
 })
 
-/** Where the week should be by tonight, for the goal the switch has picked. */
+/**
+ * Where the week should be by tonight, for the goal the switch has picked.
+ * None once that is the end of the bar (late in the week, or at the weekend):
+ * the end already says it.
+ */
 const byNow = computed(() => {
   const list = targets.value
   const target = list.find((x) => x.id === props.activeGoal?.id) ?? list[list.length - 1]
   const scale = weekBar.value.scaleMaxMs
   if (!target || target.byNowMs === null || scale <= 0) return null
+  const frac = Math.min(1, target.byNowMs / scale)
+  if (frac >= 1) return null
   return {
-    frac: Math.min(1, target.byNowMs / scale),
+    frac,
     title: t('goal.byNow', { time: fmt.duration(target.byNowMs) }),
   }
 })
