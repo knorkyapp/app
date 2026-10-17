@@ -266,8 +266,9 @@ describe('TodayTotal', () => {
     async function open() {
       // every day a working day, so a weekend run measures the same as a weekday
       const now = new Date()
-      const key = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
-      useViewStore().ensureWorkingDays(key, () => new Set(monthDays(now).map((d) => d.dateKey)))
+      for (const d of monthDays(now).filter((d) => d.isWeekend)) {
+        useViewStore().toggleWorkingDay(d.dateKey)
+      }
       await useTasksStore().loadAll()
       wrapper = mountIt()
       await flushPromises()

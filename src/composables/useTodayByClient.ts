@@ -7,9 +7,8 @@ import { useTimerStore } from '@/stores/timer'
 import { useViewStore } from '@/stores/view'
 import { clockNow } from '@/utils/clock'
 import {
-  defaultWorkingDays,
   finishedMsInRange,
-  monthDays,
+  monthKeyOf,
   monthRange,
   todayGoals,
   type TodayGoal,
@@ -59,10 +58,7 @@ export function useTodayByClient(rows: Ref<TodayRow[]>, now: Ref<number>) {
 
   /** The month's finished entries, and the stores the grouping reads. */
   async function refresh(): Promise<void> {
-    const at = new Date(clockNow())
-    const range = monthRange(at)
-    const key = `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}`
-    view.ensureWorkingDays(key, () => defaultWorkingDays(monthDays(at)))
+    const range = monthRange(new Date(clockNow()))
     const [entries] = await Promise.all([
       (await getRepository()).listEntries({
         from: new Date(range.fromMs).toISOString(),
@@ -102,7 +98,13 @@ export function useTodayByClient(rows: Ref<TodayRow[]>, now: Ref<number>) {
         const client = clientId !== null ? clients.lookup.get(clientId) : undefined
         const ms = clientRows.reduce((sum, r) => sum + r.ms, 0)
         const goals = client?.goals.length
-          ? todayGoals(monthMsOf(client.id), ms, client.goals, view.workingDays, at)
+          ? todayGoals(
+              monthMsOf(client.id),
+              ms,
+              client.goals,
+              view.workingDaysOf(monthKeyOf(at)),
+              at,
+            )
           : []
         return {
           clientId: client ? client.id : null,

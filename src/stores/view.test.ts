@@ -65,4 +65,26 @@ describe('viewStore', () => {
     v.expandGroup('t2')
     expect(v.collapsedGroups.has('t2')).toBe(false)
   })
+
+  describe('working days', () => {
+    it('starts every month from Monday to Friday', () => {
+      const v = useViewStore()
+      const june = v.workingDaysOf('2026-06')
+      expect(june.size).toBe(22)
+      expect(june.has('2026-06-01')).toBe(true) // a Monday
+      expect(june.has('2026-06-06')).toBe(false) // a Saturday
+    })
+
+    it('keeps each month’s picks apart, for as long as the session lasts', () => {
+      const v = useViewStore()
+      v.toggleWorkingDay('2026-06-01')
+      v.toggleWorkingDay('2026-07-04')
+      expect(v.workingDaysOf('2026-06').has('2026-06-01')).toBe(false)
+      expect(v.workingDaysOf('2026-07').has('2026-07-04')).toBe(true)
+      expect(v.workingDaysOf('2026-07').has('2026-07-01')).toBe(true)
+      // a tap back undoes it
+      v.toggleWorkingDay('2026-06-01')
+      expect(v.workingDaysOf('2026-06').has('2026-06-01')).toBe(true)
+    })
+  })
 })

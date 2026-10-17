@@ -8,6 +8,8 @@ import {
   finishedMsInRange,
   computeWorkGoal,
   monthDays,
+  monthKeyOf,
+  trackedInMonth,
   defaultWorkingDays,
   dayTier,
   monthPlan,
@@ -224,6 +226,15 @@ describe('monthDays', () => {
     const weekend = monthDays(now).filter((d) => d.isWeekend)
     expect(weekend.map((d) => d.dayOfMonth)).toEqual([4, 5, 11, 12, 18, 19, 25, 26])
   })
+
+  it('lists another month when asked, judged from today', () => {
+    // from 20 July, June is all history and September all ahead
+    const june = monthDays(now, new Date(2026, 5, 15))
+    expect(june).toHaveLength(30)
+    expect(june.every((d) => d.isPast && !d.isToday)).toBe(true)
+    const september = monthDays(now, new Date(2026, 8, 1))
+    expect(september.every((d) => !d.isPast && !d.isToday)).toBe(true)
+  })
 })
 
 describe('defaultWorkingDays', () => {
@@ -402,6 +413,56 @@ describe('monthPlan', () => {
     expect(plan.monthlyMs).toBe(0)
     expect(plan.remainingMs).toBe(0)
     expect(plan.reached).toBe(false)
+  })
+
+  describe('for a month gone by', () => {
+    // looking back from 20 July at June 2026: 30 days, 22 of them Mon–Fri
+    const june = new Date(2026, 5, 1)
+    const juneWorking = defaultWorkingDays(monthDays(now, june))
+
+    it('lays out that month, every day of it history', () => {
+      const plan = monthPlan(0, goal(1800), juneWorking, undefined, now, june)
+      expect(plan.days).toHaveLength(30)
+      expect(plan.days[0].dateKey).toBe('2026-06-01')
+      expect(plan.days.every((d) => d.isPast && !d.isToday)).toBe(true)
+    })
+
+    it('has nothing left to plan, only what was missed', () => {
+      const plan = monthPlan(10 * H, goal(1800), juneWorking, undefined, now, june)
+      expect(plan.daysLeft).toBe(0)
+      expect(plan.perDayMs).toBe(0)
+      expect(plan.todayShareMs).toBe(0)
+      expect(plan.days.every((d) => d.planMs === null)).toBe(true)
+      expect(plan.remainingMs).toBe(20 * H)
+    })
+
+    it('grades each day against that month’s even pace', () => {
+      // 30 h over 22 working days
+      const daily = new Map([['2026-06-02', 3 * H]])
+      const plan = monthPlan(3 * H, goal(1800), juneWorking, daily, now, june)
+      expect(plan.normPerDayMs).toBeCloseTo((30 * H) / 22)
+      expect(plan.days.find((d) => d.dateKey === '2026-06-02')?.tier).toBe('over')
+    })
+  })
+})
+
+describe('monthKeyOf', () => {
+  it('names the month a date falls in, as "YYYY-MM"', () => {
+    expect(monthKeyOf(new Date(2026, 0, 31, 23, 59))).toBe('2026-01')
+    expect(monthKeyOf(new Date(2026, 9, 1))).toBe('2026-10')
+  })
+})
+
+describe('trackedInMonth', () => {
+  it('adds up the days of one month and leaves the others out', () => {
+    const daily = new Map([
+      ['2026-05-31', 9 * H],
+      ['2026-06-01', 2 * H],
+      ['2026-06-30', 3 * H],
+      ['2026-07-01', 7 * H],
+    ])
+    expect(trackedInMonth(daily, '2026-06')).toBe(5 * H)
+    expect(trackedInMonth(undefined, '2026-06')).toBe(0)
   })
 })
 
