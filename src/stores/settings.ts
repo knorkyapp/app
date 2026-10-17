@@ -57,6 +57,7 @@ const COLLAPSED_VIEW_GROUPS_KEY = settingKey('collapsedViewGroupIds')
 const WORKSPACE_ORDER_KEY = settingKey('workspaceOrder')
 const STRIP_ISSUE_REFERENCE_KEY = settingKey('stripIssueReference')
 const ISSUE_STATUS_SYNC_KEY = settingKey('issueStatusSync')
+const LINK_GITHUB_FROM_LINEAR_KEY = settingKey('linkGithubFromLinear')
 const WORK_GOAL_KEY = settingKey('workGoalId')
 const WORK_GOAL_BAR_KEY = settingKey('workGoalBar')
 const START_SOUND_KEY = settingKey('startSound')
@@ -96,6 +97,9 @@ export const useSettingsStore = defineStore('settings', () => {
   const stripIssueReference = ref(true)
   // per tracker: whether linked issues' states are read back for the badges
   const issueStatusSync = ref<Record<IssueSource, boolean>>({ linear: true, github: true })
+  // whether the Linear status sync also links the GitHub pull requests and
+  // issues Linear has connected to an issue (src/integrations/issues/linearGithubLinks.ts)
+  const linkGithubFromLinear = ref(true)
   // Which goal of the selected client the work-goal card measures against —
   // the bar in the collapsed card and the month plan in the expanded one.
   // null = "whichever is the next unreached one", which is what an untouched
@@ -235,6 +239,9 @@ export const useSettingsStore = defineStore('settings', () => {
     },
     { deep: true },
   )
+  watch(linkGithubFromLinear, (v) => {
+    if (isLoaded.value) void settingsPersistence.set(LINK_GITHUB_FROM_LINEAR_KEY, v)
+  })
   watch(workGoalId, (v) => {
     if (isLoaded.value) void settingsPersistence.set(WORK_GOAL_KEY, v)
   })
@@ -317,6 +324,8 @@ export const useSettingsStore = defineStore('settings', () => {
         if (typeof stored[source] === 'boolean') issueStatusSync.value[source] = stored[source]
       }
     }
+    const lgl = await settingsPersistence.get<boolean>(LINK_GITHUB_FROM_LINEAR_KEY)
+    if (typeof lgl === 'boolean') linkGithubFromLinear.value = lgl
     const wg = await settingsPersistence.get<string>(WORK_GOAL_KEY)
     if (typeof wg === 'string') workGoalId.value = wg
     const wgb = await settingsPersistence.get<string>(WORK_GOAL_BAR_KEY)
@@ -355,6 +364,7 @@ export const useSettingsStore = defineStore('settings', () => {
     workspaceOrder,
     stripIssueReference,
     issueStatusSync,
+    linkGithubFromLinear,
     workGoalId,
     workGoalBar,
     startSound,

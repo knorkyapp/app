@@ -980,6 +980,9 @@ const en = {
     statusSync: 'Show issue status',
     statusSyncDesc:
       'Reads the status of the issues linked to the open tasks of the client or project in view, every few minutes, and shows it on their badges. A change is kept in the task’s change history.',
+    linkGithubFromLinear: 'Add GitHub links from Linear',
+    linkGithubFromLinearDesc:
+      'When a linked Linear issue is connected to GitHub pull requests or issues, they are linked to the task too. Each one is added once: one you remove stays removed. Needs “Show issue status”.',
     linearTokenDesc: 'A personal API key, from Linear’s Settings → Security & access.',
     linearTokenDescWeb:
       'A personal API key, from Linear’s Settings → Security & access. It is stored encrypted on the server, for your account only, and never shown again.',
@@ -2207,6 +2210,9 @@ const de: typeof en = {
     statusSync: 'Issue-Status anzeigen',
     statusSyncDesc:
       'Liest alle paar Minuten den Status der Issues, die mit offenen Aufgaben des angezeigten Kunden oder Projekts verknüpft sind, und zeigt ihn an deren Badges. Jede Änderung steht im Änderungsverlauf der Aufgabe.',
+    linkGithubFromLinear: 'GitHub-Links aus Linear übernehmen',
+    linkGithubFromLinearDesc:
+      'Ist ein verknüpftes Linear-Issue mit GitHub-Pull-Requests oder -Issues verbunden, werden diese auch mit der Aufgabe verknüpft. Jeder wird einmal übernommen: einen entfernten fügt die App nicht wieder hinzu. Braucht „Issue-Status anzeigen“.',
     linearTokenDesc:
       'Ein persönlicher API-Key aus Linear unter Einstellungen → Sicherheit & Zugriff.',
     linearTokenDescWeb:

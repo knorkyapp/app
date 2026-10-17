@@ -174,6 +174,13 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     keywordKeys: ['integrations.linear'],
   },
   {
+    id: 'linear-github-links',
+    sectionId: 'integrations',
+    labelKey: 'integrations.linkGithubFromLinear',
+    descKey: 'integrations.linkGithubFromLinearDesc',
+    keywordKeys: ['integrations.linear', 'integrations.github'],
+  },
+  {
     id: 'github-status-sync',
     sectionId: 'integrations',
     labelKey: 'integrations.statusSync',

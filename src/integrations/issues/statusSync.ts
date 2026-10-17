@@ -16,12 +16,14 @@ import type {
   TaskLinkStatusChange,
   TaskLinkStatusUpdate,
 } from '@/storage/Repository'
-import type { StatusReport } from './statusReport'
+import type { LinearStatusReport } from './linearStatuses'
+import { carryGithubLinks, type CarriedStore } from './linearGithubLinks'
 import type { GithubStatusQuery, GithubStatusResult } from './githubStatuses'
 
 /** How each tracker is asked; null when it is not to be (off, or not connected). */
 export interface StatusSources {
-  linear: ((ids: string[]) => Promise<StatusReport[]>) | null
+  /** with the attached pages when `carried` is given (see linearGithubLinks.ts) */
+  linear: ((ids: string[]) => Promise<LinearStatusReport[]>) | null
   github: ((queries: GithubStatusQuery[]) => Promise<GithubStatusResult>) | null
 }
 
@@ -39,10 +41,15 @@ export interface StatusSyncInput {
   sources: StatusSources
   checkedAt: CheckedAtStore
   now: () => Date
+  /** Given, the GitHub pages Linear attached to its issues are linked to their
+   *  tasks too; left out, only the states are read. */
+  carried?: CarriedStore
 }
 
 export interface StatusSyncOutcome {
   changes: TaskLinkStatusChange[]
+  /** the GitHub links carried over from Linear */
+  linked: TaskLink[]
   /** a tracker that failed, and why; the others' answers are still stored */
   failures: Partial<Record<IssueSource, unknown>>
 }
@@ -67,9 +74,8 @@ async function linksInScope(
 async function askLinear(
   ask: NonNullable<StatusSources['linear']>,
   links: TaskLink[],
-): Promise<TaskLinkStatusUpdate[]> {
-  const reports = await ask(links.map((l) => l.externalId))
-  return reports.map((r) => ({ source: 'linear' as const, ...r }))
+): Promise<LinearStatusReport[]> {
+  return ask(links.map((l) => l.externalId))
 }
 
 /** The GitHub states, and the check times to save once they are stored. What
@@ -132,8 +138,24 @@ export async function syncIssueStatuses(input: StatusSyncInput): Promise<StatusS
   ])
   if (fromGithub?.error !== undefined) failures.github = fromGithub.error
 
-  const changes = await repo.setTaskLinkStatuses([...fromLinear, ...(fromGithub?.updates ?? [])])
+  const linearUpdates: TaskLinkStatusUpdate[] = fromLinear.map((r) => ({
+    source: 'linear',
+    externalId: r.externalId,
+    status: r.status,
+    statusName: r.statusName,
+  }))
+  const changes = await repo.setTaskLinkStatuses([...linearUpdates, ...(fromGithub?.updates ?? [])])
   // saved only once the states it vouches for are stored
   if (fromGithub?.checked) await input.checkedAt.save(fromGithub.checked)
-  return { changes, failures }
+  let linked: TaskLink[] = []
+  if (input.carried && fromLinear.length > 0) {
+    linked = await carryGithubLinks({ repo, reports: fromLinear, carried: input.carried }).catch(
+      (err: unknown) => {
+        // the states are stored all the same; the next sync tries again
+        failures.linear ??= err
+        return []
+      },
+    )
+  }
+  return { changes, linked, failures }
 }
