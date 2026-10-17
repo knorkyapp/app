@@ -191,6 +191,100 @@ describe('IssueConnect', () => {
     })
   })
 
+  describe('the pull requests of a GitHub issue', () => {
+    const pull = (n: number): ExternalIssue => ({
+      ...ghIssue('acme/web'),
+      externalId: `acme/web#${n}`,
+      identifier: `web#${n}`,
+      title: `Fix it, part ${n}`,
+      url: `https://github.com/acme/web/pull/${n}`,
+      kind: 'pull',
+    })
+
+    async function linkGithubIssue(
+      pullsFor: IssueProvider['pullsFor'],
+      found = ghIssue('acme/web'),
+    ) {
+      const task = await seedTask('Bump the parser #2343')
+      const wrapper = mountConnect(task, {
+        linear: provider('linear'),
+        github: provider('github', { resolve: async () => [found], pullsFor }),
+      })
+      await wrapper.find('[data-test="issue-connect"]').trigger('click')
+      await flushPromises()
+      return { task, wrapper }
+    }
+
+    it('offers to link the pull requests that mention it', async () => {
+      const pullsFor = vi.fn(async () => [pull(51), pull(52)])
+      const { wrapper } = await linkGithubIssue(pullsFor)
+      expect(pullsFor).toHaveBeenCalledWith('acme/web#2343', expect.any(AbortSignal))
+      const offer = wrapper.find('[data-test="issue-pull-offer"]')
+      expect(offer.text()).toContain('Also link its pull requests?')
+      expect(offer.findAll('[data-test="issue-pull-choice"]').map((b) => b.text())).toEqual([
+        'web#51Fix it, part 51',
+        'web#52Fix it, part 52',
+      ])
+    })
+
+    it('links the one picked to the task, and offers the rest', async () => {
+      const { task, wrapper } = await linkGithubIssue(async () => [pull(51), pull(52)])
+      await wrapper.find('[data-test="issue-pull-choice"]').trigger('click')
+      await flushPromises()
+
+      expect(
+        useTaskLinksStore()
+          .linksFor(task.id)
+          .map((l) => l.identifier),
+      ).toEqual(['web#2343', 'web#51'])
+      expect(wrapper.findAll('[data-test="issue-pull-choice"]')).toHaveLength(1)
+      // the issue was the one connected; a pull request asks nothing of the title
+      expect(wrapper.emitted('connected')).toHaveLength(1)
+    })
+
+    it('leaves out a pull request another task holds', async () => {
+      const repo = await getRepository()
+      const project = await repo.createProject({ name: 'Ops', color: '#00ff00', workspaceId: 'w1' })
+      const other = await repo.createTask({ projectId: project.id, title: 'Other' })
+      await repo.linkTask(other.id, {
+        source: 'github',
+        externalId: 'acme/web#51',
+        identifier: 'web#51',
+        url: 'https://github.com/acme/web/pull/51',
+      })
+      await useTaskLinksStore().loadAll()
+      const { wrapper } = await linkGithubIssue(async () => [pull(51), pull(52)])
+      expect(wrapper.findAll('[data-test="issue-pull-choice"]').map((b) => b.text())).toEqual([
+        'web#52Fix it, part 52',
+      ])
+    })
+
+    it('goes away when declined', async () => {
+      const { wrapper } = await linkGithubIssue(async () => [pull(51)])
+      await wrapper.find('[data-test="issue-pull-dismiss"]').trigger('click')
+      expect(wrapper.find('[data-test="issue-pull-offer"]').exists()).toBe(false)
+    })
+
+    it('offers nothing when no pull request mentions it, or when asking fails', async () => {
+      const none = await linkGithubIssue(async () => [])
+      expect(none.wrapper.find('[data-test="issue-pull-offer"]').exists()).toBe(false)
+      setActivePinia(createPinia())
+      __setRepository(createMemoryAdapter())
+      const failed = await linkGithubIssue(async () => {
+        throw new IssueApiError('network', 'offline')
+      })
+      expect(failed.wrapper.find('[data-test="issue-pull-offer"]').exists()).toBe(false)
+      // the issue itself is linked all the same
+      expect(failed.wrapper.emitted('connected')).toHaveLength(1)
+    })
+
+    it('does not ask after linking a pull request itself', async () => {
+      const pullsFor = vi.fn(async () => [pull(51)])
+      await linkGithubIssue(pullsFor, { ...ghIssue('acme/web'), kind: 'pull' })
+      expect(pullsFor).not.toHaveBeenCalled()
+    })
+  })
+
   describe('linking by a typed ID', () => {
     async function typeId(wrapper: ReturnType<typeof mountConnect>, text: string) {
       await wrapper.find('[data-test="issue-link-start"]').trigger('click')

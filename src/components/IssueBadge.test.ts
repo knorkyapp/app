@@ -42,6 +42,18 @@ describe('IssueBadge', () => {
     opened.mockReset()
   })
 
+  // the same number space and the same logo: only the mark tells them apart
+  it('marks a pull request as one, and an issue not', () => {
+    const pull = mount(IssueBadge, {
+      props: { link: { ...ghLink, url: 'https://github.com/acme/web/pull/51' }, static: true },
+    })
+    const mark = pull.find('[data-test="issue-badge-pull"]')
+    expect(mark.exists()).toBe(true)
+    expect(mark.attributes('aria-label')).toBe('Pull request')
+    const issue = mount(IssueBadge, { props: { link: ghLink, static: true } })
+    expect(issue.find('[data-test="issue-badge-pull"]').exists()).toBe(false)
+  })
+
   /** Imported from a backup: only the tracker's own id is known yet. */
   it('shows a link without its details as a plain chip that opens nothing', async () => {
     const wrapper = mount(IssueBadge, {

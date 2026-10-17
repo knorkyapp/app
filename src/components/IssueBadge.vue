@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { GitPullRequest } from '@lucide/vue'
 import { useRoute, useRouter } from 'vue-router'
 import { SOURCE_LOGOS } from '@/components/icons/sourceLogo'
 import { issueLocation } from '@/panels/issueLocation'
@@ -53,6 +54,10 @@ function openAux(event: MouseEvent): void {
 
 const logo = SOURCE_LOGOS[props.link.source]
 
+// A GitHub pull request shares its issues' numbers and logo; its page is the
+// one place a stored link says which it is.
+const isPull = computed(() => /\/pull\/\d+/.test(props.link.url ?? ''))
+
 // The tracker's state, once a status sync has read it (useIssueStatusSync).
 const stateLabel = useIssueStateLabel()
 const statusText = computed(() =>
@@ -80,6 +85,13 @@ const statusText = computed(() =>
     @auxclick="static || pending ? undefined : openAux($event)"
   >
     <component :is="logo" />
+    <GitPullRequest
+      v-if="isPull"
+      :size="12"
+      role="img"
+      :aria-label="$t('taskInfo.pullRequest')"
+      data-test="issue-badge-pull"
+    />
     <span class="ident">{{ pending ? $t('taskInfo.linkedIssuePending') : link.identifier }}</span>
     <IssueStatusIcon v-if="link.status" :status="link.status" />
   </component>

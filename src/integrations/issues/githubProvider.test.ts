@@ -417,6 +417,55 @@ describe('githubProvider', () => {
     )
   })
 
+  describe('pullsFor', () => {
+    const pr = (number: number, repo = 'acme/web') => ({
+      number,
+      title: `PR ${number}`,
+      html_url: `https://github.com/${repo}/pull/${number}`,
+      state: 'open',
+      pull_request: { merged_at: null },
+      repository: { full_name: repo },
+    })
+    const mention = (issue: object) => ({
+      event: 'cross-referenced',
+      source: { type: 'issue', issue },
+    })
+
+    it('asks for the issue’s timeline', async () => {
+      const { provider, urls } = record([])
+      await provider.pullsFor!('acme/web#214')
+      expect(urls).toHaveLength(1)
+      expect(urls[0]).toContain('/repos/acme/web/issues/214/timeline?per_page=100')
+    })
+
+    it('finds the pull requests that mention the issue, each once', async () => {
+      const { provider } = record([
+        mention(pr(51)),
+        { event: 'labeled' },
+        // an issue that mentions it is not a pull request
+        mention({ ...issueNode, number: 300, html_url: 'https://github.com/acme/web/issues/300' }),
+        mention(pr(51)),
+        mention(pr(7, 'acme/api')),
+      ])
+      const found = await provider.pullsFor!('acme/web#214')
+      expect(found.map((p) => [p.externalId, p.identifier, p.kind])).toEqual([
+        ['acme/web#51', 'web#51', 'pull'],
+        ['acme/api#7', 'api#7', 'pull'],
+      ])
+    })
+
+    it('has none for an id that names no issue, without asking', async () => {
+      const { provider, urls } = record([])
+      expect(await provider.pullsFor!('not a key')).toEqual([])
+      expect(urls).toHaveLength(0)
+    })
+
+    it('has none for an issue that no longer exists', async () => {
+      const { provider } = record({ message: 'Not Found' }, 404)
+      expect(await provider.pullsFor!('acme/web#214')).toEqual([])
+    })
+  })
+
   describe('resolve', () => {
     // a bare number says nothing about which repository it belongs to, and
     // GitHub's search would answer with every issue whose text contains it

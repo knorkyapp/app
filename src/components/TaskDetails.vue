@@ -315,7 +315,8 @@ async function onTagsChange(tagIds: string[]) {
   display: contents;
 }
 .badges :deep(.issue-id-form),
-.badges :deep(.candidates) {
+.badges :deep(.candidates),
+.badges :deep(.pull-offer) {
   flex: 1 1 100%;
 }
 /* clear at-a-glance done/open status */

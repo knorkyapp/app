@@ -17,6 +17,7 @@ import { useTaskLinksStore } from '@/stores/taskLinks'
 import { useLinkRefusal } from '@/composables/useLinkRefusal'
 import IssueIdForm from '@/components/IssueIdForm.vue'
 import LinkRefusalNote from '@/components/issues/LinkRefusalNote.vue'
+import IssuePullOffer from '@/components/issues/IssuePullOffer.vue'
 import type { Task } from '@/domain/types'
 
 /**
@@ -65,6 +66,8 @@ const label = computed(() => `#${titleOffer.value?.text ?? ''}`)
 const busy = ref(false)
 /** Bumped after a link is made, so the ID field starts over closed. */
 const formKey = ref(0)
+/** A GitHub issue just linked: its pull requests are offered too. */
+const pullsOf = ref<ExternalIssue | null>(null)
 const message = ref<string | null>(null)
 /** The task that already holds the issue `message` refuses, to offer it. */
 const holderId = ref<string | null>(null)
@@ -168,6 +171,7 @@ async function attach(issue: ExternalIssue): Promise<void> {
     candidates.value = []
     // the field folds back into "Link", ready for the next one
     formKey.value++
+    pullsOf.value = issue.source === 'github' && issue.kind === 'issue' ? issue : null
     emit('connected', issue)
   } catch (err) {
     const said = await refusal.describe(err, 'taskInfo.connectFailed')
@@ -225,6 +229,15 @@ async function attach(issue: ExternalIssue): Promise<void> {
       :message="message"
       :task-id="holderId"
       data-test="issue-connect-error"
+    />
+
+    <IssuePullOffer
+      v-if="pullsOf"
+      :key="pullsOf.externalId"
+      :task-id="task.id"
+      :issue="pullsOf"
+      :provider="providers.github"
+      @done="pullsOf = null"
     />
   </div>
 </template>

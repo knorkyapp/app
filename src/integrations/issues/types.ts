@@ -89,6 +89,11 @@ export interface IssueProvider {
    * knows of no such issue.
    */
   resolve(reference: string, signal?: AbortSignal): Promise<ExternalIssue[]>
+  /**
+   * The pull requests that mention an issue, to offer linking them too. Only
+   * GitHub has them; an issue that no longer exists has none.
+   */
+  pullsFor?(externalId: string, signal?: AbortSignal): Promise<ExternalIssue[]>
 }
 
 export type IssueErrorKind = 'auth' | 'rateLimit' | 'network' | 'api'
