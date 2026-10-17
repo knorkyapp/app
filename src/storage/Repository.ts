@@ -94,6 +94,12 @@ export function taskLinkRowId(taskId: string, source: IssueSource, externalId: s
   return `${taskId}:${source}:${externalId}`
 }
 
+/** How `stopTimer` ends an entry. */
+export interface StopOptions {
+  /** when it ended; now when left out */
+  endTime?: string
+}
+
 /** One issue's state as a tracker reports it, for `setTaskLinkStatuses`. */
 export interface TaskLinkStatusUpdate {
   source: IssueSource
@@ -271,13 +277,12 @@ export interface Repository {
   // src/stores/device.ts), and a Repository double that accepted a missing one
   // where the desktop requires it would silently diverge from production.
   startTimer(taskId: string, note: string, deviceId: string): Promise<TimeEntry> // adds a running entry; does NOT stop others
-  // `deviceId` is unread by both adapters' business logic: stopping is a
-  // deliberate act, not a race, so any device may stop any timer (the one
-  // cross-device write the design makes on purpose). Stopping clears
-  // `ownerDeviceId`/`heartbeatAt`, since a finished entry has no owner. The
-  // parameter is optional and exists so a caller that carries a device
-  // identity passes it the way every other timer call does.
-  stopTimer(id: string, durationMs: number, deviceId?: string): Promise<TimeEntry> // close + persist credited duration
+  // No device: stopping is a deliberate act, not a race, so any device may
+  // stop any timer (the one cross-device write the design makes on purpose).
+  // Stopping clears `ownerDeviceId`/`heartbeatAt`, since a finished entry has
+  // no owner. It ends the entry now, or at `endTime` (idle: when the user
+  // left). A deleted entry is not found.
+  stopTimer(id: string, durationMs: number, options?: StopOptions): Promise<TimeEntry> // close + persist credited duration
   // `deviceId` names the calling device. For a *running* entry only its owner
   // may bank the duration — refused otherwise, message included, by the Rust
   // side (and mirrored here for the memory adapter) — because two devices

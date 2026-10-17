@@ -150,6 +150,25 @@ describe('useTimerControls', () => {
     expect(useTimerControls().displayId.value).toBe(taskId2)
   })
 
+  // the pill falls back to a task of this device's own: the running one is
+  // still there, and only the badge says so
+  it('counts a running timer the pill cannot show in the +N badge', async () => {
+    const timer = useTimerStore()
+    const tasks = useTasksStore()
+    const repo = await getRepository()
+    await timer.start(taskId, '')
+    await timer.stopAll()
+    await repo.setTaskDone(taskId2, true)
+    await repo.startTimer(taskId2, '', 'device-b') // done here, still running there
+    await timer.init()
+    await tasks.loadAll()
+    await tasks.loadTotals()
+
+    const controls = useTimerControls()
+    expect(controls.displayId.value).toBe(taskId)
+    expect(controls.extraCount.value).toBe(1)
+  })
+
   it('resumes the group another device ran, after it is paused anywhere', async () => {
     const timer = useTimerStore()
     const tasks = useTasksStore()

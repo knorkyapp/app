@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ownedByThisDevice, useTimerStore } from '@/stores/timer'
+import { runsElsewhere, useTimerStore } from '@/stores/timer'
 import { useTasksStore } from '@/stores/tasks'
 import { useProjectsStore } from '@/stores/projects'
 import { useElapsed } from '@/composables/useElapsed'
@@ -11,7 +11,6 @@ import { useSwipe } from '@/composables/useSwipe'
 import { elsewhereLabelKey } from '@/sync/assistant'
 import LiveClock from '@/components/LiveClock.vue'
 import StopIcon from '@/components/icons/StopIcon.vue'
-import type { TimeEntry } from '@/domain/types'
 import { clockNow } from '@/utils/clock'
 
 // The phone's running timers, in a sheet the floating bar opens: the task it
@@ -42,8 +41,6 @@ function colorFor(taskId: string): string {
   const projectId = tasks.lookup.get(taskId)?.projectId
   return (projectId && projects.lookup.get(projectId)?.color) || 'var(--primary)'
 }
-// claimed by another device: stoppable here, but its time is written there
-const elsewhere = (e: TimeEntry) => e.ownerDeviceId !== null && !ownedByThisDevice(e)
 
 function openTask(taskId: string) {
   emit('close')
@@ -95,7 +92,7 @@ const swipe = useSwipe(head, { down: () => emit('close') })
               @click="openTask(e.taskId)"
             >
               {{ titleFor(e.taskId) }}
-              <small v-if="elsewhere(e)" class="elsewhere" data-test="running-elsewhere">{{
+              <small v-if="runsElsewhere(e)" class="elsewhere" data-test="running-elsewhere">{{
                 $t(elsewhereLabelKey(e))
               }}</small>
             </button>

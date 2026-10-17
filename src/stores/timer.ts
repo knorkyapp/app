@@ -15,17 +15,11 @@ import { playSoundEffect } from '@/sound/soundEffects'
 const LAST_KEY = settingKey('lastTaskId')
 const LAST_SET_KEY = settingKey('lastRunningTaskIds')
 
-/** This device's stable id, loaded (idempotently) before it is read. Every
- *  path that starts a running entry or decides who may bank one goes through
- *  this, so `device.id` is never read while still `null` because load()
- *  simply hadn't been awaited yet. `device.load()` always resolves to a real
- *  id (Tauri-stamped, or a uuid generated and persisted for a browser tab; see
- *  device.ts), so the `?? ''` below is unreachable in practice; it exists only
- *  so this stays a `string`, not `string | null`. */
-async function thisDeviceId(): Promise<string> {
-  const device = useDeviceStore()
-  await device.load()
-  return device.id ?? ''
+/** This device's id, loaded first (see `requireId`). Every path that starts
+ *  a running entry or banks one goes through this, so `device.id` is never
+ *  read while still `null` because load() simply hadn't been awaited yet. */
+function thisDeviceId(): Promise<string> {
+  return useDeviceStore().requireId()
 }
 
 /**
@@ -46,6 +40,16 @@ export function ownedByThisDevice(e: TimeEntry): boolean {
   return device.id !== null && e.ownerDeviceId === device.id
 }
 
+/**
+ * Is `e` claimed by another device? Shown and stoppable here like any other
+ * timer, but only its owner writes its duration. An unclaimed entry (no owner
+ * yet) is not elsewhere: nobody has claimed it. One definition, as for
+ * `ownedByThisDevice`, for every screen that marks it.
+ */
+export function runsElsewhere(e: TimeEntry): boolean {
+  return e.ownerDeviceId !== null && !ownedByThisDevice(e)
+}
+
 function isStale(heartbeatAt: string | null, now: number): boolean {
   // No heartbeat at all means nothing has ever banked it, so it is free.
   if (!heartbeatAt) return true
@@ -61,6 +65,15 @@ function isStale(heartbeatAt: string | null, now: number): boolean {
  *  is never mistaken for it and swallowed along with it. */
 function isOwnerRefusal(err: unknown): boolean {
   return err instanceof Error && /only its owner banks its duration/.test(err.message)
+}
+
+/** True when `err` is one of `claimRunningEntry`'s expected refusals: the owner
+ *  is still beating (or another device claimed it first), or the entry ended
+ *  meanwhile. Matched by the adapters' wording, as `isOwnerRefusal` is. */
+function isClaimRefusal(err: unknown): boolean {
+  return (
+    err instanceof Error && /still being tracked on another device|is not running/.test(err.message)
+  )
 }
 
 /**
@@ -317,8 +330,10 @@ export const useTimerStore = defineStore('timer', () => {
         if (device.id !== null && (unclaimed || isStale(e.heartbeatAt, now))) {
           try {
             Object.assign(e, await repo.claimRunningEntry(e.id, device.id))
-          } catch {
-            /* the owner is still beating, or another device claimed it first */
+          } catch (err) {
+            // the owner is still beating, or another device claimed it first:
+            // normal. Anything else (a broken database) is not.
+            if (!isClaimRefusal(err)) console.error(`rebalance: could not claim entry ${e.id}`, err)
           }
         }
       }
@@ -333,7 +348,7 @@ export const useTimerStore = defineStore('timer', () => {
       segments.set(e.id, { bankedMs: banked, segmentStartMs: now, speed })
       if (!persist || frozen) continue
       try {
-        await repo.setEntryDuration(e.id, banked, device.id ?? '')
+        await repo.setEntryDuration(e.id, banked, await thisDeviceId())
       } catch (err) {
         if (isOwnerRefusal(err)) {
           // The handover loser's path. Another device claimed this entry
@@ -485,7 +500,7 @@ export const useTimerStore = defineStore('timer', () => {
       const repo = await getRepository()
       const now = clockNow()
       const banked = Math.round(liveCreditedMs(seg, now))
-      await repo.stopTimer(id, banked, await thisDeviceId())
+      await repo.stopTimer(id, banked)
       segments.delete(id)
       const stoppedEntry = runningEntries.value.find((e) => e.id === id)
       if (stoppedEntry) useTasksStore().recordFinished(stoppedEntry, banked)
@@ -521,7 +536,7 @@ export const useTimerStore = defineStore('timer', () => {
         // re-derived from its owner's last beat (`segmentFor`).
         const seg = segments.get(e.id) ?? segmentFor(e, now, speedFor(runningEntries.value.length))
         const banked = Math.round(liveCreditedMs(seg, now))
-        await repo.stopTimer(e.id, banked, device.id ?? '')
+        await repo.stopTimer(e.id, banked)
         segments.delete(e.id)
         useTasksStore().recordFinished(e, banked)
         stopped.add(e.id)
@@ -643,13 +658,8 @@ export const useTimerStore = defineStore('timer', () => {
         const credited = seg ? liveCreditedMs(seg, now) : e.durationMs
         const idleShare = seg ? awayMs * seg.speed : 0
         const banked = Math.max(0, Math.round(credited - idleShare))
-        await repo.updateEntry(
-          e.id,
-          { startTime: e.startTime, endTime: idleStartIso, note: e.note, taskId: e.taskId },
-          // `e` is the running entry as loaded; its own fields are the baseline.
-          { startTime: e.startTime, endTime: e.endTime, note: e.note, taskId: e.taskId },
-        )
-        await repo.setEntryDuration(e.id, banked, device.id ?? '')
+        // as Stop ends a timer, so it is left without an owner or a beat
+        await repo.stopTimer(e.id, banked, { endTime: idleStartIso })
         segments.delete(e.id)
         useTasksStore().recordFinished(e, banked)
         stopped.add(e.id)
@@ -697,7 +707,7 @@ export const useTimerStore = defineStore('timer', () => {
     const repo = await getRepository()
     const now = clockNow()
     for (const t of tasks) {
-      const entry = await repo.startTimer(t.taskId, t.note, device.id ?? '')
+      const entry = await repo.startTimer(t.taskId, t.note, await thisDeviceId())
       runningEntries.value = [...runningEntries.value, entry]
       segments.set(entry.id, { bankedMs: 0, segmentStartMs: now, speed: 1 })
     }

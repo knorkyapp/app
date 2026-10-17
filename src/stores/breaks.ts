@@ -87,7 +87,7 @@ export const useBreaksStore = defineStore('breaks', () => {
       let open = await repo.runningBreak() // another device may have started one
       if (!open) {
         try {
-          open = await repo.startBreak(device.id ?? '', note)
+          open = await repo.startBreak(await device.requireId(), note)
         } catch (e) {
           open = await repo.runningBreak() // started meanwhile, by sync
           if (!open) throw e
@@ -116,10 +116,9 @@ export const useBreaksStore = defineStore('breaks', () => {
   async function record(startIso: string, endIso: string, note = ''): Promise<Break> {
     error.value = null
     try {
-      const device = useDeviceStore()
-      await device.load()
+      const deviceId = await useDeviceStore().requireId()
       const repo = await getRepository()
-      const b = await repo.addBreak(device.id ?? '', startIso, endIso, note)
+      const b = await repo.addBreak(deviceId, startIso, endIso, note)
       await load()
       return b
     } catch (e) {

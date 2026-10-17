@@ -46,6 +46,7 @@ import {
   type NewInvoiceExport,
   type NewTaskLink,
   type Repository,
+  type StopOptions,
   type TaskLink,
   type TaskLinkDetails,
   type TaskLinkStatusChange,
@@ -181,6 +182,12 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
   const projects = new Map<string, Project>()
   const tasks = new Map<string, Task>()
   const entries = new Map<string, TimeEntry>()
+  /** The entry, unless it was deleted: a deleted entry takes no timer write. */
+  function liveEntry(id: string): TimeEntry {
+    const e = entries.get(id)
+    if (!e || e.deletedAt) throw new Error(`entry ${id} not found`)
+    return e
+  }
   // by row id, in the order they were made; a task holds any number
   const taskLinks = new Map<string, TaskLink>()
   const tags = new Map<string, Tag>()
@@ -1051,13 +1058,14 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
     // cleared because a finished entry has no owner — a stale owner on a
     // closed entry would make `claimRunningEntry` reason about a machine that
     // stopped mattering.
-    async stopTimer(id: string, durationMs: number) {
-      const e = entries.get(id)
-      if (!e) throw new Error(`entry ${id} not found`)
+    async stopTimer(id: string, durationMs: number, options: StopOptions = {}) {
+      const e = liveEntry(id)
       const now = clock.nowIso()
+      const endTime = options.endTime ?? now
+      if (Number.isNaN(Date.parse(endTime))) throw new Error(`invalid timestamp: ${endTime}`)
       const next = {
         ...e,
-        endTime: now,
+        endTime,
         durationMs,
         updatedAt: now,
         ownerDeviceId: null,
@@ -1075,8 +1083,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
     // otherwise also refresh `heartbeatAt` below, making an unclaimed entry
     // look alive and blocking the claim meant to rescue it. Claim it first.
     async setEntryDuration(id: string, durationMs: number, deviceId: string) {
-      const e = entries.get(id)
-      if (!e) throw new Error(`entry ${id} not found`)
+      const e = liveEntry(id)
       const isRunning = e.endTime === null
       if (isRunning && e.ownerDeviceId !== deviceId) {
         if (e.ownerDeviceId === null) {
@@ -1208,8 +1215,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
     // `heartbeatAt` alone). Every frontend test runs against this double, so a
     // divergence here hides desktop bugs.
     async claimRunningEntry(id: string, deviceId: string) {
-      const e = entries.get(id)
-      if (!e) throw new Error(`entry ${id} not found`)
+      const e = liveEntry(id)
       if (e.endTime !== null) throw new Error(`entry ${id} is not running`)
       if (e.ownerDeviceId === deviceId) return e
       const silentFor =

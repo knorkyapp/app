@@ -147,7 +147,7 @@ async function retime(row: DayRow | EntryRow, targetMs: number): Promise<void> {
   if (edits.length === 0) return
   try {
     // only finished entries are retimed, and any device may correct those
-    const deviceId = useDeviceStore().id ?? ''
+    const deviceId = await useDeviceStore().requireId()
     await applyTrackedTimeEdits(await getRepository(), edits, entries, deviceId)
     emit('changed')
   } catch (e) {
