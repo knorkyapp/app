@@ -301,11 +301,17 @@ async function onTagsChange(tagIds: string[]) {
   align-items: center;
   gap: var(--space-2);
 }
-/* the tags take the rest of the row and wrap inside it, rather than dropping
-   below the status as one block */
-.badges > .tag-picker {
-  flex: 1 1 0;
-  min-width: 10rem;
+/* The tag chips join this row as pills of their own, so the status, the
+   issue, the tags and "Add tag" flow and wrap as one line. Kept in a box of
+   their own, they wrapped inside it instead: a narrow column of tags beside
+   the status. The new-tag form and its error still take a line each. */
+.badges > .tag-picker,
+.badges :deep(.chips) {
+  display: contents;
+}
+.badges :deep(.create-row),
+.badges :deep(.error) {
+  flex: 1 1 100%;
 }
 /* clear at-a-glance done/open status */
 .status-badge {
