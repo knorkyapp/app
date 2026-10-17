@@ -180,7 +180,9 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
   const projects = new Map<string, Project>()
   const tasks = new Map<string, Task>()
   const entries = new Map<string, TimeEntry>()
-  const taskLinks = new Map<string, TaskLink>() // taskId -> link
+  // one link per task and tracker, as the SQL table's (task_id, source) key
+  const taskLinks = new Map<string, TaskLink>() // `${taskId}|${source}` -> link
+  const linkKey = (l: Pick<TaskLink, 'taskId' | 'source'>) => `${l.taskId}|${l.source}`
   const tags = new Map<string, Tag>()
   // Goal ids this repository has seen removed, per client. `replaceGoals` in
   // The SQL adapter soft-deletes the row and keeps it, which is what lets its
@@ -917,7 +919,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       }
       for (const e of own) entries.delete(e.id)
       taskTags.delete(id)
-      taskLinks.delete(id)
+      for (const l of [...taskLinks.values()]) if (l.taskId === id) taskLinks.delete(linkKey(l))
       tasks.delete(id)
     },
 
@@ -932,11 +934,8 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
         }
       }
       const task = await this.createTask(input)
-      taskLinks.set(task.id, {
-        taskId: task.id,
-        ...v,
-        linkedAt: clock.nowIso(),
-      })
+      const created = { taskId: task.id, ...v, linkedAt: clock.nowIso() }
+      taskLinks.set(linkKey(created), created)
       return task
     },
     /** The same link, made for a task that already exists — the one-issue-one-task
@@ -951,14 +950,16 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
           throw new IssueAlreadyLinkedError(v.identifier ?? v.externalId, existing.taskId)
         }
       }
-      const own = taskLinks.get(taskId)
+      // one issue per tracker: a Linear issue and a GitHub one can both be on it
+      const own = taskLinks.get(linkKey({ taskId, source: v.source }))
       if (own) throw new TaskAlreadyLinkedError(taskId, own.identifier ?? own.externalId)
       const created = { taskId, ...v, linkedAt: clock.nowIso() }
-      taskLinks.set(taskId, created)
+      taskLinks.set(linkKey(created), created)
       return created
     },
     async getTaskLink(taskId: string) {
-      return taskLinks.get(taskId) ?? null
+      for (const l of taskLinks.values()) if (l.taskId === taskId) return l
+      return null
     },
     async getTaskLinkByExternal(source: IssueSource, externalId: string) {
       for (const l of taskLinks.values()) {
@@ -974,7 +975,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       const own = await this.getTaskLinkByExternal(source, externalId)
       if (!own) throw new Error(`no task is linked to ${source} issue ${externalId}`)
       const updated = { ...own, ...d }
-      taskLinks.set(own.taskId, updated)
+      taskLinks.set(linkKey(updated), updated)
       return updated
     },
     async setTaskLinkStatuses(updates: TaskLinkStatusUpdate[]) {
@@ -984,7 +985,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
         const own = await this.getTaskLinkByExternal(u.source, u.externalId)
         if (!own || (own.status === u.status && own.statusName === u.statusName)) continue
         const updated = { ...own, status: u.status, statusName: u.statusName }
-        taskLinks.set(own.taskId, updated)
+        taskLinks.set(linkKey(updated), updated)
         changes.push({
           link: updated,
           previous: { status: own.status, statusName: own.statusName },

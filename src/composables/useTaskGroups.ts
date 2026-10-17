@@ -52,7 +52,7 @@ export function useTaskGroups(projects: Ref<Project[]>, filterQuery: Ref<string>
 
   // title or linked-issue identifier, the same rule the palette uses
   function matchesFilter(task: Task): boolean {
-    return matchesTaskQuery(task.title, taskLinks.linkFor(task.id), filterQuery.value)
+    return matchesTaskQuery(task.title, taskLinks.linksFor(task.id), filterQuery.value)
   }
 
   // The date heading a moment falls under. Either coarse (four broad ranges) or

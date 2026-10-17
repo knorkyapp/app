@@ -170,7 +170,7 @@ export function useIssueStatusSync(deps: IssueStatusSyncDeps = liveDeps): void {
       projectIds.value.join(','),
       settings.issueStatusSync.linear,
       settings.issueStatusSync.github,
-      links.byTask.size,
+      links.linkCount,
     ].join('|'),
   )
   watch(reasons, request, { immediate: true })

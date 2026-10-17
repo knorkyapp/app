@@ -43,8 +43,8 @@ const results = computed<Hit[]>(() => {
   for (const t of tasks.lookup.values()) {
     // a task is found by its own title or by the issue it came from — "ENG-214"
     // or "#42" is often the only name one remembers a task by
+    if (!matchesTaskQuery(t.title, taskLinks.linksFor(t.id), q)) continue
     const issue = taskLinks.linkFor(t.id)
-    if (!matchesTaskQuery(t.title, issue, q)) continue
     const p = projects.lookup.get(t.projectId)
     const c = p?.clientId ? clients.lookup.get(p.clientId) : undefined
     hits.push({

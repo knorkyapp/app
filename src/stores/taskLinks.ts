@@ -1,16 +1,27 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { getRepository } from '@/storage'
 import type { IssueSource, NewTaskLink, TaskLink } from '@/storage/Repository'
 import type { NewTask, Task } from '@/domain/types'
 
 export const useTaskLinksStore = defineStore('taskLinks', () => {
-  const byTask = ref<Map<string, TaskLink>>(new Map())
+  // A task holds at most one issue per tracker: a Linear one, a GitHub one,
+  // or both. In the order they were listed or linked.
+  const byTask = ref<Map<string, readonly TaskLink[]>>(new Map())
   const error = ref<string | null>(null)
 
   function index(links: TaskLink[]): void {
-    byTask.value = new Map(links.map((l) => [l.taskId, l]))
+    const next = new Map<string, TaskLink[]>()
+    for (const l of links) next.set(l.taskId, [...(next.get(l.taskId) ?? []), l])
+    byTask.value = next
   }
+
+  /** How many links there are in all — what a status sync has to cover. */
+  const linkCount = computed(() => {
+    let n = 0
+    for (const list of byTask.value.values()) n += list.length
+    return n
+  })
 
   async function loadAll(): Promise<void> {
     try {
@@ -44,7 +55,8 @@ export const useTaskLinksStore = defineStore('taskLinks', () => {
     try {
       const repo = await getRepository()
       const created = await repo.linkTask(taskId, input)
-      byTask.value = new Map(byTask.value).set(taskId, created)
+      const others = linksFor(taskId).filter((l) => l.source !== created.source)
+      byTask.value = new Map(byTask.value).set(taskId, [...others, created])
       return created
     } catch (e) {
       error.value = (e as Error).message
@@ -52,15 +64,31 @@ export const useTaskLinksStore = defineStore('taskLinks', () => {
     }
   }
 
-  const linkFor = (taskId: string): TaskLink | null => byTask.value.get(taskId) ?? null
+  const NONE: readonly TaskLink[] = []
+
+  /** Every issue the task is linked to; none is an empty list. */
+  const linksFor = (taskId: string): readonly TaskLink[] => byTask.value.get(taskId) ?? NONE
+
+  /** The task's first link, for a place with room for one: a card, a search hit. */
+  const linkFor = (taskId: string): TaskLink | null => linksFor(taskId)[0] ?? null
 
   /** The task already holding this issue, or null — drives the "Added" state. */
   function taskForIssue(source: IssueSource, externalId: string): string | null {
-    for (const l of byTask.value.values()) {
-      if (l.source === source && l.externalId === externalId) return l.taskId
+    for (const list of byTask.value.values()) {
+      for (const l of list) if (l.source === source && l.externalId === externalId) return l.taskId
     }
     return null
   }
 
-  return { byTask, error, loadAll, createFromIssue, link, linkFor, taskForIssue }
+  return {
+    byTask,
+    error,
+    linkCount,
+    loadAll,
+    createFromIssue,
+    link,
+    linksFor,
+    linkFor,
+    taskForIssue,
+  }
 })

@@ -54,15 +54,14 @@ const toasts = useToastsStore()
 const sync = useSyncStore()
 const description = ref(props.task.notes)
 const history = ref<TimeEntry[]>([])
-const issueLink = computed(() => taskLinks.linkFor(props.task.id))
-// the link's status changes are part of the task's change history
-const historyLink = computed(() =>
-  issueLink.value
-    ? {
-        rowId: taskLinkRowId(props.task.id, issueLink.value.source),
-        source: issueLink.value.source,
-      }
-    : null,
+// at most one issue per tracker: Linear's, GitHub's, or both
+const issueLinks = computed(() => taskLinks.linksFor(props.task.id))
+// the links' status changes are part of the task's change history
+const historyLinks = computed(() =>
+  issueLinks.value.map((l) => ({
+    rowId: taskLinkRowId(props.task.id, l.source),
+    source: l.source,
+  })),
 )
 // Tags are picked from the task's own workspace, resolved via its project —
 // a task carries no workspaceId of its own. `tags` and `projects` are loaded
@@ -205,18 +204,19 @@ async function onTagsChange(tagIds: string[]) {
         <Check v-if="task.done" :size="13" />
         {{ task.done ? $t('tasks.done') : $t('taskInfo.statusOpen') }}
       </span>
-      <IssueBadge v-if="issueLink" :link="issueLink" />
+      <IssueBadge v-for="l in issueLinks" :key="l.source" :link="l" />
       <TagPicker
         :model-value="task.tagIds"
         :workspace-id="taskWorkspaceId"
         @update:model-value="onTagsChange"
       />
+      <!-- A tracker with no issue on this task yet: offer to link one, the
+           title's own when it names one. Once every tracker is linked, the
+           badges are what this row says instead — the offer draws nothing,
+           rather than being unmounted, so the connection it just made still
+           reaches the handler below. -->
+      <IssueConnect :task="task" @connected="onIssueConnected" />
     </div>
-    <!-- Not yet linked, but the title names an issue: offer to find it. Once
-         linked, the badge above is what this space says instead — the offer
-         draws nothing, rather than being unmounted, so the connection it just
-         made still reaches the handler below. -->
-    <IssueConnect :task="task" @connected="onIssueConnected" />
 
     <TaskTimeField :ms="todayMs" @edit="editingTime = true" />
     <TaskRateField :task="task" />
@@ -249,7 +249,7 @@ async function onTagsChange(tagIds: string[]) {
       table="tasks"
       :row-id="task.id"
       :currency="billingCurrency"
-      :link="historyLink"
+      :links="historyLinks"
     />
 
     <footer class="drawer-foot">
@@ -311,6 +311,15 @@ async function onTagsChange(tagIds: string[]) {
 }
 .badges :deep(.create-row),
 .badges :deep(.error) {
+  flex: 1 1 100%;
+}
+/* the link offer is a pill of this row too; its form, its choices and what it
+   has to say (a .error, above) take a line each, as the new-tag form does */
+.badges :deep(.issue-connect) {
+  display: contents;
+}
+.badges :deep(.issue-id-form),
+.badges :deep(.candidates) {
   flex: 1 1 100%;
 }
 /* clear at-a-glance done/open status */

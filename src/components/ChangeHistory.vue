@@ -17,15 +17,15 @@ import type { IssueSource } from '@/storage/Repository'
 // entries are left out: the server dropped them without effect (a stale or
 // repeated write), so listing them would show changes that never happened.
 // `currency` prices `hourly_rate_cents`; the app default when the host does not know it.
-// `link` is the task's issue link: its status changes join the task's own.
+// `links` are the task's issue links: their status changes join the task's own.
 const props = withDefaults(
   defineProps<{
     table: string
     rowId: string
     currency?: string
-    link?: { rowId: string; source: IssueSource } | null
+    links?: { rowId: string; source: IssueSource }[]
   }>(),
-  { currency: 'EUR', link: null },
+  { currency: 'EUR', links: () => [] },
 )
 
 const { t, te } = useI18n()
@@ -53,15 +53,15 @@ async function load() {
   const mine = ++requestId
   loading.value = true
   try {
-    const link = props.link
-    const [own, linked] = await Promise.all([
+    const links = props.links
+    const [own, ...linked] = await Promise.all([
       sync.history(props.table, props.rowId),
-      // the issue's states are extra: without them the row's own history
+      // the issues' states are extra: without them the row's own history
       // is still worth showing
-      link ? sync.history('task_links', link.rowId).catch(() => []) : Promise.resolve([]),
+      ...links.map((l) => sync.history('task_links', l.rowId).catch(() => [])),
     ])
     if (mine !== requestId) return
-    const statuses = link ? linkStatusRecords(linked, link.source, stateLabel) : []
+    const statuses = links.flatMap((l, i) => linkStatusRecords(linked[i], l.source, stateLabel))
     // newest first, as each list comes: the server's sequence orders both
     records.value = [...own, ...statuses].sort((a, b) => b.seq - a.seq)
     offline.value = false
@@ -84,7 +84,7 @@ function toggle() {
 
 // Another row, or another device's change arriving: refetch while open.
 watch(
-  () => [props.table, props.rowId, props.link?.rowId],
+  () => [props.table, props.rowId, props.links.map((l) => l.rowId).join(',')],
   () => {
     records.value = []
     offline.value = false

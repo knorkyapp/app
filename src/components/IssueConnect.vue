@@ -12,6 +12,7 @@ import {
   SOURCE_NAME,
   toTaskLink,
   type ExternalIssue,
+  type IssueSource,
 } from '@/integrations/issues/types'
 import { useTaskLinksStore } from '@/stores/taskLinks'
 import { useLinkRefusal } from '@/composables/useLinkRefusal'
@@ -25,8 +26,11 @@ import type { Task } from '@/domain/types'
  * clicked: a title is not a promise that the issue exists, and asking a
  * provider about every task on screen would be a lot of requests for a guess.
  *
- * A title that names no issue gets "Link to an issue" instead: the user types
- * the ID (or pastes the link) and it is looked up the same way.
+ * A title that names no issue gets "Link" instead: the user types the ID (or
+ * pastes the link) and it is looked up the same way.
+ *
+ * A task holds one issue per tracker, so this stays on offer for whichever
+ * tracker it has none in yet, and goes once it has one in each.
  */
 const props = defineProps<{ task: Task }>()
 /** The issue that was linked. What that means for the task's own title is the
@@ -44,16 +48,25 @@ const providers = inject(issueProvidersKey, undefined) ?? {
 }
 
 const reference = computed(() => findIssueReference(props.task.title))
-// Hidden rather than unmounted once the link exists — the badge takes over the
-// space, but this has to stay alive long enough to report what it connected.
-const linked = computed(() => links.linkFor(props.task.id) !== null)
+/** The trackers this task has no issue in yet. */
+const openSources = computed(() => {
+  const taken = new Set(links.linksFor(props.task.id).map((l) => l.source))
+  return (Object.keys(SOURCE_NAME) as IssueSource[]).filter((s) => !taken.has(s))
+})
+// Hidden rather than unmounted once every tracker is linked — the badges take
+// over, but this has to stay alive long enough to report what it connected.
+const allLinked = computed(() => openSources.value.length === 0)
+/** The title's issue, while its tracker is still open to a link. */
+const titleOffer = computed(() =>
+  reference.value && openSources.value.includes(reference.value.source) ? reference.value : null,
+)
 /** The reference being looked up: one typed by hand, else the title's. */
 const active = ref<TypedIssueReference | null>(null)
-const source = computed(() => (active.value ?? reference.value)?.source ?? 'linear')
+const source = computed(() => (active.value ?? titleOffer.value)?.source ?? 'linear')
 const name = computed(() => SOURCE_NAME[source.value])
 const logo = computed(() => SOURCE_LOGOS[source.value])
 /** With the hash back on, so the button quotes the title rather than paraphrasing it. */
-const label = computed(() => `#${reference.value?.text ?? ''}`)
+const label = computed(() => `#${titleOffer.value?.text ?? ''}`)
 
 const busy = ref(false)
 const message = ref<string | null>(null)
@@ -81,8 +94,19 @@ watch(() => props.task.id, reset)
 onUnmounted(reset)
 
 async function connect(typed?: TypedIssueReference): Promise<void> {
-  const ref_ = typed ?? reference.value
+  const ref_ = typed ?? titleOffer.value
   if (!ref_ || busy.value) return
+  // one issue per tracker: no need to ask the tracker to learn the answer
+  const held = links.linksFor(props.task.id).find((l) => l.source === ref_.source)
+  if (held) {
+    candidates.value = []
+    holderId.value = null
+    message.value = t('taskInfo.alreadyLinked', {
+      identifier: held.identifier ?? held.externalId,
+      name: SOURCE_NAME[ref_.source],
+    })
+    return
+  }
   active.value = typed ?? null
   const controller = new AbortController()
   inFlight?.abort()
@@ -158,11 +182,11 @@ async function attach(issue: ExternalIssue): Promise<void> {
 </script>
 
 <template>
-  <div v-if="!linked" class="issue-connect">
+  <div v-if="!allLinked" class="issue-connect">
     <button
-      v-if="reference"
+      v-if="titleOffer"
       type="button"
-      class="chip connect"
+      class="connect"
       data-test="issue-connect"
       :disabled="busy"
       @click="connect()"
@@ -174,7 +198,14 @@ async function attach(issue: ExternalIssue): Promise<void> {
           : $t('taskInfo.connectIssue', { reference: label, name })
       }}</span>
     </button>
-    <IssueIdForm v-else :busy="busy" @submit="connect" @invalid="onInvalid" @cancel="reset" />
+    <IssueIdForm
+      v-else
+      :busy="busy"
+      :sources="openSources"
+      @submit="connect"
+      @invalid="onInvalid"
+      @cancel="reset"
+    />
 
     <!-- One number, several repositories: the choice is the user's, and picking
          for them would silently link the wrong issue. -->
@@ -209,17 +240,26 @@ async function attach(issue: ExternalIssue): Promise<void> {
   align-items: flex-start;
   gap: var(--space-2);
 }
-/* The chip primitive carries the shape; the element's own button styling would
-   otherwise fill it with the primary colour, which would read as the page's
-   main action rather than an offer. */
+/* The shape of "Add tag" and of "Link" (IssueIdForm), which it stands in for:
+   a dashed pill, an offer rather than something the task already has. */
 .connect {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border: 1px dashed var(--border);
+  border-radius: 999px;
   background: transparent;
-  font-weight: 500;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.82rem;
+  line-height: 1.5;
   cursor: pointer;
 }
 .connect:hover:not(:disabled) {
+  border-color: var(--text-muted);
   color: var(--text);
-  background: var(--surface-hover);
+  background: transparent;
   filter: none;
 }
 .connect:disabled {

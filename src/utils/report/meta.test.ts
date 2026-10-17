@@ -64,6 +64,40 @@ describe('buildMetaIndex', () => {
     expect(index.of('t2')?.identifier).toBeNull()
   })
 
+  it('takes the first link of a task linked in both trackers, as its card does', () => {
+    const at = '2026-01-01T00:00:00.000Z'
+    const index = buildMetaIndex({
+      workspaces: [ws],
+      clients: [client],
+      projects: [project],
+      tasks: [task],
+      tags: [tag],
+      taskLinks: [
+        {
+          taskId: 't1',
+          source: 'linear',
+          externalId: 'ext-1',
+          identifier: 'ENG-123',
+          url: 'https://linear.app/issue/ENG-123',
+          linkedAt: at,
+          status: null,
+          statusName: null,
+        },
+        {
+          taskId: 't1',
+          source: 'github',
+          externalId: 'acme/web#4',
+          identifier: 'acme/web#4',
+          url: 'https://github.com/acme/web/issues/4',
+          linkedAt: at,
+          status: null,
+          statusName: null,
+        },
+      ],
+    })
+    expect(index.of('t1')?.identifier).toBe('ENG-123')
+  })
+
   it('resolves the identifier as null when no taskLinks source was given at all', () => {
     const index = buildMetaIndex({
       workspaces: [ws],

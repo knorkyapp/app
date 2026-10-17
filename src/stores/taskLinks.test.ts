@@ -44,4 +44,39 @@ describe('taskLinks store', () => {
     await store.loadAll()
     expect(store.linkFor(task.id)?.url).toBe(link.url)
   })
+
+  describe('a task linked in both trackers', () => {
+    const github = {
+      source: 'github' as const,
+      externalId: 'acme/web#42',
+      identifier: 'acme/web#42',
+      url: 'https://github.com/acme/web/issues/42',
+    }
+
+    it('keeps both links, Linear’s and GitHub’s', async () => {
+      const store = useTaskLinksStore()
+      const repo = await getRepository()
+      const task = await repo.createTask({ projectId, title: 'Fix login' })
+      await store.link(task.id, link)
+      await store.link(task.id, github)
+
+      expect(store.linksFor(task.id).map((l) => l.source)).toEqual(['linear', 'github'])
+      expect(store.taskForIssue('github', 'acme/web#42')).toBe(task.id)
+      expect(store.linkCount).toBe(2)
+    })
+
+    it('reads both back after a reload', async () => {
+      const repo = await getRepository()
+      const task = await repo.createTask({ projectId, title: 'Fix login' })
+      await repo.linkTask(task.id, link)
+      await repo.linkTask(task.id, github)
+      const store = useTaskLinksStore()
+      await store.loadAll()
+      expect(store.linksFor(task.id)).toHaveLength(2)
+    })
+
+    it('has no links for a task without any', () => {
+      expect(useTaskLinksStore().linksFor('nope')).toEqual([])
+    })
+  })
 })
