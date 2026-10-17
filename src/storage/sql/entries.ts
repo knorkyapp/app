@@ -2,7 +2,7 @@
 
 import type { DateRange, TimeEntry } from '@/domain/types'
 import { entryEditSchema, newEntrySchema } from '@/domain/schemas'
-import type { EntryPatch, NewEntry } from '../Repository'
+import type { EntryPatch, NewEntry, StopOptions } from '../Repository'
 import type { SqlRow, SqlTx } from './executor'
 import { SetClause, first, num, optStr, str, type SqlContext } from './common'
 import { taskExists } from './tasks'
@@ -39,6 +39,15 @@ function parseMs(iso: string): number {
 
 async function getEntry(tx: Pick<SqlTx, 'all'>, id: string): Promise<TimeEntry> {
   const row = await first(tx, 'SELECT * FROM time_entries WHERE id = ?', [id])
+  if (!row) throw new Error(`entry ${id} not found`)
+  return mapEntry(row)
+}
+
+/** The entry, unless it was deleted: a deleted entry takes no timer write. */
+async function getLiveEntry(tx: Pick<SqlTx, 'all'>, id: string): Promise<TimeEntry> {
+  const row = await first(tx, 'SELECT * FROM time_entries WHERE id = ? AND deleted_at IS NULL', [
+    id,
+  ])
   if (!row) throw new Error(`entry ${id} not found`)
   return mapEntry(row)
 }
@@ -92,12 +101,16 @@ export async function stopTimer(
   ctx: SqlContext,
   id: string,
   durationMs: number,
+  options: StopOptions = {},
 ): Promise<TimeEntry> {
   return ctx.db.transaction(async (tx) => {
+    const now = ctx.clock.nowIso()
+    const endTime = options.endTime ?? now
+    parseMs(endTime) // refuses a timestamp that is none
     const changed = await tx.run(
-      `UPDATE time_entries SET end_time=?2, duration_ms=?3, updated_at=?2,
-       owner_device_id = NULL, heartbeat_at = NULL WHERE id=?1`,
-      [id, ctx.clock.nowIso(), durationMs],
+      `UPDATE time_entries SET end_time=?2, duration_ms=?3, updated_at=?4,
+       owner_device_id = NULL, heartbeat_at = NULL WHERE id=?1 AND deleted_at IS NULL`,
+      [id, endTime, durationMs, now],
     )
     if (changed === 0) throw new Error(`entry ${id} not found`)
     return getEntry(tx, id)
@@ -123,7 +136,7 @@ export async function setEntryDuration(
   deviceId: string,
 ): Promise<TimeEntry> {
   return ctx.db.transaction(async (tx) => {
-    const existing = await getEntry(tx, id)
+    const existing = await getLiveEntry(tx, id)
     if (existing.endTime === null) {
       const owner = existing.ownerDeviceId
       if (owner === null) {
@@ -160,7 +173,7 @@ export async function claimRunningEntry(
   deviceId: string,
 ): Promise<TimeEntry> {
   return ctx.db.transaction(async (tx) => {
-    const existing = await getEntry(tx, id)
+    const existing = await getLiveEntry(tx, id)
     if (existing.endTime !== null) throw new Error(`entry ${id} is not running`)
     if (existing.ownerDeviceId === deviceId) return existing
     const now = ctx.clock.nowIso()

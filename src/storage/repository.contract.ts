@@ -818,6 +818,25 @@ export function repositoryContract(name: string, createRepo: RepositoryFactory):
       expect((await repo.getRunningEntries())[0] ?? null).toBeNull()
     })
 
+    // idle: the timer ends when the user left, not when they came back
+    it('stop can end an entry at a given time, and leaves it without an owner', async () => {
+      const { repo, tick } = fixtures()
+      const workspaceId = await seedWorkspace(repo)
+      const p = await repo.createProject({ workspaceId, name: 'Website', color: '#00ff00' })
+      const t = await repo.createTask({ projectId: p.id, title: 'Build' })
+      const running = await repo.startTimer(t.id, '', 'device-a')
+      tick()
+      // between the start and now, which a tick of the clock never lands on
+      const endTime = new Date(Date.parse(running.startTime) + 20_000).toISOString()
+
+      const stopped = await repo.stopTimer(running.id, 20_000, { endTime })
+
+      expect(stopped.endTime).toBe(endTime)
+      expect(stopped.durationMs).toBe(20_000)
+      expect(stopped.ownerDeviceId).toBeNull()
+      expect(stopped.heartbeatAt).toBeNull()
+    })
+
     it('startTimer records the owning device and a heartbeat', async () => {
       const { repo } = fixtures()
       const workspaceId = await seedWorkspace(repo)
@@ -1491,6 +1510,22 @@ export function repositoryContract(name: string, createRepo: RepositoryFactory):
         repo.updateEntry(entry.id, { ...baseline, note: 'late' }, baseline),
       ).rejects.toThrow(/not found/i)
       await unchanged()
+    })
+
+    it('a running time entry: neither stopped, banked nor claimed', async () => {
+      const { repo, tick } = fixtures()
+      const workspaceId = await seedWorkspace(repo)
+      const p = await repo.createProject({ workspaceId, name: 'Site', color: '#00ff00' })
+      const t = await repo.createTask({ projectId: p.id, title: 'Build' })
+      const e = await repo.startTimer(t.id, '', 'device-a')
+      await repo.deleteEntry(e.id)
+      tick()
+      const before = await repo.dataFingerprint()
+
+      await expect(repo.stopTimer(e.id, 1000)).rejects.toThrow(/not found/i)
+      await expect(repo.setEntryDuration(e.id, 1000, 'device-a')).rejects.toThrow(/not found/i)
+      await expect(repo.claimRunningEntry(e.id, 'device-b')).rejects.toThrow(/not found/i)
+      expect(await repo.dataFingerprint()).toBe(before)
     })
 
     it('a workspace', async () => {

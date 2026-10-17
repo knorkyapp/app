@@ -21,6 +21,17 @@ describe('device store', () => {
     vi.mocked(invoke).mockClear()
   })
 
+  it('hands out a real id or none: never a shared empty one', async () => {
+    const { useDeviceStore } = await import('./device')
+    const device = useDeviceStore()
+    expect(await device.requireId()).toBe('device-abc')
+
+    setActivePinia(createPinia())
+    const unloaded = useDeviceStore()
+    vi.spyOn(unloaded, 'load').mockResolvedValue()
+    await expect(unloaded.requireId()).rejects.toThrow(/device id/i)
+  })
+
   it('loads this machine’s id', async () => {
     const { useDeviceStore } = await import('./device')
     const device = useDeviceStore()

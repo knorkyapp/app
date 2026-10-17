@@ -91,7 +91,7 @@ describe('the day total across a stop', () => {
     vi.setSystemTime(T0 + 60_000)
     // another path finished it in storage, and a reload read that, before
     // this device took it off its running list
-    await (await getRepository()).stopTimer(id, 60_000, 'device-xyz')
+    await (await getRepository()).stopTimer(id, 60_000)
     await tasks.loadTotals()
 
     expect(timer.runningEntries.map((e) => e.id)).toContain(id)

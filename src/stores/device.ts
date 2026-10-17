@@ -69,5 +69,17 @@ export const useDeviceStore = defineStore('device', () => {
     return inFlight
   }
 
-  return { id, load }
+  /**
+   * This device's id, loaded first. `load()` always produces one; should it
+   * ever not, this refuses rather than hand out `''`, which every device
+   * without an id would share — and then bank each other's timers.
+   */
+  async function requireId(): Promise<string> {
+    // through the store, so what it does to `load` (a test's, too) applies
+    await useDeviceStore().load()
+    if (id.value === null) throw new Error('this device has no device id')
+    return id.value
+  }
+
+  return { id, load, requireId }
 })

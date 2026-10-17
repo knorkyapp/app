@@ -2,7 +2,7 @@
 import { computed, onMounted, reactive } from 'vue'
 import { Plus, RotateCcw } from '@lucide/vue'
 import type { Task } from '@/domain/types'
-import { ownedByThisDevice, useTimerStore } from '@/stores/timer'
+import { runsElsewhere, useTimerStore } from '@/stores/timer'
 import { useTasksStore } from '@/stores/tasks'
 import { useProjectsStore } from '@/stores/projects'
 import { useClientsStore } from '@/stores/clients'
@@ -36,14 +36,8 @@ const now = computed(() => {
 
 const entry = computed(() => timer.runningEntries.find((e) => e.taskId === props.task.id) ?? null)
 const running = computed(() => entry.value !== null)
-// A claimed entry this device doesn't own: still shown and stoppable (Stop
-// works from any device), but only the owner writes its duration — see
-// `ownedByThisDevice` in the timer store. An unclaimed entry (ownerDeviceId
-// null) isn't "elsewhere": nobody has claimed it yet.
-const runsElsewhere = computed(() => {
-  const e = entry.value
-  return e !== null && e.ownerDeviceId !== null && !ownedByThisDevice(e)
-})
+// claimed by another device: still shown and stoppable (see `runsElsewhere`)
+const elsewhere = computed(() => entry.value !== null && runsElsewhere(entry.value))
 // "Running on another device", or who started it when that was the AI assistant
 const elsewhereKey = computed(() =>
   elsewhereLabelKey({ ownerDeviceId: entry.value?.ownerDeviceId ?? null }),
@@ -141,7 +135,7 @@ async function onAlongside(): Promise<void> {
       >
         <Plus :size="16" />
       </button>
-      <span v-if="runsElsewhere" class="elsewhere" data-test="running-elsewhere">
+      <span v-if="elsewhere" class="elsewhere" data-test="running-elsewhere">
         {{ $t(elsewhereKey) }}
       </span>
       <!-- only while there is a session to show: a stopped task's 0 says nothing

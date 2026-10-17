@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
 import { useSettingsStore } from '@/stores/settings'
+import { useDeviceStore } from '@/stores/device'
 import type { TimeEntry } from '@/domain/types'
 import TaskHistory from './TaskHistory.vue'
 
@@ -64,10 +65,12 @@ async function editDuration(wrapper: VueWrapper, rowSelector: string, text: stri
 }
 
 describe('TaskHistory', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     setActivePinia(createPinia())
     __setRepository(createMemoryAdapter())
     useSettingsStore().locale = 'en'
+    // as the app does at start: an edit never waits on the first lookup
+    await useDeviceStore().load()
   })
   afterEach(() => __setRepository(null))
 

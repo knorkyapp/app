@@ -63,10 +63,13 @@ export function useTimerControls() {
     return startId.value
   })
 
+  // the running timers beside the one the pill shows: all of them when the
+  // pill fell back to a task that is not running (every running one is done
+  // or unknown here), or a running timer would have nothing on screen
   const extraCount = computed(() => {
     if (ui.resuming) return ui.resumingExtra
     return anyRunning.value
-      ? Math.max(0, timer.runningEntries.length - 1)
+      ? timer.runningEntries.filter((e) => e.taskId !== displayId.value).length
       : Math.max(0, resumeIds.value.length - 1)
   })
 

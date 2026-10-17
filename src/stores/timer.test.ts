@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { setActivePinia, createPinia, type Pinia } from 'pinia'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
-import { useTimerStore } from './timer'
+import { runsElsewhere, useTimerStore } from './timer'
 import { useTasksStore } from './tasks'
 import { useDeviceStore } from './device'
 import { useTimerControls } from '@/composables/useTimerControls'
@@ -48,6 +48,16 @@ describe('timerStore', () => {
     __setRepository(createMemoryAdapter())
     localStorage.clear()
     deviceAnswer = 'device-xyz'
+  })
+
+  it('says a timer runs elsewhere only when another device has claimed it', async () => {
+    await useDeviceStore().load() // device-xyz
+    const entry = (ownerDeviceId: string | null) =>
+      ({ ownerDeviceId }) as Parameters<typeof runsElsewhere>[0]
+    expect(runsElsewhere(entry('device-b'))).toBe(true)
+    expect(runsElsewhere(entry('device-xyz'))).toBe(false)
+    // nobody has claimed it yet: not elsewhere either
+    expect(runsElsewhere(entry(null))).toBe(false)
   })
 
   it('reactivates a done task when started (shared logic for every start path)', async () => {
@@ -191,6 +201,18 @@ describe('timerStore', () => {
       await repo.listEntries({ from: '2000-01-01T00:00:00.000Z', to: '2100-01-01T00:00:00.000Z' })
     ).find((e) => e.id === started!.id)
     expect(reloaded?.endTime).toBe(end)
+    // finished: nobody's to bank, and no beat that looks alive
+    expect(reloaded?.ownerDeviceId).toBeNull()
+    expect(reloaded?.heartbeatAt).toBeNull()
+  })
+
+  // a real id or none: '' would be one identity shared by every device without one
+  it('refuses to start a timer without a device id', async () => {
+    const taskId = await seedTask()
+    const device = useDeviceStore()
+    vi.spyOn(device, 'load').mockResolvedValue()
+    await expect(useTimerStore().start(taskId, '')).rejects.toThrow(/device id/i)
+    expect(await (await getRepository()).getRunningEntries()).toEqual([])
   })
 
   it('discardIdleAndResumeAll stops the old entry at idle-start and starts a fresh one', async () => {
@@ -365,6 +387,29 @@ describe('timerStore', () => {
     expect(claim).toHaveBeenCalledWith(entry.id, 'device-a')
     const running = await repo.getRunningEntries()
     expect(running[0].ownerDeviceId).toBe('device-a')
+  })
+
+  it('says so when a claim fails for another reason than the owner still beating', async () => {
+    const repo = createMemoryAdapter()
+    __setRepository(repo)
+    const taskId = await seedTask()
+    const entry = await repo.startTimer(taskId, '', 'device-b')
+    await repo.setEntryHeartbeat(entry.id, '2020-01-01T00:00:00.000Z')
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    // the expected refusal, however often it is asked: another device claimed it first
+    const claim = vi
+      .spyOn(repo, 'claimRunningEntry')
+      .mockRejectedValue(new Error(`entry ${entry.id} is still being tracked on another device`))
+    const timer = useTimerStore()
+    await timer.init()
+    await timer.persistRunning()
+    expect(claim).toHaveBeenCalled()
+    expect(logged).not.toHaveBeenCalled()
+
+    claim.mockRejectedValue(new Error('database disk image is malformed'))
+    await timer.persistRunning()
+    expect(logged).toHaveBeenCalledOnce()
+    expect(String(logged.mock.calls[0][0])).toMatch(new RegExp(entry.id))
   })
 
   it('takes over a silent owner exactly once, not on every beat', async () => {
@@ -1035,7 +1080,7 @@ describe('timer store — two devices, one database', () => {
     // owner, and `set_entry_duration`'s "a finished entry has no owner and may
     // be corrected by anyone" carve-out then accepts its next beat.
     setNow(BASE + 10_000)
-    await repo.stopTimer(x.id, 10_000, 'device-b')
+    await repo.stopTimer(x.id, 10_000)
 
     // twenty minutes of desktop beats against an entry that is already finished
     setNow(BASE + 20 * 60_000)
@@ -1064,7 +1109,7 @@ describe('timer store — two devices, one database', () => {
     const x = await desktop.start(taskX, '')
 
     setNow(BASE + 10_000)
-    await repo.stopTimer(x.id, 10_000, 'device-b') // finished on the other device
+    await repo.stopTimer(x.id, 10_000) // finished on the other device
 
     setNow(BASE + 20 * 60_000)
     on(piniaA, 'device-a')
@@ -1139,7 +1184,7 @@ describe('timer store — two devices, one database', () => {
     // The other device finishes X ten seconds in. Nothing has re-read since, so
     // this device's copy of X still reads "running, owned by me".
     setNow(BASE + 10_000)
-    await repo.stopTimer(x.id, 10_000, 'device-b')
+    await repo.stopTimer(x.id, 10_000)
 
     // Park every read, so the beat below sits between its own read and its
     // publish while the user's stop lands — the race, made deterministic.

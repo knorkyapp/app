@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import type { TimeEntry } from '@/domain/types'
-import { ownedByThisDevice, useTimerStore } from '@/stores/timer'
+import { runsElsewhere, useTimerStore } from '@/stores/timer'
 import { useTasksStore } from '@/stores/tasks'
 import { useTimerControls } from '@/composables/useTimerControls'
 import { elsewhereLabelKey } from '@/sync/assistant'
@@ -21,15 +20,6 @@ const controls = useTimerControls()
 
 function titleFor(taskId: string): string {
   return tasks.lookup.get(taskId)?.title ?? t('common.unnamedTask')
-}
-
-// A claimed entry this device does not own: shown and stoppable like any
-// other, but its duration is only ever written by the owner (see
-// `ownedByThisDevice` in the timer store), so the user needs to know editing
-// it here would be a no-op. An unclaimed entry (`ownerDeviceId === null`) is
-// not "elsewhere" — nobody has claimed it yet.
-function runsElsewhere(e: TimeEntry): boolean {
-  return e.ownerDeviceId !== null && !ownedByThisDevice(e)
 }
 
 // the popup stays open: the stopped task moves down to the recent ones

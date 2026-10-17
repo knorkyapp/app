@@ -94,7 +94,7 @@ export function createSqlAdapter(
 
     createEntry: (input) => entries.createEntry(ctx, input),
     startTimer: (taskId, note, deviceId) => entries.startTimer(ctx, taskId, note, deviceId),
-    stopTimer: (id, durationMs) => entries.stopTimer(ctx, id, durationMs),
+    stopTimer: (id, durationMs, options) => entries.stopTimer(ctx, id, durationMs, options),
     setEntryDuration: (id, durationMs, deviceId) =>
       entries.setEntryDuration(ctx, id, durationMs, deviceId),
     getRunningEntries: () => entries.getRunningEntries(ctx),
