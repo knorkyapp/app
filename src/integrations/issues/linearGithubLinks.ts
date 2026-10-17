@@ -43,7 +43,9 @@ export function githubLinkFromUrl(
   }
 }
 
-const pairOf = (linearId: string, githubKey: string) => `${linearId}>${githubKey}`
+// GitHub names a repository in any case, so one key can be written several ways
+const sameKey = (githubKey: string) => githubKey.toLowerCase()
+const pairOf = (linearId: string, githubKey: string) => `${linearId}>${sameKey(githubKey)}`
 
 /** Links what is new, and returns the links it made. */
 export async function carryGithubLinks(input: CarryInput): Promise<TaskLink[]> {
@@ -53,7 +55,7 @@ export async function carryGithubLinks(input: CarryInput): Promise<TaskLink[]> {
     all.filter((l) => l.source === 'linear').map((l) => [l.externalId, l.taskId]),
   )
   const githubHolder = new Map(
-    all.filter((l) => l.source === 'github').map((l) => [l.externalId, l.taskId]),
+    all.filter((l) => l.source === 'github').map((l) => [sameKey(l.externalId), l.taskId]),
   )
   // what a Linear issue no task holds any more carried is of no use to keep
   const stored = await input.carried.load()
@@ -70,7 +72,7 @@ export async function carryGithubLinks(input: CarryInput): Promise<TaskLink[]> {
       if (!link) continue
       const pair = pairOf(report.externalId, link.externalId)
       if (carried.has(pair)) continue
-      const holder = githubHolder.get(link.externalId)
+      const holder = githubHolder.get(sameKey(link.externalId))
       // on this task already, by hand or from another device: nothing to do
       if (holder === taskId) carried.add(pair)
       // another task's: left there, and not remembered, should it let go
@@ -78,7 +80,7 @@ export async function carryGithubLinks(input: CarryInput): Promise<TaskLink[]> {
       try {
         const created = await repo.linkTask(taskId, { ...link, status: null, statusName: null })
         added.push(created)
-        githubHolder.set(link.externalId, taskId)
+        githubHolder.set(sameKey(link.externalId), taskId)
         carried.add(pair)
       } catch (err) {
         // taken since the list was read: the same as another task's

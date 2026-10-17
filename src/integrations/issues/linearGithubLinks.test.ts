@@ -113,6 +113,29 @@ describe('carryGithubLinks', () => {
     expect(store.value).toEqual([])
   })
 
+  // GitHub names a repository in any case; the same PR is still the same PR
+  it('knows a pull request this task holds already, written in another case', async () => {
+    const { repo, task } = await seed()
+    const t = await task('ENG-1', 'lin-1')
+    await repo.linkTask(t.id, {
+      source: 'github',
+      externalId: 'acme/web#51',
+      identifier: 'web#51',
+      url: PR,
+    })
+    const { store, carried } = memoryCarried()
+
+    const added = await carryGithubLinks({
+      repo,
+      reports: [{ externalId: 'lin-1', attachedUrls: ['https://github.com/Acme/Web/pull/51'] }],
+      carried,
+    })
+
+    expect(added).toEqual([])
+    expect((await repo.listTaskLinks()).filter((l) => l.source === 'github')).toHaveLength(1)
+    expect(store.value).toEqual(['lin-1>acme/web#51'])
+  })
+
   it('forgets what it carried for a Linear issue no task holds any more', async () => {
     const { repo, task } = await seed()
     await task('ENG-1', 'lin-1')
