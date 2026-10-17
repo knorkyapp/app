@@ -364,8 +364,7 @@ accepted a pair the local index refuses, the next checkpoint would fail on every
 device.
 
 A task holds any number of issue links (server migration 0010, desktop
-migration 5). Builds before that refuse a second link of one tracker on one
-task locally, so such a link stops their sync until they update.
+migration 5).
 
 ### The change log
 
