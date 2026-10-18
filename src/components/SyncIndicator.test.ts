@@ -5,6 +5,7 @@ import { useAccountStore } from '@/stores/account'
 import { useSyncStore, type SyncStatusView } from '@/stores/sync'
 import SyncIndicator from './SyncIndicator.vue'
 import { APP_NAME } from '@/config/app'
+import { __resetIsPhone, PHONE_MAX_WIDTH } from '@/composables/useIsPhone'
 
 const NOW = new Date('2026-09-29T12:00:00.000Z')
 
@@ -196,5 +197,39 @@ describe('SyncIndicator', () => {
 
     await wrapper.get('[data-test="pending-cancel"]').trigger('click')
     expect(cancelResync).toHaveBeenCalledOnce()
+  })
+
+  describe('on a phone', () => {
+    beforeEach(() => {
+      vi.stubGlobal(
+        'matchMedia',
+        vi.fn((query: string) => ({
+          matches: query === `(max-width: ${PHONE_MAX_WIDTH}px)`,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        })),
+      )
+      __resetIsPhone()
+    })
+    afterEach(() => {
+      vi.unstubAllGlobals()
+      __resetIsPhone()
+    })
+
+    it('says the resync in one word, the full words in its tooltip', () => {
+      const button = setup({ state: 'stuck' }).wrapper.get('[data-test="sync-resync"]')
+      expect(button.text()).toBe('Resync')
+      expect(button.attributes('title')).toBe('Resync from the server')
+      expect(button.attributes('aria-label')).toBe('Resync from the server')
+    })
+
+    it('shows the refused changes as a count, the full words in its tooltip', () => {
+      const link = setup({ state: 'online', rejections: 3 }).wrapper.get(
+        '[data-test="sync-rejections"]',
+      )
+      expect(link.text()).toBe('3')
+      expect(link.attributes('title')).toBe('3 changes were not saved')
+      expect(link.attributes('aria-label')).toBe('3 changes were not saved')
+    })
   })
 })

@@ -1155,6 +1155,8 @@ const en = {
     resyncNeeded:
       'This device has to download everything from the server again before it can keep syncing.',
     resyncFromServer: 'Resync from the server',
+    // the status bar on a phone, where the full words do not fit
+    resyncShort: 'Resync',
     resyncFromServerDesc:
       'Downloads everything from the server again. Use it when sync is stuck. Changes not yet uploaded follow the same rule as signing out.',
     firstRun: {
@@ -2415,6 +2417,7 @@ const de: typeof en = {
     resyncNeeded:
       'Dieses Gerät muss alles erneut vom Server laden, bevor es weiter synchronisieren kann.',
     resyncFromServer: 'Neu vom Server synchronisieren',
+    resyncShort: 'Neu laden',
     resyncFromServerDesc:
       'Lädt alles erneut vom Server. Hilft, wenn die Synchronisierung hängt. Für noch nicht hochgeladene Änderungen gilt dasselbe wie beim Abmelden.',
     firstRun: {

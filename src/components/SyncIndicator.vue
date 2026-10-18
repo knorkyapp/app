@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { CloudAlert, CloudCheck, CloudOff, CloudUpload, RefreshCw } from '@lucide/vue'
+import { CircleAlert, CloudAlert, CloudCheck, CloudOff, CloudUpload, RefreshCw } from '@lucide/vue'
 import { useAccountStore } from '@/stores/account'
 import { useSyncStore } from '@/stores/sync'
 import { useSettingsStore } from '@/stores/settings'
 import { useSyncStatusLabel } from '@/composables/useSyncStatusLabel'
 import { formatRelativeTime } from '@/utils/datetime'
+import { useIsPhone } from '@/composables/useIsPhone'
 import SyncPendingDialog from '@/components/SyncPendingDialog.vue'
 
 /**
@@ -25,6 +26,9 @@ const sync = useSyncStore()
 const settings = useSettingsStore()
 const { t } = useI18n()
 const label = useSyncStatusLabel()
+// A phone's status bar has room for neither phrase: the resync says it in
+// one word, the refused changes as a count; the tooltip keeps the words.
+const isPhone = useIsPhone()
 
 const visible = computed(() => account.signedIn && label.value !== null)
 const stuck = computed(() => sync.status?.state === 'stuck')
@@ -74,18 +78,25 @@ const title = computed(() => {
       type="button"
       class="sb-item sync-action"
       data-test="sync-resync"
+      :title="$t('sync.resyncFromServer')"
+      :aria-label="$t('sync.resyncFromServer')"
       :disabled="sync.resyncBusy"
       @click="sync.resync()"
     >
-      {{ $t('sync.resyncFromServer') }}
+      {{ isPhone ? $t('sync.resyncShort') : $t('sync.resyncFromServer') }}
     </button>
     <RouterLink
       v-if="rejections > 0"
       to="/settings/account#sync-rejections"
       class="sb-item sync-rejections"
       data-test="sync-rejections"
+      :title="$t('sync.notSaved', rejections)"
+      :aria-label="$t('sync.notSaved', rejections)"
     >
-      {{ $t('sync.notSaved', rejections) }}
+      <template v-if="isPhone"
+        ><CircleAlert :size="14" aria-hidden="true" />{{ rejections }}</template
+      >
+      <template v-else>{{ $t('sync.notSaved', rejections) }}</template>
     </RouterLink>
 
     <SyncPendingDialog
@@ -101,11 +112,13 @@ const title = computed(() => {
 </template>
 
 <style scoped>
+/* Whole or not at all: squeezed, its words ran under the icons beside it.
+   The breadcrumbs before it are what gives way. */
 .sync {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: var(--space-1);
-  min-width: 0;
 }
 /* The status bar's own item box (StatusBar.vue's .sb-item), restated because
    scoped styles do not reach across components. */
