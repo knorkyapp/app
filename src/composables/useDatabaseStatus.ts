@@ -3,6 +3,9 @@ import { useI18n } from 'vue-i18n'
 import { invoke } from '@tauri-apps/api/core'
 import { isTauri } from '@/storage'
 import { useToastsStore } from '@/stores/toasts'
+import { createLogger } from '@/utils/log'
+
+const log = createLogger('database')
 
 /**
  * How a deferred database move (`set_db_path`, `settings/data.vue`) went at
@@ -50,7 +53,7 @@ export function useDatabaseStatus() {
       // be read as "the database is fine" without a trace, or the shell mounts
       // silently over the stand-in.
       if (!/not found/i.test(String(e))) {
-        console.error('could not ask the backend whether the database opened', e)
+        log.error('could not ask the backend whether the database opened', e)
       }
     }
     if (dbError.value) {

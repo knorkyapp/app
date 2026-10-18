@@ -9,6 +9,9 @@ import { useFormat } from '@/composables/useFormat'
 import { formatDate } from '@/utils/datetime'
 import { describeRejection, rejectionDetails } from '@/utils/describeRejection'
 import CopyButton from '@/components/CopyButton.vue'
+import { createLogger } from '@/utils/log'
+
+const log = createLogger('sync')
 
 /**
  * The changes the server refused, each said in words — what the row was and
@@ -24,7 +27,7 @@ const { t } = useI18n()
 
 onMounted(() => {
   sync.loadRejections().catch((e) => {
-    console.error('sync: could not load the changes the server refused', e)
+    log.error('could not load the changes the server refused', e)
   })
   // Time entries, links and tags are described by their task's title, and
   // a task's tag by the tag's name.
@@ -48,7 +51,7 @@ const rows = computed(() =>
 
 function dismiss(id: number): void {
   sync.dismiss(id).catch((e) => {
-    console.error('sync: could not dismiss a refused change', e)
+    log.error('could not dismiss a refused change', e)
   })
 }
 </script>

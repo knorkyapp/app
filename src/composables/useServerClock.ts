@@ -2,6 +2,9 @@ import { onScopeDispose, watch } from 'vue'
 import { useAccountStore } from '@/stores/account'
 import { clockReaderFor, measureOffset, nextOffset, type ReadServerClock } from '@/sync/serverClock'
 import { clockOffsetMs, setClockOffset } from '@/utils/clock'
+import { createLogger } from '@/utils/log'
+
+const log = createLogger('server clock')
 
 /** How often the offset is measured again while the app is open. */
 export const REMEASURE_MS = 30 * 60_000
@@ -41,7 +44,7 @@ export function useServerClock(
     running = true
     lastRunAt = Date.now()
     run(apiUrl)
-      .catch((err) => console.warn('server clock: measuring failed', err))
+      .catch((err) => log.warn('measuring failed', err))
       .finally(() => {
         running = false
         if (again) {

@@ -20,17 +20,16 @@ module.exports = {
       'error',
       { template: 150, script: 200, style: 150, skipBlankLines: true },
     ],
+    // log through createLogger (src/utils/log.ts): it gives every message its
+    // area and, on the desktop, keeps it in the log file
+    'no-console': 'error',
   },
   overrides: [
     {
       // Over the limits from before the rule existed. Only a warning, so they
       // do not block unrelated work — but a change to one of these files splits
       // it first and takes it off this list (see AGENTS.md).
-      files: [
-        'src/components/report/SavedViewMenu.vue',
-        'src/components/WorkspaceForm.vue',
-        'src/components/report/ReportView.vue',
-      ],
+      files: ['src/components/report/SavedViewMenu.vue', 'src/components/report/ReportView.vue'],
       rules: {
         'vue/max-lines-per-block': [
           'warn',
@@ -49,7 +48,7 @@ module.exports = {
       // tests define throwaway stub components inline to exercise a composable
       // or mount harness; that is the point, not an organisation problem
       files: ['**/*.test.ts'],
-      rules: { 'vue/one-component-per-file': 'off' },
+      rules: { 'vue/one-component-per-file': 'off', 'no-console': 'off' },
     },
   ],
 }

@@ -7,6 +7,9 @@ import {
   saveCustomSound,
   type CustomSoundProblem,
 } from '@/sound/customSound'
+import { createLogger } from '@/utils/log'
+
+const log = createLogger('sound')
 
 /** Why the last pick did not work: a check it failed, or 'failed' for anything else. */
 export type CustomSoundIssue = CustomSoundProblem | 'failed'
@@ -21,7 +24,7 @@ export function useCustomSound(event: SoundEvent) {
     try {
       name.value = await customSoundName(event)
     } catch (err) {
-      console.warn(`could not read the own ${event} sound`, err)
+      log.warn(`could not read the own ${event} sound`, err)
     }
   })
 
@@ -36,7 +39,7 @@ export function useCustomSound(event: SoundEvent) {
     } catch (err) {
       if (err instanceof CustomSoundError) issue.value = err.problem
       else {
-        console.warn(`could not keep the own ${event} sound`, err)
+        log.warn(`could not keep the own ${event} sound`, err)
         issue.value = 'failed'
       }
       return false
@@ -51,7 +54,7 @@ export function useCustomSound(event: SoundEvent) {
       await removeCustomSound(event)
       name.value = null
     } catch (err) {
-      console.warn(`could not remove the own ${event} sound`, err)
+      log.warn(`could not remove the own ${event} sound`, err)
       issue.value = 'failed'
     }
   }

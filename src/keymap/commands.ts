@@ -1,5 +1,8 @@
 import type { useUiStore } from '@/stores/ui'
 import type { KnownCommands } from './schema'
+import { createLogger } from '@/utils/log'
+
+const log = createLogger('keymap')
 
 /** One named, bindable action. */
 export interface Command {
@@ -41,11 +44,11 @@ export function runCommand(command: Command | undefined, label: string): void {
     const result = command.run()
     if (result) {
       void Promise.resolve(result).catch((err) => {
-        console.error(`keymap: command "${label}" rejected`, err)
+        log.error(`command "${label}" rejected`, err)
       })
     }
   } catch (err) {
-    console.error(`keymap: command "${label}" threw`, err)
+    log.error(`command "${label}" threw`, err)
   }
 }
 

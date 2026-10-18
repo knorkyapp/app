@@ -162,10 +162,16 @@ describe('MonthGoalPlan, a custom target', () => {
   const perDay = (w: ReturnType<typeof mountPlan>) =>
     w.find('[data-test="goal-stat-perday"]').text()
 
-  it('offers Custom in the switch, with no slider until it is picked', () => {
+  it('offers a custom target in the switch as an icon, with no slider until it is picked', () => {
     const w = mountPlan()
-    const names = w.findAll('[data-test="goal-pick"] button').map((b) => b.text())
-    expect(names).toEqual(['Goal 1', 'Custom'])
+    const [goalBtn, customBtn] = w.findAll('[data-test="goal-pick"] button')
+    expect(goalBtn.text()).toBe('Goal 1')
+    // the icon stands in for the word; the name is still there for a screen reader
+    expect(customBtn.text()).toBe('')
+    expect(customBtn.find('svg').exists()).toBe(true)
+    expect(customBtn.attributes('aria-label')).toBe('Try another monthly target')
+    expect(customBtn.attributes('title')).toBe('Try another monthly target')
+    expect(goalBtn.attributes('aria-label')).toBeUndefined()
     expect(slider(w).exists()).toBe(false)
   })
 

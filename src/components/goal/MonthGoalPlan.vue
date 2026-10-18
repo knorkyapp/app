@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ChevronLeft, ChevronRight, ChevronsRight } from '@lucide/vue'
+import { ChevronLeft, ChevronRight, ChevronsRight, FlaskConical } from '@lucide/vue'
 import { monthKeyOf, monthPlan, trackedInMonth } from '@/utils/workGoal'
 import { useMonthWorkingDays } from '@/composables/useMonthWorkingDays'
 import { useMonthNav } from '@/composables/useMonthNav'
@@ -43,7 +43,8 @@ const sliderMax = computed(() => Math.max(200, goalHours.value * 2))
 // a single goal has nothing to switch to, but still sits next to "Custom"
 const switchChoices = computed(() => [
   ...(props.choices.length > 0 ? props.choices : [{ id: props.goal.id, name: props.goalName }]),
-  { id: CUSTOM_ID, name: t('goal.customPick') },
+  // a flask: try a target out, nothing is kept
+  { id: CUSTOM_ID, name: t('goal.customPick'), icon: FlaskConical },
 ])
 
 function select(id: string) {

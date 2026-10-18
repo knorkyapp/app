@@ -10,6 +10,9 @@ import { useInvoiceExportsStore } from './invoiceExports'
 import { useEntriesStore } from './entries'
 import { useBreaksStore } from './breaks'
 import { useWorkingDaysStore } from './workingDays'
+import { createLogger } from '@/utils/log'
+
+const log = createLogger('sync')
 
 /**
  * Re-reads every store that mirrors a table PowerSync can write to from
@@ -64,7 +67,7 @@ export async function syncedDataFingerprint(): Promise<string | null> {
   try {
     return await (await getRepository()).dataFingerprint()
   } catch (e) {
-    console.error('sync: could not summarise the data; reloading everything', e)
+    log.error('could not summarise the data; reloading everything', e)
     return null
   }
 }

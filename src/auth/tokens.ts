@@ -10,6 +10,9 @@ import {
   type TokenResponse,
 } from './oidc'
 import { syncTarget, type Session, type SessionStore } from './session'
+import { createLogger } from '@/utils/log'
+
+const log = createLogger('auth')
 
 /** How long an access token is used: its lifetime less a minute, an hour if unstated. */
 function cacheMs(expiresIn: number | undefined): number {
@@ -164,13 +167,13 @@ async function withFreshIdentity(
   try {
     const claims = await verifyIdToken(fetchImpl, discovery, config, idToken)
     if (claims.sub !== session.subject) {
-      console.warn('a refreshed id token names another subject; keeping the stored name')
+      log.warn('a refreshed id token names another subject; keeping the stored name')
       return session
     }
     if (claims.email === session.email && claims.name === session.name) return session
     return { ...session, email: claims.email, name: claims.name }
   } catch (err) {
-    console.warn('could not read the name from a refreshed id token', err)
+    log.warn('could not read the name from a refreshed id token', err)
     return session
   }
 }
