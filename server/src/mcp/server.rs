@@ -12,6 +12,7 @@ use sqlx::PgPool;
 
 use super::answer::{self, ToolError};
 use super::auth::McpUser;
+use super::goals::{self, GoalProgressArgs};
 use super::reads::{self, TaskFilter};
 use super::totals::{self, TotalsArgs};
 use super::{clock, tasks, timers};
@@ -41,12 +42,6 @@ const TASK_LIMIT_DEFAULT: i64 = 50;
 pub struct ListClients {
     /// Also list archived clients; default false.
     pub include_archived: Option<bool>,
-}
-
-#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
-pub struct ListClientGoals {
-    /// The client whose goals to list (an id from list_clients).
-    pub client_id: String,
 }
 
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
@@ -164,18 +159,6 @@ impl Tools {
     ) -> Result<CallToolResult, McpError> {
         let user = user(&ctx)?;
         respond(self.list_clients_for(&user, args).await)
-    }
-
-    #[tool(
-        description = "List the monthly work-time goals the user set for a client (id, label, minutes, h:mm), ascending by minutes. A label may be empty."
-    )]
-    async fn list_client_goals(
-        &self,
-        Parameters(args): Parameters<ListClientGoals>,
-        ctx: RequestContext<RoleServer>,
-    ) -> Result<CallToolResult, McpError> {
-        let user = user(&ctx)?;
-        respond(self.list_client_goals_for(&user, args).await)
     }
 
     #[tool(
@@ -315,6 +298,18 @@ impl Tools {
         let user = user(&ctx)?;
         respond(totals::totals(&self.pool, &user, &args, clock::now()).await)
     }
+
+    #[tool(
+        description = "How long the user still has to work: each monthly goal of each client (or of one client) measured against this month in the user's IANA time zone (always pass the user's zone) — target, tracked, remaining, what is left today, and what each working day after today owes, spread as the app's month plan does over the working days left. Use it to answer \"how long do I have to work (today / this month)?\" with one answer per goal. A goal's label may be empty."
+    )]
+    async fn get_goal_progress(
+        &self,
+        Parameters(args): Parameters<GoalProgressArgs>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        let user = user(&ctx)?;
+        respond(goals::progress(&self.pool, &user, &args, clock::now()).await)
+    }
 }
 
 impl Tools {
@@ -322,21 +317,6 @@ impl Tools {
         let include_archived = args.include_archived.unwrap_or(false);
         let rows = reads::clients(&self.pool, user, include_archived).await?;
         Ok(json!(rows))
-    }
-
-    async fn list_client_goals_for(&self, user: &str, args: ListClientGoals) -> Outcome {
-        let client = reads::client(&self.pool, user, &args.client_id)
-            .await?
-            .ok_or(ToolError::NotFound("client"))?;
-        let goals = reads::client_goals(&self.pool, user, &client.id).await?;
-        let goals: Vec<Value> = goals
-            .into_iter()
-            .map(|g| {
-                json!({"id": g.id, "label": g.label, "minutes": g.minutes,
-                       "hm": clock::hm_minutes(g.minutes)})
-            })
-            .collect();
-        Ok(json!({"client_id": client.id, "client": client.name, "goals": goals}))
     }
 
     async fn list_projects_for(&self, user: &str, args: ListProjects) -> Outcome {

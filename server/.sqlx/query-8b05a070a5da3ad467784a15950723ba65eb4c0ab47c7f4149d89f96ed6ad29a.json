@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT ON (day) day, working FROM working_days\n         WHERE user_id = $1 AND deleted_at IS NULL AND left(day, 7) = $2\n         ORDER BY day, updated_at DESC, id DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "day",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "working_days",
+            "name": "day"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "working",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "working_days",
+            "name": "working"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "8b05a070a5da3ad467784a15950723ba65eb4c0ab47c7f4149d89f96ed6ad29a"
+}

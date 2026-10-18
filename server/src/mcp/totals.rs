@@ -123,14 +123,14 @@ fn check(args: &TotalsArgs) -> Result<Query, ToolError> {
 }
 
 /// One counted entry, with what each grouping needs.
-struct Counted {
-    credited_ms: i64,
-    start_time: String,
+pub struct Counted {
+    pub credited_ms: i64,
+    pub start_time: String,
     task_id: String,
     task: String,
     project_id: String,
     project: String,
-    client_id: Option<String>,
+    pub client_id: Option<String>,
     client: Option<String>,
 }
 
@@ -157,12 +157,14 @@ impl Counted {
 }
 
 /// The caller's live entries that started within `[from, to)`, on live
-/// tasks of live projects, each credited as of `now`.
-async fn counted(
+/// tasks of live projects, optionally of one project or task, each
+/// credited as of `now`.
+pub async fn counted(
     pool: &PgPool,
     user: &str,
     (from, to): (&str, &str),
-    args: &TotalsArgs,
+    project_id: Option<&str>,
+    task_id: Option<&str>,
     now: DateTime<Utc>,
 ) -> Result<Vec<Counted>, sqlx::Error> {
     let rows = sqlx::query!(
@@ -182,8 +184,8 @@ async fn counted(
         user,
         from,
         to,
-        args.project_id.as_deref(),
-        args.task_id.as_deref(),
+        project_id,
+        task_id,
     )
     .fetch_all(pool)
     .await?;
@@ -254,7 +256,15 @@ pub async fn totals(
             .ok_or(ToolError::NotFound("task"))?;
     }
     let (from, to) = day_range(q.from, q.to, q.tz);
-    let entries = counted(pool, user, (&from, &to), args, now).await?;
+    let entries = counted(
+        pool,
+        user,
+        (&from, &to),
+        args.project_id.as_deref(),
+        args.task_id.as_deref(),
+        now,
+    )
+    .await?;
     let total: i64 = entries.iter().map(|e| e.credited_ms).sum();
     Ok(json!({
         "from_date": q.from.to_string(),
