@@ -1,11 +1,14 @@
 <script setup lang="ts">
+import type { Component } from 'vue'
+
 /**
  * Which goal the work-goal card is measuring against — a pill segmented
  * control shared by the collapsed card (where it rescales the bar) and the
  * expanded one (where it rebuilds the month plan).
  */
 defineProps<{
-  choices: { id: string; name: string }[]
+  /** A choice with an icon shows the icon, and its name only as a tooltip. */
+  choices: { id: string; name: string; icon?: Component }[]
   activeId: string | null
 }>()
 
@@ -21,9 +24,12 @@ const emit = defineEmits<{ select: [id: string] }>()
       :data-test="`goal-pick-${g.id}`"
       :class="{ active: g.id === activeId }"
       :aria-pressed="g.id === activeId"
+      :aria-label="g.icon ? g.name : undefined"
+      :title="g.icon ? g.name : undefined"
       @click="emit('select', g.id)"
     >
-      {{ g.name }}
+      <component :is="g.icon" v-if="g.icon" class="choice-icon" :size="12" :stroke-width="2.25" />
+      <template v-else>{{ g.name }}</template>
     </button>
   </div>
 </template>
@@ -46,6 +52,10 @@ const emit = defineEmits<{ select: [id: string] }>()
   font: inherit;
   font-size: 0.68rem;
   cursor: pointer;
+}
+/* an icon sits on the text's centre line, at the height of a word */
+.choice-icon {
+  display: block;
 }
 .goal-switch button:hover {
   color: var(--text);
