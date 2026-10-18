@@ -27,6 +27,16 @@ describe('WorkspaceForm', () => {
     })
   })
 
+  it('previews a workspace without an icon by its first letter', async () => {
+    const wrapper = mount(WorkspaceForm)
+    await wrapper.find('[data-test="workspace-name-input"]').setValue('acme')
+    expect(wrapper.find('.preview-dot').text()).toBe('A')
+  })
+
+  it('offers every preset colour', () => {
+    expect(mount(WorkspaceForm).findAll('[data-test^="color-#"]')).toHaveLength(8)
+  })
+
   it('selecting a preset color updates the payload', async () => {
     const wrapper = mount(WorkspaceForm)
     await wrapper.find('[data-test="workspace-name-input"]').setValue('Acme')
