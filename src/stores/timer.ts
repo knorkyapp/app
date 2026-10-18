@@ -11,6 +11,9 @@ import { settingKey } from '@/config/app'
 import { OWNER_SILENCE_MS } from '@/storage/sql/entries'
 import { clockNow, onClockOffsetChange } from '@/utils/clock'
 import { playSoundEffect } from '@/sound/soundEffects'
+import { createLogger } from '@/utils/log'
+
+const log = createLogger('rebalance')
 
 const LAST_KEY = settingKey('lastTaskId')
 const LAST_SET_KEY = settingKey('lastRunningTaskIds')
@@ -299,7 +302,7 @@ export const useTimerStore = defineStore('timer', () => {
       // The previous set is deliberately kept: a degraded database must not
       // make every running timer vanish from the screen. Banking stays safe
       // regardless, because the store refuses a write from a non-owner.
-      console.error('rebalance: could not re-read running entries', err)
+      log.error('could not re-read running entries', err)
     }
 
     // AFTER the reconciliation, from the reconciled length. A speed computed
@@ -333,7 +336,7 @@ export const useTimerStore = defineStore('timer', () => {
           } catch (err) {
             // the owner is still beating, or another device claimed it first:
             // normal. Anything else (a broken database) is not.
-            if (!isClaimRefusal(err)) console.error(`rebalance: could not claim entry ${e.id}`, err)
+            if (!isClaimRefusal(err)) log.error(`could not claim entry ${e.id}`, err)
           }
         }
       }
@@ -362,13 +365,13 @@ export const useTimerStore = defineStore('timer', () => {
             const fresh = (await repo.getRunningEntries()).find((r) => r.id === e.id)
             if (fresh) Object.assign(e, fresh)
           } catch (refreshErr) {
-            console.error(`rebalance: could not refresh entry ${e.id} after losing it`, refreshErr)
+            log.error(`could not refresh entry ${e.id} after losing it`, refreshErr)
           }
         } else {
           // Anything else is not normal: a bare `catch {}` here cannot tell
           // "you are not the owner" from "disk is full", and the latter would
           // then silently stop credited time accruing with no signal at all.
-          console.error(`rebalance: could not bank entry ${e.id}`, err)
+          log.error(`could not bank entry ${e.id}`, err)
         }
       }
     }

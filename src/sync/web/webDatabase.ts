@@ -5,6 +5,9 @@ import { schemaStatements } from '../schemaSql'
 import { checkSchema, rebuildForSchema, stampSchema } from '../schemaStamp'
 import { readColumns, type TableColumns } from '../tables'
 import { installTriggers } from '../triggers'
+import { createLogger } from '@/utils/log'
+
+const log = createLogger('sync')
 
 export interface WebDatabase {
   db: PowerSyncDatabase
@@ -37,7 +40,7 @@ export async function openWebDatabase(): Promise<WebDatabase> {
     // Before the triggers exist and before sync connects: nothing may queue
     // or arrive while the tables are rebuilt.
     const kept = await rebuildForSchema(db)
-    console.info(`sync: rebuilt the database for a new schema; ${kept} change(s) kept as not saved`)
+    log.info(`rebuilt the database for a new schema; ${kept} change(s) kept as not saved`)
   } else {
     await db.writeTransaction(async (tx) => {
       // Every foreign key in schema.sql is deferred: downloaded rows arrive in

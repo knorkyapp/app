@@ -1,4 +1,7 @@
 import { APP_SLUG } from '@/config/app'
+import { createLogger } from '@/utils/log'
+
+const log = createLogger('sync')
 
 /**
  * Which tab syncs, in a browser where only one can.
@@ -54,14 +57,14 @@ export function startTabHandover(
   const { document: doc, channel } = env
   const claim = () => {
     channel.postMessage(CLAIM)
-    void sync.takeOver().catch((err) => console.error('sync: could not take over', err))
+    void sync.takeOver().catch((err) => log.error('could not take over', err))
   }
   const onVisibility = () => {
     if (doc.visibilityState === 'visible') claim()
   }
   const onMessage = (event: MessageEvent) => {
     if (event.data !== CLAIM) return
-    void sync.standBy().catch((err) => console.error('sync: could not stand by', err))
+    void sync.standBy().catch((err) => log.error('could not stand by', err))
   }
   channel.addEventListener('message', onMessage)
   doc.addEventListener('visibilitychange', onVisibility)

@@ -1,6 +1,9 @@
 import { isTauri } from '@/storage'
 import { settingsPersistence } from '@/utils/settingsPersistence'
 import { settingKey } from '@/config/app'
+import { createLogger } from '@/utils/log'
+
+const log = createLogger('keymap')
 
 export const KEYMAP_FILE = 'keymap.json'
 export const KEYMAP_STORE_KEY = settingKey('keymap')
@@ -58,7 +61,7 @@ export const keymapPersistence: KeymapPersistence = {
       // otherwise created lazily by the settings store's first write): degrade
       // to "no hot-reload this session" rather than throwing out of `watch()`
       // and taking the rest of app startup down with it.
-      console.error('keymap: could not ensure keymap.json exists for watching', err)
+      log.error('could not ensure keymap.json exists for watching', err)
       return noop
     }
     return watch(
@@ -66,7 +69,7 @@ export const keymapPersistence: KeymapPersistence = {
       () => {
         void readTextFile(KEYMAP_FILE, { baseDir: BaseDirectory.AppConfig })
           .then(cb)
-          .catch((err) => console.error('keymap: could not read keymap.json after a change', err))
+          .catch((err) => log.error('could not read keymap.json after a change', err))
       },
       { baseDir: BaseDirectory.AppConfig, delayMs: 200 },
     )

@@ -6,6 +6,9 @@
 
 import type { Repository } from '@/storage/Repository'
 import type { LinkResolver } from './superProductivityImport'
+import { createLogger } from '@/utils/log'
+
+const log = createLogger('issues')
 
 export interface FillSummary {
   /** links that now have their identifier and url */
@@ -38,7 +41,7 @@ export async function fillPendingLinks(
       filled++
     } catch (err) {
       // the link was removed meanwhile, or the tracker sent a non-https url
-      console.warn(`could not fill in ${link.source} issue ${link.externalId}`, err)
+      log.warn(`could not fill in ${link.source} issue ${link.externalId}`, err)
     }
   }
   return { filled, waiting: waitingLinks.length - filled }

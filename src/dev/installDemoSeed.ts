@@ -4,6 +4,9 @@ import { useClientsStore } from '@/stores/clients'
 import { useViewStore } from '@/stores/view'
 import { reloadSynced } from '@/stores/reloadSynced'
 import { seedDemo } from './demoSeed'
+import { createLogger } from '@/utils/log'
+
+const log = createLogger('demo')
 
 declare global {
   interface Window {
@@ -46,5 +49,5 @@ export async function seedFromUrl(): Promise<void> {
     '',
     `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`,
   )
-  console.info(await window.__seedDemo?.())
+  log.info('seeded the demo data', await window.__seedDemo?.())
 }
