@@ -44,6 +44,12 @@ pub struct ListClients {
 }
 
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct ListClientGoals {
+    /// The client whose goals to list (an id from list_clients).
+    pub client_id: String,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
 pub struct ListProjects {
     /// Only projects of this client (an id from list_clients).
     pub client_id: Option<String>,
@@ -158,6 +164,18 @@ impl Tools {
     ) -> Result<CallToolResult, McpError> {
         let user = user(&ctx)?;
         respond(self.list_clients_for(&user, args).await)
+    }
+
+    #[tool(
+        description = "List the monthly work-time goals the user set for a client (id, label, minutes, h:mm), ascending by minutes. A label may be empty."
+    )]
+    async fn list_client_goals(
+        &self,
+        Parameters(args): Parameters<ListClientGoals>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        let user = user(&ctx)?;
+        respond(self.list_client_goals_for(&user, args).await)
     }
 
     #[tool(
@@ -306,6 +324,21 @@ impl Tools {
         Ok(json!(rows))
     }
 
+    async fn list_client_goals_for(&self, user: &str, args: ListClientGoals) -> Outcome {
+        let client = reads::client(&self.pool, user, &args.client_id)
+            .await?
+            .ok_or(ToolError::NotFound("client"))?;
+        let goals = reads::client_goals(&self.pool, user, &client.id).await?;
+        let goals: Vec<Value> = goals
+            .into_iter()
+            .map(|g| {
+                json!({"id": g.id, "label": g.label, "minutes": g.minutes,
+                       "hm": clock::hm_minutes(g.minutes)})
+            })
+            .collect();
+        Ok(json!({"client_id": client.id, "client": client.name, "goals": goals}))
+    }
+
     async fn list_projects_for(&self, user: &str, args: ListProjects) -> Outcome {
         let include_archived = args.include_archived.unwrap_or(false);
         let client_id = args.client_id.as_deref();
@@ -320,7 +353,7 @@ impl Tools {
     }
 }
 
-const INSTRUCTIONS: &str = "Time tracking: clients, projects, tasks, timers and tracked time of the signed-in user. Ids come from the list tools. Times are ISO 8601; durations are given in minutes and as h:mm.";
+const INSTRUCTIONS: &str = "Time tracking: clients and their monthly goals, projects, tasks, timers and tracked time of the signed-in user. Ids come from the list tools. Times are ISO 8601; durations are given in minutes and as h:mm.";
 
 #[tool_handler]
 impl ServerHandler for Tools {
