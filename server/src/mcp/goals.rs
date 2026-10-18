@@ -8,7 +8,6 @@
 use std::collections::HashMap;
 
 use chrono::{DateTime, Datelike, Months, NaiveDate, Utc, Weekday};
-use chrono_tz::Tz;
 use serde_json::{json, Value};
 use sqlx::PgPool;
 
@@ -147,9 +146,7 @@ pub async fn progress(
     args: &GoalProgressArgs,
     now: DateTime<Utc>,
 ) -> Result<Value, ToolError> {
-    let tz: Tz = args.timezone.parse().map_err(|_| {
-        ToolError::Refused("timezone must be an IANA time zone such as Europe/Berlin.".into())
-    })?;
+    let tz = totals::timezone(&args.timezone)?;
     let client_id = args.client_id.as_deref();
     let named = match client_id {
         Some(id) => Some(
