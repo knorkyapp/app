@@ -6,6 +6,7 @@ pub mod answer;
 pub mod auth;
 pub mod banker;
 pub mod clock;
+pub mod goals;
 pub mod limits;
 pub mod metadata;
 pub mod reads;

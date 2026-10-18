@@ -78,11 +78,6 @@ pub fn hm(ms: i64) -> String {
     format!("{sign}{}:{:02}", m / 60, m % 60)
 }
 
-/// Whole minutes as `H:MM`: `"1:05"`.
-pub fn hm_minutes(m: i64) -> String {
-    hm(m * MINUTE_MS)
-}
-
 /// The UTC bounds `[from 00:00, to + 1 day 00:00)` of local days in `tz`,
 /// as the apps write timestamps, so a query catches exactly those days.
 pub fn day_range(from: NaiveDate, to: NaiveDate, tz: Tz) -> (String, String) {
@@ -244,7 +239,6 @@ mod tests {
         assert_eq!(hm(29_999), "0:00");
         assert_eq!(minutes(89_999), 1);
         assert_eq!(minutes(90_000), 2);
-        assert_eq!(hm_minutes(3_000), "50:00");
     }
 
     #[test]

@@ -35,10 +35,12 @@ pub struct TaskRow {
     pub running: bool,
 }
 
-/// One monthly work-time target of a client.
-#[derive(Debug, Clone, Serialize)]
-pub struct GoalRow {
-    pub id: String,
+/// One monthly work-time target, with its client.
+#[derive(Debug, Clone)]
+pub struct ClientGoalRow {
+    pub client_id: String,
+    pub client: String,
+    pub goal_id: String,
     /// What the user named it; may be empty.
     pub label: String,
     pub minutes: i64,
@@ -112,18 +114,23 @@ pub async fn client<'e>(
     }))
 }
 
-/// A client's live goals, ascending by minutes as the app shows them. The
-/// caller checks the client itself.
-pub async fn client_goals<'e>(
+/// The live goals of `client_id`, or else of every live non-archived
+/// client, client by client (by name) and each client's ascending by
+/// minutes, as the app shows them.
+pub async fn goals_by_client<'e>(
     db: impl PgExecutor<'e>,
     user_id: &str,
-    client_id: &str,
-) -> Result<Vec<GoalRow>, sqlx::Error> {
+    client_id: Option<&str>,
+) -> Result<Vec<ClientGoalRow>, sqlx::Error> {
     sqlx::query_as!(
-        GoalRow,
-        "SELECT id, label, minutes FROM client_goals
-         WHERE user_id = $1 AND client_id = $2 AND deleted_at IS NULL
-         ORDER BY minutes, id",
+        ClientGoalRow,
+        r#"SELECT g.client_id, c.name AS client, g.id AS goal_id, g.label, g.minutes
+           FROM client_goals g
+           JOIN clients c ON c.id = g.client_id AND c.user_id = $1 AND c.deleted_at IS NULL
+           WHERE g.user_id = $1 AND g.deleted_at IS NULL
+             AND ($2::text IS NULL OR g.client_id = $2)
+             AND ($2::text IS NOT NULL OR c.archived = 0)
+           ORDER BY c.name, c.id, g.minutes, g.id"#,
         user_id,
         client_id,
     )
