@@ -1,4 +1,7 @@
 import { onUnmounted } from 'vue'
+import { createLogger } from '@/utils/log'
+
+const log = createLogger('timer')
 
 /** Same cadence as the heartbeat, so "within one beat" means the same thing. */
 export const DISCOVERY_INTERVAL_MS = 15_000
@@ -21,7 +24,7 @@ export function useRemoteTimerDiscovery(
 ): void {
   function beat(): void {
     if (isRunning()) return
-    discover().catch((e) => console.error('remote timer discovery failed', e))
+    discover().catch((e) => log.error('remote timer discovery failed', e))
   }
   function onVisible(): void {
     if (document.visibilityState === 'visible') beat()

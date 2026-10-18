@@ -12,6 +12,9 @@
 // too: a clock's error changes slowly.
 
 import { settingKey } from '@/config/app'
+import { createLogger } from '@/utils/log'
+
+const log = createLogger('clock')
 
 const OFFSET_KEY = settingKey('clockOffsetMs')
 
@@ -71,7 +74,7 @@ export function setClockOffset(ms: number): void {
     try {
       listener(delta)
     } catch (err) {
-      console.error('clock: an offset listener failed', err)
+      log.error('an offset listener failed', err)
     }
   }
 }
