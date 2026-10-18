@@ -7,6 +7,7 @@ import { useToastsStore } from '@/stores/toasts'
 import { __setRepository, getRepository } from '@/storage'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { formatHoursMinutes } from '@/utils/duration'
+import { defaultWorkingDays, monthDays, monthPlan } from '@/utils/workGoal'
 import { drag } from '@/composables/testing/pointer'
 import type { ClientGoal } from '@/domain/types'
 
@@ -151,5 +152,63 @@ describe('MonthGoalPlan, other months', () => {
     expect(useToastsStore().items.map((t) => t.message)).toEqual([
       'Could not save the working day: disk full',
     ])
+  })
+})
+
+describe('MonthGoalPlan, a custom target', () => {
+  const slider = (w: ReturnType<typeof mountPlan>) => w.find('[data-test="goal-custom-slider"]')
+  const target = (w: ReturnType<typeof mountPlan>) =>
+    w.find('[data-test="goal-stat-target"]').text()
+  const perDay = (w: ReturnType<typeof mountPlan>) =>
+    w.find('[data-test="goal-stat-perday"]').text()
+
+  it('offers Custom in the switch, with no slider until it is picked', () => {
+    const w = mountPlan()
+    const names = w.findAll('[data-test="goal-pick"] button').map((b) => b.text())
+    expect(names).toEqual(['Goal 1', 'Custom'])
+    expect(slider(w).exists()).toBe(false)
+  })
+
+  it('starts the slider at the goal and replans the month as it moves', async () => {
+    const w = mountPlan()
+    const goalPerDay = perDay(w)
+    await w.find('[data-test="goal-pick-custom"]').trigger('click')
+    expect((slider(w).element as HTMLInputElement).value).toBe('60')
+    expect(target(w)).toBe('60h')
+    expect(perDay(w)).toBe(goalPerDay)
+
+    await slider(w).setValue('120')
+    const expected = monthPlan(
+      5 * H,
+      { ...goal, minutes: 120 * 60 },
+      defaultWorkingDays(monthDays(NOW)),
+      daily,
+      NOW,
+    )
+    expect(target(w)).toBe('120h')
+    expect(w.find('[data-test="goal-custom-value"]').text()).toBe('120h')
+    expect(perDay(w)).toBe(formatHoursMinutes(expected.perDayMs))
+    expect(perDay(w)).not.toBe(goalPerDay)
+  })
+
+  it('goes back to the goal when the goal is picked again, without picking another', async () => {
+    const w = mountPlan()
+    await w.find('[data-test="goal-pick-custom"]').trigger('click')
+    await slider(w).setValue('120')
+    await w.find('[data-test="goal-pick-g1"]').trigger('click')
+    expect(slider(w).exists()).toBe(false)
+    expect(target(w)).toBe('60h')
+    expect(w.emitted('pick')).toBeUndefined()
+  })
+
+  it('keeps nothing: a new plan starts on the goal again', async () => {
+    const first = mountPlan()
+    await first.find('[data-test="goal-pick-custom"]').trigger('click')
+    await slider(first).setValue('120')
+    first.unmount()
+
+    const w = mountPlan()
+    expect(slider(w).exists()).toBe(false)
+    expect(target(w)).toBe('60h')
   })
 })
