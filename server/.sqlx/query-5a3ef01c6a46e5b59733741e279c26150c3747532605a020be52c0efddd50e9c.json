@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT t.id, t.title, t.project_id, p.name AS \"project!\", c.name AS \"client?\",\n                  t.done, t.parent_id,\n                  EXISTS (SELECT 1 FROM time_entries e WHERE e.user_id = $1 AND e.task_id = t.id\n                          AND e.end_time IS NULL AND e.deleted_at IS NULL) AS \"running!\"\n           FROM tasks t\n           JOIN projects p ON p.id = t.project_id AND p.user_id = $1 AND p.deleted_at IS NULL\n           LEFT JOIN clients c ON c.id = p.client_id AND c.user_id = $1 AND c.deleted_at IS NULL\n           WHERE t.user_id = $1 AND t.id = $2 AND t.deleted_at IS NULL",
+  "query": "SELECT t.id, t.title, t.project_id, p.name AS \"project!\", c.name AS \"client?\",\n                  t.done, t.parent_id, t.estimate_minutes,\n                  EXISTS (SELECT 1 FROM time_entries e WHERE e.user_id = $1 AND e.task_id = t.id\n                          AND e.end_time IS NULL AND e.deleted_at IS NULL) AS \"running!\",\n                  (SELECT COALESCE(sum(e.duration_ms), 0)::bigint FROM time_entries e\n                   WHERE e.user_id = $1 AND e.task_id = t.id\n                     AND e.end_time IS NOT NULL AND e.deleted_at IS NULL) AS \"finished_ms!\"\n           FROM tasks t\n           JOIN projects p ON p.id = t.project_id AND p.user_id = $1 AND p.deleted_at IS NULL\n           LEFT JOIN clients c ON c.id = p.client_id AND c.user_id = $1 AND c.deleted_at IS NULL\n           WHERE t.user_id = $1 AND t.id = $2 AND t.deleted_at IS NULL",
   "describe": {
     "columns": [
       {
@@ -82,8 +82,25 @@
       },
       {
         "ordinal": 7,
+        "name": "estimate_minutes",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "tasks",
+            "name": "estimate_minutes"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
         "name": "running!",
         "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "finished_ms!",
+        "type_info": "Int8",
         "origin": "Expression"
       }
     ],
@@ -101,8 +118,10 @@
       true,
       false,
       true,
+      true,
+      null,
       null
     ]
   },
-  "hash": "9b09902af092093a70d0d4ef1e8f9b8ad38bbf59168bbbb636b5bcfce4782f68"
+  "hash": "5a3ef01c6a46e5b59733741e279c26150c3747532605a020be52c0efddd50e9c"
 }
