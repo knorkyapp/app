@@ -167,12 +167,12 @@ describe('WorkGoalCard', () => {
       expect(w.find('[data-test="goal-pick-g4800"]').classes()).toContain('active')
     })
 
-    it('offers no goal switcher when there is only one goal', () => {
+    it('offers the one goal next to Custom when there is only one goal', () => {
       const w = mountCard({ ...base, goals: [goal(3600, 'Minimum')] })
-      expect(w.find('[data-test="goal-pick"]').exists()).toBe(false)
+      const pick = w.find('[data-test="goal-pick"]')
+      expect(pick.findAll('button').map((b) => b.text())).toEqual(['Minimum', 'Custom'])
+      expect(pick.find('button.active').text()).toBe('Minimum')
       expect(w.find('[data-test="goal-month-grid"]').exists()).toBe(true)
-      // no choice to offer, but the plan still says whose goal it follows
-      expect(w.find('.sec-goal').text()).toBe('Minimum')
     })
 
     it('draws the whole month, not just the days that are left', () => {

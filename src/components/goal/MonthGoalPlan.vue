@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ChevronLeft, ChevronRight, ChevronsRight } from '@lucide/vue'
 import { monthKeyOf, monthPlan, trackedInMonth } from '@/utils/workGoal'
 import { useMonthWorkingDays } from '@/composables/useMonthWorkingDays'
@@ -9,6 +10,7 @@ import { useSettingsStore } from '@/stores/settings'
 import GoalSwitch from '@/components/GoalSwitch.vue'
 import MonthGoalGrid from './MonthGoalGrid.vue'
 import MonthGoalStats from './MonthGoalStats.vue'
+import GoalHoursSlider from './GoalHoursSlider.vue'
 import type { ClientGoal } from '@/domain/types'
 
 // The expanded card's month: one heading that says which month and which
@@ -26,6 +28,38 @@ const props = defineProps<{
 const emit = defineEmits<{ pick: [id: string] }>()
 
 const settings = useSettingsStore()
+const { t } = useI18n()
+
+// "Custom" in the switch: the plan follows an hour figure from the slider
+// instead of a saved goal, to try out what a different target would ask for.
+// It lives only as long as this card is open; nothing is saved.
+const CUSTOM_ID = 'custom'
+const customOn = ref(false)
+const customHours = ref(0)
+const goalHours = computed(() => Math.max(1, Math.round(props.goal.minutes / 60)))
+// room to try twice the goal, and never less than a full-time month
+const sliderMax = computed(() => Math.max(200, goalHours.value * 2))
+
+// a single goal has nothing to switch to, but still sits next to "Custom"
+const switchChoices = computed(() => [
+  ...(props.choices.length > 0 ? props.choices : [{ id: props.goal.id, name: props.goalName }]),
+  { id: CUSTOM_ID, name: t('goal.customPick') },
+])
+
+function select(id: string) {
+  if (id === CUSTOM_ID) {
+    // each time it is switched on it starts from the goal it replaces
+    if (!customOn.value) customHours.value = goalHours.value
+    customOn.value = true
+    return
+  }
+  customOn.value = false
+  if (id !== props.goal.id) emit('pick', id)
+}
+
+const planGoal = computed<ClientGoal>(() =>
+  customOn.value ? { ...props.goal, minutes: customHours.value * 60 } : props.goal,
+)
 
 // The card is rebuilt at most once a minute anyway; "now" is read once per
 // recompute so every derived value agrees on which day it is.
@@ -41,7 +75,7 @@ const shownMs = computed(() =>
 )
 
 const plan = computed(() =>
-  monthPlan(shownMs.value, props.goal, workingDays.value, props.daily, now(), nav.month.value),
+  monthPlan(shownMs.value, planGoal.value, workingDays.value, props.daily, now(), nav.month.value),
 )
 
 const monthTitle = computed(() =>
@@ -101,15 +135,12 @@ const swipe = useSwipe(swipeArea, () => ({
         }}</span>
       </span>
       <GoalSwitch
-        v-if="choices.length > 1"
-        :choices="choices"
-        :active-id="goal.id"
-        @select="emit('pick', $event)"
+        :choices="switchChoices"
+        :active-id="customOn ? CUSTOM_ID : goal.id"
+        @select="select"
       />
-      <!-- one goal: nothing to switch between, but the plan still belongs
-           to it by name -->
-      <span v-else class="sec-goal">{{ goalName }}</span>
     </div>
+    <GoalHoursSlider v-if="customOn" v-model="customHours" :max="sliderMax" />
 
     <div
       ref="swipeArea"
@@ -192,12 +223,6 @@ const swipe = useSwipe(swipeArea, () => ({
   font-size: 0.72rem;
   font-weight: 600;
   color: var(--text);
-}
-/* the single-goal stand-in for the switch: names the goal, offers no choice */
-.sec-goal {
-  font-size: 0.68rem;
-  font-weight: 600;
-  color: var(--text-muted);
 }
 /* how the grid is operated — a footnote to it, not a heading over it */
 .grid-hint {
