@@ -35,6 +35,15 @@ pub struct TaskRow {
     pub running: bool,
 }
 
+/// One monthly work-time target of a client.
+#[derive(Debug, Clone, Serialize)]
+pub struct GoalRow {
+    pub id: String,
+    /// What the user named it; may be empty.
+    pub label: String,
+    pub minutes: i64,
+}
+
 /// Which tasks `tasks` returns.
 #[derive(Debug, Clone, Default)]
 pub struct TaskFilter {
@@ -80,6 +89,46 @@ pub async fn clients<'e>(
             archived: r.archived != 0,
         })
         .collect())
+}
+
+/// One live client of the caller, archived or not.
+pub async fn client<'e>(
+    db: impl PgExecutor<'e>,
+    user_id: &str,
+    id: &str,
+) -> Result<Option<ClientRow>, sqlx::Error> {
+    let row = sqlx::query!(
+        "SELECT id, name, archived FROM clients
+         WHERE user_id = $1 AND id = $2 AND deleted_at IS NULL",
+        user_id,
+        id,
+    )
+    .fetch_optional(db)
+    .await?;
+    Ok(row.map(|r| ClientRow {
+        id: r.id,
+        name: r.name,
+        archived: r.archived != 0,
+    }))
+}
+
+/// A client's live goals, ascending by minutes as the app shows them. The
+/// caller checks the client itself.
+pub async fn client_goals<'e>(
+    db: impl PgExecutor<'e>,
+    user_id: &str,
+    client_id: &str,
+) -> Result<Vec<GoalRow>, sqlx::Error> {
+    sqlx::query_as!(
+        GoalRow,
+        "SELECT id, label, minutes FROM client_goals
+         WHERE user_id = $1 AND client_id = $2 AND deleted_at IS NULL
+         ORDER BY minutes, id",
+        user_id,
+        client_id,
+    )
+    .fetch_all(db)
+    .await
 }
 
 pub async fn projects<'e>(
