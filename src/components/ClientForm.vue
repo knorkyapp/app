@@ -4,8 +4,9 @@ import { Smile, Plus, Trash2 } from '@lucide/vue'
 import type { Client, NewClientGoal, TaxType } from '@/domain/types'
 import { isTauri } from '@/storage'
 import { MAX_GOALS, useClientGoalRows } from '@/composables/useClientGoalRows'
-import ClientPreview from '@/components/ClientPreview.vue'
+import IdentityPreview from '@/components/IdentityPreview.vue'
 import ColorSwatches from '@/components/ColorSwatches.vue'
+import { DEFAULT_COLOR } from '@/config/colors'
 import ClientInvoicingFields from '@/components/ClientInvoicingFields.vue'
 
 export interface ClientFormPayload {
@@ -29,19 +30,9 @@ const emit = defineEmits<{
   dirty: [boolean]
 }>()
 
-const PRESETS = [
-  '#3257e8',
-  '#1f9d57',
-  '#d23b3b',
-  '#e8a13c',
-  '#8b5cf6',
-  '#0ea5e9',
-  '#ec4899',
-  '#64748b',
-]
 const name = ref(props.initial?.name ?? '')
 const icon = ref(props.initial?.icon ?? '')
-const color = ref(props.initial?.color ?? PRESETS[0])
+const color = ref(props.initial?.color ?? DEFAULT_COLOR)
 const rate = ref<number | null>(
   props.initial?.hourlyRateCents != null ? props.initial.hourlyRateCents / 100 : null,
 )
@@ -121,7 +112,7 @@ const startValues = computed(() => {
   const init = props.initial
   return values({
     name: init?.name ?? '',
-    color: init?.color ?? PRESETS[0],
+    color: init?.color ?? DEFAULT_COLOR,
     icon: init?.icon ?? '',
     hourlyRateCents: init?.hourlyRateCents ?? null,
     currency: init?.currency ?? 'EUR',
@@ -185,7 +176,13 @@ defineExpose({ submit })
 
 <template>
   <form class="cform" @submit.prevent="submit">
-    <ClientPreview :name="name" :icon="icon" :color="color" :rate="ratePreview" />
+    <IdentityPreview
+      :name="name"
+      :icon="icon"
+      :color="color"
+      :rate="ratePreview"
+      :placeholder="$t('client.namePlaceholder')"
+    />
 
     <!-- name + icon -->
     <label class="field">
@@ -221,7 +218,7 @@ defineExpose({ submit })
     <!-- color -->
     <div class="field">
       <span class="lbl">{{ $t('client.color') }}</span>
-      <ColorSwatches v-model="color" :presets="PRESETS" />
+      <ColorSwatches v-model="color" />
     </div>
 
     <!-- billing -->
