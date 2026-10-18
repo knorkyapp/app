@@ -3,6 +3,9 @@
 import { useSettingsStore } from '@/stores/settings'
 import { SOUND_CUSTOM, SOUND_OFF, type SoundEvent, type SoundId } from './catalog'
 import { customSoundUrl } from './customSound'
+import { createLogger } from '@/utils/log'
+
+const log = createLogger('sound')
 
 // Eager: the URLs are a few dozen bytes. The files themselves load only when
 // played, because vite.config.ts never inlines a .webm into the bundle.
@@ -26,7 +29,7 @@ const lastPlayedAt = new Map<SoundEvent, number>()
 
 function play(url: string | null | undefined, what: string): void {
   if (typeof Audio === 'undefined' || !url) return
-  const warn = (err: unknown) => console.warn(`could not play the ${what} sound`, err)
+  const warn = (err: unknown) => log.warn(`could not play the ${what} sound`, err)
   try {
     // play() is a promise in browsers; a missing codec or a blocked autoplay rejects it
     void Promise.resolve(new Audio(url).play()).catch(warn)
@@ -52,7 +55,7 @@ async function playCustom(event: SoundEvent): Promise<void> {
   try {
     play(await customSoundUrl(event), `own ${event}`)
   } catch (err) {
-    console.warn(`could not read the own ${event} sound`, err)
+    log.warn(`could not read the own ${event} sound`, err)
   }
 }
 

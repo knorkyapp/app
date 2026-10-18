@@ -8,6 +8,9 @@ import { useTaskLinksStore } from '@/stores/taskLinks'
 import { createIssueLinkResolver } from '@/utils/issueLinkResolver'
 import { fillPendingLinks } from '@/utils/fillPendingLinks'
 import type { LinkResolver } from '@/utils/superProductivityImport'
+import { createLogger } from '@/utils/log'
+
+const log = createLogger('issues')
 
 export interface PendingLinkFillDeps {
   repository: () => Promise<Repository>
@@ -43,7 +46,7 @@ export function usePendingLinkFill(deps: PendingLinkFillDeps = liveDeps): void {
         if (filled > 0) await links.loadAll()
       } catch (err) {
         // the app works without the details; the next start tries again
-        console.warn('could not fill in waiting issue links', err)
+        log.warn('could not fill in waiting issue links', err)
       }
     } while (again)
   }

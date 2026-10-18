@@ -14,6 +14,9 @@ import { syncGlobalShortcuts, tauriGlobalShortcutApi } from '@/keymap/globalShor
 import { keymapPersistence } from '@/keymap/persistence'
 import { isMacPlatform } from '@/keymap/stroke'
 import { useTimerControls } from '@/composables/useTimerControls'
+import { createLogger } from '@/utils/log'
+
+const log = createLogger('keymap')
 
 /**
  * Build the command registry with no side effects. Any component may call this;
@@ -116,7 +119,7 @@ export function useKeymap(): { commands: Map<string, Command> } {
       // an unmount can land while `load()` is in flight; skip the now-pointless sync
       if (!disposed) await syncGlobals()
     } catch (err) {
-      console.error('keymap: failed to load the user keymap or sync global shortcuts', err)
+      log.error('failed to load the user keymap or sync global shortcuts', err)
     }
 
     try {
@@ -124,7 +127,7 @@ export function useKeymap(): { commands: Map<string, Command> } {
       if (disposed) w()
       else unwatch = w
     } catch (err) {
-      console.error('keymap: failed to watch keymap.json for external edits', err)
+      log.error('failed to watch keymap.json for external edits', err)
     }
   })
 

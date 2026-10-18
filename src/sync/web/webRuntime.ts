@@ -7,6 +7,9 @@ import type { SyncStatusView } from '../status'
 import type { WebDatabase } from './webDatabase'
 import { startTabHandover, syncSharedAcrossTabs } from './tabHandover'
 import { browserSessionStore, browserSyncMarkers, hasStoredSession } from './webStorage'
+import { createLogger } from '@/utils/log'
+
+const log = createLogger('sync')
 
 /**
  * The web app's signed-in half, built once per tab: the browser database,
@@ -63,7 +66,7 @@ async function build(): Promise<WebRuntime | null> {
   // an offline start must not hold up the app.
   void currentSyncSession()
     .then((session) => controller.resume(session, tokens))
-    .catch((err) => console.error('sync: could not resume', err))
+    .catch((err) => log.error('could not resume', err))
   return { db, columns, controller, tokens, events }
 }
 

@@ -14,6 +14,9 @@ import type { SyncStatusView } from '@/sync/status'
 import type { Prepared, FirstRunChoice } from '@/sync/controller'
 import type { Rejection } from '@/sync/rejections'
 import type { ChangeRecord } from '@/sync/api'
+import { createLogger } from '@/utils/log'
+
+const log = createLogger('sync')
 
 /**
  * How long to wait, after the *last* `<slug>://sync-applied` event in a
@@ -137,7 +140,7 @@ export const useSyncStore = defineStore('sync', () => {
     clearReloadTimer()
     burstStartedAt = null
     reloadAfterSync().catch((e) => {
-      console.error('sync: could not reload the app after another device’s change', e)
+      log.error('could not reload the app after another device’s change', e)
     })
   }
 

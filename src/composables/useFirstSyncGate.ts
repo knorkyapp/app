@@ -2,6 +2,9 @@ import { ref, watch } from 'vue'
 import { useSyncStore } from '@/stores/sync'
 import { useViewStore } from '@/stores/view'
 import { useWorkspacesStore } from '@/stores/workspaces'
+import { createLogger } from '@/utils/log'
+
+const log = createLogger('sync')
 
 /**
  * A device mid-first-sync — just signed in, or just rebuilt its database —
@@ -58,7 +61,7 @@ export function useFirstSyncGate() {
       // A failed check must not block the default forever: a local default is
       // recoverable (it merges or is deleted), no default is a broken app. So
       // create it as if there were no gate; nothing is left to re-check.
-      console.error('could not check whether the first sync is still pending', e)
+      log.error('could not check whether the first sync is still pending', e)
       statusChangedWhileChecking = false
       sync.firstSyncWaiting = false
       await ensureDefaultWorkspace()

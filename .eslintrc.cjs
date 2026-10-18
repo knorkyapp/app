@@ -20,6 +20,9 @@ module.exports = {
       'error',
       { template: 150, script: 200, style: 150, skipBlankLines: true },
     ],
+    // log through createLogger (src/utils/log.ts): it gives every message its
+    // area and, on the desktop, keeps it in the log file
+    'no-console': 'error',
   },
   overrides: [
     {
@@ -45,7 +48,7 @@ module.exports = {
       // tests define throwaway stub components inline to exercise a composable
       // or mount harness; that is the point, not an organisation problem
       files: ['**/*.test.ts'],
-      rules: { 'vue/one-component-per-file': 'off' },
+      rules: { 'vue/one-component-per-file': 'off', 'no-console': 'off' },
     },
   ],
 }

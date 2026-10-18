@@ -1,6 +1,9 @@
 import { getRepository } from '@/storage'
 import { getSyncBackend } from '@/platform'
 import { useSyncStore } from '@/stores/sync'
+import { createLogger } from '@/utils/log'
+
+const log = createLogger('account')
 
 /** Why a delete of the account's data did not start. */
 export class WaitingChangesError extends Error {
@@ -31,6 +34,6 @@ export async function deleteAccountData(): Promise<void> {
   try {
     await (await getRepository()).rebuildDatabase(true)
   } catch (err) {
-    console.error('deleteAccountData: rebuilding this device failed; sync clears it instead', err)
+    log.error('rebuilding this device failed; sync clears it instead', err)
   }
 }
