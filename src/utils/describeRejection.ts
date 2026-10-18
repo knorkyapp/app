@@ -71,6 +71,17 @@ function describeBreak(fields: Fields, deps: DescribeDeps): string | null {
     : deps.t('sync.rejections.breakOpen', { start: deps.time(start), date })
 }
 
+/** "Mon, 2026-10-05 as a day off", or null. */
+function describeWorkingDay(fields: Fields, deps: DescribeDeps): string | null {
+  const day = text(fields.day)
+  if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null
+  // local midnight: a bare "YYYY-MM-DD" reads as UTC, the day before west of it
+  const date = deps.date(`${day}T00:00`)
+  if (fields.working === 1) return deps.t('sync.rejections.workingDay', { date })
+  if (fields.working === 0) return deps.t('sync.rejections.dayOff', { date })
+  return deps.t('sync.rejections.workingDayUnknown', { date })
+}
+
 /** The task a joined row points at, quoted — or null when it is not here. */
 function quotedTask(fields: Fields, deps: DescribeDeps): string | null {
   const taskId = text(fields.task_id)
@@ -111,6 +122,10 @@ function subject(r: Rejection, fields: Fields, deps: DescribeDeps): string {
   if (r.tableName === 'breaks') {
     const brk = describeBreak(fields, deps)
     if (brk) return brk
+  }
+  if (r.tableName === 'working_days') {
+    const day = describeWorkingDay(fields, deps)
+    if (day) return day
   }
   if (r.tableName === 'task_links') {
     const link = describeLink(fields, deps)

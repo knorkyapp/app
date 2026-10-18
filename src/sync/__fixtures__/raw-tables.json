@@ -672,5 +672,41 @@
       "deleted_at"
     ],
     "table_name": "breaks"
+  },
+  {
+    "clear": null,
+    "delete": {
+      "params": ["Id"],
+      "sql": "DELETE FROM working_days WHERE id = ?"
+    },
+    "ignore_empty_update": true,
+    "include_metadata": false,
+    "insert_only": false,
+    "local_only": false,
+    "name": "working_days",
+    "put": {
+      "params": [
+        "Id",
+        {
+          "Column": "day"
+        },
+        {
+          "Column": "working"
+        },
+        {
+          "Column": "created_at"
+        },
+        {
+          "Column": "updated_at"
+        },
+        {
+          "Column": "deleted_at"
+        },
+        "Rest"
+      ],
+      "sql": "INSERT INTO working_days (id, day, working, created_at, updated_at, deleted_at, _extra) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET day = excluded.day, working = excluded.working, created_at = excluded.created_at, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at, _extra = excluded._extra"
+    },
+    "synced_columns": ["day", "working", "created_at", "updated_at", "deleted_at"],
+    "table_name": "working_days"
   }
 ]

@@ -70,12 +70,12 @@ The status indicator depends on both.
 
 PowerSync does not check the rules against the database. A misspelled table
 syncs nothing, silently. `server/tests/schema_consistency.rs` asserts that the
-rules, the publication and the API's `SYNCED_TABLES` name the same twelve
+rules, the publication and the API's `SYNCED_TABLES` name the same thirteen
 tables.
 
 ## The local database
 
-The twelve synced tables are PowerSync **raw tables**: ordinary SQLite tables
+The thirteen synced tables are PowerSync **raw tables**: ordinary SQLite tables
 owned by the app. `src/storage/schema.sql` stays the canonical DDL, every query
 in `src/storage/sql/` runs on them unchanged, and foreign keys stay enforced. Every `REFERENCES`
 clause is `DEFERRABLE INITIALLY DEFERRED`, because downloaded rows arrive in an
@@ -83,7 +83,8 @@ order the app does not control.
 
 The synced tables, parents first: `workspaces`, `clients`, `client_goals`,
 `projects`, `tasks`, `time_entries`, `task_links`, `tags`, `task_tags`,
-`saved_views`, `invoice_exports`. Settings in `settings.json` do not sync,
+`saved_views`, `invoice_exports`, `breaks`, `working_days`. Settings in
+`settings.json` do not sync,
 and neither does the device id.
 
 - **The connection.** `db::open()` opens a PowerSync connection pool: one
@@ -219,7 +220,7 @@ one forced refresh and one retry.
 
 ## Upload protocol
 
-The current version is 1. The server holds it in
+The current version is 4. The server holds it in
 `server/src/routes/upload.rs` (`PROTOCOL_VERSION`), the client in
 `src-tauri/src/sync/http.rs` (`PROTOCOL`).
 
@@ -228,7 +229,7 @@ The current version is 1. The server holds it in
 | Header            | Value                                                                |
 | ----------------- | -------------------------------------------------------------------- |
 | `Authorization`   | `Bearer <Logto access token>`                                        |
-| `X-Sync-Protocol` | `2`                                                                  |
+| `X-Sync-Protocol` | `4`                                                                  |
 | `X-Sync-Device`   | The app's device id, the same value it writes into `owner_device_id` |
 | `X-Sync-Client`   | PowerSync's client id for this database (`powersync_client_id()`)    |
 
@@ -365,6 +366,13 @@ device.
 
 A task holds any number of issue links (server migration 0010, desktop
 migration 5).
+
+`working_days` (server migration 0011, desktop migration 6, protocol 4) holds
+the month plan's changed days: one row per day, saying whether it is a working
+day. Its ids are random, as everywhere, so two devices that change the same day
+while offline write two rows. There is no unique key to refuse the second one.
+The app reads the row written last (`updated_at`, then `id`), and its next
+change to that day writes every row of the day (`src/storage/sql/workingDays.ts`).
 
 ### The change log
 

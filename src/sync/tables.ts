@@ -17,6 +17,7 @@ export const SYNCED_TABLES = [
   'saved_views',
   'invoice_exports',
   'breaks',
+  'working_days',
 ] as const
 
 export type SyncedTable = (typeof SYNCED_TABLES)[number]

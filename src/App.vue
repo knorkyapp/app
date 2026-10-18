@@ -2,6 +2,7 @@
 import { onMounted } from 'vue'
 import { useTimerStore } from '@/stores/timer'
 import { useBreaksStore } from '@/stores/breaks'
+import { useWorkingDaysStore } from '@/stores/workingDays'
 import { useDeviceStore } from '@/stores/device'
 import { useSettingsStore } from '@/stores/settings'
 import { useClientsStore } from '@/stores/clients'
@@ -42,6 +43,7 @@ const clients = useClientsStore()
 const ui = useUiStore()
 const timer = useTimerStore()
 const breaks = useBreaksStore()
+const workingDays = useWorkingDaysStore()
 const device = useDeviceStore()
 const settings = useSettingsStore()
 const projects = useProjectsStore()
@@ -105,6 +107,7 @@ onMounted(async () => {
   ])
   await timer.init()
   await breaks.load()
+  await workingDays.load()
   await device.load()
   timePrompt.checkClosedGap()
   await taskbar.listenForToggle()

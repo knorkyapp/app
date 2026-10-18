@@ -503,3 +503,58 @@ async fn a_break_is_stored_and_closed_without_any_parent() {
     let row = h.row("breaks", &brk).await.unwrap();
     assert_eq!(row["end_time"], "2026-10-09T12:30:00.000Z");
 }
+
+/// A working day references nothing either, and two rows for one day are both
+/// kept: two devices offline each write one, and the app reads the newest.
+#[tokio::test]
+async fn working_days_need_no_parent_and_two_rows_may_share_a_day() {
+    let h = Harness::start().await;
+    let user = unique_user_id("working-day");
+    let device = h.device(&user, "desktop");
+    let (first, second) = (new_id("working-day"), new_id("working-day"));
+    let row = |working: i64, at: &str| {
+        json!({
+            "day": "2026-10-05",
+            "working": working,
+            "created_at": at,
+            "updated_at": at
+        })
+    };
+
+    let saved = h
+        .upload_ok(
+            &device,
+            json!([
+                put(
+                    1,
+                    "working_days",
+                    &first,
+                    row(0, "2026-10-09T10:00:00.000Z")
+                ),
+                put(
+                    2,
+                    "working_days",
+                    &second,
+                    row(1, "2026-10-09T11:00:00.000Z")
+                ),
+            ]),
+        )
+        .await;
+    assert_eq!(statuses(&saved), ["applied", "applied"], "{saved:?}");
+    assert_eq!(h.row("working_days", &first).await.unwrap()["working"], 0);
+    assert_eq!(h.row("working_days", &second).await.unwrap()["working"], 1);
+
+    let changed = h
+        .upload_ok(
+            &device,
+            json!([patch(
+                3,
+                "working_days",
+                &first,
+                json!({ "working": 1, "updated_at": "2026-10-09T12:00:00.000Z" })
+            )]),
+        )
+        .await;
+    assert_eq!(statuses(&changed), ["applied"]);
+    assert_eq!(h.row("working_days", &first).await.unwrap()["working"], 1);
+}

@@ -2,7 +2,10 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import MonthGoalPlan from './MonthGoalPlan.vue'
-import { useViewStore } from '@/stores/view'
+import { useWorkingDaysStore } from '@/stores/workingDays'
+import { useToastsStore } from '@/stores/toasts'
+import { __setRepository, getRepository } from '@/storage'
+import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { formatHoursMinutes } from '@/utils/duration'
 import { drag } from '@/composables/testing/pointer'
 import type { ClientGoal } from '@/domain/types'
@@ -39,6 +42,7 @@ beforeEach(() => {
   vi.setSystemTime(NOW)
   pinia = createPinia()
   setActivePinia(pinia)
+  __setRepository(createMemoryAdapter())
 })
 afterEach(() => vi.useRealTimers())
 
@@ -117,9 +121,35 @@ describe('MonthGoalPlan, other months', () => {
     const w = mountPlan()
     await w.find('[data-test="goal-month-back"]').trigger('click')
     await w.find('[data-test="goal-month-day-2026-09-01"]').trigger('click')
-    const view = useViewStore()
-    expect(view.workingDaysOf('2026-09').has('2026-09-01')).toBe(false)
-    expect(view.workingDaysOf('2026-10').has('2026-10-01')).toBe(true)
+    const workingDays = useWorkingDaysStore()
+    expect(workingDays.workingDaysOf('2026-09').has('2026-09-01')).toBe(false)
+    expect(workingDays.workingDaysOf('2026-10').has('2026-10-01')).toBe(true)
     expect(w.find('[data-test="goal-stat-workdays"]').text()).toBe('21')
+  })
+
+  it('saves a tapped day, so it is still off after a reload', async () => {
+    const w = mountPlan()
+    await w.find('[data-test="goal-month-day-2026-10-05"]').trigger('click')
+    await flushPromises()
+    const saved = await (await getRepository()).listWorkingDays()
+    expect(saved.map((d) => [d.day, d.working])).toEqual([['2026-10-05', false]])
+
+    // a fresh start: the stores begin empty and load what was saved
+    pinia = createPinia()
+    setActivePinia(pinia)
+    await useWorkingDaysStore().load()
+    expect(useWorkingDaysStore().workingDaysOf('2026-10').has('2026-10-05')).toBe(false)
+  })
+
+  it('puts the day back and says so when it cannot be saved', async () => {
+    const repo = await getRepository()
+    vi.spyOn(repo, 'setWorkingDay').mockRejectedValueOnce(new Error('disk full'))
+    const w = mountPlan()
+    await w.find('[data-test="goal-month-day-2026-10-05"]').trigger('click')
+    await flushPromises()
+    expect(useWorkingDaysStore().workingDaysOf('2026-10').has('2026-10-05')).toBe(true)
+    expect(useToastsStore().items.map((t) => t.message)).toEqual([
+      'Could not save the working day: disk full',
+    ])
   })
 })

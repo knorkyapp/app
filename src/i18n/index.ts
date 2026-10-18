@@ -872,6 +872,7 @@ const en = {
     dayTracked: 'tracked',
     dayPlanned: 'planned',
     dayOff: 'not a working day',
+    dayToggleFailed: 'Could not save the working day: {message}',
   },
   // nested (not flat dotted keys): command.labelKey is `cmd.${id}` and vue-i18n
   // resolves that as a path, so e.g. "search.open" must live at cmd.search.open
@@ -1201,6 +1202,9 @@ const en = {
       entryOpen: 'A time entry on {task} started at {start} on {date}',
       break: 'A break from {start} to {end} on {date}',
       breakOpen: 'A break started at {start} on {date}',
+      workingDay: 'Making {date} a working day',
+      dayOff: 'Making {date} a day off',
+      workingDayUnknown: 'A change to the working days on {date}',
       task: 'The task {name}',
       project: 'The project {name}',
       client: 'The client {name}',
@@ -2120,6 +2124,7 @@ const de: typeof en = {
     dayTracked: 'erfasst',
     dayPlanned: 'geplant',
     dayOff: 'kein Arbeitstag',
+    dayToggleFailed: 'Der Arbeitstag konnte nicht gespeichert werden: {message}',
   },
   cmd: {
     search: { open: 'Aufgaben suchen' },
@@ -2457,6 +2462,9 @@ const de: typeof en = {
       entryOpen: 'Ein Zeiteintrag bei {task}, begonnen um {start} am {date}',
       break: 'Eine Pause von {start} bis {end} am {date}',
       breakOpen: 'Eine Pause, begonnen um {start} am {date}',
+      workingDay: 'Der {date} als Arbeitstag',
+      dayOff: 'Der {date} als freier Tag',
+      workingDayUnknown: 'Eine Änderung an den Arbeitstagen am {date}',
       task: 'Die Aufgabe {name}',
       project: 'Das Projekt {name}',
       client: 'Der Kunde {name}',

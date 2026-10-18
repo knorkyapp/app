@@ -59,6 +59,30 @@ describe('describeRejection', () => {
     expect(text).toContain(reason)
   })
 
+  it('names a refused working day by its date and what it was made, in English and German', () => {
+    const off = rejection({
+      tableName: 'working_days',
+      rowId: 'w1',
+      op: 'PUT',
+      data: JSON.stringify({ day: '2026-10-05', working: 0 }),
+      code: 400,
+      reason: 'bad',
+    })
+    const on = rejection({
+      tableName: 'working_days',
+      rowId: 'w2',
+      op: 'PUT',
+      data: JSON.stringify({ day: '2026-10-10', working: 1 }),
+      code: 400,
+      reason: 'bad',
+    })
+    // the day reaches the formatter as local midnight, never as UTC
+    expect(describeRejection(off, deps())).toContain('Making 2026-10-05T00:00 a day off')
+    expect(describeRejection(on, deps())).toContain('Making 2026-10-10T00:00 a working day')
+    i18n.global.locale.value = 'de'
+    expect(describeRejection(off, deps())).toContain('Der 2026-10-05T00:00 als freier Tag')
+  })
+
   it('names a refused break by its times, in English and German', () => {
     const finished = rejection({
       tableName: 'breaks',

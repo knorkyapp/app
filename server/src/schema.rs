@@ -6,9 +6,9 @@ use std::collections::HashMap;
 
 use sqlx::PgPool;
 
-/// The twelve tables PowerSync replicates, in the app's own order
+/// The thirteen tables PowerSync replicates, in the app's own order
 /// (`src/storage/schema.sql`).
-pub const SYNCED_TABLES: [&str; 12] = [
+pub const SYNCED_TABLES: [&str; 13] = [
     "workspaces",
     "clients",
     "client_goals",
@@ -21,6 +21,7 @@ pub const SYNCED_TABLES: [&str; 12] = [
     "saved_views",
     "invoice_exports",
     "breaks",
+    "working_days",
 ];
 
 /// A coarse type class, enough to reject a value of the wrong shape. Postgres
@@ -38,7 +39,7 @@ pub enum ColumnType {
 /// not part of the surface a PUT/PATCH can name.
 pub type Columns = HashMap<&'static str, HashMap<String, ColumnType>>;
 
-/// Loads the current shape of the twelve synced tables from
+/// Loads the current shape of the thirteen synced tables from
 /// `information_schema.columns`. Run once at startup; the schema does not
 /// change while the service is running.
 pub async fn load(pool: &PgPool) -> Result<Columns, sqlx::Error> {

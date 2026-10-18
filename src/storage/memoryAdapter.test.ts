@@ -3,9 +3,11 @@ import { createMemoryAdapter } from './memoryAdapter'
 import type { Clock, IdGen } from './Repository'
 import { repositoryContract } from './repository.contract'
 import { breaksContract } from './breaks.contract'
+import { workingDaysContract } from './workingDays.contract'
 
 repositoryContract('memoryAdapter', createMemoryAdapter)
 breaksContract('memoryAdapter', createMemoryAdapter)
+workingDaysContract('memoryAdapter', createMemoryAdapter)
 
 /** Deterministic seams. */
 function fixtures() {
