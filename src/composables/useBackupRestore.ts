@@ -19,6 +19,9 @@ import {
   NEWER_BACKUP,
   SYNC_ACTIVE_RESTORE,
 } from '@/storage/sql/tableDump'
+import { createLogger } from '@/utils/log'
+
+const log = createLogger('backup')
 
 /** The format a restore saves the current data in first: the one that loses nothing. */
 const SAFETY_FORMAT = 'complete-v1'
@@ -112,7 +115,7 @@ export function useBackupRestore(reload: () => void = () => window.location.relo
     summary.value = null
     phase.value = 'idle'
     error.value = messageFor(err)
-    console.error('restore:', err)
+    log.error('could not restore the backup', err)
   }
 
   function messageFor(err: unknown): string {

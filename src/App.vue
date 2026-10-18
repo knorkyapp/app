@@ -38,6 +38,9 @@ import AppSidebar from '@/components/sidebar/AppSidebar.vue'
 import FloatingPlayer from '@/components/FloatingPlayer.vue'
 import DemoBanner from '@/components/demo/DemoBanner.vue'
 import DemoWelcomeDialog from '@/components/demo/DemoWelcomeDialog.vue'
+import { createLogger } from '@/utils/log'
+
+const log = createLogger('app')
 
 const clients = useClientsStore()
 const ui = useUiStore()
@@ -88,12 +91,12 @@ onMounted(async () => {
   try {
     await account.load()
   } catch (e) {
-    console.error('could not start the account store', e)
+    log.error('could not start the account store', e)
   }
   try {
     await sync.load() // after the account store
   } catch (e) {
-    console.error('could not start the sync store', e)
+    log.error('could not start the sync store', e)
   }
   await firstSync.openAtLaunch()
   await Promise.all([

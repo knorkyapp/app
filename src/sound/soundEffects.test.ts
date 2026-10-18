@@ -98,7 +98,10 @@ describe('soundEffects', () => {
     expect(() => playSoundEffect('start')).not.toThrow()
     await vi.runAllTimersAsync()
     expect(played).toEqual([])
-    expect(warn).toHaveBeenCalledWith('could not read the own start sound', expect.any(Error))
+    expect(warn).toHaveBeenCalledWith(
+      'sound: could not read the own start sound',
+      expect.any(Error),
+    )
   })
 
   it('previews a sound that no moment uses', () => {
@@ -112,6 +115,6 @@ describe('soundEffects', () => {
     useSettingsStore().doneSound = 'bong'
     expect(() => playSoundEffect('done')).not.toThrow()
     await vi.runAllTimersAsync()
-    expect(warn).toHaveBeenCalledWith('could not play the bong sound', expect.any(Error))
+    expect(warn).toHaveBeenCalledWith('sound: could not play the bong sound', expect.any(Error))
   })
 })

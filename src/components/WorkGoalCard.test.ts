@@ -167,10 +167,11 @@ describe('WorkGoalCard', () => {
       expect(w.find('[data-test="goal-pick-g4800"]').classes()).toContain('active')
     })
 
-    it('offers the one goal next to Custom when there is only one goal', () => {
+    it('offers the one goal next to a custom target when there is only one goal', () => {
       const w = mountCard({ ...base, goals: [goal(3600, 'Minimum')] })
       const pick = w.find('[data-test="goal-pick"]')
-      expect(pick.findAll('button').map((b) => b.text())).toEqual(['Minimum', 'Custom'])
+      const names = pick.findAll('button').map((b) => b.attributes('aria-label') ?? b.text())
+      expect(names).toEqual(['Minimum', 'Try another monthly target'])
       expect(pick.find('button.active').text()).toBe('Minimum')
       expect(w.find('[data-test="goal-month-grid"]').exists()).toBe(true)
     })

@@ -24,6 +24,13 @@ Text you come across that does not — a hard-coded string, a fallback like
 never left for later. The data layer returns data, not words: labels belong
 to the screen that shows them. How: `.claude/skills/translate-on-sight/`.
 
+## Logging
+
+Log through `createLogger('<area>')` (`src/utils/log.ts`), never bare
+`console.*`; ESLint's `no-console` refuses it outside tests. On the desktop
+the messages also land in the app's log file, next to the Rust side's. Never
+log a secret: no token, key, or whole API response.
+
 ## Pause or stop
 
 Both end the running time the same way; the icon tells the user what to

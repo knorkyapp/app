@@ -15,6 +15,9 @@
 
 import { invoke } from '@tauri-apps/api/core'
 import { isTauri } from '@/storage'
+import { createLogger } from '@/utils/log'
+
+const log = createLogger('server clock')
 
 /** Measurements this close to the offset in use change nothing. */
 export const TOLERANCE_MS = 2_000
@@ -79,7 +82,7 @@ export async function measureOffset(read: ReadServerClock): Promise<number | nul
   }
   const offset = offsetFrom(samples)
   if (offset === null && lastError !== null) {
-    console.warn('server clock: could not read the data server’s time', lastError)
+    log.warn('could not read the data server’s time', lastError)
   }
   return offset
 }
