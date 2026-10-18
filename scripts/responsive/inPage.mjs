@@ -1,0 +1,161 @@
+// Functions the responsive audit runs inside the page (page.evaluate). Each
+// one is self-contained: Playwright sends its source text, not its closure.
+
+/** The first ids of each list, read from the Pinia stores. */
+export function readIds() {
+  const stores = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s
+  const first = (name) => {
+    const s = stores.get(name)
+    return (s?.items ?? s?.all ?? s?.tasks ?? [])[0]?.id
+  }
+  return {
+    client: first('clients'),
+    project: first('projects'),
+    workspace: first('workspaces'),
+    // the task list loads per project; the lookup holds every task seen so far
+    task: first('tasks') ?? [...(stores.get('tasks')?.lookup?.values() ?? [])][0]?.id,
+  }
+}
+
+/** Opens a route through the app's own router. */
+export function go(route) {
+  return document.querySelector('#app').__vue_app__.config.globalProperties.$router.push(route)
+}
+
+/**
+ * The visible elements that reach past either side of the screen. One inside
+ * a box that clips or scrolls sideways, and that box itself fits, is fine:
+ * that is a scroller doing its job.
+ */
+export function measure() {
+  const vw = window.innerWidth
+  const offenders = []
+  for (const el of document.querySelectorAll('body *')) {
+    const cs = getComputedStyle(el)
+    if (cs.display === 'none' || cs.visibility === 'hidden') continue
+    if (el.closest('.sidebar.drawer:not(.open)')) continue
+    const r = el.getBoundingClientRect()
+    if (r.width === 0 || r.height === 0) continue
+    if (r.right <= vw + 1 && r.left >= -1) continue
+    let clipped = false
+    for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+      if (getComputedStyle(a).overflowX === 'visible') continue
+      const ar = a.getBoundingClientRect()
+      if (ar.right <= vw + 1 && ar.left >= -1) {
+        clipped = true
+        break
+      }
+    }
+    if (clipped) continue
+    const classes = typeof el.className === 'string' ? el.className.trim().split(/\s+/) : []
+    const name = [el.tagName.toLowerCase(), ...classes.slice(0, 3)].join('.')
+    offenders.push(
+      `${name}${el.dataset.test ? `[${el.dataset.test}]` : ''} ${Math.round(r.left)}..${Math.round(r.right)}`,
+    )
+  }
+  const scroller = document.querySelector('.page-scroll')
+  return {
+    path: location.pathname,
+    tooWide: offenders.slice(0, 5),
+    height: scroller ? scroller.scrollHeight : document.documentElement.scrollHeight,
+  }
+}
+
+/**
+ * Sets one piece of state: a component's setup state (`target` is its file
+ * name, such as `DashboardView.vue`) or a Pinia store's (`store:<id>`). A
+ * value of `'$task'` or `'$today'`, also as an object's field, becomes the
+ * first task's id or today's date. Returns 'ok', or why it could not.
+ */
+export function setState({ target, key, value }) {
+  const app = document.querySelector('#app').__vue_app__
+  const stores = app.config.globalProperties.$pinia._s
+  const resolve = (v) =>
+    v === '$task'
+      ? [...stores.get('tasks').lookup.values()][0]?.id
+      : v === '$today'
+        ? new Date().toLocaleDateString('sv')
+        : v
+  const resolved =
+    value && typeof value === 'object'
+      ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, resolve(v)]))
+      : resolve(value)
+
+  if (target.startsWith('store:')) {
+    const store = stores.get(target.slice(6))
+    if (!store) return `no store ${target}`
+    store[key] = resolved
+    return 'ok'
+  }
+  const find = (vnode) => {
+    if (!vnode) return null
+    if (vnode.component) {
+      const c = vnode.component
+      const file = c.type.__file?.split('/').pop() ?? c.type.name
+      return file === target ? c : find(c.subTree)
+    }
+    if (vnode.suspense?.activeBranch) return find(vnode.suspense.activeBranch)
+    if (Array.isArray(vnode.children))
+      for (const child of vnode.children) {
+        const hit = find(child)
+        if (hit) return hit
+      }
+    return null
+  }
+  const root = app._instance
+  const inst = (root.type.__file?.split('/').pop() === target && root) || find(root.subTree)
+  if (!inst) return `no component ${target} on this page`
+  inst.setupState[key] = resolved
+  return 'ok'
+}
+
+/**
+ * Controls that lie on top of each other in the bars and setting rows: an
+ * item squeezed out of its place slides under its neighbour without ever
+ * leaving the screen, so `measure` does not see it.
+ */
+export function overlaps() {
+  const SCOPES = '.titlebar, .statusbar, .setting-row'
+  const ITEMS = 'button, a, input, select, .setting-label, .sb-crumbs'
+  const found = []
+  const describe = (el) =>
+    el.dataset.test ??
+    [el.tagName.toLowerCase(), ...(el.className?.toString().trim().split(/\s+/) ?? [])]
+      .slice(0, 2)
+      .join('.')
+  // the part of an element that shows: cut down by every box that clips it
+  const shown = (el, scope) => {
+    const r = el.getBoundingClientRect()
+    const box = { left: r.left, right: r.right, top: r.top, bottom: r.bottom }
+    for (let a = el.parentElement; a && a !== scope.parentElement; a = a.parentElement) {
+      if (getComputedStyle(a).overflowX === 'visible') continue
+      const c = a.getBoundingClientRect()
+      box.left = Math.max(box.left, c.left)
+      box.right = Math.min(box.right, c.right)
+    }
+    return box
+  }
+  for (const scope of document.querySelectorAll(SCOPES)) {
+    const items = [...scope.querySelectorAll(ITEMS)].filter((el) => {
+      const cs = getComputedStyle(el)
+      const r = el.getBoundingClientRect()
+      return cs.visibility !== 'hidden' && cs.display !== 'none' && r.width > 0 && r.height > 0
+    })
+    // a word wider than its squeezed box spills out of it, over whatever is next
+    for (const el of items)
+      if (el.scrollWidth > el.clientWidth + 2 && getComputedStyle(el).overflowX === 'visible')
+        found.push(`${describe(el)}: text spills out (${el.scrollWidth - el.clientWidth} px)`)
+    for (let i = 0; i < items.length; i++)
+      for (let j = i + 1; j < items.length; j++) {
+        const a = items[i]
+        const b = items[j]
+        if (a.contains(b) || b.contains(a)) continue
+        const ra = shown(a, scope)
+        const rb = shown(b, scope)
+        const w = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left)
+        const h = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top)
+        if (w > 2 && h > 2) found.push(`${describe(a)} over ${describe(b)} (${Math.round(w)} px)`)
+      }
+  }
+  return found.slice(0, 5)
+}
