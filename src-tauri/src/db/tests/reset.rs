@@ -344,3 +344,15 @@ fn wipe_and_rebuild_clear_breaks() {
     rebuild_database(&c).unwrap();
     assert_eq!(count_rows(&c, "breaks"), 0);
 }
+
+#[test]
+fn wipe_and_rebuild_clear_working_days() {
+    let c = mem();
+    rows::insert(&c, "working_days", &[]);
+    wipe_all_data(&c).unwrap();
+    assert_eq!(count_rows(&c, "working_days"), 0);
+
+    rows::insert(&c, "working_days", &[]);
+    rebuild_database(&c).unwrap();
+    assert_eq!(count_rows(&c, "working_days"), 0);
+}

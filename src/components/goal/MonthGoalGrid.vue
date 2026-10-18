@@ -5,7 +5,8 @@ import { metDayShare, type MonthPlanDay } from '@/utils/workGoal'
 import { weekdayIndex } from '@/utils/week'
 import { useFormat } from '@/composables/useFormat'
 import { useSettingsStore } from '@/stores/settings'
-import { useViewStore } from '@/stores/view'
+import { useWorkingDaysStore } from '@/stores/workingDays'
+import { useToastsStore } from '@/stores/toasts'
 import MonthGoalDay from './MonthGoalDay.vue'
 
 // The month plan's calendar: a week per row, from the configured first day.
@@ -13,7 +14,8 @@ const props = defineProps<{ days: MonthPlanDay[] }>()
 
 const { t } = useI18n()
 const settings = useSettingsStore()
-const viewState = useViewStore()
+const workingDays = useWorkingDaysStore()
+const toasts = useToastsStore()
 const fmt = useFormat()
 
 // localized short weekday names, starting on the week-start setting
@@ -23,6 +25,15 @@ const weekdayNames = computed(() => {
   const firstDay = fmt.weekStart.value === 'sunday' ? 7 : 1
   return Array.from({ length: 7 }, (_, i) => f.format(new Date(2024, 0, firstDay + i)))
 })
+
+// a tap switches the day in or out at once; a failed save puts it back and says so
+async function toggle(dateKey: string) {
+  try {
+    await workingDays.toggle(dateKey)
+  } catch (e) {
+    toasts.show({ message: t('goal.dayToggleFailed', { message: (e as Error).message }) })
+  }
+}
 
 /** Which grid column a month-plan day's cell starts in, per the week-start setting. */
 const columnOf = (d: { dateKey: string }) =>
@@ -77,7 +88,7 @@ const cells = computed(() => {
       :key="d.dateKey"
       :day="d"
       :column="d.dayOfMonth === 1 ? columnOf(d) : undefined"
-      @toggle="viewState.toggleWorkingDay(d.dateKey)"
+      @toggle="toggle(d.dateKey)"
     />
   </div>
 </template>

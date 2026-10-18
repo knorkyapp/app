@@ -4,6 +4,7 @@ import { createRouter, createMemoryHistory } from 'vue-router'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
+import { useWorkingDaysStore } from '@/stores/workingDays'
 import { useTimerStore } from '@/stores/timer'
 import { useTasksStore } from '@/stores/tasks'
 import { useViewStore } from '@/stores/view'
@@ -267,7 +268,7 @@ describe('TodayTotal', () => {
       // every day a working day, so a weekend run measures the same as a weekday
       const now = new Date()
       for (const d of monthDays(now).filter((d) => d.isWeekend)) {
-        useViewStore().toggleWorkingDay(d.dateKey)
+        await useWorkingDaysStore().toggle(d.dateKey)
       }
       await useTasksStore().loadAll()
       wrapper = mountIt()

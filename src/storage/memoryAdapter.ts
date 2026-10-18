@@ -1,5 +1,6 @@
 import type {
   Break,
+  WorkingDay,
   Client,
   ClientGoal,
   ClientUpdate,
@@ -22,6 +23,7 @@ import type {
 } from '@/domain/types'
 import {
   breakEditSchema,
+  dayKeySchema,
   entryEditSchema,
   newClientSchema,
   newEntrySchema,
@@ -231,6 +233,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
   const taskTags = new Map<string, string[]>() // taskId -> tagIds
   const invoiceExports = new Map<string, InvoiceExport>()
   const breaks = new Map<string, Break>()
+  const workingDays = new Map<string, WorkingDay>() // by day: no two devices here
 
   const live = <T extends { deletedAt: string | null }>(rows: Iterable<T>): T[] =>
     [...rows].filter((r) => r.deletedAt === null)
@@ -1309,6 +1312,23 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       return live(breaks.values())
         .filter((b) => b.startTime < toIso && (b.endTime === null || b.endTime > fromIso))
         .sort((a, b) => a.startTime.localeCompare(b.startTime))
+    },
+
+    // ---- working days ---- (mirrors src/storage/sql/workingDays.ts)
+    async listWorkingDays() {
+      return live(workingDays.values()).sort((a, b) => a.day.localeCompare(b.day))
+    },
+    async setWorkingDay(day: string, working: boolean) {
+      dayKeySchema.parse(day)
+      const now = clock.nowIso()
+      const current = workingDays.get(day)
+      const next: WorkingDay = current
+        ? current.working === working
+          ? current
+          : { ...current, working, updatedAt: now }
+        : { id: ids.next(), day, working, createdAt: now, updatedAt: now, deletedAt: null }
+      workingDays.set(day, next)
+      return next
     },
 
     // ---- search ----

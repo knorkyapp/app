@@ -120,6 +120,7 @@ describe('dataFingerprint', () => {
     const { repo } = frozen()
     const task = await makeTask(repo, await makeWorkspace(repo))
     await repo.addBreak('', '2025-12-02T12:00:00.000Z', '2025-12-02T12:30:00.000Z', 'Lunch')
+    await repo.setWorkingDay('2025-12-06', true)
     exec(
       repo,
       `INSERT INTO client_goals VALUES ('g1', (SELECT id FROM clients), 'Minimum', 600, ?, ?, NULL, NULL)`,

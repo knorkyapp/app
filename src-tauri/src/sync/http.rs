@@ -28,7 +28,7 @@ use crate::auth::AuthError;
 
 /// The upload protocol this build speaks. The API answers any other with
 /// `426`, and sync pauses until the app is updated.
-pub const PROTOCOL: u32 = 3;
+pub const PROTOCOL: u32 = 4;
 
 const PROTOCOL_HEADER: &str = "X-Sync-Protocol";
 const DEVICE_HEADER: &str = "X-Sync-Device";

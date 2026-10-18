@@ -27,6 +27,7 @@ export const DUMP_TABLES = [
   'breaks',
   'saved_views',
   'invoice_exports',
+  'working_days',
 ] as const
 
 export type DumpTable = (typeof DUMP_TABLES)[number]

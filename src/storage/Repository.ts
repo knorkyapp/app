@@ -16,6 +16,7 @@ import type {
   Task,
   TaskFilter,
   TimeEntry,
+  WorkingDay,
   Workspace,
 } from '@/domain/types'
 import { uuid } from '@/utils/uuid'
@@ -322,6 +323,10 @@ export interface Repository {
   runningBreak(): Promise<Break | null>
   latestFinishedBreak(): Promise<Break | null> // the one that ended last
   listBreaks(fromIso: string, toIso: string): Promise<Break[]> // overlapping the range, oldest first
+
+  // working days — the month plan's changed days (see src/stores/workingDays.ts)
+  listWorkingDays(): Promise<WorkingDay[]> // one per day, the newest where a day has several, by day
+  setWorkingDay(day: string, working: boolean): Promise<WorkingDay> // day: YYYY-MM-DD, local
 
   // search
   search(query: string): Promise<SearchResult[]>

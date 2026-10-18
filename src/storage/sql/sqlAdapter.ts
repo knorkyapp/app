@@ -13,6 +13,7 @@ import * as tableDump from './tableDump'
 import * as tags from './tags'
 import * as taskLinks from './taskLinks'
 import * as tasks from './tasks'
+import * as workingDays from './workingDays'
 import * as workspaces from './workspaces'
 
 /**
@@ -111,6 +112,8 @@ export function createSqlAdapter(
     runningBreak: () => breaks.runningBreak(ctx),
     latestFinishedBreak: () => breaks.latestFinishedBreak(ctx),
     listBreaks: (fromIso, toIso) => breaks.listBreaks(ctx, fromIso, toIso),
+    listWorkingDays: () => workingDays.listWorkingDays(ctx),
+    setWorkingDay: (day, working) => workingDays.setWorkingDay(ctx, day, working),
 
     search: (query) => search.search(ctx, query),
 

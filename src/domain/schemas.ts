@@ -155,6 +155,16 @@ export const breakEditSchema = z
     path: ['endTime'],
   })
 
+/** A local calendar day, YYYY-MM-DD, that exists (no 2026-02-30). */
+export const dayKeySchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'day must be YYYY-MM-DD')
+  .refine((v) => {
+    const [y, m, d] = v.split('-').map(Number)
+    const date = new Date(y, m - 1, d)
+    return date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d
+  }, 'day must be a real date')
+
 export const newTagSchema = z.object({
   workspaceId: z.string().min(1),
   name: z.string().trim().min(1, 'name is required').max(40),

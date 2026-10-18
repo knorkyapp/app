@@ -35,6 +35,7 @@ async function seedEveryTable(repo: TestSqlRepository): Promise<void> {
     note: '',
   })
   await repo.addBreak('', '2025-12-02T12:00:00.000Z', '2025-12-02T12:30:00.000Z', 'Lunch')
+  await repo.setWorkingDay('2025-12-06', true)
   exec(
     repo,
     `INSERT INTO client_goals VALUES ('g1', ?, 'Minimum', 600, ?, ?, NULL, NULL)`,
@@ -109,6 +110,7 @@ describe('restoring a dump', () => {
     expect(everything(repo)).toEqual(before)
     expect(counts.time_entries).toBe(2)
     expect(counts.invoice_exports).toBe(1)
+    expect(counts.working_days).toBe(1)
   })
 
   it('restores into an empty database', async () => {

@@ -1,5 +1,5 @@
 //! `GET /sync/status` -- whether the caller has any synced data yet, and how
-//! many rows across the twelve synced tables. Lets the app show a
+//! many rows across the thirteen synced tables. Lets the app show a
 //! "nothing here yet" state before the first sync completes, without waiting
 //! on PowerSync itself.
 
@@ -28,7 +28,7 @@ pub async fn status(State(state): State<AppState>, AuthUser(sub): AuthUser) -> i
     }
 }
 
-/// The caller's total row count across the twelve synced tables. Table names
+/// The caller's total row count across the thirteen synced tables. Table names
 /// come only from `SYNCED_TABLES` -- a compile-time constant, never the
 /// request -- so building this query by string concatenation is safe;
 /// `user_id` is still always a bound parameter.

@@ -119,6 +119,13 @@ pub static MIGRATIONS: &[Migration] = &[
             "../migrations/0005_task_links_many.sql"
         ))],
     },
+    Migration {
+        version: 6,
+        name: "working_days",
+        steps: &[Step::Sql(include_str!(
+            "../migrations/0006_working_days.sql"
+        ))],
+    },
 ];
 
 /// The highest version in a list. Written once and shared with `run`, so the
@@ -797,7 +804,7 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(run(&c, MIGRATIONS).unwrap(), 5);
+        assert_eq!(run(&c, &MIGRATIONS[..5]).unwrap(), 5);
 
         // a second issue of the same tracker on the same task
         c.execute(

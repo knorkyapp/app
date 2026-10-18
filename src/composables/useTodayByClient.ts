@@ -4,7 +4,7 @@ import { useClientsStore } from '@/stores/clients'
 import { useProjectsStore } from '@/stores/projects'
 import { useTasksStore } from '@/stores/tasks'
 import { useTimerStore } from '@/stores/timer'
-import { useViewStore } from '@/stores/view'
+import { useWorkingDaysStore } from '@/stores/workingDays'
 import { clockNow } from '@/utils/clock'
 import {
   finishedMsInRange,
@@ -47,7 +47,7 @@ export function useTodayByClient(rows: Ref<TodayRow[]>, now: Ref<number>) {
   const projects = useProjectsStore()
   const tasks = useTasksStore()
   const timer = useTimerStore()
-  const view = useViewStore()
+  const workingDays = useWorkingDaysStore()
   const monthEntries = ref<TimeEntry[]>([])
 
   const clientOf = (taskId: string): string | null => {
@@ -102,7 +102,7 @@ export function useTodayByClient(rows: Ref<TodayRow[]>, now: Ref<number>) {
               monthMsOf(client.id),
               ms,
               client.goals,
-              view.workingDaysOf(monthKeyOf(at)),
+              workingDays.workingDaysOf(monthKeyOf(at)),
               at,
             )
           : []

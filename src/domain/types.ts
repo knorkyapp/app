@@ -122,6 +122,20 @@ export interface TimeEntry {
  * time entry, so no sum of work time can include it. No task, no workspace:
  * a break belongs to the person. Length is always end − start.
  */
+/**
+ * A day of the month plan the user changed: whether it is a working day.
+ * A day with no such record is one if it falls Monday to Friday.
+ */
+export interface WorkingDay {
+  id: string
+  /** local date, YYYY-MM-DD */
+  day: string
+  working: boolean
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
 export interface Break {
   id: string
   startTime: string
