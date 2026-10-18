@@ -98,7 +98,10 @@ describe('soundEffects', () => {
     expect(() => playSoundEffect('start')).not.toThrow()
     await vi.runAllTimersAsync()
     expect(played).toEqual([])
-    expect(warn).toHaveBeenCalledWith('sound: could not read the own start sound', expect.any(Error))
+    expect(warn).toHaveBeenCalledWith(
+      'sound: could not read the own start sound',
+      expect.any(Error),
+    )
   })
 
   it('previews a sound that no moment uses', () => {
