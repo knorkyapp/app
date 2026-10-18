@@ -25,7 +25,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "tauri": "tauri",
-    "icons": "node scripts/icons.mjs"
+    "icons": "node scripts/icons.mjs",
+    "audit:phone": "node scripts/responsive-audit.mjs"
   },
   "dependencies": {
     "@fontsource/fira-code": "^5.3.0",

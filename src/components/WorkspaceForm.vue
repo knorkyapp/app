@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { Smile, Check } from '@lucide/vue'
+import { Smile } from '@lucide/vue'
 import type { Workspace } from '@/domain/types'
 import { isTauri } from '@/storage'
+import { DEFAULT_COLOR } from '@/config/colors'
+import ColorSwatches from '@/components/ColorSwatches.vue'
+import IdentityPreview from '@/components/IdentityPreview.vue'
 
 export interface WorkspaceFormPayload {
   name: string
@@ -19,19 +22,9 @@ const emit = defineEmits<{
   'can-save': [boolean]
 }>()
 
-const PRESETS = [
-  '#3257e8',
-  '#1f9d57',
-  '#d23b3b',
-  '#e8a13c',
-  '#8b5cf6',
-  '#0ea5e9',
-  '#ec4899',
-  '#64748b',
-]
 const name = ref(props.initial?.name ?? '')
 const icon = ref(props.initial?.icon ?? '')
-const color = ref(props.initial?.color ?? PRESETS[0])
+const color = ref(props.initial?.color ?? DEFAULT_COLOR)
 const rate = ref<number | null>(
   props.initial?.hourlyRateCents != null ? props.initial.hourlyRateCents / 100 : null,
 )
@@ -96,15 +89,13 @@ defineExpose({ submit })
 <template>
   <form class="cform" @submit.prevent="submit">
     <!-- live identity preview — driven by the chosen color -->
-    <div class="preview" :style="{ '--c': color }">
-      <span class="preview-dot" :style="{ background: color }">{{ icon || '·' }}</span>
-      <div class="preview-text">
-        <span class="preview-name" :class="{ empty: !name }">
-          {{ name || $t('workspace.namePlaceholder') }}
-        </span>
-        <span v-if="ratePreview" class="preview-sub">{{ ratePreview }}</span>
-      </div>
-    </div>
+    <IdentityPreview
+      :name="name"
+      :icon="icon"
+      :color="color"
+      :rate="ratePreview"
+      :placeholder="$t('workspace.namePlaceholder')"
+    />
 
     <!-- name + icon -->
     <label class="field">
@@ -140,22 +131,7 @@ defineExpose({ submit })
     <!-- color -->
     <div class="field">
       <span class="lbl">{{ $t('workspace.color') }}</span>
-      <div class="swatches">
-        <button
-          v-for="c in PRESETS"
-          :key="c"
-          type="button"
-          class="swatch-btn"
-          :class="{ sel: color === c }"
-          :style="{ background: c }"
-          :data-test="`color-${c}`"
-          :aria-label="`Color ${c}`"
-          :aria-pressed="color === c"
-          @click="color = c"
-        >
-          <Check v-if="color === c" :size="16" :stroke-width="3" class="swatch-check" />
-        </button>
-      </div>
+      <ColorSwatches v-model="color" />
     </div>
 
     <!-- billing -->
@@ -187,64 +163,6 @@ defineExpose({ submit })
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
-}
-
-/* ---- live preview hero (tinted by the chosen color) ---- */
-.preview {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-6);
-  border: 1px solid color-mix(in srgb, var(--c) 32%, var(--border));
-  border-radius: var(--radius);
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--c) 20%, var(--surface)),
-    color-mix(in srgb, var(--c) 7%, var(--surface))
-  );
-  transition:
-    background 0.25s ease,
-    border-color 0.25s ease;
-}
-.preview-dot {
-  width: 56px;
-  height: 56px;
-  flex: 0 0 auto;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 28px;
-  line-height: 1;
-  color: #fff;
-  box-shadow: 0 6px 18px color-mix(in srgb, var(--c) 40%, transparent);
-  transition:
-    background 0.25s ease,
-    box-shadow 0.25s ease;
-}
-.preview-text {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-.preview-name {
-  font-size: 1.4rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.preview-name.empty {
-  color: var(--text-muted);
-  font-weight: 500;
-}
-.preview-sub {
-  font-size: 0.82rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: color-mix(in srgb, var(--c) 65%, var(--text));
 }
 
 /* ---- fields ---- */
@@ -302,53 +220,6 @@ defineExpose({ submit })
 }
 .cur {
   width: 6rem;
-}
-.swatches {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-}
-.swatch-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  border-radius: 50%;
-  border: 2px solid transparent;
-  cursor: pointer;
-  color: #fff;
-  box-shadow: 0 0 0 1px var(--border);
-  transition:
-    transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1),
-    box-shadow 0.14s ease;
-}
-.swatch-btn:hover {
-  transform: scale(1.14);
-}
-.swatch-btn:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 55%, transparent);
-}
-.swatch-btn.sel {
-  transform: scale(1.14);
-  box-shadow:
-    0 0 0 2px var(--surface),
-    0 0 0 4px var(--text);
-}
-.swatch-check {
-  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
-}
-@media (prefers-reduced-motion: reduce) {
-  .swatch-btn,
-  .preview,
-  .preview-dot {
-    transition: none;
-  }
-  .swatch-btn:hover {
-    transform: none;
-  }
 }
 .sr-only {
   position: absolute;

@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { DEFAULT_COLOR } from '@/config/colors'
+import ColorSwatches from '@/components/ColorSwatches.vue'
 
 const props = defineProps<{
   initialName?: string
@@ -9,18 +11,8 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ submit: [{ name: string; color: string }]; close: [] }>()
 
-const PRESETS = [
-  '#3257e8',
-  '#1f9d57',
-  '#d23b3b',
-  '#e8a13c',
-  '#8b5cf6',
-  '#0ea5e9',
-  '#ec4899',
-  '#64748b',
-]
 const name = ref(props.initialName ?? '')
-const color = ref(props.initialColor ?? PRESETS[0])
+const color = ref(props.initialColor ?? DEFAULT_COLOR)
 
 const vFocus = { mounted: (el: HTMLInputElement) => el.focus() }
 
@@ -48,19 +40,7 @@ function submit() {
         </label>
         <div class="field">
           <span class="lbl">{{ $t('project.color') }}</span>
-          <div class="swatches">
-            <button
-              v-for="c in PRESETS"
-              :key="c"
-              type="button"
-              class="swatch-btn"
-              :class="{ sel: color === c }"
-              :style="{ background: c }"
-              :data-test="`color-${c}`"
-              :aria-label="`${$t('project.color')} ${c}`"
-              @click="color = c"
-            />
-          </div>
+          <ColorSwatches v-model="color" />
         </div>
         <div class="choices">
           <button type="button" data-test="project-create" @click="submit">
@@ -100,27 +80,6 @@ function submit() {
 }
 .field input {
   width: 100%;
-}
-.swatches {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.swatch-btn {
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border-radius: 50%;
-  border: 2px solid transparent;
-  cursor: pointer;
-  box-shadow: 0 0 0 1px var(--border);
-}
-.swatch-btn:hover {
-  transform: scale(1.1);
-}
-.swatch-btn.sel {
-  border-color: var(--surface);
-  box-shadow: 0 0 0 2px var(--text);
 }
 .choices {
   display: flex;

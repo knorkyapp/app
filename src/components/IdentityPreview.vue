@@ -1,20 +1,28 @@
 <script setup lang="ts">
-// The client form's live identity card, tinted by the chosen colour.
-defineProps<{
+import { computed } from 'vue'
+import { entityGlyph } from '@/utils/glyph'
+
+// A form's live identity card, tinted by the chosen colour. Without an icon
+// the avatar shows the same letter the sidebar draws for the name.
+const props = defineProps<{
   name: string
-  icon: string
+  icon?: string
   color: string
   /** "95 EUR / h", or empty when no rate is set. */
-  rate: string
+  rate?: string
+  /** Shown in place of the name while it is empty. */
+  placeholder: string
 }>()
+
+const glyph = computed(() => entityGlyph(props.name, props.icon) || '·')
 </script>
 
 <template>
   <div class="preview" :style="{ '--c': color }">
-    <span class="preview-dot" :style="{ background: color }">{{ icon || '·' }}</span>
+    <span class="preview-dot" :style="{ background: color }">{{ glyph }}</span>
     <div class="preview-text">
       <span class="preview-name" :class="{ empty: !name }">
-        {{ name || $t('client.namePlaceholder') }}
+        {{ name || placeholder }}
       </span>
       <span v-if="rate" class="preview-sub">{{ rate }}</span>
     </div>

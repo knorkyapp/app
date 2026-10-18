@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { Check } from '@lucide/vue'
+import { COLOR_PRESETS } from '@/config/colors'
 
-// A row of preset colours to pick one from.
+// The row of preset colours the forms pick from.
 const color = defineModel<string>({ required: true })
-defineProps<{ presets: readonly string[] }>()
 </script>
 
 <template>
   <div class="swatches">
     <button
-      v-for="c in presets"
+      v-for="c in COLOR_PRESETS"
       :key="c"
       type="button"
       class="swatch-btn"
@@ -26,17 +26,19 @@ defineProps<{ presets: readonly string[] }>()
 </template>
 
 <style scoped>
+/* One row, always: on a narrow phone the gaps and then the swatches shrink,
+   instead of the eighth one wrapping onto a line of its own. */
 .swatches {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
+  gap: clamp(4px, 2.5vw, var(--space-3));
 }
 .swatch-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  flex: 0 1 34px;
+  min-width: 0;
+  aspect-ratio: 1;
   padding: 0;
   border-radius: 50%;
   border: 2px solid transparent;
