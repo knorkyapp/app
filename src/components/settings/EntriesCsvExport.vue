@@ -10,6 +10,9 @@ import { APP_SLUG } from '@/config/app'
 import { clockNow } from '@/utils/clock'
 import { backupDatePart } from '@/utils/backupFile'
 import SettingsCard from '@/components/settings/SettingsCard.vue'
+import { createLogger } from '@/utils/log'
+
+const log = createLogger('csv')
 
 // Every finished time entry as one CSV file, for a spreadsheet or for moving
 // to Toggl Track or Clockify (src/backup/entriesCsv.ts).
@@ -27,7 +30,7 @@ async function exportCsv(): Promise<void> {
     const name = `${APP_SLUG}-time-entries_${backupDatePart(new Date(clockNow()))}.csv`
     if (await saveTextFile(csv, name)) ui.flashStatus(t('settings.exportCsvSaved'))
   } catch (err) {
-    console.error('time entries CSV:', err)
+    log.error('could not export the time entries', err)
     error.value = t('settings.exportCsvFailed', {
       error: err instanceof Error ? err.message : String(err),
     })

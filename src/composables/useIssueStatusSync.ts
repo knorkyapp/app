@@ -19,6 +19,9 @@ import { useProjectsStore } from '@/stores/projects'
 import { useSettingsStore } from '@/stores/settings'
 import { useTaskLinksStore } from '@/stores/taskLinks'
 import { useViewStore } from '@/stores/view'
+import { createLogger } from '@/utils/log'
+
+const log = createLogger('issues')
 
 /** How often the open tasks' issues are read again while the app is in view. */
 export const STATUS_SYNC_INTERVAL_MS = 5 * 60_000
@@ -141,7 +144,7 @@ export function useIssueStatusSync(deps: IssueStatusSyncDeps = liveDeps): void {
         now + (err.retryAfter !== null ? err.retryAfter * 1000 : RATE_LIMIT_PAUSE_MS)
     }
     // offline or a passing API error: the next reason to read tries again
-    console.warn(`could not read the ${source} issue states`, err)
+    log.warn(`could not read the ${source} issue states`, err)
   }
 
   async function run(): Promise<void> {
@@ -166,7 +169,7 @@ export function useIssueStatusSync(deps: IssueStatusSyncDeps = liveDeps): void {
       if (outcome.changes.length > 0 || outcome.linked.length > 0) await links.loadAll()
     } catch (err) {
       // the badges work without it; the next reason to read tries again
-      console.warn('could not read the issue states', err)
+      log.warn('could not read the issue states', err)
     }
   }
 
