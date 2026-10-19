@@ -26,15 +26,35 @@ describe('sound triggers', () => {
     vi.mocked(playSoundEffect).mockClear()
   })
 
-  it('sounds the start of a timer, alone or alongside another', async () => {
+  // the start of work sounds, not every change to what runs
+  it('sounds the start of a timer when nothing ran', async () => {
+    const [a] = await seedTwoTasks()
+    await useTimerStore().start(a, '')
+    expect(vi.mocked(playSoundEffect).mock.calls).toEqual([['start']])
+  })
+
+  it('sounds a start alongside when nothing ran', async () => {
+    const [a] = await seedTwoTasks()
+    await useTimerStore().startAlongside(a, '')
+    expect(vi.mocked(playSoundEffect).mock.calls).toEqual([['start']])
+  })
+
+  it('does not sound a task joining one already running', async () => {
     const [a, b] = await seedTwoTasks()
     const timer = useTimerStore()
     await timer.start(a, '')
-    expect(playSoundEffect).toHaveBeenCalledTimes(1)
-    expect(playSoundEffect).toHaveBeenLastCalledWith('start')
+    vi.mocked(playSoundEffect).mockClear()
     await timer.startAlongside(b, '')
-    expect(playSoundEffect).toHaveBeenCalledTimes(2)
-    expect(playSoundEffect).toHaveBeenLastCalledWith('start')
+    expect(playSoundEffect).not.toHaveBeenCalled()
+  })
+
+  it('does not sound a switch from a running task to another', async () => {
+    const [a, b] = await seedTwoTasks()
+    const timer = useTimerStore()
+    await timer.start(a, '')
+    vi.mocked(playSoundEffect).mockClear()
+    await timer.start(b, '')
+    expect(playSoundEffect).not.toHaveBeenCalled()
   })
 
   it('does not sound a stop', async () => {

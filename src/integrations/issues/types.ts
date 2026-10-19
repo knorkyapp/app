@@ -102,11 +102,19 @@ export type IssueErrorKind = 'auth' | 'rateLimit' | 'network' | 'api'
 export class IssueApiError extends Error {
   readonly kind: IssueErrorKind
   readonly retryAfter: number | null
-  constructor(kind: IssueErrorKind, message: string, retryAfter: number | null = null) {
+  /** the tracker's HTTP status, for an `api` error that has one */
+  readonly status: number | null
+  constructor(
+    kind: IssueErrorKind,
+    message: string,
+    retryAfter: number | null = null,
+    status: number | null = null,
+  ) {
     super(message)
     this.name = 'IssueApiError'
     this.kind = kind
     this.retryAfter = retryAfter
+    this.status = status
   }
 }
 
