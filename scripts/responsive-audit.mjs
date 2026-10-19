@@ -12,7 +12,8 @@
 //   --url <address>   the dev server (default http://localhost:1420)
 //   --width <px>      one width instead of the defaults; may be given more than once
 //   --shots <folder>  also save a screenshot of each page and state there
-//   --states          also open the dialogs and problem states in responsive/states.mjs
+//   --states          also open the dialogs and problem states in responsive/states.mjs,
+//                     and the desktop-only invoice form (responsive/invoice.mjs)
 //   --cdp <address>   audit the desktop app instead, through WebView2's debug port
 //
 // The web run is signed out, on the demo data (`?seed`, "Try it out"), in the
@@ -32,6 +33,7 @@ import path from 'node:path'
 import { parseArgs } from 'node:util'
 import { go, measure, overlaps, readIds, setState } from './responsive/inPage.mjs'
 import { STATES } from './responsive/states.mjs'
+import { fakeDesktopInvoicing, fakeLexwareContact, INVOICE_STATES } from './responsive/invoice.mjs'
 
 const { values } = parseArgs({
   options: {
@@ -109,6 +111,9 @@ function shotPath(width, name) {
   return path.join(values.shots, `${width}-${file}.png`)
 }
 
+/** A screen as tall as the page's content, so one picture shows all of it. */
+const fullHeight = (info) => Math.min(Math.max(HEIGHT, info.height + 220), 5000)
+
 /** Opens each route at this width; `resize` sets the page's size. */
 async function auditPages(page, width, resize) {
   const ids = await page.evaluate(readIds)
@@ -121,18 +126,17 @@ async function auditPages(page, width, resize) {
     const moved = info.path !== route && !values.cdp ? ` (-> ${info.path})` : ''
     report(info.tooWide.length === 0, `${route}${moved}`, info.tooWide)
     if (values.shots) {
-      // the whole page in one picture: as tall as its content
-      await resize(Math.min(Math.max(HEIGHT, info.height + 220), 5000))
+      await resize(fullHeight(info))
       await page.waitForTimeout(300)
       await page.screenshot({ path: shotPath(width, route) })
     }
   }
 }
 
-/** Opens each state of responsive/states.mjs, then undoes it. */
-async function auditStates(context, page, width) {
+/** Opens each state (responsive/states.mjs), then undoes it. */
+async function auditStates(context, page, width, states) {
   let blocking = false
-  for (const state of STATES) {
+  for (const state of states) {
     if (state.signsIn && !blocking) {
       // the faked sign-in must never reach a real server
       await context.route(
@@ -155,10 +159,69 @@ async function auditStates(context, page, width) {
       const info = await page.evaluate(measure)
       info.tooWide.push(...(await page.evaluate(overlaps)))
       report(info.tooWide.length === 0, state.name, info.tooWide)
-      if (values.shots) await page.screenshot({ path: shotPath(width, `state ${state.name}`) })
+      if (values.shots) {
+        await page.setViewportSize({ width, height: fullHeight(info) })
+        await page.waitForTimeout(300)
+        await page.screenshot({ path: shotPath(width, `state ${state.name}`) })
+        await page.setViewportSize({ width, height: HEIGHT })
+      }
     }
     for (const s of state.reset) await page.evaluate(setState, s)
     await page.waitForTimeout(300)
+  }
+}
+
+/** Opens a fresh demo in `context`, at this width. */
+async function openDemo(context) {
+  const page = await context.newPage()
+  // a fresh dev server bundles its dependencies on the first visit, which is slow
+  await page.goto(`${values.url}/?seed`, { waitUntil: 'domcontentloaded', timeout: 120_000 })
+  await page.click('[data-test="demo-welcome-try"]', { timeout: 120_000 })
+  await page.waitForTimeout(2500)
+  return page
+}
+
+/** The invoice form, in a context of its own that fakes the desktop and a Lexware key. */
+async function auditInvoice(browser, width) {
+  const context = await browser.newContext({
+    viewport: { width, height: HEIGHT },
+    hasTouch: true,
+    isMobile: true,
+  })
+  try {
+    const missed = await fakeDesktopInvoicing(context)
+    const page = await openDemo(context)
+    const ids = await page.evaluate(readIds)
+    const route = routesFor(ids).find((r) => r.startsWith('/invoice/'))
+
+    // the first visit: the client has no Lexware contact yet
+    await page.evaluate(go, route)
+    await page.waitForTimeout(SETTLE_MS)
+    if (missed.size) {
+      report(
+        false,
+        'invoice: could not fake the desktop',
+        [...missed].map((p) => `${p} changed`),
+      )
+      return
+    }
+    const blocked = await page.evaluate(measure)
+    blocked.tooWide.push(...(await page.evaluate(overlaps)))
+    report(blocked.tooWide.length === 0, 'invoice: no Lexware contact', blocked.tooWide)
+    if (values.shots) await page.screenshot({ path: shotPath(width, 'state invoice no contact') })
+
+    const contact = await page.evaluate(fakeLexwareContact, ids.client)
+    if (contact !== 'ok') return report(false, 'invoice: could not fake a contact', [contact])
+    // the form reads the contact once, when it opens
+    await page.evaluate(go, '/')
+    await auditStates(
+      context,
+      page,
+      width,
+      INVOICE_STATES.map((s) => ({ ...s, route })),
+    )
+  } finally {
+    await context.close()
   }
 }
 
@@ -171,20 +234,17 @@ async function auditWeb() {
         hasTouch: true,
         isMobile: true,
       })
-      const page = await context.newPage()
-      // a fresh dev server bundles its dependencies on the first visit, which is slow
-      await page.goto(`${values.url}/?seed`, { waitUntil: 'domcontentloaded', timeout: 120_000 })
-      await page.click('[data-test="demo-welcome-try"]', { timeout: 120_000 })
-      await page.waitForTimeout(2500)
+      const page = await openDemo(context)
 
       console.log(`\n${width} px`)
       await auditPages(page, width, (height) => page.setViewportSize({ width, height }))
       if (values.states) {
         console.log(`\n${width} px, states`)
         await page.setViewportSize({ width, height: HEIGHT })
-        await auditStates(context, page, width)
+        await auditStates(context, page, width, STATES)
       }
       await context.close()
+      if (values.states) await auditInvoice(browser, width)
     }
   } finally {
     await browser.close()

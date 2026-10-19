@@ -23,25 +23,44 @@ export function go(route) {
 }
 
 /**
- * The visible elements that reach past either side of the screen. One inside
+ * The visible elements that reach past either side of the screen, or of the
+ * page's scroll region for the elements in it (it ends a few pixels short of
+ * the screen, and cuts off what passes that). One inside
  * a box that clips or scrolls sideways, and that box itself fits, is fine:
- * that is a scroller doing its job.
+ * that is a scroller doing its job. The search stops at the page's own scroll
+ * region: a page that scrolls sideways in it is wider than the screen, and
+ * the app's frame around it hides the rest without scrolling at all.
  */
 export function measure() {
-  const vw = window.innerWidth
+  const screen = { left: 0, right: window.innerWidth }
+  const scroller = document.querySelector('.page-scroll')
+  const region = scroller && {
+    left: scroller.getBoundingClientRect().left + scroller.clientLeft,
+    right: scroller.getBoundingClientRect().left + scroller.clientLeft + scroller.clientWidth,
+  }
+  // a dialog in the page's markup still covers the whole screen
+  const pinned = (el) => {
+    for (let a = el; a && a !== scroller; a = a.parentElement)
+      if (getComputedStyle(a).position === 'fixed') return true
+    return false
+  }
+  const fits = (r, bounds) => r.right <= bounds.right + 1 && r.left >= bounds.left - 1
   const offenders = []
+  const sideways = scroller ? scroller.scrollWidth - scroller.clientWidth : 0
+  if (sideways > 1) offenders.push(`the page scrolls sideways (${sideways} px)`)
   for (const el of document.querySelectorAll('body *')) {
     const cs = getComputedStyle(el)
     if (cs.display === 'none' || cs.visibility === 'hidden') continue
     if (el.closest('.sidebar.drawer:not(.open)')) continue
     const r = el.getBoundingClientRect()
     if (r.width === 0 || r.height === 0) continue
-    if (r.right <= vw + 1 && r.left >= -1) continue
+    const bounds = region && scroller.contains(el) && !pinned(el) ? region : screen
+    if (fits(r, bounds)) continue
     let clipped = false
     for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+      if (a.matches('.page-scroll')) break
       if (getComputedStyle(a).overflowX === 'visible') continue
-      const ar = a.getBoundingClientRect()
-      if (ar.right <= vw + 1 && ar.left >= -1) {
+      if (fits(a.getBoundingClientRect(), bounds)) {
         clipped = true
         break
       }
@@ -53,7 +72,6 @@ export function measure() {
       `${name}${el.dataset.test ? `[${el.dataset.test}]` : ''} ${Math.round(r.left)}..${Math.round(r.right)}`,
     )
   }
-  const scroller = document.querySelector('.page-scroll')
   return {
     path: location.pathname,
     tooWide: offenders.slice(0, 5),
@@ -110,12 +128,13 @@ export function setState({ target, key, value }) {
 }
 
 /**
- * Controls that lie on top of each other in the bars and setting rows: an
- * item squeezed out of its place slides under its neighbour without ever
+ * Controls that lie on top of each other in the bars, setting rows and rows
+ * of buttons, or that stick out of their row: an item squeezed out of its
+ * place slides under its neighbour or past the card's edge without ever
  * leaving the screen, so `measure` does not see it.
  */
 export function overlaps() {
-  const SCOPES = '.titlebar, .statusbar, .setting-row'
+  const SCOPES = '.titlebar, .statusbar, .setting-row, .actions'
   const ITEMS = 'button, a, input, select, .setting-label, .sb-crumbs'
   const found = []
   const describe = (el) =>
@@ -145,6 +164,12 @@ export function overlaps() {
     for (const el of items)
       if (el.scrollWidth > el.clientWidth + 2 && getComputedStyle(el).overflowX === 'visible')
         found.push(`${describe(el)}: text spills out (${el.scrollWidth - el.clientWidth} px)`)
+    const edge = scope.getBoundingClientRect()
+    for (const el of items) {
+      const r = shown(el, scope)
+      const out = Math.max(r.right - edge.right, edge.left - r.left)
+      if (out > 2) found.push(`${describe(el)}: sticks out of its row (${Math.round(out)} px)`)
+    }
     for (let i = 0; i < items.length; i++)
       for (let j = i + 1; j < items.length; j++) {
         const a = items[i]
