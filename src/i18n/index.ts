@@ -785,7 +785,7 @@ const en = {
     accountSigningInDesc: 'Finish signing in in your browser, then come back here.',
     accountVia: 'Signed in via {server}.',
     accountProfile: 'Profile',
-    accountProfileDesc: 'Change your password, username or email address on the login server.',
+    accountProfileDesc: 'Change your name, password or email address on the login server.',
     accountProfileOpen: 'Edit profile',
     aiAssistant: 'Connect an AI assistant',
     aiAssistantIntro:
@@ -2073,7 +2073,7 @@ const de: typeof en = {
     accountSigningInDesc: 'Schließe die Anmeldung im Browser ab und komm dann hierher zurück.',
     accountVia: 'Angemeldet über {server}.',
     accountProfile: 'Profil',
-    accountProfileDesc: 'Passwort, Benutzernamen oder E-Mail-Adresse auf dem Anmeldeserver ändern.',
+    accountProfileDesc: 'Name, Passwort oder E-Mail-Adresse auf dem Anmeldeserver ändern.',
     accountProfileOpen: 'Profil bearbeiten',
     aiAssistant: 'KI-Assistenten verbinden',
     aiAssistantIntro:

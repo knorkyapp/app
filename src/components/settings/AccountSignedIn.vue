@@ -4,8 +4,8 @@ import { useAccountStore } from '@/stores/account'
 import { useSyncStore } from '@/stores/sync'
 import { useSyncStatusLabel } from '@/composables/useSyncStatusLabel'
 import { needsResync } from '@/utils/syncErrors'
-import { openExternal } from '@/utils/openExternal'
-import { accountCenterUrl } from '@/auth/accountCenter'
+import { openExternalWindow } from '@/utils/openExternal'
+import { ACCOUNT_CENTER_WINDOW, accountCenterUrl } from '@/auth/accountCenter'
 import { isTauri } from '@/storage'
 import SettingRow from '@/components/settings/SettingRow.vue'
 import SyncRejections from '@/components/SyncRejections.vue'
@@ -48,7 +48,11 @@ const syncDetail = computed(() => {
     desc-key="settings.accountProfileDesc"
     as="div"
   >
-    <button type="button" data-test="account-profile" @click="openExternal(profileUrl)">
+    <button
+      type="button"
+      data-test="account-profile"
+      @click="openExternalWindow(profileUrl, ACCOUNT_CENTER_WINDOW)"
+    >
       {{ $t('settings.accountProfileOpen') }}
     </button>
   </SettingRow>

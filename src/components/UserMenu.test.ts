@@ -9,7 +9,11 @@ import UserMenu from './UserMenu.vue'
 
 const opened: string[] = []
 vi.mock('@/utils/openExternal', () => ({
-  openExternal: vi.fn(async (url: string) => void opened.push(url)),
+  openExternal: vi.fn(),
+  // the profile page opens in a window of its own: closing it is the way back
+  openExternalWindow: vi.fn(
+    async (url: string, name: string) => void opened.push(`${name} ${url}`),
+  ),
 }))
 
 function makeRouter() {
@@ -82,7 +86,7 @@ describe('UserMenu', () => {
     expect(item.text()).toBe('Profile')
     await item.trigger('click')
 
-    expect(opened).toEqual(['http://localhost:3001/account'])
+    expect(opened).toEqual(['account-center http://localhost:3001/account'])
     expect(wrapper.find('[data-test="user-menu-list"]').exists()).toBe(false)
   })
 
