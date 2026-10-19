@@ -30,6 +30,9 @@ vi.mock('@/storage', () => ({ isTauri: () => tauri }))
 const opened: string[] = []
 vi.mock('@/utils/openExternal', () => ({
   openExternal: vi.fn(async (url: string) => void opened.push(url)),
+  openExternalWindow: vi.fn(
+    async (url: string, name: string) => void opened.push(`${name} ${url}`),
+  ),
 }))
 
 const HOSTED = {
@@ -327,7 +330,7 @@ describe('Settings › Account', () => {
 
     await wrapper.find('[data-test="account-profile"]').trigger('click')
 
-    expect(opened).toEqual(['https://auth.example.com/account'])
+    expect(opened).toEqual(['account-center https://auth.example.com/account'])
   })
 
   it('offers creating an account, which opens the login server on its registration page', async () => {

@@ -5,8 +5,8 @@ import { useI18n } from 'vue-i18n'
 import { CircleUser } from '@lucide/vue'
 import { useAccountStore } from '@/stores/account'
 import { useToastsStore } from '@/stores/toasts'
-import { openExternal } from '@/utils/openExternal'
-import { accountCenterUrl } from '@/auth/accountCenter'
+import { openExternalWindow } from '@/utils/openExternal'
+import { ACCOUNT_CENTER_WINDOW, accountCenterUrl } from '@/auth/accountCenter'
 import SyncPendingDialog from '@/components/SyncPendingDialog.vue'
 
 // The phone's title bar, signed in: a user icon in place of the settings one,
@@ -25,7 +25,7 @@ function close() {
 }
 function goProfile(url: string) {
   close()
-  void openExternal(url)
+  void openExternalWindow(url, ACCOUNT_CENTER_WINDOW)
 }
 function goSettings() {
   close()
