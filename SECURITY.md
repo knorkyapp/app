@@ -5,7 +5,7 @@
 Please do not report security problems in public issues.
 
 Use GitHub's private vulnerability reporting instead:
-[report a vulnerability](https://github.com/dantio/Knorky/security/advisories/new).
+[report a vulnerability](https://github.com/knorkyapp/app/security/advisories/new).
 Include the steps to reproduce and the version or commit you tested.
 
 You should get a first reply within a week.

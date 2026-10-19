@@ -22,7 +22,7 @@ const API = `https://api.${DOMAIN}`
 const SYNC = `https://sync.${DOMAIN}`
 const WEB = `https://app.${DOMAIN}`
 
-const REPO = 'dantio/Knorky'
+const REPO = 'knorkyapp/app'
 const REGION = 'europe-west4-drams3a'
 
 /** A Railway reference to another service's variable, resolved by Railway. */
