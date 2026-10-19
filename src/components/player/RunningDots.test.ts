@@ -11,6 +11,13 @@ describe('RunningDots', () => {
     expect(dotsFor(2)).toHaveLength(2)
   })
 
+  it('marks each dot with a plus: one more task on top of this one', () => {
+    for (const dot of dotsFor(3)) {
+      expect(dot.find('svg.lucide-plus').exists()).toBe(true)
+      expect(dot.find('svg').attributes('aria-hidden')).toBe('true')
+    }
+  })
+
   it('draws nothing for none', () => {
     const w = mount(RunningDots, { props: { count: 0 } })
     expect(w.find('[data-test="running-dots"]').exists()).toBe(false)

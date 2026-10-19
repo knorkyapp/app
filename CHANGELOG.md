@@ -13,6 +13,10 @@ page.
   for downloading new versions as soon as they are out.
 - The app looks for a new version every hour and when you come back to its
   window, instead of every four hours.
+- The start sound no longer plays when you add a task to one already
+  running, or switch from one running task to another.
+- The dots on the timer for tasks running alongside are a little bigger
+  and show a plus.
 
 ## 0.1.2 — 2026-10-19
 

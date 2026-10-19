@@ -10,6 +10,7 @@ import {
   toIssue,
 } from './githubProvider'
 import type { StatusReport } from './statusReport'
+import { IssueApiError } from './types'
 
 /** One linked GitHub issue to check, and when this device last did. */
 export interface GithubStatusQuery {
@@ -120,6 +121,24 @@ export async function fetchGithubStatuses(
   return { reports, checked }
 }
 
+const REFUSED = Symbol('refused')
+
+/** GitHub refuses (422) a search naming a repository it cannot search: one
+ *  renamed or moved since it was configured, or one the token lost. Its
+ *  issues can still be asked about one by one, through the move. */
+async function searchGroup(
+  access: GithubAccess,
+  query: string,
+  signal?: AbortSignal,
+): Promise<SearchAnswer | null | typeof REFUSED> {
+  try {
+    return await execute<SearchAnswer>(access, searchPath(query, true, SEARCH_PAGE), signal)
+  } catch (err) {
+    if (err instanceof IssueApiError && err.status === 422) return REFUSED
+    throw err
+  }
+}
+
 /** One `updated:>=` search per group of repositories. An issue the search may
  *  have left out is added to `single`, to be asked about by itself. */
 async function searchChanged(
@@ -140,11 +159,11 @@ async function searchChanged(
       .toISOString()
       .replace(/\.\d{3}Z$/, 'Z')
     const wanted = new Set(members.map((m) => m.externalId))
-    const answer = await execute<SearchAnswer>(
-      access,
-      searchPath(`${repoScope(group)} updated:>=${since}`, true, SEARCH_PAGE),
-      signal,
-    )
+    const answer = await searchGroup(access, `${repoScope(group)} updated:>=${since}`, signal)
+    if (answer === REFUSED) {
+      single.push(...wanted)
+      continue
+    }
     const items = answer?.items ?? []
     const found = new Set<string>()
     for (const node of items) {
