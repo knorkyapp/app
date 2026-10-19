@@ -17,6 +17,7 @@ mod test_rows;
 #[cfg(windows)]
 mod thumbbar;
 mod tray;
+mod update;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -872,6 +873,8 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(update::UpdateState::default())
         .setup(|app| {
             let dir = app.path().app_data_dir().expect("resolve app data dir");
             std::fs::create_dir_all(&dir).ok();
@@ -1015,6 +1018,10 @@ pub fn run() {
             commands::write_backup_file,
             commands::write_backup_bytes,
             commands::delete_backup_files,
+            update::update_status,
+            update::update_check,
+            update::update_install,
+            update::take_update_marker,
             server_clock::server_clock_sample,
             auth::commands::auth_status,
             auth::commands::auth_refresh,
