@@ -25,7 +25,7 @@ with its timer still counting and no "the app was closed" prompt.
 | How a release starts     | A pushed version tag (`v0.2.0`), made by `pnpm release <version>`.                                          |
 | Who makes it visible     | The release is published as a draft; the owner clicks "Publish" in GitHub.                                  |
 | Update ready, timer runs | Offer the restart; the timer carries on through it. Nothing restarts on its own.                            |
-| Ignored update           | Installs when the user quits from the tray.                                                                 |
+| Ignored update           | Installs when the user quits from the tray or the app menu; the app does not reopen.                        |
 | Signed out               | The update check runs signed out too: it talks to GitHub, not to the data server, and sends no user data.   |
 
 Cost: the free plan's 2,000 Actions minutes a month cover about 50 Windows
@@ -58,7 +58,7 @@ windows-latest`:
 2. `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm test`.
 3. Builds and publishes with `tauri-apps/tauri-action`:
    - `owner: knorkyapp`, `repo: knorky`, `tagName: v__VERSION__`,
-     `releaseDraft: true`, `includeUpdaterJson: true`;
+     `releaseDraft: true`, `uploadUpdaterJson: true` (tauri-action@v1);
    - bundle target NSIS only (`--bundles nsis`);
    - `createUpdaterArtifacts: true` in `tauri.conf.json`, so the build also
      writes the installer's `.sig`;
@@ -110,29 +110,37 @@ able to install a downloaded update while the window is hidden.
 
 - `src-tauri/src/update.rs`:
   - `UpdateState` (managed state): `Idle | Downloading | Ready { version,
-bytes } | Installing | Failed`.
-  - command `update_check()`: asks the endpoint; when a newer version exists,
+bytes } | Installing`. Failures are returned to the caller and logged, not
+    kept as a state.
+  - command `update_check()`: asks the endpoint (10-minute request timeout);
+    when a newer version exists,
     downloads it (the plugin checks the signature) and moves to `Ready`.
     Emits `update-state` to the window on every change.
   - command `update_install()`: writes the update marker, then installs
     (`installMode: passive`: a progress bar, no questions). On Windows the
-    installer closes the app and starts the new version.
+    installer closes the app and starts the new version (the plugin's
+    default `restart_after_install`).
   - command `update_status()`: the current state, for a window that opens
     later.
   - command `take_update_marker()`: returns the marker's time and deletes it.
   - the marker is a small file in the app's data folder holding an ISO time.
-- `tray.rs`: Quit installs when the state is `Ready`, else exits as now.
-- Plugins: `tauri-plugin-updater` and `tauri-plugin-process`, with their
-  capability permissions.
+- `tray.rs`: Quit (tray and app menu) installs when the state is `Ready`,
+  without relaunching, so the next launch is the new version; else exits as
+  now.
+- Plugin: `tauri-plugin-updater` only. No `tauri-plugin-process` and no
+  capability permissions: the app's own commands are allowed by default.
+- Development builds never update (`update_check` refuses), so `tauri dev`
+  cannot install a release over itself.
 
 ### Checking
 
-- `src/composables/useAppUpdate.ts` calls `update_check` at launch and every
+- `src/stores/update.ts` calls `update_check` at launch and every
   4 hours, only when `isTauri()`. The web app never checks: it gets the new
   version on reload.
 - A failed check or download (offline, GitHub down, bad signature) shows
   nothing; it is logged through `createLogger('update')` and the next check
-  tries again. A bad signature is never installed.
+  tries again; a manual check shows the reason. A bad signature is never
+  installed.
 
 ### Showing it
 
@@ -165,7 +173,7 @@ launch and when the language changes.
 ## Testing
 
 - **Unit (Vitest):**
-  - `useAppUpdate`: no check outside Tauri; check at launch and on the
+  - the update store: no check outside Tauri; check at launch and on the
     interval; state follows `update-state` events; a failed check shows
     nothing.
   - `UpdateIndicator`: hidden unless `Ready`; click installs; `Installing`
