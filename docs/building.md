@@ -159,12 +159,15 @@ automatically" in Settings → General.
 
 1. `pnpm release 0.2.0` — sets the version in `package.json`,
    `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` and
-   `src-tauri/tauri.conf.json`, commits and tags `v0.2.0`. It refuses a
-   dirty tree and a version that is not newer.
+   `src-tauri/tauri.conf.json`, moves the "Unreleased" notes in
+   `CHANGELOG.md` under `## 0.2.0 — <date>`, commits and tags `v0.2.0`. It
+   refuses a dirty tree, a version that is not newer, and an empty
+   "Unreleased" section.
 2. `git push origin main v0.2.0` — the tag starts
    `.github/workflows/release.yml` on a GitHub-hosted Windows runner: lint,
    tests, the NSIS installer, its update signature, and a **draft** release
-   with `latest.json` in the public repo.
+   with `latest.json` in the public repo. The version's section of
+   `CHANGELOG.md` becomes the release's text.
 3. Publish the draft on GitHub. Only then do installed apps see it.
 
 A local `pnpm tauri build` does not sign updates and needs no key: the

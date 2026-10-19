@@ -1,10 +1,12 @@
-// Starts a desktop release: sets the version in every file, commits and tags.
+// Starts a desktop release: sets the version in every file, turns the
+// "Unreleased" notes in CHANGELOG.md into the version's, commits and tags.
 //   pnpm release 0.2.0
 // It does not push. Pushing the tag starts the release workflow
 // (.github/workflows/release.yml), which publishes a draft.
 import fs from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { bumpError, versionsIn, withVersion } from './release/versions.mjs'
+import { unreleased, withRelease } from './release/changelog.mjs'
 
 const FILES = {
   packageJson: 'package.json',
@@ -30,9 +32,16 @@ if (new Set(versions).size !== 1) fail(`The files disagree on the version: ${ver
 const error = bumpError(versions[0], next)
 if (error) fail(error)
 
+const CHANGELOG = 'CHANGELOG.md'
+const changelog = fs.readFileSync(CHANGELOG, 'utf8')
+if (!unreleased(changelog))
+  fail(`${CHANGELOG} has nothing under "## Unreleased": write what changed for the users first.`)
+
 const written = withVersion(texts, next)
 for (const [key, file] of Object.entries(FILES)) fs.writeFileSync(file, written[key])
-git('add', ...Object.values(FILES))
+const today = new Date().toISOString().slice(0, 10)
+fs.writeFileSync(CHANGELOG, withRelease(changelog, next, today))
+git('add', ...Object.values(FILES), CHANGELOG)
 git('commit', '-m', `chore(release): v${next}`)
 git('tag', `v${next}`)
 console.log(`Tagged v${next}. To build and publish the draft: git push origin main v${next}`)
