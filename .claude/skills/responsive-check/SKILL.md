@@ -17,14 +17,19 @@ pnpm audit:phone --states --width 390 --width 360 --width 320 --shots <scratch f
 ```
 
 - Every page, on the demo data, signed out. With `--states`, also the
-  dialogs and problem states listed in `scripts/responsive/states.mjs`.
+  dialogs and problem states listed in `scripts/responsive/states.mjs`, and
+  the desktop-only invoice form (`scripts/responsive/invoice.mjs`): a
+  separate browser fakes the desktop and a Lexware key there, with every
+  request off this computer blocked.
 - `BAD` lines name what is wrong:
-  - a box wider than the screen;
-  - two controls on top of each other in the title bar, the status bar or a
-    setting row;
+  - a page that scrolls sideways, or a box wider than the screen;
+  - two controls on top of each other in the title bar, the status bar, a
+    setting row or a row of buttons (`.actions`);
+  - a control that sticks out of such a row;
   - a label whose text spills out of its box.
 - Exit code 1 means a problem, or a state that could not be opened (a
-  renamed key or component: fix `states.mjs`).
+  renamed key or component: fix `states.mjs`; a changed line that
+  `invoice.mjs` rewrites: fix its `REWRITES`).
 
 For a change that touches the desktop app (`TitleBar`, `WindowControls`,
 anything behind `isTauri()`), also run it against the desktop app:
@@ -83,5 +88,4 @@ A new page belongs in `routesFor` in `scripts/responsive-audit.mjs`.
 - For desktop changes, `--cdp` passes too.
 - You looked at the screenshots of what changed.
 - `pnpm test`, `pnpm lint` and `pnpm build` pass.
-- The report says which widths and states were checked, and what was not
-  (for example, a dialog that needs a Lexware key).
+- The report says which widths and states were checked, and what was not.
