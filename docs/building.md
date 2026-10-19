@@ -152,7 +152,10 @@ name is drawn as shapes, not text, so a rename needs a new wordmark too.
 
 Windows only. Releases are published to the public repo named in
 `releases` in `src/config/app-identity.json`; installed apps check its
-newest published release at launch and every four hours.
+newest published release at launch, every hour and when the window comes
+back (at most every ten minutes). A new version is offered at the bottom of
+the window and downloads on click, or at once with "Download updates
+automatically" in Settings → General.
 
 1. `pnpm release 0.2.0` — sets the version in `package.json`,
    `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` and

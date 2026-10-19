@@ -5,7 +5,8 @@ import { useUpdateStore } from '@/stores/update'
 import SettingRow from '@/components/settings/SettingRow.vue'
 
 // Desktop only (the page shows it under isTauri): the running version, a
-// check on request, and the restart once an update is downloaded.
+// check on request, the download of an announced version, and the restart
+// once it is downloaded.
 const updates = useUpdateStore()
 const { t } = useI18n()
 
@@ -29,17 +30,27 @@ const result = computed(() => {
       <button
         v-if="updates.view.state === 'ready'"
         type="button"
-        class="cta"
         data-test="update-restart"
         @click="updates.install()"
       >
         {{ $t('update.restart') }}
       </button>
       <button
-        v-else
+        v-if="updates.view.state === 'available'"
         type="button"
+        data-test="update-download"
+        @click="updates.download()"
+      >
+        {{ $t('update.download') }}
+      </button>
+      <button
+        v-if="updates.view.state !== 'ready'"
+        type="button"
+        class="secondary"
         data-test="update-check"
-        :disabled="updates.checking || updates.view.state !== 'idle'"
+        :disabled="
+          updates.checking || (updates.view.state !== 'idle' && updates.view.state !== 'available')
+        "
         @click="updates.check(true)"
       >
         {{ updates.checking ? $t('update.checking') : $t('update.check') }}
