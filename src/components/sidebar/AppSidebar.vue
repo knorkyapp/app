@@ -13,6 +13,7 @@ import type { SidebarDrag } from '@/composables/useSidebarWidth'
 import ProjectModal from '@/components/ProjectModal.vue'
 import LoadingHint from '@/components/LoadingHint.vue'
 import SidebarAccount from '@/components/SidebarAccount.vue'
+import SidebarFeedback from '@/components/SidebarFeedback.vue'
 import SidebarDrawerHead from './SidebarDrawerHead.vue'
 import SidebarWorkspace from './SidebarWorkspace.vue'
 import SidebarResizeHandle from './SidebarResizeHandle.vue'
@@ -106,6 +107,7 @@ useBackCloses(
         @add-project="addProject(w.id)"
       />
     </div>
+    <SidebarFeedback :collapsed="mode.collapsed.value" />
     <SidebarAccount :collapsed="mode.collapsed.value" />
     <SidebarResizeHandle
       v-if="!mode.collapsed.value && !mode.isPhone.value"

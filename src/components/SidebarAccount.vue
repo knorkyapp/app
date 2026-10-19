@@ -50,7 +50,7 @@ const initials = computed(() => {
 
 <style scoped>
 .account {
-  margin-top: auto; /* the foot of the sidebar, below the workspaces */
+  /* the foot of the sidebar: "Send feedback" above it holds the auto margin */
   display: flex;
   align-items: center;
   gap: var(--space-2);
