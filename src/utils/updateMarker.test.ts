@@ -10,6 +10,11 @@ describe('isFreshUpdateMarker', () => {
     expect(isFreshUpdateMarker(ago(UPDATE_MARKER_MAX_AGE_SECONDS - 1), NOW)).toBe(true)
   })
 
+  it('reads the time format Rust writes (nanoseconds, +00:00)', () => {
+    const now = Date.parse('2026-10-19T12:00:00Z')
+    expect(isFreshUpdateMarker('2026-10-19T11:59:30.123456789+00:00', now)).toBe(true)
+  })
+
   it('asks after an install ten minutes ago or longer', () => {
     expect(isFreshUpdateMarker(ago(UPDATE_MARKER_MAX_AGE_SECONDS), NOW)).toBe(false)
     expect(isFreshUpdateMarker(ago(3 * 3600), NOW)).toBe(false)

@@ -1,5 +1,4 @@
 import { isTauri } from '@/storage'
-import { clockNow } from '@/utils/clock'
 import { createLogger } from '@/utils/log'
 
 const log = createLogger('update')
@@ -26,7 +25,8 @@ export async function tookFreshUpdateMarker(): Promise<boolean> {
   if (!isTauri()) return false
   try {
     const { invoke } = await import('@tauri-apps/api/core')
-    return isFreshUpdateMarker(await invoke<string | null>('take_update_marker'), clockNow())
+    // Rust stamped the marker with the device clock, so compare with the device clock
+    return isFreshUpdateMarker(await invoke<string | null>('take_update_marker'), Date.now())
   } catch (e) {
     log.warn('could not read the update marker', e)
     return false
