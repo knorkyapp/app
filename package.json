@@ -4,12 +4,12 @@
   "version": "0.1.2",
   "description": "Local-first desktop time tracker",
   "license": "AGPL-3.0-or-later",
-  "homepage": "https://github.com/dantio/Knorky#readme",
+  "homepage": "https://github.com/knorkyapp/app#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/dantio/Knorky.git"
+    "url": "git+https://github.com/knorkyapp/app.git"
   },
-  "bugs": "https://github.com/dantio/Knorky/issues",
+  "bugs": "https://github.com/knorkyapp/app/issues",
   "type": "module",
   "packageManager": "pnpm@11.5.1",
   "engines": {

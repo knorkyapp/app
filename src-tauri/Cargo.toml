@@ -4,7 +4,7 @@ version = "0.1.2"
 description = "Local-first desktop time tracker"
 authors = ["Daniil T."]
 license = "AGPL-3.0-or-later"
-repository = "https://github.com/dantio/Knorky"
+repository = "https://github.com/knorkyapp/app"
 edition = "2021"
 rust-version = "1.96"
 

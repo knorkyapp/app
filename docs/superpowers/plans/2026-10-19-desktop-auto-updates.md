@@ -21,7 +21,7 @@
 - Nothing restarts on its own. Ignored update installs when the user quits (tray Quit or the app menu's Quit).
 - The update marker skips the app-closed prompt only when it is less than 10 minutes (600 s) old.
 - Releases are published as drafts (`releaseDraft: true`); the owner publishes them.
-- Secrets (on `dantio/Knorky`, already set): `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, `RELEASES_TOKEN`.
+- Secrets (on `knorkyapp/app`, already set): `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, `RELEASES_TOKEN`.
 - Public key: `dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEExQUI1OUNCODBEMDQwOTcKUldTWFFOQ0F5MW1yb2JId1lQMUM2d1dScWhHSUNObVdZbSs1cXZSSFRuMVc5VmFrdXNJdVhsSUUK`
 - All user-facing text in `src/i18n/index.ts`, English and German (German uses "du").
 - Component blocks stay under the ESLint limits (template 150, script 200, style 150).
@@ -1995,7 +1995,7 @@ CI minutes and publishes files to a public repo, and installing touches the
 owner's machine.
 
 - [ ] **Step 1: Ask the owner** to merge the branch to `main` and to approve releasing `0.1.1` and `0.1.2` as test releases.
-- [ ] **Step 2:** `pnpm release 0.1.1`, `git push origin main v0.1.1`. Watch the run: `gh run watch --repo dantio/Knorky`. Expected: a draft `v0.1.1` on `knorkyapp/knorky` with `Knorky_0.1.1_x64-setup.exe`, its `.sig`, and `latest.json` naming 0.1.1 and pointing at the installer.
+- [ ] **Step 2:** `pnpm release 0.1.1`, `git push origin main v0.1.1`. Watch the run: `gh run watch --repo knorkyapp/app`. Expected: a draft `v0.1.1` on `knorkyapp/knorky` with `Knorky_0.1.1_x64-setup.exe`, its `.sig`, and `latest.json` naming 0.1.1 and pointing at the installer.
 - [ ] **Step 3:** The owner publishes `v0.1.1` and installs it on a Windows machine of their choice. Settings → General shows "Version 0.1.1" and "Up to date" after "Check for updates".
 - [ ] **Step 4:** `pnpm release 0.1.2`, push, the owner publishes the draft.
 - [ ] **Step 5:** In the installed app: start a timer, "Check for updates" → "Update ready – Restart" appears in the status bar. Click it. Expected: a progress bar, the app restarts on 0.1.2 by itself, the timer still runs with its time intact, and no "the app was closed" prompt. The updater plugin relaunches the app after Restart by default (`restart_after_install`), so the `tauri-plugin-process` fallback is not expected to be needed. If the app does not start again by itself, add `tauri-plugin-process` and call its relaunch after `install` (the spec's original plan) and repeat from Step 4 with 0.1.3.
