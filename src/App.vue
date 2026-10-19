@@ -11,6 +11,7 @@ import { useSavedViewsStore } from '@/stores/savedViews'
 import { useAccountStore } from '@/stores/account'
 import { useSyncStore } from '@/stores/sync'
 import { useUiStore } from '@/stores/ui'
+import { useUpdateStore } from '@/stores/update'
 import { useDatabaseStatus } from '@/composables/useDatabaseStatus'
 import { useTimePrompt } from '@/composables/useTimePrompt'
 import { useTimerSafety } from '@/composables/useTimerSafety'
@@ -54,6 +55,7 @@ const projects = useProjectsStore()
 const savedViews = useSavedViewsStore()
 const account = useAccountStore()
 const sync = useSyncStore()
+const updates = useUpdateStore()
 
 const { dbError, dbPath, dbMoveResult } = useDatabaseStatus()
 // Before the heartbeat below: it reads the previous session's last beat.
@@ -116,6 +118,8 @@ onMounted(async () => {
   await device.load()
   timePrompt.checkClosedGap()
   await taskbar.listenForToggle()
+  // not awaited: a slow or failed check must not hold up anything else
+  void updates.start()
 })
 </script>
 
