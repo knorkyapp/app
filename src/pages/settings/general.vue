@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import { isTauri } from '@/storage'
 import { useSettingsStore } from '@/stores/settings'
 import SettingRow from '@/components/settings/SettingRow.vue'
+import AppUpdateRow from '@/components/settings/AppUpdateRow.vue'
 
 const settings = useSettingsStore()
+const desktop = isTauri()
 </script>
 
 <template>
@@ -15,5 +18,7 @@ const settings = useSettingsStore()
         <option value="de">{{ $t('settings.german') }}</option>
       </select>
     </SettingRow>
+
+    <AppUpdateRow v-if="desktop" />
   </section>
 </template>
