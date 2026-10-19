@@ -13,7 +13,8 @@ import { useFormat } from '@/composables/useFormat'
 import { buildMetaIndex } from '@/utils/report/meta'
 import { buildReport } from '@/utils/report/buildReport'
 import { filterEntries } from '@/utils/report/filter'
-import { NO_GROUP, UNTAGGED, bucketsFor } from '@/utils/report/group'
+import { NO_GROUP, UNTAGGED } from '@/utils/report/group'
+import { tagsFanOut, taskSpansGroups } from '@/utils/report/notices'
 import type { ReportGroup } from '@/utils/report/types'
 import type { DateRange, EntryQuery, GroupDimension, SavedView, TimeEntry } from '@/domain/types'
 import type { ReportMode } from '@/composables/useReportQuery'
@@ -120,6 +121,13 @@ const result = computed(() =>
   }),
 )
 
+// Detailed mode: the same filtered set as the totals above, flattened to rows.
+// Read-only on purpose: the only editor, EditTimeModal, edits a task's *today*
+// total rather than a specific past entry, so wiring it to a row here would
+// silently retarget whatever the user thinks they're changing. An edit
+// affordance needs a real per-entry editor behind it.
+const detailedEntries = computed(() => filterEntries(entries.value, state.value.query, index.value))
+
 // Sentinel keys are translated here, at the edge — the engine never renders text.
 const groupLabel = (group: ReportGroup): string =>
   group.key === NO_GROUP
@@ -128,44 +136,14 @@ const groupLabel = (group: ReportGroup): string =>
       ? t('report.untagged')
       : group.label
 
-// Grouping by tag fans an entry out across every tag its task carries, so the
-// rows can legitimately sum to more than the total. Only worth flagging when
-// that can actually happen: the tag dimension is active AND some task in the
-// filtered set carries more than one tag.
-const showTagFanOut = computed(() => {
-  if (!state.value.dimensions.includes('tag')) return false
-  const kept = filterEntries(entries.value, state.value.query, index.value)
-  return kept.some((e) => (index.value.of(e.taskId)?.tags.length ?? 0) > 1)
-})
-
-// A second, independent cause of non-additive rows (see the comment on
-// accumulate() in totals.ts): money is rounded once per group and once
-// more for the totals row, so when a single task's own entries are split
-// across more than one group the per-group amounts can legitimately sum to
-// more than the total. That split can only happen along a temporal
-// dimension (date/week/month) — client, project and task each put every
-// entry of a given task in exactly one bucket, so only date/week/month can
-// break a task's slice of time across rows.
-const TEMPORAL_DIMENSIONS = ['date', 'week', 'month'] as const
-const showTaskSpanNotice = computed(() => {
-  const temporal = state.value.dimensions.filter((d): d is (typeof TEMPORAL_DIMENSIONS)[number] =>
-    (TEMPORAL_DIMENSIONS as readonly GroupDimension[]).includes(d),
-  )
-  if (temporal.length === 0) return false
-  const kept = filterEntries(entries.value, state.value.query, index.value)
-  return temporal.some((dim) => {
-    const firstBucketOf = new Map<string, string>() // taskId -> first bucket key seen
-    for (const entry of kept) {
-      const meta = index.value.of(entry.taskId)
-      if (!meta) continue
-      const key = bucketsFor(entry, meta, dim, fmt.weekStart.value)[0].key
-      const prior = firstBucketOf.get(entry.taskId)
-      if (prior !== undefined && prior !== key) return true
-      firstBucketOf.set(entry.taskId, key)
-    }
-    return false
-  })
-})
+// Why the rows may sum to more than the total, said under the table only
+// when it can apply to the entries shown (utils/report/notices.ts).
+const showTagFanOut = computed(() =>
+  tagsFanOut(detailedEntries.value, index.value, state.value.dimensions),
+)
+const showTaskSpanNotice = computed(() =>
+  taskSpansGroups(detailedEntries.value, index.value, state.value.dimensions, fmt.weekStart.value),
+)
 
 // Totals (and the unresolved-entries notice they carry) are worth showing
 // whenever there is anything to report — including a range where every entry
@@ -229,13 +207,6 @@ async function onExport() {
     toasts.show({ message: t('report.exportFailed', { error: (e as Error).message }) })
   }
 }
-
-// Detailed mode: the same filtered set as the totals above, flattened to rows.
-// Read-only on purpose: the only editor, EditTimeModal, edits a task's *today*
-// total rather than a specific past entry, so wiring it to a row here would
-// silently retarget whatever the user thinks they're changing. An edit
-// affordance needs a real per-entry editor behind it.
-const detailedEntries = computed(() => filterEntries(entries.value, state.value.query, index.value))
 </script>
 
 <template>
@@ -327,5 +298,16 @@ const detailedEntries = computed(() => filterEntries(entries.value, state.value.
 .report-table th.num,
 .report-table :deep(td.num) {
   text-align: right;
+}
+/* a phone: at 320 px the four columns came out wider than the screen, and
+   the amounts were the ones cut off */
+@media (max-width: 640px) {
+  .report-table {
+    font-size: 0.8rem;
+  }
+  .report-table th,
+  .report-table :deep(td) {
+    padding: var(--space-2) 2px;
+  }
 }
 </style>

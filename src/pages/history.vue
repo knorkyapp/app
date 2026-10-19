@@ -337,8 +337,13 @@ onMounted(async () => {
 @media (max-width: 640px) {
   .filters {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    /* minmax(0, …): a bare 1fr never gets narrower than a date field's own
+       width, and at 320 px two of those push the second column off screen */
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: var(--space-3);
+  }
+  .filters label {
+    min-width: 0;
   }
   .filters input,
   .filters select {

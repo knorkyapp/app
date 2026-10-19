@@ -1089,6 +1089,8 @@ const en = {
     unitHour: 'hour',
     rate: 'Rate',
     lineNet: 'Net',
+    /** a line's hours and rate, under its task on a phone */
+    lineCalc: '{hours} h × {rate}',
     netTotal: 'Net total',
     createDraft: 'Create draft',
     sending: 'Sending…',
@@ -2347,6 +2349,7 @@ const de: typeof en = {
     unitHour: 'Stunde',
     rate: 'Satz',
     lineNet: 'Netto',
+    lineCalc: '{hours} Std. × {rate}',
     netTotal: 'Nettosumme',
     createDraft: 'Entwurf erstellen',
     sending: 'Wird gesendet…',
