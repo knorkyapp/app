@@ -83,12 +83,40 @@ fn keyring_service_for(profile: Option<&str>) -> String {
 pub const SYNC_STATUS_EVENT: &str = concat!(env!("APP_IDENTITY_SLUG"), "://sync-status");
 pub const SYNC_APPLIED_EVENT: &str = concat!(env!("APP_IDENTITY_SLUG"), "://sync-applied");
 
+/// Where the updater looks for a newer version: the `latest.json` of the
+/// newest published release in the public releases repo
+/// (`releases` in app-identity.json). Drafts are invisible here.
+pub const UPDATE_ENDPOINT: &str = concat!(
+    "https://github.com/",
+    env!("APP_IDENTITY_RELEASES"),
+    "/releases/latest/download/latest.json"
+);
+
+/// The event `update.rs` emits on every change of the update's state;
+/// `src/stores/update.ts` listens for the same name.
+pub const UPDATE_STATE_EVENT: &str = concat!(env!("APP_IDENTITY_SLUG"), "://update-state");
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn tauri_conf() -> serde_json::Value {
         serde_json::from_str(include_str!("../tauri.conf.json")).expect("tauri.conf.json parses")
+    }
+
+    #[test]
+    fn the_update_endpoint_is_built_from_the_releases_repo() {
+        let identity: serde_json::Value =
+            serde_json::from_str(include_str!("../../src/config/app-identity.json"))
+                .expect("app-identity.json parses");
+        let repo = identity["releases"]
+            .as_str()
+            .expect("`releases` is a string");
+        assert_eq!(
+            UPDATE_ENDPOINT,
+            format!("https://github.com/{repo}/releases/latest/download/latest.json")
+        );
+        assert_eq!(UPDATE_STATE_EVENT, format!("{APP_SLUG}://update-state"));
     }
 
     #[test]
