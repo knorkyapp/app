@@ -114,6 +114,22 @@ export const STATES = [
     reset: [{ target: 'DashboardView.vue', key: 'adding', value: null }],
   },
   {
+    name: 'feedback',
+    route: '/',
+    set: [{ target: 'SidebarFeedback.vue', key: 'open', value: true }],
+    reset: [{ target: 'SidebarFeedback.vue', key: 'open', value: false }],
+  },
+  {
+    name: 'feedback: signed in',
+    route: '/',
+    signsIn: true,
+    set: [SIGNED_IN, { target: 'SidebarFeedback.vue', key: 'open', value: true }],
+    reset: [
+      { target: 'SidebarFeedback.vue', key: 'open', value: false },
+      { ...SIGNED_IN, value: null },
+    ],
+  },
+  {
     name: 'sync stuck: status bar',
     route: '/',
     signsIn: true,

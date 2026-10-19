@@ -142,8 +142,9 @@ describe('WorkGoalCard', () => {
       const expected = planFor(base.goals, base.monthMs)
       expect(w.find('[data-test="goal-pace"]').exists()).toBe(true)
       expect(w.find('[data-test="goal-pace-days"]').text()).toBe(String(expected.daysLeft))
+      // the card drops "0m" on a whole hour, so this must too: today's spread can be one
       expect(w.find('[data-test="goal-stat-perday"]').text()).toBe(
-        formatHoursMinutes(expected.perDayMs),
+        formatDuration(expected.perDayMs, { style: 'hm', dropZeroMinutes: true }),
       )
       // which goal those numbers follow is the switch's job to say
       expect(w.find('[data-test="goal-pick-g3600"]').classes()).toContain('active')
@@ -162,7 +163,7 @@ describe('WorkGoalCard', () => {
       const expected = monthPlan(base.monthMs, base.goals[1], working(), undefined, new Date())
       const perDay = w.find('[data-test="goal-stat-perday"]').text()
       expect(perDay).not.toBe(before)
-      expect(perDay).toBe(formatHoursMinutes(expected.perDayMs))
+      expect(perDay).toBe(formatDuration(expected.perDayMs, { style: 'hm', dropZeroMinutes: true }))
       expect(w.find('[data-test="goal-stat-target"]').text()).toBe('80h')
       expect(w.find('[data-test="goal-pick-g4800"]').classes()).toContain('active')
     })
