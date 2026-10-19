@@ -1,9 +1,12 @@
 //! Updates from the public releases repo (`identity::UPDATE_ENDPOINT`).
 //!
-//! The window asks for a check (`update_check`) at launch and every few
-//! hours; a newer version is downloaded at once and kept here until the user
-//! restarts (`update_install`) or quits (`install_if_ready`, from the tray and
-//! the app menu). Every change of state is emitted as `UPDATE_STATE_EVENT`.
+//! The window asks for a check (`update_check`) at launch, every hour and
+//! when it comes back into view. A newer version is only announced
+//! (`Available`); it is downloaded when the user asks, or at once when they
+//! chose automatic downloads (`update_download`), and kept here until the
+//! user restarts (`update_install`) or quits (`install_if_ready`, from the
+//! tray and the app menu). Every change of state is emitted as
+//! `UPDATE_STATE_EVENT`.
 //!
 //! Just before installing, a marker file records the time: the next launch
 //! takes it (`take_update_marker`) and does not mistake the install's
@@ -34,6 +37,10 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 pub enum UpdateView {
     #[default]
     Idle,
+    /// A newer version exists; nothing is downloaded yet.
+    Available {
+        version: String,
+    },
     Downloading {
         version: String,
     },
@@ -46,11 +53,13 @@ pub enum UpdateView {
 #[derive(Default)]
 struct Inner {
     view: UpdateView,
+    /// The update found, while `view` is `Available` or `Downloading`.
+    found: Option<Update>,
     /// The downloaded update, while `view` is `Ready`.
     pending: Option<(Update, Vec<u8>)>,
-    /// A check (and its download) is running; set and read under the lock so
-    /// two overlapping `update_check` calls cannot both start one.
-    checking: bool,
+    /// A check or a download is running; set and read under the lock so two
+    /// overlapping calls cannot both start one.
+    busy: bool,
 }
 
 #[derive(Default)]
@@ -77,24 +86,70 @@ impl UpdateState {
         }
     }
 
-    /// Claims the right to run a check. Refused, with the current view, when
-    /// one is already running or an update is downloading, ready or installing.
-    /// The claim ends when the guard is dropped, on every exit path.
-    fn claim_check(&self) -> Result<CheckClaim<'_>, UpdateView> {
-        let mut inner = self.0.lock().unwrap();
-        if inner.checking || inner.view != UpdateView::Idle {
-            return Err(inner.view.clone());
-        }
-        inner.checking = true;
-        Ok(CheckClaim(self))
+    /// Claims the right to run a check: only while nothing is downloading,
+    /// ready or installing (an announced update may be checked again, a newer
+    /// one may be out). Refused, with the current view, when a check or a
+    /// download is already running. The claim ends when the guard is dropped,
+    /// on every exit path.
+    fn claim_check(&self) -> Result<Claim<'_>, UpdateView> {
+        self.claim(|view| matches!(view, UpdateView::Idle | UpdateView::Available { .. }))
     }
 
-    /// A failed download goes back to idle, but never replaces a `Ready`
-    /// update (or an install under way). Returns whether it did.
+    /// Claims the right to download the announced update.
+    fn claim_download(&self) -> Result<Claim<'_>, UpdateView> {
+        self.claim(|view| matches!(view, UpdateView::Available { .. }))
+    }
+
+    fn claim(&self, may: impl Fn(&UpdateView) -> bool) -> Result<Claim<'_>, UpdateView> {
+        let mut inner = self.0.lock().unwrap();
+        if inner.busy || !may(&inner.view) {
+            return Err(inner.view.clone());
+        }
+        inner.busy = true;
+        Ok(Claim(self))
+    }
+
+    /// A check's answer: a newer version is announced, or (none found) an
+    /// earlier announcement is withdrawn.
+    fn found(&self, update: Option<Update>) {
+        let mut inner = self.0.lock().unwrap();
+        inner.view = match &update {
+            Some(update) => UpdateView::Available {
+                version: update.version.clone(),
+            },
+            None => UpdateView::Idle,
+        };
+        inner.found = update;
+    }
+
+    /// The announced update, for its download; the view says `Downloading`.
+    fn start_download(&self) -> Option<Update> {
+        let mut inner = self.0.lock().unwrap();
+        let update = inner.found.clone()?;
+        inner.view = UpdateView::Downloading {
+            version: update.version.clone(),
+        };
+        Some(update)
+    }
+
+    fn finish_download(&self, update: Update, bytes: Vec<u8>) {
+        let mut inner = self.0.lock().unwrap();
+        inner.view = UpdateView::Ready {
+            version: update.version.clone(),
+        };
+        inner.found = None;
+        inner.pending = Some((update, bytes));
+    }
+
+    /// A failed download goes back to announcing the update, so it can be
+    /// tried again; it never replaces a `Ready` update (or an install under
+    /// way). Returns whether it did.
     fn abandon_download(&self) -> bool {
         let mut inner = self.0.lock().unwrap();
-        if matches!(inner.view, UpdateView::Downloading { .. }) {
-            inner.view = UpdateView::Idle;
+        if let UpdateView::Downloading { version } = &inner.view {
+            inner.view = UpdateView::Available {
+                version: version.clone(),
+            };
             true
         } else {
             false
@@ -110,12 +165,12 @@ impl UpdateState {
     }
 }
 
-/// Held while a check runs; releases the claim on drop.
-struct CheckClaim<'a>(&'a UpdateState);
+/// Held while a check or a download runs; releases the claim on drop.
+struct Claim<'a>(&'a UpdateState);
 
-impl Drop for CheckClaim<'_> {
+impl Drop for Claim<'_> {
     fn drop(&mut self) {
-        self.0 .0.lock().unwrap().checking = false;
+        self.0 .0.lock().unwrap().busy = false;
     }
 }
 
@@ -189,23 +244,35 @@ pub async fn update_check(
         .check()
         .await
         .map_err(|e| e.to_string())?;
-    let Some(update) = update else {
-        return Ok(UpdateView::Idle);
+    state.found(update);
+    state.tell_window(&app);
+    Ok(state.view())
+}
+
+/// Downloads the announced update; the plugin checks its signature against
+/// `plugins.updater.pubkey`. A call while nothing is announced, or while a
+/// check or download runs, returns the current view.
+#[tauri::command]
+pub async fn update_download(
+    app: AppHandle,
+    state: State<'_, UpdateState>,
+) -> Result<UpdateView, String> {
+    if !updates_enabled() {
+        return Err("updates are off in a development build".into());
+    }
+    let _claim = match state.claim_download() {
+        Ok(claim) => claim,
+        Err(view) => return Ok(view),
     };
-    let version = update.version.clone();
-    state.publish(
-        &app,
-        UpdateView::Downloading {
-            version: version.clone(),
-        },
-    );
-    // the plugin checks the signature against `plugins.updater.pubkey`
+    let Some(update) = state.start_download() else {
+        return Err("no update to download".into());
+    };
+    state.tell_window(&app);
     match update.download(|_, _| {}, || {}).await {
         Ok(bytes) => {
-            state.0.lock().unwrap().pending = Some((update, bytes));
-            let ready = UpdateView::Ready { version };
-            state.publish(&app, ready.clone());
-            Ok(ready)
+            state.finish_download(update, bytes);
+            state.tell_window(&app);
+            Ok(state.view())
         }
         Err(e) => {
             if state.abandon_download() {
@@ -414,7 +481,45 @@ mod tests {
             version: "0.3.0".into(),
         });
         assert!(state.abandon_download());
-        assert_eq!(state.view(), UpdateView::Idle);
+        // back to announcing it, so the download can be tried again
+        assert_eq!(
+            state.view(),
+            UpdateView::Available {
+                version: "0.3.0".into()
+            }
+        );
+    }
+
+    #[test]
+    fn an_announced_update_may_be_checked_again_and_downloaded() {
+        let state = UpdateState::default();
+        // nothing announced: nothing to download
+        assert_eq!(state.claim_download().err(), Some(UpdateView::Idle));
+        let available = UpdateView::Available {
+            version: "0.2.0".into(),
+        };
+        state.replace(available.clone());
+        drop(state.claim_check().expect("a newer release may be out"));
+        let claim = state
+            .claim_download()
+            .expect("the announced update downloads");
+        // one thing at a time: no check and no second download meanwhile
+        assert_eq!(state.claim_check().err(), Some(available.clone()));
+        assert_eq!(state.claim_download().err(), Some(available));
+        drop(claim);
+        assert!(state.claim_download().is_ok());
+    }
+
+    #[test]
+    fn an_available_update_serializes_as_the_window_expects() {
+        let json = serde_json::to_value(UpdateView::Available {
+            version: "0.2.0".into(),
+        })
+        .unwrap();
+        assert_eq!(
+            json,
+            serde_json::json!({ "state": "available", "version": "0.2.0" })
+        );
     }
 
     #[test]
