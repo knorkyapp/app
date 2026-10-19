@@ -63,6 +63,12 @@ GitHub app access to the repository. If a service ends up without a source,
 connect it under **Settings → Source**. Each service redeploys when a push to
 `main` touches one of its watch paths.
 
+That needs a deploy trigger on each service, and the file does not make one:
+an apply sets a service's repository, not the trigger. After moving the
+repository, check **Settings → Source** of every service for "main" under
+the branch that deploys; a service without it never redeploys on a push, and
+leaves no "skipped" deployment either.
+
 ## 3. Secrets
 
 Two values are secrets and stay out of the file, which keeps whatever
