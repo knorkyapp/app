@@ -146,6 +146,7 @@ export default defineRailway(() => {
     source: repo,
     build: dockerfile('deploy/railway/web/Dockerfile', [
       '/src/**',
+      '/public/**',
       '/deploy/railway/web/**',
       '/index.html',
       '/package.json',
