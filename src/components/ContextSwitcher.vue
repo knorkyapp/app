@@ -177,8 +177,10 @@ const labelTitle = computed(() => {
 </template>
 
 <style scoped>
+/* never narrower than the arrow: squeezed below it in a narrow window, the
+   arrow slid under the controls beside it */
 .context {
-  min-width: 0;
+  min-width: 34px;
 }
 .current {
   display: flex;

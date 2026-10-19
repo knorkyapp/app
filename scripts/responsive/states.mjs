@@ -1,0 +1,147 @@
+// The states the page audit cannot reach by opening a route: dialogs, and the
+// app with a problem to show. Each one sets state directly (inPage.mjs
+// setState), on the demo data, and `reset` undoes it.
+//
+// To add one: the component or store that holds the state, the key, and a
+// value that opens it. Find them in the template's `v-if`.
+
+const minutesAgo = (m) => new Date(Date.now() - m * 60_000).toISOString()
+
+/** Faked sign-in: the audit blocks every request off this computer first. */
+const SIGNED_IN = {
+  target: 'store:account',
+  key: 'account',
+  value: {
+    endpoint: 'https://auth.example.com',
+    subject: 'audit',
+    email: 'someone.with-a-long-address@example.com',
+    name: null,
+  },
+}
+const SYNC_STUCK = {
+  target: 'store:sync',
+  key: 'status',
+  value: {
+    state: 'stuck',
+    uploading: false,
+    downloading: false,
+    lastSyncedAt: null,
+    pending: 4,
+    rejections: 3,
+    message: 'upload refused',
+  },
+}
+
+export const STATES = [
+  {
+    name: 'idle prompt',
+    route: '/',
+    set: [
+      {
+        target: 'App.vue',
+        key: 'prompt',
+        value: {
+          awaySeconds: 47 * 60,
+          idleStartIso: minutesAgo(47),
+          returnedIso: minutesAgo(0),
+          reason: 'idle',
+          entryIds: [],
+          taskTitles: ['A task with a fairly long title, to see it shorten', 'Another task'],
+        },
+      },
+    ],
+    reset: [{ target: 'App.vue', key: 'prompt', value: null }],
+  },
+  {
+    name: 'app-closed prompt',
+    route: '/',
+    set: [
+      {
+        target: 'App.vue',
+        key: 'prompt',
+        value: {
+          awaySeconds: 5 * 3600,
+          idleStartIso: minutesAgo(300),
+          returnedIso: minutesAgo(0),
+          reason: 'closed',
+          entryIds: [],
+          taskTitles: ['A task'],
+        },
+      },
+    ],
+    reset: [{ target: 'App.vue', key: 'prompt', value: null }],
+  },
+  {
+    name: 'edit time',
+    route: '/',
+    set: [{ target: 'index.vue', key: 'editTimeTaskId', value: '$task' }],
+    reset: [{ target: 'index.vue', key: 'editTimeTaskId', value: null }],
+  },
+  {
+    name: 'task info',
+    route: '/',
+    set: [{ target: 'index.vue', key: 'infoTaskId', value: '$task' }],
+    reset: [{ target: 'index.vue', key: 'infoTaskId', value: null }],
+  },
+  {
+    name: 'new project',
+    route: '/',
+    set: [{ target: 'index.vue', key: 'showProjectModal', value: true }],
+    reset: [{ target: 'index.vue', key: 'showProjectModal', value: false }],
+  },
+  {
+    name: 'day tasks',
+    route: '/dashboard',
+    set: [
+      {
+        target: 'DashboardView.vue',
+        key: 'openDay',
+        value: { key: '$today', date: '$today', ms: 3 * 3600_000 },
+      },
+    ],
+    reset: [{ target: 'DashboardView.vue', key: 'openDay', value: null }],
+  },
+  {
+    name: 'add time',
+    route: '/dashboard',
+    set: [
+      {
+        target: 'DashboardView.vue',
+        key: 'adding',
+        value: { dayKey: '$today', startMinutes: 9 * 60, durationMs: 3600_000 },
+      },
+    ],
+    reset: [{ target: 'DashboardView.vue', key: 'adding', value: null }],
+  },
+  {
+    name: 'sync stuck: status bar',
+    route: '/',
+    signsIn: true,
+    set: [SIGNED_IN, SYNC_STUCK],
+    reset: [
+      { ...SYNC_STUCK, value: null },
+      { ...SIGNED_IN, value: null },
+    ],
+  },
+  {
+    name: 'sync stuck: account page',
+    route: '/settings/account',
+    signsIn: true,
+    set: [SIGNED_IN, SYNC_STUCK],
+    reset: [
+      { ...SYNC_STUCK, value: null },
+      { ...SIGNED_IN, value: null },
+    ],
+  },
+  {
+    name: 'sync stuck: changes waiting',
+    route: '/',
+    signsIn: true,
+    set: [SIGNED_IN, SYNC_STUCK, { target: 'store:sync', key: 'resyncPending', value: 4 }],
+    reset: [
+      { target: 'store:sync', key: 'resyncPending', value: null },
+      { ...SYNC_STUCK, value: null },
+      { ...SIGNED_IN, value: null },
+    ],
+  },
+]

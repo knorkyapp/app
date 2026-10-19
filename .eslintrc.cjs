@@ -29,7 +29,7 @@ module.exports = {
       // Over the limits from before the rule existed. Only a warning, so they
       // do not block unrelated work — but a change to one of these files splits
       // it first and takes it off this list (see AGENTS.md).
-      files: ['src/components/report/SavedViewMenu.vue', 'src/components/report/ReportView.vue'],
+      files: ['src/components/report/SavedViewMenu.vue'],
       rules: {
         'vue/max-lines-per-block': [
           'warn',

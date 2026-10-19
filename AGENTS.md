@@ -24,6 +24,13 @@ Text you come across that does not — a hard-coded string, a fallback like
 never left for later. The data layer returns data, not words: labels belong
 to the screen that shows them. How: `.claude/skills/translate-on-sight/`.
 
+## Narrow screens
+
+The app runs on phones and in a desktop window down to 440 px. After a
+layout change, run `pnpm audit:phone --states` (every page, dialog and
+problem state at phone widths) and look at its screenshots. How, and the
+desktop variant: `.claude/skills/responsive-check/`.
+
 ## Logging
 
 Log through `createLogger('<area>')` (`src/utils/log.ts`), never bare

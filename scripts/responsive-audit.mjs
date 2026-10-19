@@ -1,33 +1,58 @@
-// Phone layout audit: opens every page of the web app at a phone's width and
-// reports each one that is wider than the screen (it would scroll sideways).
+// Responsive audit: opens every page of the app at narrow widths and reports
+// each one that is wider than the screen (it would scroll sideways) or has
+// controls lying on top of each other in its bars and setting rows.
 //
 //   pnpm exec vite                                   (in another terminal)
-//   node scripts/responsive-audit.mjs                (390 and 360 px)
-//   node scripts/responsive-audit.mjs --width 375 --shots out/phone
+//   pnpm audit:phone                                 (390 and 360 px)
+//   pnpm audit:phone --states                        (dialogs and problem states too)
+//   pnpm audit:phone --width 320 --shots out/phone
+//   pnpm audit:phone --cdp http://127.0.0.1:9333     (the running desktop app)
 //
 // Options:
 //   --url <address>   the dev server (default http://localhost:1420)
-//   --width <px>      one width instead of both; may be given more than once
-//   --shots <folder>  also save a full-length screenshot of each page there
+//   --width <px>      one width instead of the defaults; may be given more than once
+//   --shots <folder>  also save a screenshot of each page and state there
+//   --states          also open the dialogs and problem states in responsive/states.mjs,
+//                     and the desktop-only invoice form (responsive/invoice.mjs)
+//   --cdp <address>   audit the desktop app instead, through WebView2's debug port
 //
-// It runs signed out, on the demo data (`?seed`, "Try it out"), in the
-// installed Chrome. Exits with 1 when any page is too wide.
+// The web run is signed out, on the demo data (`?seed`, "Try it out"), in the
+// installed Chrome. For --states it fakes a sign-in, so it first blocks every
+// request that would leave this computer.
+//
+// The desktop run (--cdp) works on the user's real data: it only opens pages,
+// never seeds or fakes anything, and refuses --states. Start the app with
+//   WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333 pnpm tauri dev
+// It narrows the page by emulation (default 440 px, the window's minimum
+// width, and 560 px) and lifts it again at the end.
+//
+// Exits with 1 on any problem, or when a state could not be opened.
 import { chromium } from 'playwright-core'
 import fs from 'node:fs'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
+import { go, measure, overlaps, readIds, setState } from './responsive/inPage.mjs'
+import { STATES } from './responsive/states.mjs'
+import { fakeDesktopInvoicing, fakeLexwareContact, INVOICE_STATES } from './responsive/invoice.mjs'
 
 const { values } = parseArgs({
   options: {
     url: { type: 'string', default: 'http://localhost:1420' },
     width: { type: 'string', multiple: true },
     shots: { type: 'string' },
+    states: { type: 'boolean', default: false },
+    cdp: { type: 'string' },
   },
 })
-const widths = (values.width ?? ['390', '360']).map(Number)
+if (values.cdp && values.states) {
+  console.error('--states fakes data and sign-in; it never runs against the desktop app.')
+  process.exit(2)
+}
+const widths = (values.width ?? (values.cdp ? ['440', '560'] : ['390', '360'])).map(Number)
 const HEIGHT = 844
+const SETTLE_MS = 900
 
-/** Every route, with the ids of the first demo client, project, workspace and task filled in. */
+/** Every route, with the ids of the first client, project, workspace and task filled in. */
 function routesFor(ids) {
   const now = new Date()
   const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
@@ -58,6 +83,7 @@ function routesFor(ids) {
     '/issues',
     '/report',
     `/report/${month}`,
+    `/invoice/${ids.client}/${month}`,
     '/clients',
     '/clients/new',
     '/client',
@@ -71,107 +97,191 @@ function routesFor(ids) {
   ]
 }
 
-/** Runs in the page: the first ids of each list, read from the Pinia stores. */
-function readIds() {
-  const stores = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s
-  const first = (name) => {
-    const s = stores.get(name)
-    return (s?.items ?? s?.all ?? s?.tasks ?? [])[0]?.id
-  }
-  return {
-    client: first('clients'),
-    project: first('projects'),
-    workspace: first('workspaces'),
-    // the task list loads per project; the lookup holds every task seen so far
-    task: first('tasks') ?? [...(stores.get('tasks')?.lookup?.values() ?? [])][0]?.id,
-  }
-}
-
-/**
- * Runs in the page: the visible elements that reach past either side of the
- * screen. One inside a box that clips or scrolls sideways, and that box
- * itself fits, is fine: that is a scroller doing its job.
- */
-function measure() {
-  const vw = window.innerWidth
-  const offenders = []
-  for (const el of document.querySelectorAll('body *')) {
-    const cs = getComputedStyle(el)
-    if (cs.display === 'none' || cs.visibility === 'hidden') continue
-    if (el.closest('.sidebar.drawer:not(.open)')) continue
-    const r = el.getBoundingClientRect()
-    if (r.width === 0 || r.height === 0) continue
-    if (r.right <= vw + 1 && r.left >= -1) continue
-    let clipped = false
-    for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
-      if (getComputedStyle(a).overflowX === 'visible') continue
-      const ar = a.getBoundingClientRect()
-      if (ar.right <= vw + 1 && ar.left >= -1) {
-        clipped = true
-        break
-      }
-    }
-    if (clipped) continue
-    const classes = typeof el.className === 'string' ? el.className.trim().split(/\s+/) : []
-    const name = [el.tagName.toLowerCase(), ...classes.slice(0, 3)].join('.')
-    offenders.push(
-      `${name}${el.dataset.test ? `[${el.dataset.test}]` : ''} ${Math.round(r.left)}..${Math.round(r.right)}`,
-    )
-  }
-  const scroller = document.querySelector('.page-scroll')
-  return {
-    path: location.pathname,
-    tooWide: offenders.slice(0, 5),
-    height: scroller ? scroller.scrollHeight : document.documentElement.scrollHeight,
-  }
-}
-
-const browser = await chromium.launch({ channel: 'chrome' })
 let failures = 0
-try {
-  for (const width of widths) {
-    const page = await browser.newPage({
-      viewport: { width, height: HEIGHT },
-      hasTouch: true,
-      isMobile: true,
-    })
-    // a fresh dev server bundles its dependencies on the first visit, which is slow
-    await page.goto(`${values.url}/?seed`, { waitUntil: 'domcontentloaded', timeout: 120_000 })
-    await page.click('[data-test="demo-welcome-try"]', { timeout: 120_000 })
-    await page.waitForTimeout(2500)
-    const ids = await page.evaluate(readIds)
 
-    console.log(`\n${width} px`)
-    for (const route of routesFor(ids)) {
-      await page.setViewportSize({ width, height: HEIGHT })
-      await page.evaluate(
-        (r) => document.querySelector('#app').__vue_app__.config.globalProperties.$router.push(r),
-        route,
+function report(ok, label, details = []) {
+  if (!ok) failures++
+  console.log(`  ${ok ? 'ok  ' : 'BAD '} ${label}`)
+  for (const d of details) console.log(`         ${d}`)
+}
+
+function shotPath(width, name) {
+  fs.mkdirSync(values.shots, { recursive: true })
+  const file = name.replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '') || 'tasks'
+  return path.join(values.shots, `${width}-${file}.png`)
+}
+
+/** A screen as tall as the page's content, so one picture shows all of it. */
+const fullHeight = (info) => Math.min(Math.max(HEIGHT, info.height + 220), 5000)
+
+/** Opens each route at this width; `resize` sets the page's size. */
+async function auditPages(page, width, resize) {
+  const ids = await page.evaluate(readIds)
+  for (const route of routesFor(ids)) {
+    await resize(HEIGHT)
+    await page.evaluate(go, route)
+    await page.waitForTimeout(SETTLE_MS)
+    const info = await page.evaluate(measure)
+    info.tooWide.push(...(await page.evaluate(overlaps)))
+    const moved = info.path !== route && !values.cdp ? ` (-> ${info.path})` : ''
+    report(info.tooWide.length === 0, `${route}${moved}`, info.tooWide)
+    if (values.shots) {
+      await resize(fullHeight(info))
+      await page.waitForTimeout(300)
+      await page.screenshot({ path: shotPath(width, route) })
+    }
+  }
+}
+
+/** Opens each state (responsive/states.mjs), then undoes it. */
+async function auditStates(context, page, width, states) {
+  let blocking = false
+  for (const state of states) {
+    if (state.signsIn && !blocking) {
+      // the faked sign-in must never reach a real server
+      await context.route(
+        (url) => !['localhost', '127.0.0.1'].includes(url.hostname),
+        (r) => r.abort(),
       )
-      await page.waitForTimeout(900)
+      blocking = true
+    }
+    await page.evaluate(go, state.route)
+    await page.waitForTimeout(SETTLE_MS)
+    const refused = []
+    for (const s of state.set) {
+      const result = await page.evaluate(setState, s)
+      if (result !== 'ok') refused.push(result)
+    }
+    await page.waitForTimeout(600)
+    if (refused.length) {
+      report(false, `${state.name}: could not open`, refused)
+    } else {
       const info = await page.evaluate(measure)
-      const ok = info.tooWide.length === 0
-      if (!ok) failures++
-      console.log(
-        `  ${ok ? 'ok  ' : 'WIDE'} ${route}${info.path !== route ? ` (-> ${info.path})` : ''}`,
-      )
-      for (const o of info.tooWide) console.log(`         ${o}`)
-
+      info.tooWide.push(...(await page.evaluate(overlaps)))
+      report(info.tooWide.length === 0, state.name, info.tooWide)
       if (values.shots) {
-        fs.mkdirSync(values.shots, { recursive: true })
-        const name = route.replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '') || 'tasks'
-        await page.setViewportSize({
-          width,
-          height: Math.min(Math.max(HEIGHT, info.height + 220), 5000),
-        })
+        await page.setViewportSize({ width, height: fullHeight(info) })
         await page.waitForTimeout(300)
-        await page.screenshot({ path: path.join(values.shots, `${width}-${name}.png`) })
+        await page.screenshot({ path: shotPath(width, `state ${state.name}`) })
+        await page.setViewportSize({ width, height: HEIGHT })
       }
     }
-    await page.close()
+    for (const s of state.reset) await page.evaluate(setState, s)
+    await page.waitForTimeout(300)
   }
-} finally {
-  await browser.close()
 }
-console.log(failures === 0 ? '\nEvery page fits.' : `\n${failures} page(s) too wide.`)
+
+/** Opens a fresh demo in `context`, at this width. */
+async function openDemo(context) {
+  const page = await context.newPage()
+  // a fresh dev server bundles its dependencies on the first visit, which is slow
+  await page.goto(`${values.url}/?seed`, { waitUntil: 'domcontentloaded', timeout: 120_000 })
+  await page.click('[data-test="demo-welcome-try"]', { timeout: 120_000 })
+  await page.waitForTimeout(2500)
+  return page
+}
+
+/** The invoice form, in a context of its own that fakes the desktop and a Lexware key. */
+async function auditInvoice(browser, width) {
+  const context = await browser.newContext({
+    viewport: { width, height: HEIGHT },
+    hasTouch: true,
+    isMobile: true,
+  })
+  try {
+    const missed = await fakeDesktopInvoicing(context)
+    const page = await openDemo(context)
+    const ids = await page.evaluate(readIds)
+    const route = routesFor(ids).find((r) => r.startsWith('/invoice/'))
+
+    // the first visit: the client has no Lexware contact yet
+    await page.evaluate(go, route)
+    await page.waitForTimeout(SETTLE_MS)
+    if (missed.size) {
+      report(
+        false,
+        'invoice: could not fake the desktop',
+        [...missed].map((p) => `${p} changed`),
+      )
+      return
+    }
+    const blocked = await page.evaluate(measure)
+    blocked.tooWide.push(...(await page.evaluate(overlaps)))
+    report(blocked.tooWide.length === 0, 'invoice: no Lexware contact', blocked.tooWide)
+    if (values.shots) await page.screenshot({ path: shotPath(width, 'state invoice no contact') })
+
+    const contact = await page.evaluate(fakeLexwareContact, ids.client)
+    if (contact !== 'ok') return report(false, 'invoice: could not fake a contact', [contact])
+    // the form reads the contact once, when it opens
+    await page.evaluate(go, '/')
+    await auditStates(
+      context,
+      page,
+      width,
+      INVOICE_STATES.map((s) => ({ ...s, route })),
+    )
+  } finally {
+    await context.close()
+  }
+}
+
+async function auditWeb() {
+  const browser = await chromium.launch({ channel: 'chrome' })
+  try {
+    for (const width of widths) {
+      const context = await browser.newContext({
+        viewport: { width, height: HEIGHT },
+        hasTouch: true,
+        isMobile: true,
+      })
+      const page = await openDemo(context)
+
+      console.log(`\n${width} px`)
+      await auditPages(page, width, (height) => page.setViewportSize({ width, height }))
+      if (values.states) {
+        console.log(`\n${width} px, states`)
+        await page.setViewportSize({ width, height: HEIGHT })
+        await auditStates(context, page, width, STATES)
+      }
+      await context.close()
+      if (values.states) await auditInvoice(browser, width)
+    }
+  } finally {
+    await browser.close()
+  }
+}
+
+async function auditDesktop() {
+  const browser = await chromium.connectOverCDP(values.cdp)
+  const page = browser
+    .contexts()
+    .flatMap((c) => c.pages())
+    .find((p) => /^https?:/.test(p.url()))
+  if (!page) throw new Error(`no app page at ${values.cdp}: is the desktop app still loading?`)
+  const cdp = await page.context().newCDPSession(page)
+  const startRoute = await page.evaluate(
+    () =>
+      document.querySelector('#app').__vue_app__.config.globalProperties.$router.currentRoute.value
+        .fullPath,
+  )
+  try {
+    for (const width of widths) {
+      console.log(`\n${width} px (desktop)`)
+      await auditPages(page, width, (height) =>
+        cdp.send('Emulation.setDeviceMetricsOverride', {
+          width,
+          height,
+          deviceScaleFactor: 0,
+          mobile: false,
+        }),
+      )
+    }
+  } finally {
+    await cdp.send('Emulation.clearDeviceMetricsOverride')
+    await page.evaluate(go, startRoute)
+  }
+}
+
+await (values.cdp ? auditDesktop() : auditWeb())
+console.log(failures === 0 ? '\nEverything fits.' : `\n${failures} problem(s).`)
 process.exit(failures === 0 ? 0 : 1)

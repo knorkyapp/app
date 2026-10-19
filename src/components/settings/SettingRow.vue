@@ -110,6 +110,19 @@ const hit = computed(() => active.value && results.value.entries.has(props.id))
     flex: 1 1 auto;
     min-width: 0;
   }
+  /* A button stays beside its label while both fit, and moves under it when
+     they do not. In the grid a long button ("Resync from the server") took
+     its full width and ran over the label squeezed beside it. */
+  .setting-row.row:has(.setting-control button) {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .setting-row.row:has(.setting-control button) .setting-label {
+    flex: 1 1 10rem;
+  }
+  .setting-row.row:has(.setting-control button) .setting-desc {
+    flex-basis: 100%;
+  }
 }
 /* search hit: soft persistent tint plus a one-shot flash on arrival */
 .setting-row.hit {
