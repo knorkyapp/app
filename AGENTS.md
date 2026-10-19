@@ -31,6 +31,14 @@ layout change, run `pnpm audit:phone --states` (every page, dialog and
 problem state at phone widths) and look at its screenshots. How, and the
 desktop variant: `.claude/skills/responsive-check/`.
 
+## Changelog
+
+A change people using the desktop app would notice gets a line under
+"## Unreleased" in `CHANGELOG.md`, in the same piece of work: what they
+see or can do now, in plain words, not the code. It becomes the release's
+text on the releases page; `pnpm release` refuses an empty section. Changes
+only to the web app, the server, tests or tooling are left out.
+
 ## Logging
 
 Log through `createLogger('<area>')` (`src/utils/log.ts`), never bare
