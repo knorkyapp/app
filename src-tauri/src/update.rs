@@ -141,6 +141,14 @@ fn take_marker_in(dir: &Path) -> Option<String> {
     Some(text.trim().to_string())
 }
 
+/// Removes the marker of an install that did not happen, so a close in the
+/// next ten minutes still asks about the gap.
+fn discard_marker_in(dir: &Path) {
+    if let Err(e) = std::fs::remove_file(dir.join(MARKER_FILE)) {
+        log::warn!("update: could not remove the marker: {e}");
+    }
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateStatus {
@@ -209,39 +217,60 @@ pub async fn update_check(
 }
 
 /// Installs the downloaded update: writes the marker, then hands over to the
-/// installer, which on Windows closes the app and starts the new version.
-fn install(app: &AppHandle) -> Result<(), String> {
+/// installer, which on Windows closes the app. With `relaunch` the new version
+/// starts at once (Restart); without, the app just ends and the next launch is
+/// the new version (Quit).
+fn install(app: &AppHandle, relaunch: bool) -> Result<(), String> {
     let state = app.state::<UpdateState>();
     let Some((update, bytes)) = state.take_pending() else {
         return Err("no update is ready".into());
     };
     state.publish(app, UpdateView::Installing);
+    let dir = marker_dir(app);
     let now = chrono::Utc::now().to_rfc3339();
-    if let Err(e) =
-        marker_dir(app).and_then(|dir| write_marker_in(&dir, &now).map_err(|e| e.to_string()))
+    let wrote_marker = match dir
+        .as_ref()
+        .map_err(Clone::clone)
+        .and_then(|dir| write_marker_in(dir, &now).map_err(|e| e.to_string()))
     {
-        // without the marker the next launch may ask about the gap: worse, not wrong
-        log::warn!("update: could not write the marker: {e}");
-    }
-    if let Err(e) = update.install(bytes) {
+        Ok(()) => true,
+        Err(e) => {
+            // without the marker the next launch may ask about the gap: worse, not wrong
+            log::warn!("update: could not write the marker: {e}");
+            false
+        }
+    };
+    // only has an effect on Windows; elsewhere the app is restarted or exited below
+    if let Err(e) = update.restart_after_install(relaunch).install(bytes) {
+        if wrote_marker {
+            if let Ok(dir) = &dir {
+                discard_marker_in(dir);
+            }
+        }
         state.publish(app, UpdateView::Idle);
         return Err(e.to_string());
     }
-    app.restart();
+    if relaunch {
+        app.restart();
+    } else {
+        app.exit(0);
+        Ok(())
+    }
 }
 
 #[tauri::command]
 pub fn update_install(app: AppHandle) -> Result<(), String> {
-    install(&app)
+    install(&app, true)
 }
 
-/// For Quit: installs when an update is ready. Returns false when there was
-/// nothing to install or the install failed, and the caller exits as usual.
+/// For Quit: installs when an update is ready, without starting the new
+/// version. Returns false when there was nothing to install or the install
+/// failed, and the caller exits as usual.
 pub fn install_if_ready(app: &AppHandle) -> bool {
     if !app.state::<UpdateState>().is_ready() {
         return false;
     }
-    match install(app) {
+    match install(app, false) {
         Ok(()) => true,
         Err(e) => {
             log::error!("update: install at quit failed: {e}");
@@ -260,7 +289,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_fresh_state_is_idle_and_not_busy() {
+    fn a_fresh_state_is_idle_and_not_ready() {
         let state = UpdateState::default();
         assert_eq!(state.view(), UpdateView::Idle);
         assert!(!state.is_ready());
@@ -297,6 +326,48 @@ mod tests {
         );
         let json = serde_json::to_value(UpdateView::Idle).unwrap();
         assert_eq!(json, serde_json::json!({ "state": "idle" }));
+    }
+
+    #[test]
+    fn the_downloading_and_installing_views_serialize_as_the_window_expects() {
+        let json = serde_json::to_value(UpdateView::Downloading {
+            version: "0.2.0".into(),
+        })
+        .unwrap();
+        assert_eq!(
+            json,
+            serde_json::json!({ "state": "downloading", "version": "0.2.0" })
+        );
+        let json = serde_json::to_value(UpdateView::Installing).unwrap();
+        assert_eq!(json, serde_json::json!({ "state": "installing" }));
+    }
+
+    #[test]
+    fn the_status_serializes_with_camel_case_keys() {
+        let json = serde_json::to_value(UpdateStatus {
+            current_version: "0.1.0".into(),
+            enabled: true,
+            view: UpdateView::Idle,
+        })
+        .unwrap();
+        assert_eq!(
+            json,
+            serde_json::json!({
+                "currentVersion": "0.1.0",
+                "enabled": true,
+                "view": { "state": "idle" }
+            })
+        );
+    }
+
+    #[test]
+    fn a_discarded_marker_is_not_taken_at_the_next_launch() {
+        let dir = tempfile::tempdir().unwrap();
+        write_marker_in(dir.path(), "2026-10-19T12:00:00+00:00").unwrap();
+        discard_marker_in(dir.path());
+        assert_eq!(take_marker_in(dir.path()), None);
+        // nothing to remove is not an error
+        discard_marker_in(dir.path());
     }
 
     #[test]
