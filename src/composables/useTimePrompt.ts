@@ -60,8 +60,13 @@ export function useTimePrompt() {
     },
   )
 
-  /** At launch, once the timers are loaded: was a timer here running while the app was closed? */
-  function checkClosedGap(): void {
+  /**
+   * At launch, once the timers are loaded: was a timer here running while the
+   * app was closed? Not after an update's restart (`afterUpdate`): the app was
+   * only gone while it installed, and the timer counted on.
+   */
+  function checkClosedGap(opts: { afterUpdate?: boolean } = {}): void {
+    if (opts.afterUpdate) return
     if (!timer.runningEntries.some(ownedByThisDevice)) return
     const gap = detectClosedGap(bootHeartbeat, clockNow())
     if (gap) {
