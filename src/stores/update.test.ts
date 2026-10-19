@@ -15,15 +15,19 @@ vi.mock('@tauri-apps/api/event', () => ({
 let desktop = true
 vi.mock('@/storage', () => ({ isTauri: () => desktop }))
 
-import { useUpdateStore, UPDATE_CHECK_INTERVAL_MS } from './update'
+import { useSettingsStore } from '@/stores/settings'
+import { useUpdateStore, UPDATE_CHECK_INTERVAL_MS, FOCUS_CHECK_GAP_MS } from './update'
 
 const READY = { state: 'ready', version: '0.2.0' }
+const AVAILABLE = { state: 'available', version: '0.2.0' }
+const count = (cmd: string) => invoke.mock.calls.filter(([c]) => c === cmd).length
 
 function backend(over: Record<string, (args?: unknown) => unknown> = {}) {
   const calls: Record<string, (args?: unknown) => unknown> = {
     update_status: () => ({ currentVersion: '0.1.0', enabled: true, view: { state: 'idle' } }),
     update_check: () => ({ state: 'idle' }),
     update_install: () => undefined,
+    update_download: () => READY,
     ...over,
   }
   invoke.mockImplementation(async (cmd: string, args?: unknown) => {
@@ -61,7 +65,7 @@ describe('update store', () => {
     expect(invoke).not.toHaveBeenCalledWith('update_check')
   })
 
-  it('checks at launch and every four hours', async () => {
+  it('checks at launch and on the hourly schedule', async () => {
     backend()
     await useUpdateStore().start()
     expect(invoke.mock.calls.filter(([c]) => c === 'update_check')).toHaveLength(1)
@@ -128,5 +132,74 @@ describe('update store', () => {
     await store.start()
     await store.install()
     expect(invoke).not.toHaveBeenCalledWith('update_install')
+  })
+
+  it('checks every hour', () => {
+    expect(UPDATE_CHECK_INTERVAL_MS).toBe(60 * 60 * 1000)
+  })
+
+  it('announces a new version without downloading it', async () => {
+    backend({ update_check: () => AVAILABLE })
+    const store = useUpdateStore()
+    await store.start()
+    expect(store.view).toEqual(AVAILABLE)
+    expect(count('update_download')).toBe(0)
+  })
+
+  it('downloads on request, once however often it is asked', async () => {
+    backend({ update_check: () => AVAILABLE })
+    const store = useUpdateStore()
+    await store.start()
+    await Promise.all([store.download(), store.download()])
+    expect(count('update_download')).toBe(1)
+    expect(store.view).toEqual(READY)
+  })
+
+  it('downloads nothing unless a new version is announced', async () => {
+    backend()
+    const store = useUpdateStore()
+    await store.start()
+    await store.download()
+    expect(count('update_download')).toBe(0)
+  })
+
+  it('downloads at once when automatic downloads are on', async () => {
+    backend({ update_check: () => AVAILABLE })
+    useSettingsStore().autoDownloadUpdates = true
+    await useUpdateStore().start()
+    expect(count('update_download')).toBe(1)
+  })
+
+  it('downloads an announced update when automatic downloads are switched on', async () => {
+    backend({ update_check: () => AVAILABLE })
+    const store = useUpdateStore()
+    await store.start()
+    expect(count('update_download')).toBe(0)
+    useSettingsStore().autoDownloadUpdates = true
+    await vi.waitFor(() => expect(count('update_download')).toBe(1))
+  })
+
+  it('a failed download announces the update again', async () => {
+    backend({
+      update_check: () => AVAILABLE,
+      update_download: () => {
+        throw 'network down'
+      },
+    })
+    const store = useUpdateStore()
+    await store.start()
+    await store.download()
+    expect(store.view).toEqual(AVAILABLE)
+  })
+
+  it('checks when the window comes back, at most once in ten minutes', async () => {
+    backend()
+    await useUpdateStore().start()
+    expect(count('update_check')).toBe(1)
+    window.dispatchEvent(new Event('focus'))
+    await vi.waitFor(() => expect(count('update_check')).toBe(1))
+    await vi.advanceTimersByTimeAsync(FOCUS_CHECK_GAP_MS)
+    window.dispatchEvent(new Event('focus'))
+    await vi.waitFor(() => expect(count('update_check')).toBe(2))
   })
 })

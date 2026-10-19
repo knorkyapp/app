@@ -90,6 +90,13 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     desktopOnly: true,
   },
   {
+    id: 'update-auto-download',
+    sectionId: 'general',
+    labelKey: 'update.autoDownload',
+    descKey: 'update.autoDownloadDesc',
+    desktopOnly: true,
+  },
+  {
     id: 'date-format',
     sectionId: 'datetime',
     labelKey: 'settings.showDatesAs',

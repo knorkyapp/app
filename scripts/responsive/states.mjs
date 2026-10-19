@@ -145,6 +145,14 @@ export const STATES = [
     ],
   },
   {
+    name: 'update available',
+    route: '/',
+    set: [
+      { target: 'store:update', key: 'view', value: { state: 'available', version: '0.12.10' } },
+    ],
+    reset: [{ target: 'store:update', key: 'view', value: { state: 'idle' } }],
+  },
+  {
     name: 'update ready',
     route: '/',
     set: [{ target: 'store:update', key: 'view', value: { state: 'ready', version: '0.2.0' } }],

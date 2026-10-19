@@ -1021,6 +1021,7 @@ pub fn run() {
             commands::delete_backup_files,
             update::update_status,
             update::update_check,
+            update::update_download,
             update::update_install,
             update::take_update_marker,
             server_clock::server_clock_sample,
