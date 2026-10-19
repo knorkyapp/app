@@ -652,7 +652,8 @@ const en = {
     showArchived: 'Show archived clients',
     tasks: 'Tasks',
     startSound: 'Sound when a task starts',
-    startSoundDesc: 'Plays each time a timer starts.',
+    startSoundDesc:
+      'Plays when you start working, not when you add or switch to a task while another runs.',
     doneSound: 'Sound when a task is done',
     doneSoundDesc: 'Plays each time a task is marked as done.',
     soundPreview: 'Play sound',
@@ -1937,7 +1938,8 @@ const de: typeof en = {
     showArchived: 'Archivierte Kunden anzeigen',
     tasks: 'Aufgaben',
     startSound: 'Ton beim Start einer Aufgabe',
-    startSoundDesc: 'Spielt, wann immer ein Timer startet.',
+    startSoundDesc:
+      'Spielt, wenn du mit der Arbeit beginnst – nicht, wenn du eine Aufgabe hinzufügst oder wechselst, während eine andere läuft.',
     doneSound: 'Ton beim Erledigen einer Aufgabe',
     doneSoundDesc: 'Spielt, wann immer eine Aufgabe als erledigt markiert wird.',
     soundPreview: 'Ton abspielen',
