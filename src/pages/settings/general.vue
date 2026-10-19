@@ -20,5 +20,18 @@ const desktop = isTauri()
     </SettingRow>
 
     <AppUpdateRow v-if="desktop" />
+
+    <SettingRow
+      v-if="desktop"
+      id="update-auto-download"
+      label-key="update.autoDownload"
+      desc-key="update.autoDownloadDesc"
+    >
+      <input
+        v-model="settings.autoDownloadUpdates"
+        type="checkbox"
+        data-test="update-auto-download"
+      />
+    </SettingRow>
   </section>
 </template>

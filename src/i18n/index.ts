@@ -413,13 +413,23 @@ const en = {
     tracking: 'tracking',
   },
   update: {
+    available: 'Update {version} – Download',
+    /** the status-bar item on a phone-narrow window */
+    availableShort: 'Download',
+    availableTitle:
+      'Version {version} is out. Download it now; it installs when you restart or quit.',
+    downloading: 'Downloading update…',
+    download: 'Download update',
+    autoDownload: 'Download updates automatically',
+    autoDownloadDesc:
+      'Fetch a new version as soon as it is found, instead of waiting for your click. It still installs only when you restart or quit.',
     ready: 'Update ready – Restart',
     /** the status-bar item on a phone-narrow window */
     readyShort: 'Restart',
     readyTitle: 'Version {version} is downloaded. Restart to install it; running timers carry on.',
     installing: 'Updating…',
     label: 'Updates',
-    desc: 'The app looks for a new version at launch and every four hours and downloads it in the background. It installs when you restart or quit.',
+    desc: 'The app looks for a new version at launch, every hour and when you come back to it, and offers it at the bottom of the window. It installs when you restart or quit.',
     version: 'Version {version}',
     check: 'Check for updates',
     checking: 'Checking…',
@@ -1688,13 +1698,22 @@ const de: typeof en = {
     tracking: 'läuft',
   },
   update: {
+    available: 'Update {version} – Herunterladen',
+    availableShort: 'Herunterladen',
+    availableTitle:
+      'Version {version} ist erschienen. Lade sie jetzt herunter; installiert wird sie, wenn du neu startest oder die App beendest.',
+    downloading: 'Update wird geladen…',
+    download: 'Update herunterladen',
+    autoDownload: 'Updates automatisch herunterladen',
+    autoDownloadDesc:
+      'Eine neue Version wird geladen, sobald sie gefunden ist, statt auf deinen Klick zu warten. Installiert wird sie trotzdem erst, wenn du neu startest oder die App beendest.',
     ready: 'Update bereit – Neu starten',
     readyShort: 'Neu starten',
     readyTitle:
       'Version {version} ist heruntergeladen. Starte neu, um sie zu installieren; laufende Timer laufen weiter.',
     installing: 'Wird aktualisiert…',
     label: 'Updates',
-    desc: 'Die App sucht beim Start und alle vier Stunden nach einer neuen Version und lädt sie im Hintergrund. Installiert wird sie, wenn du neu startest oder die App beendest.',
+    desc: 'Die App sucht beim Start, jede Stunde und wenn du zu ihr zurückkehrst nach einer neuen Version und bietet sie unten im Fenster an. Installiert wird sie, wenn du neu startest oder die App beendest.',
     version: 'Version {version}',
     check: 'Nach Updates suchen',
     checking: 'Suche…',

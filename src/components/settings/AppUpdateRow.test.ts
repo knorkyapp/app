@@ -13,7 +13,8 @@ function setup(state: { view?: UpdateView; lastCheck?: CheckResult | null; check
   store.checking = state.checking ?? false
   const check = vi.spyOn(store, 'check').mockResolvedValue()
   const install = vi.spyOn(store, 'install').mockResolvedValue()
-  return { wrapper: mount(AppUpdateRow), check, install }
+  const download = vi.spyOn(store, 'download').mockResolvedValue()
+  return { wrapper: mount(AppUpdateRow), check, install, download }
 }
 
 describe('AppUpdateRow', () => {
@@ -60,5 +61,15 @@ describe('AppUpdateRow', () => {
   it('names the version being downloaded', () => {
     const { wrapper } = setup({ view: { state: 'downloading', version: '0.2.0' } })
     expect(wrapper.get('[data-test="update-result"]').text()).toBe('Downloading version 0.2.0…')
+  })
+
+  it('offers the download of an announced version, and still lets you check again', async () => {
+    const { wrapper, download, check } = setup({ view: { state: 'available', version: '0.2.0' } })
+    await wrapper.get('[data-test="update-download"]').trigger('click')
+    expect(download).toHaveBeenCalledOnce()
+    const again = wrapper.get('[data-test="update-check"]')
+    expect(again.attributes('disabled')).toBeUndefined()
+    await again.trigger('click')
+    expect(check).toHaveBeenCalledWith(true)
   })
 })
