@@ -20,6 +20,7 @@ import { useFirstSyncGate } from '@/composables/useFirstSyncGate'
 import { useSidebarWidth } from '@/composables/useSidebarWidth'
 import { useIsPhone } from '@/composables/useIsPhone'
 import { useTrayIndicator } from '@/composables/useTrayIndicator'
+import { useTrayLabels } from '@/composables/useTrayLabels'
 import { useKeymap } from '@/composables/useKeymap'
 import { useBackupScheduler } from '@/composables/useBackupScheduler'
 import { usePendingLinkFill } from '@/composables/usePendingLinkFill'
@@ -69,6 +70,7 @@ const { demo, welcomeOpen } = useDemoMode()
 
 // Running indicator badge on the taskbar overlay and the system tray.
 useTrayIndicator()
+useTrayLabels()
 // The keybinding dispatcher, the user keymap, OS-global shortcuts and the
 // keymap.json watcher — installed exactly once, here.
 useKeymap()

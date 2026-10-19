@@ -101,8 +101,6 @@ impl UpdateState {
         }
     }
 
-    // used by `install_if_ready`; Task 3 (tray) removes the allow
-    #[allow(dead_code)]
     pub fn is_ready(&self) -> bool {
         matches!(self.view(), UpdateView::Ready { .. })
     }
@@ -239,8 +237,6 @@ pub fn update_install(app: AppHandle) -> Result<(), String> {
 
 /// For Quit: installs when an update is ready. Returns false when there was
 /// nothing to install or the install failed, and the caller exits as usual.
-// called from the tray and the app menu once they are wired (Task 3)
-#[allow(dead_code)]
 pub fn install_if_ready(app: &AppHandle) -> bool {
     if !app.state::<UpdateState>().is_ready() {
         return false;
