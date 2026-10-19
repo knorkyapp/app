@@ -1,0 +1,56 @@
+name: Release
+
+# A pushed version tag (`pnpm release 0.2.0`, then `git push origin main v0.2.0`)
+# builds the Windows installer, signs the update, and publishes a draft release
+# with `latest.json` to the public releases repo (`releases` in
+# src/config/app-identity.json). Installed apps see it once the draft is
+# published by hand.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v6
+      - run: pnpm install --frozen-lockfile
+      - name: The tag matches the version files
+        run: node scripts/release/check-tag.mjs "${{ github.ref_name }}"
+      - name: Where the release goes
+        id: target
+        shell: bash
+        run: |
+          repo=$(node -p "require('./src/config/app-identity.json').releases")
+          echo "owner=${repo%%/*}" >> "$GITHUB_OUTPUT"
+          echo "repo=${repo##*/}" >> "$GITHUB_OUTPUT"
+      - run: pnpm lint
+      - run: pnpm test
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          # writes to the public releases repo only (fine-grained, Contents)
+          GITHUB_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          owner: ${{ steps.target.outputs.owner }}
+          repo: ${{ steps.target.outputs.repo }}
+          tagName: ${{ github.ref_name }}
+          releaseName: ${{ github.ref_name }}
+          releaseDraft: true
+          uploadUpdaterJson: true
+          updaterJsonPreferNsis: true
+          # projectPath is the repo root (default), so --config resolves from there
+          args: --bundles nsis --config src-tauri/tauri.release.conf.json
