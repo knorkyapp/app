@@ -412,6 +412,23 @@ const en = {
     /** the tray icon's tooltip while a timer runs: "<app> — tracking" */
     tracking: 'tracking',
   },
+  update: {
+    ready: 'Update ready – Restart',
+    /** the status-bar item on a phone-narrow window */
+    readyShort: 'Restart',
+    readyTitle: 'Version {version} is downloaded. Restart to install it; running timers carry on.',
+    installing: 'Updating…',
+    label: 'Updates',
+    desc: 'The app looks for a new version at launch and every four hours and downloads it in the background. It installs when you restart or quit.',
+    version: 'Version {version}',
+    check: 'Check for updates',
+    checking: 'Checking…',
+    upToDate: 'Up to date',
+    found: 'Downloading version {version}…',
+    failed: 'Could not check for updates: {error}',
+    off: 'Updates are off in a development build.',
+    restart: 'Restart and update',
+  },
   menu: {
     quit: 'Quit',
   },
@@ -1669,6 +1686,23 @@ const de: typeof en = {
     show: '{app} anzeigen',
     quit: 'Beenden',
     tracking: 'läuft',
+  },
+  update: {
+    ready: 'Update bereit – Neu starten',
+    readyShort: 'Neu starten',
+    readyTitle:
+      'Version {version} ist heruntergeladen. Starte neu, um sie zu installieren; laufende Timer laufen weiter.',
+    installing: 'Wird aktualisiert…',
+    label: 'Updates',
+    desc: 'Die App sucht beim Start und alle vier Stunden nach einer neuen Version und lädt sie im Hintergrund. Installiert wird sie, wenn du neu startest oder die App beendest.',
+    version: 'Version {version}',
+    check: 'Nach Updates suchen',
+    checking: 'Suche…',
+    upToDate: 'Aktuell',
+    found: 'Version {version} wird geladen…',
+    failed: 'Suche nach Updates fehlgeschlagen: {error}',
+    off: 'In einer Entwicklungsversion sind Updates aus.',
+    restart: 'Neu starten und aktualisieren',
   },
   menu: {
     quit: 'Beenden',
