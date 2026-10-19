@@ -14,6 +14,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::time::Duration;
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State, Url};
@@ -22,6 +23,11 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 use crate::identity::{UPDATE_ENDPOINT, UPDATE_STATE_EVENT};
 
 const MARKER_FILE: &str = "update-marker";
+
+/// Bounds the check and the installer download (reqwest applies it to the
+/// whole request): a stalled connection must end in an error, not leave the
+/// state at `Downloading` forever and block every later check.
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 #[serde(tag = "state", rename_all = "camelCase")]
@@ -42,6 +48,9 @@ struct Inner {
     view: UpdateView,
     /// The downloaded update, while `view` is `Ready`.
     pending: Option<(Update, Vec<u8>)>,
+    /// A check (and its download) is running; set and read under the lock so
+    /// two overlapping `update_check` calls cannot both start one.
+    checking: bool,
 }
 
 #[derive(Default)]
@@ -58,18 +67,37 @@ impl UpdateState {
     }
 
     fn publish(&self, app: &AppHandle, view: UpdateView) {
-        self.replace(view.clone());
-        if let Err(e) = app.emit(UPDATE_STATE_EVENT, view) {
+        self.replace(view);
+        self.tell_window(app);
+    }
+
+    fn tell_window(&self, app: &AppHandle) {
+        if let Err(e) = app.emit(UPDATE_STATE_EVENT, self.view()) {
             log::warn!("update: could not tell the window: {e}");
         }
     }
 
-    /// The view when a download is running, done or being installed: a check
-    /// then has nothing to add and must not download a second time.
-    fn busy_view(&self) -> Option<UpdateView> {
-        match self.view() {
-            UpdateView::Idle => None,
-            view => Some(view),
+    /// Claims the right to run a check. Refused, with the current view, when
+    /// one is already running or an update is downloading, ready or installing.
+    /// The claim ends when the guard is dropped, on every exit path.
+    fn claim_check(&self) -> Result<CheckClaim<'_>, UpdateView> {
+        let mut inner = self.0.lock().unwrap();
+        if inner.checking || inner.view != UpdateView::Idle {
+            return Err(inner.view.clone());
+        }
+        inner.checking = true;
+        Ok(CheckClaim(self))
+    }
+
+    /// A failed download goes back to idle, but never replaces a `Ready`
+    /// update (or an install under way). Returns whether it did.
+    fn abandon_download(&self) -> bool {
+        let mut inner = self.0.lock().unwrap();
+        if matches!(inner.view, UpdateView::Downloading { .. }) {
+            inner.view = UpdateView::Idle;
+            true
+        } else {
+            false
         }
     }
 
@@ -81,6 +109,15 @@ impl UpdateState {
 
     fn take_pending(&self) -> Option<(Update, Vec<u8>)> {
         self.0.lock().unwrap().pending.take()
+    }
+}
+
+/// Held while a check runs; releases the claim on drop.
+struct CheckClaim<'a>(&'a UpdateState);
+
+impl Drop for CheckClaim<'_> {
+    fn drop(&mut self) {
+        self.0 .0.lock().unwrap().checking = false;
     }
 }
 
@@ -131,12 +168,14 @@ pub async fn update_check(
     if !updates_enabled() {
         return Err("updates are off in a development build".into());
     }
-    if let Some(view) = state.busy_view() {
-        return Ok(view);
-    }
+    let _claim = match state.claim_check() {
+        Ok(claim) => claim,
+        Err(view) => return Ok(view),
+    };
     let endpoint = Url::parse(UPDATE_ENDPOINT).map_err(|e| e.to_string())?;
     let update = app
         .updater_builder()
+        .timeout(REQUEST_TIMEOUT)
         .endpoints(vec![endpoint])
         .map_err(|e| e.to_string())?
         .build()
@@ -163,7 +202,9 @@ pub async fn update_check(
             Ok(ready)
         }
         Err(e) => {
-            state.publish(&app, UpdateView::Idle);
+            if state.abandon_download() {
+                state.tell_window(&app);
+            }
             Err(e.to_string())
         }
     }
@@ -226,7 +267,6 @@ mod tests {
     fn a_fresh_state_is_idle_and_not_busy() {
         let state = UpdateState::default();
         assert_eq!(state.view(), UpdateView::Idle);
-        assert_eq!(state.busy_view(), None);
         assert!(!state.is_ready());
     }
 
@@ -237,15 +277,15 @@ mod tests {
             version: "0.2.0".into(),
         };
         state.replace(downloading.clone());
-        assert_eq!(state.busy_view(), Some(downloading));
+        assert_eq!(state.claim_check().err(), Some(downloading));
         let ready = UpdateView::Ready {
             version: "0.2.0".into(),
         };
         state.replace(ready.clone());
-        assert_eq!(state.busy_view(), Some(ready));
+        assert_eq!(state.claim_check().err(), Some(ready));
         assert!(state.is_ready());
         state.replace(UpdateView::Installing);
-        assert_eq!(state.busy_view(), Some(UpdateView::Installing));
+        assert_eq!(state.claim_check().err(), Some(UpdateView::Installing));
         assert!(!state.is_ready());
     }
 
@@ -273,6 +313,41 @@ mod tests {
             Some("2026-10-19T12:00:00+00:00")
         );
         assert_eq!(take_marker_in(dir.path()), None);
+    }
+
+    #[test]
+    fn a_check_is_claimed_once_until_released() {
+        let state = UpdateState::default();
+        let claim = state.claim_check().expect("first claim");
+        assert_eq!(state.claim_check().err(), Some(UpdateView::Idle));
+        drop(claim);
+        assert!(state.claim_check().is_ok());
+    }
+
+    #[test]
+    fn no_check_is_claimed_while_an_update_is_downloading_or_ready() {
+        let state = UpdateState::default();
+        let ready = UpdateView::Ready {
+            version: "0.2.0".into(),
+        };
+        state.replace(ready.clone());
+        assert_eq!(state.claim_check().err(), Some(ready));
+    }
+
+    #[test]
+    fn a_failed_download_never_replaces_a_ready_update() {
+        let state = UpdateState::default();
+        let ready = UpdateView::Ready {
+            version: "0.2.0".into(),
+        };
+        state.replace(ready.clone());
+        assert!(!state.abandon_download());
+        assert_eq!(state.view(), ready);
+        state.replace(UpdateView::Downloading {
+            version: "0.3.0".into(),
+        });
+        assert!(state.abandon_download());
+        assert_eq!(state.view(), UpdateView::Idle);
     }
 
     #[test]
