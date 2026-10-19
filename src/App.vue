@@ -11,6 +11,7 @@ import { useSavedViewsStore } from '@/stores/savedViews'
 import { useAccountStore } from '@/stores/account'
 import { useSyncStore } from '@/stores/sync'
 import { useUiStore } from '@/stores/ui'
+import { useUpdateStore } from '@/stores/update'
 import { useDatabaseStatus } from '@/composables/useDatabaseStatus'
 import { useTimePrompt } from '@/composables/useTimePrompt'
 import { useTimerSafety } from '@/composables/useTimerSafety'
@@ -20,6 +21,7 @@ import { useFirstSyncGate } from '@/composables/useFirstSyncGate'
 import { useSidebarWidth } from '@/composables/useSidebarWidth'
 import { useIsPhone } from '@/composables/useIsPhone'
 import { useTrayIndicator } from '@/composables/useTrayIndicator'
+import { useTrayLabels } from '@/composables/useTrayLabels'
 import { useKeymap } from '@/composables/useKeymap'
 import { useBackupScheduler } from '@/composables/useBackupScheduler'
 import { usePendingLinkFill } from '@/composables/usePendingLinkFill'
@@ -39,6 +41,7 @@ import FloatingPlayer from '@/components/FloatingPlayer.vue'
 import DemoBanner from '@/components/demo/DemoBanner.vue'
 import DemoWelcomeDialog from '@/components/demo/DemoWelcomeDialog.vue'
 import { createLogger } from '@/utils/log'
+import { tookFreshUpdateMarker } from '@/utils/updateMarker'
 
 const log = createLogger('app')
 
@@ -53,6 +56,7 @@ const projects = useProjectsStore()
 const savedViews = useSavedViewsStore()
 const account = useAccountStore()
 const sync = useSyncStore()
+const updates = useUpdateStore()
 
 const { dbError, dbPath, dbMoveResult } = useDatabaseStatus()
 // Before the heartbeat below: it reads the previous session's last beat.
@@ -69,6 +73,7 @@ const { demo, welcomeOpen } = useDemoMode()
 
 // Running indicator badge on the taskbar overlay and the system tray.
 useTrayIndicator()
+useTrayLabels()
 // The keybinding dispatcher, the user keymap, OS-global shortcuts and the
 // keymap.json watcher — installed exactly once, here.
 useKeymap()
@@ -112,8 +117,10 @@ onMounted(async () => {
   await breaks.load()
   await workingDays.load()
   await device.load()
-  timePrompt.checkClosedGap()
+  timePrompt.checkClosedGap({ afterUpdate: await tookFreshUpdateMarker() })
   await taskbar.listenForToggle()
+  // not awaited: a slow or failed check must not hold up anything else
+  void updates.start()
 })
 </script>
 

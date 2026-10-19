@@ -5,10 +5,11 @@ use crate::db_handle::AppDb;
 
 type R<T> = Result<T, String>;
 
-/// Quit the whole app (bypasses close-to-tray) from the window menu.
+/// Quit the whole app (bypasses close-to-tray) from the window menu. A
+/// downloaded update installs first (`tray::quit`).
 #[tauri::command]
 pub fn quit_app(app: tauri::AppHandle) {
-    app.exit(0);
+    crate::tray::quit(&app);
 }
 
 /// Open the OS emoji panel by simulating Win+. (Windows only). The picked emoji

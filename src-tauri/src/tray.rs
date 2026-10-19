@@ -1,10 +1,45 @@
+use std::sync::Mutex;
+
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{App, AppHandle, Manager};
+use tauri::{App, AppHandle, Manager, Wry};
 
 /// Stable id so we can update the tray icon/tooltip later (see `set_running`).
 const TRAY_ID: &str = "main-tray";
+
+/// The tray's words, in the window's language (`set_tray_labels`). English
+/// until the window has sent them.
+pub struct TrayText {
+    show: MenuItem<Wry>,
+    quit: MenuItem<Wry>,
+    tracking: Mutex<String>,
+}
+
+fn tracking_tooltip(tracking: &str) -> String {
+    format!("{} — {tracking}", crate::identity::APP_NAME)
+}
+
+/// Quit, from the tray or the app menu: a downloaded update installs now
+/// (the installer closes the app); otherwise the app exits.
+pub fn quit(app: &AppHandle) {
+    if !crate::update::install_if_ready(app) {
+        app.exit(0);
+    }
+}
+
+#[tauri::command]
+pub fn set_tray_labels(
+    state: tauri::State<'_, TrayText>,
+    show: String,
+    quit: String,
+    tracking: String,
+) -> Result<(), String> {
+    state.show.set_text(show).map_err(|e| e.to_string())?;
+    state.quit.set_text(quit).map_err(|e| e.to_string())?;
+    *state.tracking.lock().unwrap() = tracking;
+    Ok(())
+}
 
 /// Build the system-tray icon: left-click shows the window; the menu offers Show / Quit.
 /// Combined with close-to-tray (see `lib.rs`), this keeps Knorky running in the background.
@@ -18,6 +53,11 @@ pub fn setup(app: &App) -> tauri::Result<()> {
     )?;
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&show, &quit])?;
+    app.manage(TrayText {
+        show: show.clone(),
+        quit: quit.clone(),
+        tracking: Mutex::new("tracking".into()),
+    });
 
     let mut builder = TrayIconBuilder::with_id(TRAY_ID)
         .tooltip(crate::identity::APP_NAME)
@@ -25,7 +65,7 @@ pub fn setup(app: &App) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "show" => show_main(app),
-            "quit" => app.exit(0),
+            "quit" => self::quit(app),
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {
@@ -67,7 +107,8 @@ pub fn set_running(app: &AppHandle, badge: Option<(Vec<u8>, u32)>) -> tauri::Res
     match badge {
         Some((rgba, size)) if size > 0 && rgba.len() as u32 == size * size * 4 => {
             tray.set_icon(Some(composite_badge(&base, &rgba, size)))?;
-            let _ = tray.set_tooltip(Some(concat!(crate::identity::app_name!(), " — tracking")));
+            let tracking = app.state::<TrayText>().tracking.lock().unwrap().clone();
+            let _ = tray.set_tooltip(Some(tracking_tooltip(&tracking)));
         }
         _ => {
             tray.set_icon(Some(base))?;
@@ -106,4 +147,17 @@ fn composite_badge(base: &Image<'_>, badge: &[u8], bsize: u32) -> Image<'static>
         }
     }
     Image::new_owned(out, w, h)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_tooltip_names_the_app_and_what_it_does() {
+        assert_eq!(
+            tracking_tooltip("läuft"),
+            format!("{} — läuft", crate::identity::APP_NAME)
+        );
+    }
 }

@@ -147,3 +147,41 @@ The wordmark, the logo with the name beside it, is
 `src/assets/logo/wordmark.svg`. The top bar and the welcome screen show it.
 Its name is drawn in `currentColor`, so it takes the theme's text colour. The
 name is drawn as shapes, not text, so a rename needs a new wordmark too.
+
+## Releasing the desktop app
+
+Windows only. Releases are published to the public repo named in
+`releases` in `src/config/app-identity.json`; installed apps check its
+newest published release at launch and every four hours.
+
+1. `pnpm release 0.2.0` — sets the version in `package.json`,
+   `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` and
+   `src-tauri/tauri.conf.json`, commits and tags `v0.2.0`. It refuses a
+   dirty tree and a version that is not newer.
+2. `git push origin main v0.2.0` — the tag starts
+   `.github/workflows/release.yml` on a GitHub-hosted Windows runner: lint,
+   tests, the NSIS installer, its update signature, and a **draft** release
+   with `latest.json` in the public repo.
+3. Publish the draft on GitHub. Only then do installed apps see it.
+
+A local `pnpm tauri build` does not sign updates and needs no key: the
+signing is switched on by `src-tauri/tauri.release.conf.json`, which only
+the workflow passes.
+
+### One-time setup (done 2026-10-19)
+
+- The public repo exists, with a README.
+- The update key was made with `pnpm tauri signer generate -w <file>`. Its
+  public half is `plugins.updater.pubkey` in `src-tauri/tauri.conf.json`;
+  the private key and its password are the repository secrets
+  `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`,
+  with a backup in the owner's password manager. **Losing them means
+  installed apps can never be updated again.**
+- `RELEASES_TOKEN` is a fine-grained token with Contents read/write on the
+  public repo only. It expires; renew it before then, or releases fail at
+  the upload step. The knorkyapp organization must allow fine-grained
+  personal access tokens (Organization settings → Personal access tokens),
+  and may have to approve the token before it works.
+
+Development builds never check for updates (`update.rs`), so `pnpm tauri dev`
+cannot install a published release over itself.

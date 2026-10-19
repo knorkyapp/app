@@ -144,4 +144,10 @@ export const STATES = [
       { ...SIGNED_IN, value: null },
     ],
   },
+  {
+    name: 'update ready',
+    route: '/',
+    set: [{ target: 'store:update', key: 'view', value: { state: 'ready', version: '0.2.0' } }],
+    reset: [{ target: 'store:update', key: 'view', value: { state: 'idle' } }],
+  },
 ]
