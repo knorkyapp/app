@@ -24,7 +24,10 @@ jobs:
       - uses: pnpm/action-setup@v6
       - run: pnpm install --frozen-lockfile
       - name: The tag matches the version files
-        run: node scripts/release/check-tag.mjs "${{ github.ref_name }}"
+        shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
+        run: node scripts/release/check-tag.mjs "$env:TAG"
       - name: Where the release goes
         id: target
         shell: bash
@@ -50,6 +53,9 @@ jobs:
           tagName: ${{ github.ref_name }}
           releaseName: ${{ github.ref_name }}
           releaseDraft: true
+          # the action targets the release at this run's commit by default, which
+          # does not exist in the public repo; its default branch does
+          releaseCommitish: main
           uploadUpdaterJson: true
           updaterJsonPreferNsis: true
           # projectPath is the repo root (default), so --config resolves from there

@@ -179,7 +179,9 @@ the workflow passes.
   installed apps can never be updated again.**
 - `RELEASES_TOKEN` is a fine-grained token with Contents read/write on the
   public repo only. It expires; renew it before then, or releases fail at
-  the upload step.
+  the upload step. The knorkyapp organization must allow fine-grained
+  personal access tokens (Organization settings → Personal access tokens),
+  and may have to approve the token before it works.
 
 Development builds never check for updates (`update.rs`), so `pnpm tauri dev`
 cannot install a published release over itself.
