@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { LexwareLineItem } from '@/integrations/lexware/types'
 import { useFormat } from '@/composables/useFormat'
+import { useIsPhone } from '@/composables/useIsPhone'
 
 // The lines of the invoice about to be sent. Built from the payload, not the
 // report: the mapper drops any line that rounds to zero hours, and a preview
@@ -12,6 +13,9 @@ defineProps<{
 }>()
 
 const fmt = useFormat()
+// Four columns run past a phone's screen, and the amount is the one cut off.
+// There, the hours and the rate move under the task's name.
+const isPhone = useIsPhone()
 
 /**
  * The rate as an integer number of cents, back out of the line item. The
@@ -34,8 +38,10 @@ const lineCents = (item: LexwareLineItem): number => Math.round(item.quantity * 
     <thead>
       <tr>
         <th>{{ $t('report.task') }}</th>
-        <th class="num">{{ $t('report.hours') }}</th>
-        <th class="num">{{ $t('invoice.rate') }}</th>
+        <template v-if="!isPhone">
+          <th class="num">{{ $t('report.hours') }}</th>
+          <th class="num">{{ $t('invoice.rate') }}</th>
+        </template>
         <th class="num">{{ $t('invoice.lineNet') }}</th>
       </tr>
     </thead>
@@ -47,10 +53,20 @@ const lineCents = (item: LexwareLineItem): number => Math.round(item.quantity * 
           <div class="task">
             <span v-if="row.description" class="ident muted">{{ row.name }}</span>
             <span>{{ row.description ?? row.name }}</span>
+            <span v-if="isPhone" class="calc muted" data-test="invoice-line-calc">
+              {{
+                $t('invoice.lineCalc', {
+                  hours: row.quantity.toFixed(2),
+                  rate: fmt.money(rateCents(row), currency),
+                })
+              }}
+            </span>
           </div>
         </td>
-        <td class="num">{{ row.quantity.toFixed(2) }}</td>
-        <td class="num">{{ fmt.money(rateCents(row), currency) }}</td>
+        <template v-if="!isPhone">
+          <td class="num">{{ row.quantity.toFixed(2) }}</td>
+          <td class="num">{{ fmt.money(rateCents(row), currency) }}</td>
+        </template>
         <td class="num" :data-cents="lineCents(row)">
           {{ fmt.money(lineCents(row), currency) }}
         </td>
@@ -58,7 +74,7 @@ const lineCents = (item: LexwareLineItem): number => Math.round(item.quantity * 
     </tbody>
     <tfoot>
       <tr>
-        <th colspan="3">{{ $t('invoice.netTotal') }}</th>
+        <th :colspan="isPhone ? 1 : 3">{{ $t('invoice.netTotal') }}</th>
         <th class="num" data-test="invoice-total" :data-cents="totalCents">
           {{ fmt.money(totalCents, currency) }}
         </th>
@@ -96,7 +112,8 @@ const lineCents = (item: LexwareLineItem): number => Math.round(item.quantity * 
   display: flex;
   flex-direction: column;
 }
-.ident {
+.ident,
+.calc {
   font-size: 0.78rem;
   font-variant-numeric: tabular-nums;
 }

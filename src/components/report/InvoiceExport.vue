@@ -247,6 +247,16 @@ const {
   color: var(--text-muted);
   cursor: pointer;
 }
+/* a phone: beside the two buttons the question shrank to a word per line and
+   pushed the send button past the card's edge. It takes its own line. */
+@media (max-width: 640px) {
+  .actions {
+    flex-wrap: wrap;
+  }
+  .confirm {
+    flex-basis: 100%;
+  }
+}
 .actions button {
   padding: var(--space-2) var(--space-4);
   background: var(--surface);
