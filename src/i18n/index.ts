@@ -406,6 +406,12 @@ const en = {
     maximize: 'Maximize',
     close: 'Close',
   },
+  tray: {
+    show: 'Show {app}',
+    quit: 'Quit',
+    /** the tray icon's tooltip while a timer runs: "<app> — tracking" */
+    tracking: 'tracking',
+  },
   menu: {
     quit: 'Quit',
   },
@@ -1658,6 +1664,11 @@ const de: typeof en = {
     minimize: 'Minimieren',
     maximize: 'Maximieren',
     close: 'Schließen',
+  },
+  tray: {
+    show: '{app} anzeigen',
+    quit: 'Beenden',
+    tracking: 'läuft',
   },
   menu: {
     quit: 'Beenden',

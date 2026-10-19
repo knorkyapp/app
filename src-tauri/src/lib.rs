@@ -1000,6 +1000,7 @@ pub fn run() {
             commands::set_overlay_badge,
             commands::set_tray_running,
             commands::quit_app,
+            tray::set_tray_labels,
             commands::open_emoji_picker,
             commands::thumbbar_update,
             commands::get_db_path,
