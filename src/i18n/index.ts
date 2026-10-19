@@ -1089,6 +1089,8 @@ const en = {
     unitHour: 'hour',
     rate: 'Rate',
     lineNet: 'Net',
+    /** a line's hours and rate, under its task on a phone */
+    lineCalc: '{hours} h × {rate}',
     netTotal: 'Net total',
     createDraft: 'Create draft',
     sending: 'Sending…',
@@ -1155,6 +1157,8 @@ const en = {
     resyncNeeded:
       'This device has to download everything from the server again before it can keep syncing.',
     resyncFromServer: 'Resync from the server',
+    // the status bar on a phone, where the full words do not fit
+    resyncShort: 'Resync',
     resyncFromServerDesc:
       'Downloads everything from the server again. Use it when sync is stuck. Changes not yet uploaded follow the same rule as signing out.',
     firstRun: {
@@ -2345,6 +2349,7 @@ const de: typeof en = {
     unitHour: 'Stunde',
     rate: 'Satz',
     lineNet: 'Netto',
+    lineCalc: '{hours} Std. × {rate}',
     netTotal: 'Nettosumme',
     createDraft: 'Entwurf erstellen',
     sending: 'Wird gesendet…',
@@ -2415,6 +2420,7 @@ const de: typeof en = {
     resyncNeeded:
       'Dieses Gerät muss alles erneut vom Server laden, bevor es weiter synchronisieren kann.',
     resyncFromServer: 'Neu vom Server synchronisieren',
+    resyncShort: 'Neu laden',
     resyncFromServerDesc:
       'Lädt alles erneut vom Server. Hilft, wenn die Synchronisierung hängt. Für noch nicht hochgeladene Änderungen gilt dasselbe wie beim Abmelden.',
     firstRun: {

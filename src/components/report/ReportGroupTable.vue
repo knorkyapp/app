@@ -10,8 +10,10 @@ const fmt = useFormat()
   <template v-for="group in groups" :key="group.key">
     <tr data-test="group-row" :style="{ '--depth': depth ?? 0 }">
       <td class="name">
-        <span v-if="group.color" class="dot" :style="{ background: group.color }" />
-        {{ label(group) }}
+        <span class="name-in">
+          <span v-if="group.color" class="dot" :style="{ background: group.color }" />
+          {{ label(group) }}
+        </span>
       </td>
       <td class="num">{{ fmt.duration(group.ms) }}</td>
       <td class="num">{{ fmt.duration(group.billableMs) }}</td>
@@ -36,6 +38,10 @@ const fmt = useFormat()
   /* one level deeper per nested group, so parent and child columns stay aligned
      without nesting a table inside a table */
   padding-left: calc(var(--depth) * 1rem);
+}
+/* the flex row lives inside the cell: a flex <td> stops being a table cell,
+   and its row's line and height come apart from the others */
+.name-in {
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -52,9 +58,7 @@ const fmt = useFormat()
   white-space: nowrap;
 }
 /* a group can span currencies: one amount per line rather than run together */
-.amounts {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
+.amounts span {
+  display: block;
 }
 </style>

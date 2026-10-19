@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { ListPlus, Menu, Minus, Settings, Square, X } from '@lucide/vue'
+import { ListPlus, Menu, Settings } from '@lucide/vue'
 import { useTimerStore } from '@/stores/timer'
 import { useTasksStore } from '@/stores/tasks'
 import { useEntriesStore } from '@/stores/entries'
@@ -26,6 +26,7 @@ import NowPlaying from '@/components/NowPlaying.vue'
 import TodayTotal from '@/components/TodayTotal.vue'
 import UserMenu from '@/components/UserMenu.vue'
 import ContextSwitcher from '@/components/ContextSwitcher.vue'
+import WindowControls from '@/components/WindowControls.vue'
 import { useAccountStore } from '@/stores/account'
 import { isDefaultProject } from '@/domain/defaultProject'
 
@@ -42,7 +43,7 @@ const account = useAccountStore()
 // there, which has its own button on the right.
 const sidebarMode = useSidebarMode()
 
-const { desktop, minimize, toggleMaximize, close } = useWindowControls()
+const { desktop } = useWindowControls()
 
 // the running-task player sits over the page column, clear of both ends' controls
 const barEl = ref<HTMLElement | null>(null)
@@ -173,27 +174,7 @@ onMounted(async () => {
         <Settings :size="20" />
       </RouterLink>
 
-      <div v-if="desktop" class="wincontrols">
-        <button class="winbtn" :title="$t('window.minimize')" data-test="win-min" @click="minimize">
-          <Minus :size="16" />
-        </button>
-        <button
-          class="winbtn"
-          :title="$t('window.maximize')"
-          data-test="win-max"
-          @click="toggleMaximize"
-        >
-          <Square :size="13" />
-        </button>
-        <button
-          class="winbtn close"
-          :title="$t('window.close')"
-          data-test="win-close"
-          @click="close"
-        >
-          <X :size="16" />
-        </button>
-      </div>
+      <WindowControls v-if="desktop" />
     </div>
 
     <TaskModal
@@ -315,37 +296,6 @@ onMounted(async () => {
 }
 .tb-icon-btn.router-link-active {
   color: var(--primary);
-}
-
-/* ---- window controls ---- */
-.wincontrols {
-  display: flex;
-  align-items: stretch;
-  height: 100%;
-}
-.winbtn {
-  width: 44px;
-  height: 100%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  transition:
-    background 0.12s ease,
-    color 0.12s ease;
-}
-.winbtn:hover {
-  background: var(--surface-hover);
-  color: var(--text);
-}
-.winbtn.close:hover {
-  background: #e11826;
-  color: #fff;
 }
 
 /* A phone: the player floats at the foot instead (FloatingPlayer), so the bar
