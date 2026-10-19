@@ -41,6 +41,7 @@ import FloatingPlayer from '@/components/FloatingPlayer.vue'
 import DemoBanner from '@/components/demo/DemoBanner.vue'
 import DemoWelcomeDialog from '@/components/demo/DemoWelcomeDialog.vue'
 import { createLogger } from '@/utils/log'
+import { tookFreshUpdateMarker } from '@/utils/updateMarker'
 
 const log = createLogger('app')
 
@@ -116,7 +117,7 @@ onMounted(async () => {
   await breaks.load()
   await workingDays.load()
   await device.load()
-  timePrompt.checkClosedGap()
+  timePrompt.checkClosedGap({ afterUpdate: await tookFreshUpdateMarker() })
   await taskbar.listenForToggle()
   // not awaited: a slow or failed check must not hold up anything else
   void updates.start()

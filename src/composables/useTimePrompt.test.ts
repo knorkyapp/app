@@ -277,3 +277,25 @@ describe('useTimePrompt — the timers stop while it is open', () => {
     expect(tp.prompt.value).not.toBeNull()
   })
 })
+
+describe('useTimePrompt — after an update', () => {
+  beforeEach(fresh)
+  afterEach(() => vi.useRealTimers())
+
+  it('asks nothing after an update restart, and the timer runs on', async () => {
+    const taskId = await runningTask()
+    at('2026-10-09T09:10:00.000Z')
+    await useTimerStore().persistRunning()
+    writeHeartbeat()
+    at('2026-10-09T09:13:00.000Z') // three minutes of installing
+    setActivePinia(createPinia())
+    await useTasksStore().loadAll()
+    const tp = useTimePrompt()
+    await useTimerStore().init()
+
+    tp.checkClosedGap({ afterUpdate: true })
+
+    expect(tp.prompt.value).toBeNull()
+    expect(useTimerStore().runningEntries.map((e) => e.taskId)).toEqual([taskId])
+  })
+})
