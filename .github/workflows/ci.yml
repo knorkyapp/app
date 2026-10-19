@@ -70,6 +70,10 @@ jobs:
       # committed `server/.sqlx/`, like every other build of the server.
       DATABASE_URL: postgres://ci:ci@127.0.0.1:5432/postgres
       SQLX_OFFLINE: 'true'
+      # No debug info: each of the ~40 test binaries is ~60 MB instead of
+      # ~250 MB, and linking them was most of this job's time (#74). A failing
+      # test still names its file and line in the panic message.
+      CARGO_PROFILE_DEV_DEBUG: '0'
     steps:
       - uses: actions/checkout@v7
       # Rust's build scripts need a C compiler and linker.
