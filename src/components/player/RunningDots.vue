@@ -1,17 +1,20 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { Plus } from '@lucide/vue'
 
 /**
  * The tasks running alongside the one a player shows: one dot each, sitting
- * on the round right end of the pill, clockwise from the top. A paused group
+ * on the round right end of the pill, clockwise from the top, each with a
+ * plus: one more task on top of the one shown. A paused group
  * keeps its dots, hollow, so the user sees what the play button resumes. The parent is the positioned pill and must not clip, since the
  * dots sit on its outline, half outside.
  */
 const props = defineProps<{ count: number; paused?: boolean }>()
 
 /** Where each dot sits, in degrees clockwise from the top of the round end.
- *  Five fit; past five the dots stop, for now. */
-const ANGLES = [35, 67, 99, 131, 163]
+ *  Five fit, apart, on the desktop's smaller pill; past five the dots stop,
+ *  for now. */
+const ANGLES = [26, 63, 100, 137, 174]
 
 // The box is the round end's own half circle: as tall as the pill, half as
 // wide, with the circle's centre on its left edge. So a point at angle `a`
@@ -34,7 +37,9 @@ const dots = computed(() =>
     data-test="running-dots"
   >
     <TransitionGroup name="dot">
-      <span v-for="(d, i) in dots" :key="i" class="dot" :style="d" data-test="running-dot" />
+      <span v-for="(d, i) in dots" :key="i" class="dot" :style="d" data-test="running-dot">
+        <Plus :size="7" :stroke-width="4" aria-hidden="true" />
+      </span>
     </TransitionGroup>
   </span>
 </template>
@@ -51,17 +56,23 @@ const dots = computed(() =>
 .dot {
   position: absolute;
   box-sizing: border-box;
-  width: 7px;
-  height: 7px;
+  display: grid;
+  place-items: center;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
   border: 1.5px solid var(--primary);
   background: var(--primary);
+  color: var(--on-primary);
   transform: translate(-50%, -50%);
-  transition: background-color 0.2s ease;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
 }
 /* paused: the same dots, hollow — the group is waiting, not gone */
 .paused .dot {
   background: var(--surface);
+  color: var(--primary);
 }
 /* a task joining pops its dot onto the edge; one ending lets it go */
 .dot-enter-active,
