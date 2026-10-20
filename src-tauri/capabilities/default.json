@@ -31,7 +31,8 @@
       "allow": [
         { "url": "https://api.linear.app/*" },
         { "url": "https://api.github.com/*" },
-        { "url": "https://api.lexware.io/*" }
+        { "url": "https://api.lexware.io/*" },
+        { "url": "https://knorky.com/api/feedback" }
       ]
     },
     {

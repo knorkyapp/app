@@ -95,6 +95,18 @@ export function resourceFor(apiUrl: string): string {
   return apiUrl.trim().replace(/\/+$/, '')
 }
 
+/** The website's feedback endpoint, see docs/feedback.md. */
+const FEEDBACK_URL = 'https://knorky.com/api/feedback'
+
+/**
+ * Where the feedback form posts to: the website, not the data server, so it
+ * works signed out and for self-hosters too. A build can point it elsewhere
+ * with `VITE_KNORKY_FEEDBACK_URL`.
+ */
+export function feedbackUrl(): string {
+  return read(buildEnvName('FEEDBACK_URL')) || FEEDBACK_URL
+}
+
 function read(name: string): string {
   const value = (import.meta.env as Record<string, string | undefined>)[name]
   return typeof value === 'string' ? value.trim() : ''

@@ -17,6 +17,8 @@ page.
   running, or switch from one running task to another.
 - The dots on the timer for tasks running alongside are a little bigger
   and show a plus.
+- "Send feedback" at the bottom of the sidebar, above your account: write
+  to us from the app. Signed in, you can choose to send it anonymously.
 
 ## 0.1.2 — 2026-10-19
 

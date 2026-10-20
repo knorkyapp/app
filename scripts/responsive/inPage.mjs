@@ -54,7 +54,8 @@ export function measure() {
     if (el.closest('.sidebar.drawer:not(.open)')) continue
     const r = el.getBoundingClientRect()
     if (r.width === 0 || r.height === 0) continue
-    const bounds = region && el !== scroller && scroller.contains(el) && !pinned(el) ? region : screen
+    const bounds =
+      region && el !== scroller && scroller.contains(el) && !pinned(el) ? region : screen
     if (fits(r, bounds)) continue
     let clipped = false
     for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
