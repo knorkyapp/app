@@ -369,3 +369,46 @@ describe('useTimePrompt — the question outlives a reload', () => {
     })
   })
 })
+
+describe('useTimePrompt — after an update', () => {
+  beforeEach(fresh)
+  afterEach(() => vi.useRealTimers())
+
+  it('asks nothing after an update restart, and the timer runs on', async () => {
+    const taskId = await runningTask()
+    at('2026-10-09T09:10:00.000Z')
+    await useTimerStore().persistRunning()
+    writeHeartbeat()
+    at('2026-10-09T09:13:00.000Z') // three minutes of installing
+    setActivePinia(createPinia())
+    await useTasksStore().loadAll()
+    const tp = useTimePrompt()
+    await useTimerStore().init()
+
+    tp.checkClosedGap({ afterUpdate: true })
+
+    expect(tp.prompt.value).toBeNull()
+    expect(useTimerStore().runningEntries.map((e) => e.taskId)).toEqual([taskId])
+  })
+
+  it('still asks a question put before the update', async () => {
+    await reopenedAfterClosing() // asked at 12:00 about 09:10 – 12:00, not answered
+    at('2026-10-09T12:05:00.000Z')
+    await useTimerStore().persistRunning()
+    writeHeartbeat()
+    at('2026-10-09T12:08:00.000Z') // the user installed the update instead
+    setActivePinia(createPinia())
+    await useTasksStore().loadAll()
+    const tp = useTimePrompt()
+    await useTimerStore().init()
+
+    tp.checkClosedGap({ afterUpdate: true })
+
+    expect(tp.prompt.value).toMatchObject({
+      reason: 'closed',
+      idleStartIso: '2026-10-09T09:10:00.000Z',
+    })
+    await tp.notWorking()
+    expect((await onlyEntry()).durationMs).toBe(10 * MIN)
+  })
+})

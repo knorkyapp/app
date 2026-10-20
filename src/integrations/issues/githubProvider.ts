@@ -166,9 +166,32 @@ export async function execute<T>(
   signal?: AbortSignal,
   options: ExecuteOptions = {},
 ): Promise<T | null> {
-  let response
+  let response = await send(access, path, signal)
+  // one move followed; a second is answered as the failure it is
+  const moved = await movedPath(response)
+  if (moved !== null) response = await send(access, moved, signal)
+
+  if (isRateLimited(response)) {
+    throw new IssueApiError('rateLimit', 'GitHub rate limit reached', retryDelay(response))
+  }
+  if (response.status === 401 || response.status === 403) {
+    throw new IssueApiError('auth', 'GitHub rejected the token')
+  }
+  if (options.missingAsNull && (response.status === 404 || response.status === 410)) return null
+  if (!response.ok) {
+    throw new IssueApiError('api', `GitHub returned ${response.status}`, null, response.status)
+  }
+
+  return (await response.json()) as T
+}
+
+async function send(
+  access: GithubAccess,
+  path: string,
+  signal?: AbortSignal,
+): Promise<TransportResponse> {
   try {
-    response = await access.get(path, signal)
+    return await access.get(path, signal)
   } catch (err) {
     // already in these terms: no token stored, or our server's refusal
     if (err instanceof IssueApiError) throw err
@@ -178,17 +201,22 @@ export async function execute<T>(
     if (signal?.aborted) throw err
     throw new IssueApiError('network', (err as Error).message)
   }
+}
 
-  if (isRateLimited(response)) {
-    throw new IssueApiError('rateLimit', 'GitHub rate limit reached', retryDelay(response))
-  }
-  if (response.status === 401 || response.status === 403) {
-    throw new IssueApiError('auth', 'GitHub rejected the token')
-  }
-  if (options.missingAsNull && (response.status === 404 || response.status === 410)) return null
-  if (!response.ok) throw new IssueApiError('api', `GitHub returned ${response.status}`)
+const MOVED_STATUSES = new Set([301, 302, 307, 308])
 
-  return (await response.json()) as T
+/**
+ * A renamed or moved repository: GitHub answers its old name with a redirect
+ * whose body names the new place (`/repositories/{id}/…`). Neither transport
+ * follows redirects, since the request carries the token, so this does — only
+ * to a path on GitHub's own API, never to another host.
+ */
+async function movedPath(response: TransportResponse): Promise<string | null> {
+  if (!MOVED_STATUSES.has(response.status)) return null
+  const body = (await response.json().catch(() => null)) as { url?: unknown } | null
+  const url = body?.url
+  if (typeof url !== 'string' || !url.startsWith(`${GITHUB_ENDPOINT}/`)) return null
+  return url.slice(GITHUB_ENDPOINT.length)
 }
 
 /** One repository the stored token can reach, for the settings picker. */

@@ -5,6 +5,7 @@ import { useSidebarMode } from '@/composables/useSidebarMode'
 import { useBreadcrumbsStore } from '@/stores/breadcrumbs'
 import Breadcrumbs from '@/components/Breadcrumbs.vue'
 import SyncIndicator from '@/components/SyncIndicator.vue'
+import UpdateIndicator from '@/components/UpdateIndicator.vue'
 import PanelButtons from '@/components/PanelButtons.vue'
 
 const ui = useUiStore()
@@ -53,6 +54,9 @@ const crumbs = useBreadcrumbsStore()
         {{ ui.statusFlash.message }}
       </span>
     </Transition>
+
+    <!-- a downloaded desktop update; renders nothing otherwise -->
+    <UpdateIndicator />
 
     <!-- only while signed in with sync on; renders nothing otherwise -->
     <SyncIndicator />

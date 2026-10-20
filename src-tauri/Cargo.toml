@@ -1,10 +1,10 @@
 [package]
 name = "app"
-version = "0.1.0"
+version = "0.1.2"
 description = "Local-first desktop time tracker"
 authors = ["Daniil T."]
 license = "AGPL-3.0-or-later"
-repository = "https://github.com/dantio/Knorky"
+repository = "https://github.com/knorkyapp/app"
 edition = "2021"
 rust-version = "1.96"
 
@@ -34,6 +34,8 @@ tauri-plugin-http = "2"
 # windows — so the system browser has to be asked from Rust. Scoped in
 # capabilities/default.json to the hosts the app actually links to.
 tauri-plugin-opener = "2"
+# Updates from the public releases repo; see src/update.rs.
+tauri-plugin-updater = "2"
 rusqlite = { version = "0.39", features = ["bundled"] }
 # A query builder for the few statements whose shape is only known at runtime:
 # the partial UPDATE an edit form saves through, sync's per-table queries.

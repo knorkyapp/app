@@ -2,10 +2,14 @@
 //! deleted is hidden with it; every join repeats the `user_id` guard, so
 //! isolation never rests on ids being unique across users.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+
+use chrono::{DateTime, Utc};
 
 use serde::Serialize;
 use sqlx::PgExecutor;
+
+use super::clock::credited_ms;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct ClientRow {
@@ -33,6 +37,22 @@ pub struct TaskRow {
     pub done: bool,
     pub parent_id: Option<String>,
     pub running: bool,
+    pub estimate_minutes: Option<i64>,
+    /// The banked time of the task's finished entries; a running entry's
+    /// credit is added by whoever knows `now`.
+    #[serde(skip)]
+    pub finished_ms: i64,
+}
+
+/// One monthly work-time target, with its client.
+#[derive(Debug, Clone)]
+pub struct ClientGoalRow {
+    pub client_id: String,
+    pub client: String,
+    pub goal_id: String,
+    /// What the user named it; may be empty.
+    pub label: String,
+    pub minutes: i64,
 }
 
 /// Which tasks `tasks` returns.
@@ -80,6 +100,51 @@ pub async fn clients<'e>(
             archived: r.archived != 0,
         })
         .collect())
+}
+
+/// One live client of the caller, archived or not.
+pub async fn client<'e>(
+    db: impl PgExecutor<'e>,
+    user_id: &str,
+    id: &str,
+) -> Result<Option<ClientRow>, sqlx::Error> {
+    let row = sqlx::query!(
+        "SELECT id, name, archived FROM clients
+         WHERE user_id = $1 AND id = $2 AND deleted_at IS NULL",
+        user_id,
+        id,
+    )
+    .fetch_optional(db)
+    .await?;
+    Ok(row.map(|r| ClientRow {
+        id: r.id,
+        name: r.name,
+        archived: r.archived != 0,
+    }))
+}
+
+/// The live goals of `client_id`, or else of every live non-archived
+/// client, client by client (by name) and each client's ascending by
+/// minutes, as the app shows them.
+pub async fn goals_by_client<'e>(
+    db: impl PgExecutor<'e>,
+    user_id: &str,
+    client_id: Option<&str>,
+) -> Result<Vec<ClientGoalRow>, sqlx::Error> {
+    sqlx::query_as!(
+        ClientGoalRow,
+        r#"SELECT g.client_id, c.name AS client, g.id AS goal_id, g.label, g.minutes
+           FROM client_goals g
+           JOIN clients c ON c.id = g.client_id AND c.user_id = $1 AND c.deleted_at IS NULL
+           WHERE g.user_id = $1 AND g.deleted_at IS NULL
+             AND ($2::text IS NULL OR g.client_id = $2)
+             AND ($2::text IS NOT NULL OR c.archived = 0)
+           ORDER BY c.name, c.id, g.minutes, g.id"#,
+        user_id,
+        client_id,
+    )
+    .fetch_all(db)
+    .await
 }
 
 pub async fn projects<'e>(
@@ -148,9 +213,12 @@ pub async fn tasks<'e>(
     let done = filter.done.map(i64::from);
     let rows = sqlx::query!(
         r#"SELECT t.id, t.title, t.project_id, p.name AS "project!", c.name AS "client?",
-                  t.done, t.parent_id,
+                  t.done, t.parent_id, t.estimate_minutes,
                   EXISTS (SELECT 1 FROM time_entries e WHERE e.user_id = $1 AND e.task_id = t.id
-                          AND e.end_time IS NULL AND e.deleted_at IS NULL) AS "running!"
+                          AND e.end_time IS NULL AND e.deleted_at IS NULL) AS "running!",
+                  (SELECT COALESCE(sum(e.duration_ms), 0)::bigint FROM time_entries e
+                   WHERE e.user_id = $1 AND e.task_id = t.id
+                     AND e.end_time IS NOT NULL AND e.deleted_at IS NULL) AS "finished_ms!"
            FROM tasks t
            JOIN projects p ON p.id = t.project_id AND p.user_id = $1 AND p.deleted_at IS NULL
            LEFT JOIN clients c ON c.id = p.client_id AND c.user_id = $1 AND c.deleted_at IS NULL
@@ -179,6 +247,8 @@ pub async fn tasks<'e>(
             done: r.done != 0,
             parent_id: r.parent_id,
             running: r.running,
+            estimate_minutes: r.estimate_minutes,
+            finished_ms: r.finished_ms,
         })
         .collect())
 }
@@ -191,9 +261,12 @@ pub async fn task<'e>(
 ) -> Result<Option<TaskRow>, sqlx::Error> {
     let row = sqlx::query!(
         r#"SELECT t.id, t.title, t.project_id, p.name AS "project!", c.name AS "client?",
-                  t.done, t.parent_id,
+                  t.done, t.parent_id, t.estimate_minutes,
                   EXISTS (SELECT 1 FROM time_entries e WHERE e.user_id = $1 AND e.task_id = t.id
-                          AND e.end_time IS NULL AND e.deleted_at IS NULL) AS "running!"
+                          AND e.end_time IS NULL AND e.deleted_at IS NULL) AS "running!",
+                  (SELECT COALESCE(sum(e.duration_ms), 0)::bigint FROM time_entries e
+                   WHERE e.user_id = $1 AND e.task_id = t.id
+                     AND e.end_time IS NOT NULL AND e.deleted_at IS NULL) AS "finished_ms!"
            FROM tasks t
            JOIN projects p ON p.id = t.project_id AND p.user_id = $1 AND p.deleted_at IS NULL
            LEFT JOIN clients c ON c.id = p.client_id AND c.user_id = $1 AND c.deleted_at IS NULL
@@ -212,6 +285,8 @@ pub async fn task<'e>(
         done: r.done != 0,
         parent_id: r.parent_id,
         running: r.running,
+        estimate_minutes: r.estimate_minutes,
+        finished_ms: r.finished_ms,
     }))
 }
 
@@ -228,6 +303,34 @@ pub async fn running_task_ids<'e>(
     .fetch_all(db)
     .await?;
     Ok(ids.into_iter().collect())
+}
+
+/// Each running entry's credit so far as of `now`, summed per task.
+pub async fn running_credit<'e>(
+    db: impl PgExecutor<'e>,
+    user_id: &str,
+    now: DateTime<Utc>,
+) -> Result<HashMap<String, i64>, sqlx::Error> {
+    let rows = sqlx::query!(
+        "SELECT task_id, start_time, duration_ms, heartbeat_at FROM time_entries
+         WHERE user_id = $1 AND end_time IS NULL AND deleted_at IS NULL",
+        user_id,
+    )
+    .fetch_all(db)
+    .await?;
+    let n = rows.len();
+    let mut credit = HashMap::new();
+    for r in rows {
+        let ms = credited_ms(
+            r.duration_ms,
+            r.heartbeat_at.as_deref(),
+            &r.start_time,
+            now,
+            n,
+        );
+        *credit.entry(r.task_id).or_default() += ms;
+    }
+    Ok(credit)
 }
 
 #[cfg(test)]

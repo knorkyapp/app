@@ -73,12 +73,18 @@ struct Query {
     group_by: GroupBy,
 }
 
-fn refused(sentence: &str) -> ToolError {
+pub fn refused(sentence: &str) -> ToolError {
     ToolError::Refused(sentence.to_string())
 }
 
+/// An IANA time zone, or the sentence every tool refuses a bad one with.
+pub fn timezone(s: &str) -> Result<Tz, ToolError> {
+    s.parse()
+        .map_err(|_| refused("timezone must be an IANA time zone such as Europe/Berlin."))
+}
+
 /// A date written exactly `YYYY-MM-DD`, or a sentence naming `field`.
-fn date(field: &str, s: &str) -> Result<NaiveDate, ToolError> {
+pub fn date(field: &str, s: &str) -> Result<NaiveDate, ToolError> {
     let shaped = s.len() == 10
         && s.bytes().enumerate().all(|(i, b)| {
             if i == 4 || i == 7 {
@@ -99,10 +105,7 @@ fn date(field: &str, s: &str) -> Result<NaiveDate, ToolError> {
 
 /// Checks every argument before anything is read.
 fn check(args: &TotalsArgs) -> Result<Query, ToolError> {
-    let tz: Tz = args
-        .timezone
-        .parse()
-        .map_err(|_| refused("timezone must be an IANA time zone such as Europe/Berlin."))?;
+    let tz = timezone(&args.timezone)?;
     let from = date("from_date", &args.from_date)?;
     let to = date("to_date", &args.to_date)?;
     if to < from {
@@ -123,15 +126,19 @@ fn check(args: &TotalsArgs) -> Result<Query, ToolError> {
 }
 
 /// One counted entry, with what each grouping needs.
-struct Counted {
-    credited_ms: i64,
-    start_time: String,
-    task_id: String,
-    task: String,
-    project_id: String,
-    project: String,
-    client_id: Option<String>,
-    client: Option<String>,
+pub struct Counted {
+    pub entry_id: String,
+    pub credited_ms: i64,
+    pub start_time: String,
+    /// None while the entry runs.
+    pub end_time: Option<String>,
+    pub note: String,
+    pub task_id: String,
+    pub task: String,
+    pub project_id: String,
+    pub project: String,
+    pub client_id: Option<String>,
+    pub client: Option<String>,
 }
 
 impl Counted {
@@ -157,16 +164,18 @@ impl Counted {
 }
 
 /// The caller's live entries that started within `[from, to)`, on live
-/// tasks of live projects, each credited as of `now`.
-async fn counted(
+/// tasks of live projects, optionally of one project or task, each
+/// credited as of `now`.
+pub async fn counted(
     pool: &PgPool,
     user: &str,
     (from, to): (&str, &str),
-    args: &TotalsArgs,
+    project_id: Option<&str>,
+    task_id: Option<&str>,
     now: DateTime<Utc>,
 ) -> Result<Vec<Counted>, sqlx::Error> {
     let rows = sqlx::query!(
-        r#"SELECT e.start_time, e.end_time IS NULL AS "running!", e.duration_ms, e.heartbeat_at,
+        r#"SELECT e.id, e.start_time, e.end_time, e.note, e.duration_ms, e.heartbeat_at,
                   e.task_id, t.title AS task, t.project_id, p.name AS project,
                   c.id AS "client_id?", c.name AS "client?",
                   (SELECT count(*) FROM time_entries r
@@ -182,8 +191,8 @@ async fn counted(
         user,
         from,
         to,
-        args.project_id.as_deref(),
-        args.task_id.as_deref(),
+        project_id,
+        task_id,
     )
     .fetch_all(pool)
     .await?;
@@ -191,7 +200,7 @@ async fn counted(
         .into_iter()
         .map(|r| {
             let n = usize::try_from(r.n).unwrap_or(0);
-            let credited = if r.running {
+            let credited = if r.end_time.is_none() {
                 credited_ms(
                     r.duration_ms,
                     r.heartbeat_at.as_deref(),
@@ -203,8 +212,11 @@ async fn counted(
                 r.duration_ms
             };
             Counted {
+                entry_id: r.id,
                 credited_ms: credited,
                 start_time: r.start_time,
+                end_time: r.end_time,
+                note: r.note,
                 task_id: r.task_id,
                 task: r.task,
                 project_id: r.project_id,
@@ -254,7 +266,15 @@ pub async fn totals(
             .ok_or(ToolError::NotFound("task"))?;
     }
     let (from, to) = day_range(q.from, q.to, q.tz);
-    let entries = counted(pool, user, (&from, &to), args, now).await?;
+    let entries = counted(
+        pool,
+        user,
+        (&from, &to),
+        args.project_id.as_deref(),
+        args.task_id.as_deref(),
+        now,
+    )
+    .await?;
     let total: i64 = entries.iter().map(|e| e.credited_ms).sum();
     Ok(json!({
         "from_date": q.from.to_string(),

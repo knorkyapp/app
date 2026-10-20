@@ -1,6 +1,6 @@
 # Knorky
 
-[![CI](https://github.com/dantio/Knorky/actions/workflows/ci.yml/badge.svg)](https://github.com/dantio/Knorky/actions/workflows/ci.yml)
+[![CI](https://github.com/knorkyapp/app/actions/workflows/ci.yml/badge.svg)](https://github.com/knorkyapp/app/actions/workflows/ci.yml)
 
 A local-first desktop time tracker. Your data lives in a SQLite file on your
 machine. Sync between devices is optional and can be self-hosted.

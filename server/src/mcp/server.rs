@@ -12,9 +12,12 @@ use sqlx::PgPool;
 
 use super::answer::{self, ToolError};
 use super::auth::McpUser;
+use super::clock::{hm, minutes};
+use super::daylog::{self, DayLogArgs};
+use super::goals::{self, GoalProgressArgs};
 use super::reads::{self, TaskFilter};
 use super::totals::{self, TotalsArgs};
-use super::{clock, tasks, timers};
+use super::{clock, tasks, timers, workdays};
 use crate::schema::Columns;
 
 #[derive(Clone)]
@@ -96,6 +99,17 @@ pub struct StartTimer {
 pub struct StopTimer {
     /// The task whose running timer to stop (an id from list_tasks).
     pub task_id: String,
+    /// What was done, at most 2 000 characters; replaces the entry's note.
+    /// Default: the note stays as it is.
+    pub note: Option<String>,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct SetWorkingDay {
+    /// The day, as YYYY-MM-DD.
+    pub date: String,
+    /// true makes it a working day, false a day off.
+    pub working: bool,
 }
 
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
@@ -149,7 +163,8 @@ fn task_filter(args: ListTasks) -> Result<TaskFilter, ToolError> {
 #[tool_router]
 impl Tools {
     #[tool(
-        description = "List the user's clients (id, name, archived), ordered by name. Archived clients only when include_archived is true."
+        description = "List the user's clients (id, name, archived), ordered by name. Archived clients only when include_archived is true.",
+        annotations(read_only_hint = true, open_world_hint = false)
     )]
     async fn list_clients(
         &self,
@@ -161,7 +176,8 @@ impl Tools {
     }
 
     #[tool(
-        description = "List the user's projects (id, name, client_id, client name, archived), ordered by name, optionally only those of one client. Archived projects only when include_archived is true."
+        description = "List the user's projects (id, name, client_id, client name, archived), ordered by name, optionally only those of one client. Archived projects only when include_archived is true.",
+        annotations(read_only_hint = true, open_world_hint = false)
     )]
     async fn list_projects(
         &self,
@@ -173,7 +189,8 @@ impl Tools {
     }
 
     #[tool(
-        description = "List the user's tasks with their project and client, and whether each is running. Defaults to open tasks, at most 50."
+        description = "List the user's tasks with their project and client, whether each is running, its estimate and the time tracked on it in all. Defaults to open tasks, at most 50.",
+        annotations(read_only_hint = true, open_world_hint = false)
     )]
     async fn list_tasks(
         &self,
@@ -184,7 +201,15 @@ impl Tools {
         respond(self.list_tasks_for(&user, args).await)
     }
 
-    #[tool(description = "Create a task at the top of a project. Returns the new task's id.")]
+    #[tool(
+        description = "Create a task at the top of a project. Returns the new task's id.",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = false,
+            open_world_hint = false
+        )
+    )]
     async fn create_task(
         &self,
         Parameters(args): Parameters<CreateTask>,
@@ -203,7 +228,15 @@ impl Tools {
         respond(outcome)
     }
 
-    #[tool(description = "Give a task a new title.")]
+    #[tool(
+        description = "Give a task a new title.",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
     async fn rename_task(
         &self,
         Parameters(args): Parameters<RenameTask>,
@@ -216,7 +249,13 @@ impl Tools {
     }
 
     #[tool(
-        description = "Start tracking time on a task. By default this STOPS every other running timer on the account (in every app) — pass keep_others_running: true to track in parallel instead. Ends a running break and reopens the task if it was done. Returns what it started and what it stopped."
+        description = "Start tracking time on a task. By default this STOPS every other running timer on the account (in every app) — pass keep_others_running: true to track in parallel instead. Ends a running break and reopens the task if it was done. Returns what it started and what it stopped.",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
     )]
     async fn start_timer(
         &self,
@@ -237,7 +276,13 @@ impl Tools {
     }
 
     #[tool(
-        description = "Stop a task's running timer, in whichever app it runs. Returns what it stopped and how long each ran."
+        description = "Stop a task's running timer, in whichever app it runs, optionally noting what was done. Returns what it stopped and how long each ran.",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
     )]
     async fn stop_timer(
         &self,
@@ -245,11 +290,25 @@ impl Tools {
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
         let user = user(&ctx)?;
-        respond(timers::stop_task(&self.pool, &self.columns, &user, &args.task_id).await)
+        let outcome = timers::stop_task(
+            &self.pool,
+            &self.columns,
+            &user,
+            &args.task_id,
+            args.note.as_deref(),
+        )
+        .await;
+        respond(outcome)
     }
 
     #[tool(
-        description = "Stop every running timer on the account, in every app. Returns what it stopped and how long each ran."
+        description = "Stop every running timer on the account, in every app. Returns what it stopped and how long each ran.",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
     )]
     async fn stop_all_timers(
         &self,
@@ -261,7 +320,8 @@ impl Tools {
     }
 
     #[tool(
-        description = "What runs now: each running timer's task and project, when it started, the time credited so far, and whether the AI assistant or an app started it."
+        description = "What runs now: each running timer's task and project, when it started, the time credited so far, and whether the AI assistant or an app started it.",
+        annotations(read_only_hint = true, open_world_hint = false)
     )]
     async fn get_running_timers(
         &self,
@@ -273,7 +333,13 @@ impl Tools {
     }
 
     #[tool(
-        description = "Mark a task done, or open again. Marking a task done stops its running timer first, as the app does."
+        description = "Mark a task done, or open again. Marking a task done stops its running timer first, as the app does.",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
     )]
     async fn set_task_done(
         &self,
@@ -287,7 +353,8 @@ impl Tools {
     }
 
     #[tool(
-        description = "Tracked time between two dates (inclusive, YYYY-MM-DD) in the user's IANA time zone (e.g. Europe/Berlin — always pass the user's zone). An entry counts on the day it started, as in the app. Group by task, project (default), client or day."
+        description = "Tracked time between two dates (inclusive, YYYY-MM-DD) in the user's IANA time zone (e.g. Europe/Berlin — always pass the user's zone). An entry counts on the day it started, as in the app. Group by task, project (default), client or day.",
+        annotations(read_only_hint = true, open_world_hint = false)
     )]
     async fn get_time_totals(
         &self,
@@ -296,6 +363,52 @@ impl Tools {
     ) -> Result<CallToolResult, McpError> {
         let user = user(&ctx)?;
         respond(totals::totals(&self.pool, &user, &args, clock::now()).await)
+    }
+
+    #[tool(
+        description = "How long the user still has to work: each monthly goal of each client (or of one client) measured against this month in the user's IANA time zone (always pass the user's zone) — target, tracked, remaining, what is left today, and what each working day after today owes, spread as the app's month plan does over the working days left. Use it to answer \"how long do I have to work (today / this month)?\" with one answer per goal. A goal's label may be empty.",
+        annotations(read_only_hint = true, open_world_hint = false)
+    )]
+    async fn get_goal_progress(
+        &self,
+        Parameters(args): Parameters<GoalProgressArgs>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        let user = user(&ctx)?;
+        respond(goals::progress(&self.pool, &user, &args, clock::now()).await)
+    }
+
+    #[tool(
+        description = "The time entries between two dates (inclusive, YYYY-MM-DD; at most 31 days) in the user's IANA time zone (always pass the user's zone): when each started and ended, its task, project, client and note, and a total per day. Use it for \"what did I do yesterday?\", stand-ups and timesheets.",
+        annotations(read_only_hint = true, open_world_hint = false)
+    )]
+    async fn get_day_log(
+        &self,
+        Parameters(args): Parameters<DayLogArgs>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        let user = user(&ctx)?;
+        respond(daylog::log(&self.pool, &user, &args, clock::now()).await)
+    }
+
+    #[tool(
+        description = "Make a day a working day or a day off in the month plan (\"I'm off Friday\"). Days are Monday to Friday unless switched; get_goal_progress spreads what is left over the working days, so this changes what each day owes.",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn set_working_day(
+        &self,
+        Parameters(args): Parameters<SetWorkingDay>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        let user = user(&ctx)?;
+        let outcome =
+            workdays::set(&self.pool, &self.columns, &user, &args.date, args.working).await;
+        respond(outcome)
     }
 }
 
@@ -316,11 +429,22 @@ impl Tools {
     async fn list_tasks_for(&self, user: &str, args: ListTasks) -> Outcome {
         let filter = task_filter(args)?;
         let rows = reads::tasks(&self.pool, user, &filter).await?;
+        let running = reads::running_credit(&self.pool, user, clock::now()).await?;
+        let rows: Vec<Value> = rows
+            .into_iter()
+            .map(|row| {
+                let ms = row.finished_ms + running.get(&row.id).copied().unwrap_or(0);
+                let mut out = json!(row);
+                out["tracked_minutes"] = json!(minutes(ms));
+                out["tracked_hm"] = json!(hm(ms));
+                out
+            })
+            .collect();
         Ok(json!(rows))
     }
 }
 
-const INSTRUCTIONS: &str = "Time tracking: clients, projects, tasks, timers and tracked time of the signed-in user. Ids come from the list tools. Times are ISO 8601; durations are given in minutes and as h:mm.";
+const INSTRUCTIONS: &str = "Time tracking: clients and their monthly goals, projects, tasks, timers, tracked time and the working days of the signed-in user. Ids come from the list tools. Times are ISO 8601; durations are given in minutes and as h:mm.";
 
 #[tool_handler]
 impl ServerHandler for Tools {

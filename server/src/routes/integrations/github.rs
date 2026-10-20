@@ -84,6 +84,8 @@ pub async fn rest(
 /// reaches, one repository, one issue, the first page of an issue's timeline
 /// (the pull requests that mention it), and the issue search. Each segment is
 /// what GitHub allows in a name, so nothing climbs out of these with `..`.
+/// A repository renamed or moved answers its old name with a redirect to the
+/// same paths by its id (`/repositories/{id}/…`), which the app follows.
 fn is_allowed_path(path: &str) -> bool {
     if path.len() > MAX_PATH_LEN || !path.chars().all(|c| c.is_ascii_graphic()) {
         return false;
@@ -103,16 +105,25 @@ fn is_allowed_path(path: &str) -> bool {
         ["repos", owner, repo, "issues", number, "timeline"] => {
             query == "per_page=100" && is_issue(owner, repo, number)
         }
+        ["repositories", id] => query.is_empty() && is_number(id),
+        ["repositories", id, "issues", number] => {
+            query.is_empty() && is_number(id) && is_number(number)
+        }
+        ["repositories", id, "issues", number, "timeline"] => {
+            query == "per_page=100" && is_number(id) && is_number(number)
+        }
         _ => false,
     }
 }
 
 /// One issue of one repository, by its number.
 fn is_issue(owner: &str, repo: &str, number: &str) -> bool {
-    is_name(owner)
-        && is_name(repo)
-        && !number.is_empty()
-        && number.chars().all(|c| c.is_ascii_digit())
+    is_name(owner) && is_name(repo) && is_number(number)
+}
+
+/// An issue number or a repository id.
+fn is_number(segment: &str) -> bool {
+    !segment.is_empty() && segment.chars().all(|c| c.is_ascii_digit())
 }
 
 /// An owner or repository name: letters, digits, dot, dash, underscore, and
@@ -176,6 +187,10 @@ mod tests {
             "/repos/octo_org/repo/issues/42",
             "/repos/octo_org/repo/issues/42/timeline?per_page=100",
             "/search/issues?q=repo%3Aa%2Fb+is%3Aopen&per_page=25",
+            // where a renamed repository's old name redirects to
+            "/repositories/1397526892",
+            "/repositories/1397526892/issues/42",
+            "/repositories/1397526892/issues/42/timeline?per_page=100",
         ] {
             assert!(is_allowed_path(path), "{path}");
         }
@@ -203,6 +218,13 @@ mod tests {
             "/search/issues?q=a b",
             "/search/issues?q=a\nb",
             "/orgs/a/repos",
+            "/repositories",
+            "/repositories/x",
+            "/repositories/1?x=1",
+            "/repositories/1/issues/x",
+            "/repositories/1/issues/1/comments",
+            "/repositories/1/issues/1/timeline",
+            "/repositories/../issues/1",
         ] {
             assert!(!is_allowed_path(path), "{path}");
         }

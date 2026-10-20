@@ -93,7 +93,10 @@ function main() {
     }
   }
   if (!args.dryRun)
-    writeFileSync(IDENTITY, JSON.stringify({ name: to.name, slug: to.slug }, null, 2) + '\n')
+    writeFileSync(
+      IDENTITY,
+      JSON.stringify({ ...current, name: to.name, slug: to.slug }, null, 2) + '\n',
+    )
 
   console.log(
     `${args.dryRun ? 'Would rename' : 'Renamed'} ${from.name}/${from.slug} -> ${to.name}/${to.slug}`,

@@ -6,6 +6,8 @@ pub mod answer;
 pub mod auth;
 pub mod banker;
 pub mod clock;
+pub mod daylog;
+pub mod goals;
 pub mod limits;
 pub mod metadata;
 pub mod reads;
@@ -13,6 +15,7 @@ pub mod server;
 pub mod tasks;
 pub mod timers;
 pub mod totals;
+pub mod workdays;
 pub mod writes;
 
 use std::sync::Arc;
