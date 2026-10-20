@@ -1,4 +1,4 @@
-import { computed, nextTick, ref, watch, type Ref } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Client, Project, Workspace } from '@/domain/types'
 import { useClientsStore } from '@/stores/clients'
@@ -150,10 +150,11 @@ export function useTaskScopePicker(props: TaskScopeInput, focusAfterProject: () 
 
   // inline "＋ new client" / "＋ new project" — flips the pill into a name-only
   // text input; confirming calls the store, cancelling reverts to the pill.
-  // Only one draft is open at a time, so the two share `newName`/`newNameEl`.
+  // Only one draft is open at a time, so the two share `newName` and the
+  // template's `ref="newNameEl"` input.
   const creating = ref<'client' | 'project' | null>(null)
   const newName = ref('')
-  const newNameEl = ref<HTMLInputElement | null>(null)
+  const newNameEl = useTemplateRef<HTMLInputElement>('newNameEl')
 
   function startCreating(kind: 'client' | 'project') {
     creating.value = kind
@@ -232,7 +233,6 @@ export function useTaskScopePicker(props: TaskScopeInput, focusAfterProject: () 
     projectOptions,
     creating,
     newName,
-    newNameEl,
     onClientPick,
     onProjectPick,
     cancelCreating,
