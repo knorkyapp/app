@@ -58,10 +58,24 @@ volume and the domains. On a running project the plan must show only what
 you meant to change. **Railway warns that an apply can delete what the file
 leaves out**, so the file must always list every service and the volume.
 
+The file is a named partial (`export const partial = 'app'`): the first apply
+records that it owns everything it declares, and later applies delete only
+what it owns. Services you add to the same environment from another
+repository, each under a partial of its own, are left alone. Once one partial
+exists, every file that targets the environment must name one.
+`railway config partials list` shows who owns what. Never rename the partial:
+ownership stays with the old name until you transfer it.
+
 The services build from the repository's `main` branch: give Railway's
 GitHub app access to the repository. If a service ends up without a source,
 connect it under **Settings → Source**. Each service redeploys when a push to
 `main` touches one of its watch paths.
+
+That needs a deploy trigger on each service, and the file does not make one:
+an apply sets a service's repository, not the trigger. After moving the
+repository, check **Settings → Source** of every service for "main" under
+the branch that deploys; a service without it never redeploys on a push, and
+leaves no "skipped" deployment either.
 
 ## 3. Secrets
 

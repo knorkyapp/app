@@ -17,6 +17,7 @@ mod test_rows;
 #[cfg(windows)]
 mod thumbbar;
 mod tray;
+mod update;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -866,12 +867,20 @@ mod deferred_move_tests {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .plugin(tauri_plugin_log::Builder::default().build())
+        .plugin(
+            tauri_plugin_log::Builder::default()
+                // powersync traces every sync line it downloads, binary data
+                // included, which floods the console and the log file.
+                .level_for("powersync", log::LevelFilter::Debug)
+                .build(),
+        )
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(update::UpdateState::default())
         .setup(|app| {
             let dir = app.path().app_data_dir().expect("resolve app data dir");
             std::fs::create_dir_all(&dir).ok();
@@ -997,6 +1006,7 @@ pub fn run() {
             commands::set_overlay_badge,
             commands::set_tray_running,
             commands::quit_app,
+            tray::set_tray_labels,
             commands::open_emoji_picker,
             commands::thumbbar_update,
             commands::get_db_path,
@@ -1015,6 +1025,11 @@ pub fn run() {
             commands::write_backup_file,
             commands::write_backup_bytes,
             commands::delete_backup_files,
+            update::update_status,
+            update::update_check,
+            update::update_download,
+            update::update_install,
+            update::take_update_marker,
             server_clock::server_clock_sample,
             auth::commands::auth_status,
             auth::commands::auth_refresh,

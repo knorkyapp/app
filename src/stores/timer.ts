@@ -443,6 +443,8 @@ export const useTimerStore = defineStore('timer', () => {
     try {
       await useBreaksStore().endIfRunning() // work and a break never overlap
       await reactivateIfDone(taskId)
+      // switching from one running task to another is no new start of work
+      const wasRunning = runningEntries.value.length > 0
       await stopAll()
       const repo = await getRepository()
       const entry = await repo.startTimer(taskId, note, await thisDeviceId())
@@ -451,7 +453,7 @@ export const useTimerStore = defineStore('timer', () => {
       markLocalMutation() // closes it: the new set is published locally
       rememberTask(taskId)
       rememberRunningSet([taskId]) // active set is now just this task
-      playSoundEffect('start')
+      if (!wasRunning) playSoundEffect('start')
       return entry
     } catch (e) {
       error.value = (e as Error).message
@@ -466,6 +468,8 @@ export const useTimerStore = defineStore('timer', () => {
     try {
       await useBreaksStore().endIfRunning() // work and a break never overlap
       await reactivateIfDone(taskId)
+      // joining a running set adds a task to work already going on
+      const wasRunning = runningEntries.value.length > 0
       const repo = await getRepository()
       const now = clockNow()
       await rebalance(now) // bank existing at old speed
@@ -480,7 +484,7 @@ export const useTimerStore = defineStore('timer', () => {
       markLocalMutation() // before the rebalance below, so that one may publish
       await rebalance(now) // apply new speed to everyone (incl. the new one)
       rememberRunningSet(runningEntries.value.map((e) => e.taskId))
-      playSoundEffect('start')
+      if (!wasRunning) playSoundEffect('start')
       return entry
     } catch (e) {
       error.value = (e as Error).message

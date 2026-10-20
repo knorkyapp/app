@@ -114,6 +114,22 @@ export const STATES = [
     reset: [{ target: 'DashboardView.vue', key: 'adding', value: null }],
   },
   {
+    name: 'feedback',
+    route: '/',
+    set: [{ target: 'SidebarFeedback.vue', key: 'open', value: true }],
+    reset: [{ target: 'SidebarFeedback.vue', key: 'open', value: false }],
+  },
+  {
+    name: 'feedback: signed in',
+    route: '/',
+    signsIn: true,
+    set: [SIGNED_IN, { target: 'SidebarFeedback.vue', key: 'open', value: true }],
+    reset: [
+      { target: 'SidebarFeedback.vue', key: 'open', value: false },
+      { ...SIGNED_IN, value: null },
+    ],
+  },
+  {
     name: 'sync stuck: status bar',
     route: '/',
     signsIn: true,
@@ -143,5 +159,19 @@ export const STATES = [
       { ...SYNC_STUCK, value: null },
       { ...SIGNED_IN, value: null },
     ],
+  },
+  {
+    name: 'update available',
+    route: '/',
+    set: [
+      { target: 'store:update', key: 'view', value: { state: 'available', version: '0.12.10' } },
+    ],
+    reset: [{ target: 'store:update', key: 'view', value: { state: 'idle' } }],
+  },
+  {
+    name: 'update ready',
+    route: '/',
+    set: [{ target: 'store:update', key: 'view', value: { state: 'ready', version: '0.2.0' } }],
+    reset: [{ target: 'store:update', key: 'view', value: { state: 'idle' } }],
   },
 ]

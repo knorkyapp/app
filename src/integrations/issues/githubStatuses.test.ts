@@ -161,6 +161,30 @@ describe('fetchGithubStatuses', () => {
     expect(result.error).toBeDefined()
   })
 
+  // GitHub refuses to search a repository that was renamed or moved (422);
+  // its issues still answer by themselves, through the move
+  it('asks one by one about the issues of repositories the search refuses', async () => {
+    const { fake, paths } = access((path) => {
+      if (path.startsWith('/search/'))
+        return { status: 422, body: { message: 'Validation Failed' } }
+      if (path === '/repos/acme/web/issues/1') {
+        return { status: 301, body: { url: 'https://api.github.com/repositories/42/issues/1' } }
+      }
+      if (path === '/repositories/42/issues/1') {
+        return { status: 200, body: node('new/web', 1, { state: 'closed' }) }
+      }
+      return { status: 404 }
+    })
+
+    const result = await fetchGithubStatuses(fake, [{ externalId: 'acme/web#1', checkedAt: AT }])
+
+    expect(paths.slice(1)).toEqual(['/repos/acme/web/issues/1', '/repositories/42/issues/1'])
+    expect(result).toEqual({
+      reports: [{ externalId: 'acme/web#1', status: 'done', statusName: 'closed' }],
+      checked: ['acme/web#1'],
+    })
+  })
+
   it('keeps a deleted issue’s last state, and counts it checked', async () => {
     const { fake } = access(() => ({ status: 404 }))
     expect(

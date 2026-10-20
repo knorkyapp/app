@@ -81,6 +81,22 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     keywordKeys: ['settings.english', 'settings.german'],
   },
   {
+    id: 'app-update',
+    sectionId: 'general',
+    labelKey: 'update.label',
+    descKey: 'update.desc',
+    keywords: ['version'],
+    keywordKeys: ['update.check'],
+    desktopOnly: true,
+  },
+  {
+    id: 'update-auto-download',
+    sectionId: 'general',
+    labelKey: 'update.autoDownload',
+    descKey: 'update.autoDownloadDesc',
+    desktopOnly: true,
+  },
+  {
     id: 'date-format',
     sectionId: 'datetime',
     labelKey: 'settings.showDatesAs',

@@ -26,4 +26,8 @@ fn compile_in_app_identity() {
         "cargo:rustc-env=APP_IDENTITY_SLUG_UPPER={}",
         slug.to_uppercase()
     );
+    println!(
+        "cargo:rustc-env=APP_IDENTITY_RELEASES={}",
+        field("releases")
+    );
 }

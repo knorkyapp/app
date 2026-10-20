@@ -316,6 +316,49 @@ describe('githubProvider', () => {
       })
     })
 
+    // A renamed or moved repository: GitHub answers the old name with a 301
+    // naming the new place, by the repository's id.
+    describe('a moved repository', () => {
+      const moved = (url: string) => reply(301, { message: 'Moved Permanently', url })
+
+      it('follows GitHub to where it moved, keeping the stored key', async () => {
+        const urls: string[] = []
+        const provider = createGithubProvider(async (url) => {
+          urls.push(url)
+          return url.includes('/repositories/')
+            ? reply(200, { ...detailNode, html_url: 'https://github.com/new/web/issues/214' })
+            : moved('https://api.github.com/repositories/42/issues/214')
+        })
+        const issue = await provider.get('acme/web#214')
+        expect(urls).toEqual([
+          'https://api.github.com/repos/acme/web/issues/214',
+          'https://api.github.com/repositories/42/issues/214',
+        ])
+        expect(issue?.externalId).toBe('acme/web#214')
+        expect(issue?.url).toBe('https://github.com/new/web/issues/214')
+      })
+
+      it('follows no move off GitHub’s API, so the token stays there', async () => {
+        const urls: string[] = []
+        const provider = createGithubProvider(async (url) => {
+          urls.push(url)
+          return moved('https://api.github.com.evil.example/repositories/42/issues/214')
+        })
+        await expect(provider.get('acme/web#214')).rejects.toMatchObject({ kind: 'api' })
+        expect(urls).toHaveLength(1)
+      })
+
+      it('follows one move, not a chain of them', async () => {
+        const urls: string[] = []
+        const provider = createGithubProvider(async (url) => {
+          urls.push(url)
+          return moved('https://api.github.com/repositories/42/issues/214')
+        })
+        await expect(provider.get('acme/web#214')).rejects.toMatchObject({ kind: 'api' })
+        expect(urls).toHaveLength(2)
+      })
+    })
+
     // the issues endpoint serves pull requests too, so one call covers both
     it('asks the issues endpoint for the repo and number in the key', async () => {
       const { provider, urls } = record(detailNode)
