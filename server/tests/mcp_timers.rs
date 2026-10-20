@@ -503,6 +503,79 @@ async fn stop_timer_stops_that_tasks_entries_on_any_device() {
 }
 
 #[tokio::test]
+async fn stop_timer_with_a_note_replaces_the_entrys_note() {
+    let h = McpHarness::start().await;
+    let user = unique_user_id("mcp");
+    let c = seed_catalog(&h, &user).await;
+    let token = h.token(&user);
+    let started = h
+        .call(
+            &token,
+            "start_timer",
+            json!({"task_id": c.open, "note": "draft"}),
+        )
+        .await;
+    assert!(!started.is_error, "{}", started.text);
+
+    let answer = h
+        .call(
+            &token,
+            "stop_timer",
+            json!({"task_id": c.open, "note": "sent the invoice"}),
+        )
+        .await;
+
+    assert!(!answer.is_error, "{}", answer.text);
+    let entries = entries_of(&h, &c.open).await;
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0]["note"], "sent the invoice");
+    assert!(!entries[0]["end_time"].is_null());
+}
+
+#[tokio::test]
+async fn stop_timer_without_a_note_keeps_the_entrys_note() {
+    let h = McpHarness::start().await;
+    let user = unique_user_id("mcp");
+    let c = seed_catalog(&h, &user).await;
+    let token = h.token(&user);
+    h.call(
+        &token,
+        "start_timer",
+        json!({"task_id": c.open, "note": "draft"}),
+    )
+    .await;
+
+    let answer = h
+        .call(&token, "stop_timer", json!({"task_id": c.open}))
+        .await;
+
+    assert!(!answer.is_error, "{}", answer.text);
+    assert_eq!(entries_of(&h, &c.open).await[0]["note"], "draft");
+}
+
+#[tokio::test]
+async fn stop_timer_refuses_a_note_too_long_and_keeps_the_timer_running() {
+    let h = McpHarness::start().await;
+    let user = unique_user_id("mcp");
+    let c = seed_catalog(&h, &user).await;
+    let token = h.token(&user);
+    h.call(&token, "start_timer", json!({"task_id": c.open}))
+        .await;
+
+    let answer = h
+        .call(
+            &token,
+            "stop_timer",
+            json!({"task_id": c.open, "note": "x".repeat(2_001)}),
+        )
+        .await;
+
+    assert!(answer.is_error);
+    assert_eq!(answer.text, "The note must be at most 2000 characters.");
+    assert_eq!(open_entries_of(&h, &c.open).await.len(), 1);
+}
+
+#[tokio::test]
 async fn stop_timer_on_a_task_that_is_not_running_says_so() {
     let h = McpHarness::start().await;
     let user = unique_user_id("mcp");
