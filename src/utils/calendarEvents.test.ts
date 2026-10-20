@@ -66,6 +66,16 @@ describe('buildCalendarEvents', () => {
     ])
   })
 
+  it('finds a timer beside it that started long before, in any order', () => {
+    // b ran 13–14 beside a timer that ran all day; entries arrive newest first
+    const allDay = entry('t2', '2026-10-16T06:00', 12)
+    const b = entry('t1', '2026-10-16T13:00', 1)
+    b.durationMs = 1_800_000
+    const later = entry('t2', '2026-10-17T09:00', 1)
+    const events = buildCalendarEvents([later, b, allDay], (id) => id === 't1', titleOf)
+    expect(events.map((e) => e.end)).toEqual([new Date('2026-10-16T14:00')])
+  })
+
   it('keeps the clock span of an entry credited nothing', () => {
     const e = entry('t1', '2026-10-16T09:00', 1)
     e.durationMs = 0

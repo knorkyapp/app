@@ -307,6 +307,55 @@ describe('useTimePrompt — the question outlives a reload', () => {
     expect((await onlyEntry()).endTime).toBe('2026-10-09T09:10:00.000Z')
   })
 
+  // While the question was open (12:00 – 12:05) the app ran and banked that
+  // time; only 09:10 – 12:00 and 12:05 – 12:10 were closed. The answer must
+  // credit or drop each part once.
+  async function reloadedWithBankedTime() {
+    await reopenedAfterClosing()
+    at('2026-10-09T12:05:00.000Z')
+    await useTimerStore().persistRunning() // the heartbeat banks as it beats
+    writeHeartbeat()
+    at('2026-10-09T12:10:00.000Z')
+    const tp = await reloaded()
+    expect((await onlyEntry()).durationMs).toBe(15 * MIN)
+    return tp
+  }
+
+  it('"I worked" after a reload credits the time the app ran only once', async () => {
+    const tp = await reloadedWithBankedTime()
+    await tp.worked()
+    await useTimerStore().stopAll()
+    // 09:00 – 12:10, all of it worked
+    expect((await onlyEntry()).durationMs).toBe(190 * MIN)
+  })
+
+  it('"I did not work" after a reload keeps only the time before the gap', async () => {
+    const tp = await reloadedWithBankedTime()
+    await tp.notWorking()
+    const entry = await onlyEntry()
+    expect(entry.endTime).toBe('2026-10-09T09:10:00.000Z')
+    expect(entry.durationMs).toBe(10 * MIN)
+  })
+
+  it('a reload during an idle question asks about the idle time too', async () => {
+    await runningTask()
+    at('2026-10-09T10:00:00.000Z')
+    const tp = useTimePrompt()
+    comeBack({ idleStartIso: '2026-10-09T09:20:00.000Z', awaySeconds: 40 * 60 })
+    expect(tp.prompt.value).toMatchObject({ reason: 'idle' })
+    await useTimerStore().persistRunning() // the idle timer ran on: 60 min banked
+    writeHeartbeat()
+    at('2026-10-09T10:30:00.000Z')
+    const again = await reloaded()
+    expect(again.prompt.value).toMatchObject({
+      reason: 'closed',
+      idleStartIso: '2026-10-09T09:20:00.000Z',
+      awaySeconds: 70 * 60,
+    })
+    await again.notWorking()
+    expect((await onlyEntry()).durationMs).toBe(20 * MIN)
+  })
+
   it('forgets the question once it is answered', async () => {
     const { tp } = await reopenedAfterClosing()
     await tp.worked()
