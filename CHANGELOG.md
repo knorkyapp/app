@@ -6,6 +6,10 @@ page.
 
 ## Unreleased
 
+- The calendar no longer paints days nobody worked when a timer was found
+  still running after a gap: its block ends where its counted time ends.
+- If you reload or update the app while it asks what you did while it was
+  closed, it asks about the whole time again, and counts each minute once.
 - New versions are no longer downloaded on their own. When one is out, the
   bar at the bottom of the window says so; click it to download, then
   restart to install. Your running timers carry on.

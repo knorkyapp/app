@@ -41,6 +41,48 @@ describe('buildCalendarEvents', () => {
     expect(events).toEqual([])
   })
 
+  it('ends a block where its credited time ends when the clock ran on without it', () => {
+    // a timer found still running on Monday, stopped then: 3 h credited, not the weekend
+    const e = entry('t1', '2026-10-16T11:29', 3)
+    e.endTime = new Date('2026-10-19T11:59').toISOString()
+    const [block] = buildCalendarEvents(
+      [e, entry('t2', '2026-10-19T09:00', 1)],
+      () => true,
+      titleOf,
+    )
+    expect(block.start).toEqual(new Date('2026-10-16T11:29'))
+    expect(block.end).toEqual(new Date('2026-10-16T14:29'))
+  })
+
+  it('keeps the clock span of an entry that ran beside another timer', () => {
+    // two timers from 9 to 11, each credited half of it
+    const a = entry('t1', '2026-10-16T09:00', 2)
+    const b = entry('t2', '2026-10-16T09:00', 2)
+    a.durationMs = b.durationMs = 3_600_000
+    const events = buildCalendarEvents([a, b], () => true, titleOf)
+    expect(events.map((e) => e.end)).toEqual([
+      new Date('2026-10-16T11:00'),
+      new Date('2026-10-16T11:00'),
+    ])
+  })
+
+  it('finds a timer beside it that started long before, in any order', () => {
+    // b ran 13–14 beside a timer that ran all day; entries arrive newest first
+    const allDay = entry('t2', '2026-10-16T06:00', 12)
+    const b = entry('t1', '2026-10-16T13:00', 1)
+    b.durationMs = 1_800_000
+    const later = entry('t2', '2026-10-17T09:00', 1)
+    const events = buildCalendarEvents([later, b, allDay], (id) => id === 't1', titleOf)
+    expect(events.map((e) => e.end)).toEqual([new Date('2026-10-16T14:00')])
+  })
+
+  it('keeps the clock span of an entry credited nothing', () => {
+    const e = entry('t1', '2026-10-16T09:00', 1)
+    e.durationMs = 0
+    const [block] = buildCalendarEvents([e], () => true, titleOf)
+    expect(block.end).toEqual(new Date('2026-10-16T10:00'))
+  })
+
   it('applies the keep (client scope) filter', () => {
     const events = buildCalendarEvents(
       [entry('t1', '2026-07-13T09:00', 1), entry('t2', '2026-07-13T11:00', 1)],
