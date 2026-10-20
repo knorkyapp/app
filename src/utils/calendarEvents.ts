@@ -81,30 +81,65 @@ export function mergeOverlappingEvents(
 /** Clock time beyond the credited time that this rule lets pass unexplained. */
 const SLACK_MS = 60_000
 
+/** Finished entries' clock spans, parsed once and sorted by start. */
+interface Spans {
+  list: { entry: TimeEntry; start: number; end: number }[]
+  /** The longest span: no entry starting earlier than `from - longest` reaches `from`. */
+  longest: number
+}
+
+function spansOf(entries: TimeEntry[]): Spans {
+  const list = []
+  let longest = 0
+  for (const entry of entries) {
+    if (entry.endTime === null) continue
+    const start = Date.parse(entry.startTime)
+    const end = Date.parse(entry.endTime)
+    if (!(end > start)) continue
+    list.push({ entry, start, end })
+    longest = Math.max(longest, end - start)
+  }
+  list.sort((a, b) => a.start - b.start)
+  return { list, longest }
+}
+
+/** Index of the first span starting at or after `t`. */
+function firstFrom(list: Spans['list'], t: number): number {
+  let lo = 0
+  let hi = list.length
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1
+    if (list[mid].start < t) lo = mid + 1
+    else hi = mid
+  }
+  return lo
+}
+
 /**
  * The part of `from`..`to` during which other finished entries ran: the union
  * of their clock spans clipped to that range, so two timers beside each other
- * count once.
+ * count once. Only spans that can reach the range are looked at.
  */
-function besideOthersMs(entries: TimeEntry[], self: TimeEntry, from: number, to: number): number {
-  const spans: [number, number][] = []
-  for (const o of entries) {
-    if (o === self || o.endTime === null) continue
-    const s = Math.max(from, Date.parse(o.startTime))
-    const e = Math.min(to, Date.parse(o.endTime))
-    if (e > s) spans.push([s, e])
-  }
-  spans.sort((a, b) => a[0] - b[0])
+function besideOthersMs(spans: Spans, self: TimeEntry, from: number, to: number): number {
   let total = 0
-  let cur: [number, number] | null = null
-  for (const [s, e] of spans) {
-    if (cur && s <= cur[1]) cur[1] = Math.max(cur[1], e)
+  let curStart = 0
+  let curEnd = -Infinity
+  for (let i = firstFrom(spans.list, from - spans.longest); i < spans.list.length; i++) {
+    const o = spans.list[i]
+    if (o.start >= to) break
+    if (o.entry === self) continue
+    const s = Math.max(from, o.start)
+    const e = Math.min(to, o.end)
+    if (e <= s) continue
+    // sorted by start, so the clipped starts only grow: merge as we go
+    if (s <= curEnd) curEnd = Math.max(curEnd, e)
     else {
-      if (cur) total += cur[1] - cur[0]
-      cur = [s, e]
+      if (curEnd > curStart) total += curEnd - curStart
+      curStart = s
+      curEnd = e
     }
   }
-  if (cur) total += cur[1] - cur[0]
+  if (curEnd > curStart) total += curEnd - curStart
   return total
 }
 
@@ -116,12 +151,12 @@ function besideOthersMs(entries: TimeEntry[], self: TimeEntry, from: number, to:
  * timer found still running after a gap — would paint days nobody worked.
  * That block ends where its credited time ends, as the reports count it.
  */
-function blockEnd(entries: TimeEntry[], e: TimeEntry, endTime: string): Date {
+function blockEnd(spans: () => Spans, e: TimeEntry, endTime: string): Date {
   const start = Date.parse(e.startTime)
   const end = Date.parse(endTime)
   const surplus = end - start - e.durationMs
   if (e.durationMs <= 0 || surplus < SLACK_MS) return new Date(end)
-  if (surplus <= besideOthersMs(entries, e, start, end) + SLACK_MS) return new Date(end)
+  if (surplus <= besideOthersMs(spans(), e, start, end) + SLACK_MS) return new Date(end)
   return new Date(start + e.durationMs)
 }
 
@@ -136,13 +171,15 @@ export function buildCalendarEvents(
   titleOf: (taskId: string) => string,
 ): CalEvent[] {
   const out: CalEvent[] = []
+  let spans: Spans | null = null // built on first need: most entries are not shared
+  const allSpans = () => (spans ??= spansOf(entries))
   for (const e of entries) {
     if (e.endTime === null || !keep(e.taskId)) continue
     out.push({
       taskId: e.taskId,
       title: titleOf(e.taskId),
       start: new Date(e.startTime),
-      end: blockEnd(entries, e, e.endTime),
+      end: blockEnd(allSpans, e, e.endTime),
     })
   }
   return out

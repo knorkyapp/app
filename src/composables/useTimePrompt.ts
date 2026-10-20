@@ -9,8 +9,7 @@ import { useIdleWatcher, type IdleReturn } from '@/composables/useIdleWatcher'
 import { mergeAway, shouldPrompt } from '@/composables/idle'
 import {
   clearPendingGap,
-  detectClosedGap,
-  earliestIso,
+  gapAtLaunch,
   readHeartbeat,
   readPendingGap,
   writePendingGap,
@@ -26,6 +25,8 @@ import { clockNow, clockNowIso } from '@/utils/clock'
 export type TimePrompt = IdleReturn & {
   reason: 'idle' | 'closed'
   returnedIso: string
+  /** The part of the away time no timer holds: none when idle, all of a closed gap. */
+  uncreditedMs: number
   entryIds: string[]
   taskTitles: string[]
 }
@@ -43,17 +44,19 @@ export function useTimePrompt() {
   const tasks = useTasksStore()
   const settings = useSettingsStore()
   const prompt = ref<TimePrompt | null>(null)
-  // Where the gap starts: the previous session's last beat, or earlier, the
-  // start of a question that session put and never got answered.
-  const bootHeartbeat = earliestIso(readPendingGap(), readHeartbeat())
+  // The previous session's last beat, and a question it put and never got
+  // answered: where the gap to ask about starts, see `gapAtLaunch`.
+  const bootHeartbeat = readHeartbeat()
+  const bootPending = readPendingGap()
 
-  function build(e: IdleReturn, reason: 'idle' | 'closed'): TimePrompt {
+  function build(e: IdleReturn, reason: 'idle' | 'closed', uncreditedMs: number): TimePrompt {
     const mine = timer.runningEntries.filter(ownedByThisDevice)
-    writePendingGap(e.idleStartIso) // the question outlives a reload
+    writePendingGap({ idleStartIso: e.idleStartIso, uncreditedMs }) // the question outlives a reload
     return {
       ...e,
       reason,
       returnedIso: clockNowIso(),
+      uncreditedMs,
       entryIds: mine.map((r) => r.id),
       taskTitles: mine.map((r) => tasks.lookup.get(r.taskId)?.title ?? ''),
     }
@@ -79,11 +82,12 @@ export function useTimePrompt() {
       clearPendingGap() // nothing left to ask about
       return
     }
-    const gap = detectClosedGap(bootHeartbeat, clockNow())
+    const gap = gapAtLaunch(bootPending, bootHeartbeat, clockNow())
     if (gap) {
       prompt.value = build(
         { idleStartIso: gap.lastSeenIso, awaySeconds: gap.awaySeconds },
         'closed',
+        gap.uncreditedMs,
       )
     }
   }
@@ -98,7 +102,7 @@ export function useTimePrompt() {
     if (pending && pending.reason !== 'idle') return
     const away = pending ? mergeAway(pending, e) : e
     if (!shouldPrompt(away.awaySeconds, settings.idleThresholdMinutes)) return
-    prompt.value = build(away, 'idle')
+    prompt.value = build(away, 'idle', 0)
   })
 
   /**
@@ -121,11 +125,11 @@ export function useTimePrompt() {
 
   /**
    * "I worked": the away time counts. An idle timer ran through it already;
-   * a closed app never saw it, so it is credited now.
+   * the part no timer holds (a closed app never saw it) is credited now.
    */
   function worked(): Promise<void> {
     return settle(async (p) => {
-      if (p.reason === 'closed') await timer.creditAway(p.awaySeconds * 1000)
+      if (p.uncreditedMs > 0) await timer.creditAway(p.uncreditedMs)
     })
   }
 
@@ -137,9 +141,10 @@ export function useTimePrompt() {
   }
 
   // How much away time the timers hold: the idle period ran on them, an
-  // app-closed gap never did.
+  // app-closed gap never did, and of a question asked again after a reload,
+  // the time the app ran while it was open.
   function awayCredited(p: TimePrompt): number {
-    return p.reason === 'idle' ? p.awaySeconds * 1000 : 0
+    return Math.max(0, p.awaySeconds * 1000 - p.uncreditedMs)
   }
 
   /**

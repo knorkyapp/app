@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
+import { settingKey } from '@/config/app'
 import {
   CLOSED_GAP_THRESHOLD_SECONDS,
   clearHeartbeat,
@@ -8,7 +9,7 @@ import {
   readPendingGap,
   writePendingGap,
   clearPendingGap,
-  earliestIso,
+  gapAtLaunch,
 } from './timerHeartbeat'
 
 describe('timerHeartbeat helpers', () => {
@@ -65,21 +66,69 @@ describe('timerHeartbeat helpers', () => {
 describe('an unanswered gap question', () => {
   beforeEach(() => localStorage.clear())
 
+  const START = '2026-10-16T10:17:00.000Z'
+
   it('round-trips through storage and can be cleared', () => {
     expect(readPendingGap()).toBeNull()
-    writePendingGap('2026-10-16T10:17:00.000Z')
-    expect(readPendingGap()).toBe('2026-10-16T10:17:00.000Z')
+    writePendingGap({ idleStartIso: START, uncreditedMs: 5000 })
+    expect(readPendingGap()).toEqual({ idleStartIso: START, uncreditedMs: 5000 })
     clearPendingGap()
     expect(readPendingGap()).toBeNull()
   })
 
-  it('earliestIso picks the earlier instant, or whichever one there is', () => {
-    expect(earliestIso(null, null)).toBeNull()
-    expect(earliestIso('2026-10-16T10:17:00.000Z', null)).toBe('2026-10-16T10:17:00.000Z')
-    expect(earliestIso(null, '2026-10-19T09:59:00.000Z')).toBe('2026-10-19T09:59:00.000Z')
-    expect(earliestIso('2026-10-19T09:59:00.000Z', '2026-10-16T10:17:00.000Z')).toBe(
-      '2026-10-16T10:17:00.000Z',
-    )
-    expect(earliestIso('not a date', '2026-10-16T10:17:00.000Z')).toBe('2026-10-16T10:17:00.000Z')
+  it('ignores what it cannot read', () => {
+    for (const raw of ['not json', `"${START}"`, '{"idleStartIso":"nope"}']) {
+      localStorage.setItem(settingKey('timerGapPending'), raw)
+      expect(readPendingGap()).toBeNull()
+    }
+  })
+})
+
+describe('gapAtLaunch', () => {
+  const at = (iso: string) => Date.parse(iso)
+  const MIN = 60_000
+
+  it('without a pending question: the time since the last beat, none of it held', () => {
+    expect(gapAtLaunch(null, '2026-10-09T09:10:00.000Z', at('2026-10-09T12:00:00.000Z'))).toEqual({
+      lastSeenIso: '2026-10-09T09:10:00.000Z',
+      awaySeconds: 170 * 60,
+      uncreditedMs: 170 * MIN,
+    })
+    expect(gapAtLaunch(null, '2026-10-09T11:59:30.000Z', at('2026-10-09T12:00:00.000Z'))).toBeNull()
+    expect(gapAtLaunch(null, null, at('2026-10-09T12:00:00.000Z'))).toBeNull()
+  })
+
+  it('with a pending question: from its start, held only while the app ran', () => {
+    // asked at 12:00 about a closed gap from 09:10, app ran to 12:05, reopened 12:10
+    const pending = { idleStartIso: '2026-10-09T09:10:00.000Z', uncreditedMs: 170 * MIN }
+    expect(
+      gapAtLaunch(pending, '2026-10-09T12:05:00.000Z', at('2026-10-09T12:10:00.000Z')),
+    ).toEqual({
+      lastSeenIso: '2026-10-09T09:10:00.000Z',
+      awaySeconds: 180 * 60,
+      uncreditedMs: 175 * MIN,
+    })
+  })
+
+  it('a quick reload still asks about the pending gap', () => {
+    const pending = { idleStartIso: '2026-10-09T09:20:00.000Z', uncreditedMs: 0 }
+    expect(
+      gapAtLaunch(pending, '2026-10-09T10:00:00.000Z', at('2026-10-09T10:00:05.000Z')),
+    ).toEqual({
+      lastSeenIso: '2026-10-09T09:20:00.000Z',
+      awaySeconds: 40 * 60 + 5,
+      uncreditedMs: 5000,
+    })
+  })
+
+  it('a pending question newer than the last beat is ignored', () => {
+    const pending = { idleStartIso: '2026-10-09T12:00:00.000Z', uncreditedMs: 0 }
+    expect(
+      gapAtLaunch(pending, '2026-10-09T09:10:00.000Z', at('2026-10-09T12:10:00.000Z')),
+    ).toEqual({
+      lastSeenIso: '2026-10-09T09:10:00.000Z',
+      awaySeconds: 180 * 60,
+      uncreditedMs: 180 * MIN,
+    })
   })
 })
