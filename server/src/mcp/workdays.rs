@@ -1,0 +1,61 @@
+//! `set_working_day`: switches a day in or out of the month plan, as the
+//! app's `setWorkingDay` (`src/storage/sql/workingDays.ts`) does. A day that
+//! has rows keeps them (every live row that differs is patched), so
+//! switching back and forth writes no new rows; a day without one gets one.
+
+use chrono::{Datelike, Weekday};
+use serde_json::{json, Value};
+use sqlx::PgPool;
+
+use super::answer::ToolError;
+use super::clock::{self, iso, new_id};
+use super::totals::date;
+use super::writes::Writer;
+use crate::schema::Columns;
+
+pub async fn set(
+    pool: &PgPool,
+    columns: &Columns,
+    user: &str,
+    day: &str,
+    working: bool,
+) -> Result<Value, ToolError> {
+    let parsed = date("date", day)?;
+    let day = parsed.to_string();
+    let flag = i64::from(working);
+    let mut tx = pool.begin().await?;
+    let rows = sqlx::query!(
+        "SELECT id, working FROM working_days
+         WHERE user_id = $1 AND day = $2 AND deleted_at IS NULL
+         ORDER BY updated_at DESC, id DESC
+         FOR UPDATE",
+        user,
+        day,
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    // a day without a row is what its weekday makes it
+    let was = rows.first().map_or_else(
+        || !matches!(parsed.weekday(), Weekday::Sat | Weekday::Sun),
+        |r| r.working != 0,
+    );
+    let stamp = iso(clock::now());
+    let mut writer = Writer::new(user, columns);
+    if rows.is_empty() {
+        let data = json!({"day": day, "working": flag, "created_at": stamp,
+                          "updated_at": stamp, "deleted_at": null});
+        writer.put(&mut tx, "working_days", &new_id(), data).await?;
+    } else {
+        // only the rows that differ: an unchanged row would still sync
+        for row in rows.iter().filter(|r| r.working != flag) {
+            let data = json!({"working": flag, "updated_at": stamp});
+            writer.patch(&mut tx, "working_days", &row.id, data).await?;
+        }
+    }
+    tx.commit().await?;
+    Ok(json!({
+        "date": day,
+        "working": working,
+        "changed": was != working,
+    }))
+}

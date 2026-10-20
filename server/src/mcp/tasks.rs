@@ -159,7 +159,7 @@ pub async fn set_done(
     let mut writer = Writer::new(user, columns);
     timers::bank_own(&mut tx, &mut writer, &running, now).await?;
     let stopped = if done {
-        timers::stop_task_in(&mut tx, &mut writer, &task.id, &running, now).await?
+        timers::stop_task_in(&mut tx, &mut writer, &task.id, &running, now, None).await?
     } else {
         Vec::new()
     };

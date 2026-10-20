@@ -5,7 +5,7 @@ mod common;
 
 use common::mcp::{seed_catalog, McpHarness};
 use common::unique_user_id;
-use common::upload::{new_id, put};
+use common::upload::{new_id, patch, put};
 use serde_json::{json, Value};
 
 /// The `field` of every row of a list answer.
@@ -114,8 +114,78 @@ async fn list_tasks_defaults_to_open_tasks() {
         *row,
         json!({"id": c.open, "title": "Write invoice", "project_id": c.website,
                "project": "Website", "client": "Acme", "done": false,
-               "parent_id": null, "running": false})
+               "parent_id": null, "running": false, "estimate_minutes": null,
+               "tracked_minutes": 0, "tracked_hm": "0:00"})
     );
+}
+
+#[tokio::test]
+async fn list_tasks_shows_the_estimate_and_all_time_tracked() {
+    let h = McpHarness::start().await;
+    let user = unique_user_id("mcp");
+    let c = seed_catalog(&h, &user).await;
+    let t = "2026-10-01T08:00:00.000Z";
+    let entry = |op: i64, start: &str, end: &str, ms: i64| {
+        put(
+            op,
+            "time_entries",
+            &new_id("entry"),
+            json!({"task_id": c.open, "note": "", "start_time": start, "end_time": end,
+                   "duration_ms": ms, "created_at": start, "updated_at": end,
+                   "deleted_at": null, "owner_device_id": null, "heartbeat_at": null}),
+        )
+    };
+    let gone = new_id("entry");
+    h.inner
+        .upload_ok(
+            &c.device,
+            json!([
+                patch(
+                    1,
+                    "tasks",
+                    &c.open,
+                    json!({"estimate_minutes": 240, "updated_at": t})
+                ),
+                entry(
+                    2,
+                    "2026-09-01T08:00:00.000Z",
+                    "2026-09-01T10:00:00.000Z",
+                    7_200_000
+                ),
+                entry(
+                    3,
+                    "2026-10-02T08:00:00.000Z",
+                    "2026-10-02T08:30:00.000Z",
+                    1_800_000
+                ),
+                put(
+                    4,
+                    "time_entries",
+                    &gone,
+                    json!({"task_id": c.open, "note": "", "start_time": t, "end_time": t,
+                           "duration_ms": 3_600_000, "created_at": t, "updated_at": t,
+                           "deleted_at": t, "owner_device_id": null, "heartbeat_at": null})
+                ),
+            ]),
+        )
+        .await;
+
+    let answer = h
+        .call(
+            &h.token(&user),
+            "list_tasks",
+            json!({"search": "Write invoice"}),
+        )
+        .await;
+
+    assert!(!answer.is_error, "{}", answer.text);
+    let row = &answer.json[0];
+    assert_eq!(row["estimate_minutes"], 240);
+    assert_eq!(
+        row["tracked_minutes"], 150,
+        "a deleted entry does not count"
+    );
+    assert_eq!(row["tracked_hm"], "2:30");
 }
 
 #[tokio::test]

@@ -17,7 +17,7 @@ use super::writes::Writer;
 use super::{reads, tasks, ASSISTANT_DEVICE_ID};
 use crate::schema::Columns;
 
-/// The longest note `start_timer` accepts, in characters.
+/// The longest note `start_timer` and `stop_timer` accept, in characters.
 const NOTE_MAX_CHARS: usize = 2_000;
 
 /// One running entry of the user, as locked by [`lock_running`].
@@ -133,25 +133,30 @@ pub async fn bank_own(
 }
 
 /// Stops `entry` at `now`, credited at the share of `n` timers, writing
-/// what the app's `stopTimer` writes. Any device's entry may be stopped.
+/// what the app's `stopTimer` writes, and `note` in place of the entry's
+/// own when given. Any device's entry may be stopped.
 pub async fn stop_entry(
     conn: &mut PgConnection,
     writer: &mut Writer<'_>,
     entry: &RunningEntry,
     n: usize,
     now: DateTime<Utc>,
+    note: Option<&str>,
 ) -> Result<Stopped, ToolError> {
     // Banking an own entry first does not change this: from the banked
     // values or from these, the credit up to `now` at `n` is the same.
     let credited = entry.credited(now, n);
     let stamp = iso(now);
-    let data = json!({
+    let mut data = json!({
         "end_time": stamp,
         "duration_ms": credited,
         "owner_device_id": null,
         "heartbeat_at": null,
         "updated_at": stamp,
     });
+    if let Some(note) = note {
+        data["note"] = json!(note);
+    }
     writer.patch(conn, "time_entries", &entry.id, data).await?;
     let task_title = sqlx::query_scalar!(
         "SELECT title FROM tasks WHERE user_id = $1 AND id = $2",
@@ -167,18 +172,20 @@ pub async fn stop_entry(
     })
 }
 
-/// Stops every entry of `task_id` in `running`, each at the old N.
+/// Stops every entry of `task_id` in `running`, each at the old N, with
+/// `note` as [`stop_entry`] takes it.
 pub async fn stop_task_in(
     conn: &mut PgConnection,
     writer: &mut Writer<'_>,
     task_id: &str,
     running: &[RunningEntry],
     now: DateTime<Utc>,
+    note: Option<&str>,
 ) -> Result<Vec<Stopped>, ToolError> {
     let n = running.len();
     let mut stopped = Vec::new();
     for entry in running.iter().filter(|e| e.task_id == task_id) {
-        stopped.push(stop_entry(conn, writer, entry, n, now).await?);
+        stopped.push(stop_entry(conn, writer, entry, n, now, note).await?);
     }
     Ok(stopped)
 }
@@ -249,7 +256,7 @@ pub async fn start(
     let mut stopped = Vec::new();
     if !keep_others {
         for entry in running.iter().filter(|e| e.task_id != task.id) {
-            stopped.push(stop_entry(&mut tx, &mut writer, entry, running.len(), now).await?);
+            stopped.push(stop_entry(&mut tx, &mut writer, entry, running.len(), now, None).await?);
         }
     }
     if let Some(entry) = running.iter().find(|e| e.task_id == task.id) {
@@ -286,13 +293,16 @@ pub async fn start(
     }))
 }
 
-/// Stops `task_id`'s running entries, on any device.
+/// Stops `task_id`'s running entries, on any device, with `note` in place
+/// of their own when given.
 pub async fn stop_task(
     pool: &PgPool,
     columns: &Columns,
     user: &str,
     task_id: &str,
+    note: Option<&str>,
 ) -> Result<Value, ToolError> {
+    let note = note.map(|n| valid_note(Some(n))).transpose()?;
     let mut tx = pool.begin().await?;
     let running = lock_running(&mut tx, user).await?;
     let now = clock::now();
@@ -301,7 +311,15 @@ pub async fn stop_task(
         .ok_or(ToolError::NotFound("task"))?;
     let mut writer = Writer::new(user, columns);
     bank_own(&mut tx, &mut writer, &running, now).await?;
-    let stopped = stop_task_in(&mut tx, &mut writer, &task.id, &running, now).await?;
+    let stopped = stop_task_in(
+        &mut tx,
+        &mut writer,
+        &task.id,
+        &running,
+        now,
+        note.as_deref(),
+    )
+    .await?;
     tx.commit().await?;
     if stopped.is_empty() {
         return Ok(json!({
@@ -321,7 +339,7 @@ pub async fn stop_all(pool: &PgPool, columns: &Columns, user: &str) -> Result<Va
     bank_own(&mut tx, &mut writer, &running, now).await?;
     let mut stopped = Vec::new();
     for entry in &running {
-        stopped.push(stop_entry(&mut tx, &mut writer, entry, running.len(), now).await?);
+        stopped.push(stop_entry(&mut tx, &mut writer, entry, running.len(), now, None).await?);
     }
     tx.commit().await?;
     Ok(json!({"stopped": stopped_json(&stopped)}))

@@ -1,10 +1,21 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT e.start_time, e.end_time IS NULL AS \"running!\", e.duration_ms, e.heartbeat_at,\n                  e.task_id, t.title AS task, t.project_id, p.name AS project,\n                  c.id AS \"client_id?\", c.name AS \"client?\",\n                  (SELECT count(*) FROM time_entries r\n                   WHERE r.user_id = $1 AND r.end_time IS NULL AND r.deleted_at IS NULL) AS \"n!\"\n           FROM time_entries e\n           JOIN tasks t ON t.id = e.task_id AND t.user_id = $1 AND t.deleted_at IS NULL\n           JOIN projects p ON p.id = t.project_id AND p.user_id = $1 AND p.deleted_at IS NULL\n           LEFT JOIN clients c ON c.id = p.client_id AND c.user_id = $1 AND c.deleted_at IS NULL\n           WHERE e.user_id = $1 AND e.deleted_at IS NULL\n             AND e.start_time COLLATE \"C\" >= $2 AND e.start_time COLLATE \"C\" < $3\n             AND ($4::text IS NULL OR t.project_id = $4)\n             AND ($5::text IS NULL OR e.task_id = $5)",
+  "query": "SELECT e.id, e.start_time, e.end_time, e.note, e.duration_ms, e.heartbeat_at,\n                  e.task_id, t.title AS task, t.project_id, p.name AS project,\n                  c.id AS \"client_id?\", c.name AS \"client?\",\n                  (SELECT count(*) FROM time_entries r\n                   WHERE r.user_id = $1 AND r.end_time IS NULL AND r.deleted_at IS NULL) AS \"n!\"\n           FROM time_entries e\n           JOIN tasks t ON t.id = e.task_id AND t.user_id = $1 AND t.deleted_at IS NULL\n           JOIN projects p ON p.id = t.project_id AND p.user_id = $1 AND p.deleted_at IS NULL\n           LEFT JOIN clients c ON c.id = p.client_id AND c.user_id = $1 AND c.deleted_at IS NULL\n           WHERE e.user_id = $1 AND e.deleted_at IS NULL\n             AND e.start_time COLLATE \"C\" >= $2 AND e.start_time COLLATE \"C\" < $3\n             AND ($4::text IS NULL OR t.project_id = $4)\n             AND ($5::text IS NULL OR e.task_id = $5)",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "time_entries",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
         "name": "start_time",
         "type_info": "Text",
         "origin": {
@@ -15,13 +26,29 @@
         }
       },
       {
-        "ordinal": 1,
-        "name": "running!",
-        "type_info": "Bool",
-        "origin": "Expression"
+        "ordinal": 2,
+        "name": "end_time",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "time_entries",
+            "name": "end_time"
+          }
+        }
       },
       {
-        "ordinal": 2,
+        "ordinal": 3,
+        "name": "note",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "time_entries",
+            "name": "note"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
         "name": "duration_ms",
         "type_info": "Int8",
         "origin": {
@@ -32,7 +59,7 @@
         }
       },
       {
-        "ordinal": 3,
+        "ordinal": 5,
         "name": "heartbeat_at",
         "type_info": "Text",
         "origin": {
@@ -43,7 +70,7 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 6,
         "name": "task_id",
         "type_info": "Text",
         "origin": {
@@ -54,7 +81,7 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 7,
         "name": "task",
         "type_info": "Text",
         "origin": {
@@ -65,7 +92,7 @@
         }
       },
       {
-        "ordinal": 6,
+        "ordinal": 8,
         "name": "project_id",
         "type_info": "Text",
         "origin": {
@@ -76,7 +103,7 @@
         }
       },
       {
-        "ordinal": 7,
+        "ordinal": 9,
         "name": "project",
         "type_info": "Text",
         "origin": {
@@ -87,7 +114,7 @@
         }
       },
       {
-        "ordinal": 8,
+        "ordinal": 10,
         "name": "client_id?",
         "type_info": "Text",
         "origin": {
@@ -98,7 +125,7 @@
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 11,
         "name": "client?",
         "type_info": "Text",
         "origin": {
@@ -109,7 +136,7 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 12,
         "name": "n!",
         "type_info": "Int8",
         "origin": "Expression"
@@ -126,7 +153,9 @@
     },
     "nullable": [
       false,
-      null,
+      false,
+      true,
+      false,
       false,
       true,
       false,
@@ -138,5 +167,5 @@
       null
     ]
   },
-  "hash": "867d77fca1333ce5037032d8834a423425fbfa13fce7d664966abd0e8ca4f9c7"
+  "hash": "b1d55ee6e77b30a20b446ed03dd7df4b34c50ba7ee742030a68d5b51082065b5"
 }
