@@ -277,3 +277,46 @@ describe('useTimePrompt — the timers stop while it is open', () => {
     expect(tp.prompt.value).not.toBeNull()
   })
 })
+
+describe('useTimePrompt — the question outlives a reload', () => {
+  beforeEach(fresh)
+  afterEach(() => vi.useRealTimers())
+
+  async function reloaded() {
+    setActivePinia(createPinia())
+    await useTasksStore().loadAll()
+    const tp = useTimePrompt()
+    await useTimerStore().init()
+    tp.checkClosedGap()
+    return tp
+  }
+
+  it('asks about the whole gap again when the app reloads before an answer', async () => {
+    await reopenedAfterClosing() // asked at 12:00 about 09:10 – 12:00, not answered
+    // the timer runs on while the question is open, and its heartbeat with it
+    at('2026-10-09T12:05:00.000Z')
+    writeHeartbeat()
+    at('2026-10-09T12:10:00.000Z')
+    const tp = await reloaded()
+    expect(tp.prompt.value).toMatchObject({
+      reason: 'closed',
+      idleStartIso: '2026-10-09T09:10:00.000Z',
+      awaySeconds: 3 * 3600,
+    })
+    await tp.notWorking()
+    expect((await onlyEntry()).endTime).toBe('2026-10-09T09:10:00.000Z')
+  })
+
+  it('forgets the question once it is answered', async () => {
+    const { tp } = await reopenedAfterClosing()
+    await tp.worked()
+    at('2026-10-09T12:05:00.000Z')
+    writeHeartbeat()
+    at('2026-10-09T12:10:00.000Z')
+    const again = await reloaded()
+    expect(again.prompt.value).toMatchObject({
+      idleStartIso: '2026-10-09T12:05:00.000Z',
+      awaySeconds: 5 * 60,
+    })
+  })
+})

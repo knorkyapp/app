@@ -7,7 +7,14 @@ import { useToastsStore } from '@/stores/toasts'
 import { i18n } from '@/i18n'
 import { useIdleWatcher, type IdleReturn } from '@/composables/useIdleWatcher'
 import { mergeAway, shouldPrompt } from '@/composables/idle'
-import { detectClosedGap, readHeartbeat } from '@/composables/timerHeartbeat'
+import {
+  clearPendingGap,
+  detectClosedGap,
+  earliestIso,
+  readHeartbeat,
+  readPendingGap,
+  writePendingGap,
+} from '@/composables/timerHeartbeat'
 import { clockNow, clockNowIso } from '@/utils/clock'
 
 /**
@@ -36,10 +43,13 @@ export function useTimePrompt() {
   const tasks = useTasksStore()
   const settings = useSettingsStore()
   const prompt = ref<TimePrompt | null>(null)
-  const bootHeartbeat = readHeartbeat()
+  // Where the gap starts: the previous session's last beat, or earlier, the
+  // start of a question that session put and never got answered.
+  const bootHeartbeat = earliestIso(readPendingGap(), readHeartbeat())
 
   function build(e: IdleReturn, reason: 'idle' | 'closed'): TimePrompt {
     const mine = timer.runningEntries.filter(ownedByThisDevice)
+    writePendingGap(e.idleStartIso) // the question outlives a reload
     return {
       ...e,
       reason,
@@ -56,13 +66,19 @@ export function useTimePrompt() {
     () => timer.runningEntries.map((e) => e.id),
     (running) => {
       const p = prompt.value
-      if (p && !p.entryIds.some((id) => running.includes(id))) prompt.value = null
+      if (p && !p.entryIds.some((id) => running.includes(id))) {
+        prompt.value = null
+        clearPendingGap()
+      }
     },
   )
 
   /** At launch, once the timers are loaded: was a timer here running while the app was closed? */
   function checkClosedGap(): void {
-    if (!timer.runningEntries.some(ownedByThisDevice)) return
+    if (!timer.runningEntries.some(ownedByThisDevice)) {
+      clearPendingGap() // nothing left to ask about
+      return
+    }
     const gap = detectClosedGap(bootHeartbeat, clockNow())
     if (gap) {
       prompt.value = build(
@@ -99,6 +115,7 @@ export function useTimePrompt() {
       useToastsStore().show({ message: i18n.global.t('idle.answerFailed', { error }) })
     } finally {
       prompt.value = null
+      clearPendingGap()
     }
   }
 
