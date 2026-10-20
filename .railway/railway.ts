@@ -3,8 +3,10 @@
  * and the volume that holds every account. `railway config plan` shows what
  * would change; `railway config apply` changes it. See docs/deploy-railway.md.
  *
- * An apply can delete what this file leaves out: never remove the postgres
- * service or its volume from it.
+ * The file is a named partial: it owns what it declares, and an apply can
+ * delete what it owned and no longer declares. Never remove the postgres
+ * service or its volume from it. Services that other repositories declare in
+ * the same environment, under partials of their own, are left alone.
  *
  * Secrets stay on Railway: `preserve()` keeps the value already set there,
  * and none is ever written here.
@@ -43,6 +45,9 @@ const dockerfile = (dockerfilePath: string, watchPatterns: string[]) => ({
   dockerfilePath,
   watchPatterns,
 })
+
+/** This file's slice of the environment. Ownership follows the name: never rename it. */
+export const partial = 'app'
 
 export default defineRailway(() => {
   const repo = github(REPO, { checkSuites: false })
