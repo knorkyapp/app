@@ -23,13 +23,13 @@ Accept: application/json
 }
 ```
 
-| Field | |
-|---|---|
-| `message` | Trimmed, 1 to 5000 characters (`FEEDBACK_MAX_LENGTH`, `src/feedback/send.ts`). |
-| `from` | Name and email of the signed-in account, either may be `null`. `null` as a whole when the user ticked "Send anonymously" or is signed out: then nothing in the request names them. |
-| `app.version` | The app's version (`package.json`). |
-| `app.platform` | `"web"` or `"desktop"`. |
-| `app.locale` | The app's language, `"en"` or `"de"`. |
+| Field          |                                                                                                                                                                                    |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `message`      | Trimmed, 1 to 5000 characters (`FEEDBACK_MAX_LENGTH`, `src/feedback/send.ts`).                                                                                                     |
+| `from`         | Name and email of the signed-in account, either may be `null`. `null` as a whole when the user ticked "Send anonymously" or is signed out: then nothing in the request names them. |
+| `app.version`  | The app's version (`package.json`).                                                                                                                                                |
+| `app.platform` | `"web"` or `"desktop"`.                                                                                                                                                            |
+| `app.locale`   | The app's language, `"en"` or `"de"`.                                                                                                                                              |
 
 `from` is what the user's account says; the app does not prove it. Treat it as
 a reply address, not as an identity.
