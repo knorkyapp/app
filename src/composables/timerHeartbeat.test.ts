@@ -5,6 +5,10 @@ import {
   detectClosedGap,
   readHeartbeat,
   writeHeartbeat,
+  readPendingGap,
+  writePendingGap,
+  clearPendingGap,
+  earliestIso,
 } from './timerHeartbeat'
 
 describe('timerHeartbeat helpers', () => {
@@ -55,5 +59,27 @@ describe('timerHeartbeat helpers', () => {
     it('uses a sane default threshold', () => {
       expect(CLOSED_GAP_THRESHOLD_SECONDS).toBeGreaterThan(0)
     })
+  })
+})
+
+describe('an unanswered gap question', () => {
+  beforeEach(() => localStorage.clear())
+
+  it('round-trips through storage and can be cleared', () => {
+    expect(readPendingGap()).toBeNull()
+    writePendingGap('2026-10-16T10:17:00.000Z')
+    expect(readPendingGap()).toBe('2026-10-16T10:17:00.000Z')
+    clearPendingGap()
+    expect(readPendingGap()).toBeNull()
+  })
+
+  it('earliestIso picks the earlier instant, or whichever one there is', () => {
+    expect(earliestIso(null, null)).toBeNull()
+    expect(earliestIso('2026-10-16T10:17:00.000Z', null)).toBe('2026-10-16T10:17:00.000Z')
+    expect(earliestIso(null, '2026-10-19T09:59:00.000Z')).toBe('2026-10-19T09:59:00.000Z')
+    expect(earliestIso('2026-10-19T09:59:00.000Z', '2026-10-16T10:17:00.000Z')).toBe(
+      '2026-10-16T10:17:00.000Z',
+    )
+    expect(earliestIso('not a date', '2026-10-16T10:17:00.000Z')).toBe('2026-10-16T10:17:00.000Z')
   })
 })

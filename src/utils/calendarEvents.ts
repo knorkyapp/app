@@ -78,9 +78,57 @@ export function mergeOverlappingEvents(
   )
 }
 
+/** Clock time beyond the credited time that this rule lets pass unexplained. */
+const SLACK_MS = 60_000
+
+/**
+ * The part of `from`..`to` during which other finished entries ran: the union
+ * of their clock spans clipped to that range, so two timers beside each other
+ * count once.
+ */
+function besideOthersMs(entries: TimeEntry[], self: TimeEntry, from: number, to: number): number {
+  const spans: [number, number][] = []
+  for (const o of entries) {
+    if (o === self || o.endTime === null) continue
+    const s = Math.max(from, Date.parse(o.startTime))
+    const e = Math.min(to, Date.parse(o.endTime))
+    if (e > s) spans.push([s, e])
+  }
+  spans.sort((a, b) => a[0] - b[0])
+  let total = 0
+  let cur: [number, number] | null = null
+  for (const [s, e] of spans) {
+    if (cur && s <= cur[1]) cur[1] = Math.max(cur[1], e)
+    else {
+      if (cur) total += cur[1] - cur[0]
+      cur = [s, e]
+    }
+  }
+  if (cur) total += cur[1] - cur[0]
+  return total
+}
+
+/**
+ * Where an entry's block ends. Its clock span, unless the entry is credited
+ * less than that and other timers do not account for the rest: an entry that
+ * ran beside others holds only its share of its clock time (its history row
+ * says "shared"), but one stopped days after its credit stopped accruing — a
+ * timer found still running after a gap — would paint days nobody worked.
+ * That block ends where its credited time ends, as the reports count it.
+ */
+function blockEnd(entries: TimeEntry[], e: TimeEntry, endTime: string): Date {
+  const start = Date.parse(e.startTime)
+  const end = Date.parse(endTime)
+  const surplus = end - start - e.durationMs
+  if (e.durationMs <= 0 || surplus < SLACK_MS) return new Date(end)
+  if (surplus <= besideOthersMs(entries, e, start, end) + SLACK_MS) return new Date(end)
+  return new Date(start + e.durationMs)
+}
+
 /**
  * Build calendar events from finished time entries that pass `keep` (the client
- * scope filter). `titleOf` resolves a task id to its display title.
+ * scope filter). `titleOf` resolves a task id to its display title. Each block
+ * is as long as the entry is credited, see `blockEnd`.
  */
 export function buildCalendarEvents(
   entries: TimeEntry[],
@@ -94,7 +142,7 @@ export function buildCalendarEvents(
       taskId: e.taskId,
       title: titleOf(e.taskId),
       start: new Date(e.startTime),
-      end: new Date(e.endTime),
+      end: blockEnd(entries, e, e.endTime),
     })
   }
   return out
