@@ -1,0 +1,107 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { mount, flushPromises } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { useAccountStore, type Account } from '@/stores/account'
+import { useToastsStore } from '@/stores/toasts'
+import type { FeedbackPayload } from '@/feedback/send'
+import FeedbackDialog from './FeedbackDialog.vue'
+
+const sent: FeedbackPayload[] = []
+let refuse = false
+vi.mock('@/feedback/send', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/feedback/send')>()
+  return {
+    ...real,
+    sendFeedback: vi.fn(async (payload: FeedbackPayload) => {
+      if (refuse) throw new Error('status 500')
+      sent.push(payload)
+    }),
+  }
+})
+
+const ACCOUNT: Account = {
+  endpoint: 'https://auth.example.com/oidc',
+  subject: 'u-123',
+  email: 'ada@example.com',
+  name: 'Ada Lovelace',
+}
+
+function mountAs(who: Account | null) {
+  setActivePinia(createPinia())
+  useAccountStore().account = who
+  return mount(FeedbackDialog, { attachTo: document.body })
+}
+
+async function write(wrapper: ReturnType<typeof mountAs>, text: string) {
+  await wrapper.find('[data-test="feedback-message"]').setValue(text)
+}
+
+async function send(wrapper: ReturnType<typeof mountAs>) {
+  await wrapper.find('form').trigger('submit')
+  await flushPromises()
+}
+
+describe('FeedbackDialog', () => {
+  beforeEach(() => {
+    sent.length = 0
+    refuse = false
+  })
+
+  it('sends with the name and email of who is signed in', async () => {
+    const wrapper = mountAs(ACCOUNT)
+    expect(wrapper.find('[data-test="feedback-note"]').text()).toContain('ada@example.com')
+
+    await write(wrapper, 'Love the timer')
+    await send(wrapper)
+
+    expect(sent).toHaveLength(1)
+    expect(sent[0].message).toBe('Love the timer')
+    expect(sent[0].from).toEqual({ email: 'ada@example.com', name: 'Ada Lovelace' })
+    expect(useToastsStore().items.map((t) => t.message)).toEqual(['Thank you for your feedback.'])
+    expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+
+  it('leaves out who sent it when sent anonymously', async () => {
+    const wrapper = mountAs(ACCOUNT)
+    await wrapper.find('[data-test="feedback-anonymous"]').setValue(true)
+    expect(wrapper.find('[data-test="feedback-note"]').text()).toContain('without your name')
+
+    await write(wrapper, 'Something is off')
+    await send(wrapper)
+
+    expect(sent[0].from).toBeNull()
+  })
+
+  it('sends signed out without a name, and offers no anonymous choice', async () => {
+    const wrapper = mountAs(null)
+    expect(wrapper.find('[data-test="feedback-anonymous"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="feedback-note"]').text()).toContain('Sign in')
+
+    await write(wrapper, 'Hello')
+    await send(wrapper)
+
+    expect(sent[0].from).toBeNull()
+  })
+
+  it('sends nothing while the message is empty', async () => {
+    const wrapper = mountAs(ACCOUNT)
+    await write(wrapper, '   ')
+
+    expect(wrapper.find('[data-test="feedback-send"]').attributes('disabled')).toBeDefined()
+    await send(wrapper)
+    expect(sent).toHaveLength(0)
+  })
+
+  it('keeps the message and says so when it could not be sent', async () => {
+    refuse = true
+    const wrapper = mountAs(ACCOUNT)
+    await write(wrapper, 'Keep me')
+    await send(wrapper)
+
+    expect(wrapper.find('[data-test="feedback-failed"]').exists()).toBe(true)
+    expect(
+      (wrapper.find('[data-test="feedback-message"]').element as HTMLTextAreaElement).value,
+    ).toBe('Keep me')
+    expect(wrapper.emitted('close')).toBeUndefined()
+  })
+})
