@@ -36,7 +36,6 @@ const {
   projectOptions,
   creating,
   newName,
-  newNameEl,
   onClientPick,
   onProjectPick,
   cancelCreating,

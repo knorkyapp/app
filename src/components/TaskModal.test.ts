@@ -374,6 +374,21 @@ describe('TaskModal inline create', () => {
     expect(wrapper.find('[data-test="task-new-name"]').exists()).toBe(true)
   })
 
+  it('puts the cursor in the name field of a new client', async () => {
+    const ws = await useWorkspacesStore().create({ name: 'WS', color: '#3257e8' })
+    const { wrapper } = mountWithStores({ presetWorkspaceId: ws.id })
+    const focus = vi.spyOn(HTMLInputElement.prototype, 'focus')
+
+    await wrapper.find('[data-test="task-client"]').trigger('click')
+    const opts = wrapper.findAll('[data-test="task-client-opt"]')
+    await opts.find((o) => o.text().includes('New client'))!.trigger('click')
+    await flushPromises()
+
+    const input = wrapper.find('[data-test="task-new-name"]').element
+    expect(focus.mock.contexts).toContain(input)
+    focus.mockRestore()
+  })
+
   it('keeps the project draft open when the client name field blurs on its way out', async () => {
     const ws = await useWorkspacesStore().create({ name: 'WS', color: '#3257e8' })
     const { wrapper } = mountWithStores({ presetWorkspaceId: ws.id })
