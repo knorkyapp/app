@@ -15,6 +15,10 @@ import type { Prepared, FirstRunChoice } from '@/sync/controller'
 import type { Rejection } from '@/sync/rejections'
 import type { ChangeRecord } from '@/sync/api'
 import { createLogger } from '@/utils/log'
+import { appendEvent, eventsBetween, type SyncLogEntry, type SyncLogEvent } from '@/sync/syncLog'
+import type { SyncDiagnostics } from '@/sync/diagnostics'
+export type { SyncLogEntry } from '@/sync/syncLog'
+export type { SyncDiagnostics } from '@/sync/diagnostics'
 
 const log = createLogger('sync')
 
@@ -69,6 +73,19 @@ export const useSyncStore = defineStore('sync', () => {
    * downloading" then, not "none".
    */
   const firstSyncWaiting = ref(false)
+  /** What happened to sync since the app started, oldest first (`syncLog.ts`). */
+  const events = ref<SyncLogEntry[]>([])
+  let eventId = 0
+
+  function record(event: SyncLogEvent): void {
+    events.value = appendEvent(events.value, event, Date.now(), ++eventId)
+  }
+
+  /** A new status: what changed goes into the log, then it is shown. */
+  function show(view: SyncStatusView): void {
+    for (const event of eventsBetween(status.value, view)) record(event)
+    status.value = view
+  }
 
   // Guards against subscribing twice: `load()` can be called from more than
   // one mounted component without each one opening its own listener. Set
@@ -179,11 +196,12 @@ export const useSyncStore = defineStore('sync', () => {
     const backend = await getSyncBackend()
     const unlistenStatus = await backend.onStatus((view) => {
       const previousRejections = status.value?.rejections ?? 0
-      status.value = view
+      show(view)
       if (view.rejections > previousRejections) void loadRejections()
     })
     try {
       await backend.onApplied(() => {
+        record({ kind: 'received', count: 1 })
         scheduleReload()
       })
     } catch (e) {
@@ -191,7 +209,7 @@ export const useSyncStore = defineStore('sync', () => {
       throw e
     }
     subscribed = true
-    status.value = await backend.status()
+    show(await backend.status())
     await loadRejections()
   }
 
@@ -225,13 +243,19 @@ export const useSyncStore = defineStore('sync', () => {
     if (resyncBusy.value) return
     resyncBusy.value = true
     resyncError.value = null
+    record({ kind: 'resyncStarted' })
     try {
       await reset(force)
       resyncPending.value = null
+      record({ kind: 'resyncDone' })
     } catch (e) {
       const n = pendingCount(e)
       resyncPending.value = n
-      if (n === null) resyncError.value = e instanceof Error ? e.message : String(e)
+      // changes still waiting are a question the dialog asks, not a failure
+      if (n === null) {
+        resyncError.value = e instanceof Error ? e.message : String(e)
+        record({ kind: 'resyncFailed', message: resyncError.value })
+      }
     } finally {
       resyncBusy.value = false
     }
@@ -248,6 +272,11 @@ export const useSyncStore = defineStore('sync', () => {
     rejections.value = rejections.value.filter((r) => r.id !== id)
   }
 
+  /** Everything known about sync here, for the sync details' expert mode. */
+  async function diagnostics(): Promise<SyncDiagnostics | null> {
+    return (await getSyncBackend()).diagnostics()
+  }
+
   /** One row's change history from the server, newest first. */
   async function history(table: string, rowId: string): Promise<ChangeRecord[]> {
     return (await getSyncBackend()).history(table, rowId)
@@ -261,6 +290,7 @@ export const useSyncStore = defineStore('sync', () => {
     resyncBusy,
     resyncError,
     firstSyncWaiting,
+    events,
     load,
     firstSyncPending,
     prepare,
@@ -272,5 +302,6 @@ export const useSyncStore = defineStore('sync', () => {
     loadRejections,
     dismiss,
     history,
+    diagnostics,
   }
 })

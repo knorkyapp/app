@@ -1,7 +1,14 @@
-import type { AbstractPowerSyncDatabase, CrudEntry, SyncStatus } from '@powersync/common'
+import type { AbstractPowerSyncDatabase, SyncStatus } from '@powersync/common'
 import { PROTOCOL, SyncApi, type AccessTokenSource, type ChangeRecord } from './api'
 import { localRowCount, queueBackfill, queueBackfillRows } from './backfill'
 import { SyncConnector } from './connector'
+import {
+  ErrorSince,
+  queueDetails,
+  type CredentialsSeen,
+  type StreamDetails,
+  type SyncDiagnostics,
+} from './diagnostics'
 import { NOT_SENT, clearServerState, counts, keepPending, pendingEntries } from './queue'
 import {
   dismissRejection,
@@ -11,6 +18,7 @@ import {
   snapshotRow,
   type Rejection,
 } from './rejections'
+import { dismissBackfilled, insertsWhoseRowIsGone, splitForResync } from './resyncQueue'
 import { getOptional, type SyncSql } from './sql'
 import {
   IDLE_SNAPSHOT,
@@ -21,7 +29,7 @@ import {
   type StatusSnapshot,
   type SyncStatusView,
 } from './status'
-import { SYNCED_TABLES, type TableColumns } from './tables'
+import type { TableColumns } from './tables'
 import { installTriggers, removeTriggers, triggersInstalled } from './triggers'
 import { wipeData } from './wipe'
 
@@ -164,6 +172,9 @@ export class SyncController {
   private latest: SyncStatusView = offView()
   private stopWatcher: (() => void) | null = null
   private readonly connector: SyncConnector
+  /** The stream as the watcher last saw it, for the sync details. */
+  private details: StreamDetails | null = null
+  private credentials: CredentialsSeen | null = null
 
   constructor(private readonly platform: SyncPlatform) {
     this.paused = platform.markers.pausedFor() === PROTOCOL
@@ -173,6 +184,9 @@ export class SyncController {
       api: () => (this.connected ? this.api : null),
       columns: platform.columns,
       onPaused: (protocol) => this.pause(protocol),
+      onCredentials: (endpoint) => {
+        this.credentials = { endpoint, fetchedAt: this.isoNow() }
+      },
     })
   }
 
@@ -182,6 +196,10 @@ export class SyncController {
 
   private now(): number {
     return this.platform.now?.() ?? Date.now()
+  }
+
+  private isoNow(): string {
+    return new Date(this.now()).toISOString()
   }
 
   // ---- reads ----
@@ -203,6 +221,30 @@ export class SyncController {
       FULL_SYNC_PRIORITY,
     ])
     return done === null
+  }
+
+  /** Everything the sync details' expert mode shows. Never a token. */
+  async diagnostics(): Promise<SyncDiagnostics> {
+    const markers = this.platform.markers
+    return {
+      platform: 'web',
+      transition: false,
+      connected: this.connected,
+      subject: this.subject,
+      paused: this.paused,
+      pausedForProtocol: markers.pausedFor(),
+      protocol: PROTOCOL,
+      needsResync: markers.needsResync(),
+      enabledFor: markers.enabledFor(),
+      deviceId: this.platform.deviceId,
+      apiUrl: this.api?.base ?? null,
+      credentials: this.credentials,
+      firstSyncPending: await this.firstSyncPending(),
+      stream: this.connected ? this.details : null,
+      queue: await queueDetails(this.db),
+      logDir: null,
+      standby: this.standby,
+    }
   }
 
   rejections(includeDismissed: boolean): Promise<Rejection[]> {
@@ -688,6 +730,7 @@ export class SyncController {
   private stopWatching(): void {
     this.stopWatcher?.()
     this.stopWatcher = null
+    this.details = null
   }
 
   /** While connected: every status change, every write to the queue or the
@@ -695,6 +738,7 @@ export class SyncController {
    *  newly applied downloads are published. */
   private watch(): void {
     const tracker = new StatusTracker(lastSyncedAt(this.db.currentStatus))
+    const since = new ErrorSince()
     let current = this.db.currentStatus
     let stopped = false
     const evaluate = async () => {
@@ -708,6 +752,7 @@ export class SyncController {
         this.paused,
         this.now(),
       )
+      this.details = since.step(tracker.shown(), this.isoNow())
       this.publish(view)
       if (applied) this.platform.events.applied()
     }
@@ -747,68 +792,5 @@ export function snapshotOf(status: SyncStatus): StatusSnapshot {
     downloadError: flow.downloadError ? classifyError(flow.downloadError) : null,
     uploadError: flow.uploadError ? classifyError(flow.uploadError) : null,
     lastSyncedAt: lastSyncedAt(status),
-  }
-}
-
-/**
- * What a forced resync does with the upload queue: the rows with a waiting
- * insert, to queue again as a back-fill (each once, in queue order), and the
- * edits and deletes of every other row, to keep in the not-saved list. An
- * edit or delete of a row inserted here is neither: the back-fill sends the
- * row as it is now, and a row inserted and deleted here never reached the
- * server at all.
- */
-export function splitForResync(entries: readonly CrudEntry[]): {
-  inserts: Array<[string, string]>
-  edits: CrudEntry[]
-} {
-  const inserts: Array<[string, string]> = []
-  for (const e of entries) {
-    if (e.op === 'PUT' && !inserts.some(([t, id]) => t === e.table && id === e.id)) {
-      inserts.push([e.table, e.id])
-    }
-  }
-  const edits = entries.filter((e) => !inserts.some(([t, id]) => t === e.table && id === e.id))
-  return { inserts, edits }
-}
-
-/**
- * The last waiting insert of each row in `inserts` that is no longer on this
- * device — so the back-fill cannot send it — unless a delete of the row is
- * queued after it: inserted and deleted here, it never mattered to the
- * server. Such an insert is kept as not saved, with the data it was queued with.
- */
-async function insertsWhoseRowIsGone(
-  db: SyncSql,
-  columns: TableColumns,
-  entries: readonly CrudEntry[],
-  inserts: ReadonlyArray<readonly [string, string]>,
-): Promise<CrudEntry[]> {
-  const lost: CrudEntry[] = []
-  for (const [table, id] of inserts) {
-    if ((await snapshotRow(db, columns, table, id)) !== null) continue
-    const ofRow = entries.filter((e) => e.table === table && e.id === id)
-    const lastPut = ofRow.map((e) => e.op).lastIndexOf('PUT' as CrudEntry['op'])
-    if (lastPut < 0) continue
-    if (!ofRow.slice(lastPut).some((e) => e.op === 'DELETE')) lost.push(ofRow[lastPut])
-  }
-  return lost
-}
-
-/**
- * Dismisses every change a sign-out kept in the list without sending it
- * (code `0`, `reason`) whose row is on this device: "Upload and merge" has
- * just queued each such row as it is now, so the change is uploaded after
- * all. A kept delete, whose row is gone, stays.
- */
-async function dismissBackfilled(db: SyncSql, reason: string): Promise<void> {
-  const now = new Date().toISOString()
-  for (const table of SYNCED_TABLES) {
-    await db.execute(
-      `UPDATE sync_rejections SET dismissed_at = ?
-       WHERE dismissed_at IS NULL AND code = 0 AND reason = ? AND table_name = ?
-         AND row_id IN (SELECT id FROM ${table})`,
-      [now, reason, table],
-    )
   }
 }

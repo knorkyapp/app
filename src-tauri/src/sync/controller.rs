@@ -32,6 +32,7 @@ use tokio::sync::Notify;
 use tokio::task::JoinHandle;
 
 use super::connector::Turns;
+use super::diagnostics::{self, CredentialsLog, StreamDetails, SyncDiagnostics};
 use super::http::{Api, ApiError, ChangeRecord, PROTOCOL};
 use super::queue::{clear_server_state, counts, keep_pending, pending_entries, NOT_SENT};
 pub use super::status::{status_view, StatusSnapshot, StatusTracker, SyncState, SyncStatusView};
@@ -212,6 +213,10 @@ struct Shared {
     /// Wakes the watcher so it sees `paused` and ends.
     wake: Notify,
     latest: Mutex<SyncStatusView>,
+    /// The stream as the watcher last saw it; `None` once it ends.
+    details: Mutex<Option<StreamDetails>>,
+    /// Each credentials fetch's service address (`connector.rs`).
+    credentials: Arc<CredentialsLog>,
 }
 
 impl Shared {
@@ -260,6 +265,8 @@ impl SyncController {
                 turns: Arc::default(),
                 wake: Notify::new(),
                 latest: Mutex::new(SyncStatusView::off()),
+                details: Mutex::new(None),
+                credentials: Arc::default(),
             }),
             markers,
             device_id: device_id.into(),
@@ -292,6 +299,48 @@ impl SyncController {
             return Ok(true);
         }
         Ok(!has_completed_a_sync(c)?)
+    }
+
+    /// Everything the sync details' expert mode shows (`sync_diagnostics`).
+    /// Never waits for a transition: while one holds the controller, it says
+    /// so instead of whether sync is connected.
+    pub fn diagnostics(
+        &self,
+        c: &Connection,
+        log_dir: Option<String>,
+    ) -> Result<SyncDiagnostics, String> {
+        let (transition, connected, subject, api_url) = match self.inner.try_lock() {
+            Ok(state) => (
+                false,
+                Some(state.connected),
+                state.subject.clone(),
+                state.api.as_ref().map(|api| api.base().to_string()),
+            ),
+            Err(_) => (true, None, None, None),
+        };
+        let stream = if connected == Some(false) {
+            None
+        } else {
+            self.shared.details.lock().unwrap().clone()
+        };
+        Ok(SyncDiagnostics {
+            platform: "desktop",
+            transition,
+            connected,
+            subject,
+            paused: self.shared.paused.load(Ordering::SeqCst),
+            paused_for_protocol: self.markers.paused_for(),
+            protocol: PROTOCOL,
+            needs_resync: self.markers.needs_resync(),
+            enabled_for: self.markers.enabled_for(),
+            device_id: self.device_id.clone(),
+            api_url,
+            credentials: self.shared.credentials.last(),
+            first_sync_pending: self.first_sync_pending(c)?,
+            stream,
+            queue: diagnostics::queue_details(c)?,
+            log_dir,
+        })
     }
 
     /// Clears the persisted protocol pause, and lets this process reconnect

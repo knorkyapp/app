@@ -173,6 +173,20 @@ describe('the sync connector', () => {
       token: 'ps',
     })
   })
+
+  it('tells the sync details the service address, never the token', async () => {
+    const db = await openFakeSyncDb()
+    const { api } = scriptedApi([])
+    const onCredentials = vi.fn()
+    const c = new SyncConnector({
+      api: () => api,
+      columns: db.columns,
+      onPaused: vi.fn(),
+      onCredentials,
+    })
+    await c.fetchCredentials()
+    expect(onCredentials.mock.calls).toEqual([['https://sync.example']])
+  })
 })
 
 describe('conflicting inserts', () => {

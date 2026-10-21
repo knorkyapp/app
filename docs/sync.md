@@ -539,6 +539,23 @@ last. A refused sign-in is `signin`. Any other error that lasts 120 s is
 by whether the queue shrinks, since the SDK clears `upload_error` during each
 retry.
 
+### Sync details
+
+The sync button in the status bar opens the sync details
+(`src/components/sync/SyncPanel.vue`); `/sync` shows them as a page. The overview explains the status in
+plain words and lists what happened since the app started. The store builds
+that list from the published status (`src/sync/syncLog.ts`), so both
+platforms tell the same story; it is not stored.
+
+Seven clicks on the app version at their foot unlock expert mode, which
+reads `diagnostics()` from the platform every 3 s:
+`sync_diagnostics` (`src-tauri/src/sync/diagnostics.rs`) on the desktop,
+`SyncController.diagnostics` (`src/sync/diagnostics.ts`) on the web. It
+holds the stream's state, each error with its kind and since when it shows,
+the markers, the addresses, and the oldest 100 entries of the upload queue.
+It never holds a token. "Copy diagnostics" also leaves out the queued rows'
+contents and the account id (`src/sync/diagnosticReport.ts`).
+
 ## Version skew
 
 Two directions, and a way out.

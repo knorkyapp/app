@@ -2,6 +2,7 @@ import type { FirstScreen } from '@/auth/oidc'
 import type { SessionView } from '@/auth/session'
 import type { ChangeRecord } from '@/sync/api'
 import type { FirstRunChoice, Prepared } from '@/sync/controller'
+import type { SyncDiagnostics } from '@/sync/diagnostics'
 import type { Rejection } from '@/sync/rejections'
 import type { SyncStatusView } from '@/sync/status'
 
@@ -41,6 +42,11 @@ export interface SyncBackend {
   reset(force: boolean): Promise<void>
   status(): Promise<SyncStatusView>
   firstSyncPending(): Promise<boolean>
+  /**
+   * Everything known about sync here, for the sync details' expert mode;
+   * `null` while the web app runs no sync at all (nobody signed in).
+   */
+  diagnostics(): Promise<SyncDiagnostics | null>
   rejections(includeDismissed: boolean): Promise<Rejection[]>
   dismissRejection(id: number): Promise<void>
   history(table: string, rowId: string): Promise<ChangeRecord[]>

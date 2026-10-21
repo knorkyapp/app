@@ -49,6 +49,8 @@ export interface ConnectorOptions {
   columns: TableColumns
   /** Called with the protocol version the API refused (`426`). */
   onPaused: (protocol: number) => void
+  /** Called with the service address of each credentials fetch, for the sync details. */
+  onCredentials?: (endpoint: string) => void
 }
 
 export function toUploadOp(entry: CrudEntry): UploadOp {
@@ -130,7 +132,9 @@ export class SyncConnector implements PowerSyncBackendConnector {
   }
 
   async fetchCredentials(): Promise<PowerSyncCredentials> {
-    return this.currentApi().powersyncToken()
+    const credentials = await this.currentApi().powersyncToken()
+    this.options.onCredentials?.(credentials.endpoint)
+    return credentials
   }
 
   async uploadData(database: AbstractPowerSyncDatabase): Promise<void> {
