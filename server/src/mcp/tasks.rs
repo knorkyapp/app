@@ -40,8 +40,108 @@ fn valid_title(title: &str) -> Result<String, ToolError> {
     Ok(title.to_string())
 }
 
+/// The issue a new task is for, as `create_task` takes it.
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct NewLink {
+    /// "linear" or "github".
+    pub source: String,
+    /// The tracker's own id: for Linear the issue's id (a UUID, not
+    /// LIN-123); for GitHub `owner/repo#42`.
+    pub external_id: String,
+    /// What people call it, e.g. LIN-123. Required for Linear; for GitHub
+    /// default `repo#42`, as the app shows it.
+    pub identifier: Option<String>,
+    /// The issue's https:// address. Required for Linear; for GitHub
+    /// default its github.com address.
+    pub url: Option<String>,
+}
+
+/// A link as the app's `newTaskLinkSchema` accepts it: the identifier and
+/// the URL together, the URL https. Status is left to the app's next sync
+/// with the tracker, as for a link it made without looking the issue up.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ValidLink {
+    pub source: &'static str,
+    pub external_id: String,
+    pub identifier: String,
+    pub url: String,
+}
+
+/// The longest identifier, external id or URL a link accepts.
+const LINK_FIELD_MAX_CHARS: usize = 2_000;
+
+/// A GitHub issue key `owner/repo#42`, as the app's `parseIssueKey` reads
+/// it: `(owner/repo, number)`.
+fn github_key(key: &str) -> Option<(&str, &str)> {
+    let (repo, number) = key.split_once('#')?;
+    let (owner, name) = repo.split_once('/')?;
+    let part = |s: &str| {
+        !s.is_empty()
+            && s.chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+    };
+    let digits = !number.is_empty() && number.chars().all(|c| c.is_ascii_digit());
+    (part(owner) && part(name) && digits).then_some((repo, number))
+}
+
+pub fn valid_link(link: &NewLink) -> Result<ValidLink, ToolError> {
+    let refused = |s: &str| Err(ToolError::Refused(s.to_string()));
+    let trimmed = |v: &Option<String>| {
+        v.as_deref()
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+            .map(str::to_string)
+    };
+    let external_id = link.external_id.trim().to_string();
+    let (identifier, url) = (trimmed(&link.identifier), trimmed(&link.url));
+    let too_long = [Some(&external_id), identifier.as_ref(), url.as_ref()]
+        .into_iter()
+        .flatten()
+        .any(|v| v.chars().count() > LINK_FIELD_MAX_CHARS);
+    if external_id.is_empty() || too_long {
+        return refused(&format!(
+            "The link's external_id is required, and each of its fields must be at most {LINK_FIELD_MAX_CHARS} characters."
+        ));
+    }
+    let (source, identifier, url) = match link.source.as_str() {
+        "github" => {
+            let Some((repo, number)) = github_key(&external_id) else {
+                return refused(
+                    "A GitHub link's external_id must be owner/repo#number, e.g. acme/site#42.",
+                );
+            };
+            let name = repo.split_once('/').map_or(repo, |(_, name)| name);
+            (
+                "github",
+                identifier.unwrap_or_else(|| format!("{name}#{number}")),
+                url.unwrap_or_else(|| format!("https://github.com/{repo}/issues/{number}")),
+            )
+        }
+        "linear" => match (identifier, url) {
+            (Some(identifier), Some(url)) => ("linear", identifier, url),
+            _ => {
+                return refused(
+                    "A Linear link needs the issue's identifier (e.g. LIN-123) and url.",
+                )
+            }
+        },
+        _ => return refused("The link's source must be linear or github."),
+    };
+    if !url.starts_with("https://") || url.len() <= "https://".len() {
+        return refused("The link's url must start with https://.");
+    }
+    Ok(ValidLink {
+        source,
+        external_id,
+        identifier,
+        url,
+    })
+}
+
 /// A task on top of a live, unarchived project of `user`, written as the
-/// app's `insertTask` writes it (`src/storage/sql/tasks.ts`).
+/// app's `insertTask` writes it (`src/storage/sql/tasks.ts`), and with
+/// `link` the issue link its `createTaskFromIssue` writes in the same
+/// transaction.
 pub async fn create(
     pool: &PgPool,
     columns: &Columns,
@@ -49,9 +149,11 @@ pub async fn create(
     project_id: &str,
     title: &str,
     notes: Option<&str>,
+    link: Option<&NewLink>,
 ) -> Result<Value, ToolError> {
     let title = valid_title(title)?;
     let notes = valid_notes(notes)?;
+    let link = link.map(valid_link).transpose()?;
     let mut tx = pool.begin().await?;
     let project = reads::project(&mut *tx, user, project_id)
         .await?
@@ -105,13 +207,60 @@ pub async fn create(
             }),
         )
         .await?;
+    if let Some(link) = &link {
+        // One issue, one task: say which task holds it rather than let the
+        // unique index fail the whole call with no reason.
+        let holder = sqlx::query_scalar!(
+            "SELECT t.title FROM task_links l
+             LEFT JOIN tasks t ON t.id = l.task_id AND t.user_id = $1
+             WHERE l.user_id = $1 AND l.source = $2 AND l.external_id = $3",
+            user,
+            link.source,
+            link.external_id,
+        )
+        .fetch_optional(&mut *tx)
+        .await?;
+        if let Some(holder) = holder {
+            return Err(ToolError::Refused(format!(
+                "{} is already linked to the task \"{}\"; nothing was created.",
+                link.identifier,
+                holder.unwrap_or_default()
+            )));
+        }
+        writer
+            .put(
+                &mut tx,
+                "task_links",
+                &format!("{id}:{}:{}", link.source, link.external_id),
+                json!({
+                    "task_id": id,
+                    "source": link.source,
+                    "external_id": link.external_id,
+                    "identifier": link.identifier,
+                    "url": link.url,
+                    "linked_at": now,
+                    "status": null,
+                    "status_name": null,
+                }),
+            )
+            .await?;
+    }
     tx.commit().await?;
-    Ok(json!({"task": {
+    let mut task = json!({
         "id": id,
         "title": title,
         "project_id": project.id,
         "project": project.name,
-    }}))
+    });
+    if let Some(link) = link {
+        task["link"] = json!({
+            "source": link.source,
+            "external_id": link.external_id,
+            "identifier": link.identifier,
+            "url": link.url,
+        });
+    }
+    Ok(json!({ "task": task }))
 }
 
 /// A new title for a live task of `user`.
@@ -192,7 +341,47 @@ pub async fn set_done_flag(
 
 #[cfg(test)]
 mod tests {
-    use super::valid_title;
+    use super::{valid_link, valid_title, NewLink};
+
+    fn link(
+        source: &str,
+        external_id: &str,
+        identifier: Option<&str>,
+        url: Option<&str>,
+    ) -> NewLink {
+        NewLink {
+            source: source.to_string(),
+            external_id: external_id.to_string(),
+            identifier: identifier.map(str::to_string),
+            url: url.map(str::to_string),
+        }
+    }
+
+    #[test]
+    fn a_github_link_fills_in_what_the_app_shows() {
+        let l = valid_link(&link("github", " acme/site#42 ", None, None)).unwrap();
+        assert_eq!(l.external_id, "acme/site#42");
+        assert_eq!(l.identifier, "site#42");
+        assert_eq!(l.url, "https://github.com/acme/site/issues/42");
+        assert!(valid_link(&link("github", "site#42", None, None)).is_err());
+        assert!(valid_link(&link("github", "acme/site#x", None, None)).is_err());
+    }
+
+    #[test]
+    fn a_linear_link_needs_its_identifier_and_an_https_url() {
+        let ok = link(
+            "linear",
+            "uuid",
+            Some("LIN-1"),
+            Some("https://linear.app/x/issue/LIN-1"),
+        );
+        assert_eq!(valid_link(&ok).unwrap().identifier, "LIN-1");
+        assert!(valid_link(&link("linear", "uuid", Some("LIN-1"), None)).is_err());
+        let plain = link("linear", "uuid", Some("LIN-1"), Some("http://linear.app/x"));
+        assert!(valid_link(&plain).is_err());
+        assert!(valid_link(&link("jira", "X-1", Some("X-1"), Some("https://x"))).is_err());
+        assert!(valid_link(&link("linear", " ", Some("LIN-1"), Some("https://x"))).is_err());
+    }
 
     #[test]
     fn a_title_is_trimmed_and_holds_1_to_500_characters() {

@@ -44,6 +44,25 @@ pub struct TaskRow {
     pub finished_ms: i64,
 }
 
+/// One issue a task is linked to (Linear or GitHub), as the app last read it.
+#[derive(Debug, Clone, Serialize)]
+pub struct LinkRow {
+    #[serde(skip)]
+    pub task_id: String,
+    /// "linear" or "github".
+    pub source: String,
+    /// The tracker's own id: Linear's issue id, GitHub's `owner/repo#42`.
+    pub external_id: String,
+    /// What people call it: `LIN-123`, `repo#42`; unknown until the app
+    /// has read it from the tracker.
+    pub identifier: Option<String>,
+    pub url: Option<String>,
+    /// The state's category: backlog, todo, inProgress, done or canceled.
+    pub status: Option<String>,
+    /// The tracker's own name for the state.
+    pub status_name: Option<String>,
+}
+
 /// One monthly work-time target, with its client.
 #[derive(Debug, Clone)]
 pub struct ClientGoalRow {
@@ -63,7 +82,25 @@ pub struct TaskFilter {
     pub done: Option<bool>,
     /// A case-insensitive substring of the title, taken literally.
     pub search: Option<String>,
+    /// An issue the task is linked to, as [`issue_matches`] reads it.
+    pub issue: Option<String>,
     pub limit: i64,
+}
+
+/// What an `issue` filter is compared with: the text as given, and, for a
+/// GitHub key `owner/repo#42`, the `repo#42` the app shows as its identifier.
+/// Compared case-insensitively against a link's identifier, external id and
+/// URL, so `LIN-123`, `lin-123`, `owner/repo#42`, `repo#42` and a pasted URL
+/// all find their task.
+pub fn issue_matches(issue: &str) -> Vec<String> {
+    let issue = issue.trim().to_lowercase();
+    let mut out = vec![issue.clone()];
+    if let Some((owner_repo, number)) = issue.rsplit_once('#') {
+        if let Some((_, repo)) = owner_repo.split_once('/') {
+            out.push(format!("{repo}#{number}"));
+        }
+    }
+    out
 }
 
 /// `text` for `ILIKE … ESCAPE '\'`: its `\`, `%` and `_` match themselves.
@@ -210,6 +247,7 @@ pub async fn tasks<'e>(
     filter: &TaskFilter,
 ) -> Result<Vec<TaskRow>, sqlx::Error> {
     let search = filter.search.as_deref().map(like_literal);
+    let issue = filter.issue.as_deref().map(issue_matches);
     let done = filter.done.map(i64::from);
     let rows = sqlx::query!(
         r#"SELECT t.id, t.title, t.project_id, p.name AS "project!", c.name AS "client?",
@@ -226,6 +264,10 @@ pub async fn tasks<'e>(
              AND ($2::text IS NULL OR t.project_id = $2)
              AND ($3::bigint IS NULL OR t.done = $3)
              AND ($4::text IS NULL OR t.title ILIKE '%' || $4 || '%' ESCAPE '\')
+             AND ($6::text[] IS NULL OR EXISTS (
+                   SELECT 1 FROM task_links l WHERE l.user_id = $1 AND l.task_id = t.id
+                     AND (lower(l.identifier) = ANY($6) OR lower(l.external_id) = ANY($6)
+                          OR lower(l.url) = ANY($6))))
            ORDER BY t.sort_order, t.created_at, t.id
            LIMIT $5"#,
         user_id,
@@ -233,6 +275,7 @@ pub async fn tasks<'e>(
         done,
         search.as_deref(),
         filter.limit,
+        issue.as_deref(),
     )
     .fetch_all(db)
     .await?;
@@ -290,6 +333,25 @@ pub async fn task<'e>(
     }))
 }
 
+/// The issue links of `task_ids`, each task's in the order they were made.
+pub async fn links<'e>(
+    db: impl PgExecutor<'e>,
+    user_id: &str,
+    task_ids: &[String],
+) -> Result<Vec<LinkRow>, sqlx::Error> {
+    sqlx::query_as!(
+        LinkRow,
+        "SELECT task_id, source, external_id, identifier, url, status, status_name
+         FROM task_links
+         WHERE user_id = $1 AND task_id = ANY($2)
+         ORDER BY task_id, linked_at, id",
+        user_id,
+        task_ids,
+    )
+    .fetch_all(db)
+    .await
+}
+
 /// The ids of the caller's tasks with a running entry.
 pub async fn running_task_ids<'e>(
     db: impl PgExecutor<'e>,
@@ -335,7 +397,17 @@ pub async fn running_credit<'e>(
 
 #[cfg(test)]
 mod tests {
-    use super::like_literal;
+    use super::{issue_matches, like_literal};
+
+    #[test]
+    fn an_issue_is_matched_as_given_and_a_github_key_also_as_its_identifier() {
+        assert_eq!(issue_matches(" LIN-123 "), vec!["lin-123"]);
+        assert_eq!(
+            issue_matches("Acme/Site#42"),
+            vec!["acme/site#42", "site#42"]
+        );
+        assert_eq!(issue_matches("site#42"), vec!["site#42"]);
+    }
 
     #[test]
     fn like_wildcards_and_the_escape_match_themselves() {

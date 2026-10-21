@@ -5,6 +5,7 @@
 pub mod answer;
 pub mod auth;
 pub mod banker;
+pub mod breaks;
 pub mod clock;
 pub mod daylog;
 pub mod goals;

@@ -18,7 +18,7 @@ use super::{reads, tasks, ASSISTANT_DEVICE_ID};
 use crate::schema::Columns;
 
 /// The longest note `start_timer` and `stop_timer` accept, in characters.
-const NOTE_MAX_CHARS: usize = 2_000;
+pub const NOTE_MAX_CHARS: usize = 2_000;
 
 /// One running entry of the user, as locked by [`lock_running`].
 #[derive(Debug, Clone)]
@@ -190,16 +190,25 @@ pub async fn stop_task_in(
     Ok(stopped)
 }
 
+/// A break [`end_breaks`] ended.
+#[derive(Debug, Clone)]
+pub struct EndedBreak {
+    pub id: String,
+    pub start_time: String,
+    pub end_time: String,
+    pub owner_device_id: Option<String>,
+}
+
 /// Ends every running break of the user as the app's `endFor` does: at
-/// `now`, or a millisecond after its start if that is later. Whether one
-/// was running.
-async fn end_breaks(
+/// `now`, or a millisecond after its start if that is later. The breaks it
+/// ended, oldest first.
+pub async fn end_breaks(
     conn: &mut PgConnection,
     writer: &mut Writer<'_>,
     now: DateTime<Utc>,
-) -> Result<bool, ToolError> {
+) -> Result<Vec<EndedBreak>, ToolError> {
     let open = sqlx::query!(
-        "SELECT id, start_time FROM breaks
+        "SELECT id, start_time, owner_device_id FROM breaks
          WHERE user_id = $1 AND end_time IS NULL AND deleted_at IS NULL
          ORDER BY start_time, id
          FOR UPDATE",
@@ -207,17 +216,24 @@ async fn end_breaks(
     )
     .fetch_all(&mut *conn)
     .await?;
-    for b in &open {
+    let mut ended = Vec::new();
+    for b in open {
         let earliest = clock::parse(&b.start_time).map(|t| t + Duration::milliseconds(1));
-        let end = earliest.map_or(now, |earliest| earliest.max(now));
-        let data = json!({"end_time": iso(end), "updated_at": iso(now)});
+        let end = iso(earliest.map_or(now, |earliest| earliest.max(now)));
+        let data = json!({"end_time": end, "updated_at": iso(now)});
         writer.patch(conn, "breaks", &b.id, data).await?;
+        ended.push(EndedBreak {
+            id: b.id,
+            start_time: b.start_time,
+            end_time: end,
+            owner_device_id: b.owner_device_id,
+        });
     }
-    Ok(!open.is_empty())
+    Ok(ended)
 }
 
 /// `note` as given, or refused when too long.
-fn valid_note(note: Option<&str>) -> Result<String, ToolError> {
+pub fn valid_note(note: Option<&str>) -> Result<String, ToolError> {
     let note = note.unwrap_or("");
     if note.chars().count() > NOTE_MAX_CHARS {
         return Err(ToolError::Refused(format!(
@@ -249,7 +265,7 @@ pub async fn start(
     let mut writer = Writer::new(user, columns);
     bank_own(&mut tx, &mut writer, &running, now).await?;
     let stamp = iso(now);
-    let break_ended = end_breaks(&mut tx, &mut writer, now).await?;
+    let break_ended = !end_breaks(&mut tx, &mut writer, now).await?.is_empty();
     if task.done {
         tasks::set_done_flag(&mut tx, &mut writer, &task.id, false, &stamp).await?;
     }
@@ -383,5 +399,25 @@ pub async fn running(pool: &PgPool, user: &str, now: DateTime<Utc>) -> Result<Va
             })
         })
         .collect();
-    Ok(json!({"running": list}))
+    let on_break = sqlx::query!(
+        "SELECT start_time, note, owner_device_id FROM breaks
+         WHERE user_id = $1 AND end_time IS NULL AND deleted_at IS NULL
+         ORDER BY start_time DESC, id DESC
+         LIMIT 1",
+        user,
+    )
+    .fetch_optional(pool)
+    .await?
+    .map(|b| {
+        let ms = clock::parse(&b.start_time).map_or(0, |t| (now - t).num_milliseconds().max(0));
+        let by_ai = b.owner_device_id.as_deref() == Some(ASSISTANT_DEVICE_ID);
+        json!({
+            "started_at": b.start_time,
+            "minutes": minutes(ms),
+            "hm": hm(ms),
+            "note": b.note,
+            "started_by": if by_ai { "ai_assistant" } else { "app" },
+        })
+    });
+    Ok(json!({"running": list, "break": on_break}))
 }
