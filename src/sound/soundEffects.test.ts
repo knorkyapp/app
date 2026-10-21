@@ -3,15 +3,19 @@ import { setActivePinia, createPinia } from 'pinia'
 import { useSettingsStore } from '@/stores/settings'
 import { SOUNDS } from './catalog'
 import {
+  pickCustomSound,
   playSoundEffect,
   previewCustomSound,
   previewSound,
   soundUrl,
   REPEAT_GAP_MS,
 } from './soundEffects'
-import { customSoundUrl } from './customSound'
+import { customSounds, type CustomSoundFile } from './customSound'
 
-vi.mock('./customSound', () => ({ customSoundUrl: vi.fn() }))
+vi.mock('./customSound', () => ({ customSounds: vi.fn(async () => []) }))
+
+const own = (...ids: string[]): CustomSoundFile[] =>
+  ids.map((id) => ({ id, name: `${id}.mp3`, url: `blob:${id}` }))
 
 let played: string[]
 let playResult: () => Promise<void>
@@ -50,7 +54,8 @@ describe('soundEffects', () => {
     for (const id of SOUNDS) expect(soundUrl(id), id).toMatch(new RegExp(`${id}.*\\.webm`))
   })
 
-  it('plays nothing while both moments are off, as they are by default', () => {
+  it('plays nothing while every moment is off, as they are by default', () => {
+    playSoundEffect('add')
     playSoundEffect('start')
     playSoundEffect('done')
     expect(played).toEqual([])
@@ -64,7 +69,9 @@ describe('soundEffects', () => {
     playSoundEffect('start')
     settings.doneSound = 'chime'
     playSoundEffect('done')
-    expect(played).toEqual([soundUrl('rise'), soundUrl('chime')])
+    settings.addSound = 'glass'
+    playSoundEffect('add')
+    expect(played).toEqual([soundUrl('rise'), soundUrl('chime'), soundUrl('glass')])
   })
 
   it('plays once for starts that come in one burst, again after the gap', () => {
@@ -79,21 +86,42 @@ describe('soundEffects', () => {
   })
 
   it("plays the moment's own file when one is picked", async () => {
-    vi.mocked(customSoundUrl).mockImplementation(async (e) => (e === 'start' ? 'blob:own' : null))
+    vi.mocked(customSounds).mockImplementation(async (e) => (e === 'start' ? own('a') : []))
     const settings = useSettingsStore()
     settings.startSound = 'custom'
     settings.doneSound = 'custom'
     playSoundEffect('start')
     playSoundEffect('done') // picked, but no file kept: silent
     await vi.runAllTimersAsync()
-    expect(played).toEqual(['blob:own'])
+    expect(played).toEqual(['blob:a'])
     await previewCustomSound('start')
-    expect(played).toEqual(['blob:own', 'blob:own'])
+    expect(played).toEqual(['blob:a', 'blob:a'])
+  })
+
+  it('plays a different own file each time, never one twice in a row', async () => {
+    vi.mocked(customSounds).mockResolvedValue(own('a', 'b', 'c'))
+    useSettingsStore().addSound = 'custom'
+    for (let i = 0; i < 30; i++) {
+      playSoundEffect('add')
+      await vi.runAllTimersAsync()
+      vi.advanceTimersByTime(REPEAT_GAP_MS)
+    }
+    expect(played).toHaveLength(30)
+    expect(new Set(played)).toEqual(new Set(['blob:a', 'blob:b', 'blob:c']))
+    for (let i = 1; i < played.length; i++) expect(played[i]).not.toBe(played[i - 1])
+  })
+
+  it('previews the own file asked for', async () => {
+    vi.mocked(customSounds).mockResolvedValue(own('a', 'b'))
+    await previewCustomSound('done', 'b')
+    await previewCustomSound('done', 'b')
+    await previewCustomSound('done', 'gone')
+    expect(played).toEqual(['blob:b', 'blob:b'])
   })
 
   it('warns, and does not throw, when the own file cannot be read', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    vi.mocked(customSoundUrl).mockRejectedValue(new Error('quota'))
+    vi.mocked(customSounds).mockRejectedValue(new Error('quota'))
     useSettingsStore().startSound = 'custom'
     expect(() => playSoundEffect('start')).not.toThrow()
     await vi.runAllTimersAsync()
@@ -116,5 +144,25 @@ describe('soundEffects', () => {
     expect(() => playSoundEffect('done')).not.toThrow()
     await vi.runAllTimersAsync()
     expect(warn).toHaveBeenCalledWith('sound: could not play the bong sound', expect.any(Error))
+  })
+})
+
+describe('pickCustomSound', () => {
+  const files = own('a', 'b', 'c')
+
+  it('picks by the random number among all files the first time', () => {
+    expect(pickCustomSound(files, undefined, () => 0)?.id).toBe('a')
+    expect(pickCustomSound(files, undefined, () => 0.5)?.id).toBe('b')
+    expect(pickCustomSound(files, undefined, () => 0.99)?.id).toBe('c')
+  })
+
+  it('leaves out the file played last', () => {
+    expect(pickCustomSound(files, 'a', () => 0)?.id).toBe('b')
+    expect(pickCustomSound(files, 'a', () => 0.99)?.id).toBe('c')
+  })
+
+  it('plays the only file again, and nothing when there is none', () => {
+    expect(pickCustomSound(own('a'), 'a', () => 0)?.id).toBe('a')
+    expect(pickCustomSound([], undefined, () => 0)).toBeUndefined()
   })
 })

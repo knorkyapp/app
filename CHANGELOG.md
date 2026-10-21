@@ -6,6 +6,11 @@ page.
 
 ## Unreleased
 
+- Own sounds: choose several files for one moment, and each time one of
+  them plays at random, never the same one twice in a row. Up to ten per
+  moment; each file can be played or removed on its own.
+- New sound under Settings → Sounds: "Sound when a task is added", also
+  for tasks added from an issue.
 - The calendar no longer paints days nobody worked when a timer was found
   still running after a gap: its block ends where its counted time ends.
 - If you reload or update the app while it asks what you did while it was

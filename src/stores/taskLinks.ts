@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { getRepository } from '@/storage'
 import type { IssueSource, NewTaskLink, TaskLink } from '@/storage/Repository'
 import type { NewTask, Task } from '@/domain/types'
+import { playSoundEffect } from '@/sound/soundEffects'
 
 export const useTaskLinksStore = defineStore('taskLinks', () => {
   // A task holds any number of issues and pull requests, in either tracker,
@@ -38,6 +39,7 @@ export const useTaskLinksStore = defineStore('taskLinks', () => {
     try {
       const repo = await getRepository()
       const task = await repo.createTaskFromIssue(input, link)
+      playSoundEffect('add')
       await loadAll()
       return task
     } catch (e) {
