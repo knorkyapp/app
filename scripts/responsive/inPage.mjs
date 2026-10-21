@@ -95,8 +95,9 @@ export function setState({ target, key, value }) {
       : v === '$today'
         ? new Date().toLocaleDateString('sv')
         : v
-  const resolved =
-    value && typeof value === 'object'
+  const resolved = Array.isArray(value)
+    ? value.map(resolve)
+    : value && typeof value === 'object'
       ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, resolve(v)]))
       : resolve(value)
 

@@ -61,6 +61,7 @@ const LINK_GITHUB_FROM_LINEAR_KEY = settingKey('linkGithubFromLinear')
 const AUTO_DOWNLOAD_UPDATES_KEY = settingKey('autoDownloadUpdates')
 const WORK_GOAL_KEY = settingKey('workGoalId')
 const WORK_GOAL_BAR_KEY = settingKey('workGoalBar')
+const ADD_SOUND_KEY = settingKey('addSound')
 const START_SOUND_KEY = settingKey('startSound')
 const DONE_SOUND_KEY = settingKey('doneSound')
 
@@ -113,7 +114,8 @@ export const useSettingsStore = defineStore('settings', () => {
   // this week needs for the month to make it, 'week' the month spread evenly
   // over its weeks. A tap on the bar switches.
   const workGoalBar = ref<WorkGoalBar>('catchUp')
-  // the sound a task's start and its completion make (src/sound/): none until picked
+  // the sound adding a task, its start and its completion make (src/sound/): none until picked
+  const addSound = ref<SoundChoice>(SOUND_OFF)
   const startSound = ref<SoundChoice>(SOUND_OFF)
   const doneSound = ref<SoundChoice>(SOUND_OFF)
   /** True once the stored settings are read: before, every value is a default. */
@@ -254,6 +256,9 @@ export const useSettingsStore = defineStore('settings', () => {
   watch(workGoalBar, (v) => {
     if (isLoaded.value) void settingsPersistence.set(WORK_GOAL_BAR_KEY, v)
   })
+  watch(addSound, (v) => {
+    if (isLoaded.value) void settingsPersistence.set(ADD_SOUND_KEY, v)
+  })
   watch(startSound, (v) => {
     if (isLoaded.value) void settingsPersistence.set(START_SOUND_KEY, v)
   })
@@ -338,6 +343,8 @@ export const useSettingsStore = defineStore('settings', () => {
     if (typeof wg === 'string') workGoalId.value = wg
     const wgb = await settingsPersistence.get<string>(WORK_GOAL_BAR_KEY)
     if (wgb === 'week' || wgb === 'catchUp') workGoalBar.value = wgb
+    const adds = await settingsPersistence.get<string>(ADD_SOUND_KEY)
+    if (isSoundChoice(adds)) addSound.value = adds
     const ss = await settingsPersistence.get<string>(START_SOUND_KEY)
     if (isSoundChoice(ss)) startSound.value = ss
     const ds = await settingsPersistence.get<string>(DONE_SOUND_KEY)
@@ -376,6 +383,7 @@ export const useSettingsStore = defineStore('settings', () => {
     autoDownloadUpdates,
     workGoalId,
     workGoalBar,
+    addSound,
     startSound,
     doneSound,
     isLoaded,

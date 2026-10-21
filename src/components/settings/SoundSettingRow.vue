@@ -2,11 +2,11 @@
 import { computed, ref } from 'vue'
 import { Play } from '@lucide/vue'
 import { useSettingsStore } from '@/stores/settings'
-import { SOUNDS, SOUND_CUSTOM, SOUND_OFF, type SoundEvent } from '@/sound/catalog'
-import { MAX_CUSTOM_SOUND_BYTES, MAX_CUSTOM_SOUND_SECONDS } from '@/sound/customSound'
+import { SOUNDS, SOUND_CUSTOM, SOUND_OFF, SOUND_SETTINGS, type SoundEvent } from '@/sound/catalog'
 import { previewCustomSound, previewSound } from '@/sound/soundEffects'
 import { useCustomSound } from '@/composables/useCustomSound'
 import SettingRow from './SettingRow.vue'
+import CustomSoundFiles from './CustomSoundFiles.vue'
 
 const props = defineProps<{
   event: SoundEvent
@@ -17,44 +17,46 @@ const props = defineProps<{
 }>()
 
 const settings = useSettingsStore()
-const key = computed(() => (props.event === 'start' ? 'startSound' : 'doneSound'))
 const choice = computed({
-  get: () => settings[key.value],
-  set: (v) => (settings[key.value] = v),
+  get: () => settings[SOUND_SETTINGS[props.event]],
+  set: (v) => (settings[SOUND_SETTINGS[props.event]] = v),
 })
-const custom = useCustomSound(props.event)
+const { files, issues, busy, loaded, add, remove: removeFile } = useCustomSound(props.event)
 const fileInput = ref<HTMLInputElement | null>(null)
-const limits = {
-  mb: MAX_CUSTOM_SOUND_BYTES / 1_000_000,
-  seconds: MAX_CUSTOM_SOUND_SECONDS,
-}
+const hasFiles = computed(() => files.value.length > 0)
 
 const canPreview = computed(
-  () => choice.value !== SOUND_OFF && (choice.value !== SOUND_CUSTOM || !!custom.name.value),
+  () => choice.value !== SOUND_OFF && (choice.value !== SOUND_CUSTOM || hasFiles.value),
 )
 
+// With own files, the button plays one at random, as the moment itself does.
 function preview() {
   if (choice.value === SOUND_CUSTOM) void previewCustomSound(props.event)
   else if (choice.value !== SOUND_OFF) previewSound(choice.value)
 }
 
 // Picking a sound plays it, so the choice is judged by ear. Picking "own
-// sound" with no file yet goes straight to choosing one.
-function onPick() {
-  if (choice.value === SOUND_CUSTOM && !custom.name.value) fileInput.value?.click()
+// sounds" with no file yet goes straight to choosing some, once the stored
+// files are read: before, every moment looks as if it had none.
+async function onPick() {
+  if (choice.value === SOUND_CUSTOM) await loaded
+  if (choice.value === SOUND_CUSTOM && !hasFiles.value) fileInput.value?.click()
   else preview()
 }
 
-async function onFile(e: Event) {
+async function onFiles(e: Event) {
   const input = e.target as HTMLInputElement
-  const file = input.files?.[0]
-  input.value = '' // the same file again must fire change again
-  if (file && (await custom.choose(file))) void previewCustomSound(props.event)
+  const picked = [...(input.files ?? [])]
+  input.value = '' // the same files again must fire change again
+  if (!picked.length) return
+  const added = await add(picked)
+  // one of the new files, so the pick is heard
+  if (added.length) void previewCustomSound(props.event, added[0].id)
 }
 
-async function remove() {
-  await custom.remove()
-  if (!custom.issue.value) choice.value = SOUND_OFF
+async function remove(id: string) {
+  await removeFile(id)
+  if (!issues.value.length && !hasFiles.value) choice.value = SOUND_OFF
 }
 </script>
 
@@ -79,29 +81,25 @@ async function remove() {
       </select>
     </SettingRow>
 
-    <div v-if="choice === SOUND_CUSTOM" class="custom" :data-test="`${id}-custom`">
-      <span class="file" :data-test="`${id}-file`">
-        {{ custom.name.value ?? $t('settings.customSound.none') }}
-      </span>
-      <button :data-test="`${id}-choose`" :disabled="custom.busy.value" @click="fileInput?.click()">
-        {{ $t(custom.name.value ? 'settings.customSound.replace' : 'settings.customSound.choose') }}
-      </button>
-      <button v-if="custom.name.value" class="ghost" :data-test="`${id}-remove`" @click="remove">
-        {{ $t('settings.customSound.remove') }}
-      </button>
-      <p v-if="custom.issue.value" class="error" role="alert" :data-test="`${id}-issue`">
-        {{ $t(`settings.customSound.${custom.issue.value}`, limits) }}
-      </p>
-      <p class="muted hint">{{ $t('settings.customSound.hint', limits) }}</p>
-    </div>
-    <!-- always there: picking "own sound" opens it before the block above renders -->
+    <CustomSoundFiles
+      v-if="choice === SOUND_CUSTOM"
+      :id="id"
+      :files="files"
+      :issues="issues"
+      :busy="busy"
+      @choose="fileInput?.click()"
+      @play="(fileId) => previewCustomSound(event, fileId)"
+      @remove="remove"
+    />
+    <!-- always there: picking "own sounds" opens it before the list above renders -->
     <input
       ref="fileInput"
       type="file"
       accept="audio/*"
+      multiple
       hidden
       :data-test="`${id}-input`"
-      @change="onFile"
+      @change="onFiles"
     />
   </div>
 </template>
@@ -110,29 +108,5 @@ async function remove() {
 .preview {
   display: inline-flex;
   align-items: center;
-}
-.custom {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  max-width: 620px;
-  padding: 0 var(--space-3) var(--space-2);
-}
-.file {
-  flex: 1 1 12rem;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.error,
-.hint {
-  flex-basis: 100%;
-  margin: 0;
-  font-size: 0.82rem;
-}
-.error {
-  color: var(--danger);
 }
 </style>

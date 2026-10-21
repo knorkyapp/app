@@ -32,6 +32,9 @@ const SYNC_STUCK = {
   },
 }
 
+// The first sound row on the page is "task added".
+const OWN_SOUNDS = { target: 'SoundSettingRow.vue', key: 'files' }
+
 export const STATES = [
   {
     name: 'idle prompt',
@@ -158,6 +161,30 @@ export const STATES = [
       { target: 'store:sync', key: 'resyncPending', value: null },
       { ...SYNC_STUCK, value: null },
       { ...SIGNED_IN, value: null },
+    ],
+  },
+  {
+    name: 'own sounds, one refused',
+    route: '/settings/sounds',
+    set: [
+      { target: 'store:settings', key: 'addSound', value: 'custom' },
+      {
+        ...OWN_SOUNDS,
+        value: [
+          { id: 'a', name: 'a-rather-long-file-name-for-a-short-sound-recorded-at-home.mp3' },
+          { id: 'b', name: 'ding.wav' },
+        ],
+      },
+      {
+        target: 'SoundSettingRow.vue',
+        key: 'issues',
+        value: [{ name: 'another-long-file-name-that-was-too-big.flac', issue: 'tooBig' }],
+      },
+    ],
+    reset: [
+      { target: 'SoundSettingRow.vue', key: 'issues', value: [] },
+      { ...OWN_SOUNDS, value: [] },
+      { target: 'store:settings', key: 'addSound', value: 'off' },
     ],
   },
   {
