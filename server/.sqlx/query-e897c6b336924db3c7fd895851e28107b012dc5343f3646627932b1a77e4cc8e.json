@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, start_time FROM breaks\n         WHERE user_id = $1 AND end_time IS NULL AND deleted_at IS NULL\n         ORDER BY start_time, id\n         FOR UPDATE",
+  "query": "SELECT id, start_time, owner_device_id FROM breaks\n         WHERE user_id = $1 AND end_time IS NULL AND deleted_at IS NULL\n         ORDER BY start_time, id\n         FOR UPDATE",
   "describe": {
     "columns": [
       {
@@ -24,6 +24,17 @@
             "name": "start_time"
           }
         }
+      },
+      {
+        "ordinal": 2,
+        "name": "owner_device_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "breaks",
+            "name": "owner_device_id"
+          }
+        }
       }
     ],
     "parameters": {
@@ -33,8 +44,9 @@
     },
     "nullable": [
       false,
-      false
+      false,
+      true
     ]
   },
-  "hash": "5564c6be552fe210887b9625d29b050a6372f81597927f987286bff959695fbd"
+  "hash": "e897c6b336924db3c7fd895851e28107b012dc5343f3646627932b1a77e4cc8e"
 }

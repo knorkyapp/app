@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT start_time FROM breaks\n         WHERE user_id = $1 AND end_time IS NULL AND deleted_at IS NULL\n         ORDER BY start_time DESC, id DESC\n         LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "start_time",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "breaks",
+            "name": "start_time"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "c510c6cd6b5597a79e26e1228589683bcb7a6aa78192af98747bf0991991c20e"
+}
