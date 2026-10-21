@@ -8,6 +8,7 @@ pub mod banker;
 pub mod breaks;
 pub mod clock;
 pub mod daylog;
+pub mod earnings;
 pub mod entries;
 pub mod goals;
 pub mod limits;
