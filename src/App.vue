@@ -21,6 +21,7 @@ import { useFirstSyncGate } from '@/composables/useFirstSyncGate'
 import { useSidebarWidth } from '@/composables/useSidebarWidth'
 import { useIsPhone } from '@/composables/useIsPhone'
 import { useTrayIndicator } from '@/composables/useTrayIndicator'
+import { useTabIndicator } from '@/composables/useTabIndicator'
 import { useTrayLabels } from '@/composables/useTrayLabels'
 import { useKeymap } from '@/composables/useKeymap'
 import { useBackupScheduler } from '@/composables/useBackupScheduler'
@@ -71,8 +72,10 @@ const isPhone = useIsPhone()
 // The signed-out web app keeps nothing: it says so, and offers an account.
 const { demo, welcomeOpen } = useDemoMode()
 
-// Running indicator badge on the taskbar overlay and the system tray.
+// Running indicator badge on the taskbar overlay and the system tray, or on
+// the browser tab's title and icon.
 useTrayIndicator()
+useTabIndicator()
 useTrayLabels()
 // The keybinding dispatcher, the user keymap, OS-global shortcuts and the
 // keymap.json watcher — installed exactly once, here.

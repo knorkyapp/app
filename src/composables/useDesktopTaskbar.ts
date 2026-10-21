@@ -1,9 +1,8 @@
-import { computed, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { watch } from 'vue'
 import { isTauri } from '@/storage'
 import { useTimerStore } from '@/stores/timer'
-import { useTasksStore } from '@/stores/tasks'
 import { useTimerControls } from '@/composables/useTimerControls'
+import { useRunningTaskTitle } from '@/composables/useRunningTaskTitle'
 import { APP_NAME } from '@/config/app'
 
 /**
@@ -13,9 +12,7 @@ import { APP_NAME } from '@/config/app'
  */
 export function useDesktopTaskbar() {
   const timer = useTimerStore()
-  const tasks = useTasksStore()
   const timerControls = useTimerControls()
-  const { t } = useI18n()
 
   // Reflect running state on the taskbar thumbnail play/stop button.
   watch(
@@ -29,13 +26,7 @@ export function useDesktopTaskbar() {
   )
 
   // Show the running task in the window title.
-  const runningTaskTitle = computed(() => {
-    const p = timer.primaryEntry
-    if (!p) return null
-    const title = tasks.lookup.get(p.taskId)?.title ?? t('common.unnamedTask')
-    const extra = timer.runningEntries.length - 1
-    return extra > 0 ? `${title} +${extra}` : title
-  })
+  const runningTaskTitle = useRunningTaskTitle()
   watch(
     runningTaskTitle,
     async (title) => {

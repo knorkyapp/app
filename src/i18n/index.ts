@@ -629,7 +629,8 @@ const en = {
       custom: 'Custom',
     },
     indicatorColor: 'Running indicator color',
-    indicatorColorDesc: 'Color of the badge shown on the tray/taskbar while a timer runs.',
+    indicatorColorDesc:
+      'Color of the badge shown on the tray and taskbar, or on the browser tab, while a timer runs.',
     idle: 'Idle detection',
     idleDesc: `While a timer is running, if you step away from your computer for longer than this, ${APP_NAME} will ask what to do with the away time when you return. (Desktop only.)`,
     remindAfter: 'Remind me after',
@@ -1928,7 +1929,7 @@ const de: typeof en = {
     },
     indicatorColor: 'Farbe der Timer-Anzeige',
     indicatorColorDesc:
-      'Farbe des Symbols, das im Tray/in der Taskleiste angezeigt wird, während ein Timer läuft.',
+      'Farbe des Symbols, das im Tray, in der Taskleiste oder im Browser-Tab angezeigt wird, während ein Timer läuft.',
     idle: 'Abwesenheitserkennung',
     idleDesc: `Wenn ein Timer läuft und du dich länger als hier eingestellt vom Rechner entfernst, fragt ${APP_NAME} bei deiner Rückkehr, was mit der Zeit passieren soll. (Nur Desktop.)`,
     remindAfter: 'Erinnern nach',
