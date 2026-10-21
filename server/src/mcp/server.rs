@@ -15,6 +15,7 @@ use super::answer::{self, ToolError};
 use super::auth::McpUser;
 use super::clock::{hm, minutes};
 use super::daylog::{self, DayLogArgs};
+use super::entries::{self, AddEntryArgs, DeleteEntryArgs, UpdateEntryArgs};
 use super::goals::{self, GoalProgressArgs};
 use super::reads::{self, TaskFilter};
 use super::totals::{self, TotalsArgs};
@@ -448,6 +449,63 @@ impl Tools {
     ) -> Result<CallToolResult, McpError> {
         let user = user(&ctx)?;
         respond(daylog::log(&self.pool, &user, &args, clock::now()).await)
+    }
+
+    #[tool(
+        description = "Add time the user forgot to track (\"I worked 2 h on the invoice this morning\"): a finished entry on a task, from start to end or for duration_minutes, in the user's IANA time zone (always pass the user's zone). Nothing may end in the future or last over 24 h. Warns when it overlaps other entries or lands in a month already invoiced; the entry is saved either way, as in the app.",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = false,
+            open_world_hint = false
+        )
+    )]
+    async fn add_time_entry(
+        &self,
+        Parameters(args): Parameters<AddEntryArgs>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        let user = user(&ctx)?;
+        let outcome = entries::add(&self.pool, &self.columns, &user, &args, clock::now()).await;
+        respond(outcome)
+    }
+
+    #[tool(
+        description = "Correct a finished time entry (an entry_id from get_day_log): its start, end or length, its note, or the task it belongs to (\"that entry was 30 min too long\", \"move it to task B\"). Moving either end makes the credited time the new span. A running entry cannot be corrected: stop it first. Warns about overlaps and invoiced months as add_time_entry does.",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn update_time_entry(
+        &self,
+        Parameters(args): Parameters<UpdateEntryArgs>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        let user = user(&ctx)?;
+        let outcome = entries::update(&self.pool, &self.columns, &user, &args, clock::now()).await;
+        respond(outcome)
+    }
+
+    #[tool(
+        description = "Delete a finished time entry (an entry_id from get_day_log), in every app, as deleting it in the app does. Confirm with the user first. A running entry cannot be deleted: stop it first. Warns when the entry was in a month already invoiced.",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = true,
+            idempotent_hint = false,
+            open_world_hint = false
+        )
+    )]
+    async fn delete_time_entry(
+        &self,
+        Parameters(args): Parameters<DeleteEntryArgs>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        let user = user(&ctx)?;
+        let outcome = entries::delete(&self.pool, &self.columns, &user, &args, clock::now()).await;
+        respond(outcome)
     }
 
     #[tool(

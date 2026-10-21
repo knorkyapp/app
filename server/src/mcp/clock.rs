@@ -103,6 +103,29 @@ fn first_real(local: NaiveDateTime, tz: Tz) -> Option<DateTime<Utc>> {
         .map(|t| t.with_timezone(&Utc))
 }
 
+/// A moment the user named: RFC 3339 with an offset (`2026-10-10T09:00:00Z`,
+/// `…+02:00`), or a local wall-clock time in `tz` without one
+/// (`2026-10-10T09:00`, seconds optional, a space for the `T` too). A local
+/// time the clock skips (spring forward) is none; one it repeats (fall
+/// back) is the earlier.
+pub fn parse_local(s: &str, tz: Tz) -> Option<DateTime<Utc>> {
+    let s = s.trim();
+    if let Some(t) = parse(s) {
+        return Some(t);
+    }
+    let local = [
+        "%Y-%m-%dT%H:%M:%S",
+        "%Y-%m-%dT%H:%M",
+        "%Y-%m-%d %H:%M:%S",
+        "%Y-%m-%d %H:%M",
+    ]
+    .iter()
+    .find_map(|f| NaiveDateTime::parse_from_str(s, f).ok())?;
+    tz.from_local_datetime(&local)
+        .earliest()
+        .map(|t| t.with_timezone(&Utc))
+}
+
 /// The local day in `tz` an instant falls on, e.g. the day an entry started.
 pub fn local_date(iso: &str, tz: Tz) -> Option<NaiveDate> {
     parse(iso).map(|t| t.with_timezone(&tz).date_naive())
@@ -281,6 +304,24 @@ mod tests {
         assert_eq!(day_range(d, d, tz).0, "2026-09-06T04:00:00.000Z");
         let before = date(2026, 9, 5);
         assert_eq!(day_range(before, before, tz).1, "2026-09-06T04:00:00.000Z");
+    }
+
+    #[test]
+    fn a_named_moment_is_an_offset_time_or_a_local_one_in_the_zone() {
+        let tz = zone("Europe/Berlin");
+        let want = Some(at("2026-10-10T07:00:00Z"));
+        assert_eq!(parse_local("2026-10-10T09:00", tz), want);
+        assert_eq!(parse_local("2026-10-10 09:00:00", tz), want);
+        assert_eq!(parse_local(" 2026-10-10T07:00:00.000Z ", tz), want);
+        assert_eq!(parse_local("2026-10-10T10:00:00+03:00", tz), want);
+        assert_eq!(parse_local("10 am", tz), None);
+        // 02:30 does not happen on 2026-03-29 in Berlin
+        assert_eq!(parse_local("2026-03-29T02:30", tz), None);
+        // 02:30 happens twice on 2026-10-25: the first, still +02:00
+        assert_eq!(
+            parse_local("2026-10-25T02:30", tz),
+            Some(at("2026-10-25T00:30:00Z"))
+        );
     }
 
     #[test]
