@@ -18,6 +18,7 @@ export function createDesktopSyncBackend(): SyncBackend {
     reset: (force) => invoke('sync_reset', { force }),
     status: () => invoke('sync_status'),
     firstSyncPending: () => invoke('sync_first_sync_pending'),
+    diagnostics: () => invoke('sync_diagnostics'),
     rejections: (includeDismissed) => invoke('sync_rejections', { includeDismissed }),
     dismissRejection: (id) => invoke('sync_dismiss_rejection', { id }),
     history: (table, rowId) => invoke('sync_history', { table, rowId }),

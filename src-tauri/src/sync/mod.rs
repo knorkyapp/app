@@ -8,6 +8,7 @@ pub mod backfill;
 pub mod commands;
 pub mod connector;
 pub mod controller;
+pub mod diagnostics;
 pub mod http;
 mod queue;
 pub mod rejections;

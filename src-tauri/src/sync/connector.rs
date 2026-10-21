@@ -32,6 +32,7 @@ use async_trait::async_trait;
 use powersync::error::PowerSyncError;
 use powersync::{BackendConnector, CrudEntry, PowerSyncCredentials, PowerSyncDatabase};
 
+use super::diagnostics::CredentialsLog;
 use super::http::{Api, ApiError, OpResult, UploadOp, PROTOCOL};
 use super::rejections::{self, op_name};
 
@@ -100,6 +101,8 @@ pub struct SyncConnector {
     /// Called with [`PROTOCOL`] when the API refuses it (`426`). The
     /// controller persists the pause and disconnects.
     pub paused: Paused,
+    /// Notes the service address of each credentials fetch, for the sync details.
+    pub credentials: Arc<CredentialsLog>,
 }
 
 /// One refused operation: its index in the transaction, code and reason.
@@ -233,10 +236,13 @@ impl SyncConnector {
 #[async_trait]
 impl BackendConnector for SyncConnector {
     async fn fetch_credentials(&self) -> Result<PowerSyncCredentials, PowerSyncError> {
-        self.api()?
+        let credentials = self
+            .api()?
             .powersync_token()
             .await
-            .map_err(PowerSyncError::upload_error)
+            .map_err(PowerSyncError::upload_error)?;
+        self.credentials.note(&credentials.endpoint);
+        Ok(credentials)
     }
 
     async fn upload_data(&self) -> Result<(), PowerSyncError> {
@@ -309,6 +315,7 @@ mod tests {
             api,
             turn: Turn::begin(&turns),
             paused: Arc::new(move |protocol| seen.lock().unwrap().push(protocol)),
+            credentials: Arc::default(),
         };
         Harness {
             _dir: dir,
@@ -1189,8 +1196,12 @@ mod tests {
             json!({ "token": "ps-token", "endpoint": "http://127.0.0.1:8090", "expiresAt": 1 }),
         )])
         .await;
+        assert!(h.connector.credentials.last().is_none());
         let creds = h.connector.fetch_credentials().await.unwrap();
         assert_eq!(creds.token, "ps-token");
         assert_eq!(creds.endpoint, "http://127.0.0.1:8090");
+        // the address is noted for the sync details, the token never
+        let seen = h.connector.credentials.last().unwrap();
+        assert_eq!(seen.endpoint, "http://127.0.0.1:8090");
     }
 }

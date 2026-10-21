@@ -32,6 +32,39 @@ const SYNC_STUCK = {
   },
 }
 
+/** The sync details open on a stuck sync with refused changes and a busy log. */
+const SYNC_PANEL = [
+  {
+    target: 'store:sync',
+    key: 'status',
+    value: { ...SYNC_STUCK.value, rejections: 12, pending: 1234 },
+  },
+  {
+    target: 'store:sync',
+    key: 'events',
+    value: [
+      { id: 1, at: minutesAgo(9), kind: 'state', state: 'connecting' },
+      { id: 2, at: minutesAgo(8), kind: 'state', from: 'connecting', state: 'online' },
+      { id: 3, at: minutesAgo(7), kind: 'queued', count: 1234 },
+      {
+        id: 4,
+        at: minutesAgo(3),
+        kind: 'error',
+        message:
+          'upload refused: the server answered 400 because a very long column name was not expected here',
+      },
+      { id: 5, at: minutesAgo(1), kind: 'state', from: 'online', state: 'stuck' },
+      { id: 6, at: minutesAgo(0), kind: 'resyncFailed', message: 'the data server did not answer' },
+    ],
+  },
+  { target: 'store:ui', key: 'syncPanelOpen', value: true },
+]
+const SYNC_PANEL_RESET = [
+  { target: 'store:ui', key: 'syncPanelOpen', value: false },
+  { target: 'store:sync', key: 'events', value: [] },
+  { ...SYNC_STUCK, value: null },
+]
+
 // The first sound row on the page is "task added".
 const OWN_SOUNDS = { target: 'SoundSettingRow.vue', key: 'files' }
 
@@ -185,6 +218,32 @@ export const STATES = [
       { target: 'SoundSettingRow.vue', key: 'issues', value: [] },
       { ...OWN_SOUNDS, value: [] },
       { target: 'store:settings', key: 'addSound', value: 'off' },
+    ],
+  },
+  {
+    name: 'sync details: overview',
+    route: '/',
+    signsIn: true,
+    set: [
+      SIGNED_IN,
+      ...SYNC_PANEL,
+      { target: 'store:settings', key: 'syncExpertMode', value: false },
+    ],
+    reset: [...SYNC_PANEL_RESET, { ...SIGNED_IN, value: null }],
+  },
+  {
+    name: 'sync details: expert mode',
+    route: '/',
+    signsIn: true,
+    set: [
+      SIGNED_IN,
+      ...SYNC_PANEL,
+      { target: 'store:settings', key: 'syncExpertMode', value: true },
+    ],
+    reset: [
+      ...SYNC_PANEL_RESET,
+      { target: 'store:settings', key: 'syncExpertMode', value: false },
+      { ...SIGNED_IN, value: null },
     ],
   },
   {

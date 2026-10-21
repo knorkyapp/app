@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useAccountStore } from '@/stores/account'
 import { useSyncStore } from '@/stores/sync'
+import { useUiStore } from '@/stores/ui'
 import { useSyncStatusLabel } from '@/composables/useSyncStatusLabel'
 import { needsResync } from '@/utils/syncErrors'
 import { openExternalWindow } from '@/utils/openExternal'
@@ -15,6 +16,7 @@ import SyncStatusDot from '@/components/SyncStatusDot.vue'
 // the sync status and its controls, and signing out.
 const account = useAccountStore()
 const sync = useSyncStore()
+const ui = useUiStore()
 const syncLabel = useSyncStatusLabel()
 /** Sync is on for this device (a status arrived and it is not `off`). */
 const syncOn = computed(() => syncLabel.value !== null && !syncLabel.value.off)
@@ -63,6 +65,16 @@ const syncDetail = computed(() => {
       </p>
       <p v-if="syncDetail" class="muted hint">
         {{ syncDetail.translated ? $t(syncDetail.text) : syncDetail.text }}
+      </p>
+      <p>
+        <button
+          type="button"
+          class="secondary"
+          data-test="sync-open-details"
+          @click="ui.openSyncPanel()"
+        >
+          {{ $t('syncPanel.open') }}
+        </button>
       </p>
     </template>
     <template v-else>

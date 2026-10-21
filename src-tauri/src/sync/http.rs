@@ -362,6 +362,11 @@ impl Api {
         .await
     }
 
+    /// The address every request goes to, as configured.
+    pub fn base(&self) -> &str {
+        &self.base
+    }
+
     fn url(&self, path: &str) -> String {
         format!("{}{path}", self.base)
     }

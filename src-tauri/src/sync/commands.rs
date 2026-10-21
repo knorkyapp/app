@@ -17,6 +17,7 @@ use crate::auth::session::Session;
 use crate::auth::{AuthError, AuthState};
 use crate::db_handle::AppDb;
 use crate::sync::controller::{FirstRunChoice, Prepared, SyncController, SyncStatusView};
+use crate::sync::diagnostics::SyncDiagnostics;
 use crate::sync::http::{ApiError, ChangeRecord};
 use crate::sync::rejections::{self, Rejection};
 
@@ -121,6 +122,22 @@ pub async fn sync_first_sync_pending(
     sync: State<'_, SyncController>,
 ) -> R<bool> {
     db.read(move |c| sync.first_sync_pending(c)).await
+}
+
+/// Everything the sync details' expert mode shows. Never a token.
+#[tauri::command]
+pub async fn sync_diagnostics(
+    app: tauri::AppHandle,
+    db: State<'_, AppDb>,
+    sync: State<'_, SyncController>,
+) -> R<SyncDiagnostics> {
+    use tauri::Manager as _;
+    let log_dir = app
+        .path()
+        .app_log_dir()
+        .ok()
+        .map(|dir| dir.display().to_string());
+    db.read(move |c| sync.diagnostics(c, log_dir)).await
 }
 
 /// Refused changes, newest first. Dismissed ones only when asked for.

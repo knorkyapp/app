@@ -3,6 +3,7 @@
 
 /** The build's id (vite.config.ts); not defined under test. */
 declare const __BUILD_ID__: string | undefined
+declare const __APP_VERSION__: string | undefined
 
 declare module '*.vue' {
   import type { DefineComponent } from 'vue'
