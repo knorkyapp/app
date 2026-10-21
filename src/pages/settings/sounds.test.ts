@@ -6,9 +6,10 @@ import { settingKey } from '@/config/app'
 import { previewCustomSound, previewSound } from '@/sound/soundEffects'
 import {
   CustomSoundError,
-  customSoundName,
+  addCustomSound,
+  customSounds,
   removeCustomSound,
-  saveCustomSound,
+  type CustomSoundFile,
 } from '@/sound/customSound'
 import { SOUNDS } from '@/sound/catalog'
 import Sounds from './sounds.vue'
@@ -19,16 +20,20 @@ vi.mock('@/sound/soundEffects', () => ({
 }))
 vi.mock('@/sound/customSound', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/sound/customSound')>()),
-  saveCustomSound: vi.fn(async () => {}),
+  addCustomSound: vi.fn(),
   removeCustomSound: vi.fn(async () => {}),
-  customSoundName: vi.fn(async () => null),
+  customSounds: vi.fn(async () => []),
 }))
+
+const kept = (...names: string[]): CustomSoundFile[] =>
+  names.map((name) => ({ id: `id-${name}`, name, url: `blob:${name}` }))
 
 describe('Settings › Sounds', () => {
   beforeEach(() => {
     localStorage.clear()
     vi.clearAllMocks()
-    vi.mocked(customSoundName).mockResolvedValue(null)
+    vi.mocked(customSounds).mockResolvedValue([])
+    vi.mocked(addCustomSound).mockImplementation(async (_, f) => kept(f.name)[0])
   })
 
   function mountPage() {
@@ -41,18 +46,20 @@ describe('Settings › Sounds', () => {
   const select = (wrapper: Page, id: string) =>
     wrapper.find<HTMLSelectElement>(`[data-test="${id}"]`)
 
-  async function pickFile(wrapper: Page, id: string, file: File) {
+  async function pickFiles(wrapper: Page, id: string, ...files: File[]) {
     const input = wrapper.find<HTMLInputElement>(`[data-test="${id}-input"]`)
-    Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
+    Object.defineProperty(input.element, 'files', { value: files, configurable: true })
     await input.trigger('change')
     await flushPromises()
   }
 
   const file = (name = 'arbeit.mp3') => new File(['x'], name, { type: 'audio/mpeg' })
+  const shownNames = (wrapper: Page, id: string) =>
+    wrapper.findAll(`[data-test="${id}-name"]`).map((n) => n.text())
 
-  it('offers Off, every sound and an own sound, with Off picked by default', () => {
+  it('offers Off, every sound and own sounds, with Off picked by default', () => {
     const wrapper = mountPage()
-    for (const id of ['sound-start', 'sound-done']) {
+    for (const id of ['sound-add', 'sound-start', 'sound-done']) {
       const options = select(wrapper, id).findAll('option')
       expect(options.map((o) => o.element.value)).toEqual(['off', ...SOUNDS, 'custom'])
       expect(select(wrapper, id).element.value).toBe('off')
@@ -71,12 +78,15 @@ describe('Settings › Sounds', () => {
     await settings.load()
     await select(wrapper, 'sound-start').setValue('rise')
     await select(wrapper, 'sound-done').setValue('chime')
+    await select(wrapper, 'sound-add').setValue('pop')
     expect(settings.startSound).toBe('rise')
     expect(settings.doneSound).toBe('chime')
-    expect(vi.mocked(previewSound).mock.calls).toEqual([['rise'], ['chime']])
+    expect(settings.addSound).toBe('pop')
+    expect(vi.mocked(previewSound).mock.calls).toEqual([['rise'], ['chime'], ['pop']])
     await flushPromises()
     expect(localStorage.getItem(settingKey('startSound'))).toBe('"rise"')
     expect(localStorage.getItem(settingKey('doneSound'))).toBe('"chime"')
+    expect(localStorage.getItem(settingKey('addSound'))).toBe('"pop"')
   })
 
   it('plays the picked sound again from its button', async () => {
@@ -90,69 +100,142 @@ describe('Settings › Sounds', () => {
   it('reads a stored pick back and ignores one it does not know', async () => {
     localStorage.setItem(settingKey('startSound'), '"pop"')
     localStorage.setItem(settingKey('doneSound'), '"gone"')
+    localStorage.setItem(settingKey('addSound'), '"custom"')
     const wrapper = mountPage()
     await useSettingsStore().load()
     await flushPromises()
+    expect(select(wrapper, 'sound-add').element.value).toBe('custom')
     expect(select(wrapper, 'sound-start').element.value).toBe('pop')
     expect(select(wrapper, 'sound-done').element.value).toBe('off')
   })
 
-  describe('own sound', () => {
-    it('opens the file picker when picked with no file yet', async () => {
+  describe('own sounds', () => {
+    it('opens the file picker, for several files, when picked with none yet', async () => {
+      const wrapper = mountPage()
+      const input = wrapper.find<HTMLInputElement>('[data-test="sound-start-input"]')
+      expect(input.attributes('multiple')).toBeDefined()
+      const click = vi.spyOn(input.element, 'click').mockImplementation(() => {})
+      await select(wrapper, 'sound-start').setValue('custom')
+      expect(click).toHaveBeenCalledOnce()
+      expect(wrapper.find('[data-test="sound-start-none"]').text()).toBe('No file chosen')
+      expect(wrapper.find('[data-test="sound-start-choose"]').text()).toBe('Choose files…')
+      expect(wrapper.find('[data-test="sound-start-preview"]').attributes('disabled')).toBeDefined()
+    })
+
+    it('waits for the stored files before deciding to open the picker', async () => {
+      let release!: (files: CustomSoundFile[]) => void
+      vi.mocked(customSounds).mockImplementation(
+        (e) => new Promise((r) => (e === 'start' ? (release = r) : r([]))),
+      )
       const wrapper = mountPage()
       const input = wrapper.find<HTMLInputElement>('[data-test="sound-start-input"]')
       const click = vi.spyOn(input.element, 'click').mockImplementation(() => {})
       await select(wrapper, 'sound-start').setValue('custom')
-      expect(click).toHaveBeenCalledOnce()
-      expect(wrapper.find('[data-test="sound-start-file"]').text()).toBe('No file chosen')
-      expect(wrapper.find('[data-test="sound-start-preview"]').attributes('disabled')).toBeDefined()
+      release(kept('a.mp3'))
+      await flushPromises()
+      expect(click).not.toHaveBeenCalled()
+      expect(vi.mocked(previewCustomSound).mock.calls).toEqual([['start']])
     })
 
-    it('keeps a chosen file, shows its name and plays it', async () => {
+    it('keeps several chosen files, lists them and plays the first', async () => {
       const wrapper = mountPage()
-      await select(wrapper, 'sound-start').setValue('custom')
-      await pickFile(wrapper, 'sound-start', file())
-      expect(saveCustomSound).toHaveBeenCalledWith('start', expect.any(File))
-      expect(previewCustomSound).toHaveBeenCalledWith('start')
-      expect(wrapper.find('[data-test="sound-start-file"]').text()).toBe('arbeit.mp3')
-      expect(wrapper.find('[data-test="sound-start-choose"]').text()).toBe('Replace…')
-      expect(
-        wrapper.find('[data-test="sound-start-preview"]').attributes('disabled'),
-      ).toBeUndefined()
-      expect(useSettingsStore().startSound).toBe('custom')
+      await select(wrapper, 'sound-add').setValue('custom')
+      await pickFiles(wrapper, 'sound-add', file('a.mp3'), file('b.mp3'))
+      expect(vi.mocked(addCustomSound).mock.calls.map(([e, f]) => [e, f.name])).toEqual([
+        ['add', 'a.mp3'],
+        ['add', 'b.mp3'],
+      ])
+      expect(shownNames(wrapper, 'sound-add')).toEqual(['a.mp3', 'b.mp3'])
+      expect(vi.mocked(previewCustomSound).mock.calls).toEqual([['add', 'id-a.mp3']])
+      expect(wrapper.find('[data-test="sound-add-choose"]').text()).toBe('Add more…')
+      expect(wrapper.find('[data-test="sound-add-preview"]').attributes('disabled')).toBeUndefined()
+      expect(useSettingsStore().addSound).toBe('custom')
     })
 
-    it('shows the name of a file kept earlier', async () => {
-      vi.mocked(customSoundName).mockImplementation(async (e) => (e === 'done' ? 'ding.wav' : null))
+    it('adds to the files kept earlier', async () => {
+      vi.mocked(customSounds).mockImplementation(async (e) =>
+        e === 'done' ? kept('ding.wav') : [],
+      )
       const wrapper = mountPage()
       useSettingsStore().doneSound = 'custom'
       await flushPromises()
-      expect(wrapper.find('[data-test="sound-done-file"]').text()).toBe('ding.wav')
+      expect(shownNames(wrapper, 'sound-done')).toEqual(['ding.wav'])
+      await pickFiles(wrapper, 'sound-done', file('dong.wav'))
+      expect(shownNames(wrapper, 'sound-done')).toEqual(['ding.wav', 'dong.wav'])
+    })
+
+    it('plays one file from its own button, and a random one from the row', async () => {
+      vi.mocked(customSounds).mockResolvedValue(kept('a.mp3', 'b.mp3'))
+      const wrapper = mountPage()
+      useSettingsStore().startSound = 'custom'
+      await flushPromises()
+      await wrapper.findAll('[data-test="sound-start-play"]')[1].trigger('click')
+      await wrapper.find('[data-test="sound-start-preview"]').trigger('click')
+      expect(vi.mocked(previewCustomSound).mock.calls).toEqual([['start', 'id-b.mp3'], ['start']])
     })
 
     it.each([
-      ['tooBig', 'The file is larger than 1 MB.'],
-      ['tooLong', 'The sound is longer than 5 seconds.'],
-      ['unreadable', 'This file cannot be played here.'],
-    ] as const)('says why a file was refused: %s', async (problem, message) => {
-      vi.mocked(saveCustomSound).mockRejectedValueOnce(new CustomSoundError(problem))
+      ['tooBig', 'big.mp3: The file is larger than 1 MB.'],
+      ['tooLong', 'big.mp3: The sound is longer than 5 seconds.'],
+      ['unreadable', 'big.mp3: This file cannot be played here.'],
+      ['tooMany', 'big.mp3: There are already 10 sounds here.'],
+    ] as const)('says which file was refused and why: %s', async (problem, message) => {
+      vi.mocked(addCustomSound).mockRejectedValueOnce(new CustomSoundError(problem))
       const wrapper = mountPage()
       await select(wrapper, 'sound-done').setValue('custom')
-      await pickFile(wrapper, 'sound-done', file())
-      expect(wrapper.find('[data-test="sound-done-issue"]').text()).toBe(message)
-      expect(wrapper.find('[data-test="sound-done-file"]').text()).toBe('No file chosen')
-      expect(previewCustomSound).not.toHaveBeenCalled()
+      await pickFiles(wrapper, 'sound-done', file('big.mp3'), file('ok.mp3'))
+      expect(wrapper.findAll('[data-test="sound-done-issue"]').map((i) => i.text())).toEqual([
+        message,
+      ])
+      expect(shownNames(wrapper, 'sound-done')).toEqual(['ok.mp3'])
+      expect(vi.mocked(previewCustomSound).mock.calls).toEqual([['done', 'id-ok.mp3']])
     })
 
-    it('removes the file and turns the moment off', async () => {
-      vi.mocked(customSoundName).mockResolvedValue('arbeit.mp3')
+    it('cannot add more once a moment holds the most it can', async () => {
+      const ten = Array.from({ length: 10 }, (_, i) => `${i}.mp3`)
+      vi.mocked(customSounds).mockResolvedValue(kept(...ten))
+      const wrapper = mountPage()
+      useSettingsStore().startSound = 'custom'
+      await flushPromises()
+      expect(wrapper.find('[data-test="sound-start-choose"]').attributes('disabled')).toBeDefined()
+    })
+
+    it('removes one file and keeps the moment on while others are left', async () => {
+      vi.mocked(customSounds).mockResolvedValue(kept('a.mp3', 'b.mp3'))
+      const wrapper = mountPage()
+      useSettingsStore().startSound = 'custom'
+      await flushPromises()
+      await wrapper.findAll('[data-test="sound-start-remove"]')[0].trigger('click')
+      await flushPromises()
+      expect(removeCustomSound).toHaveBeenCalledWith('start', 'id-a.mp3')
+      expect(shownNames(wrapper, 'sound-start')).toEqual(['b.mp3'])
+      expect(useSettingsStore().startSound).toBe('custom')
+    })
+
+    it('turns the moment off when its last file is removed', async () => {
+      vi.mocked(customSounds).mockResolvedValue(kept('a.mp3'))
       const wrapper = mountPage()
       useSettingsStore().startSound = 'custom'
       await flushPromises()
       await wrapper.find('[data-test="sound-start-remove"]').trigger('click')
       await flushPromises()
-      expect(removeCustomSound).toHaveBeenCalledWith('start')
       expect(useSettingsStore().startSound).toBe('off')
+    })
+
+    it('says so, and keeps the file listed, when it cannot be removed', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      vi.mocked(customSounds).mockResolvedValue(kept('a.mp3'))
+      vi.mocked(removeCustomSound).mockRejectedValueOnce(new Error('quota'))
+      const wrapper = mountPage()
+      useSettingsStore().startSound = 'custom'
+      await flushPromises()
+      await wrapper.find('[data-test="sound-start-remove"]').trigger('click')
+      await flushPromises()
+      expect(wrapper.find('[data-test="sound-start-issue"]').text()).toBe(
+        'a.mp3: The sound could not be removed.',
+      )
+      expect(shownNames(wrapper, 'sound-start')).toEqual(['a.mp3'])
+      expect(useSettingsStore().startSound).toBe('custom')
     })
   })
 })
