@@ -119,7 +119,7 @@ async fn a_malformed_date_is_refused() {
 }
 
 #[tokio::test]
-async fn reads_are_marked_read_only_and_no_tool_is_destructive() {
+async fn reads_are_marked_read_only_and_only_deleting_an_entry_is_destructive() {
     let h = McpHarness::start().await;
     let token = h.token(&unique_user_id("mcp-hints"));
     let list: Value = h
@@ -148,6 +148,7 @@ async fn reads_are_marked_read_only_and_no_tool_is_destructive() {
         "get_time_totals",
         "get_goal_progress",
         "get_day_log",
+        "get_earnings",
     ] {
         assert_eq!(hint(read, "readOnlyHint"), true, "{read}");
     }
@@ -156,12 +157,20 @@ async fn reads_are_marked_read_only_and_no_tool_is_destructive() {
         "start_timer",
         "stop_timer",
         "set_working_day",
+        "start_break",
+        "end_break",
+        "add_time_entry",
+        "update_time_entry",
+        "delete_time_entry",
     ] {
         assert_eq!(hint(write, "readOnlyHint"), false, "{write}");
     }
     for tool in tools {
-        assert_ne!(
-            tool["annotations"]["destructiveHint"], true,
+        // clients ask before a destructive call: only a delete is one
+        let destructive = tool["name"] == "delete_time_entry";
+        assert_eq!(
+            tool["annotations"]["destructiveHint"] == true,
+            destructive,
             "{}",
             tool["name"]
         );

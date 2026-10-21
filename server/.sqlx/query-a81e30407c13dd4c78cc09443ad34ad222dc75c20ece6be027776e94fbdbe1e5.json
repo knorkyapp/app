@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT t.id, t.title, t.project_id, p.name AS \"project!\", c.name AS \"client?\",\n                  t.done, t.parent_id, t.estimate_minutes,\n                  EXISTS (SELECT 1 FROM time_entries e WHERE e.user_id = $1 AND e.task_id = t.id\n                          AND e.end_time IS NULL AND e.deleted_at IS NULL) AS \"running!\",\n                  (SELECT COALESCE(sum(e.duration_ms), 0)::bigint FROM time_entries e\n                   WHERE e.user_id = $1 AND e.task_id = t.id\n                     AND e.end_time IS NOT NULL AND e.deleted_at IS NULL) AS \"finished_ms!\"\n           FROM tasks t\n           JOIN projects p ON p.id = t.project_id AND p.user_id = $1 AND p.deleted_at IS NULL\n           LEFT JOIN clients c ON c.id = p.client_id AND c.user_id = $1 AND c.deleted_at IS NULL\n           WHERE t.user_id = $1 AND t.deleted_at IS NULL\n             AND ($2::text IS NULL OR t.project_id = $2)\n             AND ($3::bigint IS NULL OR t.done = $3)\n             AND ($4::text IS NULL OR t.title ILIKE '%' || $4 || '%' ESCAPE '\\')\n           ORDER BY t.sort_order, t.created_at, t.id\n           LIMIT $5",
+  "query": "SELECT t.id, t.title, t.project_id, p.name AS \"project!\", c.name AS \"client?\",\n                  t.done, t.parent_id, t.estimate_minutes,\n                  EXISTS (SELECT 1 FROM time_entries e WHERE e.user_id = $1 AND e.task_id = t.id\n                          AND e.end_time IS NULL AND e.deleted_at IS NULL) AS \"running!\",\n                  (SELECT COALESCE(sum(e.duration_ms), 0)::bigint FROM time_entries e\n                   WHERE e.user_id = $1 AND e.task_id = t.id\n                     AND e.end_time IS NOT NULL AND e.deleted_at IS NULL) AS \"finished_ms!\"\n           FROM tasks t\n           JOIN projects p ON p.id = t.project_id AND p.user_id = $1 AND p.deleted_at IS NULL\n           LEFT JOIN clients c ON c.id = p.client_id AND c.user_id = $1 AND c.deleted_at IS NULL\n           WHERE t.user_id = $1 AND t.deleted_at IS NULL\n             AND ($2::text IS NULL OR t.project_id = $2)\n             AND ($3::bigint IS NULL OR t.done = $3)\n             AND ($4::text IS NULL OR t.title ILIKE '%' || $4 || '%' ESCAPE '\\')\n             AND ($6::text[] IS NULL OR EXISTS (\n                   SELECT 1 FROM task_links l WHERE l.user_id = $1 AND l.task_id = t.id\n                     AND (lower(l.identifier) = ANY($6) OR lower(l.external_id) = ANY($6)\n                          OR lower(l.url) = ANY($6))))\n           ORDER BY t.sort_order, t.created_at, t.id\n           LIMIT $5",
   "describe": {
     "columns": [
       {
@@ -110,7 +110,8 @@
         "Text",
         "Int8",
         "Text",
-        "Int8"
+        "Int8",
+        "TextArray"
       ]
     },
     "nullable": [
@@ -126,5 +127,5 @@
       null
     ]
   },
-  "hash": "46ad3cdb7551eae0d8a3a18c13f2aef69c10a21e330c85bb629007a17e858c5f"
+  "hash": "a81e30407c13dd4c78cc09443ad34ad222dc75c20ece6be027776e94fbdbe1e5"
 }

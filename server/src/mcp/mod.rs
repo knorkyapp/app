@@ -5,11 +5,15 @@
 pub mod answer;
 pub mod auth;
 pub mod banker;
+pub mod breaks;
 pub mod clock;
 pub mod daylog;
+pub mod earnings;
+pub mod entries;
 pub mod goals;
 pub mod limits;
 pub mod metadata;
+pub mod prompts;
 pub mod reads;
 pub mod server;
 pub mod tasks;
