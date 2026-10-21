@@ -81,7 +81,7 @@ export const useSettingsStore = defineStore('settings', () => {
   const theme = ref<Theme>('light')
   const accent = ref<Accent>('blue')
   const customAccent = ref('#3257e8')
-  const indicatorColor = ref(DEFAULT_INDICATOR_COLOR) // running badge (tray/taskbar)
+  const indicatorColor = ref(DEFAULT_INDICATOR_COLOR) // running badge (tray/taskbar, browser tab)
   const sidebarCollapsed = ref(false) // icons-only sidebar
   const sidebarWidth = ref(SIDEBAR_DEFAULT_WIDTH) // the expanded sidebar, dragged
   const rightPanelWidth = ref(380)
