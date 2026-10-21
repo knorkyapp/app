@@ -13,7 +13,7 @@ use common::unique_user_id;
 use common::upload::{new_id, patch, put};
 use serde_json::{json, Value};
 use sync_api::mcp::clock::{hm, iso, minutes};
-use sync_api::mcp::goals::{plan, working_days};
+use sync_api::mcp::goals::{catch_up_week, even_week, plan, week_of, working_days};
 
 const H: i64 = 3_600_000;
 
@@ -223,5 +223,101 @@ async fn an_unknown_time_zone_is_refused() {
     assert_eq!(
         answer.text,
         "timezone must be an IANA time zone such as Europe/Berlin."
+    );
+}
+
+#[tokio::test]
+async fn each_goal_has_this_weeks_targets_the_two_ways_the_app_shows_them() {
+    let h = McpHarness::start().await;
+    let user = unique_user_id("mcp-goals");
+    let c = seed_catalog(&h, &user).await;
+    add_goals(&h, &c, &[("", 6000)]).await;
+    two_hours_today(&h, &c).await;
+
+    let answer = h
+        .call(
+            &h.token(&user),
+            "get_goal_progress",
+            json!({"timezone": "UTC", "week_start": "sunday"}),
+        )
+        .await;
+
+    assert!(!answer.is_error, "{}", answer.text);
+    let today = Utc::now().date_naive();
+    let week = week_of(today, chrono::Weekday::Sun);
+    assert_eq!(answer.json["week"]["from"], week[0].to_string());
+    assert_eq!(answer.json["week"]["to"], week[6].to_string());
+    let acme = &answer.json["clients"][0];
+    assert_eq!(acme["tracked_this_week_minutes"], 120);
+    let days = working_days(today, &HashMap::new());
+    let goal = &acme["goals"][0];
+    let catch_up = catch_up_week(6000, 2.0 * H as f64, 2.0 * H as f64, &week, &days, today);
+    let even = even_week(6000, &week, &days, today);
+    assert_eq!(
+        goal["week"]["catch_up"]["target_minutes"],
+        time(catch_up.target_ms).0
+    );
+    assert_eq!(
+        goal["week"]["even"]["target_minutes"],
+        time(even.target_ms).0
+    );
+    assert_eq!(
+        goal["week"]["even"]["left_minutes"],
+        time(even.target_ms - 2.0 * H as f64).0
+    );
+}
+
+#[tokio::test]
+async fn a_month_gone_by_says_how_it_ended() {
+    let h = McpHarness::start().await;
+    let user = unique_user_id("mcp-goals");
+    let c = seed_catalog(&h, &user).await;
+    add_goals(&h, &c, &[("Min", 120), ("", 300)]).await;
+    let (s, e) = ("2026-03-10T08:00:00.000Z", "2026-03-10T11:00:00.000Z");
+    h.inner
+        .upload_ok(
+            &c.device,
+            json!([put(
+                1,
+                "time_entries",
+                &new_id("entry"),
+                json!({"task_id": c.open, "start_time": s, "end_time": e,
+                       "duration_ms": 3 * H, "created_at": s, "updated_at": e})
+            )]),
+        )
+        .await;
+    let token = h.token(&user);
+
+    let answer = h
+        .call(
+            &token,
+            "get_goal_progress",
+            json!({"timezone": "UTC", "month": "2026-03"}),
+        )
+        .await;
+
+    assert!(!answer.is_error, "{}", answer.text);
+    assert_eq!(answer.json["month"], "2026-03");
+    assert_eq!(answer.json["working_days_in_month"], 22);
+    let acme = &answer.json["clients"][0];
+    assert_eq!(acme["tracked_minutes"], 180);
+    let goals = acme["goals"].as_array().unwrap();
+    assert_eq!(goals[0]["reached"], true);
+    assert_eq!(goals[0]["over_by_hm"], "1:00");
+    assert_eq!(goals[1]["reached"], false);
+    assert_eq!(goals[1]["short_by_minutes"], 120);
+
+    let ahead = Utc::now().date_naive() + Duration::days(62);
+    let refused = h
+        .call(
+            &token,
+            "get_goal_progress",
+            json!({"timezone": "UTC", "month": ahead.format("%Y-%m").to_string()}),
+        )
+        .await;
+    assert!(refused.is_error);
+    assert_eq!(
+        refused.text,
+        "month must be this month or one gone by; a month ahead has nothing tracked."
     );
 }
