@@ -426,7 +426,7 @@ impl Tools {
     }
 
     #[tool(
-        description = "How long the user still has to work: each monthly goal of each client (or of one client) measured against this month in the user's IANA time zone (always pass the user's zone) — target, tracked, remaining, what is left today, and what each working day after today owes, spread as the app's month plan does over the working days left. Use it to answer \"how long do I have to work (today / this month)?\" with one answer per goal. A goal's label may be empty.",
+        description = "How long the user still has to work: each monthly goal of each client (or of one client) measured against this month in the user's IANA time zone (always pass the user's zone) — target, tracked, remaining, what is left today, and what each working day after today owes, spread as the app's month plan does over the working days left — and this week's target two ways: catch_up (what the week needs for the month to be back on pace) and even (the month spread evenly over its weeks). Use it to answer \"how long do I have to work (today / this week / this month)?\" with one answer per goal. Pass month (YYYY-MM) for a month gone by: whether each goal was reached, and by how much it fell short or went over. A goal's label may be empty.",
         annotations(read_only_hint = true, open_world_hint = false)
     )]
     async fn get_goal_progress(
