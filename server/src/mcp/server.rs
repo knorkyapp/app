@@ -7,7 +7,10 @@ use std::sync::Arc;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::*;
 use rmcp::service::RequestContext;
-use rmcp::{tool, tool_handler, tool_router, ErrorData as McpError, RoleServer, ServerHandler};
+use rmcp::{
+    prompt_handler, tool, tool_handler, tool_router, ErrorData as McpError, RoleServer,
+    ServerHandler,
+};
 use serde_json::{json, Value};
 use sqlx::PgPool;
 
@@ -581,16 +584,22 @@ impl Tools {
     }
 }
 
-const INSTRUCTIONS: &str = "Time tracking: clients and their monthly goals, projects, tasks, timers, tracked time and the working days of the signed-in user. Ids come from the list tools. Times are ISO 8601; durations are given in minutes and as h:mm.";
+const INSTRUCTIONS: &str = "Time tracking: clients and their monthly goals, projects, tasks and their linked issues, timers, breaks, tracked time and its corrections, earnings and invoices, and the working days of the signed-in user. Ids come from the list tools. Times are ISO 8601; durations are given in minutes and as h:mm, money in cents of the client's currency.";
 
 #[tool_handler]
+#[prompt_handler]
 impl ServerHandler for Tools {
     fn get_info(&self) -> ServerConfig {
-        ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
-            .with_server_info(
-                Implementation::new(env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"))
-                    .with_title("Time tracker"),
-            )
-            .with_instructions(INSTRUCTIONS)
+        ServerConfig::new(
+            ServerCapabilities::builder()
+                .enable_tools()
+                .enable_prompts()
+                .build(),
+        )
+        .with_server_info(
+            Implementation::new(env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"))
+                .with_title("Time tracker"),
+        )
+        .with_instructions(INSTRUCTIONS)
     }
 }
