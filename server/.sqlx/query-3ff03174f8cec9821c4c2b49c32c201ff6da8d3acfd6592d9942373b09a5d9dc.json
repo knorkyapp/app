@@ -1,0 +1,68 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT e.id, e.start_time, e.end_time, t.title\n               FROM time_entries e\n               JOIN tasks t ON t.id = e.task_id AND t.user_id = $1 AND t.deleted_at IS NULL\n               JOIN projects p ON p.id = t.project_id AND p.user_id = $1 AND p.deleted_at IS NULL\n               WHERE e.user_id = $1 AND e.deleted_at IS NULL\n                 AND ($4::text IS NULL OR e.id <> $4)\n                 AND e.start_time COLLATE \"C\" < $3\n                 AND (e.end_time IS NULL OR e.end_time COLLATE \"C\" > $2)\n               ORDER BY e.start_time, e.id\n               LIMIT $5",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "time_entries",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "start_time",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "time_entries",
+            "name": "start_time"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "end_time",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "time_entries",
+            "name": "end_time"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tasks",
+            "name": "title"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "3ff03174f8cec9821c4c2b49c32c201ff6da8d3acfd6592d9942373b09a5d9dc"
+}

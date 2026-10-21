@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT start_time, note, owner_device_id FROM breaks\n         WHERE user_id = $1 AND end_time IS NULL AND deleted_at IS NULL\n         ORDER BY start_time DESC, id DESC\n         LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "start_time",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "breaks",
+            "name": "start_time"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "note",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "breaks",
+            "name": "note"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "owner_device_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "breaks",
+            "name": "owner_device_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "a4125b8072066e3225cdd13180669692966448b593b28825874bee63a59b49c6"
+}

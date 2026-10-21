@@ -162,7 +162,7 @@ pub fn build(entries: &[Billed], tz: Tz) -> BTreeMap<String, Vec<ClientMonth>> {
                 })
                 .collect();
             // stable: equal totals keep the client order they were found in
-            clients.sort_by(|a, b| b.ms.cmp(&a.ms));
+            clients.sort_by_key(|c| std::cmp::Reverse(c.ms));
             (month, clients)
         })
         .collect()
