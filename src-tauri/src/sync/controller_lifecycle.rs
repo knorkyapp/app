@@ -16,6 +16,7 @@ use super::{
     StatusSnapshot, StatusTracker, SyncController, SyncState, SyncStatusView, TICK,
 };
 use crate::sync::connector::{Paused, SyncConnector, Turn};
+use crate::sync::diagnostics::{now, ErrorSince};
 use rusqlite::Connection;
 
 impl SyncController {
@@ -59,6 +60,7 @@ impl SyncController {
             api,
             turn,
             paused,
+            credentials: self.shared.credentials.clone(),
         };
         db.connect(SyncOptions::new(connector)).await?;
         state.connected = true;
@@ -108,6 +110,7 @@ impl SyncController {
         // Before anything that waits: nothing new may go out from here on.
         self.shared.turns.end();
         stop_watcher(state).await;
+        *self.shared.details.lock().unwrap() = None;
         db.disconnect().await?;
         state.connected = false;
         Ok(())
@@ -182,6 +185,7 @@ pub(super) async fn stop_watcher(state: &mut State) {
 async fn watch(db: PowerSyncDatabase, shared: Arc<Shared>) {
     let mut current = db.status();
     let mut tracker = StatusTracker::new(StatusSnapshot::of(&current, true).last_synced_at);
+    let mut since = ErrorSince::default();
     let mut statuses = pin!(db.watch_status());
     let mut tables = pin!(db.watch_tables(false, ["ps_crud", "sync_rejections"]));
     loop {
@@ -195,11 +199,13 @@ async fn watch(db: PowerSyncDatabase, shared: Arc<Shared>) {
         let paused = shared.paused.load(Ordering::SeqCst);
         let snapshot = StatusSnapshot::of(&current, true);
         let (view, applied) = tracker.step(&snapshot, pending, rejected, paused, Instant::now());
+        *shared.details.lock().unwrap() = Some(since.step(tracker.shown(), &now()));
         shared.publish(view);
         if applied {
             shared.events.applied();
         }
         if paused {
+            *shared.details.lock().unwrap() = None;
             break;
         }
         tokio::select! {

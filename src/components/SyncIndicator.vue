@@ -9,13 +9,14 @@ import { useSyncStatusLabel } from '@/composables/useSyncStatusLabel'
 import { formatRelativeTime } from '@/utils/datetime'
 import { useIsPhone } from '@/composables/useIsPhone'
 import SyncPendingDialog from '@/components/SyncPendingDialog.vue'
+import SyncPanel from '@/components/sync/SyncPanel.vue'
+import { useUiStore } from '@/stores/ui'
 
 /**
  * Sync in the status bar, whenever signed in: one icon for the status, its
- * words in the tooltip and for screen readers (*Sync is off* too, linking to
- * where it is turned on), the refused changes when there are any, and
- * *Resync from the server* when stuck. Those two stay words: they are what
- * the user acts on.
+ * words in the tooltip and for screen readers, opening the sync details
+ * (`SyncPanel`); the refused changes when there are any, and *Resync from
+ * the server* when stuck. Those two stay words: they are what the user acts on.
  *
  * The one place the resync's pending question is shown: the status bar is
  * always there, and the resync flow is the sync store's, shared with
@@ -24,6 +25,7 @@ import SyncPendingDialog from '@/components/SyncPendingDialog.vue'
 const account = useAccountStore()
 const sync = useSyncStore()
 const settings = useSettingsStore()
+const ui = useUiStore()
 const { t } = useI18n()
 const label = useSyncStatusLabel()
 // A phone's status bar has room for neither phrase: the resync says it in
@@ -62,17 +64,19 @@ const title = computed(() => {
 
 <template>
   <span v-if="visible && label" class="sync" data-test="sync-indicator">
-    <RouterLink
-      to="/settings/account"
+    <button
+      type="button"
       class="sb-item sync-label"
       :class="label.tone"
       :title="title"
       :aria-label="label.text"
+      aria-haspopup="dialog"
       data-test="sync-label"
       @mouseenter="hoveredAt = Date.now()"
+      @click="ui.openSyncPanel()"
     >
       <component :is="icon" :size="14" :class="{ spin: label.tone === 'busy' }" />
-    </RouterLink>
+    </button>
     <button
       v-if="stuck"
       type="button"
@@ -99,6 +103,10 @@ const title = computed(() => {
       <template v-else>{{ $t('sync.notSaved', rejections) }}</template>
     </RouterLink>
 
+    <!-- out of the status bar: the panel covers the whole window, the bar too -->
+    <Teleport to="body">
+      <SyncPanel v-if="ui.syncPanelOpen" @close="ui.closeSyncPanel()" />
+    </Teleport>
     <SyncPendingDialog
       v-if="sync.resyncPending !== null"
       action="resync"

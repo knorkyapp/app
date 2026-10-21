@@ -221,6 +221,9 @@ export class ErrorClock {
 /** The watcher's memory between two status updates. */
 export class StatusTracker {
   private readonly errors = new ErrorClock()
+  /** The snapshot the last view was computed from, the wedged upload error
+   *  included: what the sync details show. */
+  private last: StatusSnapshot = IDLE_SNAPSHOT
 
   /** Starts from what the database already reports, so a relaunch does not
    *  announce the last sync as news. */
@@ -238,9 +241,15 @@ export class StatusTracker {
     const wedged = this.errors.wedgedUpload()
     // Between two attempts: keep saying what is wrong.
     const shown = s.uploadError === null && wedged ? { ...s, uploadError: wedged } : s
+    this.last = shown
     const view = statusView(shown, pending, rejections, paused, age)
     const applied = s.lastSyncedAt !== null && s.lastSyncedAt !== this.lastSyncedAt
     if (applied) this.lastSyncedAt = s.lastSyncedAt
     return { view, applied }
+  }
+
+  /** The snapshot the last view was computed from. */
+  shown(): StatusSnapshot {
+    return this.last
   }
 }

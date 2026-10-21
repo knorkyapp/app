@@ -1040,6 +1040,7 @@ pub fn run() {
             sync::commands::sync_disable,
             sync::commands::sync_reset,
             sync::commands::sync_status,
+            sync::commands::sync_diagnostics,
             sync::commands::sync_first_sync_pending,
             sync::commands::sync_rejections,
             sync::commands::sync_dismiss_rejection,

@@ -522,3 +522,73 @@ describe('the published status', () => {
     expect(online).toHaveLength(1)
   })
 })
+
+describe('the sync details', () => {
+  const tick = () => new Promise((r) => setTimeout(r, 0))
+
+  it('say sync is off, with the markers and no stream, before sign-in', async () => {
+    const h = await harness()
+    h.markers.values.pausedFor = 3
+    const d = await h.controller.diagnostics()
+    expect(d).toMatchObject({
+      platform: 'web',
+      connected: false,
+      subject: null,
+      pausedForProtocol: 3,
+      protocol: PROTOCOL,
+      needsResync: false,
+      deviceId: 'device-1',
+      apiUrl: null,
+      stream: null,
+      queue: { total: 0, entries: [] },
+      logDir: null,
+    })
+  })
+
+  it('show the stream, the account, the address and the queue once connected', async () => {
+    const h = await harness()
+    await enabled(h)
+    h.ps.setStatus({ connected: true })
+    workspace(h, 'w', 'New')
+    await tick()
+    const d = await h.controller.diagnostics()
+    expect(d.connected).toBe(true)
+    expect(d.subject).toBe('user-1')
+    expect(d.enabledFor).toBe('user-1')
+    expect(d.apiUrl).toBe('https://api.example')
+    expect(d.stream).toMatchObject({ connected: true, downloadError: null, uploadError: null })
+    expect(d.queue.total).toBe(1)
+    expect(d.queue.entries[0]).toMatchObject({ op: 'PUT', table: 'workspaces', rowId: 'w' })
+    expect(d.queue.entries[0].data).toMatchObject({ name: 'New' })
+  })
+
+  it('keep the time an error first showed while it lasts', async () => {
+    let now = Date.parse('2026-10-21T10:00:00.000Z')
+    const h = await harness()
+    ;(h.controller as unknown as { platform: { now: () => number } }).platform.now = () => now
+    await enabled(h)
+    h.ps.setStatus({ connected: false, downloadError: new TypeError('Failed to fetch') })
+    await tick()
+    now += 60_000
+    h.ps.setStatus({ downloadError: new Error('bad checkpoint') })
+    await tick()
+    const d = await h.controller.diagnostics()
+    expect(d.stream?.downloadError).toEqual({
+      message: 'bad checkpoint',
+      kind: 'persistent',
+      since: '2026-10-21T10:00:00.000Z',
+    })
+    expect(d.stream?.observedAt).toBe('2026-10-21T10:01:00.000Z')
+  })
+
+  it('drop the stream once sync is signed out here', async () => {
+    const h = await harness()
+    await enabled(h)
+    h.ps.setStatus({ connected: true })
+    await tick()
+    await h.controller.disable(true)
+    const d = await h.controller.diagnostics()
+    expect(d.connected).toBe(false)
+    expect(d.stream).toBeNull()
+  })
+})

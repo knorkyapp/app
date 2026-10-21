@@ -271,6 +271,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/sync': RouteRecordInfo<
+      '/sync',
+      '/sync',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/task/[id]/edit': RouteRecordInfo<
       '/task/[id]/edit',
       '/task/:id/edit',
@@ -518,6 +525,12 @@ declare module 'vue-router/auto-routes' {
     'src/pages/settings/workspaces.vue': {
       routes:
         | '/settings/workspaces'
+      views:
+        | never
+    }
+    'src/pages/sync.vue': {
+      routes:
+        | '/sync'
       views:
         | never
     }

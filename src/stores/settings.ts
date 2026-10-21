@@ -59,6 +59,8 @@ const STRIP_ISSUE_REFERENCE_KEY = settingKey('stripIssueReference')
 const ISSUE_STATUS_SYNC_KEY = settingKey('issueStatusSync')
 const LINK_GITHUB_FROM_LINEAR_KEY = settingKey('linkGithubFromLinear')
 const AUTO_DOWNLOAD_UPDATES_KEY = settingKey('autoDownloadUpdates')
+const SYNC_EXPERT_KEY = settingKey('syncExpertMode')
+const SYNC_EXPERT_UNLOCKED_KEY = settingKey('syncExpertUnlocked')
 const WORK_GOAL_KEY = settingKey('workGoalId')
 const WORK_GOAL_BAR_KEY = settingKey('workGoalBar')
 const ADD_SOUND_KEY = settingKey('addSound')
@@ -104,6 +106,11 @@ export const useSettingsStore = defineStore('settings', () => {
   const linkGithubFromLinear = ref(true)
   /** Desktop: download a new version as soon as it is found, not on request. */
   const autoDownloadUpdates = ref(false)
+  // The sync details open on the expert view: every raw detail, for developers.
+  const syncExpertMode = ref(false)
+  // Seven clicks on the app version in the sync details unlock expert mode;
+  // until then its switch is not offered.
+  const syncExpertUnlocked = ref(false)
   // Which goal of the selected client the work-goal card measures against —
   // the bar in the collapsed card and the month plan in the expanded one.
   // null = "whichever is the next unreached one", which is what an untouched
@@ -250,6 +257,12 @@ export const useSettingsStore = defineStore('settings', () => {
   watch(autoDownloadUpdates, (v) => {
     if (isLoaded.value) void settingsPersistence.set(AUTO_DOWNLOAD_UPDATES_KEY, v)
   })
+  watch(syncExpertMode, (v) => {
+    if (isLoaded.value) void settingsPersistence.set(SYNC_EXPERT_KEY, v)
+  })
+  watch(syncExpertUnlocked, (v) => {
+    if (isLoaded.value) void settingsPersistence.set(SYNC_EXPERT_UNLOCKED_KEY, v)
+  })
   watch(workGoalId, (v) => {
     if (isLoaded.value) void settingsPersistence.set(WORK_GOAL_KEY, v)
   })
@@ -339,6 +352,10 @@ export const useSettingsStore = defineStore('settings', () => {
     if (typeof lgl === 'boolean') linkGithubFromLinear.value = lgl
     const adu = await settingsPersistence.get<boolean>(AUTO_DOWNLOAD_UPDATES_KEY)
     if (typeof adu === 'boolean') autoDownloadUpdates.value = adu
+    const sem = await settingsPersistence.get<boolean>(SYNC_EXPERT_KEY)
+    if (typeof sem === 'boolean') syncExpertMode.value = sem
+    const seu = await settingsPersistence.get<boolean>(SYNC_EXPERT_UNLOCKED_KEY)
+    if (typeof seu === 'boolean') syncExpertUnlocked.value = seu
     const wg = await settingsPersistence.get<string>(WORK_GOAL_KEY)
     if (typeof wg === 'string') workGoalId.value = wg
     const wgb = await settingsPersistence.get<string>(WORK_GOAL_BAR_KEY)
@@ -381,6 +398,8 @@ export const useSettingsStore = defineStore('settings', () => {
     issueStatusSync,
     linkGithubFromLinear,
     autoDownloadUpdates,
+    syncExpertMode,
+    syncExpertUnlocked,
     workGoalId,
     workGoalBar,
     addSound,

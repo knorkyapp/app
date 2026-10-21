@@ -79,6 +79,11 @@ export class SyncApi {
     return this.client.send(path, init, timeoutMs)
   }
 
+  /** The address every request goes to, as configured. */
+  get base(): string {
+    return this.options.base.replace(/\/+$/, '')
+  }
+
   /** `GET /sync/token`: what PowerSync needs to open its stream. */
   async powersyncToken(): Promise<{ endpoint: string; token: string }> {
     const body = await this.send('/sync/token', { method: 'GET' })

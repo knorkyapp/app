@@ -129,6 +129,10 @@ export function createWebSyncBackend(): SyncBackend {
       const rt = await webRuntime()
       return rt ? rt.controller.firstSyncPending() : false
     },
+    async diagnostics() {
+      const rt = await webRuntime()
+      return rt ? rt.controller.diagnostics() : null
+    },
     async rejections(includeDismissed) {
       const rt = await webRuntime()
       return rt ? rt.controller.rejections(includeDismissed) : []
