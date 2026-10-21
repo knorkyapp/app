@@ -1,18 +1,27 @@
-// Checking, keeping and playing back the user's own sound for a moment.
+// Checking, keeping and playing back the user's own sounds for a moment.
 import type { SoundEvent } from './catalog'
-import { deleteCustomSound, loadCustomSound, storeCustomSound } from './customSoundStore'
+import { deleteCustomSound, loadCustomSounds, storeCustomSound } from './customSoundStore'
 
 /** A notification sound needs neither more room nor more time than this. */
 export const MAX_CUSTOM_SOUND_BYTES = 1_000_000
 export const MAX_CUSTOM_SOUND_SECONDS = 5
+/** Enough for variety; every file stays in the browser's storage. */
+export const MAX_CUSTOM_SOUNDS = 10
 const PROBE_TIMEOUT_MS = 5_000
 
-export type CustomSoundProblem = 'tooBig' | 'tooLong' | 'unreadable'
+export type CustomSoundProblem = 'tooBig' | 'tooLong' | 'unreadable' | 'tooMany'
 
 export class CustomSoundError extends Error {
   constructor(readonly problem: CustomSoundProblem) {
     super(`custom sound rejected: ${problem}`)
   }
+}
+
+/** One of a moment's own files, ready to play. */
+export interface CustomSoundFile {
+  id: string
+  name: string
+  url: string
 }
 
 /**
@@ -43,67 +52,97 @@ export function __setDurationProbe(fn: (url: string) => Promise<number>): void {
   probe = fn
 }
 
-// Object URLs of the stored files, made once per session: playing a sound
-// must not wait for the database each time.
-const urls = new Map<SoundEvent, string | null>()
+// The files of each moment with object URLs, made once per session: playing
+// a sound must not wait for the database each time.
+const files = new Map<SoundEvent, readonly CustomSoundFile[]>()
+// Each moment's read in flight, so two callers share one set of URLs.
+const loading = new Map<SoundEvent, Promise<readonly CustomSoundFile[]>>()
 
 function urlFor(bytes: ArrayBuffer, type: string): string {
   return URL.createObjectURL(new Blob([bytes], { type }))
 }
 
-function forget(event: SoundEvent): void {
-  const url = urls.get(event)
-  if (url) URL.revokeObjectURL(url)
-  urls.delete(event)
+// The time part of the last id, so two files added in one millisecond
+// still sort in the order they came.
+let lastStamp = 0
+
+// Sorts in the order files were added, after the "0" a version-1 file got.
+// The random tail keeps two tabs that add at once from sharing an id.
+function newId(): string {
+  lastStamp = Math.max(Date.now(), lastStamp + 1)
+  return lastStamp.toString(36).padStart(9, '0') + Math.random().toString(36).slice(2, 6)
 }
 
-/** Checks a picked file and keeps it as this moment's sound. Throws CustomSoundError. */
-export async function saveCustomSound(event: SoundEvent, file: File): Promise<void> {
-  if (file.size > MAX_CUSTOM_SOUND_BYTES) throw new CustomSoundError('tooBig')
-  const bytes = await file.arrayBuffer()
-  const url = urlFor(bytes, file.type)
+/** The files of this moment, oldest first; an empty list when it has none. */
+export function customSounds(event: SoundEvent): Promise<readonly CustomSoundFile[]> {
+  const known = files.get(event)
+  if (known) return Promise.resolve(known)
+  let read = loading.get(event)
+  if (!read) {
+    read = loadCustomSounds(event)
+      .then((stored) => {
+        const list = stored.map((s) => ({ id: s.id, name: s.name, url: urlFor(s.bytes, s.type) }))
+        files.set(event, list)
+        return list
+      })
+      .finally(() => loading.delete(event))
+    loading.set(event, read)
+  }
+  return read
+}
+
+/** Refuses audio at `url` that cannot play here or lasts too long. Throws CustomSoundError. */
+async function check(url: string): Promise<void> {
   let seconds: number
   try {
     seconds = await probe(url)
   } catch {
-    URL.revokeObjectURL(url)
     throw new CustomSoundError('unreadable')
   }
   // a stream without an end reports Infinity; NaN means no duration at all
-  if (!Number.isFinite(seconds)) {
-    URL.revokeObjectURL(url)
-    throw new CustomSoundError('unreadable')
+  if (!Number.isFinite(seconds)) throw new CustomSoundError('unreadable')
+  if (seconds > MAX_CUSTOM_SOUND_SECONDS) throw new CustomSoundError('tooLong')
+}
+
+/** Checks a picked file and adds it to this moment's sounds. Throws CustomSoundError. */
+export async function addCustomSound(event: SoundEvent, file: File): Promise<CustomSoundFile> {
+  if ((await customSounds(event)).length >= MAX_CUSTOM_SOUNDS) {
+    throw new CustomSoundError('tooMany')
   }
-  if (seconds > MAX_CUSTOM_SOUND_SECONDS) {
+  if (file.size > MAX_CUSTOM_SOUND_BYTES) throw new CustomSoundError('tooBig')
+  const bytes = await file.arrayBuffer()
+  const url = urlFor(bytes, file.type)
+  try {
+    await check(url)
+    const id = newId()
+    await storeCustomSound(event, id, { name: file.name, type: file.type, bytes })
+    const added = { id, name: file.name, url }
+    files.set(event, [...(await customSounds(event)), added])
+    return added
+  } catch (err) {
     URL.revokeObjectURL(url)
-    throw new CustomSoundError('tooLong')
+    throw err
   }
-  await storeCustomSound(event, { name: file.name, type: file.type, bytes })
-  forget(event)
-  urls.set(event, url)
 }
 
-export async function removeCustomSound(event: SoundEvent): Promise<void> {
-  await deleteCustomSound(event)
-  forget(event)
-  urls.set(event, null)
-}
-
-/** The playable URL of this moment's own sound, or null when there is none. */
-export async function customSoundUrl(event: SoundEvent): Promise<string | null> {
-  if (urls.has(event)) return urls.get(event) ?? null
-  const sound = await loadCustomSound(event)
-  const url = sound ? urlFor(sound.bytes, sound.type) : null
-  urls.set(event, url)
-  return url
-}
-
-/** The name of this moment's own file, for Settings; null when there is none. */
-export async function customSoundName(event: SoundEvent): Promise<string | null> {
-  return (await loadCustomSound(event))?.name ?? null
+export async function removeCustomSound(event: SoundEvent, id: string): Promise<void> {
+  await deleteCustomSound(event, id)
+  // a read in flight started before the delete still lists the file
+  await loading.get(event)?.catch(() => null)
+  // nothing read yet: the next read finds the file gone
+  const list = files.get(event)
+  if (!list) return
+  const gone = list.find((f) => f.id === id)
+  if (gone) URL.revokeObjectURL(gone.url)
+  files.set(
+    event,
+    list.filter((f) => f.id !== id),
+  )
 }
 
 /** Tests only. */
 export function __forgetCustomSoundUrls(): void {
-  for (const event of [...urls.keys()]) forget(event)
+  for (const list of files.values()) for (const f of list) URL.revokeObjectURL(f.url)
+  files.clear()
+  loading.clear()
 }

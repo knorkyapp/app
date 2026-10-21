@@ -1,8 +1,8 @@
 // Short sounds for what the user does. Which sound each moment makes, if any,
 // is picked in Settings › Sounds; every moment is silent until then.
 import { useSettingsStore } from '@/stores/settings'
-import { SOUND_CUSTOM, SOUND_OFF, type SoundEvent, type SoundId } from './catalog'
-import { customSoundUrl } from './customSound'
+import { SOUND_CUSTOM, SOUND_OFF, SOUND_SETTINGS, type SoundEvent, type SoundId } from './catalog'
+import { customSounds, type CustomSoundFile } from './customSound'
 import { createLogger } from '@/utils/log'
 
 const log = createLogger('sound')
@@ -41,7 +41,7 @@ function play(url: string | null | undefined, what: string): void {
 /** Plays the sound picked for this moment, if any. Never throws: a sound must not stop the action. */
 export function playSoundEffect(event: SoundEvent): void {
   const settings = useSettingsStore()
-  const choice = event === 'start' ? settings.startSound : settings.doneSound
+  const choice = settings[SOUND_SETTINGS[event]]
   if (choice === SOUND_OFF) return
   const now = Date.now()
   const last = lastPlayedAt.get(event)
@@ -51,9 +51,29 @@ export function playSoundEffect(event: SoundEvent): void {
   else play(soundUrl(choice), choice)
 }
 
-async function playCustom(event: SoundEvent): Promise<void> {
+// The own file each moment played last, so the next one differs.
+const lastCustom = new Map<SoundEvent, string>()
+
+/**
+ * One file at random; with more than one, never the one played last, so
+ * the same sound does not come twice in a row.
+ */
+export function pickCustomSound(
+  files: readonly CustomSoundFile[],
+  lastId: string | undefined,
+  random: () => number = Math.random,
+): CustomSoundFile | undefined {
+  const pool = files.length > 1 ? files.filter((f) => f.id !== lastId) : files
+  return pool[Math.floor(random() * pool.length)]
+}
+
+async function playCustom(event: SoundEvent, id?: string): Promise<void> {
   try {
-    play(await customSoundUrl(event), `own ${event}`)
+    const files = await customSounds(event)
+    const file = id ? files.find((f) => f.id === id) : pickCustomSound(files, lastCustom.get(event))
+    if (!file) return
+    lastCustom.set(event, file.id)
+    play(file.url, `own ${event}`)
   } catch (err) {
     log.warn(`could not read the own ${event} sound`, err)
   }
@@ -64,7 +84,10 @@ export function previewSound(id: SoundId): void {
   play(soundUrl(id), id)
 }
 
-/** Plays this moment's own sound, if it has one: the preview in Settings. */
-export function previewCustomSound(event: SoundEvent): Promise<void> {
-  return playCustom(event)
+/**
+ * Plays one of this moment's own files, if it has any: the one with `id`, or
+ * one at random as the moment itself would. The preview in Settings.
+ */
+export function previewCustomSound(event: SoundEvent, id?: string): Promise<void> {
+  return playCustom(event, id)
 }

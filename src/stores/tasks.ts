@@ -285,6 +285,7 @@ export const useTasksStore = defineStore('tasks', () => {
     try {
       const repo = await getRepository()
       const task = await repo.createTask(input)
+      playSoundEffect('add')
       if (!projectId.value) projectId.value = input.projectId
       await reload()
       return task

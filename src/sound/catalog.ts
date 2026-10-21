@@ -7,7 +7,7 @@ export type SoundId = (typeof SOUNDS)[number]
 
 /** No sound: what every moment starts with. */
 export const SOUND_OFF = 'off'
-/** The user's own file for that moment (customSound.ts). */
+/** The user's own files for that moment, one played at random (customSound.ts). */
 export const SOUND_CUSTOM = 'custom'
 export type SoundChoice = SoundId | typeof SOUND_OFF | typeof SOUND_CUSTOM
 
@@ -19,6 +19,13 @@ export function isSoundChoice(v: unknown): v is SoundChoice {
   )
 }
 
-/** The moments that can make a sound. */
-export const SOUND_EVENTS = ['start', 'done'] as const
+/** The moments that can make a sound, in the order Settings lists them. */
+export const SOUND_EVENTS = ['add', 'start', 'done'] as const
 export type SoundEvent = (typeof SOUND_EVENTS)[number]
+
+/** The settings-store field holding each moment's choice. */
+export const SOUND_SETTINGS = {
+  add: 'addSound',
+  start: 'startSound',
+  done: 'doneSound',
+} as const satisfies Record<SoundEvent, string>
