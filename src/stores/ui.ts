@@ -28,6 +28,8 @@ export const useUiStore = defineStore('ui', () => {
   const recordingKeys = ref(false)
   /** On a phone, the sidebar slides in over the content while this is set. */
   const drawerOpen = ref(false)
+  /** The sync details, opened from the sync button in the status bar. */
+  const syncPanelOpen = ref(false)
   /**
    * The running task left the title bar for the floating player: the bar had
    * no room for it (a phone, or a narrow window). Set by the title bar, which
@@ -90,6 +92,12 @@ export const useUiStore = defineStore('ui', () => {
   function closeDrawer() {
     drawerOpen.value = false
   }
+  function openSyncPanel() {
+    syncPanelOpen.value = true
+  }
+  function closeSyncPanel() {
+    syncPanelOpen.value = false
+  }
 
   return {
     searchOpen,
@@ -112,5 +120,8 @@ export const useUiStore = defineStore('ui', () => {
     setRecordingKeys,
     openDrawer,
     closeDrawer,
+    syncPanelOpen,
+    openSyncPanel,
+    closeSyncPanel,
   }
 })

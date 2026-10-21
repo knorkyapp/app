@@ -11,6 +11,12 @@ const APP_NAME: string = JSON.parse(
   readFileSync(new URL('./src/config/app-identity.json', import.meta.url), 'utf8'),
 ).name
 
+// The version the release script keeps in package.json, the same as the
+// desktop's (src-tauri/tauri.conf.json): what the app shows as its own.
+const APP_VERSION: string = JSON.parse(
+  readFileSync(new URL('./package.json', import.meta.url), 'utf8'),
+).version
+
 // One id per build. The app knows its own, and `version.json` beside it tells
 // an open tab which build the server has now (src/platform/webUpdate.ts).
 const BUILD_ID = Date.now().toString(36)
@@ -31,7 +37,12 @@ export default defineConfig({
     },
     {
       name: 'build-id',
-      config: () => ({ define: { __BUILD_ID__: JSON.stringify(BUILD_ID) } }),
+      config: () => ({
+        define: {
+          __BUILD_ID__: JSON.stringify(BUILD_ID),
+          __APP_VERSION__: JSON.stringify(APP_VERSION),
+        },
+      }),
       generateBundle() {
         this.emitFile({
           type: 'asset',

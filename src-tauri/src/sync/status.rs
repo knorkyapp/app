@@ -58,13 +58,15 @@ impl SyncStatusView {
 }
 
 /// What waiting does for an error.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
 pub enum ErrorKind {
     /// The server could not be reached or answered `5xx`/`429`: that is
     /// "offline", not "stuck", however long it lasts.
     Transient,
     /// The sign-in was refused, after the one forced token refresh the API
     /// client already tried: only signing in again helps.
+    #[serde(rename = "signin")]
     SignIn,
     /// Anything else. Lasting [`STUCK_AFTER`], it is "stuck".
     Persistent,
@@ -301,6 +303,9 @@ fn age(since: Instant, now: Instant) -> Duration {
 pub struct StatusTracker {
     errors: ErrorClock,
     last_synced_at: Option<String>,
+    /// The snapshot the last view was computed from, the wedged upload
+    /// error included: what the sync details show.
+    shown: StatusSnapshot,
 }
 
 impl StatusTracker {
@@ -310,7 +315,13 @@ impl StatusTracker {
         Self {
             errors: ErrorClock::default(),
             last_synced_at,
+            shown: StatusSnapshot::default(),
         }
+    }
+
+    /// The snapshot the last view was computed from.
+    pub fn shown(&self) -> &StatusSnapshot {
+        &self.shown
     }
 
     /// The view for `s`, and whether new changes have been applied since the
@@ -324,17 +335,15 @@ impl StatusTracker {
         now: Instant,
     ) -> (SyncStatusView, bool) {
         let age = self.errors.observe(s, pending, now);
-        let view = match (&s.upload_error, self.errors.wedged_upload()) {
+        self.shown = match (&s.upload_error, self.errors.wedged_upload()) {
             // Between two attempts: keep saying what is wrong.
-            (None, Some(wedged)) => {
-                let shown = StatusSnapshot {
-                    upload_error: Some(wedged.clone()),
-                    ..s.clone()
-                };
-                status_view(&shown, pending, rejections, paused, age)
-            }
-            _ => status_view(s, pending, rejections, paused, age),
+            (None, Some(wedged)) => StatusSnapshot {
+                upload_error: Some(wedged.clone()),
+                ..s.clone()
+            },
+            _ => s.clone(),
         };
+        let view = status_view(&self.shown, pending, rejections, paused, age);
         let applied = s.last_synced_at.is_some() && s.last_synced_at != self.last_synced_at;
         if applied {
             self.last_synced_at = s.last_synced_at.clone();

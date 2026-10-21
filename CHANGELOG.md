@@ -6,6 +6,14 @@ page.
 
 ## Unreleased
 
+- Click the sync icon in the status bar to see the sync details: what the
+  status means and what to do about it, how many changes wait or were not
+  saved, a connection test, what happened since the app started, and the
+  app's version. The details also have a page of their own; open it from
+  the panel's top corner, or from Settings → Account → "Sync details".
+- Click the app version there seven times to turn on expert mode: every
+  sync detail, down to each waiting change and the server's address, to
+  copy for a bug report.
 - Own sounds: choose several files for one moment, and each time one of
   them plays at random, never the same one twice in a row. Up to ten per
   moment; each file can be played or removed on its own.

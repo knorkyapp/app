@@ -31,7 +31,9 @@ function setup(status: Partial<SyncStatusView> | null, signedIn = true) {
   sync.resync = resync
   const cancelResync = vi.fn()
   sync.cancelResync = cancelResync
-  const wrapper = mount(SyncIndicator, { global: { stubs: { RouterLink: RouterLinkStub } } })
+  const wrapper = mount(SyncIndicator, {
+    global: { stubs: { RouterLink: RouterLinkStub, teleport: true } },
+  })
   return { wrapper, sync, resync, cancelResync }
 }
 
@@ -90,12 +92,14 @@ describe('SyncIndicator', () => {
    * A device signed in before sync existed has it off and never turns it on
    * by itself; it has to be visible, and lead to where it is turned on.
    */
-  it('says sync is off while signed in, linking to where it is turned on', () => {
+  it('says sync is off while signed in, its details leading to where it is turned on', async () => {
     const { wrapper } = setup({ state: 'off' })
 
     expect(label(wrapper)).toBe('Sync is off')
-    expect(wrapper.getComponent(RouterLinkStub).props('to')).toBe('/settings/account')
     expect(wrapper.get('[data-test="sync-label"]').classes()).toContain('quiet')
+    await wrapper.get('[data-test="sync-label"]').trigger('click')
+    const account = wrapper.getComponent<typeof RouterLinkStub>('[data-test="sync-hero-account"]')
+    expect(account.props('to')).toBe('/settings/account')
   })
 
   it('shows the status as an icon, its words only in the tooltip', () => {
@@ -133,10 +137,14 @@ describe('SyncIndicator', () => {
     expect(wrapper.find('[data-test="sync-indicator"]').exists()).toBe(false)
   })
 
-  it('links the label to the sync settings', () => {
+  it('opens the sync details from the label, and closes them again', async () => {
     const { wrapper } = setup({ state: 'paused' })
 
-    expect(wrapper.getComponent(RouterLinkStub).props('to')).toBe('/settings/account')
+    expect(wrapper.find('[data-test="sync-panel"]').exists()).toBe(false)
+    await wrapper.get('[data-test="sync-label"]').trigger('click')
+    expect(wrapper.find('[data-test="sync-panel"]').exists()).toBe(true)
+    await wrapper.get('[data-test="sync-panel-close"]').trigger('click')
+    expect(wrapper.find('[data-test="sync-panel"]').exists()).toBe(false)
   })
 
   it('adds the refused changes, linking to the list', () => {

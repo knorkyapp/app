@@ -81,6 +81,7 @@ function routesFor(ids) {
     '/history',
     '/calendar',
     '/issues',
+    '/sync',
     '/report',
     `/report/${month}`,
     `/invoice/${ids.client}/${month}`,

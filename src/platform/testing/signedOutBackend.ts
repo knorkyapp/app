@@ -23,6 +23,7 @@ export function signedOutBackend(): SyncBackend {
     reset: refuse,
     status: async () => offView(),
     firstSyncPending: async () => false,
+    diagnostics: async () => null,
     rejections: async () => [],
     dismissRejection: refuse,
     history: async () => [],

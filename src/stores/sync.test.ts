@@ -374,6 +374,53 @@ describe('sync store', () => {
     })
   })
 
+  it('logs what happens to sync: status, queue, landed changes, resync', async () => {
+    const sync = await freshStore()
+    await sync.load()
+    fire(SYNC_STATUS_EVENT, { ...OFF, state: 'online', pending: 2 })
+    fire(SYNC_APPLIED_EVENT, null)
+    fire(SYNC_STATUS_EVENT, { ...OFF, state: 'offline', message: 'Failed to fetch', pending: 2 })
+    answers.sync_reset = null
+    await sync.resync()
+    expect(sync.events.map((e) => [e.kind, e.state ?? e.count ?? e.message ?? null])).toEqual([
+      ['state', 'off'],
+      ['state', 'online'],
+      ['queued', 2],
+      ['received', 1],
+      ['state', 'offline'],
+      ['error', 'Failed to fetch'],
+      ['resyncStarted', null],
+      ['resyncDone', null],
+    ])
+    expect(sync.events.every((e) => !Number.isNaN(Date.parse(e.at)))).toBe(true)
+  })
+
+  it('logs a resync that failed, with why', async () => {
+    answers.sync_reset = () => {
+      throw new Error('server down')
+    }
+    const sync = await freshStore()
+    await sync.resync()
+    expect(sync.events.slice(-1)[0]).toMatchObject({ kind: 'resyncFailed', message: 'server down' })
+  })
+
+  it('does not log a resync that asks about waiting changes as failed', async () => {
+    answers.sync_reset = () => {
+      throw new Error('PENDING:3')
+    }
+    const sync = await freshStore()
+    await sync.resync()
+    expect(sync.resyncPending).toBe(3)
+    expect(sync.events.map((e) => e.kind)).toEqual(['resyncStarted'])
+  })
+
+  it('asks the platform for the sync details', async () => {
+    answers.sync_diagnostics = { platform: 'desktop', queue: { total: 0, entries: [] } }
+    const sync = await freshStore()
+    expect(await sync.diagnostics()).toMatchObject({ platform: 'desktop' })
+    expect(calls).toContainEqual({ cmd: 'sync_diagnostics', args: undefined })
+  })
+
   describe('resync', () => {
     it('resyncs and leaves nothing pending', async () => {
       answers.sync_reset = null
