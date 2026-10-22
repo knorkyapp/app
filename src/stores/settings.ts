@@ -52,6 +52,7 @@ const FONT_KEY = settingKey('font')
 const CLOCK_STYLE_KEY = settingKey('clockStyle')
 const CLIENT_ORDER_KEY = settingKey('clientOrder')
 const COARSE_DONE_GROUPING_KEY = settingKey('coarseDoneGrouping')
+const BREAKS_ENABLED_KEY = settingKey('breaksEnabled')
 const COLLAPSED_WORKSPACES_KEY = settingKey('collapsedWorkspaceIds')
 const COLLAPSED_VIEW_GROUPS_KEY = settingKey('collapsedViewGroupIds')
 const WORKSPACE_ORDER_KEY = settingKey('workspaceOrder')
@@ -92,6 +93,7 @@ export const useSettingsStore = defineStore('settings', () => {
   const clockStyle = ref<ClockStyle>(DEFAULT_CLOCK_STYLE) // how the live clocks are drawn
   const clientOrder = ref<string[]>([]) // sidebar client order (ids); missing ids sort last
   const coarseDoneGrouping = ref(true) // done tasks grouped into broad ranges vs. granular relative dates
+  const breaksEnabled = ref(false) // "Took a break" among the answers after time away
   const collapsedWorkspaceIds = ref<string[]>([]) // sidebar workspace sections collapsed by the user (ids)
   // workspace ids whose saved-view group in the sidebar is folded away. Keyed by
   // workspace, not by group, because a workspace has exactly one such group.
@@ -232,6 +234,9 @@ export const useSettingsStore = defineStore('settings', () => {
   watch(coarseDoneGrouping, (v) => {
     if (isLoaded.value) void settingsPersistence.set(COARSE_DONE_GROUPING_KEY, v)
   })
+  watch(breaksEnabled, (v) => {
+    if (isLoaded.value) void settingsPersistence.set(BREAKS_ENABLED_KEY, v)
+  })
   watch(collapsedWorkspaceIds, (v) => {
     if (isLoaded.value) void settingsPersistence.set(COLLAPSED_WORKSPACES_KEY, v)
   })
@@ -326,6 +331,8 @@ export const useSettingsStore = defineStore('settings', () => {
     }
     const cdg = await settingsPersistence.get<boolean>(COARSE_DONE_GROUPING_KEY)
     if (typeof cdg === 'boolean') coarseDoneGrouping.value = cdg
+    const be = await settingsPersistence.get<boolean>(BREAKS_ENABLED_KEY)
+    if (typeof be === 'boolean') breaksEnabled.value = be
     const cw = await settingsPersistence.get<unknown>(COLLAPSED_WORKSPACES_KEY)
     if (Array.isArray(cw) && cw.every((x) => typeof x === 'string')) {
       collapsedWorkspaceIds.value = cw as string[]
@@ -391,6 +398,7 @@ export const useSettingsStore = defineStore('settings', () => {
     clockStyle,
     clientOrder,
     coarseDoneGrouping,
+    breaksEnabled,
     collapsedWorkspaceIds,
     collapsedViewGroupIds,
     workspaceOrder,
