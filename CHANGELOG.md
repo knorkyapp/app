@@ -19,6 +19,8 @@ page.
   moment; each file can be played or removed on its own.
 - New sound under Settings → Sounds: "Sound when a task is added", also
   for tasks added from an issue.
+- With the plain clock style, a running clock's minutes no longer jump
+  sideways while its colon blinks.
 - The calendar no longer paints days nobody worked when a timer was found
   still running after a gap: its block ends where its counted time ends.
 - If you reload or update the app while it asks what you did while it was
