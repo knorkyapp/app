@@ -894,7 +894,7 @@ const en = {
       '{duration} is saved as a break. The timer runs on from now. | {duration} is saved as a break. The timers run on from now.',
     notWorking: "Didn't work",
     notWorkingResult:
-      '{duration} are not counted. The timer stops at {time}. | {duration} are not counted. The timers stop at {time}.',
+      '{duration} is not counted. The timer stops at {time}. | {duration} is not counted. The timers stop at {time}.',
     breakFailed: 'The break could not be saved: {error}',
     answerFailed: 'Your answer could not be saved: {error}',
   },
