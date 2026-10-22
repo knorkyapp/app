@@ -412,3 +412,32 @@ describe('useTimePrompt — after an update', () => {
     expect((await onlyEntry()).durationMs).toBe(10 * MIN)
   })
 })
+
+/**
+ * The watcher asks at the first input back, so a stray one in the night (a
+ * nudged mouse) reports the absence in two parts that meet at it.
+ */
+describe('useTimePrompt — a stray input while away', () => {
+  beforeEach(fresh)
+  afterEach(() => vi.useRealTimers())
+
+  it('asks about the whole absence once, and "did not work" ends the timer when the user left', async () => {
+    await runningTask()
+    const tp = useTimePrompt()
+    at('2026-10-09T11:00:00.000Z') // the nudge, nobody there to answer
+    comeBack({ idleStartIso: '2026-10-09T09:10:00.000Z', awaySeconds: 110 * 60 })
+    at('2026-10-09T13:00:00.000Z') // back for real
+    comeBack({ idleStartIso: '2026-10-09T11:00:00.000Z', awaySeconds: 120 * 60 })
+
+    expect(tp.prompt.value).toMatchObject({
+      reason: 'idle',
+      idleStartIso: '2026-10-09T09:10:00.000Z',
+      awaySeconds: 230 * 60,
+    })
+    await tp.notWorking()
+
+    const entry = await onlyEntry()
+    expect(entry.endTime).toBe('2026-10-09T09:10:00.000Z')
+    expect(entry.durationMs).toBe(10 * MIN)
+  })
+})

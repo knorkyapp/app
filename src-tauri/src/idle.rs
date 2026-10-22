@@ -29,20 +29,26 @@ pub fn os_idle_seconds() -> Option<u64> {
     None
 }
 
-/// How often the watcher samples the OS idle counter.
+/// How often the watcher samples the OS idle counter while the user is present.
 pub const POLL_SECS: i64 = 15;
+
+/// How often it samples during an away episode, so the question is there the
+/// moment the user is back. The query is one cheap system call.
+pub const AWAY_POLL_SECS: i64 = 1;
+
+/// How long to sleep before the next sample.
+pub fn poll_secs(state: &IdleState) -> i64 {
+    if state.away_start_ms.is_some() {
+        AWAY_POLL_SECS
+    } else {
+        POLL_SECS
+    }
+}
 
 #[derive(Clone, Copy)]
 pub struct IdleConfig {
     /// How long without input before an away episode starts being tracked.
     pub floor_secs: i64,
-    /// How long the user has to keep being active before we believe they are
-    /// back. Must be >= `floor_secs`, so a single stray input event — a nudged
-    /// wireless mouse, a scheduled wake, a dock waking the touchpad — folds back
-    /// into the surrounding episode instead of cutting it in two. Without this,
-    /// an overnight absence gets reported as the last few minutes of it and all
-    /// the time before the blip is silently kept.
-    pub return_grace_secs: i64,
     /// A wall-clock jump larger than this between two consecutive polls means
     /// the machine was suspended: no polls ran, so nobody was using it.
     pub suspend_gap_secs: i64,
@@ -52,7 +58,6 @@ impl Default for IdleConfig {
     fn default() -> Self {
         Self {
             floor_secs: 60,
-            return_grace_secs: 60,
             suspend_gap_secs: POLL_SECS * 4,
         }
     }
@@ -66,8 +71,6 @@ pub struct IdleState {
     pub last_input_ms: i64,
     /// Start of the away episode currently being tracked; `None` while present.
     pub away_start_ms: Option<i64>,
-    /// The input that tentatively ended the episode, pending `return_grace_secs`.
-    pub back_at_ms: Option<i64>,
     /// Wall clock of the previous poll; `None` before the first one.
     pub last_poll_ms: Option<i64>,
 }
@@ -79,7 +82,6 @@ impl IdleState {
         Self {
             last_input_ms: now_ms,
             away_start_ms: None,
-            back_at_ms: None,
             last_poll_ms: None,
         }
     }
@@ -93,8 +95,13 @@ pub struct IdleEnded {
 }
 
 /// Pure transition: given the previous state and a fresh idle sample (`None`
-/// when the OS query failed), return the next state and — once a confirmed
-/// return closes an away episode — the event to emit.
+/// when the OS query failed), return the next state and — once the first input
+/// back closes an away episode — the event to emit.
+///
+/// A stray input in a long absence (a nudged mouse) closes the episode too,
+/// and the rest of the absence becomes a second one starting at that input.
+/// The two meet there, and the app adds a report to the question not answered
+/// yet, so the whole absence is asked about once.
 pub fn step_idle(
     state: IdleState,
     sample: Option<u64>,
@@ -111,7 +118,6 @@ pub fn step_idle(
     if prev_poll.is_some_and(|p| now_ms - p >= cfg.suspend_gap_secs * 1000) {
         let gap_start = s.last_input_ms.min(prev_poll.unwrap_or(now_ms));
         s.away_start_ms = Some(s.away_start_ms.map_or(gap_start, |a| a.min(gap_start)));
-        s.back_at_ms = None; // any tentative return predates the gap
     }
 
     // No sample: hold the state rather than guess. Reporting an episode one poll
@@ -122,30 +128,20 @@ pub fn step_idle(
     s.last_input_ms = s.last_input_ms.max(now_ms - idle_secs as i64 * 1000);
 
     if now_ms - s.last_input_ms >= cfg.floor_secs * 1000 {
-        // Away. Opens the episode, or folds a short-lived "return" back into an
-        // episode already in progress, keeping its original start.
+        // Away. Opens the episode, or keeps the one in progress (and its start).
         let start = s
             .away_start_ms
             .map_or(s.last_input_ms, |a| a.min(s.last_input_ms));
         s.away_start_ms = Some(start);
-        s.back_at_ms = None;
         return (s, None);
     }
 
-    let Some(away_start) = s.away_start_ms else {
+    let Some(away_start) = s.away_start_ms.take() else {
         return (s, None); // present, and was present — nothing to report
     };
-
-    // Looks present again; only believe it once the activity has lasted.
-    let back_at = *s.back_at_ms.get_or_insert(s.last_input_ms);
-    if now_ms - back_at < cfg.return_grace_secs * 1000 {
-        return (s, None);
-    }
-    s.away_start_ms = None;
-    s.back_at_ms = None;
     let payload = IdleEnded {
         idle_start_ms: away_start,
-        away_seconds: (back_at - away_start) / 1000,
+        away_seconds: (s.last_input_ms - away_start) / 1000,
     };
     (s, Some(payload))
 }
@@ -155,10 +151,9 @@ pub fn step_idle(
 pub fn spawn_idle_watcher(app: AppHandle) {
     std::thread::spawn(move || {
         let cfg = IdleConfig::default();
-        let poll = std::time::Duration::from_secs(POLL_SECS as u64);
         let mut state = IdleState::new(chrono::Utc::now().timestamp_millis());
         loop {
-            std::thread::sleep(poll);
+            std::thread::sleep(std::time::Duration::from_secs(poll_secs(&state) as u64));
             let sample = os_idle_seconds();
             let now = chrono::Utc::now().timestamp_millis();
             let (next, emit) = step_idle(state, sample, now, cfg);
@@ -177,6 +172,7 @@ mod tests {
     const T0: i64 = 1_700_000_000_000;
     const MIN: i64 = 60_000;
     const POLL_MS: i64 = POLL_SECS * 1000;
+    const AWAY_POLL_MS: i64 = AWAY_POLL_SECS * 1000;
 
     /// Drive the machine over a script of `(ms_since_T0, sample)` polls,
     /// returning the final state and every event emitted along the way.
@@ -222,15 +218,36 @@ mod tests {
         out
     }
 
+    /// The question comes with the first input back, not after a while of
+    /// working: by then the user has started and the dialog interrupts them.
     #[test]
-    fn reports_an_away_episode_once_the_return_is_confirmed() {
-        let mut script = idling(POLL_MS, 10 * MIN, 0);
-        script.extend(present(10 * MIN + POLL_MS, 12 * MIN, 10 * MIN)); // back at 10m, keeps working
+    fn reports_an_away_episode_at_the_first_input_back() {
+        let mut script = idling(AWAY_POLL_MS, 10 * MIN, 0);
+        script.push((10 * MIN + AWAY_POLL_MS, Some(0))); // back at 10m + 1s
         let (s, events) = run(&script);
         assert_eq!(events.len(), 1);
         assert_eq!(events[0].idle_start_ms, T0);
-        assert_eq!(events[0].away_seconds, 10 * 60);
+        assert_eq!(events[0].away_seconds, 10 * 60 + 1);
         assert_eq!(s.away_start_ms, None);
+    }
+
+    #[test]
+    fn a_return_is_reported_once() {
+        let mut script = idling(POLL_MS, 10 * MIN, 0);
+        script.extend(present(10 * MIN + POLL_MS, 12 * MIN, 10 * MIN));
+        let (_, events) = run(&script);
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].away_seconds, 10 * 60);
+    }
+
+    /// While away, the watcher looks every second, so the return is seen at
+    /// once; while the user works, every 15 seconds is enough.
+    #[test]
+    fn polls_every_second_while_away() {
+        let (away, _) = run(&idling(POLL_MS, 2 * MIN, 0));
+        assert_eq!(poll_secs(&away), AWAY_POLL_SECS);
+        let (back, _) = run(&[(POLL_MS, Some(0))]);
+        assert_eq!(poll_secs(&back), POLL_SECS);
     }
 
     #[test]
@@ -240,10 +257,11 @@ mod tests {
         assert_eq!(s.away_start_ms, None);
     }
 
-    /// One stray input event in the middle of a long absence must not split it
-    /// into two episodes, of which only the last would be reported.
+    /// One stray input in the middle of a long absence splits it in two. The
+    /// two reports meet at the blip and add up to the whole absence; the app
+    /// folds a report into the question not answered yet (`mergeAway`).
     #[test]
-    fn a_single_input_blip_does_not_split_a_long_absence() {
+    fn a_single_input_blip_splits_a_long_absence_into_two_that_add_up() {
         let mut script = idling(POLL_MS, 4 * 60 * MIN, 0); // away from T0
         let blip = 4 * 60 * MIN + POLL_MS; // mouse twitches at 04:00
         script.push((blip, Some(0)));
@@ -254,9 +272,14 @@ mod tests {
             8 * 60 * MIN,
         ));
         let (_, events) = run(&script);
-        assert_eq!(events.len(), 1, "the blip must not end the episode");
+        assert_eq!(events.len(), 2);
         assert_eq!(events[0].idle_start_ms, T0);
-        assert_eq!(events[0].away_seconds, 8 * 60 * 60);
+        assert_eq!(events[1].idle_start_ms, T0 + blip);
+        assert_eq!(
+            events[0].idle_start_ms + events[0].away_seconds * 1000,
+            T0 + blip
+        );
+        assert_eq!(events[0].away_seconds + events[1].away_seconds, 8 * 60 * 60);
     }
 
     /// Laptop lid closed before the floor was ever crossed, opened 8h later. The
@@ -286,8 +309,8 @@ mod tests {
     }
 
     #[test]
-    fn away_time_is_measured_to_the_returning_input_not_the_grace_window() {
-        // away from T0, first input back at exactly 30m, confirmed 60s later
+    fn away_time_is_measured_to_the_returning_input_not_the_poll() {
+        // away from T0, first input back at exactly 30m, seen by the poll after it
         let mut script = idling(POLL_MS, 30 * MIN, 0);
         script.extend(present(30 * MIN + POLL_MS, 32 * MIN, 30 * MIN));
         let (_, events) = run(&script);
@@ -305,11 +328,5 @@ mod tests {
         assert_eq!(events[0].away_seconds, 10 * 60);
         assert_eq!(events[1].idle_start_ms, T0 + 20 * MIN);
         assert_eq!(events[1].away_seconds, 15 * 60);
-    }
-
-    #[test]
-    fn the_grace_window_is_never_shorter_than_the_floor() {
-        let cfg = IdleConfig::default();
-        assert!(cfg.return_grace_secs >= cfg.floor_secs);
     }
 }
