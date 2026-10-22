@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { Briefcase, Coffee, Square } from '@lucide/vue'
 import { useFormat } from '@/composables/useFormat'
 import { useSettingsStore } from '@/stores/settings'
 import { dayWord, LONG_AWAY_SECONDS } from '@/composables/idle'
@@ -48,21 +49,38 @@ const timers = computed(() => Math.max(1, props.taskTitles.length))
 
 type Answer = 'worked' | 'break' | 'notWorking'
 // Hours away is most likely the end of the day; a shorter spell, a break.
-const suggested = computed<Answer>(() =>
-  props.awaySeconds >= LONG_AWAY_SECONDS ? 'notWorking' : 'break',
-)
+// Without breaks, neither other answer fits a short spell better: none is
+// suggested.
+const suggested = computed<Answer | null>(() => {
+  if (props.awaySeconds >= LONG_AWAY_SECONDS) return 'notWorking'
+  return settings.breaksEnabled ? 'break' : null
+})
 
+// Each answer has its own icon and colour, so they read apart at a glance;
+// "didn't work" is a square, as a stop is everywhere in the app.
 const answers = computed(() => {
   const named = { duration: awayLabel.value, time: fmt.time(props.idleStartIso) }
-  return [
-    { id: 'worked', label: t('idle.worked'), result: t('idle.workedResult', named, timers.value) },
-    { id: 'break', label: t('idle.took'), result: t('idle.breakResult', named, timers.value) },
+  const all = [
+    {
+      id: 'worked',
+      icon: Briefcase,
+      label: t('idle.worked'),
+      result: t('idle.workedResult', named, timers.value),
+    },
+    {
+      id: 'break',
+      icon: Coffee,
+      label: t('idle.took'),
+      result: t('idle.breakResult', named, timers.value),
+    },
     {
       id: 'notWorking',
+      icon: Square,
       label: t('idle.notWorking'),
       result: t('idle.notWorkingResult', named, timers.value),
     },
   ] as const
+  return all.filter((a) => a.id !== 'break' || settings.breaksEnabled)
 })
 
 function answer(id: Answer) {
@@ -91,12 +109,15 @@ function answer(id: Answer) {
           :key="a.id"
           type="button"
           class="choice"
-          :class="{ secondary: a.id !== suggested }"
+          :class="[`tone-${a.id}`, { secondary: a.id !== suggested }]"
           :data-test="`idle-${a.id}`"
           @click="answer(a.id)"
         >
-          <span class="choice-label">{{ a.label }}</span>
-          <span class="choice-result" data-test="idle-result">{{ a.result }}</span>
+          <component :is="a.icon" class="choice-icon" :size="18" aria-hidden="true" />
+          <span class="choice-text">
+            <span class="choice-label">{{ a.label }}</span>
+            <span class="choice-result" data-test="idle-result">{{ a.result }}</span>
+          </span>
         </button>
       </div>
     </div>
@@ -142,13 +163,43 @@ function answer(id: Answer) {
   flex-direction: column;
   gap: var(--space-2);
 }
+/* Each answer is tinted in its own colour; the suggested one more strongly,
+   with a border in that colour. The text stays the normal text colour. */
 .choice {
+  --tone: var(--primary);
   display: flex;
-  flex-direction: column;
   align-items: flex-start;
-  gap: 2px;
+  gap: var(--space-3);
   text-align: left;
   line-height: 1.25;
+  color: var(--text);
+  background: color-mix(in srgb, var(--tone) 22%, var(--surface));
+  border-color: var(--tone);
+}
+.choice.secondary {
+  background: color-mix(in srgb, var(--tone) 9%, var(--surface));
+  border-color: color-mix(in srgb, var(--tone) 35%, var(--surface));
+}
+.choice:hover {
+  filter: none;
+  background: color-mix(in srgb, var(--tone) 30%, var(--surface));
+}
+.tone-worked {
+  --tone: var(--success);
+}
+.tone-notWorking {
+  --tone: var(--danger);
+}
+.choice-icon {
+  flex: none;
+  margin-top: 1px;
+  color: var(--tone);
+}
+.choice-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 .choice-label {
   font-weight: 700;
