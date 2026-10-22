@@ -523,8 +523,19 @@ in the same `upload_data()` call:
 
 The UI lists them under Settings → Account, _Changes the server did not save_,
 and shows a count in the status bar. The wording says the change was removed
-from this device, because that is what the user saw. Each entry can be
-dismissed or copied as JSON.
+from this device, because that is what the user saw. One line per row: every
+kept change of a row is folded into its newest, with a count — a rebuild keeps
+each queued change, and a running timer alone queues one every 15 seconds.
+Each line can be dismissed (the whole row's changes), copied as JSON, or, when
+a snapshot of the row was taken, _restored_: the row is written back as the
+snapshot has it (`restoreRejection` in `src/sync/rejections.ts`,
+`rejections::restore` on the desktop), as a local write that the triggers
+queue like any other, so the row as it last was reaches the server after all.
+A row still here takes the snapshot's values; a missing one is inserted;
+columns of an older build are left out. It refuses when the row's parent is
+not on this device (`PARENT_MISSING:<table>`: restore that one first) and
+when there is no snapshot (`NOTHING_TO_RESTORE`). The restored row's other
+kept changes are dismissed with it.
 
 Changes that were never sent land in the same table with code `0`. See
 [Leaving sync](#leaving-sync-resyncing-and-rebuilding).
@@ -590,7 +601,10 @@ changes like an index and must never lock a device out.
 
 When the API answers `426`, the connector pauses sync and the pause is saved in
 `settings.json`. A relaunch does not reconnect, fail and show the banner again.
-The status reads `paused` and tells the user to update the app.
+The status reads `paused` and tells the user to update the app. Since every
+change made meanwhile stays on the device, a banner across the app
+(`SyncPausedBanner.vue`) says so and counts the waiting changes; the web app
+offers to load the new version there, which is all it takes.
 
 `server/tests/schema_consistency.rs` guards this. It fingerprints the synced
 columns of `schema.sql` (minus `_extra` and `sync_rejections`) and pins the
@@ -742,9 +756,19 @@ a table that exists. Its rows are a synced copy of the account, though, so
 `src/sync/schemaStamp.ts` stamps the database with a fingerprint of the
 `schema.sql` that built it (comments left out). On opening, a database built
 from another one is rebuilt before sync connects: tables afresh, sync state
-cleared, everything downloaded again. A change still waiting to upload is kept
-in the not-saved list, with the row as it was. A browser database from before
-the stamp is rebuilt once.
+cleared, everything downloaded again. A browser database from before the
+stamp is rebuilt once.
+
+Changes still waiting to upload go up **before** the rebuild
+(`src/sync/web/schemaUpgrade.ts`): the new build drains the queue through the
+connector itself, outside PowerSync's loop, with its own protocol version —
+the server takes the old-shaped ops, since its migrations only add columns.
+A tab that was paused for days (see [Version skew](#version-skew)) thus loses
+nothing by updating. Only when the upload fails — no connection, a refused
+sign-in, a server older than the app — does a dialog in front of the app
+(`SchemaUpgradeDialog.vue`) ask: try again, or keep what is left. Kept, the
+remaining changes land in the not-saved list with the row as it was
+(`rebuildForSchema`), from where each can be restored.
 
 A migration step written in Rust receives the runner's open transaction. It
 must not start its own; use `SAVEPOINT` for an inner unit of work.

@@ -160,6 +160,98 @@ export async function dismissRejection(db: SyncSql, id: number): Promise<void> {
   )
 }
 
+/** How a restore refuses a row whose parent is not here: `PARENT_MISSING:<parent table>`. */
+export const PARENT_MISSING = 'PARENT_MISSING'
+/** How a restore refuses a rejection that holds no snapshot of its row. */
+export const NOTHING_TO_RESTORE = 'NOTHING_TO_RESTORE'
+
+/**
+ * Puts the row a rejection is about back on this device as its snapshot has
+ * it — a local write like any other, so the CRUD triggers queue it for
+ * upload, and the row as it last was here reaches the server after all. A
+ * row still here takes the snapshot's values; one that is gone is inserted.
+ * Columns the snapshot names that this build's table does not have (it came
+ * from an older build) are left out.
+ *
+ * Every undismissed rejection of the same row is dismissed with it: the
+ * snapshot is the row as it last was, which holds all their changes.
+ *
+ * Refuses a rejection without a snapshot (`NOTHING_TO_RESTORE`: a refused
+ * delete, say, whose row is still here), and one whose parent row is not on
+ * this device (`PARENT_MISSING:<table>`): restore the parent's own rejection
+ * first. The caller runs this in a write transaction.
+ */
+export async function restoreRejection(
+  db: SyncSql,
+  columns: TableColumns,
+  id: number,
+): Promise<void> {
+  const r = await getOptional<{ table_name: string; row_id: string; local_row: string | null }>(
+    db,
+    'SELECT table_name, row_id, local_row FROM sync_rejections WHERE id = ?',
+    [id],
+  )
+  if (!r) throw new Error(`no rejected change with id ${id}`)
+  const table = r.table_name
+  const snapshot = r.local_row === null ? null : parseRow(r.local_row)
+  if (!isSyncedTable(table) || snapshot === null) throw new Error(NOTHING_TO_RESTORE)
+  // Only names from the schema ever reach the SQL: the snapshot's keys are
+  // kept where this build's table has a column of that name.
+  const known = (columns.get(table) ?? []).map((c) => c.name)
+  const fields = Object.entries(snapshot)
+    .filter(([name]) => known.includes(name) && name !== EXTRA_COLUMN && name !== 'id')
+    .map(([name, value]) => [name, bindable(value)] as const)
+  for (const [child, column, parent] of FOREIGN_KEYS) {
+    if (child !== table) continue
+    const value = snapshot[column]
+    if (value === null || value === undefined) continue
+    if (!(await getOptional(db, `SELECT 1 FROM ${parent} WHERE id = ?`, [value]))) {
+      throw new Error(`${PARENT_MISSING}:${parent}`)
+    }
+  }
+  const rowId = r.row_id
+  if (await getOptional(db, `SELECT 1 FROM ${table} WHERE id = ?`, [rowId])) {
+    if (fields.length > 0) {
+      const sets = fields.map(([name]) => `${name} = ?`).join(', ')
+      await db.execute(`UPDATE ${table} SET ${sets} WHERE id = ?`, [
+        ...fields.map(([, value]) => value),
+        rowId,
+      ])
+    }
+  } else {
+    const names = ['id', ...fields.map(([name]) => name)]
+    await db.execute(
+      `INSERT INTO ${table} (${names.join(', ')}) VALUES (${names.map(() => '?').join(', ')})`,
+      [rowId, ...fields.map(([, value]) => value)],
+    )
+  }
+  await db.execute(
+    `UPDATE sync_rejections SET dismissed_at = ?
+     WHERE dismissed_at IS NULL AND table_name = ? AND row_id = ?`,
+    [nowIso(), table, rowId],
+  )
+}
+
+/** A JSON object, or null for anything else. */
+function parseRow(json: string): Record<string, unknown> | null {
+  try {
+    const value: unknown = JSON.parse(json)
+    return value !== null && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : null
+  } catch {
+    return null
+  }
+}
+
+/** A JSON value as SQLite binds it: a boolean is 0 or 1, an object or array its JSON. */
+function bindable(value: unknown): string | number | null {
+  if (value === null || value === undefined) return null
+  if (typeof value === 'boolean') return value ? 1 : 0
+  if (typeof value === 'number' || typeof value === 'string') return value
+  return JSON.stringify(value)
+}
+
 /**
  * The row `id` of `table` and every row pointing at it, all the way down,
  * the row itself first and every parent before its children.

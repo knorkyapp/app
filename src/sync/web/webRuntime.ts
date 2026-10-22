@@ -40,17 +40,27 @@ async function build(): Promise<WebRuntime | null> {
   if (!hasStoredSession()) return null
   const device = useDeviceStore()
   await device.load()
+  const tokens = new LogtoTokens(browserSessionStore)
+  const session = await currentSyncSession()
   // Loaded only once someone is signed in: the signed-out app never needs
   // PowerSync's SDK, its workers or its WASM.
   const { openWebDatabase } = await import('./webDatabase')
-  const { db, columns } = await openWebDatabase()
+  const { uploadBeforeSchemaRebuild } = await import('./schemaUpgrade')
+  const { db, columns } = await openWebDatabase({
+    // A new schema rebuilds the tables; what still waits to upload goes up first.
+    beforeRebuild: (old, oldColumns, pending) =>
+      uploadBeforeSchemaRebuild(old, oldColumns, pending, {
+        apiUrl: session?.apiUrl ?? null,
+        tokens,
+        deviceId: device.id!,
+      }),
+  })
   const events = new EventTarget()
   const syncEvents: SyncEvents = {
     status: (view: SyncStatusView) =>
       events.dispatchEvent(new CustomEvent(STATUS_EVENT, { detail: view })),
     applied: () => events.dispatchEvent(new Event(APPLIED_EVENT)),
   }
-  const tokens = new LogtoTokens(browserSessionStore)
   const controller = new SyncController({
     db,
     columns,
@@ -64,9 +74,7 @@ async function build(): Promise<WebRuntime | null> {
   if (!syncSharedAcrossTabs()) startTabHandover(controller)
   // At launch, as the desktop does: reconnect when sync was on. Not awaited:
   // an offline start must not hold up the app.
-  void currentSyncSession()
-    .then((session) => controller.resume(session, tokens))
-    .catch((err) => log.error('could not resume', err))
+  void controller.resume(session, tokens).catch((err) => log.error('could not resume', err))
   return { db, columns, controller, tokens, events }
 }
 
