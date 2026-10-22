@@ -14,7 +14,7 @@ import PanelButtons from '@/components/PanelButtons.vue'
       :title="$t('nav.calendar')"
       :aria-label="$t('nav.calendar')"
     >
-      <CalendarDays :size="16" />
+      <CalendarDays :size="18" />
     </RouterLink>
     <PanelButtons class="rb-buttons" />
   </aside>
@@ -39,7 +39,10 @@ import PanelButtons from '@/components/PanelButtons.vue'
   display: flex;
   flex-direction: column;
   align-items: center;
-  width: calc(28px + var(--gutter));
+  /* 32px buttons, 18px icons, 8px apart: a comfortable mouse target, above
+     WCAG 2.2's 24px minimum, on Fluent's 32px "medium" step */
+  gap: var(--space-2);
+  width: calc(40px + var(--gutter));
   margin-left: calc(-1 * var(--gutter));
   padding: var(--space-2) 0;
   background: var(--surface);
@@ -47,15 +50,17 @@ import PanelButtons from '@/components/PanelButtons.vue'
 }
 .rb-buttons {
   flex-direction: column;
+  gap: var(--space-2);
+  --pb-size: 32px;
+  --pb-icon: 18px;
 }
 /* looks like the panel buttons below it */
 .rb-link {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
-  margin-bottom: var(--space-1);
+  width: 32px;
+  height: 32px;
   border-radius: var(--radius-sm);
   color: var(--text-muted);
   transition:

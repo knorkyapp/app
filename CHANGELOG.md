@@ -19,6 +19,8 @@ page.
   moment; each file can be played or removed on its own.
 - New sound under Settings → Sounds: "Sound when a task is added", also
   for tasks added from an issue.
+- The buttons in the right-hand bar are larger and further apart, so they
+  are easier to hit with the mouse.
 - With the plain clock style, a running clock's minutes no longer jump
   sideways while its colon blinks.
 - The calendar no longer paints days nobody worked when a timer was found

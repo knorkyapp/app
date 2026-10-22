@@ -197,8 +197,8 @@ describe('SidePanel', () => {
       await flushPromises()
 
       const handle = wrapper.find('[data-test="panel-resize"]')
-      // 2000 - 220 sidebar - 36 rail - 320 content minimum
-      expect(handle.attributes('aria-valuemax')).toBe('1424')
+      // 2000 - 220 sidebar - 48 rail - 320 content minimum
+      expect(handle.attributes('aria-valuemax')).toBe('1412')
 
       // drag left from 900 to 200: a 700px widening
       firePointer(handle.element, 'pointerdown', 900)
@@ -213,7 +213,7 @@ describe('SidePanel', () => {
     it('never banks more width than the window can show', async () => {
       const wrapper = await mountAt('/?panel=issues', pinia)
       const handle = wrapper.find('[data-test="panel-resize"]').element
-      const max = window.innerWidth - 220 - 36 - 320
+      const max = window.innerWidth - 220 - 48 - 320
 
       // drag far past the left edge of the screen
       firePointer(handle, 'pointerdown', 900)
@@ -282,8 +282,8 @@ describe('SidePanel', () => {
       expect(handle.attributes('aria-orientation')).toBe('vertical')
       expect(handle.attributes('aria-valuemin')).toBe('280')
       // no fixed ceiling: the max is whatever the window leaves after the
-      // sidebar (220), the rail (36) and the content minimum (320)
-      expect(handle.attributes('aria-valuemax')).toBe(String(window.innerWidth - 220 - 36 - 320))
+      // sidebar (220), the rail (48) and the content minimum (320)
+      expect(handle.attributes('aria-valuemax')).toBe(String(window.innerWidth - 220 - 48 - 320))
       expect(handle.attributes('aria-valuenow')).toBe('380')
 
       // mirrors the pointer drag: left widens
