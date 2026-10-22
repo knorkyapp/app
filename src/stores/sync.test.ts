@@ -121,6 +121,18 @@ describe('sync store', () => {
     expect(calls).toHaveLength(0)
   })
 
+  it('restores a kept change through the backend, then reloads the list and the stores', async () => {
+    answers.sync_restore_rejection = null
+    const sync = await freshStore()
+
+    await sync.restore(7)
+
+    expect(calls).toContainEqual({ cmd: 'sync_restore_rejection', args: { id: 7 } })
+    expect(calls.map((c) => c.cmd)).toContain('sync_rejections')
+    expect(reloadSynced).toHaveBeenCalledTimes(1)
+    expect(sync.revision).toBe(1)
+  })
+
   it('subscribes to both events, then asks for the current status, then loads rejections', async () => {
     answers.sync_rejections = [{ id: 1, tableName: 'tasks', rowId: 'r1' }]
     const sync = await freshStore()
