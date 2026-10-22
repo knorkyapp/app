@@ -62,7 +62,7 @@ describe('IdleDialog', () => {
     expect(results(wrapper)).toEqual([
       '20m count as work time. The timer keeps running.',
       '20m is saved as a break. The timer runs on from now.',
-      '20m are not counted. The timer stops at 10:00 AM.',
+      '20m is not counted. The timer stops at 10:00 AM.',
     ])
   })
 
@@ -75,13 +75,13 @@ describe('IdleDialog', () => {
   it('says how much time "did not work" leaves uncounted', () => {
     const wrapper = mount(IdleDialog, { props: overnight })
     expect(wrapper.find('[data-test="idle-notWorking"] [data-test="idle-result"]').text()).toBe(
-      '11h 40m are not counted. The timer stops at 11:30 PM.',
+      '11h 40m is not counted. The timer stops at 11:30 PM.',
     )
   })
 
   it('speaks of the timers when several run', () => {
     const wrapper = mount(IdleDialog, { props: { ...coffee, taskTitles: ['A', 'B'] } })
-    expect(results(wrapper).at(-1)).toBe('20m are not counted. The timers stop at 10:00 AM.')
+    expect(results(wrapper).at(-1)).toBe('20m is not counted. The timers stop at 10:00 AM.')
   })
 
   it('leads each answer with its own icon and colour', () => {

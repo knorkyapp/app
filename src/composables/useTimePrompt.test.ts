@@ -440,4 +440,35 @@ describe('useTimePrompt — a stray input while away', () => {
     expect(entry.endTime).toBe('2026-10-09T09:10:00.000Z')
     expect(entry.durationMs).toBe(10 * MIN)
   })
+
+  it('folds a piece too short to ask about into the rest of the absence', async () => {
+    await runningTask()
+    const tp = useTimePrompt()
+    at('2026-10-09T09:13:00.000Z') // nudged after 3 minutes: under the 5-minute threshold
+    comeBack({ idleStartIso: '2026-10-09T09:10:00.000Z', awaySeconds: 3 * 60 })
+    expect(tp.prompt.value).toBeNull()
+    at('2026-10-09T09:15:00.000Z') // and again, the next piece starts 20 s after the nudge
+    comeBack({ idleStartIso: '2026-10-09T09:13:20.000Z', awaySeconds: 100 })
+    at('2026-10-09T13:00:00.000Z')
+    comeBack({ idleStartIso: '2026-10-09T09:15:00.000Z', awaySeconds: 225 * 60 })
+
+    expect(tp.prompt.value).toMatchObject({
+      idleStartIso: '2026-10-09T09:10:00.000Z',
+      awaySeconds: (3 + 225) * 60 + 100,
+    })
+  })
+
+  it('does not fold a short absence the user came back from and worked after', async () => {
+    await runningTask()
+    const tp = useTimePrompt()
+    at('2026-10-09T09:13:00.000Z')
+    comeBack({ idleStartIso: '2026-10-09T09:10:00.000Z', awaySeconds: 3 * 60 })
+    at('2026-10-09T13:00:00.000Z') // worked 09:13 – 10:00, then away
+    comeBack({ idleStartIso: '2026-10-09T10:00:00.000Z', awaySeconds: 180 * 60 })
+
+    expect(tp.prompt.value).toMatchObject({
+      idleStartIso: '2026-10-09T10:00:00.000Z',
+      awaySeconds: 180 * 60,
+    })
+  })
 })
