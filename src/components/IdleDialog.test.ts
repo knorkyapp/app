@@ -3,8 +3,12 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import IdleDialog from './IdleDialog.vue'
 import { APP_NAME } from '@/config/app'
+import { useSettingsStore } from '@/stores/settings'
 
 beforeEach(() => setActivePinia(createPinia()))
+
+/** The break answer is there only with breaks switched on in the settings. */
+const withBreaks = () => (useSettingsStore().breaksEnabled = true)
 
 // local clock times, so the day words and times read the same in any zone
 const iso = (day: number, h: number, m: number) => new Date(2026, 9, day, h, m).toISOString()
@@ -51,22 +55,49 @@ describe('IdleDialog', () => {
   })
 
   it('asks what the user did, and says what each answer does', () => {
+    withBreaks()
     const wrapper = mount(IdleDialog, { props: coffee })
     expect(wrapper.text()).toContain('What did you do during this time?')
     expect(labels(wrapper)).toEqual(['Worked', 'Took a break', "Didn't work"])
     expect(results(wrapper)).toEqual([
       '20m count as work time. The timer keeps running.',
       '20m is saved as a break. The timer runs on from now.',
-      'The timer stops at 10:00 AM. Nothing runs after that.',
+      '20m is not counted. The timer stops at 10:00 AM.',
     ])
+  })
+
+  it('leaves out the break answer while breaks are switched off', () => {
+    const wrapper = mount(IdleDialog, { props: coffee })
+    expect(labels(wrapper)).toEqual(['Worked', "Didn't work"])
+    expect(wrapper.find('[data-test="idle-break"]').exists()).toBe(false)
+  })
+
+  it('says how much time "did not work" leaves uncounted', () => {
+    const wrapper = mount(IdleDialog, { props: overnight })
+    expect(wrapper.find('[data-test="idle-notWorking"] [data-test="idle-result"]').text()).toBe(
+      '11h 40m is not counted. The timer stops at 11:30 PM.',
+    )
   })
 
   it('speaks of the timers when several run', () => {
     const wrapper = mount(IdleDialog, { props: { ...coffee, taskTitles: ['A', 'B'] } })
-    expect(results(wrapper)[2]).toBe('The timers stop at 10:00 AM. Nothing runs after that.')
+    expect(results(wrapper).at(-1)).toBe('20m is not counted. The timers stop at 10:00 AM.')
+  })
+
+  it('leads each answer with its own icon and colour', () => {
+    withBreaks()
+    const wrapper = mount(IdleDialog, { props: coffee })
+    const choices = wrapper.findAll('.choice')
+    expect(choices.map((c) => c.find('svg.choice-icon').exists())).toEqual([true, true, true])
+    expect(choices.map((c) => c.classes().find((k) => k.startsWith('tone-')))).toEqual([
+      'tone-worked',
+      'tone-break',
+      'tone-notWorking',
+    ])
   })
 
   it('emits the chosen answer', async () => {
+    withBreaks()
     const wrapper = mount(IdleDialog, { props: coffee })
     await wrapper.find('[data-test="idle-worked"]').trigger('click')
     await wrapper.find('[data-test="idle-break"]').trigger('click')
@@ -76,10 +107,17 @@ describe('IdleDialog', () => {
     expect(wrapper.emitted('notWorking')).toHaveLength(1)
   })
 
+  const primary = (w: ReturnType<typeof mount>) =>
+    w.findAll('.choice:not(.secondary)').map((b) => b.attributes('data-test'))
+
   it('suggests a break after a short spell, and not working after hours away', () => {
-    const primary = (w: ReturnType<typeof mount>) =>
-      w.findAll('.choice:not(.secondary)').map((b) => b.attributes('data-test'))
+    withBreaks()
     expect(primary(mount(IdleDialog, { props: coffee }))).toEqual(['idle-break'])
+    expect(primary(mount(IdleDialog, { props: overnight }))).toEqual(['idle-notWorking'])
+  })
+
+  it('suggests nothing after a short spell while breaks are off', () => {
+    expect(primary(mount(IdleDialog, { props: coffee }))).toEqual([])
     expect(primary(mount(IdleDialog, { props: overnight }))).toEqual(['idle-notWorking'])
   })
 

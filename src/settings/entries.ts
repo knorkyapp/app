@@ -147,6 +147,12 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     desktopOnly: true,
   },
   {
+    id: 'breaks-enabled',
+    sectionId: 'tracking',
+    labelKey: 'settings.breaksEnabled',
+    descKey: 'settings.breaksEnabledDesc',
+  },
+  {
     id: 'coarse-done-grouping',
     sectionId: 'tasks',
     labelKey: 'settings.coarseDoneGrouping',

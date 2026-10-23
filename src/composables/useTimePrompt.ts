@@ -6,7 +6,7 @@ import { useBreaksStore } from '@/stores/breaks'
 import { useToastsStore } from '@/stores/toasts'
 import { i18n } from '@/i18n'
 import { useIdleWatcher, type IdleReturn } from '@/composables/useIdleWatcher'
-import { mergeAway, shouldPrompt } from '@/composables/idle'
+import { awayEndMs, continuesAway, mergeAway, shouldPrompt } from '@/composables/idle'
 import {
   clearPendingGap,
   gapAtLaunch,
@@ -98,7 +98,13 @@ export function useTimePrompt() {
     }
   }
 
+  // An absence too short to ask about, kept for the next report: a stray
+  // input splits one absence in two, and the first part alone may be short.
+  let short: { away: IdleReturn; endMs: number } | null = null
+
   useIdleWatcher((e) => {
+    const before = short
+    short = null
     if (!timer.runningEntries.some(ownedByThisDevice)) return
     // An unanswered idle prompt absorbs the new episode instead of being
     // replaced, so away time cannot go missing while the window sits in the
@@ -106,8 +112,12 @@ export function useTimePrompt() {
     // never credited, so the two cannot share one keep/discard decision.
     const pending = prompt.value
     if (pending && pending.reason !== 'idle') return
-    const away = pending ? mergeAway(pending, e) : e
-    if (!shouldPrompt(away.awaySeconds, settings.idleThresholdMinutes)) return
+    const earlier = pending ?? (before && continuesAway(before.endMs, e) ? before.away : null)
+    const away = earlier ? mergeAway(earlier, e) : e
+    if (!shouldPrompt(away.awaySeconds, settings.idleThresholdMinutes)) {
+      short = { away, endMs: awayEndMs(e) }
+      return
+    }
     prompt.value = build(away, 'idle', 0)
   })
 

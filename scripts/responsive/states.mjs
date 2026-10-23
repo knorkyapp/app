@@ -89,6 +89,30 @@ export const STATES = [
     reset: [{ target: 'App.vue', key: 'prompt', value: null }],
   },
   {
+    // the third answer, "Took a break", is there only with breaks switched on
+    name: 'idle prompt, breaks on',
+    route: '/',
+    set: [
+      { target: 'store:settings', key: 'breaksEnabled', value: true },
+      {
+        target: 'App.vue',
+        key: 'prompt',
+        value: {
+          awaySeconds: 47 * 60,
+          idleStartIso: minutesAgo(47),
+          returnedIso: minutesAgo(0),
+          reason: 'idle',
+          entryIds: [],
+          taskTitles: ['A task'],
+        },
+      },
+    ],
+    reset: [
+      { target: 'App.vue', key: 'prompt', value: null },
+      { target: 'store:settings', key: 'breaksEnabled', value: false },
+    ],
+  },
+  {
     name: 'app-closed prompt',
     route: '/',
     set: [
