@@ -46,14 +46,23 @@ async function build(): Promise<WebRuntime | null> {
   // PowerSync's SDK, its workers or its WASM.
   const { openWebDatabase } = await import('./webDatabase')
   const { uploadBeforeSchemaRebuild } = await import('./schemaUpgrade')
+  const markers = browserSyncMarkers()
+  const owner = markers.enabledFor()
   const { db, columns } = await openWebDatabase({
-    // A new schema rebuilds the tables; what still waits to upload goes up first.
-    beforeRebuild: (old, oldColumns, pending) =>
-      uploadBeforeSchemaRebuild(old, oldColumns, pending, {
-        apiUrl: session?.apiUrl ?? null,
-        tokens,
-        deviceId: device.id!,
-      }),
+    // A new schema rebuilds the tables; what still waits to upload goes up
+    // first — only when the queue is this account's. Another account's queue
+    // (its session refused in the background, never signed out) must not go
+    // up with this one's token, as `resume` refuses too: it stays in the
+    // not-saved list.
+    beforeRebuild:
+      owner === null || owner === session?.subject
+        ? (old, oldColumns, pending) =>
+            uploadBeforeSchemaRebuild(old, oldColumns, pending, {
+              apiUrl: session?.apiUrl ?? null,
+              tokens,
+              deviceId: device.id!,
+            })
+        : undefined,
   })
   const events = new EventTarget()
   const syncEvents: SyncEvents = {
@@ -64,7 +73,7 @@ async function build(): Promise<WebRuntime | null> {
   const controller = new SyncController({
     db,
     columns,
-    markers: browserSyncMarkers(),
+    markers,
     events: syncEvents,
     deviceId: device.id!,
     rebuildTables,

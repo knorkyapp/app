@@ -98,6 +98,27 @@ describe('rebuildForSchema', () => {
     expect(await count(fake.sql, 'ps_crud')).toBe(0)
   })
 
+  /** Refusals the upload just before the rebuild recorded must not vanish with the old tables. */
+  it('keeps what the not-saved list held, dismissed ones aside', async () => {
+    const fake = await openFakePowerSync()
+    fake.raw.exec(
+      `INSERT INTO sync_rejections (table_name, row_id, op, data, local_row, code, reason, rejected_at, dismissed_at)
+       VALUES ('tasks', 't1', 'PUT', '{"title":"T"}', '{"id":"t1"}', 409, 'conflict', 'x', NULL),
+              ('tasks', 't2', 'PUT', NULL, NULL, 409, 'conflict', 'x', 'y')`,
+    )
+    fake.queue({ op: 'PUT', type: 'workspaces', id: 'w1', data: { name: 'W' } })
+
+    await rebuildForSchema(fake.db)
+
+    const rows = await fake.sql.getAll<{ row_id: string; code: number; local_row: string | null }>(
+      'SELECT row_id, code, local_row FROM sync_rejections ORDER BY id',
+    )
+    expect(rows).toEqual([
+      { row_id: 't1', code: 409, local_row: '{"id":"t1"}' },
+      { row_id: 'w1', code: 0, local_row: null },
+    ])
+  })
+
   /** A browser that ran a build from before a table existed: the upgrade must not need it. */
   it('rebuilds a database built before a synced table was added', async () => {
     const fake = await openFakePowerSync()
