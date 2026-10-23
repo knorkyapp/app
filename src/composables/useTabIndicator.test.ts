@@ -56,9 +56,14 @@ describe('useTabIndicator', () => {
     document.head.innerHTML = ''
   })
 
-  it('puts the running task between the pause sign and the app name', () => {
+  it('puts the running task between a dot and the app name', () => {
     expect(runningTitle('App', null)).toBe('App')
-    expect(runningTitle('App', 'Write offer +1')).toBe(`${RUNNING_MARK} Write offer +1 — App`)
+    expect(runningTitle('App', 'Write offer +1')).toBe('● Write offer +1 — App')
+  })
+
+  /** A sign with an emoji form (⏸, ▶) is drawn as a coloured picture in a tab. */
+  it('marks the title with a sign that stays plain text', () => {
+    expect(RUNNING_MARK).not.toMatch(/\p{Extended_Pictographic}/u)
   })
 
   it('follows the running task', async () => {
