@@ -4,6 +4,7 @@ import { useTimerStore } from '@/stores/timer'
 import { useTimerControls } from '@/composables/useTimerControls'
 import { useRunningTaskTitle } from '@/composables/useRunningTaskTitle'
 import { APP_NAME } from '@/config/app'
+import { runningTitle } from '@/composables/useTabIndicator'
 
 /**
  * The desktop window's taskbar presence: the thumbnail's play/stop button and
@@ -33,7 +34,7 @@ export function useDesktopTaskbar() {
       if (!isTauri()) return
       const { getCurrentWindow } = await import('@tauri-apps/api/window')
       getCurrentWindow()
-        .setTitle(title ? `● ${title} — ${APP_NAME}` : APP_NAME)
+        .setTitle(runningTitle(APP_NAME, title))
         .catch(() => {})
     },
     { immediate: true },
