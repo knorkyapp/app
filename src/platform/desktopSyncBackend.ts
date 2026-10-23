@@ -21,6 +21,7 @@ export function createDesktopSyncBackend(): SyncBackend {
     diagnostics: () => invoke('sync_diagnostics'),
     rejections: (includeDismissed) => invoke('sync_rejections', { includeDismissed }),
     dismissRejection: (id) => invoke('sync_dismiss_rejection', { id }),
+    restoreRejection: (id) => invoke('sync_restore_rejection', { id }),
     history: (table, rowId) => invoke('sync_history', { table, rowId }),
     deleteAccountData: () => invoke('sync_delete_account_data'),
     mcpResource: () => invoke('sync_mcp_resource'),

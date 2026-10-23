@@ -26,6 +26,7 @@ export function signedOutBackend(): SyncBackend {
     diagnostics: async () => null,
     rejections: async () => [],
     dismissRejection: refuse,
+    restoreRejection: refuse,
     history: async () => [],
     deleteAccountData: refuse,
     mcpResource: async () => null,

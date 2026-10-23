@@ -1,27 +1,33 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSyncStore } from '@/stores/sync'
 import { useTasksStore } from '@/stores/tasks'
 import { useTagsStore } from '@/stores/tags'
 import { useSettingsStore } from '@/stores/settings'
+import { useToastsStore } from '@/stores/toasts'
 import { useFormat } from '@/composables/useFormat'
 import { formatDate } from '@/utils/datetime'
 import { describeRejection, rejectionDetails } from '@/utils/describeRejection'
+import { groupRejections } from '@/utils/rejectionGroups'
+import { NOTHING_TO_RESTORE, PARENT_MISSING } from '@/sync/rejections'
 import CopyButton from '@/components/CopyButton.vue'
 import { createLogger } from '@/utils/log'
 
 const log = createLogger('sync')
 
 /**
- * The changes the server refused, each said in words — what the row was and
- * what became of it on this device — with the full details to copy, since a
- * refused row is gone from the device and this list is its only copy.
+ * The changes the server refused, or that never got sent, each said in
+ * words — what the row was and what became of it on this device — with the
+ * full details to copy. One line per row: a rebuild keeps every queued
+ * change of a row, and the newest stands for all of them. A row whose
+ * snapshot is kept can be put back on this device from it.
  */
 const sync = useSyncStore()
 const tasks = useTasksStore()
 const tags = useTagsStore()
 const settings = useSettingsStore()
+const toasts = useToastsStore()
 const fmt = useFormat()
 const { t } = useI18n()
 
@@ -36,23 +42,55 @@ onMounted(() => {
 })
 
 const rows = computed(() =>
-  sync.rejections.map((r) => ({
-    id: r.id,
-    text: describeRejection(r, {
+  groupRejections(sync.rejections).map(({ newest, ids }) => ({
+    id: newest.id,
+    ids,
+    more: ids.length - 1,
+    text: describeRejection(newest, {
       t: (key, named) => (named ? t(key, named) : t(key)),
       taskTitle: (id) => tasks.lookup.get(id)?.title ?? null,
       tagName: (id) => tags.lookup.get(id)?.name ?? null,
       time: fmt.time,
       date: (iso) => formatDate(iso, settings.dateFormat),
     }),
-    details: rejectionDetails(r),
+    details: rejectionDetails(newest),
+    restorable: newest.localRow !== null,
   })),
 )
 
-function dismiss(id: number): void {
-  sync.dismiss(id).catch((e) => {
+async function dismiss(ids: number[]): Promise<void> {
+  try {
+    for (const id of ids) await sync.dismiss(id)
+  } catch (e) {
     log.error('could not dismiss a refused change', e)
-  })
+  }
+}
+
+// the row being put back, so its button cannot be clicked twice
+const restoring = ref<number | null>(null)
+async function restore(id: number): Promise<void> {
+  restoring.value = id
+  try {
+    await sync.restore(id)
+    toasts.show({ message: t('sync.rejections.restoreDone') })
+  } catch (e) {
+    toasts.show({ message: restoreError(e) })
+  } finally {
+    restoring.value = null
+  }
+}
+
+/** The backend's refusal, in the reader's words. */
+function restoreError(e: unknown): string {
+  const message = e instanceof Error ? e.message : String(e)
+  if (message.startsWith(`${PARENT_MISSING}:`)) {
+    const parent = message.slice(PARENT_MISSING.length + 1)
+    return t('sync.rejections.restoreParentMissing', {
+      parent: t(`sync.rejections.parents.${parent}`),
+    })
+  }
+  if (message === NOTHING_TO_RESTORE) return t('sync.rejections.nothingToRestore')
+  return t('sync.rejections.restoreFailed', { message })
 }
 </script>
 
@@ -62,14 +100,29 @@ function dismiss(id: number): void {
     <p class="muted intro">{{ $t('sync.rejections.intro') }}</p>
     <ul>
       <li v-for="row in rows" :key="row.id" class="rejection" data-test="rejection">
-        <p class="text" data-test="rejection-text">{{ row.text }}</p>
+        <div class="words">
+          <p class="text" data-test="rejection-text">{{ row.text }}</p>
+          <p v-if="row.more" class="muted more" data-test="rejection-more">
+            {{ $t('sync.rejections.repeats', row.more) }}
+          </p>
+        </div>
         <span class="row-actions">
           <CopyButton :text="row.details" :label="$t('sync.rejections.copy')" />
+          <button
+            v-if="row.restorable"
+            type="button"
+            class="small"
+            data-test="rejection-restore"
+            :disabled="restoring !== null"
+            @click="restore(row.id)"
+          >
+            {{ $t('sync.rejections.restore') }}
+          </button>
           <button
             type="button"
             class="outline small"
             data-test="rejection-dismiss"
-            @click="dismiss(row.id)"
+            @click="dismiss(row.ids)"
           >
             {{ $t('sync.rejections.dismiss') }}
           </button>
@@ -99,23 +152,32 @@ ul {
 }
 .rejection {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
-  gap: var(--space-3);
+  gap: var(--space-2) var(--space-3);
   padding: var(--space-2) 0;
   border-bottom: 1px solid var(--border);
 }
-.text {
-  flex: 1 1 auto;
+.words {
+  flex: 1 1 16rem;
   min-width: 0;
+}
+.text,
+.more {
   margin: 0;
   font-size: 0.9rem;
   overflow-wrap: anywhere;
+}
+.more {
+  margin-top: var(--space-1);
+  font-size: 0.8rem;
 }
 .row-actions {
   flex: none;
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
+  margin-left: auto;
 }
 button.small {
   padding: var(--space-1) var(--space-2);
