@@ -5,6 +5,7 @@ import { useSyncStore, type Rejection } from '@/stores/sync'
 import { useTasksStore } from '@/stores/tasks'
 import { useTagsStore } from '@/stores/tags'
 import { useSettingsStore } from '@/stores/settings'
+import { useToastsStore } from '@/stores/toasts'
 import type { Tag, Task } from '@/domain/types'
 import { i18n } from '@/i18n'
 import SyncRejections from './SyncRejections.vue'
@@ -54,10 +55,15 @@ function setup(rows: Rejection[]) {
   sync.rejections = rows
   const loadRejections = vi.fn().mockResolvedValue(undefined)
   const dismiss = vi.fn().mockResolvedValue(undefined)
+  const restore = vi.fn().mockResolvedValue(undefined)
   sync.loadRejections = loadRejections
   sync.dismiss = dismiss
+  sync.restore = restore
+  const toasts = useToastsStore()
+  const toast = vi.fn()
+  toasts.show = toast
   const wrapper = mount(SyncRejections)
-  return { wrapper, loadRejections, dismiss, loadAll }
+  return { wrapper, loadRejections, dismiss, restore, toast, loadAll }
 }
 
 function texts(wrapper: ReturnType<typeof setup>['wrapper']) {
@@ -190,11 +196,12 @@ describe('SyncRejections', () => {
     })
 
     it('names a task’s tag by both, or by what of them is known', () => {
+      // four rows: the list folds the changes of one row into one line
       const { wrapper } = setup([
         tagRow('t1', 'g1'),
-        { ...tagRow('gone', 'g1'), id: 2 },
-        { ...tagRow('t1', 'gone'), id: 3 },
-        { ...tagRow('gone', 'gone'), id: 4 },
+        { ...tagRow('gone', 'g1'), id: 2, rowId: 'tt2' },
+        { ...tagRow('t1', 'gone'), id: 3, rowId: 'tt3' },
+        { ...tagRow('gone', 'gone'), id: 4, rowId: 'tt4' },
       ])
 
       expect(texts(wrapper).map((t) => t.split(' was removed')[0])).toEqual([
@@ -260,6 +267,66 @@ describe('SyncRejections', () => {
     await wrapper.get('[data-test="rejection-dismiss"]').trigger('click')
 
     expect(dismiss).toHaveBeenCalledWith(7)
+  })
+
+  /** A rebuild keeps every queued change of a row; the newest stands for all. */
+  it('folds the changes of one row into one line, saying how many more there are', async () => {
+    const { wrapper, dismiss } = setup([
+      rejection({ id: 9, code: 0, reason: 'schema-update', localRow: ENTRY_ROW }),
+      rejection({ id: 8, code: 0, reason: 'schema-update', localRow: ENTRY_ROW }),
+      rejection({ id: 7, code: 0, reason: 'schema-update', localRow: ENTRY_ROW }),
+      rejection({ id: 6, rowId: 'e2', localRow: ENTRY_ROW }),
+    ])
+
+    expect(texts(wrapper)).toHaveLength(2)
+    expect(wrapper.findAll('[data-test="rejection-more"]').map((w) => w.text())).toEqual([
+      '2 more changes to the same row are kept with it.',
+    ])
+    await wrapper.get('[data-test="rejection-dismiss"]').trigger('click')
+    await flushPromises()
+    expect(dismiss.mock.calls.map(([id]) => id)).toEqual([9, 8, 7])
+  })
+
+  it('restores a row from its newest snapshot, and says so', async () => {
+    const { wrapper, restore, toast } = setup([
+      rejection({ id: 9, code: 0, reason: 'schema-update', localRow: ENTRY_ROW }),
+      rejection({ id: 8, code: 0, reason: 'schema-update', localRow: ENTRY_ROW }),
+    ])
+
+    await wrapper.get('[data-test="rejection-restore"]').trigger('click')
+    await flushPromises()
+
+    expect(restore).toHaveBeenCalledWith(9)
+    expect(toast).toHaveBeenCalledWith({
+      message: 'Restored on this device. It uploads with the next sync.',
+    })
+  })
+
+  it('offers no restore without a snapshot of the row', () => {
+    const { wrapper } = setup([rejection({ op: 'DELETE', localRow: null })])
+    expect(wrapper.find('[data-test="rejection-restore"]').exists()).toBe(false)
+  })
+
+  it('says which parent to restore first, in the reader’s words', async () => {
+    const { wrapper, restore, toast } = setup([rejection({ localRow: ENTRY_ROW })])
+    restore.mockRejectedValueOnce(new Error('PARENT_MISSING:tasks'))
+
+    await wrapper.get('[data-test="rejection-restore"]').trigger('click')
+    await flushPromises()
+
+    expect(toast).toHaveBeenCalledWith({
+      message: 'Restore its task first: it is not on this device.',
+    })
+  })
+
+  it('tells any other refusal as it is', async () => {
+    const { wrapper, restore, toast } = setup([rejection({ localRow: ENTRY_ROW })])
+    restore.mockRejectedValueOnce(new Error('disk is full'))
+
+    await wrapper.get('[data-test="rejection-restore"]').trigger('click')
+    await flushPromises()
+
+    expect(toast).toHaveBeenCalledWith({ message: 'Could not restore it: disk is full' })
   })
 
   /** Nothing is lost: every field, the data and the local row, as JSON. */

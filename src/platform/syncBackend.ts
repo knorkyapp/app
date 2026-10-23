@@ -49,6 +49,12 @@ export interface SyncBackend {
   diagnostics(): Promise<SyncDiagnostics | null>
   rejections(includeDismissed: boolean): Promise<Rejection[]>
   dismissRejection(id: number): Promise<void>
+  /**
+   * Puts a kept change's row back on this device from its snapshot, queued
+   * for upload, and dismisses every kept change of that row. Refuses with
+   * `NOTHING_TO_RESTORE` or `PARENT_MISSING:<table>` (`src/sync/rejections.ts`).
+   */
+  restoreRejection(id: number): Promise<void>
   history(table: string, rowId: string): Promise<ChangeRecord[]>
   /**
    * Deletes all of the account's data on the server — from every device.

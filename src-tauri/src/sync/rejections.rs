@@ -14,6 +14,7 @@ use powersync::{CrudEntry, UpdateType};
 use rusqlite::{params, params_from_iter, Connection, OptionalExtension as _};
 use sea_query::{Expr, ExprTrait, Order, Query};
 use serde::Serialize;
+use serde_json::Value as JsonValue;
 
 use super::schema::{table_columns, SYNCED_TABLES};
 use crate::db::sql;
@@ -187,6 +188,140 @@ pub fn dismiss(conn: &Connection, id: i64) -> Result<(), String> {
     )
     .map_err(|e| e.to_string())?;
     Ok(())
+}
+
+/// How a restore refuses a row whose parent is not here: `PARENT_MISSING:<parent table>`.
+pub const PARENT_MISSING: &str = "PARENT_MISSING";
+/// How a restore refuses a rejection that holds no snapshot of its row.
+pub const NOTHING_TO_RESTORE: &str = "NOTHING_TO_RESTORE";
+const RESTORE_SAVEPOINT: &str = "sync_restore";
+
+/// Puts the row a rejection is about back on this device as its snapshot
+/// has it — a local write like any other, so the CRUD triggers queue it for
+/// upload, and the row as it last was here reaches the server after all. A
+/// row still here takes the snapshot's values; one that is gone is inserted.
+/// Columns the snapshot names that this build's table does not have (it
+/// came from an older build) are left out.
+///
+/// Every undismissed rejection of the same row is dismissed with it: the
+/// snapshot is the row as it last was, which holds all their changes.
+///
+/// Refuses a rejection without a snapshot ([`NOTHING_TO_RESTORE`]: a refused
+/// delete, say, whose row is still here), and one whose parent row is not on
+/// this device ([`PARENT_MISSING`]`:<table>`): restore the parent's own
+/// rejection first. All or nothing, in a savepoint.
+pub fn restore(conn: &Connection, id: i64) -> Result<(), String> {
+    let found = conn
+        .query_row(
+            "SELECT table_name, row_id, local_row FROM sync_rejections WHERE id = ?1",
+            [id],
+            |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, Option<String>>(2)?,
+                ))
+            },
+        )
+        .optional()
+        .map_err(|e| e.to_string())?;
+    let Some((table, row_id, local_row)) = found else {
+        return Err(format!("no rejected change with id {id}"));
+    };
+    let Some(table) = SYNCED_TABLES.iter().copied().find(|t| *t == table) else {
+        return Err(NOTHING_TO_RESTORE.into());
+    };
+    let snapshot = match local_row.as_deref().map(serde_json::from_str::<JsonValue>) {
+        Some(Ok(JsonValue::Object(map))) => map,
+        _ => return Err(NOTHING_TO_RESTORE.into()),
+    };
+    // Only names from the schema ever reach the SQL: the snapshot's keys are
+    // kept where this build's table has a column of that name.
+    let known = table_columns(table);
+    let fields: Vec<(&str, rusqlite::types::Value)> = snapshot
+        .iter()
+        .filter(|(name, _)| known.iter().any(|k| k == *name))
+        .filter(|(name, _)| *name != EXTRA_COLUMN && *name != "id")
+        .map(|(name, value)| (name.as_str(), bindable(value)))
+        .collect();
+    crate::db::with_savepoint(conn, RESTORE_SAVEPOINT, || {
+        for (_, column, parent) in FOREIGN_KEYS.iter().filter(|(child, _, _)| *child == table) {
+            let Some(value) = snapshot.get(*column).and_then(JsonValue::as_str) else {
+                continue;
+            };
+            if !row_exists(conn, parent, value)? {
+                return Err(format!("{PARENT_MISSING}:{parent}"));
+            }
+        }
+        if row_exists(conn, table, &row_id)? {
+            if !fields.is_empty() {
+                let sets = fields
+                    .iter()
+                    .enumerate()
+                    .map(|(i, (name, _))| format!("{name} = ?{}", i + 1))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                let mut params: Vec<rusqlite::types::Value> =
+                    fields.iter().map(|(_, v)| v.clone()).collect();
+                params.push(rusqlite::types::Value::Text(row_id.clone()));
+                conn.execute(
+                    &format!("UPDATE {table} SET {sets} WHERE id = ?{}", fields.len() + 1),
+                    params_from_iter(params),
+                )
+                .map_err(|e| format!("restoring {table} {row_id}: {e}"))?;
+            }
+        } else {
+            let names = std::iter::once("id")
+                .chain(fields.iter().map(|(name, _)| *name))
+                .collect::<Vec<_>>()
+                .join(", ");
+            let marks = (1..=fields.len() + 1)
+                .map(|i| format!("?{i}"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            let mut params = vec![rusqlite::types::Value::Text(row_id.clone())];
+            params.extend(fields.iter().map(|(_, v)| v.clone()));
+            conn.execute(
+                &format!("INSERT INTO {table} ({names}) VALUES ({marks})"),
+                params_from_iter(params),
+            )
+            .map_err(|e| format!("restoring {table} {row_id}: {e}"))?;
+        }
+        conn.execute(
+            "UPDATE sync_rejections SET dismissed_at = ?1              WHERE dismissed_at IS NULL AND table_name = ?2 AND row_id = ?3",
+            params![crate::db::now_iso(), table, row_id],
+        )
+        .map_err(|e| e.to_string())?;
+        Ok(())
+    })
+}
+
+/// Whether `table` (one of the schema's own names) holds the row `id`.
+fn row_exists(conn: &Connection, table: &str, id: &str) -> Result<bool, String> {
+    conn.query_row(
+        &format!("SELECT 1 FROM {table} WHERE id = ?1"),
+        [id],
+        |_| Ok(()),
+    )
+    .optional()
+    .map(|found| found.is_some())
+    .map_err(|e| e.to_string())
+}
+
+/// A JSON value as SQLite binds it: a boolean is 0 or 1, an object or array its JSON.
+fn bindable(value: &JsonValue) -> rusqlite::types::Value {
+    use rusqlite::types::Value as Sql;
+    match value {
+        JsonValue::Null => Sql::Null,
+        JsonValue::Bool(b) => Sql::Integer(i64::from(*b)),
+        JsonValue::Number(n) => n
+            .as_i64()
+            .map(Sql::Integer)
+            .or_else(|| n.as_f64().map(Sql::Real))
+            .unwrap_or(Sql::Null),
+        JsonValue::String(s) => Sql::Text(s.clone()),
+        other => Sql::Text(other.to_string()),
+    }
 }
 
 /// Dismisses every change a sign-out kept in the list without sending it
@@ -605,6 +740,109 @@ mod tests {
             Some("2026-01-01T00:00:00.000Z")
         );
         assert!(dismiss(&conn, id + 100).is_err());
+    }
+
+    fn kept(conn: &Connection, table: &str, row_id: &str, local_row: Option<&str>) -> i64 {
+        conn.execute(
+            "INSERT INTO sync_rejections              (table_name, row_id, op, code, reason, rejected_at, local_row)              VALUES (?1, ?2, 'PUT', 0, 'schema-update', 't', ?3)",
+            params![table, row_id, local_row],
+        )
+        .unwrap();
+        conn.last_insert_rowid()
+    }
+
+    /// `(op, table, id)` of every queued change, oldest first.
+    fn queued(conn: &Connection) -> Vec<(String, String, String)> {
+        conn.prepare(
+            "SELECT json_extract(data, '$.op'), json_extract(data, '$.type'),              json_extract(data, '$.id') FROM ps_crud ORDER BY id",
+        )
+        .unwrap()
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+    }
+
+    fn name_of(conn: &Connection, ws: &str) -> String {
+        conn.query_row("SELECT name FROM workspaces WHERE id = ?1", [ws], |r| {
+            r.get(0)
+        })
+        .unwrap()
+    }
+
+    #[tokio::test]
+    async fn restore_puts_a_missing_row_back_from_its_snapshot_and_queues_it() {
+        let (_dir, opened) = open_db().await;
+        let conn = opened.db.writer().await.unwrap();
+        let ws = workspace(&conn, "Kunde A");
+        // the snapshot of an older build, with a column this one does not have
+        let mut row: serde_json::Map<String, Value> =
+            serde_json::from_str(&snapshot_row(&conn, "workspaces", &ws).unwrap().unwrap())
+                .unwrap();
+        row.insert("old_column".into(), json!("ignored"));
+        let snapshot = Value::Object(row).to_string();
+        conn.execute("DELETE FROM workspaces WHERE id = ?1", [&ws])
+            .unwrap();
+        crate::sync::triggers::install(&conn).unwrap();
+        kept(&conn, "workspaces", &ws, Some(&snapshot));
+        let newest = kept(&conn, "workspaces", &ws, Some(&snapshot));
+
+        restore(&conn, newest).unwrap();
+
+        assert_eq!(name_of(&conn, &ws), "Kunde A");
+        assert_eq!(
+            queued(&conn),
+            vec![("PUT".to_string(), "workspaces".to_string(), ws.clone())]
+        );
+        assert!(list(&conn, false).unwrap().is_empty());
+        assert_eq!(list(&conn, true).unwrap().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn restore_gives_a_row_still_here_the_snapshots_values() {
+        let (_dir, opened) = open_db().await;
+        let conn = opened.db.writer().await.unwrap();
+        let ws = workspace(&conn, "before");
+        let snapshot = snapshot_row(&conn, "workspaces", &ws).unwrap().unwrap();
+        conn.execute("UPDATE workspaces SET name = 'now' WHERE id = ?1", [&ws])
+            .unwrap();
+        crate::sync::triggers::install(&conn).unwrap();
+        let id = kept(&conn, "workspaces", &ws, Some(&snapshot));
+
+        restore(&conn, id).unwrap();
+
+        assert_eq!(name_of(&conn, &ws), "before");
+        assert_eq!(
+            queued(&conn),
+            vec![("PATCH".to_string(), "workspaces".to_string(), ws.clone())]
+        );
+        assert!(list(&conn, false).unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn restore_refuses_without_a_snapshot_an_unknown_id_or_a_missing_parent() {
+        let (_dir, opened) = open_db().await;
+        let conn = opened.db.writer().await.unwrap();
+        crate::sync::triggers::install(&conn).unwrap();
+        let bare = kept(&conn, "workspaces", "w9", None);
+        assert_eq!(restore(&conn, bare).unwrap_err(), NOTHING_TO_RESTORE);
+        assert!(restore(&conn, bare + 100)
+            .unwrap_err()
+            .contains("no rejected change"));
+
+        let orphan = kept(
+            &conn,
+            "projects",
+            "p1",
+            Some(r#"{"id":"p1","name":"P","workspace_id":"gone","client_id":null}"#),
+        );
+        assert_eq!(
+            restore(&conn, orphan).unwrap_err(),
+            format!("{PARENT_MISSING}:workspaces")
+        );
+        assert!(!row_exists(&conn, "projects", "p1").unwrap());
+        assert_eq!(list(&conn, false).unwrap().len(), 2);
+        assert!(queued(&conn).is_empty());
     }
 
     #[test]

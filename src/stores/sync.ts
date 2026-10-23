@@ -272,6 +272,18 @@ export const useSyncStore = defineStore('sync', () => {
     rejections.value = rejections.value.filter((r) => r.id !== id)
   }
 
+  /**
+   * Puts a kept change's row back on this device from its snapshot, queued
+   * for upload, then reloads what shows it: the list, and the stores the row
+   * belongs to.
+   */
+  async function restore(id: number): Promise<void> {
+    await (await getSyncBackend()).restoreRejection(id)
+    await loadRejections()
+    await reloadSynced()
+    revision.value++
+  }
+
   /** Everything known about sync here, for the sync details' expert mode. */
   async function diagnostics(): Promise<SyncDiagnostics | null> {
     return (await getSyncBackend()).diagnostics()
@@ -301,6 +313,7 @@ export const useSyncStore = defineStore('sync', () => {
     cancelResync,
     loadRejections,
     dismiss,
+    restore,
     history,
     diagnostics,
   }

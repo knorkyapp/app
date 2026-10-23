@@ -2,8 +2,9 @@ import { PowerSyncDatabase, Schema, WASQLiteVFS } from '@powersync/web'
 import { APP_SLUG } from '@/config/app'
 import { syncSchema } from '../schema'
 import { schemaStatements } from '../schemaSql'
+import { counts } from '../queue'
 import { checkSchema, rebuildForSchema, stampSchema } from '../schemaStamp'
-import { readColumns, type TableColumns } from '../tables'
+import { readColumns, readExistingColumns, type TableColumns } from '../tables'
 import { installTriggers } from '../triggers'
 import { createLogger } from '@/utils/log'
 
@@ -14,6 +15,16 @@ export interface WebDatabase {
   columns: TableColumns
 }
 
+export interface OpenOptions {
+  /**
+   * Called before the tables are rebuilt for a new schema while changes
+   * still wait to upload: uploads them, or settles with the user what
+   * becomes of them. Whatever still waits when it resolves is kept in the
+   * not-saved list. `columns` are the old tables', as the queue was written.
+   */
+  beforeRebuild?: (db: PowerSyncDatabase, columns: TableColumns, pending: number) => Promise<void>
+}
+
 /**
  * The browser's local database: SQLite in the origin's private file system,
  * under PowerSync. Only a signed-in user has one — signed out, the web app
@@ -22,9 +33,10 @@ export interface WebDatabase {
  *
  * The app owns its tables, as on the desktop: `schema.sql` creates them, and
  * PowerSync syncs into them as raw tables. Built from an older `schema.sql`,
- * they are built afresh and everything downloads again (`schemaStamp.ts`).
+ * they are built afresh and everything downloads again (`schemaStamp.ts`) —
+ * after what still waits to upload has gone up (`options.beforeRebuild`).
  */
-export async function openWebDatabase(): Promise<WebDatabase> {
+export async function openWebDatabase(options: OpenOptions = {}): Promise<WebDatabase> {
   const db = new PowerSyncDatabase({
     // The real schema needs the tables' columns, which need the tables: start
     // empty, create the tables, then hand PowerSync the raw tables.
@@ -39,6 +51,10 @@ export async function openWebDatabase(): Promise<WebDatabase> {
   if ((await checkSchema(db)) === 'outdated') {
     // Before the triggers exist and before sync connects: nothing may queue
     // or arrive while the tables are rebuilt.
+    const { pending } = await counts(db)
+    if (pending > 0 && options.beforeRebuild) {
+      await options.beforeRebuild(db, await readExistingColumns(db), pending)
+    }
     const kept = await rebuildForSchema(db)
     log.info(`rebuilt the database for a new schema; ${kept} change(s) kept as not saved`)
   } else {

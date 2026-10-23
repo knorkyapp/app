@@ -31,6 +31,8 @@ import { useScopeRestore } from '@/composables/useScopeRestore'
 import { useDemoMode } from '@/composables/useDemoMode'
 import DbErrorScreen from '@/components/DbErrorScreen.vue'
 import IdleDialog from '@/components/IdleDialog.vue'
+import SchemaUpgradeDialog from '@/components/SchemaUpgradeDialog.vue'
+import SyncPausedBanner from '@/components/SyncPausedBanner.vue'
 import TitleBar from '@/components/TitleBar.vue'
 import StatusBar from '@/components/StatusBar.vue'
 import SidePanel from '@/components/panel/SidePanel.vue'
@@ -143,6 +145,8 @@ onMounted(async () => {
       <AppSidebar :width="sidebar.width.value" :drag="sidebar.drag" />
       <main class="content">
         <DemoBanner v-if="demo" />
+        <!-- only while the sync server refuses this version; renders nothing otherwise -->
+        <SyncPausedBanner />
         <div class="page-scroll">
           <RouterView />
         </div>
@@ -167,6 +171,8 @@ onMounted(async () => {
       @not-working="timePrompt.notWorking"
     />
     <DemoWelcomeDialog v-if="welcomeOpen" />
+    <!-- the web app's launch, held while its changes go up before a rebuild -->
+    <SchemaUpgradeDialog />
     <ToastHost />
     <WindowResizeGrips />
   </div>

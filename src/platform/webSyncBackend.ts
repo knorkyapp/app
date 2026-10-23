@@ -140,6 +140,9 @@ export function createWebSyncBackend(): SyncBackend {
     async dismissRejection(id) {
       await (await signedIn()).controller.dismissRejection(id)
     },
+    async restoreRejection(id) {
+      await (await signedIn()).controller.restoreRejection(id)
+    },
     async history(table, rowId) {
       const rt = await signedIn()
       return rt.controller.history(await session(), rt.tokens, table, rowId)
