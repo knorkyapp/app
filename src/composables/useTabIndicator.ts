@@ -8,17 +8,20 @@ import { createLogger } from '@/utils/log'
 
 const log = createLogger('tab-indicator')
 
-/** Put in front of the tab title while a timer runs. */
-export const RUNNING_MARK = '⏸'
+/**
+ * Put in front of the title while a timer runs. A plain dot: a sign with an
+ * emoji form, such as ⏸, is drawn as a coloured picture in a browser tab.
+ */
+export const RUNNING_MARK = '●'
 
-/** The tab title: the running task after a pause sign (`running`, null when none runs). */
+/** The window or tab title: the running task after the dot (`running`, null when none runs). */
 export function runningTitle(base: string, running: string | null): string {
   return running ? `${RUNNING_MARK} ${running} — ${base}` : base
 }
 
 /**
  * Web only: the browser tab's version of the desktop's taskbar badge. While a
- * timer runs, the tab title names the running task after a pause sign and the
+ * timer runs, the tab title names the running task after a dot and the
  * tab icon carries the pause badge in the user's indicator color; both go
  * back when it stops.
  */
