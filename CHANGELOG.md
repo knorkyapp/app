@@ -6,6 +6,8 @@ page.
 
 ## Unreleased
 
+## 0.2.0 — 2026-10-23
+
 - Click the sync icon in the status bar to see the sync details: what the
   status means and what to do about it, how many changes wait or were not
   saved, a connection test, what happened since the app started, and the
