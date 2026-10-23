@@ -55,8 +55,8 @@ describe('sendFeedback', () => {
   })
 
   it('fails when the endpoint refuses it, so the form keeps the text', async () => {
-    await expect(sendFeedback(buildFeedback('hi', null, 'en'), answering(500))).rejects.toThrow(
-      'status 500',
+    await expect(sendFeedback(buildFeedback('hi', null, 'en'), answering(404))).rejects.toThrow(
+      expect.objectContaining({ reason: 'refused', message: 'status 404' }),
     )
   })
 
@@ -65,7 +65,7 @@ describe('sendFeedback', () => {
       throw new TypeError('Failed to fetch')
     })
     await expect(sendFeedback(buildFeedback('hi', null, 'en'), offline)).rejects.toThrow(
-      'unreachable',
+      expect.objectContaining({ reason: 'unreachable' }),
     )
   })
 })
