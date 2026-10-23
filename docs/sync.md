@@ -769,6 +769,11 @@ sign-in, a server older than the app — does a dialog in front of the app
 (`SchemaUpgradeDialog.vue`) ask: try again, or keep what is left. Kept, the
 remaining changes land in the not-saved list with the row as it was
 (`rebuildForSchema`), from where each can be restored.
+The upload runs only when the queue is the signed-in account's (the
+`enabledFor` marker is unset or names it): another account's queue, left by a
+session refused in the background, never goes up with this one's token and is
+kept instead, as `resume` would refuse it. The not-saved list itself survives
+the rebuild, so what the upload just before it refused stays listed.
 
 A migration step written in Rust receives the runner's open transaction. It
 must not start its own; use `SAVEPOINT` for an inner unit of work.
