@@ -15,6 +15,7 @@ import {
   listRejections,
   recordRejections,
   recordWithSnapshots,
+  restoreRejection,
   snapshotRow,
   type Rejection,
 } from './rejections'
@@ -253,6 +254,11 @@ export class SyncController {
 
   dismissRejection(id: number): Promise<void> {
     return this.db.writeTransaction((tx) => dismissRejection(tx, id))
+  }
+
+  /** Puts a kept change's row back from its snapshot; see `restoreRejection`. */
+  restoreRejection(id: number): Promise<void> {
+    return this.db.writeTransaction((tx) => restoreRejection(tx, this.platform.columns, id))
   }
 
   /** One row's change history from the server, newest first. */

@@ -1258,6 +1258,26 @@ const en = {
       rebuild: 'Rebuild',
       rebuildForce: 'Rebuild anyway',
     },
+    pausedBanner: {
+      title: 'Sync is paused.',
+      text: `This version of ${APP_NAME} and the sync server don’t match. Changes made now stay on this device until ${APP_NAME} is updated.`,
+      waiting:
+        'No changes are waiting. | {n} change is waiting to upload. | {n} changes are waiting to upload.',
+      reload: 'Load the new version',
+      details: 'Details',
+    },
+    // the web app's launch, held while its changes go up before a rebuild
+    upgrade: {
+      title: 'Uploading your changes before the update',
+      intro: `This version of ${APP_NAME} stores its data on this device in a new shape. {n} change made here has not reached the server yet; it goes up first, so nothing is lost when the database here is rebuilt. | This version of ${APP_NAME} stores its data on this device in a new shape. {n} changes made here have not reached the server yet; they go up first, so nothing is lost when the database here is rebuilt.`,
+      uploading: 'Uploading… {n} change left | Uploading… {n} changes left',
+      failed: 'The upload stopped: {message}',
+      failedHint: '{n} change is still waiting. | {n} changes are still waiting.',
+      keepHint:
+        '“{keep}” rebuilds the database now and keeps them in the list of changes that were not saved, where each can be restored later.',
+      retry: 'Try again',
+      keep: 'Keep them here',
+    },
     rejections: {
       title: 'Changes the server did not save',
       intro:
@@ -1300,6 +1320,21 @@ const en = {
       },
       dismiss: 'Dismiss',
       copy: 'Copy details',
+      repeats:
+        '{n} more change to the same row is kept with it. | {n} more changes to the same row are kept with it.',
+      restore: 'Restore',
+      restoreDone: 'Restored on this device. It uploads with the next sync.',
+      restoreFailed: 'Could not restore it: {message}',
+      restoreParentMissing: 'Restore its {parent} first: it is not on this device.',
+      nothingToRestore: 'There is no copy of the row to restore.',
+      // what a restore waits for, by the parent table's name
+      parents: {
+        workspaces: 'workspace',
+        clients: 'client',
+        projects: 'project',
+        tasks: 'task',
+        tags: 'tag',
+      },
     },
   },
   syncPanel: {
@@ -2737,6 +2772,25 @@ const de: typeof en = {
       rebuild: 'Neu aufbauen',
       rebuildForce: 'Trotzdem neu aufbauen',
     },
+    pausedBanner: {
+      title: 'Die Synchronisierung ist pausiert.',
+      text: `Diese Version von ${APP_NAME} und der Sync-Server passen nicht zusammen. Was du jetzt änderst, bleibt auf diesem Gerät, bis ${APP_NAME} aktualisiert ist.`,
+      waiting:
+        'Es wartet keine Änderung. | {n} Änderung wartet auf das Hochladen. | {n} Änderungen warten auf das Hochladen.',
+      reload: 'Neue Version laden',
+      details: 'Details',
+    },
+    upgrade: {
+      title: 'Deine Änderungen werden vor dem Update hochgeladen',
+      intro: `Diese Version von ${APP_NAME} speichert die Daten auf diesem Gerät in neuer Form. {n} Änderung von hier ist noch nicht beim Server angekommen; sie wird zuerst hochgeladen, damit beim Neuaufbau der Datenbank nichts verloren geht. | Diese Version von ${APP_NAME} speichert die Daten auf diesem Gerät in neuer Form. {n} Änderungen von hier sind noch nicht beim Server angekommen; sie werden zuerst hochgeladen, damit beim Neuaufbau der Datenbank nichts verloren geht.`,
+      uploading: 'Wird hochgeladen… noch {n} Änderung | Wird hochgeladen… noch {n} Änderungen',
+      failed: 'Das Hochladen ist abgebrochen: {message}',
+      failedHint: '{n} Änderung wartet noch. | {n} Änderungen warten noch.',
+      keepHint:
+        '„{keep}“ baut die Datenbank jetzt neu auf und bewahrt sie in der Liste der nicht gespeicherten Änderungen auf, aus der sich jede später wiederherstellen lässt.',
+      retry: 'Erneut versuchen',
+      keep: 'Hier aufbewahren',
+    },
     rejections: {
       title: 'Änderungen, die der Server nicht gespeichert hat',
       intro:
@@ -2781,6 +2835,22 @@ const de: typeof en = {
       },
       dismiss: 'Ausblenden',
       copy: 'Details kopieren',
+      repeats:
+        '{n} weitere Änderung an derselben Zeile ist damit aufbewahrt. | {n} weitere Änderungen an derselben Zeile sind damit aufbewahrt.',
+      restore: 'Wiederherstellen',
+      restoreDone:
+        'Auf diesem Gerät wiederhergestellt. Wird mit der nächsten Synchronisierung hochgeladen.',
+      restoreFailed: 'Konnte nicht wiederhergestellt werden: {message}',
+      restoreParentMissing:
+        'Stelle zuerst {parent} wieder her: {parent} ist auf diesem Gerät nicht vorhanden.',
+      nothingToRestore: 'Es gibt keine Kopie der Zeile, die sich wiederherstellen ließe.',
+      parents: {
+        workspaces: 'der Arbeitsbereich',
+        clients: 'der Kunde',
+        projects: 'das Projekt',
+        tasks: 'die Aufgabe',
+        tags: 'das Tag',
+      },
     },
   },
   syncPanel: {

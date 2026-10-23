@@ -153,6 +153,14 @@ pub async fn sync_dismiss_rejection(db: State<'_, AppDb>, id: i64) -> R<()> {
     db.write(move |c| rejections::dismiss(c, id)).await
 }
 
+/// Puts a kept change's row back from its snapshot, queued for upload
+/// (`rejections::restore`); `NOTHING_TO_RESTORE` or `PARENT_MISSING:<table>`
+/// when it cannot.
+#[tauri::command]
+pub async fn sync_restore_rejection(db: State<'_, AppDb>, id: i64) -> R<()> {
+    db.write(move |c| rejections::restore(c, id)).await
+}
+
 /// One row's change history from the server, newest first.
 #[tauri::command]
 pub async fn sync_history(
