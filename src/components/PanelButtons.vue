@@ -61,8 +61,9 @@ function toggle(id: string): void {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  /* the rail makes them larger (RightBar.vue); the phone's status bar keeps these */
+  width: var(--pb-size, 24px);
+  height: var(--pb-size, 24px);
   border: none;
   background: transparent;
   border-radius: var(--radius-sm);
@@ -72,6 +73,10 @@ function toggle(id: string): void {
   transition:
     background 0.12s ease,
     color 0.12s ease;
+}
+.pb-item svg {
+  width: var(--pb-icon, 16px);
+  height: var(--pb-icon, 16px);
 }
 .pb-item:hover {
   background: var(--surface-hover);
