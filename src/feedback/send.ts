@@ -26,6 +26,20 @@ export interface FeedbackPayload {
   app: { version: string; platform: 'web' | 'desktop'; locale: string }
 }
 
+/**
+ * Why a send failed: no answer at all (offline, or a timeout), or an answer
+ * that was not a success. The form words the two differently.
+ */
+export class FeedbackError extends Error {
+  constructor(
+    readonly reason: 'unreachable' | 'refused',
+    message: string,
+  ) {
+    super(message)
+    this.name = 'FeedbackError'
+  }
+}
+
 export function buildFeedback(
   message: string,
   from: FeedbackSender | null,
@@ -65,8 +79,8 @@ export async function sendFeedback(
     status = response.status
   } catch (e) {
     log.warn('could not reach the feedback endpoint', (e as Error).name)
-    throw new Error('unreachable')
+    throw new FeedbackError('unreachable', 'unreachable')
   }
   log.warn('the feedback endpoint refused the feedback', status)
-  throw new Error(`status ${status}`)
+  throw new FeedbackError('refused', `status ${status}`)
 }

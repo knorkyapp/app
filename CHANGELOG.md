@@ -6,6 +6,9 @@ page.
 
 ## Unreleased
 
+- When feedback cannot be sent because our server did not take it, the
+  message now says so, instead of asking you to check your connection.
+
 ## 0.2.0 — 2026-10-23
 
 - Click the sync icon in the status bar to see the sync details: what the

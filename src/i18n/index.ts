@@ -193,6 +193,7 @@ const en = {
     sending: 'Sending…',
     sent: 'Thank you for your feedback.',
     failed: 'Could not send it. Check your connection and try again.',
+    refused: 'Our server did not take it. Please try again later.',
   },
   client: {
     new: 'New client',
@@ -1703,6 +1704,7 @@ const de: typeof en = {
     sending: 'Wird gesendet …',
     sent: 'Danke für dein Feedback.',
     failed: 'Senden fehlgeschlagen. Prüfe deine Verbindung und versuche es erneut.',
+    refused: 'Unser Server hat es nicht angenommen. Bitte versuche es später erneut.',
   },
   client: {
     new: 'Neuer Kunde',
