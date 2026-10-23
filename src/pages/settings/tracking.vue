@@ -20,6 +20,14 @@ const settings = useSettingsStore()
       />
       {{ $t('settings.minutes') }}
     </SettingRow>
+
+    <SettingRow
+      id="breaks-enabled"
+      label-key="settings.breaksEnabled"
+      desc-key="settings.breaksEnabledDesc"
+    >
+      <input v-model="settings.breaksEnabled" data-test="breaks-enabled" type="checkbox" />
+    </SettingRow>
   </section>
 </template>
 

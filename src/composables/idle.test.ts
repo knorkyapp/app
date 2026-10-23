@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { shouldPrompt, dayWord, mergeAway } from './idle'
+import { shouldPrompt, dayWord, mergeAway, continuesAway, awayEndMs } from './idle'
 
 describe('shouldPrompt', () => {
   it('true only when away >= threshold', () => {
@@ -21,6 +21,21 @@ describe('dayWord', () => {
 
   it('gives a short date further back', () => {
     expect(dayWord(new Date(2026, 9, 5, 9, 0).getTime(), now, 'en')).toBe('Mon, Oct 5')
+  })
+})
+
+describe('continuesAway', () => {
+  const next = { idleStartIso: '2026-10-09T09:13:30.000Z', awaySeconds: 600 }
+  const end = awayEndMs({ idleStartIso: '2026-10-09T09:10:00.000Z', awaySeconds: 180 }) // 09:13
+
+  it('takes an absence starting under a minute after the last one ended for the same one', () => {
+    expect(continuesAway(end, next)).toBe(true)
+    expect(continuesAway(end, { ...next, idleStartIso: '2026-10-09T09:13:00.000Z' })).toBe(true)
+  })
+
+  it('takes one starting a minute or more later for a new one', () => {
+    expect(continuesAway(end, { ...next, idleStartIso: '2026-10-09T09:14:00.000Z' })).toBe(false)
+    expect(continuesAway(end, { ...next, idleStartIso: '2026-10-09T09:12:00.000Z' })).toBe(false)
   })
 })
 

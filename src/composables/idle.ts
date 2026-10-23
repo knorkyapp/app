@@ -17,6 +17,24 @@ export function mergeAway(pending: IdleReturn, next: IdleReturn): IdleReturn {
   }
 }
 
+/**
+ * Activity shorter than this between two absences is a stray input (a nudged
+ * mouse), not a return: the watcher opens an absence only after this long
+ * without input, so the next one starts at most this long after the input.
+ */
+export const STRAY_INPUT_MS = 60_000
+
+/** When an away report ends: the input that ended it. */
+export function awayEndMs(e: IdleReturn): number {
+  return Date.parse(e.idleStartIso) + e.awaySeconds * 1000
+}
+
+/** Whether `next` continues an absence that ended at `endMs`, after a stray input. */
+export function continuesAway(endMs: number, next: IdleReturn): boolean {
+  const gap = Date.parse(next.idleStartIso) - endMs
+  return gap >= 0 && gap < STRAY_INPUT_MS
+}
+
 /** Whether the away duration warrants prompting the user. */
 export function shouldPrompt(awaySeconds: number, thresholdMinutes: number): boolean {
   return awaySeconds >= thresholdMinutes * 60

@@ -634,6 +634,9 @@ const en = {
     idle: 'Idle detection',
     idleDesc: `While a timer is running, if you step away from your computer for longer than this, ${APP_NAME} will ask what to do with the away time when you return. (Desktop only.)`,
     remindAfter: 'Remind me after',
+    breaksEnabled: 'Breaks',
+    breaksEnabledDesc:
+      'Adds "Took a break" to the answers when you come back: the away time is saved as a break, the timer runs on, and the report shows your breaks.',
     minutes: 'minutes',
     dateFormat: 'Date format',
     dateFormatDesc: 'How dates are shown throughout the app.',
@@ -891,7 +894,7 @@ const en = {
       '{duration} is saved as a break. The timer runs on from now. | {duration} is saved as a break. The timers run on from now.',
     notWorking: "Didn't work",
     notWorkingResult:
-      'The timer stops at {time}. Nothing runs after that. | The timers stop at {time}. Nothing runs after that.',
+      '{duration} is not counted. The timer stops at {time}. | {duration} is not counted. The timers stop at {time}.',
     breakFailed: 'The break could not be saved: {error}',
     answerFailed: 'Your answer could not be saved: {error}',
   },
@@ -2098,6 +2101,9 @@ const de: typeof en = {
     idle: 'Abwesenheitserkennung',
     idleDesc: `Wenn ein Timer läuft und du dich länger als hier eingestellt vom Rechner entfernst, fragt ${APP_NAME} bei deiner Rückkehr, was mit der Zeit passieren soll. (Nur Desktop.)`,
     remindAfter: 'Erinnern nach',
+    breaksEnabled: 'Pausen',
+    breaksEnabledDesc:
+      'Bietet bei deiner Rückkehr auch „Pause gemacht“ an: Die Zeit wird als Pause gespeichert, der Timer läuft weiter, und der Bericht zeigt deine Pausen.',
     minutes: 'Minuten',
     dateFormat: 'Datumsformat',
     dateFormatDesc: 'Wie Daten in der App angezeigt werden.',
@@ -2361,7 +2367,7 @@ const de: typeof en = {
       '{duration} werden als Pause gespeichert. Der Timer läuft ab jetzt weiter. | {duration} werden als Pause gespeichert. Die Timer laufen ab jetzt weiter.',
     notWorking: 'Nicht gearbeitet',
     notWorkingResult:
-      'Der Timer endet um {time}. Danach läuft nichts mehr. | Die Timer enden um {time}. Danach läuft nichts mehr.',
+      '{duration} werden nicht gezählt. Der Timer endet um {time}. | {duration} werden nicht gezählt. Die Timer enden um {time}.',
     breakFailed: 'Die Pause konnte nicht gespeichert werden: {error}',
     answerFailed: 'Deine Antwort konnte nicht gespeichert werden: {error}',
   },
