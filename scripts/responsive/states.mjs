@@ -31,6 +31,13 @@ const SYNC_STUCK = {
     message: 'upload refused',
   },
 }
+const SYNC_PAUSED = {
+  target: 'store:sync',
+  key: 'status',
+  value: { ...SYNC_STUCK.value, state: 'paused', pending: 319, message: 'update the app' },
+}
+/** The web app's launch held while its changes go up before a rebuild. */
+const UPGRADE_HOLD = { target: 'store:schemaUpgrade', key: 'hold' }
 
 /** The sync details open on a stuck sync with refused changes and a busy log. */
 const SYNC_PANEL = [
@@ -198,6 +205,43 @@ export const STATES = [
       { ...SYNC_STUCK, value: null },
       { ...SIGNED_IN, value: null },
     ],
+  },
+  {
+    name: 'sync paused: banner',
+    route: '/',
+    signsIn: true,
+    set: [SIGNED_IN, SYNC_PAUSED],
+    reset: [
+      { ...SYNC_PAUSED, value: null },
+      { ...SIGNED_IN, value: null },
+    ],
+  },
+  {
+    name: 'schema upgrade: uploading',
+    route: '/',
+    set: [
+      {
+        ...UPGRADE_HOLD,
+        value: { pending: 319, remaining: 120, uploading: true, error: null },
+      },
+    ],
+    reset: [{ ...UPGRADE_HOLD, value: null }],
+  },
+  {
+    name: 'schema upgrade: upload failed',
+    route: '/',
+    set: [
+      {
+        ...UPGRADE_HOLD,
+        value: {
+          pending: 319,
+          remaining: 200,
+          uploading: false,
+          error: 'the sync server needs a newer version of the app (426)',
+        },
+      },
+    ],
+    reset: [{ ...UPGRADE_HOLD, value: null }],
   },
   {
     name: 'sync stuck: account page',
