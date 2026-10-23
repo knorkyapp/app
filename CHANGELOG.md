@@ -25,6 +25,8 @@ page.
   work" says how much time it leaves uncounted.
 - "Took a break" is now offered only when you switch on the new setting
   Settings → Tracking → "Breaks". It is off at first.
+- The buttons in the right-hand bar are larger and further apart, so they
+  are easier to hit with the mouse.
 - With the plain clock style, a running clock's minutes no longer jump
   sideways while its colon blinks.
 - The calendar no longer paints days nobody worked when a timer was found

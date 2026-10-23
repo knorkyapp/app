@@ -12,7 +12,7 @@ const MIN_WIDTH = 280
 // Mirrors RightBar.vue's rail width — a sibling of the panel, not a
 // descendant, so its space has to be subtracted by hand rather than measured
 // off a shared ancestor. The sidebar's width comes from the settings store.
-const RAIL_WIDTH = 36
+const RAIL_WIDTH = 48
 // keeps the content column from being squeezed to something unusable once the
 // sidebar and rail are accounted for
 const CONTENT_MIN_WIDTH = 320
