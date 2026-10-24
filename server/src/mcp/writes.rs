@@ -9,13 +9,14 @@ use sqlx::PgConnection;
 use super::answer::ToolError;
 use super::ASSISTANT_DEVICE_ID;
 use crate::apply::{apply_op, OpContext, OpResult, UploadOp};
-use crate::capabilities::{store, Capabilities};
+use crate::capabilities::{enforce, store, Capabilities};
 use crate::schema::Columns;
 
 /// One tool call's writes: a client id of its own and op ids 1, 2, 3….
 /// Each op runs in a savepoint, so `conn` must be inside a transaction.
-/// The account's capabilities are read on the first write and kept;
-/// `default` is what an account without stored ones has.
+/// The account's capabilities are read on the first write and kept, and a
+/// limited account's lock is taken then, before the first op; `default` is
+/// what an account without stored ones has.
 pub struct Writer<'a> {
     user_id: String,
     client_id: String,
@@ -83,7 +84,11 @@ impl<'a> Writer<'a> {
         self.next_op_id += 1;
         let capabilities = match self.capabilities.take() {
             Some(capabilities) => capabilities,
-            None => store::load(conn, &self.user_id, self.default).await?,
+            None => {
+                let loaded = store::load(conn, &self.user_id, self.default).await?;
+                enforce::lock_account(conn, &self.user_id, &loaded).await?;
+                loaded
+            }
         };
         let capabilities = &*self.capabilities.insert(capabilities);
         let ctx = OpContext {

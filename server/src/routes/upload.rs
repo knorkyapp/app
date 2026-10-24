@@ -21,7 +21,7 @@ use sqlx::PgPool;
 
 use crate::apply::{apply_op, OpContext, OpResult, UploadOp};
 use crate::auth::AuthUser;
-use crate::capabilities::{store, Capabilities};
+use crate::capabilities::{enforce, store, Capabilities};
 use crate::changelog;
 use crate::AppState;
 
@@ -121,6 +121,7 @@ async fn apply_batch(
     let op_ids: Vec<i64> = parsed.iter().flatten().map(|op| op.op_id).collect();
 
     let mut tx = pool.begin().await?;
+    enforce::lock_account(&mut tx, ctx.user_id, ctx.capabilities).await?;
     let logged = changelog::already_logged(&mut tx, ctx, &op_ids).await?;
     let mut results = Vec::with_capacity(ops.len());
     for op in &parsed {

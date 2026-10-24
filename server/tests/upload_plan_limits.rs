@@ -13,7 +13,7 @@ use common::tree::{
     client_put, entry_put, project_put, soft_delete, task_put, workspace_put, DELETED_AT,
 };
 use common::upload::{applied, delete, new_id, patch, put, with_metadata, Device, Harness};
-use common::{free, set_capabilities, unique_user_id};
+use common::{free, run_under_account_lock, set_capabilities, unique_user_id};
 use serde_json::{json, Value};
 
 const LATER: &str = "2026-10-01T08:00:00.000Z";
@@ -37,13 +37,24 @@ async fn seed_client(
     created_at: &str,
     deleted_at: Option<&str>,
 ) -> String {
+    seed_client_in(h, device, &device.workspace, created_at, deleted_at).await
+}
+
+/// A client in `workspace`, written straight into the table.
+async fn seed_client_in(
+    h: &Harness,
+    device: &Device,
+    workspace: &str,
+    created_at: &str,
+    deleted_at: Option<&str>,
+) -> String {
     let id = new_id("client");
     sqlx::query(
         "INSERT INTO clients (id, workspace_id, name, color, created_at, updated_at, deleted_at, user_id) \
          VALUES ($1, $2, 'Seeded', '#000', $3, $3, $4, $5)",
     )
     .bind(&id)
-    .bind(&device.workspace)
+    .bind(workspace)
     .bind(created_at)
     .bind(deleted_at)
     .bind(&device.user_id)
@@ -51,6 +62,35 @@ async fn seed_client(
     .await
     .expect("seeding a client");
     id
+}
+
+/// A second workspace, newer than the fixture one and so read-only on a
+/// Free account, written straight into the table.
+async fn seed_newer_workspace(h: &Harness, device: &Device) -> String {
+    let id = new_id("workspace");
+    sqlx::query(
+        "INSERT INTO workspaces (id, name, color, created_at, updated_at, user_id) \
+         VALUES ($1, 'Seeded', '#000', '2026-02-01T00:00:00.000Z', '2026-02-01T00:00:00.000Z', $2)",
+    )
+    .bind(&id)
+    .bind(&device.user_id)
+    .execute(&h.pool)
+    .await
+    .expect("seeding a workspace");
+    id
+}
+
+/// A restore: the one change that may lift a soft-delete.
+fn restore(op_id: i64, table: &str, id: &str) -> Value {
+    with_metadata(
+        patch(
+            op_id,
+            table,
+            id,
+            json!({ "deleted_at": null, "updated_at": LATER }),
+        ),
+        "restore",
+    )
 }
 
 /// A client-less project in the fixture workspace, newer than the fixture
@@ -214,19 +254,10 @@ async fn undeleting_counts_as_creating() {
         Some("2026-04-01T00:00:00.000Z"),
     )
     .await;
-    let restore = |op_id| {
-        with_metadata(
-            patch(
-                op_id,
-                "clients",
-                &b,
-                json!({ "deleted_at": null, "updated_at": LATER }),
-            ),
-            "restore",
-        )
-    };
 
-    let results = h.upload_ok(&device, json!([restore(1)])).await;
+    let results = h
+        .upload_ok(&device, json!([restore(1, "clients", &b)]))
+        .await;
     assert_eq!(results, vec![paid()]);
     assert_eq!(
         h.row("clients", &b).await.unwrap()["deleted_at"],
@@ -234,7 +265,10 @@ async fn undeleting_counts_as_creating() {
     );
 
     let results = h
-        .upload_ok(&device, json!([soft_delete(2, "clients", &a), restore(3)]))
+        .upload_ok(
+            &device,
+            json!([soft_delete(2, "clients", &a), restore(3, "clients", &b)]),
+        )
         .await;
     assert_eq!(results, vec![applied(), applied()]);
     assert_eq!(
@@ -588,4 +622,99 @@ async fn the_age_of_a_limited_row_cannot_be_rewritten() {
         .await;
 
     assert_eq!(results, vec![paid(), applied(), paid()]);
+}
+
+#[tokio::test]
+async fn a_restore_into_a_read_only_workspace_is_refused() {
+    let h = Harness::start().await;
+    let device = free_device(&h, "restore-read-only").await;
+    let newer = seed_newer_workspace(&h, &device).await;
+    let deleted = seed_client_in(
+        &h,
+        &device,
+        &newer,
+        "2026-03-01T00:00:00.000Z",
+        Some("2026-04-01T00:00:00.000Z"),
+    )
+    .await;
+
+    let results = h
+        .upload_ok(&device, json!([restore(1, "clients", &deleted)]))
+        .await;
+
+    assert_eq!(results, vec![paid()]);
+    assert_eq!(
+        h.row("clients", &deleted).await.unwrap()["deleted_at"],
+        "2026-04-01T00:00:00.000Z"
+    );
+}
+
+#[tokio::test]
+async fn a_restore_under_the_editable_workspace_applies() {
+    let h = Harness::start().await;
+    let device = free_device(&h, "restore-editable").await;
+    seed_newer_workspace(&h, &device).await;
+    let deleted = seed_client(
+        &h,
+        &device,
+        "2026-03-01T00:00:00.000Z",
+        Some("2026-04-01T00:00:00.000Z"),
+    )
+    .await;
+
+    let results = h
+        .upload_ok(&device, json!([restore(1, "clients", &deleted)]))
+        .await;
+
+    assert_eq!(results, vec![applied()]);
+    assert_eq!(
+        h.row("clients", &deleted).await.unwrap()["deleted_at"],
+        Value::Null
+    );
+}
+
+#[tokio::test]
+async fn a_new_client_in_a_read_only_workspace_is_refused_under_the_count() {
+    let h = Harness::start().await;
+    let device = free_device(&h, "new-in-read-only").await;
+    let newer = seed_newer_workspace(&h, &device).await;
+    let client = new_id("client");
+
+    // No client yet, so the count allows one; the workspace is read-only.
+    let results = h
+        .upload_ok(&device, json!([client_put(1, &client, &newer)]))
+        .await;
+
+    assert_eq!(results, vec![paid()]);
+    assert!(h.row("clients", &client).await.is_none());
+}
+
+#[tokio::test]
+async fn a_limited_upload_takes_the_account_lock_before_any_row() {
+    let h = Harness::start().await;
+    let device = free_device(&h, "lock-limited").await;
+    // A rename counts nothing, so only the upfront lock can make it wait.
+    let ops = json!([rename(1, "tasks", &device.task)]);
+
+    let (waited, (status, body)) =
+        run_under_account_lock(&h.pool, &device.user_id, h.upload(&device, ops)).await;
+
+    assert!(waited, "the upload did not wait for the account lock");
+    assert_eq!(status, reqwest::StatusCode::OK, "{body}");
+    assert_eq!(body["results"], json!([applied()]));
+}
+
+#[tokio::test]
+async fn an_unlimited_upload_takes_no_account_lock() {
+    let h = Harness::start().await;
+    let device = h.device(&unique_user_id("lock-unlimited"), "desk");
+    h.seed_fixture_parents(&device).await;
+    let ops = json!([rename(1, "tasks", &device.task)]);
+
+    let (waited, (status, body)) =
+        run_under_account_lock(&h.pool, &device.user_id, h.upload(&device, ops)).await;
+
+    assert!(!waited, "an unlimited upload waited for the account lock");
+    assert_eq!(status, reqwest::StatusCode::OK, "{body}");
+    assert_eq!(body["results"], json!([applied()]));
 }

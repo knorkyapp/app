@@ -7,7 +7,8 @@
 //! 2. **Read-only.** A change to a row that sits, before or after the op,
 //!    under a workspace, client or project outside the editable set
 //!    (`editable`). Tidying up stays possible: a DELETE, a PATCH of only
-//!    `deleted_at`/`archived`, and stopping or banking a running timer.
+//!    `deleted_at`/`archived`, and stopping or banking a running timer;
+//!    never a restore, which brings the row back to life.
 //!    Nor may an alive workspace, client or project get another
 //!    `created_at`: its age decides the editable set.
 
@@ -18,7 +19,7 @@ use sqlx::PgConnection;
 
 use super::editable::{editable_set, is_default_project};
 use super::scope::{load_tree, scope, text, Scope};
-use super::Limits;
+use super::{Capabilities, Limits};
 use crate::apply::rules;
 use crate::apply::validate::{OpKind, TypedValue, ValidOp};
 use crate::apply::write::CurrentRow;
@@ -55,6 +56,32 @@ const STOP_COLUMNS: [&str; 5] = [
     "updated_at",
 ];
 
+/// Takes the account's lock when it has limits, held to the end of the
+/// transaction; an unlimited account takes none. Every write path calls
+/// this right after `BEGIN`, before any row lock, so two writes of one
+/// limited account run one after the other instead of deadlocking on rows
+/// and the count.
+pub async fn lock_account(
+    conn: &mut PgConnection,
+    user_id: &str,
+    capabilities: &Capabilities,
+) -> Result<(), sqlx::Error> {
+    if capabilities.limits.is_unlimited() {
+        return Ok(());
+    }
+    take_lock(conn, user_id).await
+}
+
+async fn take_lock(conn: &mut PgConnection, user_id: &str) -> Result<(), sqlx::Error> {
+    sqlx::query_scalar!(
+        r#"SELECT 1 AS "locked!" FROM pg_advisory_xact_lock(hashtextextended($1, 0))"#,
+        user_id
+    )
+    .fetch_one(conn)
+    .await?;
+    Ok(())
+}
+
 /// [`NEEDS_PAID_PLAN`] when `op` would go past `ctx`'s limits; `None`
 /// otherwise, and always for an unlimited account.
 pub async fn plan_refusal(
@@ -72,13 +99,14 @@ pub async fn plan_refusal(
         return Ok(None);
     }
     let after = place_after(op, current);
-    if comes_alive(op, current) && at_limit(conn, ctx.user_id, limits, op, &after).await? {
+    let comes_alive = comes_alive(op, current);
+    if comes_alive && at_limit(conn, ctx.user_id, limits, op, &after).await? {
         return Ok(Some(NEEDS_PAID_PLAN));
     }
     if rewrites_age(op, current, &after) {
         return Ok(Some(NEEDS_PAID_PLAN));
     }
-    if is_exempt(op, current) {
+    if !comes_alive && is_exempt(op, current) {
         return Ok(None);
     }
 
@@ -132,8 +160,8 @@ fn is_alive(row: &CurrentRow) -> bool {
 }
 
 /// Whether the account already holds its limit of `op`'s table, other than
-/// `op`'s own row. Takes the account's advisory lock first, so two uploads
-/// cannot both count the last free place.
+/// `op`'s own row, under the account's lock, so two writes cannot both
+/// count the last free place.
 async fn at_limit(
     conn: &mut PgConnection,
     user_id: &str,
@@ -151,12 +179,9 @@ async fn at_limit(
     let Some(limit) = limit else {
         return Ok(false);
     };
-    sqlx::query_scalar!(
-        r#"SELECT 1 AS "locked!" FROM pg_advisory_xact_lock(hashtextextended($1, 0))"#,
-        user_id
-    )
-    .fetch_one(&mut *conn)
-    .await?;
+    // Taken already by [`lock_account`] on every write path; taking it
+    // again is free, and keeps the count safe for any other caller.
+    take_lock(conn, user_id).await?;
     let alive = count_alive(conn, user_id, op.table, &op.id).await?;
     Ok(alive >= i64::from(limit))
 }
