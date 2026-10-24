@@ -73,6 +73,15 @@ struct Discovery {
 #[derive(Deserialize)]
 struct Claims {
     sub: String,
+    /// Space-separated, as OAuth 2.0 defines it; absent means no scopes.
+    scope: Option<String>,
+}
+
+/// What a verified token says about its bearer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VerifiedToken {
+    pub sub: String,
+    pub scopes: Vec<String>,
 }
 
 struct Cache {
@@ -142,6 +151,11 @@ impl Verifier {
 
     /// Verifies `token` and returns its `sub` claim.
     pub async fn verify(&self, token: &str) -> Result<String, AuthError> {
+        Ok(self.verify_token(token).await?.sub)
+    }
+
+    /// Verifies `token` and returns its `sub` claim and scopes.
+    pub async fn verify_token(&self, token: &str) -> Result<VerifiedToken, AuthError> {
         let header = decode_header(token).map_err(|err| AuthError::Invalid(err.to_string()))?;
         let kid = header
             .kid
@@ -165,7 +179,15 @@ impl Verifier {
         let data = decode::<Claims>(token, &decoding_key, &validation)
             .map_err(|err| AuthError::Invalid(err.to_string()))?;
 
-        Ok(data.claims.sub)
+        let scopes = data
+            .claims
+            .scope
+            .map(|scope| scope.split_whitespace().map(str::to_string).collect())
+            .unwrap_or_default();
+        Ok(VerifiedToken {
+            sub: data.claims.sub,
+            scopes,
+        })
     }
 
     /// The JWK for `kid`, refreshing the JWKS if it isn't cached yet.
