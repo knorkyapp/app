@@ -1,3 +1,4 @@
+pub mod account;
 pub mod account_data;
 pub mod graphql_guard;
 pub mod health;
