@@ -6,6 +6,7 @@
 pub mod app;
 pub mod apply;
 pub mod auth;
+pub mod capabilities;
 pub mod changelog;
 pub mod config;
 pub mod integration_keys;
