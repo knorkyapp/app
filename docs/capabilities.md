@@ -71,20 +71,22 @@ does not exist and answers `404`. It is rate limited like the other routes.
 3. Fetch a token with the client-credentials grant for that resource and send
    it as the bearer token.
 
-The token is verified like every other token the server takes. A valid token for any other client, or without the scope, is
-refused.
+The token is verified like every other token the server takes. A valid token
+for any other client, or without the scope, is refused.
 
-| Answer | Meaning                                                                                                                  |
-| ------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `204`  | Stored. No body.                                                                                                         |
-| `400`  | The account id is not 1 to 255 characters, or the body is not JSON or not a valid document. The `error` names the field. |
-| `401`  | The bearer token is missing or invalid.                                                                                  |
-| `403`  | A valid token, but not the capabilities client's, or without `capabilities:write`.                                       |
-| `404`  | `CAPABILITIES_CLIENT_ID` is not set: the route is off.                                                                   |
-| `500`  | The database failed. The answer carries no detail; the server logs it.                                                   |
-| `503`  | The login server could not be reached to check the token. Try again shortly.                                             |
+| Answer | Meaning                                                                                                                                                          |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `204`  | Stored. No body.                                                                                                                                                 |
+| `400`  | The account id is not 1 to 255 characters, or the body is not valid JSON or not a valid document. For a document that is not valid, the `error` names the field. |
+| `401`  | The bearer token is missing or invalid.                                                                                                                          |
+| `403`  | A valid token, but not the capabilities client's, or without `capabilities:write`.                                                                               |
+| `404`  | `CAPABILITIES_CLIENT_ID` is not set: the route is off.                                                                                                           |
+| `500`  | The database failed. The answer carries no detail; the server logs it.                                                                                           |
+| `503`  | The login server could not be reached to check the token. Try again shortly.                                                                                     |
 
-Errors are JSON, `{ "error": "..." }`. The server logs the account id and the
+A request without `Content-Type: application/json` is answered `415`. A body
+that is not JSON at all is refused by the web framework itself, with a
+plain-text `400`. Every other error is JSON, `{ "error": "..." }`. The server logs the account id and the
 reason for each change, never the token or the body.
 
 ## What an account sees
@@ -170,15 +172,17 @@ account.
 Some changes stay possible on read-only rows, so the account can tidy up:
 
 - a delete,
-- a change that touches only `deleted_at`, `archived` and `updated_at`,
-- stopping, banking or claiming a running time entry (a change that touches
-  only `end_time`, `duration_ms`, `heartbeat_at`, `owner_device_id` and
-  `updated_at`).
+- a `PATCH` that names only `deleted_at`, `archived` and `updated_at` (a `PUT`
+  is never exempt),
+- stopping, banking or claiming a running time entry: a `PATCH` of a
+  `time_entries` row that has no `end_time` yet and names only `end_time`,
+  `duration_ms`, `heartbeat_at`, `owner_device_id` and `updated_at`.
 
 On a limited account, an alive workspace, client or project cannot be given
 another `created_at`, even when it is editable, because its age decides the
 editable set and rewriting it would let a read-only row take its place. The
-check compares instants: sending the same moment in another notation is fine.
+check compares instants where both timestamps parse, and otherwise as text:
+sending the same moment in another notation is fine.
 A client's default project is exempt.
 
 ### The shared cases
@@ -186,8 +190,8 @@ A client's default project is exempt.
 [`server/tests/fixtures/editable-set.json`](../server/tests/fixtures/editable-set.json)
 holds the cases of the editable-set rule: limits, the workspaces, clients and
 projects, and which of them end up editable. Every implementation of the rule
-must pass all of them. The server's own tests read the file, and
-the app's copy of the rule is tested against it too.
+must pass all of them. The server's tests read the file; any other
+implementation of the rule, such as an app's, must pass the same cases.
 
 ## Settings
 

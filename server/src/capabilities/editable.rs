@@ -4,8 +4,8 @@
 //! an editable workspace and under an editable client (or none). Everything
 //! else stays readable but read-only, so a lower limit never hides data.
 //!
-//! `server/tests/fixtures/editable-set.json` holds the cases; the app's own
-//! copy of this rule is tested against the same file.
+//! `server/tests/fixtures/editable-set.json` holds the cases; any other
+//! implementation of this rule, such as an app's, must pass the same file.
 
 use std::cmp::Ordering;
 use std::collections::HashSet;
