@@ -8,6 +8,8 @@
 //!   logged.
 //! - A 4 MiB request body limit (`tower_http::limit`), applied to every
 //!   route including `/health`.
+//! - `PUT /internal/accounts/{sub}/capabilities` exists only when
+//!   `CAPABILITIES_CLIENT_ID` is set; it is governed like the other routes.
 //! - A request timeout: 120 s for `POST /sync/upload`, 30 s for everything
 //!   else. Through Docker Desktop's port forwarding on Windows, a round trip
 //!   to Postgres that takes ~0.05 ms in-compose takes ~55 ms, which turns a
@@ -47,7 +49,9 @@ use tower_http::timeout::TimeoutLayer;
 use tower_http::trace::TraceLayer;
 use tracing::Span;
 
-use crate::routes::{account_data, health, history, integrations, status, sync_token, upload};
+use crate::routes::{
+    account_data, health, history, integrations, internal, status, sync_token, upload,
+};
 use crate::AppState;
 
 /// The largest request body any route accepts.
@@ -126,6 +130,21 @@ pub fn router(state: AppState) -> Router {
             DEFAULT_TIMEOUT,
         ));
 
+    // Only when a machine client is configured; otherwise the path is a 404.
+    let internal_routes = if state.capabilities_client_id.is_some() {
+        Router::new()
+            .route(
+                "/internal/accounts/{sub}/capabilities",
+                put(internal::put_capabilities),
+            )
+            .layer(TimeoutLayer::with_status_code(
+                StatusCode::REQUEST_TIMEOUT,
+                DEFAULT_TIMEOUT,
+            ))
+    } else {
+        Router::new()
+    };
+
     // Upload alone: the 120 s timeout its slower round trips need (see the
     // module docs above).
     let upload_route = Router::new()
@@ -137,7 +156,7 @@ pub fn router(state: AppState) -> Router {
 
     // Both, rate-limited together — everything except `/health`. The two
     // key extractors are different types, hence a layer per branch.
-    let governed = other_routes.merge(upload_route);
+    let governed = other_routes.merge(upload_route).merge(internal_routes);
     let mut limit = GovernorConfigBuilder::default();
     limit
         .period(Duration::from_nanos(1_000_000_000 / RATE_LIMIT_PER_SECOND))
