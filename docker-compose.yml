@@ -106,6 +106,12 @@ services:
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:1420,http://localhost:1521}
       # The MCP endpoint for AI assistants; must equal the Logto API resource.
       MCP_RESOURCE: ${MCP_RESOURCE:-http://localhost:8080/mcp}
+      # Account limits; blank is the same as unset (no limits). See
+      # docs/capabilities.md.
+      DEFAULT_CAPABILITIES: ${DEFAULT_CAPABILITIES:-}
+      CAPABILITIES_CLIENT_ID: ${CAPABILITIES_CLIENT_ID:-}
+      ACCOUNT_UPGRADE_URL: ${ACCOUNT_UPGRADE_URL:-}
+      ACCOUNT_MANAGE_URL: ${ACCOUNT_MANAGE_URL:-}
       BIND: 0.0.0.0:8080
       # `tracing_subscriber::fmt::init()` reads this; unset, it logs nothing
       # at all. `sync_api=info` keeps this service's own logs visible if the
