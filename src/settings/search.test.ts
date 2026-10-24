@@ -11,7 +11,7 @@ function translator(locale: Locale): (key: string) => string {
 
 const en = () => translator('en')
 const de = () => translator('de')
-const DESKTOP_DEV = { desktop: true, dev: true }
+const DESKTOP_DEV = { desktop: true, dev: true, telemetry: true }
 
 const initialLocale = i18n.global.locale.value
 afterEach(() => {
@@ -74,23 +74,33 @@ describe('searchSettings', () => {
   })
 
   it('hides a devOnly entry outside dev builds', () => {
-    expect([...searchSettings('rebuild', en(), { desktop: true, dev: true }).entries]).toContain(
-      'rebuild-db',
-    )
-    expect(searchSettings('rebuild', en(), { desktop: true, dev: false }).entries.size).toBe(0)
+    expect([
+      ...searchSettings('rebuild', en(), { desktop: true, dev: true, telemetry: true }).entries,
+    ]).toContain('rebuild-db')
+    expect(
+      searchSettings('rebuild', en(), { desktop: true, dev: false, telemetry: true }).entries.size,
+    ).toBe(0)
+  })
+
+  it('hides the PostHog switches on a build that has nowhere to send', () => {
+    const hits = (telemetry: boolean) => [
+      ...searchSettings('posthog', en(), { desktop: true, dev: false, telemetry }).entries,
+    ]
+    expect(hits(true)).toEqual(['share-usage', 'send-errors'])
+    expect(hits(false)).toEqual([])
   })
 
   it('hides a desktopOnly entry on the web', () => {
-    expect([...searchSettings('data file', en(), { desktop: true, dev: true }).entries]).toContain(
-      'data-location',
-    )
     expect([
-      ...searchSettings('data file', en(), { desktop: false, dev: true }).entries,
+      ...searchSettings('data file', en(), { desktop: true, dev: true, telemetry: true }).entries,
+    ]).toContain('data-location')
+    expect([
+      ...searchSettings('data file', en(), { desktop: false, dev: true, telemetry: true }).entries,
     ]).not.toContain('data-location')
   })
 
   it('finds signing in on the web too', () => {
-    const web = { desktop: false, dev: false }
+    const web = { desktop: false, dev: false, telemetry: true }
     expect([...searchSettings('login', en(), web).entries]).toContain('sync-sign-in')
     expect([...searchSettings('login', en(), web).sections]).toContain('account')
   })

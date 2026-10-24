@@ -9,6 +9,7 @@ import { appHistory } from './router/history'
 import { REDIRECTS } from './router/redirects'
 import App from './App.vue'
 import { isTauri } from './storage'
+import { reportUncaughtErrors, reportVueErrors } from './telemetry/errorReports'
 import '@fontsource/iosevka/400.css'
 import '@fontsource/iosevka/500.css'
 import '@fontsource/iosevka/600.css'
@@ -19,6 +20,9 @@ import '@fontsource/fira-code/600.css'
 import '@fontsource/fira-code/700.css'
 import './styles/tokens.css'
 import './styles/phone.css'
+
+// First, so an error while starting is reported too (when the person allows it).
+reportUncaughtErrors()
 
 const router = createRouter({
   history: appHistory(), // the desktop keeps `#/…`, the web app uses real paths
@@ -44,7 +48,9 @@ async function start(): Promise<void> {
       installWebUpdate(router)
     }
   }
-  createApp(App).use(createPinia()).use(router).use(i18n).mount('#app')
+  const app = createApp(App).use(createPinia()).use(router).use(i18n)
+  reportVueErrors(app)
+  app.mount('#app')
   // Dev server only: `__seedDemo()` in the console, or `?seed` in the address,
   // fills the app with sample data.
   if (import.meta.env.DEV) {

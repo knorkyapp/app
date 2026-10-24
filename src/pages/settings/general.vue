@@ -3,9 +3,12 @@ import { isTauri } from '@/storage'
 import { useSettingsStore } from '@/stores/settings'
 import SettingRow from '@/components/settings/SettingRow.vue'
 import AppUpdateRow from '@/components/settings/AppUpdateRow.vue'
+import { telemetry } from '@/telemetry/telemetry'
 
 const settings = useSettingsStore()
 const desktop = isTauri()
+// Only builds that have somewhere to send them offer the two switches.
+const telemetryOffered = telemetry.offered
 </script>
 
 <template>
@@ -33,5 +36,14 @@ const desktop = isTauri()
         data-test="update-auto-download"
       />
     </SettingRow>
+
+    <template v-if="telemetryOffered">
+      <SettingRow id="share-usage" label-key="privacy.usage" desc-key="privacy.usageDesc">
+        <input v-model="settings.shareUsageStats" type="checkbox" data-test="share-usage" />
+      </SettingRow>
+      <SettingRow id="send-errors" label-key="privacy.errors" desc-key="privacy.errorsDesc">
+        <input v-model="settings.sendErrorReports" type="checkbox" data-test="send-errors" />
+      </SettingRow>
+    </template>
   </section>
 </template>
