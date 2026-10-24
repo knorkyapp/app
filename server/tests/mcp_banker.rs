@@ -13,6 +13,7 @@ use common::mcp::{seed_catalog, McpHarness};
 use common::unique_user_id;
 use common::upload::{ignored, patch, running_entry_put};
 use serde_json::json;
+use sync_api::capabilities::Capabilities;
 use sync_api::mcp::banker::bank_user;
 use sync_api::schema::{self, Columns};
 
@@ -42,9 +43,15 @@ async fn a_beat_banks_the_assistants_entry_at_its_share() {
     set_banked(&h, &a, 0, &iso(now - Duration::seconds(SINCE_LAST_BEAT_S))).await;
     let b_before = entry(&h, &b).await;
 
-    bank_user(&h.inner.pool, &columns(&h).await, &user, now)
-        .await
-        .expect("banking the user");
+    bank_user(
+        &h.inner.pool,
+        &columns(&h).await,
+        &Capabilities::unlimited(),
+        &user,
+        now,
+    )
+    .await
+    .expect("banking the user");
 
     let a_row = entry(&h, &a).await;
     // Two timers run, so the 60 s since the last beat count half.
@@ -69,9 +76,15 @@ async fn a_beat_logs_nothing() {
     set_banked(&h, &a, 0, &iso(now - Duration::seconds(SINCE_LAST_BEAT_S))).await;
     let logged_before = h.inner.log("time_entries", &a).await.len();
 
-    bank_user(&h.inner.pool, &columns(&h).await, &user, now)
-        .await
-        .expect("banking the user");
+    bank_user(
+        &h.inner.pool,
+        &columns(&h).await,
+        &Capabilities::unlimited(),
+        &user,
+        now,
+    )
+    .await
+    .expect("banking the user");
 
     let a_row = entry(&h, &a).await;
     assert_eq!(a_row["duration_ms"], 60_000, "the beat did bank: {a_row}");
@@ -92,9 +105,15 @@ async fn a_beat_leaves_device_owned_entries_alone() {
         )
         .await;
 
-    bank_user(&h.inner.pool, &columns(&h).await, &user, fixed_now())
-        .await
-        .expect("banking the user");
+    bank_user(
+        &h.inner.pool,
+        &columns(&h).await,
+        &Capabilities::unlimited(),
+        &user,
+        fixed_now(),
+    )
+    .await
+    .expect("banking the user");
 
     let d_row = entry(&h, &d).await;
     // As `running_entry_put` wrote them, a month before.
@@ -128,6 +147,7 @@ async fn a_beat_after_a_stop_changes_nothing() {
     bank_user(
         &h.inner.pool,
         &columns(&h).await,
+        &Capabilities::unlimited(),
         &user,
         fixed_now() + Duration::seconds(SINCE_LAST_BEAT_S),
     )
@@ -204,9 +224,15 @@ async fn a_claimed_entry_is_no_longer_banked() {
         )
         .await;
 
-    bank_user(&h.inner.pool, &columns(&h).await, &user, now)
-        .await
-        .expect("banking the user");
+    bank_user(
+        &h.inner.pool,
+        &columns(&h).await,
+        &Capabilities::unlimited(),
+        &user,
+        now,
+    )
+    .await
+    .expect("banking the user");
 
     let a_row = entry(&h, &a).await;
     assert_eq!(a_row["owner_device_id"], c.device.device_id, "{a_row}");

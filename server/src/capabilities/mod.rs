@@ -5,6 +5,9 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+pub mod editable;
+pub mod enforce;
+mod scope;
 pub mod store;
 
 /// The only document version this server reads and writes.

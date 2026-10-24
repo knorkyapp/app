@@ -178,3 +178,25 @@ pub async fn fetch_status(
         .await
         .expect("the body is JSON")
 }
+
+/// Stores `value` as `user_id`'s capabilities, straight into the table.
+pub async fn set_capabilities(pool: &PgPool, user_id: &str, value: serde_json::Value) {
+    sqlx::query(
+        "INSERT INTO account_capabilities (user_id, capabilities) VALUES ($1, $2) \
+         ON CONFLICT (user_id) DO UPDATE SET capabilities = EXCLUDED.capabilities",
+    )
+    .bind(user_id)
+    .bind(value)
+    .execute(pool)
+    .await
+    .expect("storing the test account's capabilities");
+}
+
+/// One workspace, one client, one project, any number of tasks.
+pub fn free() -> serde_json::Value {
+    serde_json::json!({
+        "version": 1, "label": "Free",
+        "limits": {"workspaces": 1, "clients": 1, "projects": 1, "tasks": null},
+        "features": []
+    })
+}

@@ -18,6 +18,7 @@ use super::clock::{self, hm, in_zone, iso, local_date, minutes, new_id};
 use super::totals::{refused, timezone};
 use super::writes::Writer;
 use super::{reads, timers};
+use crate::capabilities::Capabilities;
 use crate::schema::Columns;
 
 /// The longest entry a tool writes: a day. Anything longer is almost
@@ -265,6 +266,7 @@ async fn entry_json(
 pub async fn add(
     pool: &PgPool,
     columns: &Columns,
+    default: &Capabilities,
     user: &str,
     args: &AddEntryArgs,
     now: DateTime<Utc>,
@@ -286,7 +288,7 @@ pub async fn add(
     let duration_ms =
         (clock::parse(&end).unwrap() - clock::parse(&start).unwrap()).num_milliseconds();
     let id = new_id();
-    let mut writer = Writer::new(user, columns);
+    let mut writer = Writer::new(user, columns, default);
     writer
         .put(
             &mut tx,
@@ -318,6 +320,7 @@ pub async fn add(
 pub async fn update(
     pool: &PgPool,
     columns: &Columns,
+    default: &Capabilities,
     user: &str,
     args: &UpdateEntryArgs,
     now: DateTime<Utc>,
@@ -390,7 +393,7 @@ pub async fn update(
     let changed = !data.is_empty();
     if changed {
         data.insert("updated_at".into(), json!(iso(now)));
-        let mut writer = Writer::new(user, columns);
+        let mut writer = Writer::new(user, columns, default);
         writer
             .patch(&mut tx, "time_entries", &entry.id, Value::Object(data))
             .await?;
@@ -419,6 +422,7 @@ pub async fn update(
 pub async fn delete(
     pool: &PgPool,
     columns: &Columns,
+    default: &Capabilities,
     user: &str,
     args: &DeleteEntryArgs,
     now: DateTime<Utc>,
@@ -427,7 +431,7 @@ pub async fn delete(
     let mut tx = pool.begin().await?;
     let entry = lock_entry(&mut tx, user, &args.entry_id).await?;
     let stamp = iso(now);
-    let mut writer = Writer::new(user, columns);
+    let mut writer = Writer::new(user, columns, default);
     writer
         .patch(
             &mut tx,
