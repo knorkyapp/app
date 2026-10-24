@@ -73,8 +73,28 @@ struct Discovery {
 #[derive(Deserialize)]
 struct Claims {
     sub: String,
-    /// Space-separated, as OAuth 2.0 defines it; absent means no scopes.
-    scope: Option<String>,
+    /// Read leniently by [`scopes`]: a token is never refused for its shape.
+    #[serde(default)]
+    scope: Option<serde_json::Value>,
+}
+
+/// The scopes a `scope` claim names: a string is space-separated, as OAuth
+/// 2.0 defines it; a list holds one scope per string (some issuers send
+/// that); anything else, or no claim, means no scopes.
+fn scopes(claim: Option<serde_json::Value>) -> Vec<String> {
+    match claim {
+        Some(serde_json::Value::String(scope)) => {
+            scope.split_whitespace().map(str::to_string).collect()
+        }
+        Some(serde_json::Value::Array(items)) => items
+            .into_iter()
+            .filter_map(|item| match item {
+                serde_json::Value::String(scope) => Some(scope),
+                _ => None,
+            })
+            .collect(),
+        _ => Vec::new(),
+    }
 }
 
 /// What a verified token says about its bearer.
@@ -179,14 +199,9 @@ impl Verifier {
         let data = decode::<Claims>(token, &decoding_key, &validation)
             .map_err(|err| AuthError::Invalid(err.to_string()))?;
 
-        let scopes = data
-            .claims
-            .scope
-            .map(|scope| scope.split_whitespace().map(str::to_string).collect())
-            .unwrap_or_default();
         Ok(VerifiedToken {
             sub: data.claims.sub,
-            scopes,
+            scopes: scopes(data.claims.scope),
         })
     }
 
