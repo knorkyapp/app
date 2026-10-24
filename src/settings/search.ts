@@ -6,6 +6,8 @@ import { SETTING_ENTRIES, type SettingEntry } from './entries'
 export interface SettingsSearchEnv {
   desktop: boolean
   dev: boolean
+  /** Whether this build offers usage statistics and error reports. */
+  telemetry: boolean
 }
 
 export interface SettingsSearchResult {
@@ -26,6 +28,7 @@ export function normalize(value: string): string {
 function applies(entry: SettingEntry, env: SettingsSearchEnv): boolean {
   if (entry.desktopOnly && !env.desktop) return false
   if (entry.devOnly && !env.dev) return false
+  if (entry.telemetryOnly && !env.telemetry) return false
   return true
 }
 

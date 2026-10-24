@@ -24,6 +24,8 @@ export interface SettingEntry {
   desktopOnly?: boolean
   /** Rendered only in dev builds; excluded from search elsewhere. */
   devOnly?: boolean
+  /** Rendered only where the build has somewhere to send them (`telemetry.offered`). */
+  telemetryOnly?: boolean
 }
 
 export const SETTING_ENTRIES: SettingEntry[] = [
@@ -102,6 +104,22 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     labelKey: 'update.autoDownload',
     descKey: 'update.autoDownloadDesc',
     desktopOnly: true,
+  },
+  {
+    id: 'share-usage',
+    sectionId: 'general',
+    labelKey: 'privacy.usage',
+    descKey: 'privacy.usageDesc',
+    keywords: ['PostHog', 'analytics', 'telemetry', 'privacy'],
+    telemetryOnly: true,
+  },
+  {
+    id: 'send-errors',
+    sectionId: 'general',
+    labelKey: 'privacy.errors',
+    descKey: 'privacy.errorsDesc',
+    keywords: ['PostHog', 'crash', 'bug', 'privacy'],
+    telemetryOnly: true,
   },
   {
     id: 'date-format',

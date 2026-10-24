@@ -193,6 +193,7 @@ const en = {
     sending: 'Sending…',
     sent: 'Thank you for your feedback.',
     failed: 'Could not send it. Check your connection and try again.',
+    refused: 'Our server did not take it. Please try again later.',
   },
   client: {
     new: 'New client',
@@ -426,6 +427,14 @@ const en = {
     quit: 'Quit',
     /** the tray icon's tooltip while a timer runs: "<app> — tracking" */
     tracking: 'tracking',
+  },
+  privacy: {
+    usage: 'Share usage statistics',
+    usageDesc:
+      'Send which pages you open and which features you use, to PostHog in the EU. Never names, texts or tracked times. Helps us see what to improve.',
+    errors: 'Send error reports',
+    errorsDesc:
+      'When something goes wrong, send the error message and where in the app it happened, to PostHog in the EU. Never names, texts or tracked times.',
   },
   update: {
     available: 'Update {version} – Download',
@@ -1703,6 +1712,7 @@ const de: typeof en = {
     sending: 'Wird gesendet …',
     sent: 'Danke für dein Feedback.',
     failed: 'Senden fehlgeschlagen. Prüfe deine Verbindung und versuche es erneut.',
+    refused: 'Unser Server hat es nicht angenommen. Bitte versuche es später erneut.',
   },
   client: {
     new: 'Neuer Kunde',
@@ -1931,6 +1941,14 @@ const de: typeof en = {
     show: '{app} anzeigen',
     quit: 'Beenden',
     tracking: 'läuft',
+  },
+  privacy: {
+    usage: 'Nutzungsstatistiken teilen',
+    usageDesc:
+      'Sendet an PostHog in der EU, welche Seiten du öffnest und welche Funktionen du nutzt. Nie Namen, Texte oder erfasste Zeiten. So sehen wir, was wir verbessern sollten.',
+    errors: 'Fehlerberichte senden',
+    errorsDesc:
+      'Wenn etwas schiefgeht, sendet die App die Fehlermeldung und die Stelle, an der er passiert ist, an PostHog in der EU. Nie Namen, Texte oder erfasste Zeiten.',
   },
   update: {
     available: 'Update {version} – Herunterladen',

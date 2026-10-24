@@ -11,6 +11,7 @@ import { settingKey } from '@/config/app'
 import { OWNER_SILENCE_MS } from '@/storage/sql/entries'
 import { clockNow, onClockOffsetChange } from '@/utils/clock'
 import { playSoundEffect } from '@/sound/soundEffects'
+import { telemetry } from '@/telemetry/telemetry'
 import { createLogger } from '@/utils/log'
 
 const log = createLogger('rebalance')
@@ -454,6 +455,7 @@ export const useTimerStore = defineStore('timer', () => {
       rememberTask(taskId)
       rememberRunningSet([taskId]) // active set is now just this task
       if (!wasRunning) playSoundEffect('start')
+      telemetry.track('timer_started', { alongside: false })
       return entry
     } catch (e) {
       error.value = (e as Error).message
@@ -485,6 +487,7 @@ export const useTimerStore = defineStore('timer', () => {
       await rebalance(now) // apply new speed to everyone (incl. the new one)
       rememberRunningSet(runningEntries.value.map((e) => e.taskId))
       if (!wasRunning) playSoundEffect('start')
+      telemetry.track('timer_started', { alongside: true })
       return entry
     } catch (e) {
       error.value = (e as Error).message

@@ -234,6 +234,18 @@ whose addresses are built in (`src/config/hosted.ts`). A build with only some
 of them offers only "use my own server", because a half-configured build
 fails later and much less clearly.
 
+A build for your own server sends no usage statistics or error reports, and
+Settings → General does not offer them. To collect them in a PostHog project
+of your own, add its project token, and its address outside the EU:
+
+```sh
+VITE_KNORKY_POSTHOG_KEY=phc_... \
+VITE_KNORKY_POSTHOG_HOST=https://us.i.posthog.com \
+pnpm build
+```
+
+Each person still switches them on for themselves; both start off.
+
 ## Check that it works
 
 Two suites talk to the running stack.

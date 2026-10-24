@@ -45,6 +45,7 @@ import DemoBanner from '@/components/demo/DemoBanner.vue'
 import DemoWelcomeDialog from '@/components/demo/DemoWelcomeDialog.vue'
 import { createLogger } from '@/utils/log'
 import { tookFreshUpdateMarker } from '@/utils/updateMarker'
+import { useTelemetry } from '@/composables/useTelemetry'
 
 const log = createLogger('app')
 
@@ -91,6 +92,8 @@ useIssueStatusSync()
 // Open on the client or project used last — also once a sign-in's download is
 // in, which a pick made here at launch would come too early for.
 useScopeRestore()
+// Usage statistics and error reports, only with the switches in Settings on.
+useTelemetry()
 
 onMounted(async () => {
   await settings.load()
