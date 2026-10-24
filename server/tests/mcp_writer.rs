@@ -3,9 +3,10 @@
 
 mod common;
 
-use common::unique_user_id;
 use common::upload::{new_id, Harness};
+use common::{free, set_capabilities, unique_user_id};
 use serde_json::json;
+use sync_api::capabilities::Capabilities;
 use sync_api::mcp::answer::ToolError;
 use sync_api::mcp::writes::Writer;
 use sync_api::mcp::ASSISTANT_DEVICE_ID;
@@ -17,11 +18,12 @@ async fn writes_are_logged_as_the_assistant_with_op_ids_in_order() {
     let device = h.device(&user, "desk");
     h.seed_fixture_parents(&device).await;
     let columns = sync_api::schema::load(&h.pool).await.unwrap();
+    let unlimited = Capabilities::unlimited();
     let client = new_id("client");
     let t = "2026-10-01T08:00:00.000Z";
 
     let mut tx = h.pool.begin().await.unwrap();
-    let mut writer = Writer::new(&user, &columns);
+    let mut writer = Writer::new(&user, &columns, &unlimited);
     writer
         .put(
             &mut tx,
@@ -60,10 +62,11 @@ async fn a_refused_op_becomes_a_sentence() {
     let h = Harness::start().await;
     let user = unique_user_id("mcp-writer");
     let columns = sync_api::schema::load(&h.pool).await.unwrap();
+    let unlimited = Capabilities::unlimited();
     let t = "2026-10-01T08:00:00.000Z";
 
     let mut tx = h.pool.begin().await.unwrap();
-    let mut writer = Writer::new(&user, &columns);
+    let mut writer = Writer::new(&user, &columns, &unlimited);
     let err = writer
         .put(
             &mut tx,
@@ -82,6 +85,48 @@ async fn a_refused_op_becomes_a_sentence() {
                 "{sentence}"
             );
             assert!(sentence.ends_with('.'), "{sentence}");
+        }
+        other => panic!("expected a refusal, got {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn an_assistant_write_over_the_limit_is_refused_as_a_paid_plan() {
+    let h = Harness::start().await;
+    let user = unique_user_id("mcp-writer");
+    let device = h.device(&user, "desk");
+    h.seed_fixture_parents(&device).await;
+    set_capabilities(&h.pool, &user, free()).await;
+    // Newer than the fixture project, so read-only on a Free account.
+    let project = new_id("project");
+    sqlx::query(
+        "INSERT INTO projects (id, workspace_id, name, color, created_at, updated_at, user_id)          VALUES ($1, $2, 'Second', '#000', '2026-02-01T00:00:00.000Z', '2026-02-01T00:00:00.000Z', $3)",
+    )
+    .bind(&project)
+    .bind(&device.workspace)
+    .bind(&user)
+    .execute(&h.pool)
+    .await
+    .unwrap();
+    let columns = sync_api::schema::load(&h.pool).await.unwrap();
+    let unlimited = Capabilities::unlimited();
+    let t = "2026-10-01T08:00:00.000Z";
+
+    let mut tx = h.pool.begin().await.unwrap();
+    let mut writer = Writer::new(&user, &columns, &unlimited);
+    let err = writer
+        .put(
+            &mut tx,
+            "tasks",
+            &new_id("task"),
+            json!({"project_id": project, "title": "Over", "created_at": t, "updated_at": t}),
+        )
+        .await
+        .unwrap_err();
+
+    match err {
+        ToolError::Refused(sentence) => {
+            assert!(sentence.contains("needs a paid plan"), "{sentence}")
         }
         other => panic!("expected a refusal, got {other:?}"),
     }

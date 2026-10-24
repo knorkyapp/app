@@ -10,6 +10,7 @@ use chrono::Duration;
 use common::banker::{entry, fixed_now, iso, mcp_start, set_banked};
 use common::mcp::{seed_catalog, McpHarness};
 use common::unique_user_id;
+use sync_api::capabilities::Capabilities;
 use sync_api::mcp::banker::{beat, BEAT};
 use sync_api::schema;
 
@@ -30,7 +31,9 @@ async fn a_beat_banks_every_user_with_a_running_assistant_entry() {
         .await
         .expect("loading the synced columns");
 
-    let banked = beat(&h.inner.pool, &columns, now).await.expect("a beat");
+    let banked = beat(&h.inner.pool, &columns, &Capabilities::unlimited(), now)
+        .await
+        .expect("a beat");
 
     assert!(banked >= 1, "at least this test's user was banked");
     let a_row = entry(&h, &a).await;

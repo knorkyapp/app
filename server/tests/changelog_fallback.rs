@@ -11,6 +11,7 @@ use common::{migrated_pool, unique_user_id};
 use serde_json::{json, Value};
 use sqlx::PgPool;
 use sync_api::apply::OpContext;
+use sync_api::capabilities::Capabilities;
 use sync_api::changelog::{self, Entry, Status};
 
 async fn logged(pool: &PgPool, user_id: &str) -> Vec<Value> {
@@ -35,6 +36,7 @@ async fn an_unstorable_rejected_row_is_logged_with_empty_changes_and_sanitised_i
         device_id: "d",
         client_id: "c",
         columns: &columns,
+        capabilities: &Capabilities::unlimited(),
     };
     let changed = json!({ "notes": "a\u{0000}b" });
     let entry = Entry {
@@ -77,6 +79,7 @@ async fn a_row_that_cannot_be_stored_at_all_is_skipped_and_the_transaction_survi
         device_id: "d",
         client_id: "c",
         columns: &columns,
+        capabilities: &Capabilities::unlimited(),
     };
     let changed = json!({});
     let entry = Entry {

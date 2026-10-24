@@ -16,6 +16,7 @@ use super::answer::ToolError;
 use super::timers::{bank_own, lock_running};
 use super::writes::Writer;
 use super::ASSISTANT_DEVICE_ID;
+use crate::capabilities::Capabilities;
 use crate::schema::Columns;
 
 /// How often the banker banks, as the apps' heartbeat does.
@@ -63,6 +64,7 @@ impl From<ToolError> for BankError {
 pub async fn beat(
     pool: &PgPool,
     columns: &Columns,
+    default: &Capabilities,
     now: DateTime<Utc>,
 ) -> Result<usize, sqlx::Error> {
     let users = sqlx::query_scalar!(
@@ -74,7 +76,7 @@ pub async fn beat(
     .await?;
     let mut banked = 0;
     for user in users {
-        match bank_user(pool, columns, &user, now).await {
+        match bank_user(pool, columns, default, &user, now).await {
             Ok(()) => banked += 1,
             // One user's failure must not stop the others, or the server.
             Err(err) => {
@@ -91,12 +93,13 @@ pub async fn beat(
 pub async fn bank_user(
     pool: &PgPool,
     columns: &Columns,
+    default: &Capabilities,
     user: &str,
     now: DateTime<Utc>,
 ) -> Result<(), BankError> {
     let mut tx = pool.begin().await?;
     let running = lock_running(&mut tx, user).await?;
-    let mut writer = Writer::new(user, columns);
+    let mut writer = Writer::new(user, columns, default);
     bank_own(&mut tx, &mut writer, &running, now).await?;
     tx.commit().await?;
     Ok(())
@@ -104,12 +107,16 @@ pub async fn bank_user(
 
 /// Runs [`beat`] every [`BEAT`] for as long as the server runs. A slow
 /// beat delays the next one rather than bunching the missed ones up.
-pub async fn run(pool: PgPool, columns: std::sync::Arc<Columns>) {
+pub async fn run(
+    pool: PgPool,
+    columns: std::sync::Arc<Columns>,
+    default: std::sync::Arc<Capabilities>,
+) {
     let mut tick = tokio::time::interval(BEAT);
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
         tick.tick().await;
-        if let Err(err) = beat(&pool, &columns, super::clock::now()).await {
+        if let Err(err) = beat(&pool, &columns, &default, super::clock::now()).await {
             tracing::warn!(error = %err, "banker: could not find the users to bank");
         }
     }

@@ -1,6 +1,6 @@
 //! Applying one uploaded op inside its own savepoint: validate → lock and
-//! read the current row → the conflict rules → the parent check → write →
-//! log → cascade. A failure rolls back to the savepoint and is logged
+//! read the current row → the conflict rules → the parent check → the
+//! account's limits → write → log → cascade. A failure rolls back to the savepoint and is logged
 //! `rejected`, so one bad op never takes the rest of its batch down with it:
 //! a batch that always fails would stop the device downloading for good.
 
@@ -21,6 +21,7 @@ use self::failure::Failure;
 use self::rules::Adjusted;
 use self::validate::{OpKind, ValidOp};
 use self::write::{CurrentRow, WriteOutcome};
+use crate::capabilities::{enforce, Capabilities};
 use crate::changelog::{self, Entry, Status};
 use crate::schema::Columns;
 
@@ -40,13 +41,14 @@ pub struct UploadOp {
     pub metadata: Value,
 }
 
-/// Who is uploading: the verified user, and the device and PowerSync client
-/// the request's headers name.
+/// Who is uploading: the verified user, the device and PowerSync client
+/// the request's headers name, and what the user's account may hold.
 pub struct OpContext<'a> {
     pub user_id: &'a str,
     pub device_id: &'a str,
     pub client_id: &'a str,
     pub columns: &'a Columns,
+    pub capabilities: &'a Capabilities,
 }
 
 /// One op's answer, in the order the ops arrived.
@@ -121,8 +123,8 @@ pub async fn apply_op(
     }
 }
 
-/// validate → lock → rules → parents → write → log → cascade, all inside
-/// the savepoint.
+/// validate → lock → rules → parents → limits → write → log → cascade, all
+/// inside the savepoint.
 async fn run(
     conn: &mut PgConnection,
     ctx: &OpContext<'_>,
@@ -150,6 +152,12 @@ async fn run(
     if let Some(reason) = parents::missing_parent(conn, ctx.user_id, &adjusted).await? {
         return Err(Failure::Rejected {
             code: 409,
+            reason: reason.to_string(),
+        });
+    }
+    if let Some(reason) = enforce::plan_refusal(conn, ctx, &adjusted, current.as_ref()).await? {
+        return Err(Failure::Rejected {
+            code: 402,
             reason: reason.to_string(),
         });
     }

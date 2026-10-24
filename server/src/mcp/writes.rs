@@ -1,6 +1,7 @@
 //! The AI's writes go through the apps' own write path: each is an upload
 //! op applied by `apply_op` as the pseudo-device [`ASSISTANT_DEVICE_ID`],
-//! so the conflict rules, parent checks, change log and cascades all hold.
+//! so the conflict rules, parent checks, the account's limits, change log
+//! and cascades all hold.
 
 use serde_json::Value;
 use sqlx::PgConnection;
@@ -8,23 +9,30 @@ use sqlx::PgConnection;
 use super::answer::ToolError;
 use super::ASSISTANT_DEVICE_ID;
 use crate::apply::{apply_op, OpContext, OpResult, UploadOp};
+use crate::capabilities::{store, Capabilities};
 use crate::schema::Columns;
 
 /// One tool call's writes: a client id of its own and op ids 1, 2, 3….
 /// Each op runs in a savepoint, so `conn` must be inside a transaction.
+/// The account's capabilities are read on the first write and kept;
+/// `default` is what an account without stored ones has.
 pub struct Writer<'a> {
     user_id: String,
     client_id: String,
     columns: &'a Columns,
+    default: &'a Capabilities,
+    capabilities: Option<Capabilities>,
     next_op_id: i64,
 }
 
 impl<'a> Writer<'a> {
-    pub fn new(user_id: &str, columns: &'a Columns) -> Writer<'a> {
+    pub fn new(user_id: &str, columns: &'a Columns, default: &'a Capabilities) -> Writer<'a> {
         Writer {
             user_id: user_id.to_string(),
             client_id: format!("{ASSISTANT_DEVICE_ID}:{}", uuid::Uuid::new_v4()),
             columns,
+            default,
+            capabilities: None,
             next_op_id: 1,
         }
     }
@@ -73,11 +81,17 @@ impl<'a> Writer<'a> {
             metadata: Value::Null,
         };
         self.next_op_id += 1;
+        let capabilities = match self.capabilities.take() {
+            Some(capabilities) => capabilities,
+            None => store::load(conn, &self.user_id, self.default).await?,
+        };
+        let capabilities = &*self.capabilities.insert(capabilities);
         let ctx = OpContext {
             user_id: &self.user_id,
             device_id: ASSISTANT_DEVICE_ID,
             client_id: &self.client_id,
             columns: self.columns,
+            capabilities,
         };
         match apply_op(conn, &ctx, &op).await? {
             OpResult::Applied => Ok(()),

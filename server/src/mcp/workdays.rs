@@ -11,11 +11,13 @@ use super::answer::ToolError;
 use super::clock::{self, iso, new_id};
 use super::totals::date;
 use super::writes::Writer;
+use crate::capabilities::Capabilities;
 use crate::schema::Columns;
 
 pub async fn set(
     pool: &PgPool,
     columns: &Columns,
+    default: &Capabilities,
     user: &str,
     day: &str,
     working: bool,
@@ -40,7 +42,7 @@ pub async fn set(
         |r| r.working != 0,
     );
     let stamp = iso(clock::now());
-    let mut writer = Writer::new(user, columns);
+    let mut writer = Writer::new(user, columns, default);
     if rows.is_empty() {
         let data = json!({"day": day, "working": flag, "created_at": stamp,
                           "updated_at": stamp, "deleted_at": null});
