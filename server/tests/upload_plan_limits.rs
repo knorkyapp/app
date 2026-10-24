@@ -9,7 +9,9 @@
 
 mod common;
 
-use common::tree::{client_put, entry_put, project_put, soft_delete, task_put, workspace_put};
+use common::tree::{
+    client_put, entry_put, project_put, soft_delete, task_put, workspace_put, DELETED_AT,
+};
 use common::upload::{applied, delete, new_id, patch, put, with_metadata, Device, Harness};
 use common::{free, set_capabilities, unique_user_id};
 use serde_json::{json, Value};
@@ -481,4 +483,109 @@ async fn tags_and_working_days_are_not_limited() {
         .await;
 
     assert_eq!(results, vec![applied(), applied()]);
+}
+
+#[tokio::test]
+async fn a_write_under_a_deleted_ancestor_is_stored_deleted() {
+    let h = Harness::start().await;
+    let device = free_device(&h, "deleted-ancestor").await;
+    let results = h
+        .upload_ok(
+            &device,
+            json!([soft_delete(1, "projects", &device.project)]),
+        )
+        .await;
+    assert_eq!(results, vec![applied()]);
+    let entry = new_id("entry");
+
+    // As from a device that was offline while the project was deleted.
+    let results = h
+        .upload_ok(
+            &device,
+            json!([
+                patch(
+                    2,
+                    "tasks",
+                    &device.task,
+                    json!({ "notes": "late", "updated_at": LATER })
+                ),
+                entry_put(3, &entry, &device.task),
+            ]),
+        )
+        .await;
+
+    assert_eq!(results, vec![applied(), applied()]);
+    let task = h.row("tasks", &device.task).await.unwrap();
+    assert_eq!(task["notes"], "late");
+    assert_ne!(task["deleted_at"], Value::Null, "{task}");
+    let entry = h.row("time_entries", &entry).await.unwrap();
+    assert_ne!(entry["deleted_at"], Value::Null, "{entry}");
+}
+
+#[tokio::test]
+async fn deleting_and_editing_an_entry_under_a_read_only_project_is_refused() {
+    let h = Harness::start().await;
+    let device = free_device(&h, "delete-and-edit").await;
+    let (_, task) = seed_read_only_task(&h, &device).await;
+    let entry = new_id("entry");
+    sqlx::query(
+        "INSERT INTO time_entries (id, task_id, start_time, end_time, duration_ms, created_at, updated_at, user_id) \
+         VALUES ($1, $2, '2026-10-01T07:00:00.000Z', '2026-10-01T08:00:00.000Z', 3600000, \
+                 '2026-10-01T07:00:00.000Z', '2026-10-01T08:00:00.000Z', $3)",
+    )
+    .bind(&entry)
+    .bind(&task)
+    .bind(&device.user_id)
+    .execute(&h.pool)
+    .await
+    .expect("seeding a stopped entry");
+
+    let results = h
+        .upload_ok(
+            &device,
+            json!([patch(
+                1,
+                "time_entries",
+                &entry,
+                json!({
+                    "deleted_at": DELETED_AT, "start_time": "2026-10-01T06:00:00.000Z",
+                    "end_time": "2026-10-01T12:00:00.000Z", "updated_at": LATER
+                })
+            )]),
+        )
+        .await;
+
+    assert_eq!(results, vec![paid()]);
+    let row = h.row("time_entries", &entry).await.unwrap();
+    assert_eq!(row["deleted_at"], Value::Null, "{row}");
+    assert_eq!(row["start_time"], "2026-10-01T07:00:00.000Z", "{row}");
+}
+
+#[tokio::test]
+async fn the_age_of_a_limited_row_cannot_be_rewritten() {
+    let h = Harness::start().await;
+    let device = free_device(&h, "created-at").await;
+    let old = seed_client(&h, &device, "2026-02-01T00:00:00.000Z", None).await;
+    let new = seed_client(&h, &device, "2026-03-01T00:00:00.000Z", None).await;
+
+    let results = h
+        .upload_ok(
+            &device,
+            json!([
+                patch(
+                    1,
+                    "clients",
+                    &old,
+                    json!({
+                        "created_at": "2099-01-01T00:00:00.000Z", "updated_at": LATER
+                    })
+                ),
+                // The same instant, written with another offset.
+                client_as_stored(2, &old, &device.workspace, "2026-02-01T01:00:00.000+01:00"),
+                rename(3, "clients", &new),
+            ]),
+        )
+        .await;
+
+    assert_eq!(results, vec![paid(), applied(), paid()]);
 }

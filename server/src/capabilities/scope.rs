@@ -27,10 +27,19 @@ impl Scope {
         self.workspace.is_none() && self.client.is_none() && self.project.is_none()
     }
 
-    pub(super) fn within(&self, set: &EditableSet) -> bool {
-        self.workspace.as_deref().is_none_or(|id| set.workspace(id))
-            && self.client.as_deref().is_none_or(|id| set.client(id))
-            && self.project.as_deref().is_none_or(|id| set.project(id))
+    /// Whether no id in the scope is an alive row outside `set`. An id that
+    /// is not in `tree` (a soft-deleted ancestor) adds nothing: a row under
+    /// it is written deleted, as it would be on any account.
+    pub(super) fn within(&self, set: &EditableSet, tree: &Tree) -> bool {
+        let fits = |id: Option<&str>, nodes: &[Node], editable: &dyn Fn(&str) -> bool| {
+            id.is_none_or(|id| editable(id) || !nodes.iter().any(|node| node.id == id))
+        };
+        fits(self.workspace.as_deref(), &tree.workspaces, &|id| {
+            set.workspace(id)
+        }) && fits(self.client.as_deref(), &tree.clients, &|id| set.client(id))
+            && fits(self.project.as_deref(), &tree.projects, &|id| {
+                set.project(id)
+            })
     }
 }
 
