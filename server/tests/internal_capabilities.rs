@@ -23,6 +23,11 @@ fn free_json() -> Value {
 
 /// A token for `sub` carrying `scope` (omitted when `None`).
 fn token(mock: &MockIssuer, sub: &str, scope: Option<&str>) -> String {
+    token_claiming(mock, sub, scope.map(|scope| json!(scope)))
+}
+
+/// A token for `sub` whose `scope` claim is any JSON value.
+fn token_claiming(mock: &MockIssuer, sub: &str, scope: Option<Value>) -> String {
     let exp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .expect("the system clock is after the Unix epoch")
@@ -35,7 +40,7 @@ fn token(mock: &MockIssuer, sub: &str, scope: Option<&str>) -> String {
         "exp": exp,
     });
     if let Some(scope) = scope {
-        claims["scope"] = json!(scope);
+        claims["scope"] = scope;
     }
     mock.token_with_claims(&claims)
 }
@@ -121,6 +126,18 @@ async fn the_scope_may_be_one_of_several() {
     let addr = app(&mock, Some(MACHINE)).await;
     let user = unique_user_id("caps-scopes");
     let bearer = token(&mock, MACHINE, Some("other capabilities:write more"));
+
+    let response = put(addr, &user, Some(&bearer), &free_json()).await;
+
+    assert_eq!(response.status(), reqwest::StatusCode::NO_CONTENT);
+}
+
+#[tokio::test]
+async fn the_scope_may_be_a_list() {
+    let mock = MockIssuer::start().await;
+    let addr = app(&mock, Some(MACHINE)).await;
+    let user = unique_user_id("caps-scope-list");
+    let bearer = token_claiming(&mock, MACHINE, Some(json!(["capabilities:write"])));
 
     let response = put(addr, &user, Some(&bearer), &free_json()).await;
 
