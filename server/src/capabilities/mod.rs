@@ -5,6 +5,8 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+pub mod store;
+
 /// The only document version this server reads and writes.
 pub const FORMAT_VERSION: u32 = 1;
 
