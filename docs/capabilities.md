@@ -71,8 +71,10 @@ does not exist and answers `404`. It is rate limited like the other routes.
 3. Fetch a token with the client-credentials grant for that resource and send
    it as the bearer token.
 
-The token is verified like every other token the server takes. A valid token
-for any other client, or without the scope, is refused.
+The token is verified like every other token the server takes. Its `scope`
+claim may be a space-separated string, as OAuth 2.0 defines it, or a list of
+strings; a claim of any other shape counts as no scopes. A valid token for any
+other client, or without the scope, is refused.
 
 | Answer | Meaning                                                                                                                                                          |
 | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -118,7 +120,8 @@ A limit is checked when an uploaded change would make a row come alive: a new
 row, or a soft-deleted row restored. Past the limit the change is refused with
 code `402` and the reason `needs a paid plan`; see
 [Rejected changes](sync.md#rejected-changes). An unlimited account is never
-checked.
+checked. A limited account's uploads, and its AI assistant's writes, are applied
+one at a time, so two devices cannot both take the last free place.
 
 ### The counting rule
 
@@ -177,6 +180,10 @@ Some changes stay possible on read-only rows, so the account can tidy up:
 - stopping, banking or claiming a running time entry: a `PATCH` of a
   `time_entries` row that has no `end_time` yet and names only `end_time`,
   `duration_ms`, `heartbeat_at`, `owner_device_id` and `updated_at`.
+
+A restore is never one of these, even though it names only `deleted_at` and
+`updated_at`: it brings the row back to life, so the row must also land inside
+the editable set.
 
 On a limited account, an alive workspace, client or project cannot be given
 another `created_at`, even when it is editable, because its age decides the

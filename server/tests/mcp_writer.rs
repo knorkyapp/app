@@ -4,7 +4,7 @@
 mod common;
 
 use common::upload::{new_id, Harness};
-use common::{free, set_capabilities, unique_user_id};
+use common::{free, run_under_account_lock, set_capabilities, unique_user_id};
 use serde_json::json;
 use sync_api::capabilities::Capabilities;
 use sync_api::mcp::answer::ToolError;
@@ -130,4 +130,39 @@ async fn an_assistant_write_over_the_limit_is_refused_as_a_paid_plan() {
         }
         other => panic!("expected a refusal, got {other:?}"),
     }
+}
+
+#[tokio::test]
+async fn a_limited_writer_takes_the_account_lock_before_its_first_write() {
+    let h = Harness::start().await;
+    let user = unique_user_id("mcp-writer");
+    let device = h.device(&user, "desk");
+    h.seed_fixture_parents(&device).await;
+    set_capabilities(&h.pool, &user, free()).await;
+    let columns = sync_api::schema::load(&h.pool).await.unwrap();
+    let unlimited = Capabilities::unlimited();
+    let t = "2026-10-01T08:00:00.000Z";
+    // A rename counts nothing, so only the upfront lock can make it wait.
+    let rename = async {
+        let mut tx = h.pool.begin().await.unwrap();
+        let mut writer = Writer::new(&user, &columns, &unlimited);
+        writer
+            .patch(
+                &mut tx,
+                "tasks",
+                &device.task,
+                json!({"title": "Renamed", "updated_at": t}),
+            )
+            .await
+            .unwrap();
+        tx.commit().await.unwrap();
+    };
+
+    let (waited, ()) = run_under_account_lock(&h.pool, &user, rename).await;
+
+    assert!(waited, "the writer did not wait for the account lock");
+    assert_eq!(
+        h.row("tasks", &device.task).await.unwrap()["title"],
+        "Renamed"
+    );
 }

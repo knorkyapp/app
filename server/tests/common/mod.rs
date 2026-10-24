@@ -200,3 +200,59 @@ pub fn free() -> serde_json::Value {
         "features": []
     })
 }
+
+/// Runs `work` while `user_id`'s account lock (the per-account advisory lock
+/// a limited account's writes take) is held on a connection of its own. The
+/// lock is released once `work` is seen waiting for it. Returns whether
+/// `work` waited, and its output.
+pub async fn run_under_account_lock<T>(
+    pool: &PgPool,
+    user_id: &str,
+    work: impl std::future::Future<Output = T>,
+) -> (bool, T) {
+    enum Race<T> {
+        Finished(T),
+        Waiting,
+    }
+    let mut conn = pool.acquire().await.expect("a connection for the lock");
+    sqlx::query("SELECT pg_advisory_lock(hashtextextended($1, 0))")
+        .bind(user_id)
+        .execute(&mut *conn)
+        .await
+        .expect("taking the account lock");
+    tokio::pin!(work);
+    let race = tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        tokio::select! {
+            output = &mut work => Race::Finished(output),
+            () = wait_for_a_waiter(&mut conn) => Race::Waiting,
+        }
+    })
+    .await
+    .expect("the work neither finished nor waited for the lock");
+    sqlx::query("SELECT pg_advisory_unlock(hashtextextended($1, 0))")
+        .bind(user_id)
+        .execute(&mut *conn)
+        .await
+        .expect("releasing the account lock");
+    match race {
+        Race::Finished(output) => (false, output),
+        Race::Waiting => (true, work.await),
+    }
+}
+
+/// Returns once another backend waits for a lock `conn` holds.
+async fn wait_for_a_waiter(conn: &mut sqlx::PgConnection) {
+    loop {
+        let waiting: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM pg_stat_activity \
+             WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid)))",
+        )
+        .fetch_one(&mut *conn)
+        .await
+        .expect("looking for a backend waiting on the lock");
+        if waiting {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+}
