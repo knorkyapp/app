@@ -1,5 +1,11 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { HOSTED_MCP_CLIENT_ID, hostedConfig, mcpClientId, resourceFor } from './hosted'
+import {
+  HOSTED_MCP_CLIENT_ID,
+  hostedConfig,
+  mcpClientId,
+  posthogConfig,
+  resourceFor,
+} from './hosted'
 import { buildEnvName } from '@/config/app'
 
 const NAMES = ['LOGIN_URL', 'CLIENT_ID', 'API_URL'] as const
@@ -111,5 +117,53 @@ describe('the AI assistant client ID', () => {
   it('falls back to the hosted one when the build supplied none', () => {
     vi.stubEnv(buildEnvName('MCP_CLIENT_ID'), '')
     expect(mcpClientId()).toBe(HOSTED_MCP_CLIENT_ID)
+  })
+})
+
+describe('where usage statistics and error reports go', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  function release(values: Record<string, string> = {}) {
+    vi.stubEnv('DEV', false)
+    set({})
+    for (const [name, value] of Object.entries(values)) vi.stubEnv(buildEnvName(name), value)
+  }
+
+  it('sends a release of the hosted service to the hosted project, in the EU', () => {
+    release()
+    expect(posthogConfig()).toEqual({
+      key: expect.stringMatching(/^phc_/),
+      host: 'https://eu.i.posthog.com',
+    })
+  })
+
+  it('also for the web app, which names the hosted addresses itself', () => {
+    release({
+      LOGIN_URL: 'https://auth.knorky.com/oidc',
+      CLIENT_ID: 'web-app',
+      API_URL: 'https://api.knorky.com',
+    })
+    expect(posthogConfig()?.host).toBe('https://eu.i.posthog.com')
+  })
+
+  it('sends nowhere from a build for another server, unless it names its own project', () => {
+    const own = {
+      LOGIN_URL: 'https://auth.example.com/oidc',
+      CLIENT_ID: 'abc',
+      API_URL: 'https://api.example.com',
+    }
+    release(own)
+    expect(posthogConfig()).toBeNull()
+
+    release({ ...own, POSTHOG_KEY: ' phc_own ', POSTHOG_HOST: 'https://us.i.posthog.com' })
+    expect(posthogConfig()).toEqual({ key: 'phc_own', host: 'https://us.i.posthog.com' })
+  })
+
+  it('sends nowhere from a development build', () => {
+    vi.stubEnv('DEV', true)
+    set({})
+    expect(posthogConfig()).toBeNull()
   })
 })

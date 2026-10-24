@@ -5,7 +5,7 @@ import { X } from '@lucide/vue'
 import { useAccountStore } from '@/stores/account'
 import { useSettingsStore } from '@/stores/settings'
 import { useToastsStore } from '@/stores/toasts'
-import { buildFeedback, FEEDBACK_MAX_LENGTH, sendFeedback } from '@/feedback/send'
+import { buildFeedback, FEEDBACK_MAX_LENGTH, FeedbackError, sendFeedback } from '@/feedback/send'
 
 // A message to the people making the app. Signed in, it goes with the
 // account's name and email unless the user ticks "anonymously"; signed out,
@@ -20,7 +20,7 @@ const toasts = useToastsStore()
 const message = ref('')
 const anonymous = ref(false)
 const sending = ref(false)
-const failed = ref(false)
+const failed = ref<'unreachable' | 'refused' | null>(null)
 const box = ref<HTMLTextAreaElement | null>(null)
 onMounted(() => box.value?.focus())
 
@@ -39,13 +39,13 @@ const canSend = computed(() => !sending.value && message.value.trim().length > 0
 async function send() {
   if (!canSend.value) return
   sending.value = true
-  failed.value = false
+  failed.value = null
   try {
     await sendFeedback(buildFeedback(message.value, sender.value, settings.locale))
     toasts.show({ message: t('feedback.sent') })
     emit('close')
-  } catch {
-    failed.value = true
+  } catch (e) {
+    failed.value = e instanceof FeedbackError ? e.reason : 'unreachable'
   } finally {
     sending.value = false
   }
@@ -97,7 +97,7 @@ async function send() {
         {{ note }}<br />{{ $t('feedback.alsoSent') }}
       </p>
       <p v-if="failed" class="error" role="alert" data-test="feedback-failed">
-        {{ $t('feedback.failed') }}
+        {{ failed === 'refused' ? $t('feedback.refused') : $t('feedback.failed') }}
       </p>
 
       <div class="actions">

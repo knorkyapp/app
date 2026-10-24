@@ -7,13 +7,13 @@ import type { FeedbackPayload } from '@/feedback/send'
 import FeedbackDialog from './FeedbackDialog.vue'
 
 const sent: FeedbackPayload[] = []
-let refuse = false
+let refuse: 'unreachable' | 'refused' | null = null
 vi.mock('@/feedback/send', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/feedback/send')>()
   return {
     ...real,
     sendFeedback: vi.fn(async (payload: FeedbackPayload) => {
-      if (refuse) throw new Error('status 500')
+      if (refuse) throw new real.FeedbackError(refuse, refuse)
       sent.push(payload)
     }),
   }
@@ -44,7 +44,7 @@ async function send(wrapper: ReturnType<typeof mountAs>) {
 describe('FeedbackDialog', () => {
   beforeEach(() => {
     sent.length = 0
-    refuse = false
+    refuse = null
   })
 
   it('sends with the name and email of who is signed in', async () => {
@@ -93,15 +93,26 @@ describe('FeedbackDialog', () => {
   })
 
   it('keeps the message and says so when it could not be sent', async () => {
-    refuse = true
+    refuse = 'unreachable'
     const wrapper = mountAs(ACCOUNT)
     await write(wrapper, 'Keep me')
     await send(wrapper)
 
-    expect(wrapper.find('[data-test="feedback-failed"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="feedback-failed"]').text()).toContain('Check your connection')
     expect(
       (wrapper.find('[data-test="feedback-message"]').element as HTMLTextAreaElement).value,
     ).toBe('Keep me')
     expect(wrapper.emitted('close')).toBeUndefined()
+  })
+
+  it('does not blame the connection when the server answered with a refusal', async () => {
+    refuse = 'refused'
+    const wrapper = mountAs(ACCOUNT)
+    await write(wrapper, 'Keep me')
+    await send(wrapper)
+
+    const text = wrapper.find('[data-test="feedback-failed"]').text()
+    expect(text).toContain('did not take it')
+    expect(text).not.toContain('connection')
   })
 })

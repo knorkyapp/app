@@ -222,6 +222,19 @@ describe('settingsStore', () => {
 
   // on by default: the badge that replaces the reference says the same thing,
   // and says it somewhere it can be clicked
+  it('defaults usage statistics and error reports to off, and persists/reads them', async () => {
+    localStorage.setItem(settingKey('sendErrorReports'), 'true')
+    const s = useSettingsStore()
+    expect(s.sendErrorReports).toBe(false) // default before load
+    await s.load()
+    expect(s.sendErrorReports).toBe(true) // applied from storage
+    expect(s.shareUsageStats).toBe(false)
+
+    s.shareUsageStats = true
+    await flushPromises()
+    expect(localStorage.getItem(settingKey('shareUsageStats'))).toBe('true')
+  })
+
   it('defaults stripIssueReference to true and persists/reads it', async () => {
     localStorage.setItem(settingKey('stripIssueReference'), 'false')
     const s = useSettingsStore()
