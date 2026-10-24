@@ -12,11 +12,30 @@
       { "id": "c3", "created_at": "2026-03-01T00:00:00.000Z", "workspace_id": "w1" }
     ],
     "projects": [
-      { "id": "p1", "created_at": "2026-01-01T00:00:00.000Z", "workspace_id": "w1", "client_id": "c1" },
-      { "id": "p2", "created_at": "2026-02-01T00:00:00.000Z", "workspace_id": "w2", "client_id": null },
-      { "id": "p3", "created_at": "2026-03-01T00:00:00.000Z", "workspace_id": "w1", "client_id": "c3" }
+      {
+        "id": "p1",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "workspace_id": "w1",
+        "client_id": "c1"
+      },
+      {
+        "id": "p2",
+        "created_at": "2026-02-01T00:00:00.000Z",
+        "workspace_id": "w2",
+        "client_id": null
+      },
+      {
+        "id": "p3",
+        "created_at": "2026-03-01T00:00:00.000Z",
+        "workspace_id": "w1",
+        "client_id": "c3"
+      }
     ],
-    "editable": { "workspaces": ["w1", "w2"], "clients": ["c1", "c2", "c3"], "projects": ["p1", "p2", "p3"] }
+    "editable": {
+      "workspaces": ["w1", "w2"],
+      "clients": ["c1", "c2", "c3"],
+      "projects": ["p1", "p2", "p3"]
+    }
   },
   {
     "name": "Free with one of each: all are editable",
@@ -24,7 +43,12 @@
     "workspaces": [{ "id": "w1", "created_at": "2026-01-01T00:00:00.000Z" }],
     "clients": [{ "id": "c1", "created_at": "2026-01-02T00:00:00.000Z", "workspace_id": "w1" }],
     "projects": [
-      { "id": "p1", "created_at": "2026-01-03T00:00:00.000Z", "workspace_id": "w1", "client_id": "c1" }
+      {
+        "id": "p1",
+        "created_at": "2026-01-03T00:00:00.000Z",
+        "workspace_id": "w1",
+        "client_id": "c1"
+      }
     ],
     "editable": { "workspaces": ["w1"], "clients": ["c1"], "projects": ["p1"] }
   },
@@ -40,8 +64,18 @@
       { "id": "c-in-old", "created_at": "2026-03-01T00:00:00.000Z", "workspace_id": "w-old" }
     ],
     "projects": [
-      { "id": "p-in-new", "created_at": "2026-01-20T00:00:00.000Z", "workspace_id": "w-new", "client_id": "c-in-new" },
-      { "id": "p-in-old", "created_at": "2026-04-01T00:00:00.000Z", "workspace_id": "w-old", "client_id": "c-in-old" }
+      {
+        "id": "p-in-new",
+        "created_at": "2026-01-20T00:00:00.000Z",
+        "workspace_id": "w-new",
+        "client_id": "c-in-new"
+      },
+      {
+        "id": "p-in-old",
+        "created_at": "2026-04-01T00:00:00.000Z",
+        "workspace_id": "w-old",
+        "client_id": "c-in-old"
+      }
     ],
     "editable": { "workspaces": ["w-old"], "clients": ["c-in-old"], "projects": ["p-in-old"] }
   },
@@ -57,8 +91,18 @@
       { "id": "c-a", "created_at": "2026-01-02T00:00:00.000Z", "workspace_id": "w-a" }
     ],
     "projects": [
-      { "id": "p-b", "created_at": "2026-01-03T00:00:00.000Z", "workspace_id": "w-a", "client_id": null },
-      { "id": "p-a", "created_at": "2026-01-03T00:00:00.000Z", "workspace_id": "w-a", "client_id": null }
+      {
+        "id": "p-b",
+        "created_at": "2026-01-03T00:00:00.000Z",
+        "workspace_id": "w-a",
+        "client_id": null
+      },
+      {
+        "id": "p-a",
+        "created_at": "2026-01-03T00:00:00.000Z",
+        "workspace_id": "w-a",
+        "client_id": null
+      }
     ],
     "editable": { "workspaces": ["w-a"], "clients": ["c-a"], "projects": ["p-a"] }
   },
@@ -68,8 +112,18 @@
     "workspaces": [{ "id": "w1", "created_at": "2026-01-01T00:00:00.000Z" }],
     "clients": [{ "id": "c1", "created_at": "2026-01-02T00:00:00.000Z", "workspace_id": "w1" }],
     "projects": [
-      { "id": "p-client", "created_at": "2026-03-01T00:00:00.000Z", "workspace_id": "w1", "client_id": "c1" },
-      { "id": "p-no-client", "created_at": "2026-02-01T00:00:00.000Z", "workspace_id": "w1", "client_id": null }
+      {
+        "id": "p-client",
+        "created_at": "2026-03-01T00:00:00.000Z",
+        "workspace_id": "w1",
+        "client_id": "c1"
+      },
+      {
+        "id": "p-no-client",
+        "created_at": "2026-02-01T00:00:00.000Z",
+        "workspace_id": "w1",
+        "client_id": null
+      }
     ],
     "editable": { "workspaces": ["w1"], "clients": ["c1"], "projects": ["p-no-client"] }
   },
@@ -79,8 +133,18 @@
     "workspaces": [{ "id": "w1", "created_at": "2026-01-01T00:00:00.000Z" }],
     "clients": [{ "id": "c1", "created_at": "2026-01-02T00:00:00.000Z", "workspace_id": "w1" }],
     "projects": [
-      { "id": "c1:no-project", "created_at": "2026-01-03T00:00:00.000Z", "workspace_id": "w1", "client_id": "c1" },
-      { "id": "p1", "created_at": "2026-02-01T00:00:00.000Z", "workspace_id": "w1", "client_id": "c1" }
+      {
+        "id": "c1:no-project",
+        "created_at": "2026-01-03T00:00:00.000Z",
+        "workspace_id": "w1",
+        "client_id": "c1"
+      },
+      {
+        "id": "p1",
+        "created_at": "2026-02-01T00:00:00.000Z",
+        "workspace_id": "w1",
+        "client_id": "c1"
+      }
     ],
     "editable": { "workspaces": ["w1"], "clients": ["c1"], "projects": ["p1"] }
   },
@@ -104,8 +168,18 @@
       { "id": "c-new", "created_at": "2026-02-01T00:00:00.000Z", "workspace_id": "w1" }
     ],
     "projects": [
-      { "id": "p-of-new", "created_at": "2026-01-05T00:00:00.000Z", "workspace_id": "w1", "client_id": "c-new" },
-      { "id": "p-of-old", "created_at": "2026-03-01T00:00:00.000Z", "workspace_id": "w1", "client_id": "c-old" }
+      {
+        "id": "p-of-new",
+        "created_at": "2026-01-05T00:00:00.000Z",
+        "workspace_id": "w1",
+        "client_id": "c-new"
+      },
+      {
+        "id": "p-of-old",
+        "created_at": "2026-03-01T00:00:00.000Z",
+        "workspace_id": "w1",
+        "client_id": "c-old"
+      }
     ],
     "editable": { "workspaces": ["w1"], "clients": ["c-old"], "projects": ["p-of-old"] }
   },
@@ -123,10 +197,30 @@
       { "id": "c3", "created_at": "2026-03-01T00:00:00.000Z", "workspace_id": "w1" }
     ],
     "projects": [
-      { "id": "p-in-w3", "created_at": "2025-12-01T00:00:00.000Z", "workspace_id": "w3", "client_id": null },
-      { "id": "p1", "created_at": "2026-01-01T00:00:00.000Z", "workspace_id": "w1", "client_id": "c1" },
-      { "id": "p2", "created_at": "2026-02-01T00:00:00.000Z", "workspace_id": "w2", "client_id": "c2" },
-      { "id": "p3", "created_at": "2026-03-01T00:00:00.000Z", "workspace_id": "w1", "client_id": null }
+      {
+        "id": "p-in-w3",
+        "created_at": "2025-12-01T00:00:00.000Z",
+        "workspace_id": "w3",
+        "client_id": null
+      },
+      {
+        "id": "p1",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "workspace_id": "w1",
+        "client_id": "c1"
+      },
+      {
+        "id": "p2",
+        "created_at": "2026-02-01T00:00:00.000Z",
+        "workspace_id": "w2",
+        "client_id": "c2"
+      },
+      {
+        "id": "p3",
+        "created_at": "2026-03-01T00:00:00.000Z",
+        "workspace_id": "w1",
+        "client_id": null
+      }
     ],
     "editable": { "workspaces": ["w1", "w2"], "clients": ["c1", "c2"], "projects": ["p1", "p2"] }
   },

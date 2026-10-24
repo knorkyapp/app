@@ -277,12 +277,13 @@ The current version is 4. The server holds it in
 
 Per-op results:
 
-| Result         | When                                                                                                                                                                      |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `rejected 400` | Unknown table or column, a value of the wrong type, `data` naming `id`, a NUL character, or any other database refusal of the op itself.                                  |
-| `rejected 403` | The row id belongs to another user.                                                                                                                                       |
-| `rejected 409` | A unique index refused it, or a foreign key points at a row this user does not have (`its parent is missing`).                                                            |
-| `ignored`      | Nothing to write: `no such row`, `deleted rows stay deleted`, `entry already stopped`, `server copy is newer`, `already present`, or `already recorded` for a re-sent op. |
+| Result         | When                                                                                                                                                                                 |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `rejected 400` | Unknown table or column, a value of the wrong type, `data` naming `id`, a NUL character, or any other database refusal of the op itself.                                             |
+| `rejected 402` | The account's [capabilities](capabilities.md) do not allow it (`needs a paid plan`): a new or restored row past a limit, or a change under a read-only workspace, client or project. |
+| `rejected 403` | The row id belongs to another user.                                                                                                                                                  |
+| `rejected 409` | A unique index refused it, or a foreign key points at a row this user does not have (`its parent is missing`).                                                                       |
+| `ignored`      | Nothing to write: `no such row`, `deleted rows stay deleted`, `entry already stopped`, `server copy is newer`, `already present`, or `already recorded` for a re-sent op.            |
 
 **How the API applies a batch.** One transaction per request, one savepoint per
 op. A rejected op rolls back alone and the rest apply. Table and column names
@@ -536,6 +537,17 @@ columns of an older build are left out. It refuses when the row's parent is
 not on this device (`PARENT_MISSING:<table>`: restore that one first) and
 when there is no snapshot (`NOTHING_TO_RESTORE`). The restored row's other
 kept changes are dismissed with it.
+
+A `402` means the account's limits refused the change, not that it was wrong:
+the same change goes through once the account's capabilities allow it. It is
+sent only to a server that has limits set (see
+[Account capabilities](capabilities.md)); with none, nothing is ever refused
+this way. Nothing in the protocol changes for it: the connector treats it like
+any other rejection, so the change is recorded, completed and, with the next
+checkpoint, removed from the device. Until the app learns to tell the user why
+and to avoid the refusal, the user sees it under _Changes the server did not
+save_ with the reason as the server worded it. Restoring such a row from there
+sends the same change again, and it is refused again until the limit allows it.
 
 Changes that were never sent land in the same table with code `0`. See
 [Leaving sync](#leaving-sync-resyncing-and-rebuilding).
