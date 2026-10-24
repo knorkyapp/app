@@ -5,6 +5,7 @@ import type { Repository } from '@/storage/Repository'
 import type { Task, NewTask } from '@/domain/types'
 import { clockNow } from '@/utils/clock'
 import { playSoundEffect } from '@/sound/soundEffects'
+import { telemetry } from '@/telemetry/telemetry'
 
 /**
  * Groups are ONE level deep: a top-level task plus its direct children. The
@@ -286,6 +287,7 @@ export const useTasksStore = defineStore('tasks', () => {
       const repo = await getRepository()
       const task = await repo.createTask(input)
       playSoundEffect('add')
+      telemetry.track('task_created')
       if (!projectId.value) projectId.value = input.projectId
       await reload()
       return task

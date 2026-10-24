@@ -6,6 +6,7 @@ import { computed, ref, type ComputedRef, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { isTauri } from '@/storage'
 import { searchSettings, type SettingsSearchResult } from '@/settings/search'
+import { telemetry } from '@/telemetry/telemetry'
 
 const query = ref('')
 
@@ -26,6 +27,7 @@ export function useSettingsSearch(): {
     searchSettings(query.value, (key) => t(key), {
       desktop: isTauri(),
       dev: import.meta.env.DEV,
+      telemetry: telemetry.offered,
     }),
   )
   return { query, results, active }

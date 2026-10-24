@@ -60,6 +60,8 @@ const STRIP_ISSUE_REFERENCE_KEY = settingKey('stripIssueReference')
 const ISSUE_STATUS_SYNC_KEY = settingKey('issueStatusSync')
 const LINK_GITHUB_FROM_LINEAR_KEY = settingKey('linkGithubFromLinear')
 const AUTO_DOWNLOAD_UPDATES_KEY = settingKey('autoDownloadUpdates')
+const SHARE_USAGE_KEY = settingKey('shareUsageStats')
+const SEND_ERRORS_KEY = settingKey('sendErrorReports')
 const SYNC_EXPERT_KEY = settingKey('syncExpertMode')
 const SYNC_EXPERT_UNLOCKED_KEY = settingKey('syncExpertUnlocked')
 const WORK_GOAL_KEY = settingKey('workGoalId')
@@ -108,6 +110,9 @@ export const useSettingsStore = defineStore('settings', () => {
   const linkGithubFromLinear = ref(true)
   /** Desktop: download a new version as soon as it is found, not on request. */
   const autoDownloadUpdates = ref(false)
+  // Opt-in, per device: what src/telemetry/telemetry.ts may send to PostHog.
+  const shareUsageStats = ref(false)
+  const sendErrorReports = ref(false)
   // The sync details open on the expert view: every raw detail, for developers.
   const syncExpertMode = ref(false)
   // Seven clicks on the app version in the sync details unlock expert mode;
@@ -262,6 +267,12 @@ export const useSettingsStore = defineStore('settings', () => {
   watch(autoDownloadUpdates, (v) => {
     if (isLoaded.value) void settingsPersistence.set(AUTO_DOWNLOAD_UPDATES_KEY, v)
   })
+  watch(shareUsageStats, (v) => {
+    if (isLoaded.value) void settingsPersistence.set(SHARE_USAGE_KEY, v)
+  })
+  watch(sendErrorReports, (v) => {
+    if (isLoaded.value) void settingsPersistence.set(SEND_ERRORS_KEY, v)
+  })
   watch(syncExpertMode, (v) => {
     if (isLoaded.value) void settingsPersistence.set(SYNC_EXPERT_KEY, v)
   })
@@ -359,6 +370,10 @@ export const useSettingsStore = defineStore('settings', () => {
     if (typeof lgl === 'boolean') linkGithubFromLinear.value = lgl
     const adu = await settingsPersistence.get<boolean>(AUTO_DOWNLOAD_UPDATES_KEY)
     if (typeof adu === 'boolean') autoDownloadUpdates.value = adu
+    const sus = await settingsPersistence.get<boolean>(SHARE_USAGE_KEY)
+    if (typeof sus === 'boolean') shareUsageStats.value = sus
+    const ser = await settingsPersistence.get<boolean>(SEND_ERRORS_KEY)
+    if (typeof ser === 'boolean') sendErrorReports.value = ser
     const sem = await settingsPersistence.get<boolean>(SYNC_EXPERT_KEY)
     if (typeof sem === 'boolean') syncExpertMode.value = sem
     const seu = await settingsPersistence.get<boolean>(SYNC_EXPERT_UNLOCKED_KEY)
@@ -406,6 +421,8 @@ export const useSettingsStore = defineStore('settings', () => {
     issueStatusSync,
     linkGithubFromLinear,
     autoDownloadUpdates,
+    shareUsageStats,
+    sendErrorReports,
     syncExpertMode,
     syncExpertUnlocked,
     workGoalId,

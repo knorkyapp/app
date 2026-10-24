@@ -107,6 +107,36 @@ export function feedbackUrl(): string {
   return read(buildEnvName('FEEDBACK_URL')) || FEEDBACK_URL
 }
 
+/**
+ * The hosted PostHog project, in the EU. A project token is public: it can
+ * only send events, never read them, and every page that sends carries it.
+ */
+const HOSTED_POSTHOG: PosthogConfig = {
+  key: 'phc_CKJgJiC4iN7DtKarVKpMqMMjNw8L2xa7PA5M8RwUDZEb',
+  host: 'https://eu.i.posthog.com',
+}
+
+export interface PosthogConfig {
+  /** The project token, `phc_…`. */
+  key: string
+  /** Where events go: PostHog's ingestion address for the project's region. */
+  host: string
+}
+
+/**
+ * Where usage statistics and error reports go, once the person switches them
+ * on (Settings → General): the build's own PostHog project
+ * (`VITE_<SLUG>_POSTHOG_KEY`, and `VITE_<SLUG>_POSTHOG_HOST` outside the EU),
+ * otherwise the hosted one. `null` sends nowhere: a development build, or a
+ * build for someone's own server, never sends to the hosted project.
+ */
+export function posthogConfig(): PosthogConfig | null {
+  const key = read(buildEnvName('POSTHOG_KEY'))
+  if (key) return { key, host: read(buildEnvName('POSTHOG_HOST')) || HOSTED_POSTHOG.host }
+  if (import.meta.env.DEV) return null
+  return hostedConfig()?.apiUrl === HOSTED.apiUrl ? HOSTED_POSTHOG : null
+}
+
 function read(name: string): string {
   const value = (import.meta.env as Record<string, string | undefined>)[name]
   return typeof value === 'string' ? value.trim() : ''

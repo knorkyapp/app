@@ -8,6 +8,10 @@ page.
 
 - When feedback cannot be sent because our server did not take it, the
   message now says so, instead of asking you to check your connection.
+- New under Settings → General: "Share usage statistics" and "Send error
+  reports". Both are off until you switch them on. They send which pages
+  and features you use, or what went wrong and where, never names, texts or
+  tracked times.
 
 ## 0.2.0 — 2026-10-23
 
