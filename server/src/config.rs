@@ -2,6 +2,8 @@
 //! variable. Read once at startup; nothing here changes while the service
 //! runs.
 
+use crate::capabilities::Capabilities;
+
 /// The `aud` claim minted PowerSync tokens carry when `POWERSYNC_AUDIENCE`
 /// is not set; must match `docker/powersync/service.yaml`. Shared with
 /// `main.rs`'s `mint-dev-token` so the two ways of minting a token
@@ -65,9 +67,22 @@ pub struct Config {
     /// carry, the `resource` in the protected-resource metadata, and (its
     /// host) the only `Host` `/mcp` accepts. Unset, the MCP endpoint is off.
     pub mcp_resource: Option<String>,
+    /// `DEFAULT_CAPABILITIES`: the capabilities document an account has until
+    /// one is set for it. Unset or empty, nothing is limited.
+    pub default_capabilities: Capabilities,
+    /// `CAPABILITIES_CLIENT_ID`: the Logto machine-to-machine app allowed to
+    /// set account capabilities. Unset, they cannot be changed.
+    pub capabilities_client_id: Option<String>,
+    /// `ACCOUNT_UPGRADE_URL`: where a person on limited capabilities can get
+    /// more; sent in `GET /account` when set.
+    pub account_upgrade_url: Option<String>,
+    /// `ACCOUNT_MANAGE_URL`: where a person manages their plan; sent in
+    /// `GET /account` when set.
+    pub account_manage_url: Option<String>,
 }
 
-/// Every field but the two secrets, which show only whether they are set.
+/// Every field but the two secrets, which show only whether they are set. The
+/// capabilities client ID is no secret, but logs do not need it either.
 impl std::fmt::Debug for Config {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let set = |present: bool| if present { "<set>" } else { "<unset>" };
@@ -89,6 +104,13 @@ impl std::fmt::Debug for Config {
             .field("linear_api_url", &self.linear_api_url)
             .field("github_api_url", &self.github_api_url)
             .field("mcp_resource", &self.mcp_resource)
+            .field("default_capabilities", &self.default_capabilities)
+            .field(
+                "capabilities_client_id",
+                &set(self.capabilities_client_id.is_some()),
+            )
+            .field("account_upgrade_url", &self.account_upgrade_url)
+            .field("account_manage_url", &self.account_manage_url)
             .finish()
     }
 }
@@ -151,6 +173,10 @@ impl Config {
                 .map(|url| url.trim_end_matches('/').to_string())
                 .unwrap_or_else(|| DEFAULT_GITHUB_API_URL.to_string()),
             mcp_resource: parse_mcp_resource(get("MCP_RESOURCE"))?,
+            default_capabilities: parse_default_capabilities(get("DEFAULT_CAPABILITIES"))?,
+            capabilities_client_id: non_empty(get("CAPABILITIES_CLIENT_ID")),
+            account_upgrade_url: parse_http_url("ACCOUNT_UPGRADE_URL", get("ACCOUNT_UPGRADE_URL"))?,
+            account_manage_url: parse_http_url("ACCOUNT_MANAGE_URL", get("ACCOUNT_MANAGE_URL"))?,
         };
         // Each audience admits its own tokens only: were the two equal, a
         // sync token would pass the MCP gate and an MCP token the sync routes.
@@ -225,6 +251,42 @@ fn parse_mcp_resource(value: Option<String>) -> Result<Option<String>, String> {
     Ok(Some(value))
 }
 
+/// A value, unless it is unset or blank: docker compose passes `${VAR:-}` as
+/// an empty string.
+fn non_empty(value: Option<String>) -> Option<String> {
+    value
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty())
+}
+
+/// `DEFAULT_CAPABILITIES`: a capabilities document as JSON. Unset or blank
+/// is unlimited. Anything else must pass `Capabilities::parse`, so a typo
+/// stops the deploy rather than quietly limiting (or freeing) every account.
+fn parse_default_capabilities(value: Option<String>) -> Result<Capabilities, String> {
+    let Some(value) = non_empty(value) else {
+        return Ok(Capabilities::unlimited());
+    };
+    let json: serde_json::Value = serde_json::from_str(&value)
+        .map_err(|err| format!("DEFAULT_CAPABILITIES: not valid JSON: {err}"))?;
+    Capabilities::parse(&json).map_err(|err| format!("DEFAULT_CAPABILITIES: {err}"))
+}
+
+/// A link the service passes on to clients: unset or blank is off,
+/// otherwise an http(s) URL with a host, kept as written.
+fn parse_http_url(name: &str, value: Option<String>) -> Result<Option<String>, String> {
+    let Some(value) = non_empty(value) else {
+        return Ok(None);
+    };
+    let url =
+        reqwest::Url::parse(&value).map_err(|err| format!("{name} is not a valid URL: {err}"))?;
+    if !matches!(url.scheme(), "http" | "https") || url.host().is_none() {
+        return Err(format!(
+            "{name} must be an http(s) URL with a host, e.g. https://example.com/upgrade (got {value:?})"
+        ));
+    }
+    Ok(Some(value))
+}
+
 /// An on/off variable: unset is off. Anything but the four spellings below
 /// fails fast rather than guessing -- `TRUST_PROXY_HEADER=yes` silently
 /// meaning "off" would leave every client sharing one rate limit.
@@ -243,6 +305,7 @@ mod tests {
     use std::collections::HashMap;
 
     use super::Config;
+    use crate::capabilities::Capabilities;
 
     #[test]
     fn missing_database_url_fails_fast_naming_the_variable() {
@@ -526,5 +589,119 @@ mod tests {
             err.starts_with("MCP_RESOURCE must differ from API_RESOURCE"),
             "{err}"
         );
+    }
+
+    fn with_vars(extra: &[(&str, &str)]) -> Result<Config, String> {
+        let mut vars: HashMap<&str, &str> = HashMap::new();
+        vars.insert("DATABASE_URL", "postgres://example/db");
+        vars.insert("OIDC_ISSUER", "https://example.test/oidc");
+        vars.insert("API_RESOURCE", "https://example.test");
+        vars.insert("SYNC_SIGNING_KEY", "unused-in-this-test");
+        vars.insert("POWERSYNC_PUBLIC_URL", "https://example.test:8090");
+        for (name, value) in extra {
+            vars.insert(name, value);
+        }
+        Config::from_source(|name| vars.get(name).map(|v| v.to_string()))
+    }
+
+    #[test]
+    fn capabilities_default_to_unlimited() {
+        let config = with_vars(&[]).unwrap();
+
+        assert_eq!(config.default_capabilities, Capabilities::unlimited());
+        assert_eq!(config.capabilities_client_id, None);
+        assert_eq!(config.account_upgrade_url, None);
+        assert_eq!(config.account_manage_url, None);
+    }
+
+    #[test]
+    fn empty_capability_settings_count_as_unset() {
+        let config = with_vars(&[
+            ("DEFAULT_CAPABILITIES", " "),
+            ("CAPABILITIES_CLIENT_ID", ""),
+            ("ACCOUNT_UPGRADE_URL", ""),
+            ("ACCOUNT_MANAGE_URL", " "),
+        ])
+        .unwrap();
+
+        assert_eq!(config.default_capabilities, Capabilities::unlimited());
+        assert_eq!(config.capabilities_client_id, None);
+        assert_eq!(config.account_upgrade_url, None);
+        assert_eq!(config.account_manage_url, None);
+    }
+
+    #[test]
+    fn default_capabilities_are_parsed() {
+        let config = with_vars(&[(
+            "DEFAULT_CAPABILITIES",
+            r#"{"version":1,"label":"Free","limits":{"workspaces":1,"clients":1,"projects":1,"tasks":null},"features":[]}"#,
+        )])
+        .unwrap();
+
+        let caps = config.default_capabilities;
+        assert_eq!(caps.label.as_deref(), Some("Free"));
+        assert_eq!(caps.limits.workspaces, Some(1));
+        assert_eq!(caps.limits.clients, Some(1));
+        assert_eq!(caps.limits.projects, Some(1));
+        assert_eq!(caps.limits.tasks, None);
+        assert!(caps.features.is_empty());
+    }
+
+    #[test]
+    fn bad_default_capabilities_fail_fast() {
+        for bad in [r#"{"version":2}"#, "not json"] {
+            let err = with_vars(&[("DEFAULT_CAPABILITIES", bad)]).unwrap_err();
+            assert!(err.starts_with("DEFAULT_CAPABILITIES:"), "{bad}: {err}");
+        }
+    }
+
+    #[test]
+    fn the_capabilities_client_id_is_kept() {
+        let config = with_vars(&[("CAPABILITIES_CLIENT_ID", "capabilities-writer")]).unwrap();
+
+        assert_eq!(
+            config.capabilities_client_id.as_deref(),
+            Some("capabilities-writer")
+        );
+    }
+
+    #[test]
+    fn account_urls_must_be_http() {
+        for (name, bad) in [
+            ("ACCOUNT_UPGRADE_URL", "ftp://x"),
+            ("ACCOUNT_MANAGE_URL", "not a url"),
+            ("ACCOUNT_MANAGE_URL", "example.com/manage"),
+        ] {
+            let err = with_vars(&[(name, bad)]).unwrap_err();
+            assert!(err.starts_with(name), "{name}={bad}: {err}");
+        }
+
+        let config = with_vars(&[
+            ("ACCOUNT_UPGRADE_URL", "https://example.com/upgrade"),
+            ("ACCOUNT_MANAGE_URL", "https://example.com/manage?x=1"),
+        ])
+        .unwrap();
+        assert_eq!(
+            config.account_upgrade_url.as_deref(),
+            Some("https://example.com/upgrade")
+        );
+        assert_eq!(
+            config.account_manage_url.as_deref(),
+            Some("https://example.com/manage?x=1")
+        );
+    }
+
+    #[test]
+    fn debug_output_shows_only_whether_a_capabilities_client_is_set() {
+        let config = with_vars(&[("CAPABILITIES_CLIENT_ID", "capabilities-writer")]).unwrap();
+        let shown = format!("{config:?}");
+
+        assert!(!shown.contains("capabilities-writer"), "{shown}");
+        assert!(
+            shown.contains("capabilities_client_id: \"<set>\""),
+            "{shown}"
+        );
+        assert!(format!("{:?}", with_vars(&[]).unwrap())
+            .contains("capabilities_client_id: \"<unset>\""));
     }
 }

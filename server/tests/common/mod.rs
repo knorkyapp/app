@@ -63,6 +63,10 @@ pub fn test_config(issuer: &str, audience: &str, fetch_base: Option<&str>) -> Co
         linear_api_url: "http://127.0.0.1:9/unused".to_string(),
         github_api_url: "http://127.0.0.1:9".to_string(),
         mcp_resource: None,
+        default_capabilities: sync_api::capabilities::Capabilities::unlimited(),
+        capabilities_client_id: None,
+        account_upgrade_url: None,
+        account_manage_url: None,
     }
 }
 
