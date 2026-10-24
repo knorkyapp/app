@@ -8,6 +8,10 @@
 //!    under a workspace, client or project outside the editable set
 //!    (`editable`). Tidying up stays possible: a DELETE, a PATCH of only
 //!    `deleted_at`/`archived`, and stopping or banking a running timer.
+//!    Nor may an alive workspace, client or project get another
+//!    `created_at`: its age decides the editable set.
+
+use std::cmp::Ordering;
 
 use serde_json::{Map, Value};
 use sqlx::PgConnection;
@@ -35,6 +39,9 @@ const LIMITED_TABLES: [&str; 9] = [
     "client_goals",
     "invoice_exports",
 ];
+
+/// The tables whose rows' age decides the editable set.
+const AGED_TABLES: [&str; 3] = ["workspaces", "clients", "projects"];
 
 /// A PATCH naming only these tidies a row up and is never read-only.
 const TIDY_COLUMNS: [&str; 3] = ["deleted_at", "archived", "updated_at"];
@@ -68,6 +75,9 @@ pub async fn plan_refusal(
     if comes_alive(op, current) && at_limit(conn, ctx.user_id, limits, op, &after).await? {
         return Ok(Some(NEEDS_PAID_PLAN));
     }
+    if rewrites_age(op, current, &after) {
+        return Ok(Some(NEEDS_PAID_PLAN));
+    }
     if is_exempt(op, current) {
         return Ok(None);
     }
@@ -81,8 +91,9 @@ pub async fn plan_refusal(
     if before.is_empty() && after.is_empty() {
         return Ok(None);
     }
-    let set = editable_set(limits, &load_tree(conn, ctx.user_id).await?);
-    if before.within(&set) && after.within(&set) {
+    let tree = load_tree(conn, ctx.user_id).await?;
+    let set = editable_set(limits, &tree);
+    if before.within(&set, &tree) && after.within(&set, &tree) {
         Ok(None)
     } else {
         Ok(Some(NEEDS_PAID_PLAN))
@@ -94,6 +105,26 @@ fn comes_alive(op: &ValidOp, current: Option<&CurrentRow>) -> bool {
     !current.is_some_and(is_alive)
         && op.kind != OpKind::Delete
         && rules::deleted_at_after(op, current).is_none()
+}
+
+/// Whether `op` gives an alive workspace, client or project (not a default
+/// project) another `created_at`, compared as instants: rewriting it would
+/// move another row into the editable set.
+fn rewrites_age(op: &ValidOp, current: Option<&CurrentRow>, after: &CurrentRow) -> bool {
+    let Some(row) = current.filter(|row| is_alive(row)) else {
+        return false;
+    };
+    if !AGED_TABLES.contains(&op.table) || is_default_project(&op.id, text(after, "client_id")) {
+        return false;
+    }
+    let sent = op.values.iter().find_map(|(column, value)| match value {
+        TypedValue::Text(Some(text)) if column == "created_at" => Some(text.as_str()),
+        _ => None,
+    });
+    match (sent, text(row, "created_at")) {
+        (Some(sent), Some(stored)) => rules::compare_timestamps(sent, stored) != Ordering::Equal,
+        _ => false,
+    }
 }
 
 fn is_alive(row: &CurrentRow) -> bool {

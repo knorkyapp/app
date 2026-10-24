@@ -157,7 +157,7 @@ fn older_backfill(op: &ValidOp, current: Option<&CurrentRow>) -> Option<&'static
 
 /// Compares two of the app's ISO timestamps as instants, or as strings if
 /// either one does not parse (the app's own format sorts correctly as text).
-fn compare_timestamps(a: &str, b: &str) -> Ordering {
+pub(crate) fn compare_timestamps(a: &str, b: &str) -> Ordering {
     match (
         DateTime::parse_from_rfc3339(a),
         DateTime::parse_from_rfc3339(b),
