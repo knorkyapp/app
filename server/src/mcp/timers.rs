@@ -15,6 +15,7 @@ use super::answer::ToolError;
 use super::clock::{self, credited_ms, hm, iso, minutes, new_id};
 use super::writes::Writer;
 use super::{reads, tasks, ASSISTANT_DEVICE_ID};
+use crate::capabilities::Capabilities;
 use crate::schema::Columns;
 
 /// The longest note `start_timer` and `stop_timer` accept, in characters.
@@ -250,6 +251,7 @@ pub fn valid_note(note: Option<&str>) -> Result<String, ToolError> {
 pub async fn start(
     pool: &PgPool,
     columns: &Columns,
+    default: &Capabilities,
     user: &str,
     task_id: &str,
     note: Option<&str>,
@@ -262,7 +264,7 @@ pub async fn start(
     let task = reads::task(&mut *tx, user, task_id)
         .await?
         .ok_or(ToolError::NotFound("task"))?;
-    let mut writer = Writer::new(user, columns);
+    let mut writer = Writer::new(user, columns, default);
     bank_own(&mut tx, &mut writer, &running, now).await?;
     let stamp = iso(now);
     let break_ended = !end_breaks(&mut tx, &mut writer, now).await?.is_empty();
@@ -314,6 +316,7 @@ pub async fn start(
 pub async fn stop_task(
     pool: &PgPool,
     columns: &Columns,
+    default: &Capabilities,
     user: &str,
     task_id: &str,
     note: Option<&str>,
@@ -325,7 +328,7 @@ pub async fn stop_task(
     let task = reads::task(&mut *tx, user, task_id)
         .await?
         .ok_or(ToolError::NotFound("task"))?;
-    let mut writer = Writer::new(user, columns);
+    let mut writer = Writer::new(user, columns, default);
     bank_own(&mut tx, &mut writer, &running, now).await?;
     let stopped = stop_task_in(
         &mut tx,
@@ -347,11 +350,16 @@ pub async fn stop_task(
 }
 
 /// Stops every running entry of the user, on every device.
-pub async fn stop_all(pool: &PgPool, columns: &Columns, user: &str) -> Result<Value, ToolError> {
+pub async fn stop_all(
+    pool: &PgPool,
+    columns: &Columns,
+    default: &Capabilities,
+    user: &str,
+) -> Result<Value, ToolError> {
     let mut tx = pool.begin().await?;
     let running = lock_running(&mut tx, user).await?;
     let now = clock::now();
-    let mut writer = Writer::new(user, columns);
+    let mut writer = Writer::new(user, columns, default);
     bank_own(&mut tx, &mut writer, &running, now).await?;
     let mut stopped = Vec::new();
     for entry in &running {

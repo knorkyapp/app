@@ -8,6 +8,7 @@
 //! every signed-in user out during a Logto blip. Either way the failure's
 //! detail is logged; the token itself never is.
 
+pub mod machine;
 pub mod oidc;
 
 use axum::extract::FromRequestParts;
@@ -40,7 +41,7 @@ impl FromRequestParts<AppState> for AuthUser {
 /// matched case-insensitively (`Bearer`, `bearer`, `BEARER`, …) — RFC 7235
 /// defines auth schemes as case-insensitive tokens, and at least one real
 /// client in the wild lowercases it.
-fn bearer_token(headers: &HeaderMap) -> Option<&str> {
+pub(crate) fn bearer_token(headers: &HeaderMap) -> Option<&str> {
     let value = headers.get(header::AUTHORIZATION)?.to_str().ok()?;
     let (scheme, token) = value.split_once(' ')?;
     scheme.eq_ignore_ascii_case("bearer").then_some(token)

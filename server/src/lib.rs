@@ -6,6 +6,7 @@
 pub mod app;
 pub mod apply;
 pub mod auth;
+pub mod capabilities;
 pub mod changelog;
 pub mod config;
 pub mod integration_keys;
@@ -59,6 +60,15 @@ pub struct AppState {
     pub oidc_issuer: String,
     /// The MCP endpoint's state; `None` when `MCP_RESOURCE` is unset.
     pub mcp: Option<Arc<mcp::McpState>>,
+    /// What an account has until capabilities are set for it.
+    pub default_capabilities: Arc<capabilities::Capabilities>,
+    /// The machine-to-machine app allowed to set capabilities; `None` when
+    /// `CAPABILITIES_CLIENT_ID` is unset.
+    pub capabilities_client_id: Option<String>,
+    /// Sent in `GET /account` when set; see `Config::account_upgrade_url`.
+    pub account_upgrade_url: Option<String>,
+    /// Sent in `GET /account` when set; see `Config::account_manage_url`.
+    pub account_manage_url: Option<String>,
 }
 
 /// Connects to Postgres, runs pending migrations, loads the schema, and
@@ -146,6 +156,10 @@ async fn build_state(config: &Config) -> Result<AppState, String> {
         }
     };
 
+    if config.capabilities_client_id.is_none() {
+        tracing::info!("CAPABILITIES_CLIENT_ID is not set: account capabilities cannot be changed");
+    }
+
     Ok(AppState {
         pool,
         columns: Arc::new(columns),
@@ -162,6 +176,10 @@ async fn build_state(config: &Config) -> Result<AppState, String> {
         integration_slots: routes::user_slots::UserSlots::new(INTEGRATION_REQUESTS_PER_USER),
         oidc_issuer: config.oidc_issuer.clone(),
         mcp,
+        default_capabilities: Arc::new(config.default_capabilities.clone()),
+        capabilities_client_id: config.capabilities_client_id.clone(),
+        account_upgrade_url: config.account_upgrade_url.clone(),
+        account_manage_url: config.account_manage_url.clone(),
     })
 }
 

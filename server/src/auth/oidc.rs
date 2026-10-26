@@ -73,6 +73,35 @@ struct Discovery {
 #[derive(Deserialize)]
 struct Claims {
     sub: String,
+    /// Read leniently by [`scopes`]: a token is never refused for its shape.
+    #[serde(default)]
+    scope: Option<serde_json::Value>,
+}
+
+/// The scopes a `scope` claim names: a string is space-separated, as OAuth
+/// 2.0 defines it; a list holds one scope per string (some issuers send
+/// that); anything else, or no claim, means no scopes.
+fn scopes(claim: Option<serde_json::Value>) -> Vec<String> {
+    match claim {
+        Some(serde_json::Value::String(scope)) => {
+            scope.split_whitespace().map(str::to_string).collect()
+        }
+        Some(serde_json::Value::Array(items)) => items
+            .into_iter()
+            .filter_map(|item| match item {
+                serde_json::Value::String(scope) => Some(scope),
+                _ => None,
+            })
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// What a verified token says about its bearer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VerifiedToken {
+    pub sub: String,
+    pub scopes: Vec<String>,
 }
 
 struct Cache {
@@ -142,6 +171,11 @@ impl Verifier {
 
     /// Verifies `token` and returns its `sub` claim.
     pub async fn verify(&self, token: &str) -> Result<String, AuthError> {
+        Ok(self.verify_token(token).await?.sub)
+    }
+
+    /// Verifies `token` and returns its `sub` claim and scopes.
+    pub async fn verify_token(&self, token: &str) -> Result<VerifiedToken, AuthError> {
         let header = decode_header(token).map_err(|err| AuthError::Invalid(err.to_string()))?;
         let kid = header
             .kid
@@ -165,7 +199,10 @@ impl Verifier {
         let data = decode::<Claims>(token, &decoding_key, &validation)
             .map_err(|err| AuthError::Invalid(err.to_string()))?;
 
-        Ok(data.claims.sub)
+        Ok(VerifiedToken {
+            sub: data.claims.sub,
+            scopes: scopes(data.claims.scope),
+        })
     }
 
     /// The JWK for `kid`, refreshing the JWKS if it isn't cached yet.

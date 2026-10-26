@@ -21,6 +21,7 @@ use sqlx::PgPool;
 
 use crate::apply::{apply_op, OpContext, OpResult, UploadOp};
 use crate::auth::AuthUser;
+use crate::capabilities::{enforce, store, Capabilities};
 use crate::changelog;
 use crate::AppState;
 
@@ -72,22 +73,36 @@ pub async fn upload(
         return error(StatusCode::PAYLOAD_TOO_LARGE, "at most 500 ops per request");
     }
 
+    let capabilities = match load_capabilities(&state, &sub).await {
+        Ok(capabilities) => capabilities,
+        Err(err) => return batch_failed(&sub, &err),
+    };
     let ctx = OpContext {
         user_id: &sub,
         device_id,
         client_id,
         columns: &state.columns,
+        capabilities: &capabilities,
     };
     match apply_batch(&state.pool, &ctx, &batch.ops).await {
         Ok(results) => Json(json!({ "results": results })).into_response(),
-        Err(err) => {
-            tracing::error!(user = %sub, error = %err, "upload: the batch failed; the client will retry it");
-            error(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "the upload failed; retry it",
-            )
-        }
+        Err(err) => batch_failed(&sub, &err),
     }
+}
+
+/// The user's capabilities, read once per request on a connection of its
+/// own, before the batch's transaction begins.
+async fn load_capabilities(state: &AppState, user_id: &str) -> Result<Capabilities, sqlx::Error> {
+    let mut conn = state.pool.acquire().await?;
+    store::load(&mut conn, user_id, &state.default_capabilities).await
+}
+
+fn batch_failed(user_id: &str, err: &sqlx::Error) -> Response {
+    tracing::error!(user = %user_id, error = %err, "upload: the batch failed; the client will retry it");
+    error(
+        StatusCode::INTERNAL_SERVER_ERROR,
+        "the upload failed; retry it",
+    )
 }
 
 /// Every op in one transaction, each in its own savepoint. An op that does
@@ -106,6 +121,7 @@ async fn apply_batch(
     let op_ids: Vec<i64> = parsed.iter().flatten().map(|op| op.op_id).collect();
 
     let mut tx = pool.begin().await?;
+    enforce::lock_account(&mut tx, ctx.user_id, ctx.capabilities).await?;
     let logged = changelog::already_logged(&mut tx, ctx, &op_ids).await?;
     let mut results = Vec::with_capacity(ops.len());
     for op in &parsed {

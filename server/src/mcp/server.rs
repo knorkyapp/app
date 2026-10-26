@@ -24,12 +24,14 @@ use super::goals::{self, GoalProgressArgs};
 use super::reads::{self, TaskFilter};
 use super::totals::{self, TotalsArgs};
 use super::{breaks, clock, tasks, timers, workdays};
+use crate::capabilities::Capabilities;
 use crate::schema::Columns;
 
 #[derive(Clone)]
 pub struct Tools {
     pub pool: PgPool,
     pub columns: Arc<Columns>,
+    pub default_capabilities: Arc<Capabilities>,
 }
 
 /// The verified caller's `sub`. The gate guarantees it; its absence is a
@@ -244,6 +246,7 @@ impl Tools {
         let outcome = tasks::create(
             &self.pool,
             &self.columns,
+            &self.default_capabilities,
             &user,
             &args.project_id,
             &args.title,
@@ -269,8 +272,15 @@ impl Tools {
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
         let user = user(&ctx)?;
-        let outcome =
-            tasks::rename(&self.pool, &self.columns, &user, &args.task_id, &args.title).await;
+        let outcome = tasks::rename(
+            &self.pool,
+            &self.columns,
+            &self.default_capabilities,
+            &user,
+            &args.task_id,
+            &args.title,
+        )
+        .await;
         respond(outcome)
     }
 
@@ -292,6 +302,7 @@ impl Tools {
         let outcome = timers::start(
             &self.pool,
             &self.columns,
+            &self.default_capabilities,
             &user,
             &args.task_id,
             args.note.as_deref(),
@@ -319,6 +330,7 @@ impl Tools {
         let outcome = timers::stop_task(
             &self.pool,
             &self.columns,
+            &self.default_capabilities,
             &user,
             &args.task_id,
             args.note.as_deref(),
@@ -342,7 +354,9 @@ impl Tools {
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
         let user = user(&ctx)?;
-        respond(timers::stop_all(&self.pool, &self.columns, &user).await)
+        respond(
+            timers::stop_all(&self.pool, &self.columns, &self.default_capabilities, &user).await,
+        )
     }
 
     #[tool(
@@ -373,7 +387,14 @@ impl Tools {
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
         let user = user(&ctx)?;
-        let outcome = breaks::start(&self.pool, &self.columns, &user, args.note.as_deref()).await;
+        let outcome = breaks::start(
+            &self.pool,
+            &self.columns,
+            &self.default_capabilities,
+            &user,
+            args.note.as_deref(),
+        )
+        .await;
         respond(outcome)
     }
 
@@ -393,7 +414,16 @@ impl Tools {
     ) -> Result<CallToolResult, McpError> {
         let user = user(&ctx)?;
         let resume = args.resume.unwrap_or(true);
-        respond(breaks::end(&self.pool, &self.columns, &user, resume).await)
+        respond(
+            breaks::end(
+                &self.pool,
+                &self.columns,
+                &self.default_capabilities,
+                &user,
+                resume,
+            )
+            .await,
+        )
     }
 
     #[tool(
@@ -411,8 +441,15 @@ impl Tools {
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
         let user = user(&ctx)?;
-        let outcome =
-            tasks::set_done(&self.pool, &self.columns, &user, &args.task_id, args.done).await;
+        let outcome = tasks::set_done(
+            &self.pool,
+            &self.columns,
+            &self.default_capabilities,
+            &user,
+            &args.task_id,
+            args.done,
+        )
+        .await;
         respond(outcome)
     }
 
@@ -470,7 +507,15 @@ impl Tools {
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
         let user = user(&ctx)?;
-        let outcome = entries::add(&self.pool, &self.columns, &user, &args, clock::now()).await;
+        let outcome = entries::add(
+            &self.pool,
+            &self.columns,
+            &self.default_capabilities,
+            &user,
+            &args,
+            clock::now(),
+        )
+        .await;
         respond(outcome)
     }
 
@@ -489,7 +534,15 @@ impl Tools {
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
         let user = user(&ctx)?;
-        let outcome = entries::update(&self.pool, &self.columns, &user, &args, clock::now()).await;
+        let outcome = entries::update(
+            &self.pool,
+            &self.columns,
+            &self.default_capabilities,
+            &user,
+            &args,
+            clock::now(),
+        )
+        .await;
         respond(outcome)
     }
 
@@ -508,7 +561,15 @@ impl Tools {
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
         let user = user(&ctx)?;
-        let outcome = entries::delete(&self.pool, &self.columns, &user, &args, clock::now()).await;
+        let outcome = entries::delete(
+            &self.pool,
+            &self.columns,
+            &self.default_capabilities,
+            &user,
+            &args,
+            clock::now(),
+        )
+        .await;
         respond(outcome)
     }
 
@@ -540,8 +601,15 @@ impl Tools {
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
         let user = user(&ctx)?;
-        let outcome =
-            workdays::set(&self.pool, &self.columns, &user, &args.date, args.working).await;
+        let outcome = workdays::set(
+            &self.pool,
+            &self.columns,
+            &self.default_capabilities,
+            &user,
+            &args.date,
+            args.working,
+        )
+        .await;
         respond(outcome)
     }
 }
