@@ -107,49 +107,52 @@ avoid.
   the running timers gains the value `"api"` beside `"ai_assistant"` and
   `"app"`, and `end_break` on a break the other channel started says which
   one started it. Every other answer stays as it is.
+
 - **Errors.** The shared error type gains a `PaidPlan` case, so "needs a paid
   plan" is not a generic refusal. REST maps them:
 
-  | Case | Status | Body |
-  |---|---|---|
-  | `NotFound` | 404 | `{"error": "No task with that id in your account."}` |
-  | `Refused` | 422 | `{"error": "<the sentence>"}` |
-  | `PaidPlan` | 402 | `{"error": "needs a paid plan"}` |
-  | `Database` | 500 | `{"error": "Could not complete that; please try again."}` (logged) |
-  | bad arguments | 400 | `{"error": "<what is wrong>"}` |
+  | Case          | Status | Body                                                               |
+  | ------------- | ------ | ------------------------------------------------------------------ |
+  | `NotFound`    | 404    | `{"error": "No task with that id in your account."}`               |
+  | `Refused`     | 422    | `{"error": "<the sentence>"}`                                      |
+  | `PaidPlan`    | 402    | `{"error": "needs a paid plan"}`                                   |
+  | `Database`    | 500    | `{"error": "Could not complete that; please try again."}` (logged) |
+  | bad arguments | 400    | `{"error": "<what is wrong>"}`                                     |
 
   The `{"error": "..."}` shape is the one every other route of the server
   already uses. A success returns the operation's JSON as the body, with no
   envelope.
+
 - **Routes.** Resource-style, one per MCP tool. Parameters keep the MCP
   tools' names (snake_case) and rules; `GET` takes them as query parameters,
   the others as a JSON body.
 
-  | MCP tool | REST |
-  |---|---|
-  | `list_clients` | `GET /api/v1/clients` |
-  | `list_projects` | `GET /api/v1/projects` |
-  | `list_tasks` | `GET /api/v1/tasks` |
-  | `create_task` | `POST /api/v1/tasks` |
-  | `rename_task` | `PATCH /api/v1/tasks/{task_id}` with `{"title"}` |
-  | `set_task_done` | `PATCH /api/v1/tasks/{task_id}` with `{"done"}` |
-  | `get_running_timers` | `GET /api/v1/timers` |
-  | `start_timer` | `POST /api/v1/timers` |
-  | `stop_timer` | `POST /api/v1/timers/{task_id}/stop` |
-  | `stop_all_timers` | `POST /api/v1/timers/stop` |
-  | `start_break` | `POST /api/v1/break` |
-  | `end_break` | `DELETE /api/v1/break` (`?resume=false` to not resume) |
-  | `get_time_totals` | `GET /api/v1/reports/totals` |
-  | `get_goal_progress` | `GET /api/v1/reports/goals` |
-  | `get_earnings` | `GET /api/v1/reports/earnings` |
-  | `get_day_log` | `GET /api/v1/entries` |
-  | `add_time_entry` | `POST /api/v1/entries` |
-  | `update_time_entry` | `PATCH /api/v1/entries/{entry_id}` |
-  | `delete_time_entry` | `DELETE /api/v1/entries/{entry_id}` |
-  | `set_working_day` | `PUT /api/v1/working-days/{date}` with `{"working"}` |
+  | MCP tool             | REST                                                   |
+  | -------------------- | ------------------------------------------------------ |
+  | `list_clients`       | `GET /api/v1/clients`                                  |
+  | `list_projects`      | `GET /api/v1/projects`                                 |
+  | `list_tasks`         | `GET /api/v1/tasks`                                    |
+  | `create_task`        | `POST /api/v1/tasks`                                   |
+  | `rename_task`        | `PATCH /api/v1/tasks/{task_id}` with `{"title"}`       |
+  | `set_task_done`      | `PATCH /api/v1/tasks/{task_id}` with `{"done"}`        |
+  | `get_running_timers` | `GET /api/v1/timers`                                   |
+  | `start_timer`        | `POST /api/v1/timers`                                  |
+  | `stop_timer`         | `POST /api/v1/timers/{task_id}/stop`                   |
+  | `stop_all_timers`    | `POST /api/v1/timers/stop`                             |
+  | `start_break`        | `POST /api/v1/break`                                   |
+  | `end_break`          | `DELETE /api/v1/break` (`?resume=false` to not resume) |
+  | `get_time_totals`    | `GET /api/v1/reports/totals`                           |
+  | `get_goal_progress`  | `GET /api/v1/reports/goals`                            |
+  | `get_earnings`       | `GET /api/v1/reports/earnings`                         |
+  | `get_day_log`        | `GET /api/v1/entries`                                  |
+  | `add_time_entry`     | `POST /api/v1/entries`                                 |
+  | `update_time_entry`  | `PATCH /api/v1/entries/{entry_id}`                     |
+  | `delete_time_entry`  | `DELETE /api/v1/entries/{entry_id}`                    |
+  | `set_working_day`    | `PUT /api/v1/working-days/{date}` with `{"working"}`   |
 
   A `PATCH /tasks/{id}` with both `title` and `done` applies both, title
   first; with neither it is a 400.
+
 - **OpenAPI.** `GET /api/v1/openapi.json` (no key needed) describes every
   route, its parameters and its errors. Request schemas come from the same
   `schemars` structs the MCP tools use, so they cannot drift. Responses are
@@ -171,19 +174,20 @@ avoid.
   bits), made with the operating system's random source.
 - **Storage:** a new table `api_keys`:
 
-  | Column | Type | Note |
-  |---|---|---|
-  | `id` | text (uuid) | primary key |
-  | `user_id` | text | the Logto `sub` |
-  | `name` | text | 1–100 characters, the user's label |
-  | `key_hash` | bytea | SHA-256 of the whole key, unique |
-  | `prefix` | text | the first 8 characters after `kny_`, to recognise a key in the list |
-  | `created_at` | timestamptz | |
-  | `expires_at` | timestamptz, null | null means never |
-  | `last_used_at` | timestamptz, null | written at most once a minute per key |
+  | Column         | Type              | Note                                                                |
+  | -------------- | ----------------- | ------------------------------------------------------------------- |
+  | `id`           | text (uuid)       | primary key                                                         |
+  | `user_id`      | text              | the Logto `sub`                                                     |
+  | `name`         | text              | 1–100 characters, the user's label                                  |
+  | `key_hash`     | bytea             | SHA-256 of the whole key, unique                                    |
+  | `prefix`       | text              | the first 8 characters after `kny_`, to recognise a key in the list |
+  | `created_at`   | timestamptz       |                                                                     |
+  | `expires_at`   | timestamptz, null | null means never                                                    |
+  | `last_used_at` | timestamptz, null | written at most once a minute per key                               |
 
   SHA-256 without salt is enough: the key is random and long, so there is
   nothing to guess. Revoking deletes the row. At most 25 keys per account.
+
 - **Expiry:** the user picks 30 days, 90 days, 1 year or never; default 90
   days. An expired key answers 401 `{"error": "this API key has expired"}`.
   Expired rows stay listed (marked expired) until the user deletes them.
