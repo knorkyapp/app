@@ -117,6 +117,11 @@ export default defineRailway(() => {
       SYNC_SIGNING_KEY: preserve(),
       // Seals the Linear keys users store for the web app.
       INTEGRATION_KEY_SECRET: preserve(),
+      // The Logto machine-to-machine app that may set account capabilities
+      // (the billing service). Set in Railway; see docs/capabilities.md.
+      // DEFAULT_CAPABILITIES stays unset: every account without a plan is
+      // unlimited.
+      CAPABILITIES_CLIENT_ID: preserve(),
       RUST_LOG: 'info,sync_api=info,tower_http=debug',
       // The web app's exact origin: without it the browser blocks every
       // request the web app makes. PowerSync already allows any origin.
