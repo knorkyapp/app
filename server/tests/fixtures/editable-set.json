@@ -1,0 +1,249 @@
+[
+  {
+    "name": "all limits null: everything is editable",
+    "limits": { "workspaces": null, "clients": null, "projects": null, "tasks": null },
+    "workspaces": [
+      { "id": "w1", "created_at": "2026-01-01T00:00:00.000Z" },
+      { "id": "w2", "created_at": "2026-02-01T00:00:00.000Z" }
+    ],
+    "clients": [
+      { "id": "c1", "created_at": "2026-01-01T00:00:00.000Z", "workspace_id": "w1" },
+      { "id": "c2", "created_at": "2026-02-01T00:00:00.000Z", "workspace_id": "w2" },
+      { "id": "c3", "created_at": "2026-03-01T00:00:00.000Z", "workspace_id": "w1" }
+    ],
+    "projects": [
+      {
+        "id": "p1",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "workspace_id": "w1",
+        "client_id": "c1"
+      },
+      {
+        "id": "p2",
+        "created_at": "2026-02-01T00:00:00.000Z",
+        "workspace_id": "w2",
+        "client_id": null
+      },
+      {
+        "id": "p3",
+        "created_at": "2026-03-01T00:00:00.000Z",
+        "workspace_id": "w1",
+        "client_id": "c3"
+      }
+    ],
+    "editable": {
+      "workspaces": ["w1", "w2"],
+      "clients": ["c1", "c2", "c3"],
+      "projects": ["p1", "p2", "p3"]
+    }
+  },
+  {
+    "name": "Free with one of each: all are editable",
+    "limits": { "workspaces": 1, "clients": 1, "projects": 1, "tasks": null },
+    "workspaces": [{ "id": "w1", "created_at": "2026-01-01T00:00:00.000Z" }],
+    "clients": [{ "id": "c1", "created_at": "2026-01-02T00:00:00.000Z", "workspace_id": "w1" }],
+    "projects": [
+      {
+        "id": "p1",
+        "created_at": "2026-01-03T00:00:00.000Z",
+        "workspace_id": "w1",
+        "client_id": "c1"
+      }
+    ],
+    "editable": { "workspaces": ["w1"], "clients": ["c1"], "projects": ["p1"] }
+  },
+  {
+    "name": "Free with two workspaces: only the older one, and only what is inside it",
+    "limits": { "workspaces": 1, "clients": 1, "projects": 1, "tasks": null },
+    "workspaces": [
+      { "id": "w-new", "created_at": "2026-02-01T00:00:00.000Z" },
+      { "id": "w-old", "created_at": "2026-01-01T00:00:00.000Z" }
+    ],
+    "clients": [
+      { "id": "c-in-new", "created_at": "2026-01-15T00:00:00.000Z", "workspace_id": "w-new" },
+      { "id": "c-in-old", "created_at": "2026-03-01T00:00:00.000Z", "workspace_id": "w-old" }
+    ],
+    "projects": [
+      {
+        "id": "p-in-new",
+        "created_at": "2026-01-20T00:00:00.000Z",
+        "workspace_id": "w-new",
+        "client_id": "c-in-new"
+      },
+      {
+        "id": "p-in-old",
+        "created_at": "2026-04-01T00:00:00.000Z",
+        "workspace_id": "w-old",
+        "client_id": "c-in-old"
+      }
+    ],
+    "editable": { "workspaces": ["w-old"], "clients": ["c-in-old"], "projects": ["p-in-old"] }
+  },
+  {
+    "name": "a tie on created_at: the smaller id wins",
+    "limits": { "workspaces": 1, "clients": 1, "projects": 1, "tasks": null },
+    "workspaces": [
+      { "id": "w-b", "created_at": "2026-01-01T00:00:00.000Z" },
+      { "id": "w-a", "created_at": "2026-01-01T00:00:00.000Z" }
+    ],
+    "clients": [
+      { "id": "c-b", "created_at": "2026-01-02T00:00:00.000Z", "workspace_id": "w-a" },
+      { "id": "c-a", "created_at": "2026-01-02T00:00:00.000Z", "workspace_id": "w-a" }
+    ],
+    "projects": [
+      {
+        "id": "p-b",
+        "created_at": "2026-01-03T00:00:00.000Z",
+        "workspace_id": "w-a",
+        "client_id": null
+      },
+      {
+        "id": "p-a",
+        "created_at": "2026-01-03T00:00:00.000Z",
+        "workspace_id": "w-a",
+        "client_id": null
+      }
+    ],
+    "editable": { "workspaces": ["w-a"], "clients": ["c-a"], "projects": ["p-a"] }
+  },
+  {
+    "name": "a client-less project older than the client's project is the editable one",
+    "limits": { "workspaces": 1, "clients": 1, "projects": 1, "tasks": null },
+    "workspaces": [{ "id": "w1", "created_at": "2026-01-01T00:00:00.000Z" }],
+    "clients": [{ "id": "c1", "created_at": "2026-01-02T00:00:00.000Z", "workspace_id": "w1" }],
+    "projects": [
+      {
+        "id": "p-client",
+        "created_at": "2026-03-01T00:00:00.000Z",
+        "workspace_id": "w1",
+        "client_id": "c1"
+      },
+      {
+        "id": "p-no-client",
+        "created_at": "2026-02-01T00:00:00.000Z",
+        "workspace_id": "w1",
+        "client_id": null
+      }
+    ],
+    "editable": { "workspaces": ["w1"], "clients": ["c1"], "projects": ["p-no-client"] }
+  },
+  {
+    "name": "a default project is never in the projects and does not use up the one project",
+    "limits": { "workspaces": 1, "clients": 1, "projects": 1, "tasks": null },
+    "workspaces": [{ "id": "w1", "created_at": "2026-01-01T00:00:00.000Z" }],
+    "clients": [{ "id": "c1", "created_at": "2026-01-02T00:00:00.000Z", "workspace_id": "w1" }],
+    "projects": [
+      {
+        "id": "c1:no-project",
+        "created_at": "2026-01-03T00:00:00.000Z",
+        "workspace_id": "w1",
+        "client_id": "c1"
+      },
+      {
+        "id": "p1",
+        "created_at": "2026-02-01T00:00:00.000Z",
+        "workspace_id": "w1",
+        "client_id": "c1"
+      }
+    ],
+    "editable": { "workspaces": ["w1"], "clients": ["c1"], "projects": ["p1"] }
+  },
+  {
+    "name": "the oldest workspace archived stays the editable one",
+    "limits": { "workspaces": 1, "clients": 1, "projects": 1, "tasks": null },
+    "workspaces": [
+      { "id": "w-old", "created_at": "2026-01-01T00:00:00.000Z", "archived": 1 },
+      { "id": "w-new", "created_at": "2026-02-01T00:00:00.000Z", "archived": 0 }
+    ],
+    "clients": [],
+    "projects": [],
+    "editable": { "workspaces": ["w-old"], "clients": [], "projects": [] }
+  },
+  {
+    "name": "the oldest project belongs to a read-only client, so the next eligible one is editable",
+    "limits": { "workspaces": 1, "clients": 1, "projects": 1, "tasks": null },
+    "workspaces": [{ "id": "w1", "created_at": "2026-01-01T00:00:00.000Z" }],
+    "clients": [
+      { "id": "c-old", "created_at": "2026-01-02T00:00:00.000Z", "workspace_id": "w1" },
+      { "id": "c-new", "created_at": "2026-02-01T00:00:00.000Z", "workspace_id": "w1" }
+    ],
+    "projects": [
+      {
+        "id": "p-of-new",
+        "created_at": "2026-01-05T00:00:00.000Z",
+        "workspace_id": "w1",
+        "client_id": "c-new"
+      },
+      {
+        "id": "p-of-old",
+        "created_at": "2026-03-01T00:00:00.000Z",
+        "workspace_id": "w1",
+        "client_id": "c-old"
+      }
+    ],
+    "editable": { "workspaces": ["w1"], "clients": ["c-old"], "projects": ["p-of-old"] }
+  },
+  {
+    "name": "limits of 2 each: the two oldest of each",
+    "limits": { "workspaces": 2, "clients": 2, "projects": 2, "tasks": null },
+    "workspaces": [
+      { "id": "w1", "created_at": "2026-01-01T00:00:00.000Z" },
+      { "id": "w2", "created_at": "2026-02-01T00:00:00.000Z" },
+      { "id": "w3", "created_at": "2026-03-01T00:00:00.000Z" }
+    ],
+    "clients": [
+      { "id": "c1", "created_at": "2026-01-01T00:00:00.000Z", "workspace_id": "w1" },
+      { "id": "c2", "created_at": "2026-02-01T00:00:00.000Z", "workspace_id": "w2" },
+      { "id": "c3", "created_at": "2026-03-01T00:00:00.000Z", "workspace_id": "w1" }
+    ],
+    "projects": [
+      {
+        "id": "p-in-w3",
+        "created_at": "2025-12-01T00:00:00.000Z",
+        "workspace_id": "w3",
+        "client_id": null
+      },
+      {
+        "id": "p1",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "workspace_id": "w1",
+        "client_id": "c1"
+      },
+      {
+        "id": "p2",
+        "created_at": "2026-02-01T00:00:00.000Z",
+        "workspace_id": "w2",
+        "client_id": "c2"
+      },
+      {
+        "id": "p3",
+        "created_at": "2026-03-01T00:00:00.000Z",
+        "workspace_id": "w1",
+        "client_id": null
+      }
+    ],
+    "editable": { "workspaces": ["w1", "w2"], "clients": ["c1", "c2"], "projects": ["p1", "p2"] }
+  },
+  {
+    "name": "timestamps with an offset are ordered by instant, not by text",
+    "limits": { "workspaces": 1, "clients": 1, "projects": 1, "tasks": null },
+    "workspaces": [
+      { "id": "w-a", "created_at": "2026-01-01T00:00:00.000Z" },
+      { "id": "w-z", "created_at": "2026-01-01T01:00:00.000+02:00" }
+    ],
+    "clients": [],
+    "projects": [],
+    "editable": { "workspaces": ["w-z"], "clients": [], "projects": [] }
+  },
+  {
+    "name": "a timestamp that does not parse sorts after every one that does",
+    "limits": { "workspaces": 1, "clients": 1, "projects": 1, "tasks": null },
+    "workspaces": [
+      { "id": "w-a", "created_at": "not a date" },
+      { "id": "w-b", "created_at": "2026-05-01T00:00:00.000Z" }
+    ],
+    "clients": [],
+    "projects": [],
+    "editable": { "workspaces": ["w-b"], "clients": [], "projects": [] }
+  }
+]

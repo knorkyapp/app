@@ -273,3 +273,49 @@ async fn oidc_fetch_base_rewrites_the_fetch_url_but_iss_still_compares_to_the_co
 
     assert_eq!(sub, "user-1");
 }
+
+/// A valid token for `user-1` whose `scope` claim is `scope`.
+fn token_with_scope(mock: &MockIssuer, scope: serde_json::Value) -> String {
+    mock.token_with_claims(&serde_json::json!({
+        "sub": "user-1",
+        "aud": AUDIENCE,
+        "iss": mock.base_url(),
+        "exp": jsonwebtoken::get_current_timestamp() + 300,
+        "scope": scope,
+    }))
+}
+
+#[tokio::test]
+async fn a_scope_claim_that_is_not_a_string_still_verifies() {
+    let mock = MockIssuer::start().await;
+    let verifier = verifier_for(&mock, None);
+
+    for scope in [serde_json::json!(["a", "b"]), serde_json::json!(5)] {
+        let sub = verifier
+            .verify(&token_with_scope(&mock, scope.clone()))
+            .await
+            .unwrap_or_else(|err| panic!("scope {scope} was refused: {err:?}"));
+        assert_eq!(sub, "user-1");
+    }
+}
+
+#[tokio::test]
+async fn the_scope_claim_may_be_a_string_or_a_list() {
+    let mock = MockIssuer::start().await;
+    let verifier = verifier_for(&mock, None);
+    let cases = [
+        (serde_json::json!("a  b"), vec!["a", "b"]),
+        (serde_json::json!(["a", "b"]), vec!["a", "b"]),
+        (serde_json::json!(["a", 5]), vec!["a"]),
+        (serde_json::json!(5), vec![]),
+        (serde_json::json!(null), vec![]),
+    ];
+
+    for (scope, expected) in cases {
+        let verified = verifier
+            .verify_token(&token_with_scope(&mock, scope.clone()))
+            .await
+            .unwrap_or_else(|err| panic!("scope {scope} was refused: {err:?}"));
+        assert_eq!(verified.scopes, expected, "scope {scope}");
+    }
+}

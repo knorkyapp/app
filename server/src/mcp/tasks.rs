@@ -9,6 +9,7 @@ use super::answer::ToolError;
 use super::clock::{iso, new_id};
 use super::writes::Writer;
 use super::{clock, reads, timers};
+use crate::capabilities::Capabilities;
 use crate::schema::Columns;
 
 /// The longest title a tool accepts, in characters.
@@ -142,9 +143,11 @@ pub fn valid_link(link: &NewLink) -> Result<ValidLink, ToolError> {
 /// app's `insertTask` writes it (`src/storage/sql/tasks.ts`), and with
 /// `link` the issue link its `createTaskFromIssue` writes in the same
 /// transaction.
+#[allow(clippy::too_many_arguments)]
 pub async fn create(
     pool: &PgPool,
     columns: &Columns,
+    default: &Capabilities,
     user: &str,
     project_id: &str,
     title: &str,
@@ -186,7 +189,7 @@ pub async fn create(
     .await?;
     let id = new_id();
     let now = iso(Utc::now());
-    let mut writer = Writer::new(user, columns);
+    let mut writer = Writer::new(user, columns, default);
     writer
         .put(
             &mut tx,
@@ -267,6 +270,7 @@ pub async fn create(
 pub async fn rename(
     pool: &PgPool,
     columns: &Columns,
+    default: &Capabilities,
     user: &str,
     task_id: &str,
     title: &str,
@@ -277,7 +281,7 @@ pub async fn rename(
         .await?
         .ok_or(ToolError::NotFound("task"))?;
     let now = iso(Utc::now());
-    let mut writer = Writer::new(user, columns);
+    let mut writer = Writer::new(user, columns, default);
     writer
         .patch(
             &mut tx,
@@ -295,6 +299,7 @@ pub async fn rename(
 pub async fn set_done(
     pool: &PgPool,
     columns: &Columns,
+    default: &Capabilities,
     user: &str,
     task_id: &str,
     done: bool,
@@ -305,7 +310,7 @@ pub async fn set_done(
     let task = reads::task(&mut *tx, user, task_id)
         .await?
         .ok_or(ToolError::NotFound("task"))?;
-    let mut writer = Writer::new(user, columns);
+    let mut writer = Writer::new(user, columns, default);
     timers::bank_own(&mut tx, &mut writer, &running, now).await?;
     let stopped = if done {
         timers::stop_task_in(&mut tx, &mut writer, &task.id, &running, now, None).await?

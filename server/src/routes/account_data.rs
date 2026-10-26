@@ -10,7 +10,8 @@
 //!
 //! The request must carry `{"confirm": "delete all my data"}` — a request that
 //! deletes an account's data is never one a stray or replayed call can make.
-//! Integration keys (`integration_keys`) are not synced data and stay.
+//! Integration keys (`integration_keys`) and the account's capabilities
+//! (`account_capabilities`) are not synced data and stay.
 //!
 //! Answers `200 {"deleted": <rows>}`, `400` without the confirmation, `401`
 //! without a valid token, `500` when the database fails (nothing is deleted:

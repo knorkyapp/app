@@ -18,6 +18,7 @@ use super::clock::{self, iso, new_id};
 use super::timers::{self, valid_note, EndedBreak, RunningEntry};
 use super::writes::Writer;
 use super::ASSISTANT_DEVICE_ID;
+use crate::capabilities::Capabilities;
 use crate::schema::Columns;
 
 /// Starts a break: banks the assistant's own entries, stops every running
@@ -27,6 +28,7 @@ use crate::schema::Columns;
 pub async fn start(
     pool: &PgPool,
     columns: &Columns,
+    default: &Capabilities,
     user: &str,
     note: Option<&str>,
 ) -> Result<Value, ToolError> {
@@ -34,7 +36,7 @@ pub async fn start(
     let mut tx = pool.begin().await?;
     let running = timers::lock_running(&mut tx, user).await?;
     let now = clock::now();
-    let mut writer = Writer::new(user, columns);
+    let mut writer = Writer::new(user, columns, default);
     timers::bank_own(&mut tx, &mut writer, &running, now).await?;
     let mut stopped = Vec::new();
     for entry in &running {
@@ -83,13 +85,14 @@ pub async fn start(
 pub async fn end(
     pool: &PgPool,
     columns: &Columns,
+    default: &Capabilities,
     user: &str,
     resume: bool,
 ) -> Result<Value, ToolError> {
     let mut tx = pool.begin().await?;
     let running = timers::lock_running(&mut tx, user).await?;
     let now = clock::now();
-    let mut writer = Writer::new(user, columns);
+    let mut writer = Writer::new(user, columns, default);
     timers::bank_own(&mut tx, &mut writer, &running, now).await?;
     let ended = timers::end_breaks(&mut tx, &mut writer, now).await?;
     // sync can bring two running breaks; the newest is the one in force

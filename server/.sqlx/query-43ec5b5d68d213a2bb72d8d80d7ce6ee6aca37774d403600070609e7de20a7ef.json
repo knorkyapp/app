@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"n!\" FROM projects\n               WHERE user_id = $1 AND deleted_at IS NULL AND id <> $2\n                 AND (client_id IS NULL OR client_id = '' OR id <> client_id || ':no-project')",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "43ec5b5d68d213a2bb72d8d80d7ce6ee6aca37774d403600070609e7de20a7ef"
+}

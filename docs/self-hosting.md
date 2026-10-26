@@ -246,6 +246,30 @@ pnpm build
 
 Each person still switches them on for themselves; both start off.
 
+## Capabilities and limits
+
+Your server has no limits: every account may have any number of workspaces,
+clients, projects and tasks, and every feature. Nothing needs setting.
+
+To run with limits, say what an account has until you set something else for
+it. Put it in `.env`, as one line in single quotes (compose takes the quoted
+text as it stands), and run `docker compose up -d` again:
+
+```sh
+DEFAULT_CAPABILITIES='{"version":1,"label":"Free","limits":{"workspaces":1,"clients":3,"projects":10,"tasks":null},"features":[]}'
+```
+
+`null` is no limit. A mistake in the document stops the server at startup,
+rather than quietly limiting or freeing everyone. To give single accounts
+other capabilities, create a Logto machine-to-machine application and put its
+application ID in `CAPABILITIES_CLIENT_ID` in `.env`; it can then set an
+account's capabilities over HTTP. `ACCOUNT_UPGRADE_URL` and
+`ACCOUNT_MANAGE_URL` (also in `.env`) hand your own pages to the app, in
+`GET /account`.
+
+The document, the route, what the limits do to an account that has more than it
+may and the exact scopes are in [capabilities.md](capabilities.md).
+
 ## Check that it works
 
 Two suites talk to the running stack.

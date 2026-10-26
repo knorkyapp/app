@@ -139,6 +139,10 @@ fn config(
         linear_api_url: sync_api::config::DEFAULT_LINEAR_API_URL.to_string(),
         github_api_url: sync_api::config::DEFAULT_GITHUB_API_URL.to_string(),
         mcp_resource: None,
+        default_capabilities: sync_api::capabilities::Capabilities::unlimited(),
+        capabilities_client_id: None,
+        account_upgrade_url: None,
+        account_manage_url: None,
     }
 }
 

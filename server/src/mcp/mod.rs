@@ -84,6 +84,7 @@ pub fn routes(state: &AppState) -> Option<Routes> {
     let tools = server::Tools {
         pool: state.pool.clone(),
         columns: state.columns.clone(),
+        default_capabilities: state.default_capabilities.clone(),
     };
     let service = StreamableHttpService::new(
         move || Ok(tools.clone()),
@@ -116,7 +117,11 @@ pub fn spawn_background(state: &AppState) {
     let Some(mcp) = state.mcp.clone() else {
         return;
     };
-    tokio::spawn(banker::run(state.pool.clone(), state.columns.clone()));
+    tokio::spawn(banker::run(
+        state.pool.clone(),
+        state.columns.clone(),
+        state.default_capabilities.clone(),
+    ));
     tokio::spawn(async move {
         let mut tick = tokio::time::interval(SWEEP_INTERVAL);
         loop {
