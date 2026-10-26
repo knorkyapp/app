@@ -175,11 +175,12 @@ account.
 Some changes stay possible on read-only rows, so the account can tidy up:
 
 - a delete,
-- a `PATCH` that names only `deleted_at`, `archived` and `updated_at` (a `PUT`
-  is never exempt),
+- a `PATCH` that names only `deleted_at`, `archived` and `updated_at`,
+- a `PUT` of a row the server does not have yet that is stored deleted (made
+  and deleted while offline); any other `PUT` is never exempt,
 - stopping, banking or claiming a running time entry: a `PATCH` of a
   `time_entries` row that has no `end_time` yet and names only `end_time`,
-  `duration_ms`, `heartbeat_at`, `owner_device_id` and `updated_at`.
+  `duration_ms`, `heartbeat_at`, `owner_device_id`, `note` and `updated_at`.
 
 A restore is never one of these, even though it names only `deleted_at` and
 `updated_at`: it brings the row back to life, so the row must also land inside

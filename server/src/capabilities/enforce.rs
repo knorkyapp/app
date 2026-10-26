@@ -48,11 +48,13 @@ const AGED_TABLES: [&str; 3] = ["workspaces", "clients", "projects"];
 const TIDY_COLUMNS: [&str; 3] = ["deleted_at", "archived", "updated_at"];
 
 /// A PATCH naming only these on a running entry stops, banks or claims it.
-const STOP_COLUMNS: [&str; 5] = [
+/// A note may come with the stop, as the assistant's `stop_timer` sends it.
+const STOP_COLUMNS: [&str; 6] = [
     "end_time",
     "duration_ms",
     "heartbeat_at",
     "owner_device_id",
+    "note",
     "updated_at",
 ];
 
@@ -241,8 +243,9 @@ async fn count_alive(
     }
 }
 
-/// Ops that skip the read-only check: a DELETE, a PATCH that only tidies
-/// the row up, and a PATCH that only stops or banks a running entry.
+/// Ops that skip the read-only check: a DELETE, a PUT of a new row that is
+/// stored deleted (created and deleted while offline), a PATCH that only
+/// tidies the row up, and a PATCH that only stops or banks a running entry.
 fn is_exempt(op: &ValidOp, current: Option<&CurrentRow>) -> bool {
     let names_only = |allowed: &[&str]| {
         op.values
@@ -252,7 +255,7 @@ fn is_exempt(op: &ValidOp, current: Option<&CurrentRow>) -> bool {
     let running = current.is_some_and(|row| row.get("end_time").is_none_or(Value::is_null));
     match op.kind {
         OpKind::Delete => true,
-        OpKind::Put => false,
+        OpKind::Put => current.is_none() && rules::deleted_at_after(op, current).is_some(),
         OpKind::Patch => {
             names_only(&TIDY_COLUMNS)
                 || (op.table == "time_entries" && running && names_only(&STOP_COLUMNS))

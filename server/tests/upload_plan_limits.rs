@@ -343,23 +343,30 @@ async fn deleting_the_editable_client_frees_the_next_oldest_in_the_same_batch() 
     assert_eq!(h.row("clients", &new).await.unwrap()["name"], "Renamed");
 }
 
-#[tokio::test]
-async fn a_running_timer_can_be_stopped_but_not_restarted() {
-    let h = Harness::start().await;
-    let device = free_device(&h, "timer").await;
-    let (_, task) = seed_read_only_task(&h, &device).await;
+/// A running time entry on `task`, owned by `device`, written straight into
+/// the table.
+async fn seed_running_entry(h: &Harness, device: &Device, task: &str) -> String {
     let entry = new_id("entry");
     sqlx::query(
         "INSERT INTO time_entries (id, task_id, start_time, created_at, updated_at, owner_device_id, heartbeat_at, user_id) \
          VALUES ($1, $2, '2026-10-01T07:00:00.000Z', '2026-10-01T07:00:00.000Z', '2026-10-01T07:00:00.000Z', $3, '2026-10-01T07:00:00.000Z', $4)",
     )
     .bind(&entry)
-    .bind(&task)
+    .bind(task)
     .bind(&device.device_id)
     .bind(&device.user_id)
     .execute(&h.pool)
     .await
     .expect("seeding a running entry");
+    entry
+}
+
+#[tokio::test]
+async fn a_running_timer_can_be_stopped_but_not_restarted() {
+    let h = Harness::start().await;
+    let device = free_device(&h, "timer").await;
+    let (_, task) = seed_read_only_task(&h, &device).await;
+    let entry = seed_running_entry(&h, &device, &task).await;
 
     let results = h
         .upload_ok(
@@ -393,6 +400,58 @@ async fn a_running_timer_can_be_stopped_but_not_restarted() {
         h.row("time_entries", &entry).await.unwrap()["end_time"],
         LATER
     );
+}
+
+#[tokio::test]
+async fn a_running_timer_can_be_stopped_with_a_note_but_a_stopped_one_keeps_its_note() {
+    let h = Harness::start().await;
+    let device = free_device(&h, "timer-note").await;
+    let (_, task) = seed_read_only_task(&h, &device).await;
+    let entry = seed_running_entry(&h, &device, &task).await;
+    let stop_with_note = |op_id, note: &str| {
+        patch(
+            op_id,
+            "time_entries",
+            &entry,
+            json!({
+                "end_time": LATER, "duration_ms": 3600000, "owner_device_id": null,
+                "heartbeat_at": null, "note": note, "updated_at": LATER
+            }),
+        )
+    };
+
+    let results = h
+        .upload_ok(
+            &device,
+            json!([stop_with_note(1, "done"), stop_with_note(2, "again")]),
+        )
+        .await;
+
+    assert_eq!(results, vec![applied(), paid()]);
+    let row = h.row("time_entries", &entry).await.unwrap();
+    assert_eq!(row["end_time"], LATER, "{row}");
+    assert_eq!(row["note"], "done", "{row}");
+}
+
+#[tokio::test]
+async fn a_new_row_stored_deleted_under_a_read_only_task_applies() {
+    let h = Harness::start().await;
+    let device = free_device(&h, "new-deleted").await;
+    let (_, task) = seed_read_only_task(&h, &device).await;
+    let entry = new_id("entry");
+    let mut created_and_deleted = entry_put(1, &entry, &task);
+    created_and_deleted["data"]["deleted_at"] = json!(DELETED_AT);
+
+    let results = h
+        .upload_ok(
+            &device,
+            json!([created_and_deleted, entry_put(2, &new_id("entry"), &task)]),
+        )
+        .await;
+
+    assert_eq!(results, vec![applied(), paid()]);
+    let row = h.row("time_entries", &entry).await.unwrap();
+    assert_eq!(row["deleted_at"], DELETED_AT, "{row}");
 }
 
 #[tokio::test]
