@@ -13,6 +13,7 @@ pub mod config;
 pub mod integration_keys;
 pub mod mcp;
 pub mod ops;
+pub mod rest;
 pub mod routes;
 pub mod schema;
 pub mod sealed;

@@ -1,0 +1,125 @@
+//! The gate in front of `/api/v1`. The caller sends `Authorization: Bearer`
+//! with an API key (`kny_…`) or a sign-in token for the sync API (what the
+//! apps hold; a token for MCP is refused). Then the account's plan must
+//! have the `api` feature (`402`), and the per-user rate limit applies
+//! (`429`). Missing or wrong credentials are limited per address. No key,
+//! hash or header is ever logged.
+
+use std::net::SocketAddr;
+
+use axum::extract::{ConnectInfo, Request, State};
+use axum::http::{header, HeaderMap, StatusCode};
+use axum::middleware::Next;
+use axum::response::{IntoResponse, Response};
+use axum::Json;
+use chrono::Utc;
+use serde_json::json;
+
+use super::error::{refusal, RestError};
+use crate::api_keys::{self, Lookup};
+use crate::auth::oidc::AuthError;
+use crate::ops::access::require_api;
+use crate::ops::limits::client_ip;
+use crate::AppState;
+
+/// The verified caller's `sub`, for the handlers.
+#[derive(Clone, Debug)]
+pub struct RestUser(pub String);
+
+/// Why the credentials were not taken.
+enum Refused {
+    Missing,
+    Invalid,
+    Expired,
+}
+
+impl Refused {
+    fn sentence(&self) -> &'static str {
+        match self {
+            Refused::Missing => "missing API key",
+            Refused::Invalid => "invalid API key",
+            Refused::Expired => "this API key has expired",
+        }
+    }
+}
+
+pub async fn require_caller(
+    State(state): State<AppState>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    mut request: Request,
+    next: Next,
+) -> Response {
+    let user = match caller(&state, request.headers()).await {
+        Ok(user) => user,
+        Err(Err(response)) => return response,
+        Err(Ok(refused)) => {
+            let ip = client_ip(request.headers(), peer, state.trust_proxy_header);
+            if !state.limits.address_allowed(ip) {
+                return too_many();
+            }
+            return refusal(StatusCode::UNAUTHORIZED, refused.sentence());
+        }
+    };
+    if let Err(err) = require_api(&state.pool, &state.default_capabilities, &user).await {
+        return RestError::from(err).into_response();
+    }
+    if !state.limits.user_allowed(&user) {
+        return too_many();
+    }
+    request.extensions_mut().insert(RestUser(user));
+    next.run(request).await
+}
+
+/// The caller's `sub`; or why not (`Ok`), or an answer already made
+/// (`Err`) when the check itself failed.
+async fn caller(
+    state: &AppState,
+    headers: &HeaderMap,
+) -> Result<String, Result<Refused, Response>> {
+    let Some(token) = bearer(headers) else {
+        return Err(Ok(Refused::Missing));
+    };
+    if api_keys::looks_like_key(token) {
+        return match api_keys::lookup(&state.pool, token, Utc::now()).await {
+            Ok(Lookup::Valid { user_id, id }) => {
+                if let Err(err) = api_keys::touch(&state.pool, &id).await {
+                    // the call itself may go on; only the "last used" date lags
+                    tracing::warn!(error = %err, "rest: could not note the key's use");
+                }
+                Ok(user_id)
+            }
+            Ok(Lookup::Expired) => Err(Ok(Refused::Expired)),
+            Ok(Lookup::Unknown) => Err(Ok(Refused::Invalid)),
+            Err(err) => Err(Err(RestError::Op(err.into()).into_response())),
+        };
+    }
+    match state.verifier.verify(token).await {
+        Ok(sub) => Ok(sub),
+        Err(AuthError::Upstream(reason)) => {
+            tracing::error!(reason = %reason, "rest: could not verify the token");
+            Err(Err((
+                StatusCode::SERVICE_UNAVAILABLE,
+                [(header::RETRY_AFTER, "30")],
+                Json(json!({"error": "could not verify the token; try again shortly"})),
+            )
+                .into_response()))
+        }
+        Err(_) => Err(Ok(Refused::Invalid)),
+    }
+}
+
+/// The bearer credential, without surrounding spaces; `None` when there is
+/// none.
+fn bearer(headers: &HeaderMap) -> Option<&str> {
+    let value = headers.get(header::AUTHORIZATION)?.to_str().ok()?;
+    let (scheme, token) = value.trim().split_once(' ')?;
+    let token = token.trim();
+    (scheme.eq_ignore_ascii_case("bearer") && !token.is_empty()).then_some(token)
+}
+
+fn too_many() -> Response {
+    refusal(
+        StatusCode::TOO_MANY_REQUESTS,
+        "too many requests; slow down",
+    )
+}
