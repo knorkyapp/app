@@ -304,6 +304,7 @@ const en = {
     invalidNumber: 'Hours from 0 to {maxHours}, minutes from 0 to 59.',
     ends: 'Ends at {time}',
     pastMidnight: 'This would run past midnight. Start earlier or add less.',
+    worked: 'Time worked: {duration}',
   },
   report: {
     task: 'Task',
@@ -1822,6 +1823,7 @@ const de: typeof en = {
     invalidNumber: 'Stunden von 0 bis {maxHours}, Minuten von 0 bis 59.',
     ends: 'Endet um {time}',
     pastMidnight: 'Das ginge über Mitternacht hinaus. Beginne früher oder trage weniger ein.',
+    worked: 'Gearbeitet: {duration}',
   },
   report: {
     task: 'Aufgabe',

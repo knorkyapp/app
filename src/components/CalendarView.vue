@@ -7,7 +7,12 @@ import enLocale from 'vue-cal/dist/i18n/en.es.js'
 import { useSettingsStore } from '@/stores/settings'
 import { useFormat } from '@/composables/useFormat'
 import { useIsPhone } from '@/composables/useIsPhone'
-import { mergeOverlappingEvents, buildDayCountEvents, type CalEvent } from '@/utils/calendarEvents'
+import {
+  mergeOverlappingEvents,
+  buildDayCountEvents,
+  totalMsBetween,
+  type CalEvent,
+} from '@/utils/calendarEvents'
 import { localDateKey } from '@/utils/contributions'
 import { DEFAULT_START_MINUTES } from '@/utils/manualEntry'
 
@@ -22,8 +27,17 @@ const props = withDefaults(
     taskLabel?: (count: number) => string
     /** a click on a day asks to add time there (`addTime`) */
     addable?: boolean
+    /** time worked per local day ("YYYY-MM-DD" → ms): shown on the days and the week */
+    dayTotals?: Map<string, number>
   }>(),
-  { clickable: false, height: '560px', summary: false, taskLabel: undefined, addable: false },
+  {
+    clickable: false,
+    height: '560px',
+    summary: false,
+    taskLabel: undefined,
+    addable: false,
+    dayTotals: undefined,
+  },
 )
 const emit = defineEmits<{
   select: [string]
@@ -66,6 +80,19 @@ const vcEvents = computed(() => {
   if (props.summary) return toVc(mergeOverlappingEvents(props.events, labelFor.value))
   return toVc(props.events)
 })
+
+// Time worked, beside the week's title (the day's on a phone's day view) and
+// under each day's name. Nothing where no time was worked. The month view
+// shows task counts, not hours.
+function workedBetween(view: { id: string; startDate: Date; endDate: Date }): string | null {
+  if (!props.dayTotals || (view.id !== 'week' && view.id !== 'day')) return null
+  const ms = totalMsBetween(props.dayTotals, view.startDate, view.endDate)
+  return ms > 0 ? fmt.duration(ms, { dropZeroMinutes: true }) : null
+}
+function workedOn(date: Date | undefined): string | null {
+  const ms = date && props.dayTotals ? (props.dayTotals.get(localDateKey(date)) ?? 0) : 0
+  return ms > 0 ? fmt.duration(ms, { dropZeroMinutes: true }) : null
+}
 
 function onEventClick(event: { taskId?: string; start?: Date }) {
   if (props.clickable && event?.taskId) emit('select', event.taskId)
@@ -141,7 +168,35 @@ function onDragCreate(event: { start: Date; end: Date }) {
     @event-drag-create="onDragCreate"
     @event-click="onEventClick"
     @view-change="onViewChange"
-  />
+  >
+    <template #title="{ title, view }">
+      {{ title
+      }}<span
+        v-if="workedBetween(view)"
+        class="worked worked-total"
+        :title="$t('calendar.worked', { duration: workedBetween(view) })"
+        >· {{ workedBetween(view) }}</span
+      >
+    </template>
+    <!-- vue-cal's own heading, with the day's worked time under it; the
+         full/small/xsmall names are vue-cal's, which shows the one that fits -->
+    <template #weekday-heading="{ heading, view }">
+      <span class="day-name">
+        <span class="full">{{ heading.label }}</span>
+        <span class="small">{{ heading.label.slice(0, 3) }}</span>
+        <span class="xsmall">{{ heading.label.slice(0, 1) }}</span>
+        <template v-if="view.id === 'week' && heading.date"
+          >&nbsp;{{ heading.date.getDate() }}</template
+        >
+      </span>
+      <span
+        v-if="view.id === 'week' && workedOn(heading.date)"
+        class="worked"
+        :title="$t('calendar.worked', { duration: workedOn(heading.date) })"
+        >{{ workedOn(heading.date) }}</span
+      >
+    </template>
+  </VueCal>
 </template>
 
 <style scoped>
@@ -170,6 +225,34 @@ function onDragCreate(event: { start: Date; end: Date }) {
 .app-cal :deep(.vuecal__title-bar button:hover) {
   filter: none;
   color: var(--primary);
+}
+/* time worked: the week's beside its title, a day's under its name */
+/* names on one line across the week, with or without a time under them */
+.app-cal :deep(.vuecal__heading .weekday-label) {
+  flex-direction: column;
+  justify-content: flex-start;
+  padding-top: 0.4em;
+  line-height: 1.2;
+}
+/* a row, as vue-cal's own label is: it shows the name that fits as a block */
+.day-name {
+  display: flex;
+  justify-content: center;
+}
+.worked {
+  display: block;
+  /* room between the day's name and its time, so the two never touch */
+  margin-top: 0.3em;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.worked-total {
+  display: inline;
+  margin-left: 0.4em;
+  font-size: 0.8em;
 }
 .app-cal :deep(.vuecal__arrow) {
   min-width: 44px;

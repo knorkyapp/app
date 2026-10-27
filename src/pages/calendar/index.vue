@@ -21,7 +21,7 @@ const scopeClientId = computed(() => {
   return typeof q === 'string' && q.length ? q : null
 })
 
-const { calendarEvents, reload } = useDashboardStats(() => scopeClientId.value)
+const { calendarEvents, daily, reload } = useDashboardStats(() => scopeClientId.value)
 
 // same summary behaviour as the Dashboard calendar: week = merged blocks (parallel
 // work → one "N tasks" block), month = per-day task count
@@ -78,6 +78,7 @@ clients.loadAll()
     <div class="card">
       <CalendarView
         :events="calendarEvents"
+        :day-totals="daily"
         :clickable="true"
         :summary="true"
         :task-label="taskCountLabel"

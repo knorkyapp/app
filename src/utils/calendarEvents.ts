@@ -78,6 +78,20 @@ export function mergeOverlappingEvents(
   )
 }
 
+/**
+ * Time worked on the local days from `from` to `to`, both included, summed
+ * from per-day totals keyed "YYYY-MM-DD". Used for the calendar's week total.
+ */
+export function totalMsBetween(daily: Map<string, number>, from: Date, to: Date): number {
+  let total = 0
+  const day = new Date(from.getFullYear(), from.getMonth(), from.getDate())
+  while (day.getTime() <= to.getTime()) {
+    total += daily.get(localDateKey(day)) ?? 0
+    day.setDate(day.getDate() + 1)
+  }
+  return total
+}
+
 /** Clock time beyond the credited time that this rule lets pass unexplained. */
 const SLACK_MS = 60_000
 

@@ -12,6 +12,9 @@ page.
   reports". Both are off until you switch them on. They send which pages
   and features you use, or what went wrong and where, never names, texts or
   tracked times.
+- The calendar's week view shows how long you worked: the week's total
+  beside its title, and each day's time under its name. On a phone's day
+  view, the day's total sits beside the date.
 
 ## 0.2.0 — 2026-10-23
 

@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { buildCalendarEvents, mergeOverlappingEvents, buildDayCountEvents } from './calendarEvents'
+import {
+  buildCalendarEvents,
+  mergeOverlappingEvents,
+  buildDayCountEvents,
+  totalMsBetween,
+} from './calendarEvents'
 import type { TimeEntry } from '@/domain/types'
 
 function entry(taskId: string, startLocal: string, hours: number, finished = true): TimeEntry {
@@ -157,5 +162,27 @@ describe('buildDayCountEvents', () => {
     expect(d13.title).toBe('2 tasks') // t1 + t2 distinct
     const d14 = days.find((d) => d.start.getDate() === 14)!
     expect(d14.title).toBe('1 tasks')
+  })
+})
+
+describe('totalMsBetween', () => {
+  const daily = new Map([
+    ['2026-10-18', 5_000],
+    ['2026-10-19', 1_000],
+    ['2026-10-21', 2_000],
+    ['2026-10-25', 4_000],
+    ['2026-10-26', 8_000],
+  ])
+
+  it('sums the days from the first to the last, both included', () => {
+    // vue-cal's week runs from Monday 00:00 to Sunday 23:59:59
+    const from = new Date(2026, 9, 19, 0, 0)
+    const to = new Date(2026, 9, 25, 23, 59, 59)
+    expect(totalMsBetween(daily, from, to)).toBe(7_000)
+  })
+
+  it('takes a single day when both ends fall on it', () => {
+    const day = new Date(2026, 9, 21, 12, 0)
+    expect(totalMsBetween(daily, day, day)).toBe(2_000)
   })
 })
