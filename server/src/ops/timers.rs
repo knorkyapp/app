@@ -11,10 +11,11 @@ use chrono::{DateTime, Duration, Utc};
 use serde_json::{json, Value};
 use sqlx::{PgConnection, PgPool};
 
-use super::answer::ToolError;
+use super::channel::Channel;
 use super::clock::{self, credited_ms, hm, iso, minutes, new_id};
+use super::error::OpError;
 use super::writes::Writer;
-use super::{reads, tasks, ASSISTANT_DEVICE_ID};
+use super::{reads, tasks};
 use crate::capabilities::Capabilities;
 use crate::schema::Columns;
 
@@ -45,8 +46,8 @@ impl RunningEntry {
         )
     }
 
-    fn is_assistants(&self) -> bool {
-        self.owner_device_id.as_deref() == Some(ASSISTANT_DEVICE_ID)
+    fn is_owned_by(&self, channel: Channel) -> bool {
+        self.owner_device_id.as_deref() == Some(channel.device_id())
     }
 }
 
@@ -119,10 +120,11 @@ pub async fn bank_own(
     writer: &mut Writer<'_>,
     running: &[RunningEntry],
     now: DateTime<Utc>,
-) -> Result<(), ToolError> {
+) -> Result<(), OpError> {
     let n = running.len();
     let stamp = iso(now);
-    for entry in running.iter().filter(|e| e.is_assistants()) {
+    let channel = writer.channel();
+    for entry in running.iter().filter(|e| e.is_owned_by(channel)) {
         let data = json!({
             "duration_ms": entry.credited(now, n),
             "heartbeat_at": stamp,
@@ -143,7 +145,7 @@ pub async fn stop_entry(
     n: usize,
     now: DateTime<Utc>,
     note: Option<&str>,
-) -> Result<Stopped, ToolError> {
+) -> Result<Stopped, OpError> {
     // Banking an own entry first does not change this: from the banked
     // values or from these, the credit up to `now` at `n` is the same.
     let credited = entry.credited(now, n);
@@ -182,7 +184,7 @@ pub async fn stop_task_in(
     running: &[RunningEntry],
     now: DateTime<Utc>,
     note: Option<&str>,
-) -> Result<Vec<Stopped>, ToolError> {
+) -> Result<Vec<Stopped>, OpError> {
     let n = running.len();
     let mut stopped = Vec::new();
     for entry in running.iter().filter(|e| e.task_id == task_id) {
@@ -207,7 +209,7 @@ pub async fn end_breaks(
     conn: &mut PgConnection,
     writer: &mut Writer<'_>,
     now: DateTime<Utc>,
-) -> Result<Vec<EndedBreak>, ToolError> {
+) -> Result<Vec<EndedBreak>, OpError> {
     let open = sqlx::query!(
         "SELECT id, start_time, owner_device_id FROM breaks
          WHERE user_id = $1 AND end_time IS NULL AND deleted_at IS NULL
@@ -234,10 +236,10 @@ pub async fn end_breaks(
 }
 
 /// `note` as given, or refused when too long.
-pub fn valid_note(note: Option<&str>) -> Result<String, ToolError> {
+pub fn valid_note(note: Option<&str>) -> Result<String, OpError> {
     let note = note.unwrap_or("");
     if note.chars().count() > NOTE_MAX_CHARS {
-        return Err(ToolError::Refused(format!(
+        return Err(OpError::Refused(format!(
             "The note must be at most {NOTE_MAX_CHARS} characters."
         )));
     }
@@ -248,23 +250,25 @@ pub fn valid_note(note: Option<&str>) -> Result<String, ToolError> {
 /// reopens the task if done, stops every other timer unless `keep_others`,
 /// and opens an entry owned by the AI. "Start X" means "I am working on X
 /// now": a task already running gets all of that but no second entry.
+#[allow(clippy::too_many_arguments)]
 pub async fn start(
     pool: &PgPool,
     columns: &Columns,
     default: &Capabilities,
     user: &str,
+    channel: Channel,
     task_id: &str,
     note: Option<&str>,
     keep_others: bool,
-) -> Result<Value, ToolError> {
+) -> Result<Value, OpError> {
     let note = valid_note(note)?;
     let mut tx = pool.begin().await?;
     let running = lock_running(&mut tx, user).await?;
     let now = clock::now();
     let task = reads::task(&mut *tx, user, task_id)
         .await?
-        .ok_or(ToolError::NotFound("task"))?;
-    let mut writer = Writer::new(user, columns, default);
+        .ok_or(OpError::NotFound("task"))?;
+    let mut writer = Writer::new(user, channel, columns, default);
     bank_own(&mut tx, &mut writer, &running, now).await?;
     let stamp = iso(now);
     let break_ended = !end_breaks(&mut tx, &mut writer, now).await?.is_empty();
@@ -297,7 +301,7 @@ pub async fn start(
         "created_at": stamp,
         "updated_at": stamp,
         "deleted_at": null,
-        "owner_device_id": ASSISTANT_DEVICE_ID,
+        "owner_device_id": channel.device_id(),
         "heartbeat_at": stamp,
     });
     writer
@@ -318,17 +322,18 @@ pub async fn stop_task(
     columns: &Columns,
     default: &Capabilities,
     user: &str,
+    channel: Channel,
     task_id: &str,
     note: Option<&str>,
-) -> Result<Value, ToolError> {
+) -> Result<Value, OpError> {
     let note = note.map(|n| valid_note(Some(n))).transpose()?;
     let mut tx = pool.begin().await?;
     let running = lock_running(&mut tx, user).await?;
     let now = clock::now();
     let task = reads::task(&mut *tx, user, task_id)
         .await?
-        .ok_or(ToolError::NotFound("task"))?;
-    let mut writer = Writer::new(user, columns, default);
+        .ok_or(OpError::NotFound("task"))?;
+    let mut writer = Writer::new(user, channel, columns, default);
     bank_own(&mut tx, &mut writer, &running, now).await?;
     let stopped = stop_task_in(
         &mut tx,
@@ -355,11 +360,12 @@ pub async fn stop_all(
     columns: &Columns,
     default: &Capabilities,
     user: &str,
-) -> Result<Value, ToolError> {
+    channel: Channel,
+) -> Result<Value, OpError> {
     let mut tx = pool.begin().await?;
     let running = lock_running(&mut tx, user).await?;
     let now = clock::now();
-    let mut writer = Writer::new(user, columns, default);
+    let mut writer = Writer::new(user, channel, columns, default);
     bank_own(&mut tx, &mut writer, &running, now).await?;
     let mut stopped = Vec::new();
     for entry in &running {
@@ -370,7 +376,7 @@ pub async fn stop_all(
 }
 
 /// What runs now: each entry credited as of `now`, and who started it.
-pub async fn running(pool: &PgPool, user: &str, now: DateTime<Utc>) -> Result<Value, ToolError> {
+pub async fn running(pool: &PgPool, user: &str, now: DateTime<Utc>) -> Result<Value, OpError> {
     let rows = sqlx::query!(
         r#"SELECT e.id, e.task_id, e.start_time, e.duration_ms, e.owner_device_id,
                   e.heartbeat_at, t.title AS "task?", p.name AS "project?"
@@ -394,7 +400,6 @@ pub async fn running(pool: &PgPool, user: &str, now: DateTime<Utc>) -> Result<Va
                 now,
                 n,
             );
-            let by_ai = r.owner_device_id.as_deref() == Some(ASSISTANT_DEVICE_ID);
             json!({
                 "entry_id": r.id,
                 "task_id": r.task_id,
@@ -403,7 +408,7 @@ pub async fn running(pool: &PgPool, user: &str, now: DateTime<Utc>) -> Result<Va
                 "started_at": r.start_time,
                 "minutes": minutes(credited),
                 "hm": hm(credited),
-                "started_by": if by_ai { "ai_assistant" } else { "app" },
+                "started_by": Channel::started_by_device(r.owner_device_id.as_deref()),
             })
         })
         .collect();
@@ -418,13 +423,12 @@ pub async fn running(pool: &PgPool, user: &str, now: DateTime<Utc>) -> Result<Va
     .await?
     .map(|b| {
         let ms = clock::parse(&b.start_time).map_or(0, |t| (now - t).num_milliseconds().max(0));
-        let by_ai = b.owner_device_id.as_deref() == Some(ASSISTANT_DEVICE_ID);
         json!({
             "started_at": b.start_time,
             "minutes": minutes(ms),
             "hm": hm(ms),
             "note": b.note,
-            "started_by": if by_ai { "ai_assistant" } else { "app" },
+            "started_by": Channel::started_by_device(b.owner_device_id.as_deref()),
         })
     });
     Ok(json!({"running": list, "break": on_break}))

@@ -11,8 +11,8 @@ use chrono::{DateTime, Datelike, Duration, Months, NaiveDate, Utc, Weekday};
 use serde_json::{json, Value};
 use sqlx::PgPool;
 
-use super::answer::ToolError;
 use super::clock::{day_range, hm, local_date, minutes};
+use super::error::OpError;
 use super::reads::{self, ClientGoalRow};
 use super::totals;
 
@@ -238,7 +238,7 @@ fn week_json(t: &WeekTarget, week_ms: f64) -> Value {
 }
 
 /// The first day of a month written `YYYY-MM`.
-fn month_start(month: &str) -> Result<NaiveDate, ToolError> {
+fn month_start(month: &str) -> Result<NaiveDate, OpError> {
     let shaped = month.len() == 7 && month.as_bytes()[4] == b'-';
     shaped
         .then(|| NaiveDate::parse_from_str(&format!("{month}-01"), "%Y-%m-%d").ok())
@@ -268,7 +268,7 @@ async fn past(
     client_id: Option<&str>,
     named: Option<reads::ClientRow>,
     now: DateTime<Utc>,
-) -> Result<Value, ToolError> {
+) -> Result<Value, OpError> {
     let tz = totals::timezone(&args.timezone)?;
     let month = first.format("%Y-%m").to_string();
     let days = working_days(first, &changed_days(pool, user, &month).await?);
@@ -325,14 +325,14 @@ pub async fn progress(
     user: &str,
     args: &GoalProgressArgs,
     now: DateTime<Utc>,
-) -> Result<Value, ToolError> {
+) -> Result<Value, OpError> {
     let tz = totals::timezone(&args.timezone)?;
     let client_id = args.client_id.as_deref();
     let named = match client_id {
         Some(id) => Some(
             reads::client(pool, user, id)
                 .await?
-                .ok_or(ToolError::NotFound("client"))?,
+                .ok_or(OpError::NotFound("client"))?,
         ),
         None => None,
     };

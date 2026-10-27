@@ -21,7 +21,7 @@
 //!   With `TRUST_PROXY_HEADER` on, keyed by the proxy-forwarded client
 //!   address instead (`SmartIpKeyExtractor`), since behind a proxy every
 //!   peer is the proxy. `/mcp` is exempt too: its own gate
-//!   (`mcp::auth`) limits per user, because every Claude user's requests
+//!   (`mcp::auth`, `ops::limits`) limits per user, because every Claude user's requests
 //!   arrive from a few shared addresses. Its metadata routes are governed.
 //!
 //! - CORS (`tower_http::cors`), only for the origins `CORS_ALLOWED_ORIGINS`
@@ -50,7 +50,8 @@ use tower_http::trace::TraceLayer;
 use tracing::Span;
 
 use crate::routes::{
-    account, account_data, health, history, integrations, internal, status, sync_token, upload,
+    account, account_data, api_keys, health, history, integrations, internal, status, sync_token,
+    upload,
 };
 use crate::AppState;
 
@@ -107,6 +108,12 @@ pub fn router(state: AppState) -> Router {
     // Every route but upload: the default 30 s timeout.
     let other_routes = Router::new()
         .route("/account", get(account::account))
+        .route(crate::rest::OPENAPI_PATH, get(crate::rest::openapi::serve))
+        .route(
+            "/account/api-keys",
+            get(api_keys::list).post(api_keys::create),
+        )
+        .route("/account/api-keys/{id}", delete(api_keys::revoke))
         .route("/sync/status", get(status::status))
         .route("/sync/token", get(sync_token::token))
         .route("/sync/history", get(history::history))
@@ -181,10 +188,18 @@ pub fn router(state: AppState) -> Router {
         DEFAULT_TIMEOUT,
     ));
 
+    // `/api/v1`: outside the per-IP limit too; its gate limits per user and
+    // counts bad keys per address.
+    let rest_routes = crate::rest::routes(&state).layer(TimeoutLayer::with_status_code(
+        StatusCode::REQUEST_TIMEOUT,
+        DEFAULT_TIMEOUT,
+    ));
+
     let cors = cors(&state.cors_allowed_origins);
     let router = Router::new()
         .route("/health", get(health::health))
         .merge(mcp_route)
+        .merge(rest_routes)
         .merge(governed)
         .layer(RequestBodyLimitLayer::new(MAX_BODY_BYTES))
         // Propagate first (innermost): by the time a response reaches this

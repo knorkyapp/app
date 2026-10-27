@@ -22,12 +22,12 @@ An account's capabilities are one small JSON document:
 }
 ```
 
-| Field      | Rule                                                                                                                                        |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `version`  | Required. Must be `1`, the only version this server reads.                                                                                  |
-| `label`    | Optional (`null` or left out). A short name for people to read, such as `"Free"`. At most 40 characters, not blank. Nothing matches on it.  |
-| `limits`   | Required. An object with all four keys below. Any other key is refused.                                                                     |
-| `features` | Required. A list of feature names, each at most once. Only the known names are allowed: today `"client-share"`. An unknown name is refused. |
+| Field      | Rule                                                                                                                                                    |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `version`  | Required. Must be `1`, the only version this server reads.                                                                                              |
+| `label`    | Optional (`null` or left out). A short name for people to read, such as `"Free"`. At most 40 characters, not blank. Nothing matches on it.              |
+| `limits`   | Required. An object with all four keys below. Any other key is refused.                                                                                 |
+| `features` | Required. A list of feature names, each at most once. Only the known names are allowed: today `"client-share"` and `"api"`. An unknown name is refused. |
 
 The four limits are `workspaces`, `clients`, `projects` and `tasks`. Each is
 required and is either a whole number from `0` to `4294967295` or `null`.
@@ -35,8 +35,16 @@ required and is either a whole number from `0` to `4294967295` or `null`.
 not "no limit". Any other key in the document is refused too, so a typo cannot
 silently do nothing.
 
-The server only stores and reports `features`. It does not switch anything on
-or off by them; the apps read them from `GET /account`.
+The server switches one feature on and off itself: `api` opens the REST API
+(`/api/v1`, see [rest-api.md](rest-api.md)), the MCP tools for AI assistants,
+and making API keys. Without it, `/api/v1` and `POST /account/api-keys` answer
+`402 "needs a paid plan"`, and every MCP tool call answers the tool error
+`needs a paid plan`; signing in to the MCP server still works. The other
+features the server only stores and reports; the apps read them from
+`GET /account`.
+
+The server must know a feature before anyone may set it: upgrade the server
+before a billing service starts sending a new one.
 
 An account with no stored document has the server's default: the document in
 `DEFAULT_CAPABILITIES`, or, when that is not set, no limits and every known

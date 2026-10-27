@@ -13,8 +13,9 @@ use chrono_tz::Tz;
 use serde_json::{json, Value};
 use sqlx::{PgConnection, PgPool};
 
-use super::answer::ToolError;
+use super::channel::Channel;
 use super::clock::{self, hm, in_zone, iso, local_date, minutes, new_id};
+use super::error::OpError;
 use super::totals::{refused, timezone};
 use super::writes::Writer;
 use super::{reads, timers};
@@ -82,17 +83,17 @@ struct Entry {
 }
 
 /// `s`, a moment the user named in `tz`, or a sentence naming `field`.
-fn moment(field: &str, s: &str, tz: Tz) -> Result<DateTime<Utc>, ToolError> {
+fn moment(field: &str, s: &str, tz: Tz) -> Result<DateTime<Utc>, OpError> {
     clock::parse_local(s, tz).ok_or_else(|| {
-        ToolError::Refused(format!(
+        OpError::Refused(format!(
             "{field} must be a time such as 2026-10-10T09:00 (in your time zone) or 2026-10-10T07:00:00Z, and must exist on the clock."
         ))
     })
 }
 
-fn length(duration_minutes: i64) -> Result<Duration, ToolError> {
+fn length(duration_minutes: i64) -> Result<Duration, OpError> {
     if !(1..=MAX_ENTRY_HOURS * 60).contains(&duration_minutes) {
-        return Err(ToolError::Refused(format!(
+        return Err(OpError::Refused(format!(
             "duration_minutes must be within 1–{}.",
             MAX_ENTRY_HOURS * 60
         )));
@@ -102,11 +103,7 @@ fn length(duration_minutes: i64) -> Result<Duration, ToolError> {
 
 /// Refuses a span that ends before it starts, lies in the future or is
 /// longer than a day.
-fn check_span(
-    start: DateTime<Utc>,
-    end: DateTime<Utc>,
-    now: DateTime<Utc>,
-) -> Result<(), ToolError> {
+fn check_span(start: DateTime<Utc>, end: DateTime<Utc>, now: DateTime<Utc>) -> Result<(), OpError> {
     if end <= start {
         return Err(refused("The end must be after the start."));
     }
@@ -116,7 +113,7 @@ fn check_span(
         ));
     }
     if end - start > Duration::hours(MAX_ENTRY_HOURS) {
-        return Err(ToolError::Refused(format!(
+        return Err(OpError::Refused(format!(
             "An entry can be at most {MAX_ENTRY_HOURS} hours; split longer work, or enter it in the app."
         )));
     }
@@ -124,7 +121,7 @@ fn check_span(
 }
 
 /// The caller's live entry `id` on a live task, locked for the change.
-async fn lock_entry(conn: &mut PgConnection, user: &str, id: &str) -> Result<Entry, ToolError> {
+async fn lock_entry(conn: &mut PgConnection, user: &str, id: &str) -> Result<Entry, OpError> {
     let row = sqlx::query!(
         "SELECT e.id, e.task_id, e.start_time, e.end_time, e.note
          FROM time_entries e
@@ -137,7 +134,7 @@ async fn lock_entry(conn: &mut PgConnection, user: &str, id: &str) -> Result<Ent
     )
     .fetch_optional(&mut *conn)
     .await?
-    .ok_or(ToolError::NotFound("time entry"))?;
+    .ok_or(OpError::NotFound("time entry"))?;
     let entry = Entry {
         id: row.id,
         task_id: row.task_id,
@@ -162,7 +159,7 @@ async fn warnings(
     spans: &[(String, String)],
     except: Option<&str>,
     tz: Tz,
-) -> Result<Value, ToolError> {
+) -> Result<Value, OpError> {
     let mut out = serde_json::Map::new();
     if let Some((start, end)) = spans.first() {
         let overlaps = sqlx::query!(
@@ -236,7 +233,7 @@ async fn entry_json(
     user: &str,
     id: &str,
     tz: Tz,
-) -> Result<Value, ToolError> {
+) -> Result<Value, OpError> {
     let e = sqlx::query!(
         r#"SELECT e.id, e.task_id, t.title AS "task?", e.start_time, e.end_time,
                   e.duration_ms, e.note, e.deleted_at
@@ -268,9 +265,10 @@ pub async fn add(
     columns: &Columns,
     default: &Capabilities,
     user: &str,
+    channel: Channel,
     args: &AddEntryArgs,
     now: DateTime<Utc>,
-) -> Result<Value, ToolError> {
+) -> Result<Value, OpError> {
     let tz = timezone(&args.timezone)?;
     let note = timers::valid_note(args.note.as_deref())?;
     let start = moment("start", &args.start, tz)?;
@@ -283,12 +281,12 @@ pub async fn add(
     let mut tx = pool.begin().await?;
     let task = reads::task(&mut *tx, user, &args.task_id)
         .await?
-        .ok_or(ToolError::NotFound("task"))?;
+        .ok_or(OpError::NotFound("task"))?;
     let (start, end, stamp) = (iso(start), iso(end), iso(now));
     let duration_ms =
         (clock::parse(&end).unwrap() - clock::parse(&start).unwrap()).num_milliseconds();
     let id = new_id();
-    let mut writer = Writer::new(user, columns, default);
+    let mut writer = Writer::new(user, channel, columns, default);
     writer
         .put(
             &mut tx,
@@ -322,9 +320,10 @@ pub async fn update(
     columns: &Columns,
     default: &Capabilities,
     user: &str,
+    channel: Channel,
     args: &UpdateEntryArgs,
     now: DateTime<Utc>,
-) -> Result<Value, ToolError> {
+) -> Result<Value, OpError> {
     let tz = timezone(&args.timezone)?;
     let note = args
         .note
@@ -352,7 +351,7 @@ pub async fn update(
         Some(id) => {
             reads::task(&mut *tx, user, id)
                 .await?
-                .ok_or(ToolError::NotFound("task"))?
+                .ok_or(OpError::NotFound("task"))?
                 .id
         }
         None => entry.task_id.clone(),
@@ -393,7 +392,7 @@ pub async fn update(
     let changed = !data.is_empty();
     if changed {
         data.insert("updated_at".into(), json!(iso(now)));
-        let mut writer = Writer::new(user, columns, default);
+        let mut writer = Writer::new(user, channel, columns, default);
         writer
             .patch(&mut tx, "time_entries", &entry.id, Value::Object(data))
             .await?;
@@ -424,14 +423,15 @@ pub async fn delete(
     columns: &Columns,
     default: &Capabilities,
     user: &str,
+    channel: Channel,
     args: &DeleteEntryArgs,
     now: DateTime<Utc>,
-) -> Result<Value, ToolError> {
+) -> Result<Value, OpError> {
     let tz = timezone(&args.timezone)?;
     let mut tx = pool.begin().await?;
     let entry = lock_entry(&mut tx, user, &args.entry_id).await?;
     let stamp = iso(now);
-    let mut writer = Writer::new(user, columns, default);
+    let mut writer = Writer::new(user, channel, columns, default);
     writer
         .patch(
             &mut tx,

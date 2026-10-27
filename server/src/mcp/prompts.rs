@@ -9,8 +9,8 @@ use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{PromptMessage, Role};
 use rmcp::{prompt, prompt_router, ErrorData as McpError};
 
-use super::clock;
 use super::server::Tools;
+use crate::ops::clock;
 
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
 pub struct RoutineArgs {

@@ -1,11 +1,13 @@
-//! Rate limits for `/mcp`. Claude's requests for every user arrive from a
-//! few shared addresses, so the per-IP limit of the other routes would
-//! throttle all users together: a verified caller is limited by `sub`, and
-//! only a missing or invalid token by address.
+//! Rate limits for `/mcp` and `/api/v1`, one set for both. Claude's
+//! requests for every user arrive from a few shared addresses, so the
+//! per-IP limit of the other routes would throttle all users together: a
+//! verified caller is limited by `sub`, and only missing or invalid
+//! credentials by address.
 
-use std::net::IpAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::num::NonZeroU32;
 
+use axum::http::HeaderMap;
 use governor::{DefaultKeyedRateLimiter, Quota, RateLimiter};
 
 const PER_USER_PER_SECOND: u32 = 10;
@@ -45,6 +47,22 @@ impl Limits {
         self.users.retain_recent();
         self.addresses.retain_recent();
     }
+}
+
+/// The proxy-forwarded address when `TRUST_PROXY_HEADER` is on (first
+/// `X-Forwarded-For` entry), else the TCP peer.
+pub fn client_ip(headers: &HeaderMap, peer: SocketAddr, trust_proxy: bool) -> IpAddr {
+    if trust_proxy {
+        if let Some(ip) = headers
+            .get("x-forwarded-for")
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.split(',').next())
+            .and_then(|v| v.trim().parse().ok())
+        {
+            return ip;
+        }
+    }
+    peer.ip()
 }
 
 impl Default for Limits {

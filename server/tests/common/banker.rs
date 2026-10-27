@@ -59,3 +59,18 @@ pub async fn entry(h: &McpHarness, id: &str) -> Value {
         .await
         .expect("the time entry exists")
 }
+
+/// Hands the running entry or break `id` of `table` to the API's
+/// pseudo-device, as if a REST call had started it.
+pub async fn hand_to_api(h: &McpHarness, table: &str, id: &str) {
+    let sql = match table {
+        "time_entries" => "UPDATE time_entries SET owner_device_id = 'api' WHERE id = $1",
+        "breaks" => "UPDATE breaks SET owner_device_id = 'api' WHERE id = $1",
+        other => panic!("{other} has no owning device"),
+    };
+    sqlx::query(sql)
+        .bind(id)
+        .execute(&h.inner.pool)
+        .await
+        .expect("handing the row to the API");
+}

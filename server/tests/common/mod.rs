@@ -11,6 +11,7 @@
 
 pub mod banker;
 pub mod mcp;
+pub mod rest;
 pub mod tree;
 pub mod upload;
 
@@ -199,6 +200,14 @@ pub fn free() -> serde_json::Value {
         "limits": {"workspaces": 1, "clients": 1, "projects": 1, "tasks": null},
         "features": []
     })
+}
+
+/// Free's limits with the `api` feature: for tests about limits that go
+/// through the MCP or REST, which need the feature to be called at all.
+pub fn free_with_api() -> serde_json::Value {
+    let mut value = free();
+    value["features"] = serde_json::json!(["api"]);
+    value
 }
 
 /// Runs `work` while `user_id`'s account lock (the per-account advisory lock

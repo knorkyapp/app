@@ -4,26 +4,11 @@
 
 pub mod answer;
 pub mod auth;
-pub mod banker;
-pub mod breaks;
-pub mod clock;
-pub mod daylog;
-pub mod earnings;
-pub mod entries;
-pub mod goals;
-pub mod limits;
 pub mod metadata;
 pub mod prompts;
-pub mod reads;
 pub mod server;
-pub mod tasks;
-pub mod timers;
-pub mod totals;
-pub mod workdays;
-pub mod writes;
 
 use std::sync::Arc;
-use std::time::Duration;
 
 use axum::routing::get;
 use axum::Router;
@@ -33,21 +18,13 @@ use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, Stream
 use crate::auth::oidc::Verifier;
 use crate::AppState;
 
-/// The device id the AI's writes and running entries carry. Mirrored in
-/// `src/sync/assistant.ts`; `tests/assistant_device_id.rs` keeps them equal.
-pub const ASSISTANT_DEVICE_ID: &str = "ai-assistant";
-
 /// Where RFC 9728 puts the protected-resource metadata of a resource.
 const METADATA_PATH: &str = "/.well-known/oauth-protected-resource";
-
-/// How often the rate limits forget callers that are back to a full bucket.
-const SWEEP_INTERVAL: Duration = Duration::from_secs(60);
 
 pub struct McpState {
     pub resource: String,
     pub metadata_url: String,
     pub verifier: Verifier,
-    pub limits: limits::Limits,
 }
 
 /// The resource's metadata address: RFC 9728 inserts the well-known segment
@@ -110,25 +87,6 @@ pub fn routes(state: &AppState) -> Option<Routes> {
         )
         .route(METADATA_PATH, get(metadata::protected_resource));
     Some(Routes { metadata, gated })
-}
-
-/// Background work while MCP is on: the banker and the rate-limit sweep.
-pub fn spawn_background(state: &AppState) {
-    let Some(mcp) = state.mcp.clone() else {
-        return;
-    };
-    tokio::spawn(banker::run(
-        state.pool.clone(),
-        state.columns.clone(),
-        state.default_capabilities.clone(),
-    ));
-    tokio::spawn(async move {
-        let mut tick = tokio::time::interval(SWEEP_INTERVAL);
-        loop {
-            tick.tick().await;
-            mcp.limits.sweep();
-        }
-    });
 }
 
 #[cfg(test)]

@@ -3,6 +3,7 @@
 //! and the two-device end-to-end test in another crate run this service
 //! in-process.
 
+pub mod api_keys;
 pub mod app;
 pub mod apply;
 pub mod auth;
@@ -11,6 +12,8 @@ pub mod changelog;
 pub mod config;
 pub mod integration_keys;
 pub mod mcp;
+pub mod ops;
+pub mod rest;
 pub mod routes;
 pub mod schema;
 pub mod sealed;
@@ -58,6 +61,8 @@ pub struct AppState {
     pub integration_slots: routes::user_slots::UserSlots,
     /// The Logto issuer, named in the MCP protected-resource metadata.
     pub oidc_issuer: String,
+    /// The per-user and bad-credential rate limits of `/mcp` and `/api/v1`.
+    pub limits: Arc<ops::limits::Limits>,
     /// The MCP endpoint's state; `None` when `MCP_RESOURCE` is unset.
     pub mcp: Option<Arc<mcp::McpState>>,
     /// What an account has until capabilities are set for it.
@@ -65,6 +70,9 @@ pub struct AppState {
     /// The machine-to-machine app allowed to set capabilities; `None` when
     /// `CAPABILITIES_CLIENT_ID` is unset.
     pub capabilities_client_id: Option<String>,
+    /// The REST API's public address, `API_RESOURCE` + `/api/v1`, for the
+    /// key list to show; `None` when `API_RESOURCE` is not an http(s) URL.
+    pub rest_api_url: Option<String>,
     /// Sent in `GET /account` when set; see `Config::account_upgrade_url`.
     pub account_upgrade_url: Option<String>,
     /// Sent in `GET /account` when set; see `Config::account_manage_url`.
@@ -75,7 +83,12 @@ pub struct AppState {
 /// serves until the process is asked to stop.
 pub async fn serve(config: Config) -> Result<(), String> {
     let state = build_state(&config).await?;
-    mcp::spawn_background(&state);
+    ops::background::spawn(
+        state.pool.clone(),
+        state.columns.clone(),
+        state.default_capabilities.clone(),
+        state.limits.clone(),
+    );
     let router = app::router(state);
 
     let listener = tokio::net::TcpListener::bind(&config.bind)
@@ -147,7 +160,6 @@ async fn build_state(config: &Config) -> Result<AppState, String> {
                 auth::oidc::default_http_client(),
             ),
             metadata_url: mcp::metadata_url_for(resource),
-            limits: mcp::limits::Limits::new(),
             resource: resource.clone(),
         })),
         None => {
@@ -175,12 +187,22 @@ async fn build_state(config: &Config) -> Result<AppState, String> {
         http: integrations_client()?,
         integration_slots: routes::user_slots::UserSlots::new(INTEGRATION_REQUESTS_PER_USER),
         oidc_issuer: config.oidc_issuer.clone(),
+        limits: Arc::new(ops::limits::Limits::new()),
         mcp,
         default_capabilities: Arc::new(config.default_capabilities.clone()),
         capabilities_client_id: config.capabilities_client_id.clone(),
+        rest_api_url: rest_api_url(&config.api_resource),
         account_upgrade_url: config.account_upgrade_url.clone(),
         account_manage_url: config.account_manage_url.clone(),
     })
+}
+
+/// `resource` + `/api/v1` when `resource` is an http(s) URL: the server's
+/// own public address, since the sign-in tokens name it as their audience.
+fn rest_api_url(resource: &str) -> Option<String> {
+    let url = reqwest::Url::parse(resource).ok()?;
+    matches!(url.scheme(), "http" | "https")
+        .then(|| format!("{}/api/v1", resource.trim_end_matches('/')))
 }
 
 /// Forwarded requests one user may have in flight, Linear and GitHub
