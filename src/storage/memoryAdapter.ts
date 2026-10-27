@@ -59,6 +59,7 @@ import {
 } from './Repository'
 import { OWNER_SILENCE_MS } from './sql/entries'
 import { BACKUP_UNAVAILABLE } from './sql/tableDump'
+import { checkMinutes } from './sql/workingDays'
 import { IssueAlreadyLinkedError } from './linkErrors'
 import { defaultProjectId } from '@/domain/defaultProject'
 
@@ -1318,15 +1319,24 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
     async listWorkingDays() {
       return live(workingDays.values()).sort((a, b) => a.day.localeCompare(b.day))
     },
-    async setWorkingDay(day: string, working: boolean) {
+    async setWorkingDay(day: string, working: boolean, minutes: number | null = null) {
       dayKeySchema.parse(day)
+      checkMinutes(working, minutes)
       const now = clock.nowIso()
       const current = workingDays.get(day)
       const next: WorkingDay = current
-        ? current.working === working
+        ? current.working === working && current.minutes === minutes
           ? current
-          : { ...current, working, updatedAt: now }
-        : { id: ids.next(), day, working, createdAt: now, updatedAt: now, deletedAt: null }
+          : { ...current, working, minutes, updatedAt: now }
+        : {
+            id: ids.next(),
+            day,
+            working,
+            minutes,
+            createdAt: now,
+            updatedAt: now,
+            deletedAt: null,
+          }
       workingDays.set(day, next)
       return next
     },

@@ -126,6 +126,13 @@ pub static MIGRATIONS: &[Migration] = &[
             "../migrations/0006_working_days.sql"
         ))],
     },
+    Migration {
+        version: 7,
+        name: "working_day_minutes",
+        steps: &[Step::Sql(include_str!(
+            "../migrations/0007_working_day_minutes.sql"
+        ))],
+    },
 ];
 
 /// The highest version in a list. Written once and shared with `run`, so the

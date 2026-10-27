@@ -165,6 +165,9 @@ export const dayKeySchema = z
     return date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d
   }, 'day must be a real date')
 
+/** A working day's own time in the month plan: whole minutes, within one day. */
+export const dayMinutesSchema = z.number().int().min(1).max(24 * 60)
+
 export const newTagSchema = z.object({
   workspaceId: z.string().min(1),
   name: z.string().trim().min(1, 'name is required').max(40),

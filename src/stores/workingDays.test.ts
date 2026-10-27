@@ -51,4 +51,45 @@ describe('workingDaysStore', () => {
     await w.load()
     expect(w.workingDaysOf('2026-06').has('2026-06-01')).toBe(false)
   })
+
+  it('gives a day an own time, which makes it a working day', async () => {
+    const w = useWorkingDaysStore()
+    await w.setOwnTime('2026-06-06', 240) // a Saturday
+    expect(w.workingDaysOf('2026-06').has('2026-06-06')).toBe(true)
+    expect(w.ownTimesOf('2026-06')).toEqual(new Map([['2026-06-06', 240 * 60_000]]))
+    expect(w.ownMinutesOn('2026-06-06')).toBe(240)
+    const saved = await (await getRepository()).listWorkingDays()
+    expect(saved.map((d) => [d.day, d.working, d.minutes])).toEqual([['2026-06-06', true, 240]])
+  })
+
+  it('takes the own time away again, leaving a working day', async () => {
+    const w = useWorkingDaysStore()
+    await w.setOwnTime('2026-06-01', 240)
+    await w.setOwnTime('2026-06-01', null)
+    expect(w.ownTimesOf('2026-06').size).toBe(0)
+    expect(w.workingDaysOf('2026-06').has('2026-06-01')).toBe(true)
+  })
+
+  it('forgets the own time when the day is tapped off', async () => {
+    const w = useWorkingDaysStore()
+    await w.setOwnTime('2026-06-01', 240)
+    await w.toggle('2026-06-01')
+    expect(w.workingDaysOf('2026-06').has('2026-06-01')).toBe(false)
+    expect(w.ownMinutesOn('2026-06-01')).toBeNull()
+    await w.toggle('2026-06-01')
+    expect(w.ownTimesOf('2026-06').size).toBe(0)
+  })
+
+  it('shows the day as it was when its own time could not be saved', async () => {
+    const w = useWorkingDaysStore()
+    await expect(w.setOwnTime('2026-06-01', 0)).rejects.toThrow()
+    expect(w.ownTimesOf('2026-06').size).toBe(0)
+  })
+
+  it('loads own times written on another device', async () => {
+    await (await getRepository()).setWorkingDay('2026-06-02', true, 90)
+    const w = useWorkingDaysStore()
+    await w.load()
+    expect(w.ownMinutesOn('2026-06-02')).toBe(90)
+  })
 })

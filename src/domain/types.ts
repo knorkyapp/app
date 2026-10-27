@@ -123,14 +123,18 @@ export interface TimeEntry {
  * a break belongs to the person. Length is always end − start.
  */
 /**
- * A day of the month plan the user changed: whether it is a working day.
- * A day with no such record is one if it falls Monday to Friday.
+ * A day of the month plan the user changed: whether it is a working day, and
+ * how long the user wants to work on it. A day with no such record is one if
+ * it falls Monday to Friday.
  */
 export interface WorkingDay {
   id: string
   /** local date, YYYY-MM-DD */
   day: string
   working: boolean
+  /** The time the user set for this working day; null: the plan spreads the
+   *  month's goal over it like over any other working day. */
+  minutes: number | null
   createdAt: string
   updatedAt: string
   deletedAt: string | null

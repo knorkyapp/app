@@ -478,6 +478,67 @@ describe('metDayShare', () => {
   })
 })
 
+describe('monthPlan with own times', () => {
+  // Mon 2026-07-20: 10 working days from today on, today included; 30 h goal,
+  // 10 h done, so 20 h are missing
+  const now = new Date(2026, 6, 20)
+  const all = defaultWorkingDays(monthDays(now))
+  const at = (plan: ReturnType<typeof monthPlan>, key: string) =>
+    plan.days.find((d) => d.dateKey === key)!
+
+  it('gives a day its own time, and spreads the rest over the other days', () => {
+    const own = new Map([['2026-07-21', 5 * H]])
+    const plan = monthPlan(10 * H, goal(1800), all, undefined, now, now, own)
+    expect(at(plan, '2026-07-21').planMs).toBe(5 * H)
+    expect(at(plan, '2026-07-21').ownMs).toBe(5 * H)
+    // 15 h over the 9 other days, today among them
+    expect(at(plan, '2026-07-20').planMs).toBeCloseTo((15 * H) / 9, 0)
+    expect(plan.perDayMs).toBeCloseTo((15 * H) / 9, 0)
+    expect(at(plan, '2026-07-22').planMs).toBeCloseTo((15 * H) / 9, 0)
+    expect(at(plan, '2026-07-22').ownMs).toBeNull()
+  })
+
+  it('gives today its own time, less what it already has', () => {
+    const own = new Map([['2026-07-20', 4 * H]])
+    const daily = new Map([['2026-07-20', 1 * H]])
+    const plan = monthPlan(10 * H, goal(1800), all, daily, now, now, own)
+    expect(plan.todayShareMs).toBe(4 * H)
+    expect(at(plan, '2026-07-20').planMs).toBe(3 * H)
+    // 20 h missing, 3 h of it still today: 17 h over the 9 days after it
+    expect(plan.perDayMs).toBeCloseTo((17 * H) / 9, 0)
+  })
+
+  it('keeps own times that ask for more than is missing, and spares the other days', () => {
+    const own = new Map([
+      ['2026-07-21', 12 * H],
+      ['2026-07-22', 12 * H],
+    ])
+    const plan = monthPlan(10 * H, goal(1800), all, undefined, now, now, own)
+    expect(at(plan, '2026-07-21').planMs).toBe(12 * H)
+    expect(at(plan, '2026-07-23').planMs).toBe(0)
+    expect(plan.todayShareMs).toBe(0)
+  })
+
+  it('judges a past day by its own time, the others by what the rest leaves them', () => {
+    // 1 h set for the 1st, which got 1 h; the other 22 days share 29 h
+    const own = new Map([['2026-07-01', 1 * H]])
+    const daily = new Map([
+      ['2026-07-01', 1 * H],
+      ['2026-07-02', 1 * H],
+    ])
+    const plan = monthPlan(2 * H, goal(1800), all, daily, now, now, own)
+    expect(at(plan, '2026-07-01').tier).toBe(dayTier(1 * H, 1 * H))
+    expect(at(plan, '2026-07-02').tier).toBe(dayTier(1 * H, (29 * H) / 22))
+    expect(plan.normPerDayMs).toBeCloseTo((29 * H) / 22, 0)
+  })
+
+  it('leaves the plan as it was without own times', () => {
+    const plain = monthPlan(10 * H, goal(1800), all, undefined, now)
+    const none = monthPlan(10 * H, goal(1800), all, undefined, now, now, new Map())
+    expect(none).toEqual(plain)
+  })
+})
+
 describe('todayGoals', () => {
   // Mon 2026-07-20: 10 working days from today on, today included
   const now = new Date(2026, 6, 20)
@@ -496,6 +557,13 @@ describe('todayGoals', () => {
   it('fills a goal once today covers its share, and only that one', () => {
     const goals = todayGoals(11 * H, 3 * H, [goal(1800), goal(3600)], all, now)
     expect(goals.map((g) => g.reached)).toEqual([true, false])
+  })
+
+  it('gives today its own time for every goal', () => {
+    const own = new Map([['2026-07-20', 3 * H]])
+    const goals = todayGoals(10 * H, 2 * H, [goal(1800), goal(3600)], all, now, own)
+    expect(goals.map((g) => g.shareMs)).toEqual([3 * H, 3 * H])
+    expect(goals.map((g) => g.reached)).toEqual([false, false])
   })
 
   it('agrees with the month plan on what today still owes', () => {
