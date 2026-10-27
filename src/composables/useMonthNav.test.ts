@@ -9,7 +9,8 @@ describe('useMonthNav', () => {
     const nav = useMonthNav(now)
     expect(nav.month.value).toEqual(new Date(2026, 9, 1))
     expect(nav.isCurrent.value).toBe(true)
-    expect(nav.canForward.value).toBe(false)
+    expect(nav.isPast.value).toBe(false)
+    expect(nav.canForward.value).toBe(true)
   })
 
   it('goes back three months at most', () => {
@@ -23,12 +24,28 @@ describe('useMonthNav', () => {
     expect(nav.month.value).toEqual(new Date(2026, 6, 1))
   })
 
-  it('goes forward no further than this month', () => {
+  it('goes forward one month past this one, and no further', () => {
     const nav = useMonthNav(now)
     nav.back()
     nav.forward()
     nav.forward()
-    expect(nav.isCurrent.value).toBe(true)
+    nav.forward()
+    expect(nav.month.value).toEqual(new Date(2026, 10, 1))
+    expect(nav.isCurrent.value).toBe(false)
+    expect(nav.isPast.value).toBe(false)
+    expect(nav.canForward.value).toBe(false)
+  })
+
+  it('calls only a month before this one past', () => {
+    const nav = useMonthNav(now)
+    nav.back()
+    expect(nav.isPast.value).toBe(true)
+  })
+
+  it('crosses into the next year', () => {
+    const nav = useMonthNav(() => new Date(2026, 11, 5))
+    nav.forward()
+    expect(nav.month.value).toEqual(new Date(2027, 0, 1))
   })
 
   it('crosses into the year before', () => {

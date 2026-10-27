@@ -6,6 +6,8 @@ page.
 
 ## Unreleased
 
+- The month plan of a work goal now also shows next month. Take its days
+  off before it starts, and see how many hours each working day will need.
 - Settings → Account is now three pages: Account (sign in and out, your
   profile), Sync (status, resync, refused changes) and AI & API (connecting
   an AI assistant, API keys). With the official service, Account no longer

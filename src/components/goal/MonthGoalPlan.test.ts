@@ -48,12 +48,45 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('MonthGoalPlan, other months', () => {
-  it('opens on this month, with nothing ahead of it to go to', () => {
+  it('opens on this month, with the next one to go to', () => {
     const w = mountPlan()
     expect(monthName(w)).toMatch(/October 2026/)
     expect(firstDay(w)).toBe('goal-month-day-2026-10-01')
-    expect(w.find('[data-test="goal-month-forward"]').attributes('disabled')).toBeDefined()
+    expect(w.find('[data-test="goal-month-forward"]').attributes('disabled')).toBeUndefined()
     expect(w.find('[data-test="goal-month-current"]').attributes('disabled')).toBeDefined()
+  })
+
+  it('reaches one month ahead and no further', async () => {
+    const w = mountPlan()
+    const forward = w.find('[data-test="goal-month-forward"]')
+    await forward.trigger('click')
+    await forward.trigger('click')
+    expect(monthName(w)).toMatch(/November 2026/)
+    expect(firstDay(w)).toBe('goal-month-day-2026-11-01')
+    expect(forward.attributes('disabled')).toBeDefined()
+    expect(w.find('[data-test="goal-month-current"]').attributes('disabled')).toBeUndefined()
+  })
+
+  /** Next month is planned ahead: nothing tracked yet, the goal spread over
+   *  its working days (November 2026 has 21). */
+  it('plans the next month from its working days', async () => {
+    const w = mountPlan()
+    await w.find('[data-test="goal-month-forward"]').trigger('click')
+    expect(w.find('[data-test="goal-stat-tracked"]').text()).toBe('0m')
+    expect(w.find('[data-test="goal-stat-target"]').text()).toBe('60h')
+    expect(w.find('[data-test="goal-stat-remaining"]').text()).toBe('60h')
+    // 60h over 21 days
+    expect(w.find('[data-test="goal-stat-perday"]').text()).toBe('2h 51m')
+  })
+
+  it('takes a day of the next month off, and spreads the goal over the rest', async () => {
+    const w = mountPlan()
+    await w.find('[data-test="goal-month-forward"]').trigger('click')
+    await w.find('[data-test="goal-month-day-2026-11-02"]').trigger('click')
+    await flushPromises()
+    expect(useWorkingDaysStore().workingDaysOf('2026-11').has('2026-11-02')).toBe(false)
+    // 60h over the 20 days left
+    expect(w.find('[data-test="goal-stat-perday"]').text()).toBe('3h')
   })
 
   it('steps back a month with the arrow', async () => {
@@ -112,10 +145,13 @@ describe('MonthGoalPlan, other months', () => {
     drag(grid, { x: 140 }, { x: 20 })
     await flushPromises()
     expect(monthName(w)).toMatch(/October 2026/)
-    // nothing after this month
+    // one month ahead, and nothing after it
     drag(grid, { x: 140 }, { x: 20 })
     await flushPromises()
-    expect(monthName(w)).toMatch(/October 2026/)
+    expect(monthName(w)).toMatch(/November 2026/)
+    drag(grid, { x: 140 }, { x: 20 })
+    await flushPromises()
+    expect(monthName(w)).toMatch(/November 2026/)
   })
 
   it('keeps a day switched off in a past month to that month', async () => {
