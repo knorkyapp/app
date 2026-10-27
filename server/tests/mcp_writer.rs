@@ -7,9 +7,9 @@ use common::upload::{new_id, Harness};
 use common::{free, run_under_account_lock, set_capabilities, unique_user_id};
 use serde_json::json;
 use sync_api::capabilities::Capabilities;
-use sync_api::mcp::answer::ToolError;
-use sync_api::mcp::writes::Writer;
-use sync_api::mcp::ASSISTANT_DEVICE_ID;
+use sync_api::ops::error::OpError;
+use sync_api::ops::writes::Writer;
+use sync_api::ops::ASSISTANT_DEVICE_ID;
 
 #[tokio::test]
 async fn writes_are_logged_as_the_assistant_with_op_ids_in_order() {
@@ -79,7 +79,7 @@ async fn a_refused_op_becomes_a_sentence() {
         .unwrap_err();
 
     match err {
-        ToolError::Refused(sentence) => {
+        OpError::Refused(sentence) => {
             assert!(
                 sentence.starts_with("The change was not saved: "),
                 "{sentence}"
@@ -125,7 +125,7 @@ async fn an_assistant_write_over_the_limit_is_refused_as_a_paid_plan() {
         .unwrap_err();
 
     match err {
-        ToolError::Refused(sentence) => {
+        OpError::Refused(sentence) => {
             assert!(sentence.contains("needs a paid plan"), "{sentence}")
         }
         other => panic!("expected a refusal, got {other:?}"),

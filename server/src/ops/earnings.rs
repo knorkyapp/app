@@ -22,8 +22,8 @@ use chrono_tz::Tz;
 use serde_json::{json, Value};
 use sqlx::PgPool;
 
-use super::answer::ToolError;
 use super::clock::{day_range, hm, local_date, minutes};
+use super::error::OpError;
 use super::reads;
 use super::totals::{refused, timezone};
 
@@ -188,14 +188,12 @@ pub fn net_and_gross(amount_cents: i64, tax_type: &str, rate_percentage: f64) ->
 }
 
 /// The first day of a month written `YYYY-MM`, or a sentence naming `field`.
-fn month_start(field: &str, s: &str) -> Result<NaiveDate, ToolError> {
+fn month_start(field: &str, s: &str) -> Result<NaiveDate, OpError> {
     let shaped = s.len() == 7 && s.as_bytes()[4] == b'-';
     shaped
         .then(|| NaiveDate::parse_from_str(&format!("{s}-01"), "%Y-%m-%d").ok())
         .flatten()
-        .ok_or_else(|| {
-            ToolError::Refused(format!("{field} must be written YYYY-MM, e.g. 2026-09."))
-        })
+        .ok_or_else(|| OpError::Refused(format!("{field} must be written YYYY-MM, e.g. 2026-09.")))
 }
 
 /// Every finished entry the month report bills between `from` and `to`.
@@ -327,7 +325,7 @@ pub async fn earnings(
     user: &str,
     args: &EarningsArgs,
     now: DateTime<Utc>,
-) -> Result<Value, ToolError> {
+) -> Result<Value, OpError> {
     let tz = timezone(&args.timezone)?;
     let this_month = now
         .with_timezone(&tz)
@@ -347,14 +345,14 @@ pub async fn earnings(
     }
     let span = (to.year() - from.year()) * 12 + to.month() as i32 - from.month() as i32 + 1;
     if span > MAX_MONTHS as i32 {
-        return Err(ToolError::Refused(format!(
+        return Err(OpError::Refused(format!(
             "The range from from_month to to_month must be at most {MAX_MONTHS} months."
         )));
     }
     if let Some(id) = args.client_id.as_deref() {
         reads::client(pool, user, id)
             .await?
-            .ok_or(ToolError::NotFound("client"))?;
+            .ok_or(OpError::NotFound("client"))?;
     }
     let last = (to + Months::new(1))
         .pred_opt()

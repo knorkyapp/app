@@ -12,7 +12,7 @@ use std::time::Duration;
 use chrono::{DateTime, Utc};
 use sqlx::PgPool;
 
-use super::answer::ToolError;
+use super::error::OpError;
 use super::timers::{bank_own, lock_running};
 use super::writes::Writer;
 use super::ASSISTANT_DEVICE_ID;
@@ -23,7 +23,7 @@ use crate::schema::Columns;
 pub const BEAT: Duration = Duration::from_secs(15);
 
 /// Why one user's beat was not banked. The banker has no AI to answer, so
-/// it keeps the cause for its log rather than a [`ToolError`] sentence.
+/// it keeps the cause for its log rather than a [`OpError`] sentence.
 #[derive(Debug)]
 pub enum BankError {
     /// The database failed.
@@ -49,10 +49,10 @@ impl From<sqlx::Error> for BankError {
     }
 }
 
-impl From<ToolError> for BankError {
-    fn from(err: ToolError) -> Self {
+impl From<OpError> for BankError {
+    fn from(err: OpError) -> Self {
         match err {
-            ToolError::Database(err) => BankError::Database(err),
+            OpError::Database(err) => BankError::Database(err),
             other => BankError::NotApplied(other.sentence()),
         }
     }

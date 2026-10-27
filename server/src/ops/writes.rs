@@ -6,7 +6,7 @@
 use serde_json::Value;
 use sqlx::PgConnection;
 
-use super::answer::ToolError;
+use super::error::OpError;
 use super::ASSISTANT_DEVICE_ID;
 use crate::apply::{apply_op, OpContext, OpResult, UploadOp};
 use crate::capabilities::{enforce, store, Capabilities};
@@ -50,7 +50,7 @@ impl<'a> Writer<'a> {
         table: &str,
         id: &str,
         data: Value,
-    ) -> Result<(), ToolError> {
+    ) -> Result<(), OpError> {
         self.apply(conn, "PUT", table, id, data).await
     }
 
@@ -61,7 +61,7 @@ impl<'a> Writer<'a> {
         table: &str,
         id: &str,
         data: Value,
-    ) -> Result<(), ToolError> {
+    ) -> Result<(), OpError> {
         self.apply(conn, "PATCH", table, id, data).await
     }
 
@@ -72,7 +72,7 @@ impl<'a> Writer<'a> {
         table: &str,
         id: &str,
         data: Value,
-    ) -> Result<(), ToolError> {
+    ) -> Result<(), OpError> {
         let op = UploadOp {
             op_id: self.next_op_id,
             op: kind.to_string(),
@@ -100,9 +100,9 @@ impl<'a> Writer<'a> {
         };
         match apply_op(conn, &ctx, &op).await? {
             OpResult::Applied => Ok(()),
-            OpResult::Ignored(reason) | OpResult::Rejected { reason, .. } => Err(
-                ToolError::Refused(format!("The change was not saved: {reason}.")),
-            ),
+            OpResult::Ignored(reason) | OpResult::Rejected { reason, .. } => Err(OpError::Refused(
+                format!("The change was not saved: {reason}."),
+            )),
         }
     }
 }

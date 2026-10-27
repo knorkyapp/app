@@ -14,17 +14,18 @@ use rmcp::{
 use serde_json::{json, Value};
 use sqlx::PgPool;
 
-use super::answer::{self, ToolError};
+use super::answer;
 use super::auth::McpUser;
-use super::clock::{hm, minutes};
-use super::daylog::{self, DayLogArgs};
-use super::earnings::{self, EarningsArgs};
-use super::entries::{self, AddEntryArgs, DeleteEntryArgs, UpdateEntryArgs};
-use super::goals::{self, GoalProgressArgs};
-use super::reads::{self, TaskFilter};
-use super::totals::{self, TotalsArgs};
-use super::{breaks, clock, tasks, timers, workdays};
 use crate::capabilities::Capabilities;
+use crate::ops::clock::{hm, minutes};
+use crate::ops::daylog::{self, DayLogArgs};
+use crate::ops::earnings::{self, EarningsArgs};
+use crate::ops::entries::{self, AddEntryArgs, DeleteEntryArgs, UpdateEntryArgs};
+use crate::ops::error::OpError;
+use crate::ops::goals::{self, GoalProgressArgs};
+use crate::ops::reads::{self, TaskFilter};
+use crate::ops::totals::{self, TotalsArgs};
+use crate::ops::{breaks, clock, tasks, timers, workdays};
 use crate::schema::Columns;
 
 #[derive(Clone)]
@@ -150,7 +151,7 @@ pub struct SetTaskDone {
 }
 
 /// One tool's work: its JSON answer, or why not.
-type Outcome = Result<Value, ToolError>;
+type Outcome = Result<Value, OpError>;
 
 fn respond(outcome: Outcome) -> Result<CallToolResult, McpError> {
     match outcome {
@@ -161,20 +162,20 @@ fn respond(outcome: Outcome) -> Result<CallToolResult, McpError> {
 
 /// `list_tasks`'s filter from its arguments, refusing invalid values
 /// before any query.
-fn task_filter(args: ListTasks) -> Result<TaskFilter, ToolError> {
+fn task_filter(args: ListTasks) -> Result<TaskFilter, OpError> {
     let done = match args.status.as_deref().unwrap_or("open") {
         "open" => Some(false),
         "done" => Some(true),
         "all" => None,
         _ => {
-            return Err(ToolError::Refused(
+            return Err(OpError::Refused(
                 "status must be open, done or all.".to_string(),
             ))
         }
     };
     let limit = args.limit.unwrap_or(TASK_LIMIT_DEFAULT);
     if !(1..=TASK_LIMIT_MAX).contains(&limit) {
-        return Err(ToolError::Refused(format!(
+        return Err(OpError::Refused(format!(
             "limit must be within 1–{TASK_LIMIT_MAX}."
         )));
     }

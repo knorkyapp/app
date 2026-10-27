@@ -7,8 +7,8 @@ use chrono::{Datelike, Weekday};
 use serde_json::{json, Value};
 use sqlx::PgPool;
 
-use super::answer::ToolError;
 use super::clock::{self, iso, new_id};
+use super::error::OpError;
 use super::totals::date;
 use super::writes::Writer;
 use crate::capabilities::Capabilities;
@@ -21,7 +21,7 @@ pub async fn set(
     user: &str,
     day: &str,
     working: bool,
-) -> Result<Value, ToolError> {
+) -> Result<Value, OpError> {
     let parsed = date("date", day)?;
     let day = parsed.to_string();
     let flag = i64::from(working);
