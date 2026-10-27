@@ -3,6 +3,7 @@
 //! banker. Knows nothing of MCP or REST; both call it.
 
 pub mod args;
+pub mod background;
 pub mod banker;
 pub mod breaks;
 pub mod channel;
