@@ -4,7 +4,7 @@
 //! spec requires, naming the metadata document. Issuer unreachable: `503`,
 //! as on every other route.
 
-use std::net::{IpAddr, SocketAddr};
+use std::net::SocketAddr;
 
 use axum::extract::{ConnectInfo, Request, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
@@ -14,6 +14,7 @@ use axum::Json;
 use serde_json::json;
 
 use crate::auth::oidc::AuthError;
+use crate::ops::limits::client_ip;
 use crate::AppState;
 
 /// The verified caller: the token's `sub`. Inserted into the request's
@@ -34,7 +35,7 @@ pub async fn require_token(
     };
     match verified {
         Ok(sub) => {
-            if !mcp.limits.user_allowed(&sub) {
+            if !state.limits.user_allowed(&sub) {
                 return too_many();
             }
             request.extensions_mut().insert(McpUser(sub));
@@ -51,7 +52,7 @@ pub async fn require_token(
         }
         Err(_) => {
             let ip = client_ip(request.headers(), peer, state.trust_proxy_header);
-            if !mcp.limits.address_allowed(ip) {
+            if !state.limits.address_allowed(ip) {
                 return too_many();
             }
             let challenge = format!("Bearer resource_metadata=\"{}\"", mcp.metadata_url);
@@ -76,22 +77,6 @@ fn bearer(headers: &HeaderMap) -> Option<&str> {
     scheme
         .eq_ignore_ascii_case("bearer")
         .then_some(token.trim())
-}
-
-/// The proxy-forwarded address when `TRUST_PROXY_HEADER` is on (first
-/// `X-Forwarded-For` entry), else the TCP peer.
-fn client_ip(headers: &HeaderMap, peer: SocketAddr, trust_proxy: bool) -> IpAddr {
-    if trust_proxy {
-        if let Some(ip) = headers
-            .get("x-forwarded-for")
-            .and_then(|v| v.to_str().ok())
-            .and_then(|v| v.split(',').next())
-            .and_then(|v| v.trim().parse().ok())
-        {
-            return ip;
-        }
-    }
-    peer.ip()
 }
 
 fn too_many() -> Response {

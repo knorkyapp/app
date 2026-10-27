@@ -59,6 +59,8 @@ pub struct AppState {
     pub integration_slots: routes::user_slots::UserSlots,
     /// The Logto issuer, named in the MCP protected-resource metadata.
     pub oidc_issuer: String,
+    /// The per-user and bad-credential rate limits of `/mcp` and `/api/v1`.
+    pub limits: Arc<ops::limits::Limits>,
     /// The MCP endpoint's state; `None` when `MCP_RESOURCE` is unset.
     pub mcp: Option<Arc<mcp::McpState>>,
     /// What an account has until capabilities are set for it.
@@ -76,7 +78,12 @@ pub struct AppState {
 /// serves until the process is asked to stop.
 pub async fn serve(config: Config) -> Result<(), String> {
     let state = build_state(&config).await?;
-    mcp::spawn_background(&state);
+    ops::background::spawn(
+        state.pool.clone(),
+        state.columns.clone(),
+        state.default_capabilities.clone(),
+        state.limits.clone(),
+    );
     let router = app::router(state);
 
     let listener = tokio::net::TcpListener::bind(&config.bind)
@@ -148,7 +155,6 @@ async fn build_state(config: &Config) -> Result<AppState, String> {
                 auth::oidc::default_http_client(),
             ),
             metadata_url: mcp::metadata_url_for(resource),
-            limits: ops::limits::Limits::new(),
             resource: resource.clone(),
         })),
         None => {
@@ -176,6 +182,7 @@ async fn build_state(config: &Config) -> Result<AppState, String> {
         http: integrations_client()?,
         integration_slots: routes::user_slots::UserSlots::new(INTEGRATION_REQUESTS_PER_USER),
         oidc_issuer: config.oidc_issuer.clone(),
+        limits: Arc::new(ops::limits::Limits::new()),
         mcp,
         default_capabilities: Arc::new(config.default_capabilities.clone()),
         capabilities_client_id: config.capabilities_client_id.clone(),

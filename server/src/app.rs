@@ -21,7 +21,7 @@
 //!   With `TRUST_PROXY_HEADER` on, keyed by the proxy-forwarded client
 //!   address instead (`SmartIpKeyExtractor`), since behind a proxy every
 //!   peer is the proxy. `/mcp` is exempt too: its own gate
-//!   (`mcp::auth`) limits per user, because every Claude user's requests
+//!   (`mcp::auth`, `ops::limits`) limits per user, because every Claude user's requests
 //!   arrive from a few shared addresses. Its metadata routes are governed.
 //!
 //! - CORS (`tower_http::cors`), only for the origins `CORS_ALLOWED_ORIGINS`
