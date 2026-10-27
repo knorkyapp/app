@@ -4,6 +4,8 @@
 //
 // To add one: the component or store that holds the state, the key, and a
 // value that opens it. Find them in the template's `v-if`.
+// A `{ wait: ms }` among the settings pauses, for a component whose own
+// loading would otherwise overwrite what was set.
 
 const minutesAgo = (m) => new Date(Date.now() - m * 60_000).toISOString()
 
@@ -18,6 +20,38 @@ const SIGNED_IN = {
     name: null,
   },
 }
+/** The API keys block with a list, for the account page's key states. */
+const API_KEYS = 'AccountApiKeys.vue'
+const apiKey = (over) => ({
+  id: 'k1',
+  name: 'Nightly export to the accounting spreadsheet',
+  prefix: 'AbCdEfGh',
+  createdAt: minutesAgo(60 * 24 * 30),
+  expiresAt: minutesAgo(-60 * 24 * 60),
+  lastUsedAt: minutesAgo(5),
+  expired: false,
+  ...over,
+})
+/** The block's own load (blocked offline here) ends before its state is set. */
+const API_KEYS_LOADED = { wait: 800 }
+const API_KEYS_READY = [
+  { target: API_KEYS, key: 'state', value: 'ready' },
+  {
+    target: API_KEYS,
+    key: 'list',
+    value: [
+      apiKey(),
+      apiKey({ id: 'k2', name: 'Zapier', lastUsedAt: null, expiresAt: null }),
+      apiKey({ id: 'k3', name: 'Old', expired: true, expiresAt: minutesAgo(60) }),
+    ],
+  },
+  { target: API_KEYS, key: 'apiUrl', value: 'https://api.example.com/api/v1' },
+]
+const API_KEYS_RESET = [
+  { target: API_KEYS, key: 'list', value: [] },
+  { ...SIGNED_IN, value: null },
+]
+
 const SYNC_STUCK = {
   target: 'store:sync',
   key: 'status',
@@ -252,6 +286,57 @@ export const STATES = [
       { ...SYNC_STUCK, value: null },
       { ...SIGNED_IN, value: null },
     ],
+  },
+  {
+    name: 'api keys: list',
+    route: '/settings/account',
+    signsIn: true,
+    set: [
+      SIGNED_IN,
+      API_KEYS_LOADED,
+      ...API_KEYS_READY,
+      {
+        target: API_KEYS,
+        key: 'createError',
+        value: 'Du hast schon 25 API-Schlüssel. Widerrufe zuerst einen.',
+      },
+    ],
+    reset: [{ target: API_KEYS, key: 'createError', value: null }, ...API_KEYS_RESET],
+  },
+  {
+    name: 'api keys: new key shown once',
+    route: '/settings/account',
+    signsIn: true,
+    set: [
+      SIGNED_IN,
+      API_KEYS_LOADED,
+      ...API_KEYS_READY,
+      {
+        target: API_KEYS,
+        key: 'created',
+        value: 'kny_' + 'Ab3dEf6hIj9lMn2pQr5tUv8xYz1bCd4fGh7jKl0n',
+      },
+    ],
+    reset: [{ target: API_KEYS, key: 'created', value: null }, ...API_KEYS_RESET],
+  },
+  {
+    name: 'api keys: revoke',
+    route: '/settings/account',
+    signsIn: true,
+    set: [
+      SIGNED_IN,
+      API_KEYS_LOADED,
+      ...API_KEYS_READY,
+      { target: API_KEYS, key: 'revoking', value: apiKey() },
+    ],
+    reset: [{ target: API_KEYS, key: 'revoking', value: null }, ...API_KEYS_RESET],
+  },
+  {
+    name: 'api keys: paid plan',
+    route: '/settings/account',
+    signsIn: true,
+    set: [SIGNED_IN, API_KEYS_LOADED, { target: API_KEYS, key: 'state', value: 'paid-plan' }],
+    reset: [{ ...SIGNED_IN, value: null }],
   },
   {
     name: 'sync stuck: changes waiting',
