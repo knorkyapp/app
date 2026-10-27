@@ -43,7 +43,7 @@ function classify(status: SyncStatusView): { key: string; count?: number; tone: 
 }
 
 /**
- * The one short label the status bar and Settings → Account show for the
+ * The one short label the status bar and Settings → Sync show for the
  * current sync status, or null before any status has arrived. `off` is a
  * label too: a device signed in before sync existed has it off until the
  * user turns it on, and must be able to see that.

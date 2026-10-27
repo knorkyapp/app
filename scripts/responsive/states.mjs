@@ -278,8 +278,8 @@ export const STATES = [
     reset: [{ ...UPGRADE_HOLD, value: null }],
   },
   {
-    name: 'sync stuck: account page',
-    route: '/settings/account',
+    name: 'sync stuck: sync page',
+    route: '/settings/sync',
     signsIn: true,
     set: [SIGNED_IN, SYNC_STUCK],
     reset: [
@@ -289,7 +289,7 @@ export const STATES = [
   },
   {
     name: 'api keys: list',
-    route: '/settings/account',
+    route: '/settings/api',
     signsIn: true,
     set: [
       SIGNED_IN,
@@ -305,7 +305,7 @@ export const STATES = [
   },
   {
     name: 'api keys: new key shown once',
-    route: '/settings/account',
+    route: '/settings/api',
     signsIn: true,
     set: [
       SIGNED_IN,
@@ -321,7 +321,7 @@ export const STATES = [
   },
   {
     name: 'api keys: revoke',
-    route: '/settings/account',
+    route: '/settings/api',
     signsIn: true,
     set: [
       SIGNED_IN,
@@ -333,7 +333,7 @@ export const STATES = [
   },
   {
     name: 'api keys: paid plan',
-    route: '/settings/account',
+    route: '/settings/api',
     signsIn: true,
     set: [SIGNED_IN, API_KEYS_LOADED, { target: API_KEYS, key: 'state', value: 'paid-plan' }],
     reset: [{ ...SIGNED_IN, value: null }],

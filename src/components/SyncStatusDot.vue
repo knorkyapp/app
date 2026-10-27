@@ -2,7 +2,7 @@
 import type { SyncTone } from '@/composables/useSyncStatusLabel'
 
 /**
- * The dot in front of the sync status label in Settings → Account:
+ * The dot in front of the sync status label in Settings → Sync:
  * muted when synced, `--primary` while moving data, hollow when nothing is
  * wrong but not up to date, `--danger` when the user has to act.
  */

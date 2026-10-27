@@ -3,7 +3,7 @@ import { onMounted } from 'vue'
 import { useAiAssistantConnect } from '@/composables/useAiAssistantConnect'
 import { useCopyFeedback } from '@/composables/useCopyFeedback'
 
-// Settings → Account while signed in: what to paste into an AI assistant's
+// Settings → AI & API while signed in: what to paste into an AI assistant's
 // connector dialog. Shows nothing unless the server offers MCP and the build
 // knows the client ID.
 const { address, clientId, visible, load } = useAiAssistantConnect()

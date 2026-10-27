@@ -3,7 +3,7 @@ import { mcpClientId } from '@/config/hosted'
 import { getSyncBackend } from '@/platform'
 
 /**
- * What Settings → Account shows for connecting an AI assistant: the MCP
+ * What Settings → AI & API shows for connecting an AI assistant: the MCP
  * address the data server announces in its public metadata document, and the
  * client ID the assistant signs in with. Visible only when both are known, so
  * nothing half-working shows on a server without MCP, or in a build that has

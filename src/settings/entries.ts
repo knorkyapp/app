@@ -346,11 +346,32 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     keywords: ['Logout', 'Abmelden'],
   },
   {
+    id: 'sync-turn-on',
+    sectionId: 'sync',
+    labelKey: 'sync.turnOn',
+    descKey: 'sync.turnOnDesc',
+    keywords: ['Sync', 'Synchronisierung', 'Geräte', 'Devices'],
+  },
+  {
     id: 'sync-resync',
-    sectionId: 'account',
+    sectionId: 'sync',
     labelKey: 'sync.resyncFromServer',
     descKey: 'sync.resyncFromServerDesc',
     keywords: ['Resync', 'Sync', 'Neu synchronisieren', 'Synchronisierung'],
+  },
+  {
+    id: 'ai-assistant',
+    sectionId: 'api',
+    labelKey: 'settings.aiAssistant',
+    descKey: 'settings.aiAssistantIntro',
+    keywords: ['MCP', 'Claude', 'ChatGPT', 'KI', 'AI'],
+  },
+  {
+    id: 'api-keys',
+    sectionId: 'api',
+    labelKey: 'settings.apiKeys.title',
+    descKey: 'settings.apiKeys.intro',
+    keywords: ['REST', 'API', 'Token', 'Schlüssel', 'Key'],
   },
   {
     id: 'sync-check',

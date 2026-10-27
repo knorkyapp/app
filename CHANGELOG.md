@@ -6,7 +6,11 @@ page.
 
 ## Unreleased
 
-- New under Settings → Account: API keys. Make one, and scripts and other
+- Settings → Account is now three pages: Account (sign in and out, your
+  profile), Sync (status, resync, refused changes) and AI & API (connecting
+  an AI assistant, API keys). With the official service, Account no longer
+  shows the sign-in server's address.
+- New under Settings → Account → AI & API: API keys. Make one, and scripts and other
   tools can use your clients, tasks, timers and tracked time through the
   REST API. Each key has a name and an expiry, is shown only once, and can
   be revoked. Available on paid plans. Timers a script starts read

@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import type { ExpiryDays } from '@/integrations/apiKeys'
 
-// The "New key" form of Settings → Account's API keys: a name and how long
+// The "New key" form of Settings → AI & API's API keys: a name and how long
 // the key lasts, 90 days unless the user picks otherwise.
 defineProps<{ busy: boolean }>()
 const emit = defineEmits<{ create: [name: string, days: ExpiryDays] }>()

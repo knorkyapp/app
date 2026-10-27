@@ -128,6 +128,7 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | '/settings/'
       | '/settings/account'
+      | '/settings/api'
       | '/settings/appearance'
       | '/settings/backup'
       | '/settings/clients'
@@ -140,6 +141,7 @@ declare module 'vue-router/auto-routes' {
       | '/settings/integrations'
       | '/settings/keymap'
       | '/settings/sounds'
+      | '/settings/sync'
       | '/settings/tags'
       | '/settings/tasks'
       | '/settings/tracking'
@@ -155,6 +157,13 @@ declare module 'vue-router/auto-routes' {
     '/settings/account': RouteRecordInfo<
       '/settings/account',
       '/settings/account',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/settings/api': RouteRecordInfo<
+      '/settings/api',
+      '/settings/api',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -239,6 +248,13 @@ declare module 'vue-router/auto-routes' {
     '/settings/sounds': RouteRecordInfo<
       '/settings/sounds',
       '/settings/sounds',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/settings/sync': RouteRecordInfo<
+      '/settings/sync',
+      '/settings/sync',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -401,6 +417,7 @@ declare module 'vue-router/auto-routes' {
         | '/settings'
         | '/settings/'
         | '/settings/account'
+        | '/settings/api'
         | '/settings/appearance'
         | '/settings/backup'
         | '/settings/clients'
@@ -413,6 +430,7 @@ declare module 'vue-router/auto-routes' {
         | '/settings/integrations'
         | '/settings/keymap'
         | '/settings/sounds'
+        | '/settings/sync'
         | '/settings/tags'
         | '/settings/tasks'
         | '/settings/tracking'
@@ -429,6 +447,12 @@ declare module 'vue-router/auto-routes' {
     'src/pages/settings/account.vue': {
       routes:
         | '/settings/account'
+      views:
+        | never
+    }
+    'src/pages/settings/api.vue': {
+      routes:
+        | '/settings/api'
       views:
         | never
     }
@@ -501,6 +525,12 @@ declare module 'vue-router/auto-routes' {
     'src/pages/settings/sounds.vue': {
       routes:
         | '/settings/sounds'
+      views:
+        | never
+    }
+    'src/pages/settings/sync.vue': {
+      routes:
+        | '/settings/sync'
       views:
         | never
     }

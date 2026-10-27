@@ -114,9 +114,7 @@ describe('SyncPanel', () => {
       const { wrapper } = setup({ rejections: 2 })
       const tile = wrapper.get('[data-test="sync-tile-rejected"]')
       expect(tile.classes()).toContain('alert')
-      expect(tile.getComponent(RouterLinkStub).props('to')).toBe(
-        '/settings/account#sync-rejections',
-      )
+      expect(tile.getComponent(RouterLinkStub).props('to')).toBe('/settings/sync#sync-rejections')
     })
 
     it('tells what happened, newest first', async () => {

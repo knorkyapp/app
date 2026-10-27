@@ -62,7 +62,7 @@ export function hostedConfig(): HostedConfig | null {
 /**
  * The hosted Logto application AI assistants (Claude's custom connector) sign
  * in with. Empty until that application exists in production: the owner fills
- * its id in here after creating it. While empty, Settings → Account shows no
+ * its id in here after creating it. While empty, Settings → AI & API shows no
  * "Connect an AI assistant" block on hosted builds.
  */
 export const HOSTED_MCP_CLIENT_ID = 'zk1dhz74qjnvy3ff7c6ly'

@@ -45,7 +45,7 @@ const platform = isTauri() ? 'desktop' : 'web'
           {{ sync.status?.rejections ?? 0 }}
           <RouterLink
             v-if="(sync.status?.rejections ?? 0) > 0"
-            to="/settings/account#sync-rejections"
+            to="/settings/sync#sync-rejections"
             class="more"
             @click="emit('leave')"
           >
