@@ -50,7 +50,8 @@ use tower_http::trace::TraceLayer;
 use tracing::Span;
 
 use crate::routes::{
-    account, account_data, health, history, integrations, internal, status, sync_token, upload,
+    account, account_data, api_keys, health, history, integrations, internal, status, sync_token,
+    upload,
 };
 use crate::AppState;
 
@@ -107,6 +108,11 @@ pub fn router(state: AppState) -> Router {
     // Every route but upload: the default 30 s timeout.
     let other_routes = Router::new()
         .route("/account", get(account::account))
+        .route(
+            "/account/api-keys",
+            get(api_keys::list).post(api_keys::create),
+        )
+        .route("/account/api-keys/{id}", delete(api_keys::revoke))
         .route("/sync/status", get(status::status))
         .route("/sync/token", get(sync_token::token))
         .route("/sync/history", get(history::history))

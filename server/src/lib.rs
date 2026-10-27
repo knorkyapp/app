@@ -3,6 +3,7 @@
 //! and the two-device end-to-end test in another crate run this service
 //! in-process.
 
+pub mod api_keys;
 pub mod app;
 pub mod apply;
 pub mod auth;
@@ -68,6 +69,9 @@ pub struct AppState {
     /// The machine-to-machine app allowed to set capabilities; `None` when
     /// `CAPABILITIES_CLIENT_ID` is unset.
     pub capabilities_client_id: Option<String>,
+    /// The REST API's public address, `API_RESOURCE` + `/api/v1`, for the
+    /// key list to show; `None` when `API_RESOURCE` is not an http(s) URL.
+    pub rest_api_url: Option<String>,
     /// Sent in `GET /account` when set; see `Config::account_upgrade_url`.
     pub account_upgrade_url: Option<String>,
     /// Sent in `GET /account` when set; see `Config::account_manage_url`.
@@ -186,9 +190,18 @@ async fn build_state(config: &Config) -> Result<AppState, String> {
         mcp,
         default_capabilities: Arc::new(config.default_capabilities.clone()),
         capabilities_client_id: config.capabilities_client_id.clone(),
+        rest_api_url: rest_api_url(&config.api_resource),
         account_upgrade_url: config.account_upgrade_url.clone(),
         account_manage_url: config.account_manage_url.clone(),
     })
+}
+
+/// `resource` + `/api/v1` when `resource` is an http(s) URL: the server's
+/// own public address, since the sign-in tokens name it as their audience.
+fn rest_api_url(resource: &str) -> Option<String> {
+    let url = reqwest::Url::parse(resource).ok()?;
+    matches!(url.scheme(), "http" | "https")
+        .then(|| format!("{}/api/v1", resource.trim_end_matches('/')))
 }
 
 /// Forwarded requests one user may have in flight, Linear and GitHub
