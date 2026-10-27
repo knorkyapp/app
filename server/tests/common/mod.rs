@@ -11,6 +11,7 @@
 
 pub mod banker;
 pub mod mcp;
+pub mod rest;
 pub mod tree;
 pub mod upload;
 

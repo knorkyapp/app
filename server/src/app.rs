@@ -187,10 +187,18 @@ pub fn router(state: AppState) -> Router {
         DEFAULT_TIMEOUT,
     ));
 
+    // `/api/v1`: outside the per-IP limit too; its gate limits per user and
+    // counts bad keys per address.
+    let rest_routes = crate::rest::routes(&state).layer(TimeoutLayer::with_status_code(
+        StatusCode::REQUEST_TIMEOUT,
+        DEFAULT_TIMEOUT,
+    ));
+
     let cors = cors(&state.cors_allowed_origins);
     let router = Router::new()
         .route("/health", get(health::health))
         .merge(mcp_route)
+        .merge(rest_routes)
         .merge(governed)
         .layer(RequestBodyLimitLayer::new(MAX_BODY_BYTES))
         // Propagate first (innermost): by the time a response reaches this
