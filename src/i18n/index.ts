@@ -849,6 +849,7 @@ const en = {
       neverExpires: 'Never expires',
       revoke: 'Revoke',
       revokeTitle: 'Revoke this API key?',
+      revokeFailed: 'Could not revoke the key. Try again.',
       revokeMessage: 'Scripts using “{name}” stop working at once. This cannot be undone.',
       newTitle: 'New key',
       name: 'Name',
@@ -2403,6 +2404,7 @@ const de: typeof en = {
       neverExpires: 'Läuft nie ab',
       revoke: 'Widerrufen',
       revokeTitle: 'Diesen API-Schlüssel widerrufen?',
+      revokeFailed: 'Der Schlüssel konnte nicht widerrufen werden. Versuch es noch einmal.',
       revokeMessage:
         'Skripte, die „{name}“ benutzen, funktionieren sofort nicht mehr. Das lässt sich nicht rückgängig machen.',
       newTitle: 'Neuer Schlüssel',

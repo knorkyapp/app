@@ -295,3 +295,47 @@ async fn the_key_never_reaches_the_log() {
         assert!(!text.contains(secret), "a key reached the log");
     }
 }
+
+#[tokio::test]
+async fn a_free_account_is_rate_limited_too() {
+    let h = RestHarness::start().await;
+    let user = unique_user_id("rest-auth");
+    let key = h.key(&user).await;
+    set_capabilities(h.pool(), &user, free()).await;
+
+    let mut limited = false;
+    for _ in 0..100 {
+        if h.get(&key, PATH).await.status == StatusCode::TOO_MANY_REQUESTS {
+            limited = true;
+            break;
+        }
+    }
+
+    assert!(
+        limited,
+        "100 calls refused for the plan still hit the per-user limit"
+    );
+}
+
+#[tokio::test]
+async fn a_call_refused_for_the_plan_does_not_count_as_use() {
+    let h = RestHarness::start().await;
+    let user = unique_user_id("rest-auth");
+    let created = api_keys::create(h.pool(), &user, "lapsed", None)
+        .await
+        .unwrap();
+    set_capabilities(h.pool(), &user, free()).await;
+
+    assert_eq!(
+        h.get(&created.key, PATH).await.status,
+        StatusCode::PAYMENT_REQUIRED
+    );
+
+    let used: Option<chrono::DateTime<chrono::Utc>> =
+        sqlx::query_scalar("SELECT last_used_at FROM api_keys WHERE id = $1")
+            .bind(&created.row.id)
+            .fetch_one(h.pool())
+            .await
+            .unwrap();
+    assert_eq!(used, None);
+}
