@@ -108,6 +108,7 @@ pub fn router(state: AppState) -> Router {
     // Every route but upload: the default 30 s timeout.
     let other_routes = Router::new()
         .route("/account", get(account::account))
+        .route(crate::rest::OPENAPI_PATH, get(crate::rest::openapi::serve))
         .route(
             "/account/api-keys",
             get(api_keys::list).post(api_keys::create),
