@@ -2,6 +2,7 @@
 //! reads, the timer, break, task, entry and working-day writes, and the
 //! banker. Knows nothing of MCP or REST; both call it.
 
+pub mod access;
 pub mod args;
 pub mod background;
 pub mod banker;

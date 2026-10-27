@@ -201,6 +201,14 @@ pub fn free() -> serde_json::Value {
     })
 }
 
+/// Free's limits with the `api` feature: for tests about limits that go
+/// through the MCP or REST, which need the feature to be called at all.
+pub fn free_with_api() -> serde_json::Value {
+    let mut value = free();
+    value["features"] = serde_json::json!(["api"]);
+    value
+}
+
 /// Runs `work` while `user_id`'s account lock (the per-account advisory lock
 /// a limited account's writes take) is held on a connection of its own. The
 /// lock is released once `work` is seen waiting for it. Returns whether

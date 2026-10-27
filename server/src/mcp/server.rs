@@ -24,7 +24,7 @@ use crate::ops::entries;
 use crate::ops::error::OpError;
 use crate::ops::goals;
 use crate::ops::totals;
-use crate::ops::{breaks, clock, lists, tasks, timers, workdays};
+use crate::ops::{access, breaks, clock, lists, tasks, timers, workdays};
 use crate::schema::Columns;
 
 #[derive(Clone)]
@@ -65,7 +65,10 @@ impl Tools {
         Parameters(args): Parameters<ListClients>,
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
-        let user = user(&ctx)?;
+        let user = match self.caller(&ctx).await {
+            Ok(user) => user,
+            Err(answer) => return answer,
+        };
         respond(lists::clients(&self.pool, &user, args).await)
     }
 
@@ -78,7 +81,10 @@ impl Tools {
         Parameters(args): Parameters<ListProjects>,
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
-        let user = user(&ctx)?;
+        let user = match self.caller(&ctx).await {
+            Ok(user) => user,
+            Err(answer) => return answer,
+        };
         respond(lists::projects(&self.pool, &user, args).await)
     }
 
@@ -91,7 +97,10 @@ impl Tools {
         Parameters(args): Parameters<ListTasks>,
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
-        let user = user(&ctx)?;
+        let user = match self.caller(&ctx).await {
+            Ok(user) => user,
+            Err(answer) => return answer,
+        };
         respond(lists::tasks(&self.pool, &user, args).await)
     }
 
@@ -109,7 +118,10 @@ impl Tools {
         Parameters(args): Parameters<CreateTask>,
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
-        let user = user(&ctx)?;
+        let user = match self.caller(&ctx).await {
+            Ok(user) => user,
+            Err(answer) => return answer,
+        };
         let outcome = tasks::create(
             &self.pool,
             &self.columns,
@@ -139,7 +151,10 @@ impl Tools {
         Parameters(args): Parameters<RenameTask>,
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
-        let user = user(&ctx)?;
+        let user = match self.caller(&ctx).await {
+            Ok(user) => user,
+            Err(answer) => return answer,
+        };
         let outcome = tasks::rename(
             &self.pool,
             &self.columns,
@@ -167,7 +182,10 @@ impl Tools {
         Parameters(args): Parameters<StartTimer>,
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
-        let user = user(&ctx)?;
+        let user = match self.caller(&ctx).await {
+            Ok(user) => user,
+            Err(answer) => return answer,
+        };
         let outcome = timers::start(
             &self.pool,
             &self.columns,
@@ -196,7 +214,10 @@ impl Tools {
         Parameters(args): Parameters<StopTimer>,
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
-        let user = user(&ctx)?;
+        let user = match self.caller(&ctx).await {
+            Ok(user) => user,
+            Err(answer) => return answer,
+        };
         let outcome = timers::stop_task(
             &self.pool,
             &self.columns,
@@ -224,7 +245,10 @@ impl Tools {
         Parameters(_): Parameters<NoArguments>,
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
-        let user = user(&ctx)?;
+        let user = match self.caller(&ctx).await {
+            Ok(user) => user,
+            Err(answer) => return answer,
+        };
         respond(
             timers::stop_all(
                 &self.pool,
@@ -246,7 +270,10 @@ impl Tools {
         Parameters(_): Parameters<NoArguments>,
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
-        let user = user(&ctx)?;
+        let user = match self.caller(&ctx).await {
+            Ok(user) => user,
+            Err(answer) => return answer,
+        };
         respond(timers::running(&self.pool, &user, clock::now()).await)
     }
 
@@ -264,7 +291,10 @@ impl Tools {
         Parameters(args): Parameters<StartBreak>,
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
-        let user = user(&ctx)?;
+        let user = match self.caller(&ctx).await {
+            Ok(user) => user,
+            Err(answer) => return answer,
+        };
         let outcome = breaks::start(
             &self.pool,
             &self.columns,
@@ -291,7 +321,10 @@ impl Tools {
         Parameters(args): Parameters<EndBreak>,
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
-        let user = user(&ctx)?;
+        let user = match self.caller(&ctx).await {
+            Ok(user) => user,
+            Err(answer) => return answer,
+        };
         let resume = args.resume.unwrap_or(true);
         respond(
             breaks::end(
@@ -320,7 +353,10 @@ impl Tools {
         Parameters(args): Parameters<SetTaskDone>,
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
-        let user = user(&ctx)?;
+        let user = match self.caller(&ctx).await {
+            Ok(user) => user,
+            Err(answer) => return answer,
+        };
         let outcome = tasks::set_done(
             &self.pool,
             &self.columns,
@@ -343,7 +379,10 @@ impl Tools {
         Parameters(args): Parameters<TotalsArgs>,
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
-        let user = user(&ctx)?;
+        let user = match self.caller(&ctx).await {
+            Ok(user) => user,
+            Err(answer) => return answer,
+        };
         respond(totals::totals(&self.pool, &user, &args, clock::now()).await)
     }
 
@@ -356,7 +395,10 @@ impl Tools {
         Parameters(args): Parameters<GoalProgressArgs>,
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
-        let user = user(&ctx)?;
+        let user = match self.caller(&ctx).await {
+            Ok(user) => user,
+            Err(answer) => return answer,
+        };
         respond(goals::progress(&self.pool, &user, &args, clock::now()).await)
     }
 
@@ -369,7 +411,10 @@ impl Tools {
         Parameters(args): Parameters<DayLogArgs>,
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
-        let user = user(&ctx)?;
+        let user = match self.caller(&ctx).await {
+            Ok(user) => user,
+            Err(answer) => return answer,
+        };
         respond(daylog::log(&self.pool, &user, &args, clock::now()).await)
     }
 
@@ -387,7 +432,10 @@ impl Tools {
         Parameters(args): Parameters<AddEntryArgs>,
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
-        let user = user(&ctx)?;
+        let user = match self.caller(&ctx).await {
+            Ok(user) => user,
+            Err(answer) => return answer,
+        };
         let outcome = entries::add(
             &self.pool,
             &self.columns,
@@ -415,7 +463,10 @@ impl Tools {
         Parameters(args): Parameters<UpdateEntryArgs>,
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
-        let user = user(&ctx)?;
+        let user = match self.caller(&ctx).await {
+            Ok(user) => user,
+            Err(answer) => return answer,
+        };
         let outcome = entries::update(
             &self.pool,
             &self.columns,
@@ -443,7 +494,10 @@ impl Tools {
         Parameters(args): Parameters<DeleteEntryArgs>,
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
-        let user = user(&ctx)?;
+        let user = match self.caller(&ctx).await {
+            Ok(user) => user,
+            Err(answer) => return answer,
+        };
         let outcome = entries::delete(
             &self.pool,
             &self.columns,
@@ -466,7 +520,10 @@ impl Tools {
         Parameters(args): Parameters<EarningsArgs>,
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
-        let user = user(&ctx)?;
+        let user = match self.caller(&ctx).await {
+            Ok(user) => user,
+            Err(answer) => return answer,
+        };
         respond(earnings::earnings(&self.pool, &user, &args, clock::now()).await)
     }
 
@@ -484,7 +541,10 @@ impl Tools {
         Parameters(args): Parameters<SetWorkingDay>,
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
-        let user = user(&ctx)?;
+        let user = match self.caller(&ctx).await {
+            Ok(user) => user,
+            Err(answer) => return answer,
+        };
         let outcome = workdays::set(
             &self.pool,
             &self.columns,
@@ -496,6 +556,21 @@ impl Tools {
         )
         .await;
         respond(outcome)
+    }
+}
+
+impl Tools {
+    /// The verified caller, if their plan has the `api` feature; otherwise
+    /// the tool's answer saying why not.
+    async fn caller(
+        &self,
+        ctx: &RequestContext<RoleServer>,
+    ) -> Result<String, Result<CallToolResult, McpError>> {
+        let user = user(ctx).map_err(Err)?;
+        access::require_api(&self.pool, &self.default_capabilities, &user)
+            .await
+            .map_err(answer::fail)?;
+        Ok(user)
     }
 }
 
