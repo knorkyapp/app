@@ -18,6 +18,7 @@ const { state, keys: list, apiUrl, created, busy } = api
 
 const createError = ref<string | null>(null)
 const revoking = ref<ApiKey | null>(null)
+const revokeError = ref<string | null>(null)
 
 const openapiUrl = computed(() => (apiUrl.value ? `${apiUrl.value}/openapi.json` : null))
 
@@ -34,7 +35,14 @@ async function create(name: string, days: ExpiryDays): Promise<void> {
 async function revoke(): Promise<void> {
   const key = revoking.value
   revoking.value = null
-  if (key) await api.revoke(key.id).catch(() => api.load())
+  if (!key) return
+  revokeError.value = null
+  try {
+    await api.revoke(key.id)
+  } catch {
+    revokeError.value = t('settings.apiKeys.revokeFailed')
+    await api.load()
+  }
 }
 
 onMounted(api.load)
@@ -90,6 +98,9 @@ onMounted(api.load)
           </button>
         </li>
       </ul>
+      <p v-if="revokeError" class="error hint" role="alert" data-test="api-key-revoke-error">
+        {{ revokeError }}
+      </p>
       <ApiKeyNewForm :busy="busy" @create="create" />
       <p v-if="createError" class="error hint" role="alert" data-test="api-key-create-error">
         {{ createError }}

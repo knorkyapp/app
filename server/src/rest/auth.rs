@@ -1,8 +1,8 @@
 //! The gate in front of `/api/v1`. The caller sends `Authorization: Bearer`
 //! with an API key (`kny_…`) or a sign-in token for the sync API (what the
-//! apps hold; a token for MCP is refused). Then the account's plan must
-//! have the `api` feature (`402`), and the per-user rate limit applies
-//! (`429`). Missing or wrong credentials are limited per address. No key,
+//! apps hold; a token for MCP is refused). Then the per-user rate limit
+//! applies (`429`), before any further query, and the account's plan must
+//! have the `api` feature (`402`). Missing or wrong credentials are limited per address. No key,
 //! hash or header is ever logged.
 
 use std::net::SocketAddr;
@@ -49,8 +49,8 @@ pub async fn require_caller(
     mut request: Request,
     next: Next,
 ) -> Response {
-    let user = match caller(&state, request.headers()).await {
-        Ok(user) => user,
+    let (user, key_id) = match caller(&state, request.headers()).await {
+        Ok(found) => found,
         Err(Err(response)) => return response,
         Err(Ok(refused)) => {
             let ip = client_ip(request.headers(), peer, state.trust_proxy_header);
@@ -60,41 +60,42 @@ pub async fn require_caller(
             return refusal(StatusCode::UNAUTHORIZED, refused.sentence());
         }
     };
+    // the limit first: every step after it costs a query
+    if !state.limits.user_allowed(&user) {
+        return too_many();
+    }
     if let Err(err) = require_api(&state.pool, &state.default_capabilities, &user).await {
         return RestError::from(err).into_response();
     }
-    if !state.limits.user_allowed(&user) {
-        return too_many();
+    if let Some(id) = key_id {
+        if let Err(err) = api_keys::touch(&state.pool, &id).await {
+            // the call itself may go on; only the "last used" date lags
+            tracing::warn!(error = %err, "rest: could not note the key's use");
+        }
     }
     request.extensions_mut().insert(RestUser(user));
     next.run(request).await
 }
 
-/// The caller's `sub`; or why not (`Ok`), or an answer already made
-/// (`Err`) when the check itself failed.
+/// The caller's `sub` and, for an API key, the key's id; or why not
+/// (`Ok`), or an answer already made (`Err`) when the check itself failed.
 async fn caller(
     state: &AppState,
     headers: &HeaderMap,
-) -> Result<String, Result<Refused, Response>> {
+) -> Result<(String, Option<String>), Result<Refused, Response>> {
     let Some(token) = bearer(headers) else {
         return Err(Ok(Refused::Missing));
     };
     if api_keys::looks_like_key(token) {
         return match api_keys::lookup(&state.pool, token, Utc::now()).await {
-            Ok(Lookup::Valid { user_id, id }) => {
-                if let Err(err) = api_keys::touch(&state.pool, &id).await {
-                    // the call itself may go on; only the "last used" date lags
-                    tracing::warn!(error = %err, "rest: could not note the key's use");
-                }
-                Ok(user_id)
-            }
+            Ok(Lookup::Valid { user_id, id }) => Ok((user_id, Some(id))),
             Ok(Lookup::Expired) => Err(Ok(Refused::Expired)),
             Ok(Lookup::Unknown) => Err(Ok(Refused::Invalid)),
             Err(err) => Err(Err(RestError::Op(err.into()).into_response())),
         };
     }
     match state.verifier.verify(token).await {
-        Ok(sub) => Ok(sub),
+        Ok(sub) => Ok((sub, None)),
         Err(AuthError::Upstream(reason)) => {
             tracing::error!(reason = %reason, "rest: could not verify the token");
             Err(Err((

@@ -219,6 +219,21 @@ describe('AccountApiKeys', () => {
     expect(wrapper.find('[data-test="api-keys-empty"]').exists()).toBe(true)
   })
 
+  it('says so when revoking fails, and keeps the key listed', async () => {
+    answer = (method) => {
+      if (method === 'DELETE') throw new ApiError('retryable', 'offline')
+      return list([key()])
+    }
+    const wrapper = await mountBlock()
+
+    await wrapper.find('[data-test="api-key-revoke"]').trigger('click')
+    ;(document.querySelector('[data-test="confirm-ok"]') as HTMLButtonElement).click()
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="api-key-revoke-error"]').text()).toContain('Could not revoke')
+    expect(wrapper.findAll('[data-test="api-key-row"]')).toHaveLength(1)
+  })
+
   it('has every word in German too', async () => {
     i18n.global.locale.value = 'de'
     const wrapper = await mountBlock()
