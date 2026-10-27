@@ -528,7 +528,7 @@ impl Tools {
     }
 
     #[tool(
-        description = "Make a day a working day or a day off in the month plan (\"I'm off Friday\"). Days are Monday to Friday unless switched; get_goal_progress spreads what is left over the working days, so this changes what each day owes.",
+        description = "Make a day a working day or a day off in the month plan (\"I'm off Friday\"), or give a working day its own time (\"I'll only work 4 hours on Tuesday\": minutes 240). Days are Monday to Friday unless switched; get_goal_progress gives a day with an own time exactly that and spreads what is left over the other working days, so this changes what each day owes. Switching a day without minutes takes its own time away.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,
@@ -553,6 +553,7 @@ impl Tools {
             Channel::Assistant,
             &args.date,
             args.working,
+            args.minutes,
         )
         .await;
         respond(outcome)

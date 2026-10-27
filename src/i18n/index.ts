@@ -984,12 +984,18 @@ const en = {
     goalPick: 'Goal the plan follows',
     customPick: 'Try another monthly target',
     customHours: 'Monthly hours',
-    dayToggleHint: 'Click a day to count it in or out',
+    dayToggleHint:
+      'Click a day to count it in or out. Hold it or right-click it to set its own time.',
     dayShareMet: 'daily share met',
     dayTracked: 'tracked',
     dayPlanned: 'planned',
     dayOff: 'not a working day',
     dayToggleFailed: 'Could not save the working day: {message}',
+    dayOwn: 'own time',
+    dayTimeIntro:
+      'How long do you want to work on this day? The rest of the goal is spread over the other working days.',
+    dayTimeLabel: 'Own time',
+    dayTimeAuto: 'Automatic',
   },
   // nested (not flat dotted keys): command.labelKey is `cmd.${id}` and vue-i18n
   // resolves that as a path, so e.g. "search.open" must live at cmd.search.open
@@ -2550,12 +2556,18 @@ const de: typeof en = {
     goalPick: 'Ziel, dem der Plan folgt',
     customPick: 'Anderes Monatsziel ausprobieren',
     customHours: 'Stunden im Monat',
-    dayToggleHint: 'Tag anklicken, um ihn ein- oder auszuschließen',
+    dayToggleHint:
+      'Tag anklicken, um ihn ein- oder auszuschließen. Lang drücken oder Rechtsklick für eine eigene Zeit.',
     dayShareMet: 'Tagespensum erreicht',
     dayTracked: 'erfasst',
     dayPlanned: 'geplant',
     dayOff: 'kein Arbeitstag',
     dayToggleFailed: 'Der Arbeitstag konnte nicht gespeichert werden: {message}',
+    dayOwn: 'eigene Zeit',
+    dayTimeIntro:
+      'Wie lange willst du an diesem Tag arbeiten? Der Rest des Ziels verteilt sich auf die anderen Arbeitstage.',
+    dayTimeLabel: 'Eigene Zeit',
+    dayTimeAuto: 'Automatisch',
   },
   cmd: {
     search: { open: 'Aufgaben suchen' },

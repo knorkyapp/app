@@ -6,6 +6,10 @@ page.
 
 ## Unreleased
 
+- In a work goal's month plan, hold a day (or right-click it) to set how
+  long you want to work that day. The plan asks exactly that of it and
+  spreads the rest of the goal over the other working days. A pin marks
+  such a day; "Automatic" takes the time away again.
 - The month plan of a work goal now also shows next month. Take its days
   off before it starts, and see how many hours each working day will need.
 - Settings → Account is now three pages: Account (sign in and out, your

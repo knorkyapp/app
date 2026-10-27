@@ -29,7 +29,8 @@ let pinia: ReturnType<typeof createPinia>
 function mountPlan() {
   return mount(MonthGoalPlan, {
     props: { goal, goalName: 'Goal 1', monthMs: 5 * H, daily, choices: [] },
-    global: { plugins: [pinia] },
+    // the own-time dialog renders in place rather than at the end of <body>
+    global: { plugins: [pinia], stubs: { teleport: true } },
   })
 }
 
@@ -252,5 +253,71 @@ describe('MonthGoalPlan, a custom target', () => {
     const w = mountPlan()
     expect(slider(w).exists()).toBe(false)
     expect(target(w)).toBe('60h')
+  })
+})
+
+describe('MonthGoalPlan, own time of a day', () => {
+  // November 2026: 21 working days, nothing tracked, a 60 h goal
+  async function openNovember() {
+    const w = mountPlan()
+    await w.find('[data-test="goal-month-forward"]').trigger('click')
+    return w
+  }
+  const day = (w: ReturnType<typeof mountPlan>, key: string) =>
+    w.find(`[data-test="goal-month-day-${key}"]`)
+
+  async function setOwnTime(w: ReturnType<typeof mountPlan>, key: string, text: string) {
+    await day(w, key).trigger('contextmenu')
+    const field = w.find('[data-test="day-time-dialog"] input')
+    await field.setValue(text)
+    await w.find('[data-test="day-time-dialog"]').trigger('submit')
+    await flushPromises()
+  }
+
+  it('opens on a right-click, without switching the day', async () => {
+    const w = await openNovember()
+    await day(w, '2026-11-02').trigger('contextmenu')
+    expect(w.find('[data-test="day-time-dialog"]').exists()).toBe(true)
+    expect(useWorkingDaysStore().workingDaysOf('2026-11').has('2026-11-02')).toBe(true)
+    // it starts from what the plan asks of the day now
+    expect((w.find('[data-test="day-time-dialog"] input').element as HTMLInputElement).value).toBe(
+      '2h 51m',
+    )
+  })
+
+  it('gives the day the time typed, and spreads the rest over the others', async () => {
+    const w = await openNovember()
+    await setOwnTime(w, '2026-11-02', '10')
+    expect(w.find('[data-test="day-time-dialog"]').exists()).toBe(false)
+    expect(useWorkingDaysStore().ownMinutesOn('2026-11-02')).toBe(600)
+    expect(day(w, '2026-11-02').find('[data-test="goal-month-own"]').exists()).toBe(true)
+    // 50 h over the 20 other days
+    expect(w.find('[data-test="goal-stat-perday"]').text()).toBe('2h 30m')
+  })
+
+  it('goes back to the spread of the plan with "Automatic"', async () => {
+    const w = await openNovember()
+    await setOwnTime(w, '2026-11-02', '10')
+    await day(w, '2026-11-02').trigger('contextmenu')
+    await w.find('[data-test="day-time-auto"]').trigger('click')
+    await flushPromises()
+    expect(useWorkingDaysStore().ownMinutesOn('2026-11-02')).toBeNull()
+    expect(day(w, '2026-11-02').find('[data-test="goal-month-own"]').exists()).toBe(false)
+    expect(w.find('[data-test="goal-stat-perday"]').text()).toBe('2h 51m')
+  })
+
+  it('changes nothing on cancel', async () => {
+    const w = await openNovember()
+    await day(w, '2026-11-02').trigger('contextmenu')
+    await w.find('[data-test="day-time-cancel"]').trigger('click')
+    expect(w.find('[data-test="day-time-dialog"]').exists()).toBe(false)
+    expect(useWorkingDaysStore().ownMinutesOn('2026-11-02')).toBeNull()
+  })
+
+  it('makes a day off a working day with its own time', async () => {
+    const w = await openNovember()
+    await setOwnTime(w, '2026-11-07', '3h') // a Saturday
+    expect(useWorkingDaysStore().workingDaysOf('2026-11').has('2026-11-07')).toBe(true)
+    expect(day(w, '2026-11-07').text()).toContain('3h')
   })
 })

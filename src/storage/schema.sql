@@ -237,6 +237,7 @@ CREATE TABLE IF NOT EXISTS working_days (
   id           TEXT PRIMARY KEY,
   day          TEXT NOT NULL,
   working      INTEGER NOT NULL,
+  -- the working day's own time, in minutes; NULL: the plan spreads the goal over it
   minutes      INTEGER,
   created_at   TEXT NOT NULL,
   updated_at   TEXT NOT NULL,

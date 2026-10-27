@@ -234,10 +234,10 @@ pub fn routes() -> Vec<Route> {
             method: "PUT",
             path: "/working-days/{date}",
             tools: &["set_working_day"],
-            summary: "Make a day (YYYY-MM-DD) a working day or a day off in the month plan.",
-            answer: "The day, whether it is a working day now, and whether that changed.",
+            summary: "Make a day (YYYY-MM-DD) a working day or a day off in the month plan, or give a working day its own time.",
+            answer: "The day, whether it is a working day now, its own time, and whether that changed.",
             input: Input::Body(schema::<SetWorkingDay>),
-            example: || json!({"date": "2026-12-24", "working": false, "changed": true}),
+            example: || json!({"date": "2026-12-24", "working": true, "minutes": 240, "changed": true}),
             handler: || put(writes::set_working_day),
         },
     ]

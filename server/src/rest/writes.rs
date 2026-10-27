@@ -256,6 +256,7 @@ pub async fn set_working_day(
         CHANNEL,
         &args.date,
         args.working,
+        args.minutes,
     )
     .await?;
     Ok(Json(answer))
