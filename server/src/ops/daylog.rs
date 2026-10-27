@@ -9,8 +9,8 @@ use chrono::{DateTime, Utc};
 use serde_json::{json, Value};
 use sqlx::PgPool;
 
-use super::answer::ToolError;
 use super::clock::{day_range, hm, in_zone, local_date, minutes};
+use super::error::OpError;
 use super::reads;
 use super::totals::{self, date, refused};
 
@@ -42,7 +42,7 @@ pub async fn log(
     user: &str,
     args: &DayLogArgs,
     now: DateTime<Utc>,
-) -> Result<Value, ToolError> {
+) -> Result<Value, OpError> {
     let tz = totals::timezone(&args.timezone)?;
     let from = date("from_date", &args.from_date)?;
     let to = match args.to_date.as_deref() {
@@ -53,19 +53,19 @@ pub async fn log(
         return Err(refused("to_date must not be before from_date."));
     }
     if (to - from).num_days() + 1 > MAX_RANGE_DAYS {
-        return Err(ToolError::Refused(format!(
+        return Err(OpError::Refused(format!(
             "The range from from_date to to_date must be at most {MAX_RANGE_DAYS} days."
         )));
     }
     if let Some(id) = args.client_id.as_deref() {
         reads::client(pool, user, id)
             .await?
-            .ok_or(ToolError::NotFound("client"))?;
+            .ok_or(OpError::NotFound("client"))?;
     }
     if let Some(id) = args.project_id.as_deref() {
         reads::project(pool, user, id)
             .await?
-            .ok_or(ToolError::NotFound("project"))?;
+            .ok_or(OpError::NotFound("project"))?;
     }
 
     let (start, end) = day_range(from, to, tz);

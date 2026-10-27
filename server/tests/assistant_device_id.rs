@@ -9,7 +9,7 @@ fn the_apps_assistant_device_id_matches_the_servers() {
     .expect("reading src/sync/assistant.ts");
     let expected = format!(
         "export const ASSISTANT_DEVICE_ID = '{}'",
-        sync_api::mcp::ASSISTANT_DEVICE_ID
+        sync_api::ops::ASSISTANT_DEVICE_ID
     );
     assert!(
         ts.contains(&expected),

@@ -14,7 +14,7 @@ use common::unique_user_id;
 use common::upload::{ignored, patch, running_entry_put};
 use serde_json::json;
 use sync_api::capabilities::Capabilities;
-use sync_api::mcp::banker::bank_user;
+use sync_api::ops::banker::bank_user;
 use sync_api::schema::{self, Columns};
 
 /// How long before `now` the assistant's entry was last banked.

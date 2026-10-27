@@ -11,6 +11,7 @@ pub mod changelog;
 pub mod config;
 pub mod integration_keys;
 pub mod mcp;
+pub mod ops;
 pub mod routes;
 pub mod schema;
 pub mod sealed;
@@ -147,7 +148,7 @@ async fn build_state(config: &Config) -> Result<AppState, String> {
                 auth::oidc::default_http_client(),
             ),
             metadata_url: mcp::metadata_url_for(resource),
-            limits: mcp::limits::Limits::new(),
+            limits: ops::limits::Limits::new(),
             resource: resource.clone(),
         })),
         None => {

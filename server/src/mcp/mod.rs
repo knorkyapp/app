@@ -4,23 +4,9 @@
 
 pub mod answer;
 pub mod auth;
-pub mod banker;
-pub mod breaks;
-pub mod clock;
-pub mod daylog;
-pub mod earnings;
-pub mod entries;
-pub mod goals;
-pub mod limits;
 pub mod metadata;
 pub mod prompts;
-pub mod reads;
 pub mod server;
-pub mod tasks;
-pub mod timers;
-pub mod totals;
-pub mod workdays;
-pub mod writes;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -31,11 +17,8 @@ use rmcp::transport::streamable_http_server::session::never::NeverSessionManager
 use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
 
 use crate::auth::oidc::Verifier;
+use crate::ops::{banker, limits};
 use crate::AppState;
-
-/// The device id the AI's writes and running entries carry. Mirrored in
-/// `src/sync/assistant.ts`; `tests/assistant_device_id.rs` keeps them equal.
-pub const ASSISTANT_DEVICE_ID: &str = "ai-assistant";
 
 /// Where RFC 9728 puts the protected-resource metadata of a resource.
 const METADATA_PATH: &str = "/.well-known/oauth-protected-resource";

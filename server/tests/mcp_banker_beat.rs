@@ -11,7 +11,7 @@ use common::banker::{entry, fixed_now, iso, mcp_start, set_banked};
 use common::mcp::{seed_catalog, McpHarness};
 use common::unique_user_id;
 use sync_api::capabilities::Capabilities;
-use sync_api::mcp::banker::{beat, BEAT};
+use sync_api::ops::banker::{beat, BEAT};
 use sync_api::schema;
 
 #[test]

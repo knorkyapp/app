@@ -13,8 +13,8 @@ use chrono::{DateTime, Utc};
 use serde_json::{json, Value};
 use sqlx::{PgConnection, PgPool};
 
-use super::answer::ToolError;
 use super::clock::{self, iso, new_id};
+use super::error::OpError;
 use super::timers::{self, valid_note, EndedBreak, RunningEntry};
 use super::writes::Writer;
 use super::ASSISTANT_DEVICE_ID;
@@ -31,7 +31,7 @@ pub async fn start(
     default: &Capabilities,
     user: &str,
     note: Option<&str>,
-) -> Result<Value, ToolError> {
+) -> Result<Value, OpError> {
     let note = valid_note(note)?;
     let mut tx = pool.begin().await?;
     let running = timers::lock_running(&mut tx, user).await?;
@@ -88,7 +88,7 @@ pub async fn end(
     default: &Capabilities,
     user: &str,
     resume: bool,
-) -> Result<Value, ToolError> {
+) -> Result<Value, OpError> {
     let mut tx = pool.begin().await?;
     let running = timers::lock_running(&mut tx, user).await?;
     let now = clock::now();
@@ -139,7 +139,7 @@ async fn resume_after(
     brk: &EndedBreak,
     running: &[RunningEntry],
     now: DateTime<Utc>,
-) -> Result<Vec<Value>, ToolError> {
+) -> Result<Vec<Value>, OpError> {
     let stopped = sqlx::query!(
         r#"SELECT DISTINCT ON (t.id) t.id, t.title
            FROM time_entries e

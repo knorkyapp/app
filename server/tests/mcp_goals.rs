@@ -12,8 +12,8 @@ use common::mcp::{seed_catalog, Catalog, McpHarness};
 use common::unique_user_id;
 use common::upload::{new_id, patch, put};
 use serde_json::{json, Value};
-use sync_api::mcp::clock::{hm, iso, minutes};
-use sync_api::mcp::goals::{catch_up_week, even_week, plan, week_of, working_days};
+use sync_api::ops::clock::{hm, iso, minutes};
+use sync_api::ops::goals::{catch_up_week, even_week, plan, week_of, working_days};
 
 const H: i64 = 3_600_000;
 
