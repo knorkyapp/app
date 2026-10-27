@@ -27,7 +27,10 @@ const node = (
 
 export const SETTINGS_TREE: SettingNode[] = [
   // First, because it is the one section about the person rather than the app.
-  node('account', 'settings.account'),
+  node('account', 'settings.account', [
+    node('sync', 'settings.nav.sync'),
+    node('api', 'settings.nav.api'),
+  ]),
   node('appearance', 'settings.appearance', [node('indicators', 'settings.nav.indicators')]),
   node('general', 'settings.nav.general', [
     node('datetime', 'settings.nav.datetime'),

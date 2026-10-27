@@ -1,16 +1,12 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useAccountStore } from '@/stores/account'
-import AccountAiAssistant from '@/components/settings/AccountAiAssistant.vue'
-import AccountApiKeys from '@/components/settings/AccountApiKeys.vue'
+import AccountDialogs from '@/components/settings/AccountDialogs.vue'
 import AccountOwnServer from '@/components/settings/AccountOwnServer.vue'
 import AccountSignedIn from '@/components/settings/AccountSignedIn.vue'
-import SyncFirstRunDialog from '@/components/SyncFirstRunDialog.vue'
-import SyncPendingDialog from '@/components/SyncPendingDialog.vue'
 
-// Settings → Account: who is signed in, signing in, and the dialogs signing in
-// and out can raise. The signed-in controls and the own-server disclosure are
-// their own components.
+// Settings → Account: who is signed in, signing in and out, and the dialogs
+// those can raise. Sync and AI & API are pages of their own under this one.
 const account = useAccountStore()
 const ownServer = ref<InstanceType<typeof AccountOwnServer> | null>(null)
 
@@ -109,10 +105,8 @@ function openAdvanced() {
       </p>
     </template>
 
-    <!-- Signed in: the everyday controls, and which server it was. -->
+    <!-- Signed in: the profile, checking the account, signing out. -->
     <AccountSignedIn v-else />
-    <AccountAiAssistant v-if="account.signedIn" />
-    <AccountApiKeys v-if="account.signedIn" />
 
     <!-- Everything below here exists for people running their own server.
            Always starts collapsed, including for an install that already uses
@@ -121,21 +115,7 @@ function openAdvanced() {
            points anyone who still needs to fill it in. -->
     <AccountOwnServer v-if="!account.signedIn" ref="ownServer" />
 
-    <SyncFirstRunDialog
-      v-if="account.firstRun"
-      :switched-from="account.firstRun.switchedFrom"
-      :busy="account.busy"
-      @choose="account.answerFirstRun($event)"
-    />
-    <SyncPendingDialog
-      v-if="account.signOutPending !== null"
-      action="signOut"
-      :pending="account.signOutPending"
-      :busy="account.busy"
-      @proceed="account.signOut()"
-      @force="account.signOut(true)"
-      @cancel="account.cancelSignOut()"
-    />
+    <AccountDialogs />
   </section>
 </template>
 

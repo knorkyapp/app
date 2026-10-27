@@ -60,7 +60,7 @@ export const useSyncStore = defineStore('sync', () => {
   // watches this to know when to refetch.
   const revision = ref(0)
   // *Resync from the server*, shared by every place that offers it (status
-  // bar, Settings → Account), so two of them can never run at once. Set to
+  // bar, Settings → Sync), so two of them can never run at once. Set to
   // the waiting count when changes still waiting to upload refused it
   // (`PENDING:<n>`); the status bar's SyncPendingDialog is open meanwhile.
   const resyncPending = ref<number | null>(null)

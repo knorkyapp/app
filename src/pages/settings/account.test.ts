@@ -81,9 +81,17 @@ function selfHosted() {
  * Under vitest two concurrent dynamic imports of a mocked module can hand
  * the second one the real module, which then never answers.
  */
-async function mountPage({ withoutRejections = false } = {}) {
+async function mountPage({
+  withoutRejections = false,
+  page = 'account' as 'account' | 'sync' | 'api',
+} = {}) {
   setActivePinia(createPinia())
-  const AccountSettings = (await import('./account.vue')).default
+  const pages = {
+    account: () => import('./account.vue'),
+    sync: () => import('./sync.vue'),
+    api: () => import('./api.vue'),
+  }
+  const AccountSettings = (await pages[page]()).default
   // No router is installed for a settings page mounted on its own, and an
   // unresolved RouterLink warns on every mount.
   const wrapper = mount(AccountSettings, {
@@ -288,15 +296,48 @@ describe('Settings › Account', () => {
     const wrapper = await mountPage()
 
     expect(wrapper.find('[data-test="sync-advanced"]').exists()).toBe(false)
-    // But it still says which server the session belongs to.
-    expect(wrapper.find('[data-test="sync-server"]').text()).toContain('https://auth.example.com')
+  })
+
+  /** The official service needs no address: it is the one everybody uses. */
+  it('does not name the server of the official service', async () => {
+    answers.auth_status = SIGNED_IN
+    const wrapper = await mountPage()
+
+    expect(wrapper.find('[data-test="sync-sign-out"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="sync-server"]').exists()).toBe(false)
+  })
+
+  it('says which own server the session belongs to', async () => {
+    selfHosted()
+    answers.auth_status = { ...SIGNED_IN, endpoint: 'http://localhost:3001' }
+    const wrapper = await mountPage()
+
+    expect(wrapper.find('[data-test="sync-server"]').text()).toContain('http://localhost:3001')
+  })
+
+  it('keeps sync and the AI assistant off the account page', async () => {
+    answers.auth_status = SIGNED_IN
+    answers.sync_mcp_resource = 'https://api.example.com/mcp'
+    mcpClientId = 'mcp-app'
+    const wrapper = await mountPage()
+
+    expect(wrapper.find('[data-test="sync-status-line"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="ai-assistant"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="api-keys"]').exists()).toBe(false)
+  })
+
+  it.each(['sync', 'api'] as const)('asks to sign in first on the %s page', async (page) => {
+    const wrapper = await mountPage({ page })
+
+    expect(wrapper.find('[data-test="sign-in-first"]').exists()).toBe(true)
+    expect(wrapper.findComponent(RouterLinkStub).props('to')).toBe('/settings/account')
   })
 
   it('shows how to connect an AI assistant when the server offers MCP', async () => {
     answers.auth_status = SIGNED_IN
     answers.sync_mcp_resource = 'https://api.example.com/mcp'
     mcpClientId = 'mcp-app'
-    const wrapper = await mountPage()
+    const wrapper = await mountPage({ page: 'api' })
 
     const block = wrapper.find('[data-test="ai-assistant"]')
     expect(block.exists()).toBe(true)
@@ -309,7 +350,7 @@ describe('Settings › Account', () => {
   it('shows no AI assistant block when the server has no MCP', async () => {
     answers.auth_status = SIGNED_IN
     mcpClientId = 'mcp-app'
-    const wrapper = await mountPage()
+    const wrapper = await mountPage({ page: 'api' })
 
     expect(calls.map((c) => c.cmd)).toContain('sync_mcp_resource')
     expect(wrapper.find('[data-test="ai-assistant"]').exists()).toBe(false)
@@ -317,7 +358,7 @@ describe('Settings › Account', () => {
 
   it('does not ask for the MCP address while signed out', async () => {
     mcpClientId = 'mcp-app'
-    const wrapper = await mountPage()
+    const wrapper = await mountPage({ page: 'api' })
 
     expect(calls.map((c) => c.cmd)).not.toContain('sync_mcp_resource')
     expect(wrapper.find('[data-test="ai-assistant"]').exists()).toBe(false)
@@ -515,7 +556,7 @@ describe('Settings › Account', () => {
 
     it('offers to turn sync on when it is off, e.g. after cancelling the question', async () => {
       answers.auth_status = SIGNED_IN
-      const wrapper = await mountPage()
+      const wrapper = await mountPage({ page: 'sync' })
       useSyncStore().status = { ...ONLINE, state: 'off' }
       await flushPromises()
 
@@ -531,7 +572,7 @@ describe('Settings › Account', () => {
 
     it('shows the status line while syncing', async () => {
       answers.auth_status = SIGNED_IN
-      const wrapper = await mountPage()
+      const wrapper = await mountPage({ page: 'sync' })
       useSyncStore().status = { ...ONLINE, state: 'offline' }
       await flushPromises()
 
@@ -543,7 +584,7 @@ describe('Settings › Account', () => {
 
     it('explains a status that needs a resync instead of showing its code', async () => {
       answers.auth_status = SIGNED_IN
-      const wrapper = await mountPage()
+      const wrapper = await mountPage({ page: 'sync' })
       useSyncStore().status = {
         ...ONLINE,
         state: 'stuck',
@@ -621,7 +662,7 @@ describe('Settings › Account', () => {
       answers.sync_reset = () => {
         throw 'PENDING:1'
       }
-      const wrapper = await mountPage()
+      const wrapper = await mountPage({ page: 'sync' })
       const sync = useSyncStore()
       sync.status = { ...ONLINE, state: 'stuck', pending: 1 }
       await flushPromises()
@@ -642,7 +683,7 @@ describe('Settings › Account', () => {
       answers.sync_reset = () => {
         throw 'sync is not on'
       }
-      const wrapper = await mountPage()
+      const wrapper = await mountPage({ page: 'sync' })
       useSyncStore().status = { ...ONLINE, state: 'stuck' }
       await flushPromises()
 
@@ -654,7 +695,7 @@ describe('Settings › Account', () => {
 
     it('offers no resync while sync is off', async () => {
       answers.auth_status = SIGNED_IN
-      const wrapper = await mountPage()
+      const wrapper = await mountPage({ page: 'sync' })
       useSyncStore().status = { ...ONLINE, state: 'off' }
       await flushPromises()
 
@@ -678,7 +719,7 @@ describe('Settings › Account', () => {
           dismissedAt: null,
         },
       ]
-      const wrapper = await mountPage()
+      const wrapper = await mountPage({ page: 'sync' })
 
       expect(wrapper.find('[data-test="rejection-text"]').text()).toContain(
         'A row in invoice_exports (x9)',
@@ -686,7 +727,7 @@ describe('Settings › Account', () => {
     })
 
     it('shows no sync controls when signed out', async () => {
-      const wrapper = await mountPage()
+      const wrapper = await mountPage({ page: 'sync' })
 
       expect(wrapper.find('[data-test="sync-status-line"]').exists()).toBe(false)
       expect(wrapper.find('[data-test="sync-resync"]').exists()).toBe(false)

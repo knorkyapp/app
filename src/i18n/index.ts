@@ -604,6 +604,8 @@ const en = {
       tracking: 'Tracking',
       data: 'Data',
       integrations: 'Integrations',
+      sync: 'Sync',
+      api: 'AI & API',
     },
     search: {
       // kept short so it is not clipped in the narrow tree pane; `label` carries
@@ -820,6 +822,10 @@ const en = {
     accountSigningIn: 'Waiting for your browser…',
     accountSigningInDesc: 'Finish signing in in your browser, then come back here.',
     accountVia: 'Signed in via {server}.',
+    syncIntro: 'Keeps your data the same on every device where you are signed in.',
+    apiIntro: 'Let an AI assistant or your own scripts work with your data. Needs a paid plan.',
+    signInFirst: 'Sign in first to use this.',
+    signInFirstLink: 'Go to Account',
     accountProfile: 'Profile',
     accountProfileDesc: 'Change your name, password or email address on the login server.',
     accountProfileOpen: 'Edit profile',
@@ -1280,7 +1286,7 @@ const en = {
       discardDesc: 'Deletes everything on this device, then downloads your account’s data instead.',
       cancel: 'Cancel — stay signed in, don’t sync',
       cancelDesc:
-        'Nothing is uploaded or deleted. You can turn sync on later in Settings → Account.',
+        'Nothing is uploaded or deleted. You can turn sync on later in Settings → Account → Sync.',
       switchedTitle: 'A different account signed in here',
       switchedIntro:
         'The data on this device belongs to {previous}. It cannot be uploaded to the account you just signed in with.',
@@ -2157,6 +2163,8 @@ const de: typeof en = {
       tracking: 'Zeiterfassung',
       data: 'Daten',
       integrations: 'Integrationen',
+      sync: 'Synchronisierung',
+      api: 'KI & API',
     },
     search: {
       placeholder: 'Suchen…',
@@ -2375,6 +2383,11 @@ const de: typeof en = {
     accountSigningIn: 'Warte auf deinen Browser…',
     accountSigningInDesc: 'Schließe die Anmeldung im Browser ab und komm dann hierher zurück.',
     accountVia: 'Angemeldet über {server}.',
+    syncIntro: 'Hält deine Daten auf jedem Gerät gleich, auf dem du angemeldet bist.',
+    apiIntro:
+      'Lass einen KI-Assistenten oder deine eigenen Skripte mit deinen Daten arbeiten. Braucht einen bezahlten Tarif.',
+    signInFirst: 'Melde dich zuerst an, um das zu nutzen.',
+    signInFirstLink: 'Zum Konto',
     accountProfile: 'Profil',
     accountProfileDesc: 'Name, Passwort oder E-Mail-Adresse auf dem Anmeldeserver ändern.',
     accountProfileOpen: 'Profil bearbeiten',
@@ -2844,7 +2857,7 @@ const de: typeof en = {
         'Löscht alles auf diesem Gerät und lädt stattdessen die Daten deines Kontos herunter.',
       cancel: 'Abbrechen — angemeldet bleiben, nicht synchronisieren',
       cancelDesc:
-        'Es wird nichts hochgeladen oder gelöscht. Du kannst die Synchronisierung später unter Einstellungen → Konto einschalten.',
+        'Es wird nichts hochgeladen oder gelöscht. Du kannst die Synchronisierung später unter Einstellungen → Konto → Synchronisierung einschalten.',
       switchedTitle: 'Hier hat sich ein anderes Konto angemeldet',
       switchedIntro:
         'Die Daten auf diesem Gerät gehören zu {previous}. Sie können nicht in das Konto hochgeladen werden, mit dem du dich gerade angemeldet hast.',

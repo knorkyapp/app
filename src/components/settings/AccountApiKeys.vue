@@ -9,7 +9,7 @@ import ApiKeyCreatedDialog from './ApiKeyCreatedDialog.vue'
 import ApiKeyMeta from './ApiKeyMeta.vue'
 import ApiKeyNewForm from './ApiKeyNewForm.vue'
 
-// Settings → Account while signed in: the keys scripts call the REST API
+// Settings → AI & API while signed in: the keys scripts call the REST API
 // with. A new key is shown once, in a dialog; the list has only its first
 // characters. On a plan without the API, a short note instead.
 const { t } = useI18n()

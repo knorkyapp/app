@@ -20,7 +20,7 @@ import { useUiStore } from '@/stores/ui'
  *
  * The one place the resync's pending question is shown: the status bar is
  * always there, and the resync flow is the sync store's, shared with
- * Settings → Account — one dialog, one resync.
+ * Settings → Sync — one dialog, one resync.
  */
 const account = useAccountStore()
 const sync = useSyncStore()
@@ -91,7 +91,7 @@ const title = computed(() => {
     </button>
     <RouterLink
       v-if="rejections > 0"
-      to="/settings/account#sync-rejections"
+      to="/settings/sync#sync-rejections"
       class="sb-item sync-rejections"
       data-test="sync-rejections"
       :title="$t('sync.notSaved', rejections)"

@@ -155,7 +155,7 @@ describe('SyncIndicator', () => {
     const stub = wrapper
       .findAllComponents(RouterLinkStub)
       .find((c) => c.attributes('data-test') === 'sync-rejections')
-    expect(stub?.props('to')).toBe('/settings/account#sync-rejections')
+    expect(stub?.props('to')).toBe('/settings/sync#sync-rejections')
   })
 
   it('says nothing about refused changes when there are none', () => {

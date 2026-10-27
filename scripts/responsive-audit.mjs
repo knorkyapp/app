@@ -59,6 +59,7 @@ function routesFor(ids) {
   const settings = [
     'general',
     'account',
+    'api',
     'appearance',
     'backup',
     'clients',
@@ -70,6 +71,7 @@ function routesFor(ids) {
     'integrations',
     'keymap',
     'tags',
+    'sync',
     'tasks',
     'tracking',
     'workspaces',
