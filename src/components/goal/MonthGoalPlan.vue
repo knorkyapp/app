@@ -16,7 +16,7 @@ import type { ClientGoal } from '@/domain/types'
 // The expanded card's month: one heading that says which month and which
 // goal, the numbers that answer "where am I", then the calendar they came
 // from. The arrows, or a swipe across the numbers and the calendar, step back
-// through the months before this one.
+// through the months before this one, or ahead to the next to plan its days off.
 const props = defineProps<{
   goal: ClientGoal
   goalName: string
@@ -69,8 +69,8 @@ const now = () => new Date()
 const nav = useMonthNav(now)
 const workingDays = useMonthWorkingDays(() => nav.month.value)
 
-// this month's total is the live one the card is given; a past month's is
-// what its days add up to
+// this month's total is the live one the card is given; another month's is
+// what its days add up to (none yet, for the month ahead)
 const shownMs = computed(() =>
   nav.isCurrent.value ? props.monthMs : trackedInMonth(props.daily, monthKeyOf(nav.month.value)),
 )
@@ -149,7 +149,7 @@ const swipe = useSwipe(swipeArea, () => ({
       :style="{ '--swipe-x': `${swipe.offset.value.x}px` }"
       data-test="goal-month-swipe"
     >
-      <MonthGoalStats :plan="plan" :month-ms="shownMs" :past="!nav.isCurrent.value" />
+      <MonthGoalStats :plan="plan" :month-ms="shownMs" :past="nav.isPast.value" />
       <MonthGoalGrid :days="plan.days" />
       <p class="grid-hint">{{ $t('goal.dayToggleHint') }}</p>
     </div>
