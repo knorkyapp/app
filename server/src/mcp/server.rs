@@ -17,6 +17,7 @@ use super::answer;
 use super::auth::McpUser;
 use crate::capabilities::Capabilities;
 use crate::ops::args::*;
+use crate::ops::channel::Channel;
 use crate::ops::daylog;
 use crate::ops::earnings;
 use crate::ops::entries;
@@ -114,6 +115,7 @@ impl Tools {
             &self.columns,
             &self.default_capabilities,
             &user,
+            Channel::Assistant,
             &args.project_id,
             &args.title,
             args.notes.as_deref(),
@@ -143,6 +145,7 @@ impl Tools {
             &self.columns,
             &self.default_capabilities,
             &user,
+            Channel::Assistant,
             &args.task_id,
             &args.title,
         )
@@ -170,6 +173,7 @@ impl Tools {
             &self.columns,
             &self.default_capabilities,
             &user,
+            Channel::Assistant,
             &args.task_id,
             args.note.as_deref(),
             args.keep_others_running.unwrap_or(false),
@@ -198,6 +202,7 @@ impl Tools {
             &self.columns,
             &self.default_capabilities,
             &user,
+            Channel::Assistant,
             &args.task_id,
             args.note.as_deref(),
         )
@@ -221,7 +226,14 @@ impl Tools {
     ) -> Result<CallToolResult, McpError> {
         let user = user(&ctx)?;
         respond(
-            timers::stop_all(&self.pool, &self.columns, &self.default_capabilities, &user).await,
+            timers::stop_all(
+                &self.pool,
+                &self.columns,
+                &self.default_capabilities,
+                &user,
+                Channel::Assistant,
+            )
+            .await,
         )
     }
 
@@ -258,6 +270,7 @@ impl Tools {
             &self.columns,
             &self.default_capabilities,
             &user,
+            Channel::Assistant,
             args.note.as_deref(),
         )
         .await;
@@ -286,6 +299,7 @@ impl Tools {
                 &self.columns,
                 &self.default_capabilities,
                 &user,
+                Channel::Assistant,
                 resume,
             )
             .await,
@@ -312,6 +326,7 @@ impl Tools {
             &self.columns,
             &self.default_capabilities,
             &user,
+            Channel::Assistant,
             &args.task_id,
             args.done,
         )
@@ -378,6 +393,7 @@ impl Tools {
             &self.columns,
             &self.default_capabilities,
             &user,
+            Channel::Assistant,
             &args,
             clock::now(),
         )
@@ -405,6 +421,7 @@ impl Tools {
             &self.columns,
             &self.default_capabilities,
             &user,
+            Channel::Assistant,
             &args,
             clock::now(),
         )
@@ -432,6 +449,7 @@ impl Tools {
             &self.columns,
             &self.default_capabilities,
             &user,
+            Channel::Assistant,
             &args,
             clock::now(),
         )
@@ -472,6 +490,7 @@ impl Tools {
             &self.columns,
             &self.default_capabilities,
             &user,
+            Channel::Assistant,
             &args.date,
             args.working,
         )

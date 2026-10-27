@@ -827,3 +827,28 @@ async fn parallel_starts_on_one_task_open_exactly_one_entry() {
         assert!(!stop.is_error, "{}", stop.text);
     }
 }
+
+#[tokio::test]
+async fn a_timer_the_api_owns_reads_started_by_api() {
+    let h = McpHarness::start().await;
+    let user = unique_user_id("mcp");
+    let c = seed_catalog(&h, &user).await;
+    let token = h.token(&user);
+    let started = h
+        .call(&token, "start_timer", json!({"task_id": c.open}))
+        .await;
+    assert!(!started.is_error, "{}", started.text);
+    let entry = open_entries_of(&h, &c.open).await[0]["id"]
+        .as_str()
+        .expect("the running entry's id")
+        .to_string();
+    common::banker::hand_to_api(&h, "time_entries", &entry).await;
+
+    let answer = h.call(&token, "get_running_timers", json!({})).await;
+
+    assert_eq!(
+        answer.json["running"][0]["started_by"], "api",
+        "{}",
+        answer.text
+    );
+}

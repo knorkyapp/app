@@ -13,6 +13,7 @@ use chrono_tz::Tz;
 use serde_json::{json, Value};
 use sqlx::{PgConnection, PgPool};
 
+use super::channel::Channel;
 use super::clock::{self, hm, in_zone, iso, local_date, minutes, new_id};
 use super::error::OpError;
 use super::totals::{refused, timezone};
@@ -264,6 +265,7 @@ pub async fn add(
     columns: &Columns,
     default: &Capabilities,
     user: &str,
+    channel: Channel,
     args: &AddEntryArgs,
     now: DateTime<Utc>,
 ) -> Result<Value, OpError> {
@@ -284,7 +286,7 @@ pub async fn add(
     let duration_ms =
         (clock::parse(&end).unwrap() - clock::parse(&start).unwrap()).num_milliseconds();
     let id = new_id();
-    let mut writer = Writer::new(user, columns, default);
+    let mut writer = Writer::new(user, channel, columns, default);
     writer
         .put(
             &mut tx,
@@ -318,6 +320,7 @@ pub async fn update(
     columns: &Columns,
     default: &Capabilities,
     user: &str,
+    channel: Channel,
     args: &UpdateEntryArgs,
     now: DateTime<Utc>,
 ) -> Result<Value, OpError> {
@@ -389,7 +392,7 @@ pub async fn update(
     let changed = !data.is_empty();
     if changed {
         data.insert("updated_at".into(), json!(iso(now)));
-        let mut writer = Writer::new(user, columns, default);
+        let mut writer = Writer::new(user, channel, columns, default);
         writer
             .patch(&mut tx, "time_entries", &entry.id, Value::Object(data))
             .await?;
@@ -420,6 +423,7 @@ pub async fn delete(
     columns: &Columns,
     default: &Capabilities,
     user: &str,
+    channel: Channel,
     args: &DeleteEntryArgs,
     now: DateTime<Utc>,
 ) -> Result<Value, OpError> {
@@ -427,7 +431,7 @@ pub async fn delete(
     let mut tx = pool.begin().await?;
     let entry = lock_entry(&mut tx, user, &args.entry_id).await?;
     let stamp = iso(now);
-    let mut writer = Writer::new(user, columns, default);
+    let mut writer = Writer::new(user, channel, columns, default);
     writer
         .patch(
             &mut tx,
