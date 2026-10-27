@@ -13,18 +13,23 @@ export const API_DEVICE_ID = 'api'
 /** The label key for a timer this device does not own. */
 export function elsewhereLabelKey(
   e: Pick<TimeEntry, 'ownerDeviceId'>,
-): 'timer.runningViaAssistant' | 'timer.runningElsewhere' {
-  return e.ownerDeviceId === ASSISTANT_DEVICE_ID
-    ? 'timer.runningViaAssistant'
-    : 'timer.runningElsewhere'
+): 'timer.runningViaAssistant' | 'timer.runningViaApi' | 'timer.runningElsewhere' {
+  if (e.ownerDeviceId === ASSISTANT_DEVICE_ID) return 'timer.runningViaAssistant'
+  if (e.ownerDeviceId === API_DEVICE_ID) return 'timer.runningViaApi'
+  return 'timer.runningElsewhere'
 }
 
 /** The label key for who made a change, seen from `thisDevice`. */
 export function changeAuthorKey(
   deviceId: string,
   thisDevice: string | null,
-): 'changeHistory.thisDevice' | 'changeHistory.assistant' | 'changeHistory.otherDevice' {
+):
+  | 'changeHistory.thisDevice'
+  | 'changeHistory.assistant'
+  | 'changeHistory.api'
+  | 'changeHistory.otherDevice' {
   if (deviceId === thisDevice) return 'changeHistory.thisDevice'
   if (deviceId === ASSISTANT_DEVICE_ID) return 'changeHistory.assistant'
+  if (deviceId === API_DEVICE_ID) return 'changeHistory.api'
   return 'changeHistory.otherDevice'
 }
