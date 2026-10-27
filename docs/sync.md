@@ -229,7 +229,7 @@ The current version is 4. The server holds it in
 | Header            | Value                                                                |
 | ----------------- | -------------------------------------------------------------------- |
 | `Authorization`   | `Bearer <Logto access token>`                                        |
-| `X-Sync-Protocol` | `4`                                                                  |
+| `X-Sync-Protocol` | `5`                                                                  |
 | `X-Sync-Device`   | The app's device id, the same value it writes into `owner_device_id` |
 | `X-Sync-Client`   | PowerSync's client id for this database (`powersync_client_id()`)    |
 
@@ -374,6 +374,9 @@ day. Its ids are random, as everywhere, so two devices that change the same day
 while offline write two rows. There is no unique key to refuse the second one.
 The app reads the row written last (`updated_at`, then `id`), and its next
 change to that day writes every row of the day (`src/storage/sql/workingDays.ts`).
+Since server migration 0014, desktop migration 7 and protocol 5, a row also
+holds the day's own time (`minutes`, NULL for none): the month plan asks that
+day for exactly that and spreads the rest of the goal over the other days.
 
 ### The change log
 

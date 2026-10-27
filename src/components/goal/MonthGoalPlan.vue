@@ -7,6 +7,7 @@ import { useMonthWorkingDays } from '@/composables/useMonthWorkingDays'
 import { useMonthNav } from '@/composables/useMonthNav'
 import { useSwipe } from '@/composables/useSwipe'
 import { useSettingsStore } from '@/stores/settings'
+import { useWorkingDaysStore } from '@/stores/workingDays'
 import GoalSwitch from '@/components/GoalSwitch.vue'
 import MonthGoalGrid from './MonthGoalGrid.vue'
 import MonthGoalStats from './MonthGoalStats.vue'
@@ -68,6 +69,8 @@ const now = () => new Date()
 
 const nav = useMonthNav(now)
 const workingDays = useMonthWorkingDays(() => nav.month.value)
+const workingDaysStore = useWorkingDaysStore()
+const ownTimes = computed(() => workingDaysStore.ownTimesOf(monthKeyOf(nav.month.value)))
 
 // this month's total is the live one the card is given; another month's is
 // what its days add up to (none yet, for the month ahead)
@@ -76,7 +79,15 @@ const shownMs = computed(() =>
 )
 
 const plan = computed(() =>
-  monthPlan(shownMs.value, planGoal.value, workingDays.value, props.daily, now(), nav.month.value),
+  monthPlan(
+    shownMs.value,
+    planGoal.value,
+    workingDays.value,
+    props.daily,
+    now(),
+    nav.month.value,
+    ownTimes.value,
+  ),
 )
 
 const monthTitle = computed(() =>

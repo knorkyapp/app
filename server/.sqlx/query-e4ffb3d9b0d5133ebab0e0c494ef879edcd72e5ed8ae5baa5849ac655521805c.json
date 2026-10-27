@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, working FROM working_days\n         WHERE user_id = $1 AND day = $2 AND deleted_at IS NULL\n         ORDER BY updated_at DESC, id DESC\n         FOR UPDATE",
+  "query": "SELECT id, working, minutes FROM working_days\n         WHERE user_id = $1 AND day = $2 AND deleted_at IS NULL\n         ORDER BY updated_at DESC, id DESC\n         FOR UPDATE",
   "describe": {
     "columns": [
       {
@@ -24,6 +24,17 @@
             "name": "working"
           }
         }
+      },
+      {
+        "ordinal": 2,
+        "name": "minutes",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "working_days",
+            "name": "minutes"
+          }
+        }
       }
     ],
     "parameters": {
@@ -34,8 +45,9 @@
     },
     "nullable": [
       false,
-      false
+      false,
+      true
     ]
   },
-  "hash": "4bd1a841a1527d8d79e308683b9e784490785021df58f3423caafc4538d18d6d"
+  "hash": "e4ffb3d9b0d5133ebab0e0c494ef879edcd72e5ed8ae5baa5849ac655521805c"
 }

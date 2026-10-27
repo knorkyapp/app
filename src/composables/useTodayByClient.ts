@@ -104,6 +104,7 @@ export function useTodayByClient(rows: Ref<TodayRow[]>, now: Ref<number>) {
               client.goals,
               workingDays.workingDaysOf(monthKeyOf(at)),
               at,
+              workingDays.ownTimesOf(monthKeyOf(at)),
             )
           : []
         return {

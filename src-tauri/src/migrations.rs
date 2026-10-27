@@ -795,6 +795,34 @@ mod tests {
     }
 
     #[test]
+    fn migration_seven_adds_the_own_time_and_moves_it_out_of_extra() {
+        // A file at migration 6: one day as every desktop has it, one whose
+        // own time arrived from sync before this build knew the column.
+        let c = Connection::open_in_memory().unwrap();
+        run(&c, &MIGRATIONS[..6]).unwrap();
+        c.execute_batch(
+            "INSERT INTO working_days (id, day, working, created_at, updated_at)
+               VALUES ('d1', '2026-11-02', 0, 't', 't');
+             INSERT INTO working_days (id, day, working, created_at, updated_at, _extra)
+               VALUES ('d2', '2026-11-03', 1, 't', 't', '{\"minutes\":240,\"later\":1}');",
+        )
+        .unwrap();
+
+        assert_eq!(run(&c, &MIGRATIONS[..7]).unwrap(), 7);
+
+        let row = |id: &str| -> (i64, Option<i64>, Option<String>) {
+            c.query_row(
+                "SELECT working, minutes, _extra FROM working_days WHERE id = ?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap()
+        };
+        assert_eq!(row("d1"), (0, None, None));
+        assert_eq!(row("d2"), (1, Some(240), Some("{\"later\":1}".into())));
+    }
+
+    #[test]
     fn migration_five_lets_a_task_hold_several_issues_of_one_tracker() {
         // A file at migration 4, with a task linked to one Linear issue.
         let c = Connection::open_in_memory().unwrap();

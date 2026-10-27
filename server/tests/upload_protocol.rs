@@ -54,7 +54,7 @@ async fn no_token_is_401() {
 /// server.
 #[tokio::test]
 async fn another_protocol_version_is_426() {
-    for version in ["3", "5"] {
+    for version in ["4", "6"] {
         assert_ne!(version, PROTOCOL);
         assert_eq!(
             status_for(version).await,

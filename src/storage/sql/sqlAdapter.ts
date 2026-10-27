@@ -113,8 +113,7 @@ export function createSqlAdapter(
     latestFinishedBreak: () => breaks.latestFinishedBreak(ctx),
     listBreaks: (fromIso, toIso) => breaks.listBreaks(ctx, fromIso, toIso),
     listWorkingDays: () => workingDays.listWorkingDays(ctx),
-    setWorkingDay: (day, working, minutes) =>
-      workingDays.setWorkingDay(ctx, day, working, minutes),
+    setWorkingDay: (day, working, minutes) => workingDays.setWorkingDay(ctx, day, working, minutes),
 
     search: (query) => search.search(ctx, query),
 

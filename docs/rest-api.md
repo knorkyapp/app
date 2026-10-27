@@ -60,7 +60,7 @@ there. The parameter names and rules are those of the MCP tools.
 | `GET /reports/totals`           | tracked time between two dates, grouped                                          |
 | `GET /reports/goals`            | progress against the monthly goals                                               |
 | `GET /reports/earnings`         | money per client and month                                                       |
-| `PUT /working-days/{date}`      | a working day or a day off (`working`)                                           |
+| `PUT /working-days/{date}`      | a working day or a day off (`working`), or a day's own time (`minutes`)          |
 
 The full description, with every parameter, is the OpenAPI document at
 `GET /api/v1/openapi.json` (no key needed). Import it into Postman,
@@ -109,6 +109,8 @@ Working days:
 ```sh
 curl -X PUT -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
   -d '{"working": false}' "$API/working-days/2026-12-24"
+# only 4 hours on that day; the rest of the goal spreads over the other days
+curl -X PUT -H "Authorization: Bearer $KEY" -H "Content-Type: application/json"   -d '{"working": true, "minutes": 240}' "$API/working-days/2026-12-23"
 ```
 
 ## Timers started through the API

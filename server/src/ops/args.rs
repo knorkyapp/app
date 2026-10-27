@@ -97,6 +97,12 @@ pub struct SetWorkingDay {
     pub date: String,
     /// true makes it a working day, false a day off.
     pub working: bool,
+    /// The day's own time in whole minutes (1 to 1440), only with working:
+    /// true. The month plan then asks this day for exactly that and spreads
+    /// the rest of the goal over the other working days. Leave it out to
+    /// spread the goal over this day too, which also takes an own time away.
+    #[serde(default)]
+    pub minutes: Option<i64>,
 }
 
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]

@@ -5,6 +5,7 @@ mod common;
 use chrono::Utc;
 use common::mcp::{seed_catalog, McpHarness};
 use common::unique_user_id;
+use common::upload::{new_id, put};
 use serde_json::{json, Value};
 
 async fn rows_of(h: &McpHarness, user: &str, day: &str) -> Vec<i64> {
@@ -51,7 +52,7 @@ async fn switching_a_day_writes_one_row_and_reuses_it() {
     assert!(!off.is_error, "{}", off.text);
     assert_eq!(
         off.json,
-        json!({"date": friday, "working": false, "changed": true})
+        json!({"date": friday, "working": false, "minutes": null, "changed": true})
     );
     assert_eq!(again.json["changed"], false);
     assert_eq!(back.json["changed"], true);
@@ -98,6 +99,115 @@ async fn a_day_off_today_shows_in_the_goal_progress() {
         .await;
 
     assert_eq!(progress.json["today_is_working_day"], false);
+}
+
+async fn minutes_of(h: &McpHarness, user: &str, day: &str) -> Vec<Option<i64>> {
+    sqlx::query_scalar(
+        "SELECT minutes FROM working_days WHERE user_id = $1 AND day = $2 AND deleted_at IS NULL",
+    )
+    .bind(user)
+    .bind(day)
+    .fetch_all(&h.inner.pool)
+    .await
+    .expect("reading own times back")
+}
+
+#[tokio::test]
+async fn a_working_day_keeps_its_own_time_until_switched_without_one() {
+    let h = McpHarness::start().await;
+    let user = unique_user_id("mcp-days");
+    let token = h.token(&user);
+    let tuesday = "2026-10-13";
+    let call = |args: Value| {
+        let (h, token) = (&h, &token);
+        async move { h.call(token, "set_working_day", args).await }
+    };
+
+    let set = call(json!({"date": tuesday, "working": true, "minutes": 240})).await;
+    let same = call(json!({"date": tuesday, "working": true, "minutes": 240})).await;
+    assert_eq!(minutes_of(&h, &user, tuesday).await, [Some(240)]);
+    let plain = call(json!({"date": tuesday, "working": true})).await;
+
+    assert!(!set.is_error, "{}", set.text);
+    assert_eq!(
+        set.json,
+        json!({"date": tuesday, "working": true, "minutes": 240, "changed": true})
+    );
+    assert_eq!(same.json["changed"], false);
+    assert_eq!(plain.json["changed"], true);
+    assert_eq!(
+        minutes_of(&h, &user, tuesday).await,
+        [None],
+        "the same row, own time gone"
+    );
+}
+
+#[tokio::test]
+async fn an_own_time_needs_a_working_day_and_fits_in_one() {
+    let h = McpHarness::start().await;
+    let user = unique_user_id("mcp-days");
+    let token = h.token(&user);
+    for (args, sentence) in [
+        (
+            json!({"date": "2026-10-13", "working": false, "minutes": 60}),
+            "minutes needs working: true; a day off has no own time.",
+        ),
+        (
+            json!({"date": "2026-10-13", "working": true, "minutes": 0}),
+            "minutes must be a whole number from 1 to 1440.",
+        ),
+        (
+            json!({"date": "2026-10-13", "working": true, "minutes": 1441}),
+            "minutes must be a whole number from 1 to 1440.",
+        ),
+    ] {
+        let answer = h.call(&token, "set_working_day", args).await;
+        assert!(answer.is_error);
+        assert_eq!(answer.text, sentence);
+    }
+    assert!(minutes_of(&h, &user, "2026-10-13").await.is_empty());
+}
+
+#[tokio::test]
+async fn todays_own_time_is_todays_share_in_the_goal_progress() {
+    let h = McpHarness::start().await;
+    let user = unique_user_id("mcp-days");
+    let c = seed_catalog(&h, &user).await;
+    let t = "2026-10-01T08:00:00.000Z";
+    h.inner
+        .upload_ok(
+            &c.device,
+            json!([put(
+                1,
+                "client_goals",
+                &new_id("goal"),
+                json!({"client_id": c.client, "label": "", "minutes": 6000,
+                       "created_at": t, "updated_at": t})
+            )]),
+        )
+        .await;
+    let token = h.token(&user);
+    let today = Utc::now().date_naive().to_string();
+
+    h.call(
+        &token,
+        "set_working_day",
+        json!({"date": today, "working": true, "minutes": 150}),
+    )
+    .await;
+    let progress = h
+        .call(&token, "get_goal_progress", json!({"timezone": "UTC"}))
+        .await;
+
+    assert_eq!(progress.json["today_is_working_day"], true);
+    let goals: Vec<&Value> = progress.json["clients"]
+        .as_array()
+        .expect("clients")
+        .iter()
+        .flat_map(|c| c["goals"].as_array().expect("goals"))
+        .collect();
+    assert_eq!(goals.len(), 1, "{}", progress.text);
+    assert_eq!(goals[0]["today_share_minutes"], 150);
 }
 
 #[tokio::test]

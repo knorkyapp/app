@@ -2,8 +2,9 @@
 //! asks of today and of each working day after it. The app's month plan
 //! (`monthPlan` in `src/utils/workGoal.ts`), so the AI and the app agree:
 //! a client's time counts on the local day it started, running timers with
-//! their credit so far, and the working days are Monday to Friday unless
-//! the user switched a day in the month plan.
+//! their credit so far, the working days are Monday to Friday unless the
+//! user switched a day in the month plan, and a day with an own time asks
+//! for exactly that, the rest of the goal spread over the other days.
 
 use std::collections::HashMap;
 
@@ -126,8 +127,20 @@ pub struct GoalPlan {
     pub per_day_ms: f64,
 }
 
-/// `monthPlan`'s arithmetic. `month_ms` includes `today_ms`; `days_left`
-/// counts the working days from today on, today included when it is one.
+/// The working days from today on, as the plan spreads a goal over them:
+/// whether today is one and its own time, what the own times after today
+/// add up to, and how many days after today have none.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Ahead {
+    pub today_working: bool,
+    pub today_own_ms: Option<f64>,
+    pub own_after_ms: f64,
+    pub spread_after: u32,
+}
+
+/// `monthPlan`'s arithmetic with no own times. `month_ms` includes
+/// `today_ms`; `days_left` counts the working days from today on, today
+/// included when it is one.
 pub fn plan(
     month_ms: f64,
     today_ms: f64,
@@ -135,24 +148,40 @@ pub fn plan(
     days_left: u32,
     today_working: bool,
 ) -> GoalPlan {
+    let ahead = Ahead {
+        today_working,
+        today_own_ms: None,
+        own_after_ms: 0.0,
+        spread_after: days_left - u32::from(today_working && days_left > 0),
+    };
+    plan_ahead(month_ms, today_ms, target_minutes, &ahead)
+}
+
+/// `monthPlan`'s arithmetic. `month_ms` includes `today_ms`. A day with an
+/// own time asks for exactly that; what the goal still misses beyond the own
+/// times ahead is spread over today and the other days after it.
+pub fn plan_ahead(month_ms: f64, today_ms: f64, target_minutes: i64, ahead: &Ahead) -> GoalPlan {
     let target_ms = target_minutes as f64 * MINUTE_MS;
     let remaining_ms = (target_ms - month_ms).max(0.0);
     // Hours on a day off count for the month, but there is no share of
     // today's for them to come off.
+    let today_working = ahead.today_working;
     let today_ms = if today_working { today_ms } else { 0.0 };
-    let start_share_ms = if days_left > 0 {
-        (target_ms - month_ms + today_ms).max(0.0) / f64::from(days_left)
-    } else {
-        0.0
+    let start_share_ms = match (today_working, ahead.today_own_ms) {
+        (false, _) => 0.0,
+        (true, Some(own)) => own,
+        (true, None) => {
+            (target_ms - month_ms + today_ms - ahead.own_after_ms).max(0.0)
+                / f64::from(ahead.spread_after + 1)
+        }
     };
     let today_left_ms = if today_working {
         (start_share_ms - today_ms).max(0.0)
     } else {
         0.0
     };
-    let after_today = days_left - u32::from(today_working && days_left > 0);
-    let per_day_ms = if after_today > 0 {
-        (remaining_ms - today_left_ms) / f64::from(after_today)
+    let per_day_ms = if ahead.spread_after > 0 {
+        (remaining_ms - today_left_ms - ahead.own_after_ms).max(0.0) / f64::from(ahead.spread_after)
     } else {
         today_left_ms
     };
@@ -160,10 +189,37 @@ pub fn plan(
         target_ms,
         remaining_ms,
         reached: month_ms >= target_ms,
-        today_share_ms: if today_working { start_share_ms } else { 0.0 },
+        today_share_ms: start_share_ms,
         today_left_ms,
         per_day_ms,
     }
+}
+
+/// The days from `today` on, out of `days` (`working_days`), with the own
+/// times `own` gives some of them; one on a day off counts for nothing.
+pub fn ahead_of(
+    days: &[(NaiveDate, bool)],
+    own: &HashMap<NaiveDate, f64>,
+    today: NaiveDate,
+) -> Ahead {
+    let mut ahead = Ahead {
+        today_working: false,
+        today_own_ms: None,
+        own_after_ms: 0.0,
+        spread_after: 0,
+    };
+    for (day, _) in days.iter().filter(|(d, w)| *d >= today && *w) {
+        let own_ms = own.get(day).copied();
+        if *day == today {
+            ahead.today_working = true;
+            ahead.today_own_ms = own_ms;
+        } else if let Some(ms) = own_ms {
+            ahead.own_after_ms += ms;
+        } else {
+            ahead.spread_after += 1;
+        }
+    }
+    ahead
 }
 
 /// Every day of `today`'s month (any day of it), each with whether it is a working day:
@@ -181,15 +237,18 @@ pub fn working_days(today: NaiveDate, changed: &HashMap<String, bool>) -> Vec<(N
         .collect()
 }
 
-/// The days of `month` ("YYYY-MM") the user switched, the newest row of a
-/// day counting as the app does.
-async fn changed_days(
-    pool: &PgPool,
-    user: &str,
-    month: &str,
-) -> Result<HashMap<String, bool>, sqlx::Error> {
+/// What the user changed about the days of a month: which are working days,
+/// and the own time of some of them.
+struct Changed {
+    working: HashMap<String, bool>,
+    own: HashMap<NaiveDate, f64>,
+}
+
+/// The days of `month` ("YYYY-MM") the user switched or gave an own time,
+/// the newest row of a day counting as the app does.
+async fn changed_days(pool: &PgPool, user: &str, month: &str) -> Result<Changed, sqlx::Error> {
     let rows = sqlx::query!(
-        "SELECT DISTINCT ON (day) day, working FROM working_days
+        "SELECT DISTINCT ON (day) day, working, minutes FROM working_days
          WHERE user_id = $1 AND deleted_at IS NULL AND left(day, 7) = $2
          ORDER BY day, updated_at DESC, id DESC",
         user,
@@ -197,7 +256,22 @@ async fn changed_days(
     )
     .fetch_all(pool)
     .await?;
-    Ok(rows.into_iter().map(|r| (r.day, r.working != 0)).collect())
+    let mut changed = Changed {
+        working: HashMap::new(),
+        own: HashMap::new(),
+    };
+    for r in rows {
+        let working = r.working != 0;
+        if let (true, Some(minutes), Ok(day)) = (
+            working,
+            r.minutes,
+            NaiveDate::parse_from_str(&r.day, "%Y-%m-%d"),
+        ) {
+            changed.own.insert(day, minutes as f64 * MINUTE_MS);
+        }
+        changed.working.insert(r.day, working);
+    }
+    Ok(changed)
 }
 
 /// `ms` as whole minutes and `h:mm`, under `<name>_minutes` and `<name>_hm`.
@@ -271,7 +345,7 @@ async fn past(
 ) -> Result<Value, OpError> {
     let tz = totals::timezone(&args.timezone)?;
     let month = first.format("%Y-%m").to_string();
-    let days = working_days(first, &changed_days(pool, user, &month).await?);
+    let days = working_days(first, &changed_days(pool, user, &month).await?.working);
     let last = days[days.len() - 1].0;
     let (from, to) = day_range(first, last, tz);
     let mut tracked: HashMap<String, i64> = HashMap::new();
@@ -354,8 +428,10 @@ pub async fn progress(
         _ => return Err(totals::refused("week_start must be monday or sunday.")),
     };
     let month = this_month;
-    let days = working_days(today, &changed_days(pool, user, &month).await?);
-    let today_working = days.iter().any(|(d, w)| *d == today && *w);
+    let changed = changed_days(pool, user, &month).await?;
+    let days = working_days(today, &changed.working);
+    let ahead = ahead_of(&days, &changed.own, today);
+    let today_working = ahead.today_working;
     let days_left = days.iter().filter(|(d, w)| *d >= today && *w).count() as u32;
     let total_days = days.iter().filter(|(_, w)| *w).count();
 
@@ -403,13 +479,7 @@ pub async fn progress(
             let goals: Vec<Value> = goals
                 .iter()
                 .map(|g| {
-                    let p = plan(
-                        month_ms as f64,
-                        today_ms as f64,
-                        g.minutes,
-                        days_left,
-                        today_working,
-                    );
+                    let p = plan_ahead(month_ms as f64, today_ms as f64, g.minutes, &ahead);
                     let mut out = goal_json(g, &p);
                     let catch_up = catch_up_week(
                         g.minutes,
@@ -510,6 +580,70 @@ mod tests {
         let p = plan(0.0, 0.0, 1800, 0, false);
         close(p.per_day_ms, 0.0);
         close(p.remaining_ms, 30.0 * H);
+    }
+
+    // The cases of `monthPlan with own times` in src/utils/workGoal.test.ts.
+
+    #[test]
+    fn a_days_own_time_leaves_the_rest_to_the_other_days() {
+        // 5 h set for one day ahead; 15 h over today and the 8 others
+        let ahead = Ahead {
+            today_working: true,
+            today_own_ms: None,
+            own_after_ms: 5.0 * H,
+            spread_after: 8,
+        };
+        let p = plan_ahead(10.0 * H, 0.0, 1800, &ahead);
+        close(p.today_share_ms, 15.0 * H / 9.0);
+        close(p.per_day_ms, 15.0 * H / 9.0);
+    }
+
+    #[test]
+    fn todays_own_time_is_todays_share() {
+        let ahead = Ahead {
+            today_working: true,
+            today_own_ms: Some(4.0 * H),
+            own_after_ms: 0.0,
+            spread_after: 9,
+        };
+        let p = plan_ahead(10.0 * H, 1.0 * H, 1800, &ahead);
+        close(p.today_share_ms, 4.0 * H);
+        close(p.today_left_ms, 3.0 * H);
+        close(p.per_day_ms, 17.0 * H / 9.0);
+    }
+
+    #[test]
+    fn own_times_beyond_whats_missing_spare_the_other_days() {
+        let ahead = Ahead {
+            today_working: true,
+            today_own_ms: None,
+            own_after_ms: 24.0 * H,
+            spread_after: 7,
+        };
+        let p = plan_ahead(10.0 * H, 0.0, 1800, &ahead);
+        close(p.today_share_ms, 0.0);
+        close(p.per_day_ms, 0.0);
+    }
+
+    #[test]
+    fn the_days_ahead_split_into_own_times_and_spread_ones() {
+        let today = NaiveDate::from_ymd_opt(2026, 7, 20).unwrap();
+        let days = working_days(today, &HashMap::new());
+        let own = HashMap::from([
+            (NaiveDate::from_ymd_opt(2026, 7, 21).unwrap(), 5.0 * H),
+            (NaiveDate::from_ymd_opt(2026, 7, 1).unwrap(), 1.0 * H), // past: not ahead
+            (NaiveDate::from_ymd_opt(2026, 7, 25).unwrap(), 2.0 * H), // a Saturday off: none
+        ]);
+        let ahead = ahead_of(&days, &own, today);
+        assert_eq!(
+            ahead,
+            Ahead {
+                today_working: true,
+                today_own_ms: None,
+                own_after_ms: 5.0 * H,
+                spread_after: 8
+            }
+        );
     }
 
     #[test]

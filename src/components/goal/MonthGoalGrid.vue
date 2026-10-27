@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { metDayShare, type MonthPlanDay } from '@/utils/workGoal'
 import { weekdayIndex } from '@/utils/week'
@@ -8,6 +8,7 @@ import { useSettingsStore } from '@/stores/settings'
 import { useWorkingDaysStore } from '@/stores/workingDays'
 import { useToastsStore } from '@/stores/toasts'
 import MonthGoalDay from './MonthGoalDay.vue'
+import DayTimeDialog from './DayTimeDialog.vue'
 
 // The month plan's calendar: a week per row, from the configured first day.
 const props = defineProps<{ days: MonthPlanDay[] }>()
@@ -30,6 +31,20 @@ const weekdayNames = computed(() => {
 async function toggle(dateKey: string) {
   try {
     await workingDays.toggle(dateKey)
+  } catch (e) {
+    toasts.show({ message: t('goal.dayToggleFailed', { message: (e as Error).message }) })
+  }
+}
+
+// a long press opens the day's own time; saving it works like a tap does
+const editing = ref<MonthPlanDay | null>(null)
+
+async function saveOwnTime(minutes: number | null) {
+  const day = editing.value
+  editing.value = null
+  if (!day) return
+  try {
+    await workingDays.setOwnTime(day.dateKey, minutes)
   } catch (e) {
     toasts.show({ message: t('goal.dayToggleFailed', { message: (e as Error).message }) })
   }
@@ -72,6 +87,7 @@ const cells = computed(() => {
     const parts = [df.format(new Date(d.dateKey))]
     if (started) parts.push(`${fmt.duration(d.trackedMs)} ${t('goal.dayTracked')}`)
     if (d.planMs !== null) parts.push(`${fmt.duration(d.planMs)} ${t('goal.dayPlanned')}`)
+    if (d.ownMs !== null) parts.push(`${fmt.duration(d.ownMs)} ${t('goal.dayOwn')}`)
     if (!d.isWorking) parts.push(t('goal.dayOff'))
     if (won) parts.push(t('goal.dayShareMet'))
 
@@ -89,6 +105,15 @@ const cells = computed(() => {
       :day="d"
       :column="d.dayOfMonth === 1 ? columnOf(d) : undefined"
       @toggle="toggle(d.dateKey)"
+      @edit="editing = d"
+    />
+    <DayTimeDialog
+      v-if="editing"
+      :date-key="editing.dateKey"
+      :own-minutes="editing.ownMs === null ? null : Math.round(editing.ownMs / 60_000)"
+      :plan-ms="editing.isWorking ? (editing.ownMs ?? editing.planMs) : null"
+      @save="saveOwnTime"
+      @cancel="editing = null"
     />
   </div>
 </template>
