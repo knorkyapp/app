@@ -326,7 +326,8 @@ export interface Repository {
 
   // working days — the month plan's changed days (see src/stores/workingDays.ts)
   listWorkingDays(): Promise<WorkingDay[]> // one per day, the newest where a day has several, by day
-  setWorkingDay(day: string, working: boolean): Promise<WorkingDay> // day: YYYY-MM-DD, local
+  // day: YYYY-MM-DD, local; minutes: the working day's own time, null to spread the goal over it
+  setWorkingDay(day: string, working: boolean, minutes?: number | null): Promise<WorkingDay>
 
   // search
   search(query: string): Promise<SearchResult[]>

@@ -227,7 +227,11 @@ export interface MonthPlanDay extends MonthDay {
    * Today's is its share less what is already tracked on it, never below 0.
    */
   planMs: number | null
-  /** How the tracked time compares to `normPerDayMs`; days already under way. */
+  /** The own time the user set for this working day; null when the plan
+   *  spreads the goal over it. */
+  ownMs: number | null
+  /** How the tracked time compares to the day's norm: its own time, or
+   *  `normPerDayMs`; days already under way. */
   tier: DayGoalTier
 }
 
@@ -249,7 +253,8 @@ export interface MonthPlan {
    * today it is what today still owes; 0 once reached or with no days left.
    */
   perDayMs: number
-  /** monthlyMs ÷ workingDaysTotal — the even pace a past day is judged by. */
+  /** What the month leaves each working day without an own time, spread
+   *  evenly — the pace such a past day is judged by. */
   normPerDayMs: number
   /**
    * Today's share as the day began: what was missing at midnight, over the
@@ -277,45 +282,67 @@ export function monthPlan(
   daily: ReadonlyMap<string, number> | undefined,
   now: Date,
   month: Date = now,
+  own: ReadonlyMap<string, number> = NO_OWN_TIMES,
 ): MonthPlan {
   const days = monthDays(now, month)
   const isWorking = (d: MonthDay) => working.has(d.dateKey)
+  // a day off has no own time, whatever was stored for it
+  const ownOf = (d: MonthDay) => (isWorking(d) ? (own.get(d.dateKey) ?? null) : null)
   const workingDaysTotal = days.filter(isWorking).length
-  const daysLeft = days.filter((d) => !d.isPast && isWorking(d)).length
+  const ahead = days.filter((d) => !d.isPast && isWorking(d))
+  const daysLeft = ahead.length
 
   const monthlyMs = goal ? goal.minutes * MS_PER_MIN : 0
   const remainingMs = Math.max(0, monthlyMs - monthMs)
   const reached = goal !== null && monthMs >= monthlyMs
-  const normPerDayMs = workingDaysTotal > 0 ? monthlyMs / workingDaysTotal : 0
+
+  // The days with an own time ask for exactly that; the goal is spread over
+  // the others. So is the month's norm: what the own times leave, evenly.
+  const ownTotalMs = sum(days.map((d) => ownOf(d) ?? 0))
+  const spreadDaysTotal = days.filter((d) => isWorking(d) && ownOf(d) === null).length
+  const normPerDayMs =
+    spreadDaysTotal > 0 ? Math.max(0, monthlyMs - ownTotalMs) / spreadDaysTotal : 0
 
   // Today's hours, when today is a working day. On a day off they still count
   // for the month, but there is no share of today's for them to come off.
   const today = days.find((d) => d.isToday)
   const todayOnDuty = today !== undefined && isWorking(today)
   const todayMs = todayOnDuty ? (daily?.get(today.dateKey) ?? 0) : 0
-  // the spread the day began with: what was missing at midnight, over the
-  // working days from today on
-  const startShareMs = daysLeft > 0 ? Math.max(0, monthlyMs - monthMs + todayMs) / daysLeft : 0
+  const todayOwnMs = today ? ownOf(today) : null
+  const after = ahead.filter((d) => !d.isToday)
+  const ownAfterMs = sum(after.map((d) => ownOf(d) ?? 0))
+  const spreadAfter = after.filter((d) => ownOf(d) === null).length
+  // the share the day began with: its own time, or what was missing at
+  // midnight beyond the own times ahead, over the days left to spread it on
+  const startShareMs = !todayOnDuty
+    ? 0
+    : todayOwnMs !== null
+      ? todayOwnMs
+      : Math.max(0, monthlyMs - monthMs + todayMs - ownAfterMs) / (spreadAfter + 1)
   const todayLeftMs = todayOnDuty ? Math.max(0, startShareMs - todayMs) : 0
-  // Whatever today does not cover falls on the days after it. While today is
-  // within its share this is the same spread the day began with; once today
-  // runs over, the surplus lightens the days ahead.
-  const daysAfterToday = daysLeft - (todayOnDuty ? 1 : 0)
-  const perDayMs = daysAfterToday > 0 ? (remainingMs - todayLeftMs) / daysAfterToday : todayLeftMs
+  // Whatever today and the own times ahead do not cover falls on the days
+  // after today. While today is within its share this is the same spread the
+  // day began with; once today runs over, the surplus lightens the days ahead.
+  const perDayMs =
+    spreadAfter > 0
+      ? Math.max(0, remainingMs - todayLeftMs - ownAfterMs) / spreadAfter
+      : todayLeftMs
 
   const planDays: MonthPlanDay[] = days.map((d) => {
     const onDuty = isWorking(d)
+    const ownMs = ownOf(d)
     const trackedMs = daily?.get(d.dateKey) ?? 0
-    const planMs = d.isPast || !onDuty ? null : d.isToday ? todayLeftMs : perDayMs
+    const planMs = d.isPast || !onDuty ? null : d.isToday ? todayLeftMs : (ownMs ?? perDayMs)
     return {
       ...d,
       isWorking: onDuty,
       trackedMs,
       planMs,
+      ownMs,
       // Only a day that has started gets a verdict; one still ahead has
       // nothing to compare. Today qualifies — it has hours on it already,
       // even though it also still has a share to do.
-      tier: d.isPast || d.isToday ? dayTier(trackedMs, normPerDayMs) : 'none',
+      tier: d.isPast || d.isToday ? dayTier(trackedMs, ownMs ?? normPerDayMs) : 'none',
     }
   })
 
@@ -327,10 +354,13 @@ export function monthPlan(
     remainingMs,
     perDayMs,
     normPerDayMs,
-    todayShareMs: todayOnDuty ? startShareMs : 0,
+    todayShareMs: startShareMs,
     reached,
   }
 }
+
+const NO_OWN_TIMES: ReadonlyMap<string, number> = new Map()
+const sum = (values: number[]) => values.reduce((a, b) => a + b, 0)
 
 /** One goal measured against today: has today's work covered its share? */
 export interface TodayGoal {
@@ -355,6 +385,7 @@ export function todayGoals(
   goals: ClientGoal[],
   working: ReadonlySet<string>,
   now: Date,
+  own?: ReadonlyMap<string, number>,
 ): TodayGoal[] {
   const todayKey = localDateKey(now)
   if (!working.has(todayKey)) return []
@@ -362,7 +393,7 @@ export function todayGoals(
   return [...goals]
     .sort((a, b) => a.minutes - b.minutes)
     .map((g) => {
-      const { todayShareMs } = monthPlan(monthMs, g, working, daily, now)
+      const { todayShareMs } = monthPlan(monthMs, g, working, daily, now, now, own)
       return { id: g.id, label: g.label, shareMs: todayShareMs, reached: todayMs >= todayShareMs }
     })
 }
