@@ -6,6 +6,11 @@ page.
 
 ## Unreleased
 
+- New under Settings → Account: API keys. Make one, and scripts and other
+  tools can use your clients, tasks, timers and tracked time through the
+  REST API. Each key has a name and an expiry, is shown only once, and can
+  be revoked. Available on paid plans. Timers a script starts read
+  "Started through the API".
 - When feedback cannot be sent because our server did not take it, the
   message now says so, instead of asking you to check your connection.
 - New under Settings → General: "Share usage statistics" and "Send error

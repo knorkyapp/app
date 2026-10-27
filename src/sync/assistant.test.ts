@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ASSISTANT_DEVICE_ID, changeAuthorKey, elsewhereLabelKey } from './assistant'
+import { API_DEVICE_ID, ASSISTANT_DEVICE_ID, changeAuthorKey, elsewhereLabelKey } from './assistant'
 
 describe('assistant labels', () => {
   it('names a timer the AI assistant started', () => {
@@ -13,5 +13,9 @@ describe('assistant labels', () => {
     expect(changeAuthorKey('me', 'me')).toBe('changeHistory.thisDevice')
     expect(changeAuthorKey(ASSISTANT_DEVICE_ID, 'me')).toBe('changeHistory.assistant')
     expect(changeAuthorKey('laptop', 'me')).toBe('changeHistory.otherDevice')
+  })
+  it('names a timer and a change made through the API', () => {
+    expect(elsewhereLabelKey({ ownerDeviceId: API_DEVICE_ID })).toBe('timer.runningViaApi')
+    expect(changeAuthorKey(API_DEVICE_ID, 'me')).toBe('changeHistory.api')
   })
 })

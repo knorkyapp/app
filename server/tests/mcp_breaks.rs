@@ -249,3 +249,36 @@ async fn end_break_with_none_running_says_so() {
         "No break is running; nothing was ended."
     );
 }
+
+#[tokio::test]
+async fn ending_a_break_the_api_started_resumes_nothing_and_says_so() {
+    let h = McpHarness::start().await;
+    let user = unique_user_id("mcp");
+    let c = seed_catalog(&h, &user).await;
+    let token = h.token(&user);
+    let started = h
+        .call(&token, "start_timer", json!({"task_id": c.open}))
+        .await;
+    assert!(!started.is_error, "{}", started.text);
+    let on_break = h.call(&token, "start_break", json!({})).await;
+    assert!(!on_break.is_error, "{}", on_break.text);
+    let pause: String =
+        sqlx::query_scalar("SELECT id FROM breaks WHERE user_id = $1 AND end_time IS NULL")
+            .bind(&user)
+            .fetch_one(&h.inner.pool)
+            .await
+            .expect("the running break");
+    common::banker::hand_to_api(&h, "breaks", &pause).await;
+
+    let now = h.call(&token, "get_running_timers", json!({})).await;
+    assert_eq!(now.json["break"]["started_by"], "api", "{}", now.text);
+    let answer = h.call(&token, "end_break", json!({})).await;
+
+    assert!(!answer.is_error, "{}", answer.text);
+    assert_eq!(answer.json["ended"], true);
+    assert_eq!(answer.json["resumed"], json!([]), "{}", answer.text);
+    assert_eq!(
+        answer.json["message"],
+        "This break was started through the API; resume what it stopped with start_timer."
+    );
+}

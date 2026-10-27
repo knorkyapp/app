@@ -317,11 +317,12 @@ impl Api {
         }
     }
 
-    /// One request to `/integrations/*`, for the frontend: storing, checking
-    /// and removing a Linear or GitHub token kept in the account, and the
-    /// service's answers through the server. `path` must lie under
-    /// `/integrations/`, `method` be one those routes take; a `body` goes as
-    /// JSON. The answer's body as it came.
+    /// One request to `/integrations/*` or `/account/api-keys`, for the
+    /// frontend: storing, checking and removing a Linear or GitHub token kept
+    /// in the account, the service's answers through the server, and the
+    /// account's API keys. `path` must be one of those (`account_path`),
+    /// `method` one those routes take; a `body` goes as JSON. The answer's
+    /// body as it came.
     pub async fn integrations(
         &self,
         method: &str,
@@ -340,13 +341,13 @@ impl Api {
                 ))
             }
         };
-        // only ever the integrations: the frontend must not reach the sync
-        // routes this way, past the controller
-        let under = path.strip_prefix("/integrations/").unwrap_or("");
-        if under.is_empty() || under.contains("..") || !path.chars().all(|c| c.is_ascii_graphic()) {
+        // only ever the integrations and the account's API keys: the
+        // frontend must not reach the sync routes this way, past the
+        // controller
+        if !account_path(path) {
             return Err(ApiError::Refused(
                 400,
-                format!("{path} is not an integrations path"),
+                format!("{path} is not an account path"),
             ));
         }
         let url = self.url(path);
@@ -443,6 +444,25 @@ fn parse<T: for<'de> Deserialize<'de>>(body: &str) -> Result<T, ApiError> {
         let excerpt: String = body.chars().take(BODY_EXCERPT).collect();
         ApiError::Retryable(format!("unexpected answer ({e}): {excerpt}"))
     })
+}
+
+/// True for a path under `/integrations/`, for `/account/api-keys` and for
+/// one key below it: the only routes the frontend may reach through
+/// `integrations`.
+fn account_path(path: &str) -> bool {
+    if path.contains("..") || !path.chars().all(|c| c.is_ascii_graphic()) {
+        return false;
+    }
+    if let Some(under) = path.strip_prefix("/integrations/") {
+        return !under.is_empty();
+    }
+    match path.strip_prefix("/account/api-keys") {
+        Some("") => true,
+        Some(rest) => rest
+            .strip_prefix('/')
+            .is_some_and(|id| !id.is_empty() && !id.contains('/')),
+        None => false,
+    }
 }
 
 #[cfg(test)]
@@ -869,6 +889,50 @@ mod tests {
             .await
             .unwrap_err();
         assert!(matches!(err, ApiError::Refused(400, _)), "{err:?}");
+        assert!(mock.requests().is_empty());
+    }
+
+    #[tokio::test]
+    async fn the_api_keys_paths_are_allowed() {
+        let replies = (0..3).map(|_| Reply::json(200, json!({}))).collect();
+        let mock = MockApi::start(replies);
+        let api = api(&mock, Arc::new(FakeTokens::new()));
+        for (method, path) in [
+            ("GET", "/account/api-keys"),
+            ("POST", "/account/api-keys"),
+            ("DELETE", "/account/api-keys/3f2c9a"),
+        ] {
+            api.integrations(method, path, None)
+                .await
+                .unwrap_or_else(|err| panic!("{method} {path}: {err:?}"));
+        }
+        let paths: Vec<_> = mock.requests().iter().map(|r| r.path.clone()).collect();
+        assert_eq!(
+            paths,
+            [
+                "/account/api-keys",
+                "/account/api-keys",
+                "/account/api-keys/3f2c9a"
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn other_account_paths_are_not() {
+        let mock = MockApi::start(vec![]);
+        let api = api(&mock, Arc::new(FakeTokens::new()));
+        for path in [
+            "/account",
+            "/account/",
+            "/account/api-keysX",
+            "/account/api-keys/",
+            "/account/api-keys/a/b",
+            "/account/api-keys/..",
+            "/account/api-keys/../../sync/data",
+        ] {
+            let err = api.integrations("GET", path, None).await.unwrap_err();
+            assert!(matches!(err, ApiError::Refused(400, _)), "{path}: {err:?}");
+        }
         assert!(mock.requests().is_empty());
     }
 

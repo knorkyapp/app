@@ -15,7 +15,10 @@ pub const FORMAT_VERSION: u32 = 1;
 
 /// The feature names a document may list. Anything else is refused, so a
 /// typo cannot silently switch nothing on.
-pub const KNOWN_FEATURES: [&str; 1] = ["client-share"];
+pub const KNOWN_FEATURES: [&str; 2] = ["client-share", API_FEATURE];
+
+/// The feature that opens the REST API and the MCP tools.
+pub const API_FEATURE: &str = "api";
 
 /// Longest label, in characters.
 const MAX_LABEL_CHARS: usize = 40;
@@ -152,6 +155,19 @@ mod tests {
         json!({"version":1,"label":"Free","limits":{"workspaces":1,"clients":1,"projects":1,"tasks":null},"features":[]})
     }
 
+    #[test]
+    fn api_is_a_known_feature() {
+        let mut value = free();
+        value["features"] = json!([API_FEATURE]);
+        assert_eq!(
+            Capabilities::parse(&value).unwrap().features,
+            vec!["api".to_string()]
+        );
+        assert!(Capabilities::unlimited()
+            .features
+            .contains(&"api".to_string()));
+    }
+
     fn paid() -> serde_json::Value {
         json!({"version":1,"label":"Pro","limits":{"workspaces":null,"clients":null,"projects":null,"tasks":null},"features":["client-share"]})
     }
@@ -165,7 +181,10 @@ mod tests {
         assert_eq!(caps.limits.clients, None);
         assert_eq!(caps.limits.projects, None);
         assert_eq!(caps.limits.tasks, None);
-        assert_eq!(caps.features, vec!["client-share".to_string()]);
+        assert_eq!(
+            caps.features,
+            vec!["client-share".to_string(), "api".to_string()]
+        );
         assert!(caps.limits.is_unlimited());
     }
 

@@ -7,7 +7,13 @@ Protocol (MCP) and signs in with the same account as the app. No app window
 has to be open.
 
 This needs a signed-in account: an install that never signs in keeps its data
-on your machine, where no AI assistant can reach it.
+on your machine, where no AI assistant can reach it. Its plan must include the
+API: signing in to the MCP server works on every plan, but each request on a
+plan without it answers "needs a paid plan", so Claude can tell you why.
+
+Claude uses the same operations as the [REST API](rest-api.md): the two
+cannot disagree about what "start a timer" does, and share one rate limit per
+account.
 
 ## What Claude can do
 
@@ -95,6 +101,9 @@ hour is up, and signing in again is all it takes.
   **AI assistant** for what Claude changed.
 - They are counted while no app is open: the server keeps them, not your
   computer.
+- A break Claude started brings back, when Claude ends it, the timers it
+  stopped. A break started in an app or through the REST API is ended, but
+  its timers are left to whoever started it.
 - **They run until stopped.** There is no idle detection for them — the
   server cannot know whether you are at your desk. Stop them from Claude, or
   from any app, like any other timer. Pressing Play on another task in an

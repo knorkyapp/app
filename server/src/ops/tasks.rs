@@ -5,8 +5,9 @@ use chrono::Utc;
 use serde_json::{json, Value};
 use sqlx::{PgConnection, PgPool};
 
-use super::answer::ToolError;
+use super::channel::Channel;
 use super::clock::{iso, new_id};
+use super::error::OpError;
 use super::writes::Writer;
 use super::{clock, reads, timers};
 use crate::capabilities::Capabilities;
@@ -19,10 +20,10 @@ const TITLE_MAX_CHARS: usize = 500;
 const NOTES_MAX_CHARS: usize = 10_000;
 
 /// `notes` as given (none is empty), or refused when too long.
-fn valid_notes(notes: Option<&str>) -> Result<String, ToolError> {
+fn valid_notes(notes: Option<&str>) -> Result<String, OpError> {
     let notes = notes.unwrap_or("");
     if notes.chars().count() > NOTES_MAX_CHARS {
-        return Err(ToolError::Refused(format!(
+        return Err(OpError::Refused(format!(
             "The notes must be at most {NOTES_MAX_CHARS} characters."
         )));
     }
@@ -30,11 +31,11 @@ fn valid_notes(notes: Option<&str>) -> Result<String, ToolError> {
 }
 
 /// `title` trimmed, or refused when that leaves nothing or too much.
-fn valid_title(title: &str) -> Result<String, ToolError> {
+fn valid_title(title: &str) -> Result<String, OpError> {
     let title = title.trim();
     let chars = title.chars().count();
     if chars == 0 || chars > TITLE_MAX_CHARS {
-        return Err(ToolError::Refused(format!(
+        return Err(OpError::Refused(format!(
             "The title must be 1–{TITLE_MAX_CHARS} characters."
         )));
     }
@@ -85,8 +86,8 @@ fn github_key(key: &str) -> Option<(&str, &str)> {
     (part(owner) && part(name) && digits).then_some((repo, number))
 }
 
-pub fn valid_link(link: &NewLink) -> Result<ValidLink, ToolError> {
-    let refused = |s: &str| Err(ToolError::Refused(s.to_string()));
+pub fn valid_link(link: &NewLink) -> Result<ValidLink, OpError> {
+    let refused = |s: &str| Err(OpError::Refused(s.to_string()));
     let trimmed = |v: &Option<String>| {
         v.as_deref()
             .map(str::trim)
@@ -149,20 +150,21 @@ pub async fn create(
     columns: &Columns,
     default: &Capabilities,
     user: &str,
+    channel: Channel,
     project_id: &str,
     title: &str,
     notes: Option<&str>,
     link: Option<&NewLink>,
-) -> Result<Value, ToolError> {
+) -> Result<Value, OpError> {
     let title = valid_title(title)?;
     let notes = valid_notes(notes)?;
     let link = link.map(valid_link).transpose()?;
     let mut tx = pool.begin().await?;
     let project = reads::project(&mut *tx, user, project_id)
         .await?
-        .ok_or(ToolError::NotFound("project"))?;
+        .ok_or(OpError::NotFound("project"))?;
     if project.archived {
-        return Err(ToolError::Refused(
+        return Err(OpError::Refused(
             "That project is archived; unarchive it in the app first.".to_string(),
         ));
     }
@@ -189,7 +191,7 @@ pub async fn create(
     .await?;
     let id = new_id();
     let now = iso(Utc::now());
-    let mut writer = Writer::new(user, columns, default);
+    let mut writer = Writer::new(user, channel, columns, default);
     writer
         .put(
             &mut tx,
@@ -224,7 +226,7 @@ pub async fn create(
         .fetch_optional(&mut *tx)
         .await?;
         if let Some(holder) = holder {
-            return Err(ToolError::Refused(format!(
+            return Err(OpError::Refused(format!(
                 "{} is already linked to the task \"{}\"; nothing was created.",
                 link.identifier,
                 holder.unwrap_or_default()
@@ -272,16 +274,17 @@ pub async fn rename(
     columns: &Columns,
     default: &Capabilities,
     user: &str,
+    channel: Channel,
     task_id: &str,
     title: &str,
-) -> Result<Value, ToolError> {
+) -> Result<Value, OpError> {
     let title = valid_title(title)?;
     let mut tx = pool.begin().await?;
     let task = reads::task(&mut *tx, user, task_id)
         .await?
-        .ok_or(ToolError::NotFound("task"))?;
+        .ok_or(OpError::NotFound("task"))?;
     let now = iso(Utc::now());
-    let mut writer = Writer::new(user, columns, default);
+    let mut writer = Writer::new(user, channel, columns, default);
     writer
         .patch(
             &mut tx,
@@ -301,16 +304,17 @@ pub async fn set_done(
     columns: &Columns,
     default: &Capabilities,
     user: &str,
+    channel: Channel,
     task_id: &str,
     done: bool,
-) -> Result<Value, ToolError> {
+) -> Result<Value, OpError> {
     let mut tx = pool.begin().await?;
     let running = timers::lock_running(&mut tx, user).await?;
     let now = clock::now();
     let task = reads::task(&mut *tx, user, task_id)
         .await?
-        .ok_or(ToolError::NotFound("task"))?;
-    let mut writer = Writer::new(user, columns, default);
+        .ok_or(OpError::NotFound("task"))?;
+    let mut writer = Writer::new(user, channel, columns, default);
     timers::bank_own(&mut tx, &mut writer, &running, now).await?;
     let stopped = if done {
         timers::stop_task_in(&mut tx, &mut writer, &task.id, &running, now, None).await?
@@ -333,7 +337,7 @@ pub async fn set_done_flag(
     task_id: &str,
     done: bool,
     now: &str,
-) -> Result<(), ToolError> {
+) -> Result<(), OpError> {
     writer
         .patch(
             conn,

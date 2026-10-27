@@ -1,0 +1,153 @@
+# The REST API
+
+Scripts, automation tools (Zapier, n8n, a cron job with `curl`) and AI
+assistants can use your clients, tasks, timers and tracked time over plain
+HTTP: the REST API on the data server, at `https://api.knorky.com/api/v1`
+for the hosted service. It does everything the [AI assistant](ai-assistant.md)
+can, through the same operations: what "start a timer" does is the same
+whichever way it is asked.
+
+It needs a signed-in account whose plan includes the API (on the hosted
+service, the paid plans; see [capabilities.md](capabilities.md), feature
+`api`).
+
+## Make a key
+
+In the app, **Settings → Account → API keys**:
+
+1. Give the key a name you will recognise, such as "Zapier".
+2. Pick how long it lasts: 30 days, 90 days (the default), 1 year or never.
+3. **Create key.** The key (`kny_` and 40 letters and digits) is shown
+   **once**. Copy it then; the list shows only its first characters after.
+
+A key can do everything you can do with your data, except make or revoke
+keys: that needs your normal sign-in, so a leaked key cannot lock you out or
+make more. Revoke a key in the same list; scripts using it stop working at
+once. An account has at most 25 keys. Deleting all your data keeps them.
+
+Send the key with every request:
+
+```sh
+curl -H "Authorization: Bearer $KEY" https://api.knorky.com/api/v1/clients
+```
+
+The examples below use `API=https://api.knorky.com/api/v1` and your key in
+`KEY`.
+
+## What it can do
+
+Ids come from the list routes. `GET` takes its arguments as query
+parameters, everything else as a JSON body (with
+`Content-Type: application/json`); ids that are part of the path go only
+there. The parameter names and rules are those of the MCP tools.
+
+| Route                           | Does                                                                             |
+| ------------------------------- | -------------------------------------------------------------------------------- |
+| `GET /clients`                  | the clients (`include_archived`)                                                 |
+| `GET /projects`                 | the projects (`client_id`, `include_archived`)                                   |
+| `GET /tasks`                    | tasks (`project_id`, `status`, `search`, `issue`, `limit`)                       |
+| `POST /tasks`                   | a new task (`project_id`, `title`, `notes`, `link`)                              |
+| `PATCH /tasks/{task_id}`        | rename (`title`), mark done or open (`done`), or both                            |
+| `GET /timers`                   | what runs now, and the running break                                             |
+| `POST /timers`                  | start a timer (`task_id`, `note`, `keep_others_running`)                         |
+| `POST /timers/{task_id}/stop`   | stop a task's timer (`note`)                                                     |
+| `POST /timers/stop`             | stop every timer                                                                 |
+| `POST /break` / `DELETE /break` | start a break (`note`) / end it (`?resume=false` to not resume)                  |
+| `GET /entries`                  | the day log (`from_date`, `to_date`, `timezone`, …)                              |
+| `POST /entries`                 | add forgotten time (`task_id`, `start`, `end` or `duration_minutes`, `timezone`) |
+| `PATCH /entries/{entry_id}`     | correct an entry                                                                 |
+| `DELETE /entries/{entry_id}`    | delete an entry (`?timezone=`)                                                   |
+| `GET /reports/totals`           | tracked time between two dates, grouped                                          |
+| `GET /reports/goals`            | progress against the monthly goals                                               |
+| `GET /reports/earnings`         | money per client and month                                                       |
+| `PUT /working-days/{date}`      | a working day or a day off (`working`)                                           |
+
+The full description, with every parameter, is the OpenAPI document at
+`GET /api/v1/openapi.json` (no key needed). Import it into Postman,
+Insomnia, or an AI tool that reads OpenAPI.
+
+Times are ISO 8601. Durations come in minutes and as `h:mm`; money in cents
+of the client's currency. Routes about days take your IANA time zone, such
+as `Europe/Berlin`.
+
+### Examples
+
+Tasks and clients:
+
+```sh
+curl -H "Authorization: Bearer $KEY" "$API/tasks?search=invoice"
+curl -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"project_id": "<id>", "title": "Send the invoice"}' "$API/tasks"
+curl -X PATCH -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"done": true}' "$API/tasks/<id>"
+```
+
+Timers and breaks:
+
+```sh
+curl -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"task_id": "<id>"}' "$API/timers"
+curl -X POST -H "Authorization: Bearer $KEY" "$API/timers/stop"
+curl -X POST -H "Authorization: Bearer $KEY" "$API/break"
+curl -X DELETE -H "Authorization: Bearer $KEY" "$API/break"
+```
+
+Time entries and reports:
+
+```sh
+curl -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"task_id": "<id>", "start": "2026-10-27T09:00", "duration_minutes": 90, "timezone": "Europe/Berlin"}' \
+  "$API/entries"
+curl -H "Authorization: Bearer $KEY" \
+  "$API/entries?from_date=2026-10-27&timezone=Europe/Berlin"
+curl -H "Authorization: Bearer $KEY" \
+  "$API/reports/totals?from_date=2026-10-01&to_date=2026-10-31&timezone=Europe/Berlin&group_by=client"
+```
+
+Working days:
+
+```sh
+curl -X PUT -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"working": false}' "$API/working-days/2026-12-24"
+```
+
+## Timers started through the API
+
+They show in every app as running, marked **Started through the API**, and a
+task's Change history says **API** for what a key changed. The server keeps
+them counting while no app is open, as it does for the AI assistant's. A
+break started through the API brings back, when the API ends it, the timers
+it stopped.
+
+## Answers and errors
+
+A success is `200` with the operation's JSON as the body. A failure has a
+status and `{"error": "<a sentence>"}`:
+
+| Status | Means                                                                 |
+| ------ | --------------------------------------------------------------------- |
+| 400    | The arguments are malformed; the sentence names the parameter.        |
+| 401    | No key, a wrong or revoked one, or `this API key has expired`.        |
+| 402    | `needs a paid plan`: the plan has no API, or a plan limit refused it. |
+| 404    | No such id in your account (another user's ids read the same).        |
+| 422    | The operation refused the arguments, and says why.                    |
+| 429    | Too many requests: slow down.                                         |
+| 500    | The server failed; try again.                                         |
+
+## Limits
+
+- 10 requests a second per account, with bursts up to 60; shared with the AI
+  assistant.
+- Missing or wrong keys are limited per address.
+- A request body is at most 4 MiB, and a request may take 30 seconds.
+
+## Running your own server
+
+The API is always on; it needs no setting. The key list in the app shows the
+address as `API_RESOURCE` + `/api/v1`. Accounts without stored capabilities
+get the server's default (`DEFAULT_CAPABILITIES`); unset, that is every
+feature, so every account has the API. A sign-in token for `API_RESOURCE`
+(what the apps hold) works in place of a key.
+
+When a billing service hands out the `api` feature, upgrade the server first:
+it refuses features it does not know.

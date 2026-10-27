@@ -8,6 +8,8 @@ module.exports = {
     '@vue/eslint-config-prettier',
   ],
   parserOptions: { ecmaVersion: 'latest' },
+  // git-ignored, not part of this repository: linted where it belongs, if at all
+  ignorePatterns: ['private/'],
   rules: {
     // the rule guards against clashing with real HTML elements; this name
     // doesn't, and renaming it would churn every call site for no benefit

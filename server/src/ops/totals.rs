@@ -10,8 +10,8 @@ use chrono_tz::Tz;
 use serde_json::{json, Value};
 use sqlx::PgPool;
 
-use super::answer::ToolError;
 use super::clock::{credited_ms, day_range, hm, local_date, minutes};
+use super::error::OpError;
 use super::reads;
 
 /// The longest range, in days counted inclusively: a leap year.
@@ -45,7 +45,7 @@ enum GroupBy {
 }
 
 impl GroupBy {
-    fn parse(s: Option<&str>) -> Result<GroupBy, ToolError> {
+    fn parse(s: Option<&str>) -> Result<GroupBy, OpError> {
         match s.unwrap_or("project") {
             "task" => Ok(GroupBy::Task),
             "project" => Ok(GroupBy::Project),
@@ -73,18 +73,18 @@ struct Query {
     group_by: GroupBy,
 }
 
-pub fn refused(sentence: &str) -> ToolError {
-    ToolError::Refused(sentence.to_string())
+pub fn refused(sentence: &str) -> OpError {
+    OpError::Refused(sentence.to_string())
 }
 
 /// An IANA time zone, or the sentence every tool refuses a bad one with.
-pub fn timezone(s: &str) -> Result<Tz, ToolError> {
+pub fn timezone(s: &str) -> Result<Tz, OpError> {
     s.parse()
         .map_err(|_| refused("timezone must be an IANA time zone such as Europe/Berlin."))
 }
 
 /// A date written exactly `YYYY-MM-DD`, or a sentence naming `field`.
-pub fn date(field: &str, s: &str) -> Result<NaiveDate, ToolError> {
+pub fn date(field: &str, s: &str) -> Result<NaiveDate, OpError> {
     let shaped = s.len() == 10
         && s.bytes().enumerate().all(|(i, b)| {
             if i == 4 || i == 7 {
@@ -97,14 +97,14 @@ pub fn date(field: &str, s: &str) -> Result<NaiveDate, ToolError> {
         .then(|| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok())
         .flatten()
         .ok_or_else(|| {
-            ToolError::Refused(format!(
+            OpError::Refused(format!(
                 "{field} must be a date written YYYY-MM-DD, e.g. 2026-10-05."
             ))
         })
 }
 
 /// Checks every argument before anything is read.
-fn check(args: &TotalsArgs) -> Result<Query, ToolError> {
+fn check(args: &TotalsArgs) -> Result<Query, OpError> {
     let tz = timezone(&args.timezone)?;
     let from = date("from_date", &args.from_date)?;
     let to = date("to_date", &args.to_date)?;
@@ -112,7 +112,7 @@ fn check(args: &TotalsArgs) -> Result<Query, ToolError> {
         return Err(refused("to_date must not be before from_date."));
     }
     if (to - from).num_days() + 1 > MAX_RANGE_DAYS {
-        return Err(ToolError::Refused(format!(
+        return Err(OpError::Refused(format!(
             "The range from from_date to to_date must be at most {MAX_RANGE_DAYS} days."
         )));
     }
@@ -253,17 +253,17 @@ pub async fn totals(
     user: &str,
     args: &TotalsArgs,
     now: DateTime<Utc>,
-) -> Result<Value, ToolError> {
+) -> Result<Value, OpError> {
     let q = check(args)?;
     if let Some(id) = args.project_id.as_deref() {
         reads::project(pool, user, id)
             .await?
-            .ok_or(ToolError::NotFound("project"))?;
+            .ok_or(OpError::NotFound("project"))?;
     }
     if let Some(id) = args.task_id.as_deref() {
         reads::task(pool, user, id)
             .await?
-            .ok_or(ToolError::NotFound("task"))?;
+            .ok_or(OpError::NotFound("task"))?;
     }
     let (from, to) = day_range(q.from, q.to, q.tz);
     let entries = counted(
