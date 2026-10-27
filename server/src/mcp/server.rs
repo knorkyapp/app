@@ -1,7 +1,6 @@
 //! The MCP tools. One `Tools` value per request (the service is stateless);
 //! each tool reads the caller from the request parts the auth gate filled.
 
-use std::collections::HashMap;
 use std::sync::Arc;
 
 use rmcp::handler::server::wrapper::Parameters;
@@ -11,21 +10,20 @@ use rmcp::{
     prompt_handler, tool, tool_handler, tool_router, ErrorData as McpError, RoleServer,
     ServerHandler,
 };
-use serde_json::{json, Value};
+use serde_json::Value;
 use sqlx::PgPool;
 
 use super::answer;
 use super::auth::McpUser;
 use crate::capabilities::Capabilities;
-use crate::ops::clock::{hm, minutes};
-use crate::ops::daylog::{self, DayLogArgs};
-use crate::ops::earnings::{self, EarningsArgs};
-use crate::ops::entries::{self, AddEntryArgs, DeleteEntryArgs, UpdateEntryArgs};
+use crate::ops::args::*;
+use crate::ops::daylog;
+use crate::ops::earnings;
+use crate::ops::entries;
 use crate::ops::error::OpError;
-use crate::ops::goals::{self, GoalProgressArgs};
-use crate::ops::reads::{self, TaskFilter};
-use crate::ops::totals::{self, TotalsArgs};
-use crate::ops::{breaks, clock, tasks, timers, workdays};
+use crate::ops::goals;
+use crate::ops::totals;
+use crate::ops::{breaks, clock, lists, tasks, timers, workdays};
 use crate::schema::Columns;
 
 #[derive(Clone)]
@@ -45,111 +43,6 @@ pub fn user(ctx: &RequestContext<RoleServer>) -> Result<String, McpError> {
         .ok_or_else(|| McpError::internal_error("the request carries no verified user", None))
 }
 
-/// The most tasks `list_tasks` returns, and how many when not told.
-const TASK_LIMIT_MAX: i64 = 200;
-const TASK_LIMIT_DEFAULT: i64 = 50;
-
-#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
-pub struct ListClients {
-    /// Also list archived clients; default false.
-    pub include_archived: Option<bool>,
-}
-
-#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
-pub struct ListProjects {
-    /// Only projects of this client (an id from list_clients).
-    pub client_id: Option<String>,
-    /// Also list archived projects; default false.
-    pub include_archived: Option<bool>,
-}
-
-#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
-pub struct ListTasks {
-    /// Only tasks of this project (an id from list_projects).
-    pub project_id: Option<String>,
-    /// "open" (default), "done" or "all".
-    pub status: Option<String>,
-    /// Case-insensitive text the title must contain.
-    pub search: Option<String>,
-    /// Only tasks linked to this issue: its key (LIN-123, repo#42,
-    /// owner/repo#42) or URL, case-insensitive.
-    pub issue: Option<String>,
-    /// At most this many tasks, 1–200; default 50.
-    pub limit: Option<i64>,
-}
-
-#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
-pub struct CreateTask {
-    /// The project to add the task to (an id from list_projects).
-    pub project_id: String,
-    /// The task's title, 1–500 characters.
-    pub title: String,
-    /// Notes on the task, at most 10 000 characters; default none.
-    pub notes: Option<String>,
-    /// The issue the task is for, linked as the app links it; default none.
-    pub link: Option<tasks::NewLink>,
-}
-
-#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
-pub struct RenameTask {
-    /// The task to rename (an id from list_tasks).
-    pub task_id: String,
-    /// The new title, 1–500 characters.
-    pub title: String,
-}
-
-#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
-pub struct StartTimer {
-    /// The task to track time on (an id from list_tasks).
-    pub task_id: String,
-    /// A note on the new time entry; default none.
-    pub note: Option<String>,
-    /// Keep every other running timer running and track in parallel;
-    /// default false, which stops them.
-    pub keep_others_running: Option<bool>,
-}
-
-#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
-pub struct StopTimer {
-    /// The task whose running timer to stop (an id from list_tasks).
-    pub task_id: String,
-    /// What was done, at most 2 000 characters; replaces the entry's note.
-    /// Default: the note stays as it is.
-    pub note: Option<String>,
-}
-
-#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
-pub struct StartBreak {
-    /// A note on the break, at most 2 000 characters; default none.
-    pub note: Option<String>,
-}
-
-#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
-pub struct EndBreak {
-    /// Bring back the timers the break stopped; default true. Only a break
-    /// the AI assistant started knows what it stopped.
-    pub resume: Option<bool>,
-}
-
-#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
-pub struct SetWorkingDay {
-    /// The day, as YYYY-MM-DD.
-    pub date: String,
-    /// true makes it a working day, false a day off.
-    pub working: bool,
-}
-
-#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
-pub struct NoArguments {}
-
-#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
-pub struct SetTaskDone {
-    /// The task to mark (an id from list_tasks).
-    pub task_id: String,
-    /// true marks it done, false open again.
-    pub done: bool,
-}
-
 /// One tool's work: its JSON answer, or why not.
 type Outcome = Result<Value, OpError>;
 
@@ -158,34 +51,6 @@ fn respond(outcome: Outcome) -> Result<CallToolResult, McpError> {
         Ok(value) => answer::ok(value),
         Err(err) => answer::fail(err),
     }
-}
-
-/// `list_tasks`'s filter from its arguments, refusing invalid values
-/// before any query.
-fn task_filter(args: ListTasks) -> Result<TaskFilter, OpError> {
-    let done = match args.status.as_deref().unwrap_or("open") {
-        "open" => Some(false),
-        "done" => Some(true),
-        "all" => None,
-        _ => {
-            return Err(OpError::Refused(
-                "status must be open, done or all.".to_string(),
-            ))
-        }
-    };
-    let limit = args.limit.unwrap_or(TASK_LIMIT_DEFAULT);
-    if !(1..=TASK_LIMIT_MAX).contains(&limit) {
-        return Err(OpError::Refused(format!(
-            "limit must be within 1–{TASK_LIMIT_MAX}."
-        )));
-    }
-    Ok(TaskFilter {
-        project_id: args.project_id,
-        done,
-        search: args.search,
-        issue: args.issue.filter(|i| !i.trim().is_empty()),
-        limit,
-    })
 }
 
 #[tool_router]
@@ -200,7 +65,7 @@ impl Tools {
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
         let user = user(&ctx)?;
-        respond(self.list_clients_for(&user, args).await)
+        respond(lists::clients(&self.pool, &user, args).await)
     }
 
     #[tool(
@@ -213,7 +78,7 @@ impl Tools {
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
         let user = user(&ctx)?;
-        respond(self.list_projects_for(&user, args).await)
+        respond(lists::projects(&self.pool, &user, args).await)
     }
 
     #[tool(
@@ -226,7 +91,7 @@ impl Tools {
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
         let user = user(&ctx)?;
-        respond(self.list_tasks_for(&user, args).await)
+        respond(lists::tasks(&self.pool, &user, args).await)
     }
 
     #[tool(
@@ -612,44 +477,6 @@ impl Tools {
         )
         .await;
         respond(outcome)
-    }
-}
-
-impl Tools {
-    async fn list_clients_for(&self, user: &str, args: ListClients) -> Outcome {
-        let include_archived = args.include_archived.unwrap_or(false);
-        let rows = reads::clients(&self.pool, user, include_archived).await?;
-        Ok(json!(rows))
-    }
-
-    async fn list_projects_for(&self, user: &str, args: ListProjects) -> Outcome {
-        let include_archived = args.include_archived.unwrap_or(false);
-        let client_id = args.client_id.as_deref();
-        let rows = reads::projects(&self.pool, user, client_id, include_archived).await?;
-        Ok(json!(rows))
-    }
-
-    async fn list_tasks_for(&self, user: &str, args: ListTasks) -> Outcome {
-        let filter = task_filter(args)?;
-        let rows = reads::tasks(&self.pool, user, &filter).await?;
-        let running = reads::running_credit(&self.pool, user, clock::now()).await?;
-        let ids: Vec<String> = rows.iter().map(|r| r.id.clone()).collect();
-        let mut links: HashMap<String, Vec<reads::LinkRow>> = HashMap::new();
-        for link in reads::links(&self.pool, user, &ids).await? {
-            links.entry(link.task_id.clone()).or_default().push(link);
-        }
-        let rows: Vec<Value> = rows
-            .into_iter()
-            .map(|row| {
-                let ms = row.finished_ms + running.get(&row.id).copied().unwrap_or(0);
-                let mut out = json!(row);
-                out["tracked_minutes"] = json!(minutes(ms));
-                out["tracked_hm"] = json!(hm(ms));
-                out["links"] = json!(links.remove(&row.id).unwrap_or_default());
-                out
-            })
-            .collect();
-        Ok(json!(rows))
     }
 }
 
