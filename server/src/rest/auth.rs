@@ -51,7 +51,7 @@ pub async fn require_caller(
 ) -> Response {
     let (user, key_id) = match caller(&state, request.headers()).await {
         Ok(found) => found,
-        Err(Err(response)) => return response,
+        Err(Err(response)) => return *response,
         Err(Ok(refused)) => {
             let ip = client_ip(request.headers(), peer, state.trust_proxy_header);
             if !state.limits.address_allowed(ip) {
@@ -79,10 +79,12 @@ pub async fn require_caller(
 
 /// The caller's `sub` and, for an API key, the key's id; or why not
 /// (`Ok`), or an answer already made (`Err`) when the check itself failed.
+/// The answer is boxed: a `Response` is too large to return by value in an
+/// `Err` (clippy's `result_large_err`).
 async fn caller(
     state: &AppState,
     headers: &HeaderMap,
-) -> Result<(String, Option<String>), Result<Refused, Response>> {
+) -> Result<(String, Option<String>), Result<Refused, Box<Response>>> {
     let Some(token) = bearer(headers) else {
         return Err(Ok(Refused::Missing));
     };
@@ -91,19 +93,21 @@ async fn caller(
             Ok(Lookup::Valid { user_id, id }) => Ok((user_id, Some(id))),
             Ok(Lookup::Expired) => Err(Ok(Refused::Expired)),
             Ok(Lookup::Unknown) => Err(Ok(Refused::Invalid)),
-            Err(err) => Err(Err(RestError::Op(err.into()).into_response())),
+            Err(err) => Err(Err(Box::new(RestError::Op(err.into()).into_response()))),
         };
     }
     match state.verifier.verify(token).await {
         Ok(sub) => Ok((sub, None)),
         Err(AuthError::Upstream(reason)) => {
             tracing::error!(reason = %reason, "rest: could not verify the token");
-            Err(Err((
-                StatusCode::SERVICE_UNAVAILABLE,
-                [(header::RETRY_AFTER, "30")],
-                Json(json!({"error": "could not verify the token; try again shortly"})),
-            )
-                .into_response()))
+            Err(Err(Box::new(
+                (
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    [(header::RETRY_AFTER, "30")],
+                    Json(json!({"error": "could not verify the token; try again shortly"})),
+                )
+                    .into_response(),
+            )))
         }
         Err(_) => Err(Ok(Refused::Invalid)),
     }
