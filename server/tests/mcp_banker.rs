@@ -15,6 +15,7 @@ use common::upload::{ignored, patch, running_entry_put};
 use serde_json::json;
 use sync_api::capabilities::Capabilities;
 use sync_api::ops::banker::bank_user;
+use sync_api::ops::channel::Channel;
 use sync_api::schema::{self, Columns};
 
 /// How long before `now` the assistant's entry was last banked.
@@ -48,6 +49,7 @@ async fn a_beat_banks_the_assistants_entry_at_its_share() {
         &columns(&h).await,
         &Capabilities::unlimited(),
         &user,
+        Channel::Assistant,
         now,
     )
     .await
@@ -81,6 +83,7 @@ async fn a_beat_logs_nothing() {
         &columns(&h).await,
         &Capabilities::unlimited(),
         &user,
+        Channel::Assistant,
         now,
     )
     .await
@@ -110,6 +113,7 @@ async fn a_beat_leaves_device_owned_entries_alone() {
         &columns(&h).await,
         &Capabilities::unlimited(),
         &user,
+        Channel::Assistant,
         fixed_now(),
     )
     .await
@@ -149,6 +153,7 @@ async fn a_beat_after_a_stop_changes_nothing() {
         &columns(&h).await,
         &Capabilities::unlimited(),
         &user,
+        Channel::Assistant,
         fixed_now() + Duration::seconds(SINCE_LAST_BEAT_S),
     )
     .await
@@ -229,6 +234,7 @@ async fn a_claimed_entry_is_no_longer_banked() {
         &columns(&h).await,
         &Capabilities::unlimited(),
         &user,
+        Channel::Assistant,
         now,
     )
     .await

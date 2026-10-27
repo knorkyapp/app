@@ -7,6 +7,7 @@ use chrono::{Datelike, Weekday};
 use serde_json::{json, Value};
 use sqlx::PgPool;
 
+use super::channel::Channel;
 use super::clock::{self, iso, new_id};
 use super::error::OpError;
 use super::totals::date;
@@ -19,6 +20,7 @@ pub async fn set(
     columns: &Columns,
     default: &Capabilities,
     user: &str,
+    channel: Channel,
     day: &str,
     working: bool,
 ) -> Result<Value, OpError> {
@@ -42,7 +44,7 @@ pub async fn set(
         |r| r.working != 0,
     );
     let stamp = iso(clock::now());
-    let mut writer = Writer::new(user, columns, default);
+    let mut writer = Writer::new(user, channel, columns, default);
     if rows.is_empty() {
         let data = json!({"day": day, "working": flag, "created_at": stamp,
                           "updated_at": stamp, "deleted_at": null});

@@ -7,6 +7,7 @@ use common::upload::{new_id, Harness};
 use common::{free, run_under_account_lock, set_capabilities, unique_user_id};
 use serde_json::json;
 use sync_api::capabilities::Capabilities;
+use sync_api::ops::channel::Channel;
 use sync_api::ops::error::OpError;
 use sync_api::ops::writes::Writer;
 use sync_api::ops::ASSISTANT_DEVICE_ID;
@@ -23,7 +24,7 @@ async fn writes_are_logged_as_the_assistant_with_op_ids_in_order() {
     let t = "2026-10-01T08:00:00.000Z";
 
     let mut tx = h.pool.begin().await.unwrap();
-    let mut writer = Writer::new(&user, &columns, &unlimited);
+    let mut writer = Writer::new(&user, Channel::Assistant, &columns, &unlimited);
     writer
         .put(
             &mut tx,
@@ -66,7 +67,7 @@ async fn a_refused_op_becomes_a_sentence() {
     let t = "2026-10-01T08:00:00.000Z";
 
     let mut tx = h.pool.begin().await.unwrap();
-    let mut writer = Writer::new(&user, &columns, &unlimited);
+    let mut writer = Writer::new(&user, Channel::Assistant, &columns, &unlimited);
     let err = writer
         .put(
             &mut tx,
@@ -113,7 +114,7 @@ async fn an_assistant_write_over_the_limit_is_refused_as_a_paid_plan() {
     let t = "2026-10-01T08:00:00.000Z";
 
     let mut tx = h.pool.begin().await.unwrap();
-    let mut writer = Writer::new(&user, &columns, &unlimited);
+    let mut writer = Writer::new(&user, Channel::Assistant, &columns, &unlimited);
     let err = writer
         .put(
             &mut tx,
@@ -145,7 +146,7 @@ async fn a_limited_writer_takes_the_account_lock_before_its_first_write() {
     // A rename counts nothing, so only the upfront lock can make it wait.
     let rename = async {
         let mut tx = h.pool.begin().await.unwrap();
-        let mut writer = Writer::new(&user, &columns, &unlimited);
+        let mut writer = Writer::new(&user, Channel::Assistant, &columns, &unlimited);
         writer
             .patch(
                 &mut tx,

@@ -5,6 +5,7 @@ use chrono::Utc;
 use serde_json::{json, Value};
 use sqlx::{PgConnection, PgPool};
 
+use super::channel::Channel;
 use super::clock::{iso, new_id};
 use super::error::OpError;
 use super::writes::Writer;
@@ -149,6 +150,7 @@ pub async fn create(
     columns: &Columns,
     default: &Capabilities,
     user: &str,
+    channel: Channel,
     project_id: &str,
     title: &str,
     notes: Option<&str>,
@@ -189,7 +191,7 @@ pub async fn create(
     .await?;
     let id = new_id();
     let now = iso(Utc::now());
-    let mut writer = Writer::new(user, columns, default);
+    let mut writer = Writer::new(user, channel, columns, default);
     writer
         .put(
             &mut tx,
@@ -272,6 +274,7 @@ pub async fn rename(
     columns: &Columns,
     default: &Capabilities,
     user: &str,
+    channel: Channel,
     task_id: &str,
     title: &str,
 ) -> Result<Value, OpError> {
@@ -281,7 +284,7 @@ pub async fn rename(
         .await?
         .ok_or(OpError::NotFound("task"))?;
     let now = iso(Utc::now());
-    let mut writer = Writer::new(user, columns, default);
+    let mut writer = Writer::new(user, channel, columns, default);
     writer
         .patch(
             &mut tx,
@@ -301,6 +304,7 @@ pub async fn set_done(
     columns: &Columns,
     default: &Capabilities,
     user: &str,
+    channel: Channel,
     task_id: &str,
     done: bool,
 ) -> Result<Value, OpError> {
@@ -310,7 +314,7 @@ pub async fn set_done(
     let task = reads::task(&mut *tx, user, task_id)
         .await?
         .ok_or(OpError::NotFound("task"))?;
-    let mut writer = Writer::new(user, columns, default);
+    let mut writer = Writer::new(user, channel, columns, default);
     timers::bank_own(&mut tx, &mut writer, &running, now).await?;
     let stopped = if done {
         timers::stop_task_in(&mut tx, &mut writer, &task.id, &running, now, None).await?

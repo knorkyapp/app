@@ -1,13 +1,13 @@
-//! The AI's writes go through the apps' own write path: each is an upload
-//! op applied by `apply_op` as the pseudo-device [`ASSISTANT_DEVICE_ID`],
+//! The server's writes go through the apps' own write path: each is an
+//! upload op applied by `apply_op` as the caller's channel's pseudo-device,
 //! so the conflict rules, parent checks, the account's limits, change log
 //! and cascades all hold.
 
 use serde_json::Value;
 use sqlx::PgConnection;
 
+use super::channel::Channel;
 use super::error::OpError;
-use super::ASSISTANT_DEVICE_ID;
 use crate::apply::{apply_op, OpContext, OpResult, UploadOp};
 use crate::capabilities::{enforce, store, Capabilities};
 use crate::schema::Columns;
@@ -19,6 +19,7 @@ use crate::schema::Columns;
 /// what an account without stored ones has.
 pub struct Writer<'a> {
     user_id: String,
+    channel: Channel,
     client_id: String,
     columns: &'a Columns,
     default: &'a Capabilities,
@@ -27,15 +28,26 @@ pub struct Writer<'a> {
 }
 
 impl<'a> Writer<'a> {
-    pub fn new(user_id: &str, columns: &'a Columns, default: &'a Capabilities) -> Writer<'a> {
+    pub fn new(
+        user_id: &str,
+        channel: Channel,
+        columns: &'a Columns,
+        default: &'a Capabilities,
+    ) -> Writer<'a> {
         Writer {
             user_id: user_id.to_string(),
-            client_id: format!("{ASSISTANT_DEVICE_ID}:{}", uuid::Uuid::new_v4()),
+            channel,
+            client_id: format!("{}:{}", channel.device_id(), uuid::Uuid::new_v4()),
             columns,
             default,
             capabilities: None,
             next_op_id: 1,
         }
+    }
+
+    /// The channel every write is made through.
+    pub fn channel(&self) -> Channel {
+        self.channel
     }
 
     /// The user every write lands with.
@@ -93,7 +105,7 @@ impl<'a> Writer<'a> {
         let capabilities = &*self.capabilities.insert(capabilities);
         let ctx = OpContext {
             user_id: &self.user_id,
-            device_id: ASSISTANT_DEVICE_ID,
+            device_id: self.channel.device_id(),
             client_id: &self.client_id,
             columns: self.columns,
             capabilities,
