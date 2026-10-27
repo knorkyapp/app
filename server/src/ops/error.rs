@@ -10,6 +10,8 @@ pub enum OpError {
     NotFound(&'static str),
     /// Refused, with the sentence to show as given.
     Refused(String),
+    /// The account's plan does not allow it, with the sentence to show.
+    PaidPlan(String),
     /// The database failed; logged, shown as a generic sentence.
     Database(sqlx::Error),
 }
@@ -25,7 +27,7 @@ impl OpError {
     pub fn sentence(&self) -> String {
         match self {
             OpError::NotFound(thing) => format!("No {thing} with that id in your account."),
-            OpError::Refused(sentence) => sentence.clone(),
+            OpError::Refused(sentence) | OpError::PaidPlan(sentence) => sentence.clone(),
             OpError::Database(_) => "Could not complete that; please try again.".to_string(),
         }
     }

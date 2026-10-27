@@ -112,9 +112,14 @@ impl<'a> Writer<'a> {
         };
         match apply_op(conn, &ctx, &op).await? {
             OpResult::Applied => Ok(()),
-            OpResult::Ignored(reason) | OpResult::Rejected { reason, .. } => Err(OpError::Refused(
-                format!("The change was not saved: {reason}."),
-            )),
+            OpResult::Ignored(reason) | OpResult::Rejected { reason, .. } => {
+                let sentence = format!("The change was not saved: {reason}.");
+                if reason == enforce::NEEDS_PAID_PLAN {
+                    Err(OpError::PaidPlan(sentence))
+                } else {
+                    Err(OpError::Refused(sentence))
+                }
+            }
         }
     }
 }

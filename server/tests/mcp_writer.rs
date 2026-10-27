@@ -126,10 +126,10 @@ async fn an_assistant_write_over_the_limit_is_refused_as_a_paid_plan() {
         .unwrap_err();
 
     match err {
-        OpError::Refused(sentence) => {
-            assert!(sentence.contains("needs a paid plan"), "{sentence}")
+        OpError::PaidPlan(sentence) => {
+            assert_eq!(sentence, "The change was not saved: needs a paid plan.")
         }
-        other => panic!("expected a refusal, got {other:?}"),
+        other => panic!("expected a paid-plan refusal, got {other:?}"),
     }
 }
 
