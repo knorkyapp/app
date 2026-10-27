@@ -150,6 +150,11 @@ async function auditStates(context, page, width, states) {
     await page.waitForTimeout(SETTLE_MS)
     const refused = []
     for (const s of state.set) {
+      // `{ wait: ms }`: let the page finish what the settings before started
+      if (s.wait) {
+        await page.waitForTimeout(s.wait)
+        continue
+      }
       const result = await page.evaluate(setState, s)
       if (result !== 'ok') refused.push(result)
     }
