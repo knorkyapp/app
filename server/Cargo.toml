@@ -17,6 +17,7 @@ axum = "0.8.9"
 base64 = "0.23.1"
 chrono = { version = "0.4.45", default-features = false, features = ["std", "clock"] }
 chrono-tz = "0.10"
+getrandom = "0.3"
 governor = "0.10.4"
 jsonwebtoken = { version = "11.1.0", features = ["rust_crypto"] }
 p256 = { version = "0.14.0", features = ["pem"] }
