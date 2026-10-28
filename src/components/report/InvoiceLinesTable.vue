@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import type { LexwareLineItem } from '@/integrations/lexware/types'
+import type { InvoiceLine } from '@/integrations/invoicing/types'
 import { useFormat } from '@/composables/useFormat'
 import { useIsPhone } from '@/composables/useIsPhone'
 
 // The lines of the invoice about to be sent. Built from the payload, not the
 // report: the mapper drops any line that rounds to zero hours, and a preview
-// that shows a line Lexware will never see is a preview of a different invoice.
+// that shows a line the tool will never see is a preview of a different invoice.
 defineProps<{
-  items: LexwareLineItem[]
+  lines: InvoiceLine[]
   totalCents: number
   currency: string
 }>()
@@ -18,19 +18,11 @@ const fmt = useFormat()
 const isPhone = useIsPhone()
 
 /**
- * The rate as an integer number of cents, back out of the line item. The
- * mapper writes exactly one of `netAmount` / `grossAmount`, chosen by the
- * client's tax type, and both are that same rate in euros.
- */
-const rateCents = (item: LexwareLineItem): number =>
-  Math.round((item.unitPrice.netAmount ?? item.unitPrice.grossAmount ?? 0) * 100)
-
-/**
- * What Lexware will compute for this line, by the same arithmetic the mapper
+ * What the tool will compute for this line, by the same arithmetic the mapper
  * uses for `expectedTotalCents`. Anything else would print a money column
  * that does not add up to the total underneath it.
  */
-const lineCents = (item: LexwareLineItem): number => Math.round(item.quantity * rateCents(item))
+const lineCents = (line: InvoiceLine): number => Math.round(line.hours * line.unitPriceCents)
 </script>
 
 <template>
@@ -46,7 +38,7 @@ const lineCents = (item: LexwareLineItem): number => Math.round(item.quantity * 
       </tr>
     </thead>
     <tbody>
-      <tr v-for="(row, index) in items" :key="index" data-test="invoice-line">
+      <tr v-for="(row, index) in lines" :key="index" data-test="invoice-line">
         <td>
           <!-- A line with an issue is named after it and described by the
                task; one without is named after the task alone. -->
@@ -56,16 +48,16 @@ const lineCents = (item: LexwareLineItem): number => Math.round(item.quantity * 
             <span v-if="isPhone" class="calc muted" data-test="invoice-line-calc">
               {{
                 $t('invoice.lineCalc', {
-                  hours: row.quantity.toFixed(2),
-                  rate: fmt.money(rateCents(row), currency),
+                  hours: row.hours.toFixed(2),
+                  rate: fmt.money(row.unitPriceCents, currency),
                 })
               }}
             </span>
           </div>
         </td>
         <template v-if="!isPhone">
-          <td class="num">{{ row.quantity.toFixed(2) }}</td>
-          <td class="num">{{ fmt.money(rateCents(row), currency) }}</td>
+          <td class="num">{{ row.hours.toFixed(2) }}</td>
+          <td class="num">{{ fmt.money(row.unitPriceCents, currency) }}</td>
         </template>
         <td class="num" :data-cents="lineCents(row)">
           {{ fmt.money(lineCents(row), currency) }}

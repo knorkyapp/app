@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { LEXWARE_BASE, lexwareConfiguration, lexwareRequest, verifyToken } from './client'
-import { LexwareApiError } from './types'
+import { InvoiceApiError } from '@/integrations/invoicing/types'
 import { createRateGate } from './gate'
 
 function response(status: number, body: unknown = {}) {
@@ -106,7 +106,7 @@ describe('lexwareRequest', () => {
       '/v1/invoices',
       { method: 'POST', body: {} },
       deps(transport),
-    ).catch((e: unknown) => e)) as LexwareApiError
+    ).catch((e: unknown) => e)) as InvoiceApiError
 
     expect(err.kind).toBe('notAllowed')
     expect(err.issues).toEqual(['shippingConditions: missing_entity'])
@@ -128,8 +128,8 @@ describe('lexwareRequest', () => {
     const transport = vi.fn().mockRejectedValue(new Error('offline'))
     const err = (await lexwareRequest('/v1/profile', { method: 'GET' }, deps(transport)).catch(
       (e: unknown) => e,
-    )) as LexwareApiError
-    expect(err).toBeInstanceOf(LexwareApiError)
+    )) as InvoiceApiError
+    expect(err).toBeInstanceOf(InvoiceApiError)
     expect(err.kind).toBe('network')
   })
 })

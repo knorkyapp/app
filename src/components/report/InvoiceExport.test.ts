@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises, mount } from '@vue/test-utils'
 import InvoiceExport from './InvoiceExport.vue'
 import { dayIso, todayKey } from '@/utils/report/toInvoiceDraft'
-import { LexwareApiError } from '@/integrations/lexware/types'
+import { InvoiceApiError } from '@/integrations/invoicing/types'
 import { SecretUnavailableError } from '@/integrations/secrets'
 import type { Client } from '@/domain/types'
 import type { ClientReport } from '@/utils/monthReport'
@@ -286,7 +286,7 @@ describe('InvoiceExport', () => {
   })
 
   it('stays open and genuinely retryable after a failure, recording nothing', async () => {
-    createDraftInvoice.mockRejectedValueOnce(new LexwareApiError('notFound', 'gone', 404))
+    createDraftInvoice.mockRejectedValueOnce(new InvoiceApiError('notFound', 'gone', 404))
     const wrapper = mountExport()
     await flushPromises()
     await wrapper.find('[data-test="invoice-send"]').trigger('click')
@@ -317,7 +317,7 @@ describe('InvoiceExport', () => {
   /** The refusal the user hit, said in their language with the way out. */
   it('explains a refusal it understands, and quotes one it does not', async () => {
     createDraftInvoice.mockRejectedValueOnce(
-      new LexwareApiError('notAllowed', 'Lexware returned 406', 406, [
+      new InvoiceApiError('notAllowed', 'Lexware returned 406', 406, [
         "Tax type 'net' not allowed for this organization",
         'lineItems[0].name: too long',
       ]),
@@ -334,7 +334,7 @@ describe('InvoiceExport', () => {
       'lineItems[0].name: too long',
     )
 
-    createDraftInvoice.mockRejectedValueOnce(new LexwareApiError('server', 'down', 503))
+    createDraftInvoice.mockRejectedValueOnce(new InvoiceApiError('server', 'down', 503))
     await wrapper.find('[data-test="invoice-send"]').trigger('click')
     await flushPromises()
 
@@ -413,7 +413,7 @@ describe('InvoiceExport', () => {
     // button, and the next press creates a second real invoice that nothing
     // would ever warn about.
     createDraftInvoice.mockRejectedValue(
-      new LexwareApiError('createdUnverifiable', 'unreadable body'),
+      new InvoiceApiError('createdUnverifiable', 'unreadable body'),
     )
     const wrapper = mountExport()
     await flushPromises()

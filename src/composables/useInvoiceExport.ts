@@ -3,8 +3,12 @@ import { useI18n } from 'vue-i18n'
 import type { Client } from '@/domain/types'
 import type { ClientReport } from '@/utils/monthReport'
 import { todayKey, toInvoiceDraft } from '@/utils/report/toInvoiceDraft'
-import { createDraftInvoice, invoiceUrl } from '@/integrations/lexware/invoices'
-import { LexwareApiError } from '@/integrations/lexware/types'
+import { providerFor } from '@/integrations/invoicing/registry'
+import {
+  InvoiceApiError,
+  type InvoiceProvider,
+  type ProviderId,
+} from '@/integrations/invoicing/types'
 import { refusedBy } from '@/integrations/lexware/profile'
 import { useLexwareReadiness } from '@/composables/useLexwareReadiness'
 import { usePreviousInvoice } from '@/composables/usePreviousInvoice'
@@ -18,6 +22,8 @@ export interface InvoiceExportInput {
   client: () => Client
   /** "YYYY-MM" */
   monthKey: () => string
+  /** The tool the invoice goes to. */
+  provider: () => InvoiceProvider
 }
 
 export type BlockedReason = 'noKey' | 'noContact' | 'taxType' | 'currency' | 'empty'
@@ -31,9 +37,6 @@ export function useInvoiceExport(input: InvoiceExportInput) {
   const { t } = useI18n()
   const exports = useInvoiceExportsStore()
   const fmt = useFormat()
-
-  /** Lexware currently accepts EUR only. */
-  const SUPPORTED_CURRENCY = 'EUR'
 
   const {
     hasKey,
@@ -100,9 +103,12 @@ export function useInvoiceExport(input: InvoiceExportInput) {
     // matters below; folding it in would leave no way to tell "not blocked" apart
     // from "not checked yet".
     if (!hasKey.value) return 'noKey'
-    if (!input.client().lexwareContactId) return 'noContact'
+    if (!input.client()[input.provider().contactField]) return 'noContact'
     if (refusedBy(accountTax.value, input.client().taxType)) return 'taxType'
-    if (input.report().currency !== SUPPORTED_CURRENCY) return 'currency'
+    // Lexware Office takes euros only; the other tools take the client's currency
+    if (input.provider().currencies === 'EUR' && input.report().currency !== 'EUR') {
+      return 'currency'
+    }
     if (input.report().tasks.length === 0) return 'empty'
     return null
   })
@@ -119,6 +125,7 @@ export function useInvoiceExport(input: InvoiceExportInput) {
     return toInvoiceDraft({
       report: input.report(),
       client: input.client(),
+      contactId: input.client()[input.provider().contactField],
       monthKey: input.monthKey(),
       unitName: t('invoice.unitHour'),
       title: t('invoice.title'),
@@ -169,14 +176,14 @@ export function useInvoiceExport(input: InvoiceExportInput) {
     // two different failure meanings, so they are not allowed to share a catch:
     // once Lexware has accepted the invoice, a later local failure must never be
     // reported as "the send failed" — that draft already exists.
-    let created: Awaited<ReturnType<typeof createDraftInvoice>>
+    let created: { id: string }
     try {
-      created = await createDraftInvoice(ready.draft)
+      created = await input.provider().createDraft(ready.draft)
     } catch (err) {
       // A 2xx that could not be read is not a failed send: the invoice is real.
       // It goes down the same road as `recordFailed` — button retired, gap
       // disclosed — rather than offering a retry that would duplicate it.
-      if (err instanceof LexwareApiError && err.kind === 'createdUnverifiable') {
+      if (err instanceof InvoiceApiError && err.kind === 'createdUnverifiable') {
         createdUnverifiable.value = true
         busy.value = false
         return
@@ -193,7 +200,7 @@ export function useInvoiceExport(input: InvoiceExportInput) {
       await exports.record({
         clientId: input.client().id,
         month: input.monthKey(),
-        provider: 'lexware',
+        provider: input.provider().id,
         externalId: created.id,
         totalCents: ready.expectedTotalCents,
         currency: input.report().currency,
@@ -209,9 +216,14 @@ export function useInvoiceExport(input: InvoiceExportInput) {
     }
   }
 
-  function openInLexware() {
-    const id = sentInvoiceId.value ?? previous.value?.externalId
-    if (id) void openExternal(invoiceUrl(id))
+  /** The invoice just sent, or the earlier one, in the tool it went to. */
+  function openInProvider() {
+    if (sentInvoiceId.value) {
+      void openExternal(input.provider().invoiceUrl(sentInvoiceId.value))
+    } else if (previous.value) {
+      const tool = providerFor(previous.value.provider as ProviderId)
+      void openExternal(tool.invoiceUrl(previous.value.externalId))
+    }
   }
 
   return {
@@ -237,7 +249,7 @@ export function useInvoiceExport(input: InvoiceExportInput) {
     needsConfirm,
     canSend,
     send,
-    openInLexware,
+    openInProvider,
     fmt,
   }
 }

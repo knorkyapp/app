@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import { ChevronRight, Search, X } from '@lucide/vue'
 import { searchContacts } from '@/integrations/lexware/contacts'
-import { LexwareApiError } from '@/integrations/lexware/types'
+import { InvoiceApiError } from '@/integrations/invoicing/types'
 import type { LexwareContact } from '@/integrations/lexware/types'
 
 // The search is explicit rather than debounced-as-you-type: Lexware allows two
@@ -43,7 +43,7 @@ async function run() {
     results.value = []
     searched.value = false
     errorKey.value =
-      err instanceof LexwareApiError
+      err instanceof InvoiceApiError
         ? (ERROR_KEYS[err.kind] ?? 'invoice.errors.unknown')
         : 'invoice.errors.unknown'
   } finally {
