@@ -254,6 +254,52 @@ export interface NewTag {
   color: string
 }
 
+/** What a task field holds. Number, date, checkbox and multi-select come later. */
+export const TASK_FIELD_TYPES = ['text', 'textarea', 'select'] as const
+export type TaskFieldType = (typeof TASK_FIELD_TYPES)[number]
+
+/** One choice of a selection field. Values store the id, so a rename keeps them. */
+export interface TaskFieldOption {
+  id: string
+  label: string
+}
+
+/** A field's settings, stored as JSON. `options` is empty for the text types. */
+export interface TaskFieldConfig {
+  options: TaskFieldOption[]
+}
+
+/** A field every task of its workspace shows in its details: the workspace's task template. */
+export interface TaskField {
+  id: string
+  workspaceId: string
+  label: string
+  /** fixed once created */
+  type: TaskFieldType
+  config: TaskFieldConfig
+  sortOrder: number
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
+export interface NewTaskField {
+  workspaceId: string
+  label: string
+  type: TaskFieldType
+  config?: TaskFieldConfig
+}
+
+/** One task's value for one field: the text, or a selection's option id. */
+export interface TaskFieldValue {
+  /** `${taskId}:${fieldId}` */
+  id: string
+  taskId: string
+  fieldId: string
+  value: string
+  updatedAt: string
+}
+
 /**
  * Which entries a report covers.
  *
