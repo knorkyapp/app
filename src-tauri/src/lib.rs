@@ -343,6 +343,27 @@ async fn resume_sync_at_launch(app: &tauri::AppHandle) -> Result<(), String> {
         .map(|_connected| ())
 }
 
+/// How often a device paused for its protocol asks the server whether it
+/// takes it again.
+const PAUSE_RECHECK: std::time::Duration = std::time::Duration::from_secs(60 * 60);
+
+/// Runs for the app's lifetime: while sync is paused for this build's
+/// protocol, every [`PAUSE_RECHECK`] it resumes as at launch, which asks the
+/// server first and connects only once the server takes the protocol again.
+/// So a server that learns to take an older app ends the pause by itself.
+async fn end_a_protocol_pause_when_taken(app: &tauri::AppHandle) {
+    loop {
+        tokio::time::sleep(PAUSE_RECHECK).await;
+        let sync = app.state::<sync::controller::SyncController>();
+        if sync.latest_status().state != sync::controller::SyncState::Paused {
+            continue;
+        }
+        if let Err(e) = resume_sync_at_launch(app).await {
+            log::error!("sync: could not resume after a pause: {e}");
+        }
+    }
+}
+
 /// What a scheduled move that did not succeed outright came to, and —
 /// critically — where the data actually is as a result. Distinct from
 /// `db_error` on `AppliedMove`: either variant can coexist with a database
@@ -977,6 +998,7 @@ pub fn run() {
                     if let Err(e) = resume_sync_at_launch(&handle).await {
                         log::error!("sync: could not resume at launch: {e}");
                     }
+                    end_a_protocol_pause_when_taken(&handle).await;
                 });
             }
             idle::spawn_idle_watcher(app.handle().clone());

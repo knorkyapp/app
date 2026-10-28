@@ -353,10 +353,65 @@ async fn resume_stays_paused_for_a_refused_protocol_and_says_so() {
     assert!(!resumed);
     assert_eq!(h.controller.latest_status().state, SyncState::Paused);
     tokio::time::sleep(Duration::from_millis(100)).await;
-    assert!(
-        h.mock.requests().is_empty(),
-        "a paused device must not reconnect"
+    let paths: Vec<String> = h.mock.requests().into_iter().map(|r| r.path).collect();
+    assert_eq!(
+        paths,
+        vec!["/sync/status"],
+        "a paused device only asks whether the server takes it again; it must not reconnect"
     );
+}
+
+/// The server was changed to take this build's protocol again (or was
+/// updated, for one older than the app): the pause ends by itself, with no
+/// update and nothing for the user to do.
+#[tokio::test]
+async fn resume_ends_the_pause_once_the_server_takes_this_protocol_again() {
+    let h = harness_with(MockApi::start_with(|request| match request.path.as_str() {
+        "/sync/status" => (
+            200,
+            json!({ "hasData": false, "rows": 0, "minProtocol": PROTOCOL - 1, "protocol": PROTOCOL })
+                .to_string(),
+        ),
+        _ => (503, json!({ "error": "unavailable in tests" }).to_string()),
+    }))
+    .await;
+    h.write(|c| triggers::install(c).unwrap()).await;
+    h.markers.set_paused_for(Some(PROTOCOL));
+
+    let resumed = h
+        .controller
+        .resume(&h.db, h.tokens.clone(), Some(&h.session()), Some(PROTOCOL))
+        .await
+        .unwrap();
+
+    assert!(resumed);
+    assert_eq!(h.markers.paused_for(), None);
+    assert!(!h.controller.shared.paused.load(Ordering::SeqCst));
+}
+
+/// A server that takes only newer protocols, or one too old to say: the
+/// pause stays.
+#[tokio::test]
+async fn resume_stays_paused_while_the_server_still_refuses_this_protocol() {
+    let h = harness_with(MockApi::start_with(|request| match request.path.as_str() {
+        "/sync/status" => (
+            200,
+            json!({ "hasData": false, "rows": 0, "minProtocol": PROTOCOL + 1, "protocol": PROTOCOL + 1 })
+                .to_string(),
+        ),
+        _ => (503, json!({ "error": "unavailable in tests" }).to_string()),
+    }))
+    .await;
+    h.write(|c| triggers::install(c).unwrap()).await;
+
+    let resumed = h
+        .controller
+        .resume(&h.db, h.tokens.clone(), Some(&h.session()), Some(PROTOCOL))
+        .await
+        .unwrap();
+
+    assert!(!resumed);
+    assert_eq!(h.controller.latest_status().state, SyncState::Paused);
 }
 
 #[tokio::test]

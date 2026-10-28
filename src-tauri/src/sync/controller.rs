@@ -515,9 +515,12 @@ impl SyncController {
         self.start(&mut state, db, api).await
     }
 
-    /// At launch: when signed in, sync was on, and the API has not refused
-    /// this build's protocol, reinstall the triggers and connect. Returns
-    /// whether it connected.
+    /// At launch: when signed in, sync was on, and the API takes this
+    /// build's protocol, reinstall the triggers and connect. Returns whether
+    /// it connected. A device paused for this build's protocol asks the
+    /// server first (`GET /sync/status`), and the pause ends once the server
+    /// takes it again: nobody has to update the app for a server that has
+    /// learnt to take it.
     ///
     /// Reinstalling is not redundant: the core bakes a table's column list
     /// into its triggers when they are created, so after an update that
@@ -558,12 +561,16 @@ impl SyncController {
             self.publish_stuck(db, &message).await;
             return Ok(false);
         }
-        if paused_for == Some(PROTOCOL) {
-            self.shared.paused.store(true, Ordering::SeqCst);
-            self.publish_idle(db).await;
-            return Ok(false);
-        }
         let api = self.api(tokens, session)?;
+        if paused_for == Some(PROTOCOL) {
+            if !server_takes_this_build(&api).await {
+                self.shared.paused.store(true, Ordering::SeqCst);
+                self.publish_idle(db).await;
+                return Ok(false);
+            }
+            log::info!("sync: the server takes protocol {PROTOCOL} again; the pause ends");
+            self.clear_pause();
+        }
         state.subject = Some(session.subject.clone());
         let started = match db.write(triggers::install).await {
             Ok(()) => self.start(&mut state, db, api).await,
@@ -910,6 +917,18 @@ async fn refuse_pending(db: &AppDb, force: bool) -> Result<(), DisableError> {
         return Err(DisableError::Pending(pending));
     }
     Ok(())
+}
+
+/// Whether the server says it takes [`PROTOCOL`] again. Unreachable, or too
+/// old to say: no, and the pause stays until the next look.
+async fn server_takes_this_build(api: &Api) -> bool {
+    match api.status().await {
+        Ok(status) => status.takes(PROTOCOL),
+        Err(e) => {
+            log::info!("sync: paused; could not ask the server about the protocol: {e}");
+            false
+        }
+    }
 }
 
 #[path = "controller_lifecycle.rs"]

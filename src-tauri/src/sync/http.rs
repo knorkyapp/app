@@ -26,8 +26,9 @@ use serde_json::{Map, Value};
 use crate::auth::access::AccessTokenSource;
 use crate::auth::AuthError;
 
-/// The upload protocol this build speaks. The API answers any other with
-/// `426`, and sync pauses until the app is updated.
+/// The upload protocol this build speaks. The API takes a range of them
+/// (`minProtocol` to `protocol` in `GET /sync/status`); outside it, it
+/// answers `426` and sync pauses until one side is updated.
 pub const PROTOCOL: u32 = 5;
 
 const PROTOCOL_HEADER: &str = "X-Sync-Protocol";
@@ -134,6 +135,20 @@ pub enum OpResult {
 pub struct AccountStatus {
     pub has_data: bool,
     pub rows: i64,
+    /// The oldest and newest upload protocol the server takes; `None` from a
+    /// server older than the range.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_protocol: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub protocol: Option<u32>,
+}
+
+impl AccountStatus {
+    /// Whether the server takes uploads in `protocol`. A server that does
+    /// not name its range takes only its own, which is not known: no.
+    pub fn takes(&self, protocol: u32) -> bool {
+        matches!((self.min_protocol, self.protocol), (Some(min), Some(max)) if (min..=max).contains(&protocol))
+    }
 }
 
 /// One entry of `GET /sync/history`, newest first.
@@ -724,7 +739,7 @@ mod tests {
     async fn status_reads_has_data_and_rows() {
         let mock = MockApi::start(vec![Reply::json(
             200,
-            json!({ "hasData": true, "rows": 42 }),
+            json!({ "hasData": true, "rows": 42, "minProtocol": 4, "protocol": 6 }),
         )]);
         let status = api(&mock, Arc::new(FakeTokens::new()))
             .status()
@@ -734,10 +749,21 @@ mod tests {
             status,
             AccountStatus {
                 has_data: true,
-                rows: 42
+                rows: 42,
+                min_protocol: Some(4),
+                protocol: Some(6),
             }
         );
+        assert!(status.takes(4) && status.takes(6));
+        assert!(!status.takes(3) && !status.takes(7));
         assert_eq!(mock.requests()[0].path, "/sync/status");
+    }
+
+    #[test]
+    fn a_server_that_names_no_protocol_range_takes_none() {
+        let status: AccountStatus =
+            serde_json::from_value(json!({ "hasData": false, "rows": 0 })).unwrap();
+        assert!(!status.takes(PROTOCOL));
     }
 
     #[tokio::test]

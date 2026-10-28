@@ -28,7 +28,13 @@ interface Harness {
   controller: SyncController
   markers: ReturnType<typeof memoryMarkers>
   views: SyncStatusView[]
-  server: { hasData: boolean; down: boolean; uploadStatus: number }
+  server: {
+    hasData: boolean
+    down: boolean
+    uploadStatus: number
+    /** The protocols `/sync/status` says it takes; none named when unset. */
+    range?: { minProtocol: number; protocol: number }
+  }
   session: SyncSession
   tokens: AccessTokenSource
 }
@@ -39,7 +45,7 @@ async function harness(
   const ps = options.ps ?? (await openFakePowerSync())
   const markers = options.markers ?? memoryMarkers()
   const views: SyncStatusView[] = []
-  const server = { hasData: false, down: false, uploadStatus: 200 }
+  const server: Harness['server'] = { hasData: false, down: false, uploadStatus: 200 }
   const controller = new SyncController({
     db: ps.db,
     columns: ps.columns,
@@ -54,7 +60,11 @@ async function harness(
       }
       if (String(url).endsWith('/sync/status')) {
         return new Response(
-          JSON.stringify({ hasData: server.hasData, rows: server.hasData ? 9 : 0 }),
+          JSON.stringify({
+            hasData: server.hasData,
+            rows: server.hasData ? 9 : 0,
+            ...server.range,
+          }),
         )
       }
       return new Response('{}', { status: 404 })
@@ -206,6 +216,27 @@ describe('launch', () => {
     const again = await harness({ ps: h.ps, markers: h.markers })
     expect(await again.controller.resume(h.session, h.tokens)).toBe(false)
     expect(again.controller.latestStatus().state).toBe('paused')
+  })
+
+  it('stays paused while the server still refuses this protocol', async () => {
+    const h = await harness()
+    await enabled(h)
+    h.markers.values.pausedFor = PROTOCOL
+    const again = await harness({ ps: h.ps, markers: h.markers })
+    again.server.range = { minProtocol: PROTOCOL + 1, protocol: PROTOCOL + 1 }
+    expect(await again.controller.resume(h.session, h.tokens)).toBe(false)
+    expect(h.markers.values.pausedFor).toBe(PROTOCOL)
+  })
+
+  it('ends the pause once the server takes this protocol again', async () => {
+    const h = await harness()
+    await enabled(h)
+    h.markers.values.pausedFor = PROTOCOL
+    const again = await harness({ ps: h.ps, markers: h.markers })
+    again.server.range = { minProtocol: PROTOCOL - 1, protocol: PROTOCOL }
+    expect(await again.controller.resume(h.session, h.tokens)).toBe(true)
+    expect(h.markers.values.pausedFor).toBeNull()
+    expect(again.controller.latestStatus().state).not.toBe('paused')
   })
 
   it('ignores a pause for an older protocol', async () => {
