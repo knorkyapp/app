@@ -722,3 +722,54 @@ describe('InvoiceExport, feature switch off', () => {
     expect(wrapper.find('[data-test="invoice-send"]').exists()).toBe(true)
   })
 })
+
+describe('InvoiceExport, feature switch off, no key', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    getSecret.mockReset()
+    latestFor.mockReturnValue(null)
+    loadError.value = null
+  })
+
+  it('asks for a Lexware Office key and names no hidden tool', async () => {
+    vi.stubEnv('VITE_FEATURES', '')
+    getSecret.mockResolvedValue(null)
+    const wrapper = mountExport()
+    await flushPromises()
+    const blocked = wrapper.find('[data-test="invoice-blocked"]')
+    expect(blocked.attributes('data-reason')).toBe('noKey')
+    expect(blocked.text()).toContain('Lexware')
+    expect(blocked.text()).not.toContain('sevDesk')
+    expect(blocked.text()).not.toContain('easybill')
+  })
+})
+
+describe('InvoiceExport, the tool of a send', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    for (const f of [getSecret, record, easybillCreate, createDraftInvoice]) f.mockReset()
+    latestFor.mockReturnValue(null)
+    loadError.value = null
+    fetchTaxRequirement.mockResolvedValue(null)
+  })
+
+  it('records the tool it sent to, even when the client changes during the send', async () => {
+    getSecret.mockResolvedValue('tok')
+    let answer: (v: { id: string }) => void = () => {}
+    easybillCreate.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    const wrapper = mountExport({ client: client({ easybillCustomerId: '31' }) })
+    await flushPromises()
+    await wrapper.find('[data-test="invoice-provider-easybill"]').setValue(true)
+    await wrapper.find('[data-test="invoice-send"]').trigger('click')
+    await flushPromises()
+
+    // another device unlinks easybill while the send is under way
+    await wrapper.setProps({ client: client({ easybillCustomerId: null }) })
+    answer({ id: 'eb-7' })
+    await flushPromises()
+
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({ provider: 'easybill', externalId: 'eb-7' }),
+    )
+  })
+})

@@ -11,8 +11,12 @@ vi.mock('@/integrations/lexware/profile', () => ({
 
 // Which tools have a token on this computer.
 const tokens = new Set<string>()
+const secretReads: string[] = []
 vi.mock('@/integrations/secrets', () => ({
-  getSecret: async (account: string) => (tokens.has(account) ? 'token' : null),
+  getSecret: async (account: string) => {
+    secretReads.push(account)
+    return tokens.has(account) ? 'token' : null
+  },
 }))
 
 // The picker searches the tool; here it only has to report a pick. Built in
@@ -135,6 +139,14 @@ describe('ClientInvoicingFields', () => {
 
 describe('ClientInvoicingFields, feature switch off', () => {
   beforeEach(() => tokens.clear())
+
+  it('reads no keychain at all, as before there were other tools', async () => {
+    vi.stubEnv('VITE_FEATURES', '')
+    secretReads.length = 0
+    mountFields()
+    await flushPromises()
+    expect(secretReads).toEqual([])
+  })
 
   it('offers only Lexware Office, even with a sevDesk token', async () => {
     vi.stubEnv('VITE_FEATURES', '')

@@ -4,6 +4,7 @@ import type { Client } from '@/domain/types'
 import type { ClientReport } from '@/utils/monthReport'
 import { todayKey, toInvoiceDraft } from '@/utils/report/toInvoiceDraft'
 import { providerFor } from '@/integrations/invoicing/registry'
+import { featureEnabled } from '@/config/features'
 import type { ProviderId } from '@/integrations/invoicing/types'
 import { refusedBy } from '@/integrations/lexware/profile'
 import { useInvoiceProvider } from '@/composables/useInvoiceProvider'
@@ -48,6 +49,7 @@ export function useInvoiceExport(input: InvoiceExportInput) {
     busy,
     sendError,
     sentInvoiceId,
+    sentTo,
     recordFailed,
     createdUnverifiable,
     send: sendDraft,
@@ -101,9 +103,14 @@ export function useInvoiceExport(input: InvoiceExportInput) {
     return null
   })
 
-  const blockedKey = computed(() =>
-    blockedReason.value ? `invoice.blocked.${blockedReason.value}` : null,
-  )
+  const blockedKey = computed(() => {
+    if (!blockedReason.value) return null
+    // with the other tools switched on, "no key" names all three
+    if (blockedReason.value === 'noKey' && featureEnabled('invoiceTools')) {
+      return 'invoice.blocked.noKeyAny'
+    }
+    return `invoice.blocked.${blockedReason.value}`
+  })
 
   const prepared = computed(() => {
     // While the key check is pending, `blockedKey` can read `null`, yet nothing
@@ -167,7 +174,7 @@ export function useInvoiceExport(input: InvoiceExportInput) {
   /** The invoice just sent, or the earlier one, in the tool it went to. */
   function openInProvider() {
     if (sentInvoiceId.value) {
-      void openExternal(provider.value.invoiceUrl(sentInvoiceId.value))
+      void openExternal((sentTo.value ?? provider.value).invoiceUrl(sentInvoiceId.value))
     } else if (previous.value) {
       const tool = providerFor(previous.value.provider as ProviderId)
       void openExternal(tool.invoiceUrl(previous.value.externalId))

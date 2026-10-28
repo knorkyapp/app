@@ -6,6 +6,14 @@
 // Lexware. Then each state sets the invoice form's own state (inPage.mjs
 // setState), as states.mjs does for the rest of the app.
 
+import { readFileSync } from 'node:fs'
+
+/** Where a device switches on features behind a switch (src/config/features.ts). */
+const { slug } = JSON.parse(
+  readFileSync(new URL('../../src/config/app-identity.json', import.meta.url), 'utf8'),
+)
+const FEATURES_KEY = `${slug}.features`
+
 /** Module rewrites: `from` must still be in the served module, or the audit says so. */
 const REWRITES = [
   {
@@ -28,6 +36,8 @@ const REWRITES = [
  */
 export async function fakeDesktopInvoicing(context) {
   const missed = new Set(REWRITES.map((r) => r.path))
+  // the tools behind the feature switch too, so the choice between them is seen
+  await context.addInitScript((key) => localStorage.setItem(key, 'invoiceTools'), FEATURES_KEY)
   await context.route(
     (url) => !['localhost', '127.0.0.1'].includes(url.hostname),
     (r) => r.abort(),

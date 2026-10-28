@@ -1241,7 +1241,8 @@ const en = {
     confirmAgain: 'Create another invoice for this month anyway',
     roundingNotice: `${APP_NAME} totals {ours}; {provider} will compute {theirs} from the rounded hours.`,
     blocked: {
-      noKey:
+      noKey: 'No Lexware API key is stored. Add one in Settings → Integrations.',
+      noKeyAny:
         'No invoicing tool is connected. Add an API key for Lexware Office, sevDesk or easybill in Settings → Integrations.',
       noContact:
         'This client is not linked to a customer in {provider} yet. Set it in the client’s settings.',
@@ -2828,7 +2829,8 @@ const de: typeof en = {
     confirmAgain: 'Trotzdem eine weitere Rechnung für diesen Monat erstellen',
     roundingNotice: `${APP_NAME} kommt auf {ours}; {provider} rechnet aus den gerundeten Stunden {theirs}.`,
     blocked: {
-      noKey:
+      noKey: 'Kein Lexware-API-Schlüssel hinterlegt. Unter Einstellungen → Integrationen ergänzen.',
+      noKeyAny:
         'Kein Rechnungsprogramm verbunden. Unter Einstellungen → Integrationen einen API-Schlüssel für Lexware Office, sevDesk oder easybill ergänzen.',
       noContact:
         'Dieser Kunde ist noch keinem Kunden in {provider} zugeordnet. In den Kundeneinstellungen setzen.',
