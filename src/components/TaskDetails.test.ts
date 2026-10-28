@@ -103,10 +103,26 @@ describe('TaskDetails', () => {
     expect(wrapper.find('[data-test="md-input"]').exists()).toBe(false)
   })
 
-  it("shows the task's own hourly rate, to override the client's", () => {
+  it("shows the task's own hourly rate, to override the client's", async () => {
     const wrapper = mount(TaskDetails, { props: { task: makeTask({ hourlyRateCents: 9500 }) } })
+    await wrapper.find('[data-test="task-fields-toggle"]').trigger('click')
     const input = wrapper.find<HTMLInputElement>('[data-test="task-rate-input"]')
     expect(input.element.value).toBe('95')
+  })
+
+  it('keeps the rate in a fields section below the description, closed at first', async () => {
+    const wrapper = mount(TaskDetails, { props: { task: makeTask() } })
+    const toggle = wrapper.find('[data-test="task-fields-toggle"]')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(wrapper.find('[data-test="task-rate"]').exists()).toBe(false)
+
+    const description = wrapper.find('[data-test="task-description"]').element
+    const section = wrapper.find('[data-test="task-fields"]').element
+    expect(description.compareDocumentPosition(section)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(wrapper.find('[data-test="task-rate"]').exists()).toBe(true)
   })
 
   it('shows an Open status and no completion info for an open task', () => {

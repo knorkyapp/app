@@ -74,6 +74,7 @@ const en = {
   taskInfo: {
     created: 'Created on:',
     description: 'Description',
+    fields: 'Fields',
     descriptionPlaceholder: 'Add a description…',
     history: 'History',
     noHistory: 'No time tracked yet.',
@@ -1656,6 +1657,7 @@ const de: typeof en = {
   taskInfo: {
     created: 'Erstellt am:',
     description: 'Beschreibung',
+    fields: 'Felder',
     descriptionPlaceholder: 'Beschreibung hinzufügen…',
     history: 'Verlauf',
     noHistory: 'Noch keine Zeit erfasst.',
