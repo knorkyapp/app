@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
+import { useSettingsStore } from '@/stores/settings'
 import { useTimerStore } from '@/stores/timer'
 import { useViewStore } from '@/stores/view'
 import { issueProvidersKey, type IssueProvider } from '@/integrations/issues/types'
@@ -74,6 +75,18 @@ describe('TitleBar', () => {
     await wrapper.find('[data-test="toggle-timer"]').trigger('click')
     await flushPromises()
     expect(timer.primaryEntry).not.toBeNull()
+  })
+
+  it('holds the coffee cup with breaks on, next to the player in the bar', async () => {
+    wrapper = mountBar()
+    await flushPromises()
+    expect(wrapper.find('[data-test="break-button"]').exists()).toBe(false)
+
+    useSettingsStore().breaksEnabled = true
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="titlebar-running"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="break-button"]').exists()).toBe(true)
   })
 
   it('creates a task through the Add Task modal', async () => {

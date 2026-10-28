@@ -154,6 +154,28 @@ export const STATES = [
     ],
   },
   {
+    name: 'break button',
+    route: '/',
+    set: [{ target: 'store:settings', key: 'breaksEnabled', value: true }],
+    reset: [{ target: 'store:settings', key: 'breaksEnabled', value: false }],
+  },
+  {
+    name: 'break running',
+    route: '/',
+    set: [
+      { target: 'store:settings', key: 'breaksEnabled', value: true },
+      {
+        target: 'store:breaks',
+        key: 'running',
+        value: { id: 'audit-break', deviceId: 'audit', startTime: minutesAgo(83), endTime: null },
+      },
+    ],
+    reset: [
+      { target: 'store:breaks', key: 'running', value: null },
+      { target: 'store:settings', key: 'breaksEnabled', value: false },
+    ],
+  },
+  {
     name: 'app-closed prompt',
     route: '/',
     set: [

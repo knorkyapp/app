@@ -23,6 +23,7 @@ import AppMenu from '@/components/AppMenu.vue'
 import AppBrand from '@/components/AppBrand.vue'
 import TaskModal from '@/components/TaskModal.vue'
 import NowPlaying from '@/components/NowPlaying.vue'
+import BreakButton from '@/components/BreakButton.vue'
 import TodayTotal from '@/components/TodayTotal.vue'
 import UserMenu from '@/components/UserMenu.vue'
 import ContextSwitcher from '@/components/ContextSwitcher.vue'
@@ -145,13 +146,15 @@ onMounted(async () => {
       </div>
     </div>
 
-    <!-- right: search + add task + settings + window controls; with the
+    <!-- right: search + break + add task + settings + window controls; with the
          running task floating (a phone, a narrow window), today's total too.
          A phone, signed in, gets a user menu (Settings, Sign out) instead of
          the settings icon. -->
     <div ref="rightEl" class="tb-right">
       <TodayTotal v-if="!inBar" compact />
       <TaskSearch />
+      <!-- with the player floating, the cup goes with it -->
+      <BreakButton v-if="inBar" />
       <button
         class="tb-icon-btn"
         data-test="open-add-task"

@@ -13,6 +13,10 @@ page.
   the answers: the time you were away is not counted and the timer keeps
   running. With "Breaks" switched on in the settings, it reads "Took a
   break" and also saves the time as a break.
+- With "Breaks" switched on, a coffee cup in the title bar starts a break:
+  the running timers stop, and the cup shows how long the break has run.
+  Click it again to end the break and get back to the tasks it stopped.
+  In a narrow window it sits in the player at the bottom.
 
 ## 0.3.0 — 2026-10-28
 
