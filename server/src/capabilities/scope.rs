@@ -75,10 +75,12 @@ pub(super) async fn scope(
             Some(project) => under_project(conn, user_id, project).await?,
             None => Scope::default(),
         },
-        "time_entries" | "task_links" | "task_tags" => match text(place, "task_id") {
-            Some(task) => under_task(conn, user_id, task).await?,
-            None => Scope::default(),
-        },
+        "time_entries" | "task_links" | "task_tags" | "task_field_values" => {
+            match text(place, "task_id") {
+                Some(task) => under_task(conn, user_id, task).await?,
+                None => Scope::default(),
+            }
+        }
         "client_goals" | "invoice_exports" => match text(place, "client_id") {
             Some(client) => under_client(conn, user_id, client).await?,
             None => Scope::default(),

@@ -29,7 +29,7 @@ use crate::apply::OpContext;
 pub const NEEDS_PAID_PLAN: &str = "needs a paid plan";
 
 /// The tables whose rows sit under a workspace, client or project.
-const LIMITED_TABLES: [&str; 9] = [
+const LIMITED_TABLES: [&str; 10] = [
     "workspaces",
     "clients",
     "projects",
@@ -37,6 +37,7 @@ const LIMITED_TABLES: [&str; 9] = [
     "time_entries",
     "task_links",
     "task_tags",
+    "task_field_values",
     "client_goals",
     "invoice_exports",
 ];

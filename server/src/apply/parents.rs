@@ -22,7 +22,7 @@ pub const MISSING_PARENT: &str = "its parent is missing";
 
 /// `(table, foreign-key column, parent table)` for every foreign key the
 /// app's own schema declares.
-const FOREIGN_KEYS: [(&str, &str, &str); 13] = [
+const FOREIGN_KEYS: [(&str, &str, &str); 16] = [
     ("clients", "workspace_id", "workspaces"),
     ("client_goals", "client_id", "clients"),
     ("projects", "workspace_id", "workspaces"),
@@ -34,6 +34,9 @@ const FOREIGN_KEYS: [(&str, &str, &str); 13] = [
     ("tags", "workspace_id", "workspaces"),
     ("task_tags", "task_id", "tasks"),
     ("task_tags", "tag_id", "tags"),
+    ("task_fields", "workspace_id", "workspaces"),
+    ("task_field_values", "task_id", "tasks"),
+    ("task_field_values", "field_id", "task_fields"),
     ("saved_views", "workspace_id", "workspaces"),
     ("invoice_exports", "client_id", "clients"),
 ];
@@ -139,6 +142,8 @@ mod tests {
             "task_links",
             "tags",
             "task_tags",
+            "task_fields",
+            "task_field_values",
             "saved_views",
             "invoice_exports",
         ] {
