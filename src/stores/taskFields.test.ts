@@ -1,0 +1,49 @@
+import { describe, it, expect, beforeEach } from 'vitest'
+import { setActivePinia, createPinia } from 'pinia'
+import { createMemoryAdapter } from '@/storage/memoryAdapter'
+import { __setRepository } from '@/storage'
+import { useTaskFieldsStore } from './taskFields'
+
+describe('taskFieldsStore', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    __setRepository(createMemoryAdapter())
+  })
+
+  it("lists a workspace's fields in their order, and only that workspace's", async () => {
+    const store = useTaskFieldsStore()
+    const ticket = await store.create({ workspaceId: 'w1', label: 'Ticket', type: 'text' })
+    await store.create({ workspaceId: 'w1', label: 'Notes', type: 'textarea' })
+    await store.create({ workspaceId: 'w2', label: 'Elsewhere', type: 'text' })
+    expect(store.forWorkspace('w1').map((f) => f.label)).toEqual(['Ticket', 'Notes'])
+    expect(store.lookup.get(ticket.id)?.label).toBe('Ticket')
+  })
+
+  it('moves a field and shows the new order', async () => {
+    const store = useTaskFieldsStore()
+    await store.create({ workspaceId: 'w1', label: 'A', type: 'text' })
+    const b = await store.create({ workspaceId: 'w1', label: 'B', type: 'text' })
+    await store.move(b.id, 'up')
+    expect(store.forWorkspace('w1').map((f) => f.label)).toEqual(['B', 'A'])
+  })
+
+  it('renames a field against what was loaded', async () => {
+    const store = useTaskFieldsStore()
+    const field = await store.create({ workspaceId: 'w1', label: 'Tix', type: 'text' })
+    await store.update({ ...field, label: 'Ticket' }, field)
+    expect(store.forWorkspace('w1')[0].label).toBe('Ticket')
+  })
+
+  it('drops a removed field from the list', async () => {
+    const store = useTaskFieldsStore()
+    const field = await store.create({ workspaceId: 'w1', label: 'Ticket', type: 'text' })
+    await store.remove(field.id)
+    expect(store.forWorkspace('w1')).toEqual([])
+    expect(store.lookup.has(field.id)).toBe(false)
+  })
+
+  it('rethrows a refused create for the caller to show', async () => {
+    const store = useTaskFieldsStore()
+    await expect(store.create({ workspaceId: 'w1', label: ' ', type: 'text' })).rejects.toThrow()
+  })
+})

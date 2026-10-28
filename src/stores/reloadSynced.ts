@@ -10,6 +10,7 @@ import { useInvoiceExportsStore } from './invoiceExports'
 import { useEntriesStore } from './entries'
 import { useBreaksStore } from './breaks'
 import { useWorkingDaysStore } from './workingDays'
+import { useTaskFieldsStore } from './taskFields'
 import { createLogger } from '@/utils/log'
 
 const log = createLogger('sync')
@@ -37,6 +38,7 @@ export async function reloadSynced(): Promise<void> {
   const entries = useEntriesStore()
   const breaks = useBreaksStore()
   const workingDays = useWorkingDaysStore()
+  const taskFields = useTaskFieldsStore()
 
   await Promise.all([
     workspaces.load(),
@@ -56,6 +58,7 @@ export async function reloadSynced(): Promise<void> {
     entries.reload(),
     breaks.load(), // a break started or ended on another device
     workingDays.load(), // a day switched in or out of the month plan elsewhere
+    taskFields.loadAll(), // a task field defined, renamed or removed elsewhere
   ])
 }
 
