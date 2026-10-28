@@ -11,6 +11,7 @@ import * as savedViews from './savedViews'
 import * as search from './search'
 import * as tableDump from './tableDump'
 import * as tags from './tags'
+import * as taskFields from './taskFields'
 import * as taskLinks from './taskLinks'
 import * as tasks from './tasks'
 import * as workingDays from './workingDays'
@@ -60,6 +61,15 @@ export function createSqlAdapter(
     updateTag: (t, baseline) => tags.updateTag(ctx, t, baseline),
     archiveTag: (id) => tags.archiveTag(ctx, id),
     deleteTag: (id) => tags.deleteTag(ctx, id),
+
+    listAllTaskFields: () => taskFields.listAllTaskFields(ctx),
+    createTaskField: (input) => taskFields.createTaskField(ctx, input),
+    updateTaskField: (f, baseline) => taskFields.updateTaskField(ctx, f, baseline),
+    moveTaskField: (id, direction) => taskFields.moveTaskField(ctx, id, direction),
+    deleteTaskField: (id) => taskFields.deleteTaskField(ctx, id),
+    listTaskFieldValues: (taskId) => taskFields.listTaskFieldValues(ctx, taskId),
+    setTaskFieldValue: (taskId, fieldId, value) =>
+      taskFields.setTaskFieldValue(ctx, taskId, fieldId, value),
 
     listSavedViews: () => savedViews.listSavedViews(ctx),
     createSavedView: (input) => savedViews.createSavedView(ctx, input),

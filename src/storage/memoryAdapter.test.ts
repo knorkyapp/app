@@ -4,10 +4,12 @@ import type { Clock, IdGen } from './Repository'
 import { repositoryContract } from './repository.contract'
 import { breaksContract } from './breaks.contract'
 import { workingDaysContract } from './workingDays.contract'
+import { taskFieldsContract } from './taskFields.contract'
 
 repositoryContract('memoryAdapter', createMemoryAdapter)
 breaksContract('memoryAdapter', createMemoryAdapter)
 workingDaysContract('memoryAdapter', createMemoryAdapter)
+taskFieldsContract('memoryAdapter', createMemoryAdapter)
 
 /** Deterministic seams. */
 function fixtures() {
