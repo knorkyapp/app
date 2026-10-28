@@ -337,4 +337,34 @@ describe('ChangeHistory', () => {
     await flushPromises()
     expect(history).toHaveBeenCalledTimes(2)
   })
+
+  it('joins the value changes of the task’s fields, each under its field’s name', async () => {
+    setActivePinia(createPinia())
+    useSettingsStore().dateFormat = 'iso'
+    useAccountStore().account = { subject: 'u1' } as never
+    useDeviceStore().id = 'me'
+    const sync = useSyncStore()
+    sync.status = { state: 'online' } as SyncStatusView
+    sync.history = vi.fn(async (table: string) =>
+      table === 'task_field_values'
+        ? [record({ seq: 5, changed: { value: '"o1"' }, previous: { value: '"o2"' } })]
+        : [record({ seq: 3, changed: { title: 'Renamed' }, previous: { title: 'Old' } })],
+    )
+    const show = (v: string | null) => (v === 'o1' ? 'High' : v === 'o2' ? 'Low' : '—')
+    const wrapper = mount(ChangeHistory, {
+      props: {
+        table: 'tasks',
+        rowId: 't1',
+        fieldValues: [{ rowId: 't1:f1', name: 'done', show }],
+      },
+    })
+    await open(wrapper)
+
+    expect(sync.history).toHaveBeenCalledWith('task_field_values', 't1:f1')
+    const rows = wrapper.findAll('[data-test="change-row"]')
+    expect(rows).toHaveLength(2)
+    // a field may be called anything, even a column's name: it is shown as named
+    expect(rows[0].find('[data-test="change-line"]').text()).toMatch(/^done\s*Low\s*→\s*High$/)
+    expect(rows[1].text()).toContain('Renamed')
+  })
 })

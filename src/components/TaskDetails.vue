@@ -31,6 +31,7 @@ import TaskTimeField from '@/components/task/TaskTimeField.vue'
 import TaskDeleteButton from '@/components/task/TaskDeleteButton.vue'
 import TaskFieldsSection from '@/components/task/TaskFieldsSection.vue'
 import { refreshAfterTimeEdit } from '@/composables/refreshAfterTimeEdit'
+import { useFieldValueHistory } from '@/composables/useFieldValueHistory'
 import TaskTitleEdit from '@/components/task/TaskTitleEdit.vue'
 import { clockNow } from '@/utils/clock'
 
@@ -60,6 +61,8 @@ const issueLinks = computed(() => taskLinks.linksFor(props.task.id))
 const historyLinks = computed(() =>
   issueLinks.value.map((l) => ({ rowId: l.id, source: l.source })),
 )
+// and so are the changes to its task field values
+const historyFieldValues = useFieldValueHistory(() => props.task)
 // Tags are picked from the task's own workspace, resolved via its project —
 // a task carries no workspaceId of its own. `tags` and `projects` are loaded
 // here (like `taskLinks` below) so TagPicker, a pure controlled reader of the
@@ -249,6 +252,7 @@ async function onTagsChange(tagIds: string[]) {
       :row-id="task.id"
       :currency="billingCurrency"
       :links="historyLinks"
+      :field-values="historyFieldValues"
     />
 
     <footer class="drawer-foot">
