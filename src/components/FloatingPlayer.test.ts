@@ -8,6 +8,7 @@ import { useTimerStore } from '@/stores/timer'
 import { useTasksStore } from '@/stores/tasks'
 import { useDeviceStore } from '@/stores/device'
 import { useProjectsStore } from '@/stores/projects'
+import { useSettingsStore } from '@/stores/settings'
 import FloatingPlayer from './FloatingPlayer.vue'
 
 const router = createRouter({
@@ -71,6 +72,17 @@ describe('FloatingPlayer', () => {
 
     expect(useTimerStore().runningEntries.map((e) => e.taskId)).toEqual([alpha])
     expect(w.find('[data-test="floating-player"]').classes()).toContain('running')
+  })
+
+  it('carries the coffee cup while breaks are on, as the title bar does', async () => {
+    useTimerStore().lastTaskId = alpha
+    const w = await mountIt()
+    expect(w.find('[data-test="break-button"]').exists()).toBe(false)
+
+    useSettingsStore().breaksEnabled = true
+    await flushPromises()
+
+    expect(w.find('[data-test="floating-player"] [data-test="break-button"]').exists()).toBe(true)
   })
 
   /** Pause, not stop: the bar keeps the task, and the same button resumes it. */

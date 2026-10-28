@@ -7,6 +7,7 @@ import { useSwipe } from '@/composables/useSwipe'
 import { useBackCloses } from '@/composables/useBackCloses'
 import RunningSheet from '@/components/player/RunningSheet.vue'
 import RunningDots from '@/components/player/RunningDots.vue'
+import BreakButton from '@/components/BreakButton.vue'
 
 // The phone's timer: a bar floating at the foot of the screen, with the
 // play/pause button and the task it acts on — the same task and the same action
@@ -88,6 +89,8 @@ useBackCloses(
       >
         {{ title }}
       </button>
+      <!-- the title bar's coffee cup, which floats here with the player -->
+      <BreakButton />
     </div>
     <RunningDots :count="controls.extraCount" :paused="!controls.anyRunning" />
   </div>
