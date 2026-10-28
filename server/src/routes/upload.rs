@@ -4,7 +4,7 @@
 //! in `apply` and `changelog`.
 //!
 //! Answers `200 {"results":[…]}` with one result per op, in op order; `401`
-//! without a valid token; `426` for a protocol other than
+//! without a valid token; `426` for a protocol outside [`MIN_PROTOCOL`] to
 //! [`PROTOCOL_VERSION`]; `400` without the protocol, device or client header
 //! or with a body that is not a batch; `413` above [`MAX_OPS`] ops; `500`
 //! when the database fails in a way that is not the ops' fault, so the
@@ -25,9 +25,49 @@ use crate::capabilities::{enforce, store, Capabilities};
 use crate::changelog;
 use crate::AppState;
 
-/// The upload protocol this service speaks. A client sending another
-/// version gets `426` and pauses sync until the app is updated.
+/// The newest upload protocol this service speaks. A client sending a newer
+/// one gets `426` and pauses sync until the server is updated.
 pub const PROTOCOL_VERSION: &str = "5";
+
+/// The oldest upload protocol this service still takes. Every version from
+/// it up to [`PROTOCOL_VERSION`] only added columns, which an older app
+/// neither sends nor can clear (it uploads only the columns it changed), so
+/// it keeps syncing without an update. Raise it only for a change an older
+/// app cannot live with, such as a renamed or dropped column: those apps
+/// then get `426` and pause sync until they are updated.
+pub const MIN_PROTOCOL: u32 = 4;
+
+/// [`PROTOCOL_VERSION`] as a number.
+pub fn newest_protocol() -> u32 {
+    PROTOCOL_VERSION
+        .parse()
+        .expect("PROTOCOL_VERSION is a whole number")
+}
+
+/// Whether this service takes an upload in protocol `value`.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Protocol {
+    Taken,
+    /// Older than [`MIN_PROTOCOL`], or not a version at all: the app needs
+    /// an update.
+    TooOld,
+    /// Newer than [`PROTOCOL_VERSION`]: the server needs an update.
+    TooNew,
+}
+
+pub fn check_protocol(value: &str) -> Protocol {
+    match value.parse::<u32>() {
+        Ok(v) if v > newest_protocol() => Protocol::TooNew,
+        Ok(v) if v >= MIN_PROTOCOL => Protocol::Taken,
+        _ => Protocol::TooOld,
+    }
+}
+
+/// The protocols this service takes, for the `426` answer and
+/// `GET /sync/status`, so an app can tell whether it may sync.
+pub fn protocol_range() -> Value {
+    json!({ "minProtocol": MIN_PROTOCOL, "protocol": newest_protocol() })
+}
 
 /// The most ops one request may carry.
 pub const MAX_OPS: usize = 500;
@@ -47,14 +87,16 @@ pub async fn upload(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    match header(&headers, PROTOCOL_HEADER) {
-        None => return error(StatusCode::BAD_REQUEST, "missing X-Sync-Protocol header"),
-        Some(PROTOCOL_VERSION) => {}
-        Some(_) => {
-            return error(
-                StatusCode::UPGRADE_REQUIRED,
-                "unsupported sync protocol; update the app",
-            )
+    let Some(protocol) = header(&headers, PROTOCOL_HEADER) else {
+        return error(StatusCode::BAD_REQUEST, "missing X-Sync-Protocol header");
+    };
+    match check_protocol(protocol) {
+        Protocol::Taken => {}
+        Protocol::TooOld => {
+            return upgrade_required("unsupported sync protocol; update the app");
+        }
+        Protocol::TooNew => {
+            return upgrade_required("the sync server is older than the app; update the server");
         }
     }
     let (Some(device_id), Some(client_id)) = (
@@ -152,4 +194,36 @@ fn header<'h>(headers: &'h HeaderMap, name: &str) -> Option<&'h str> {
 
 fn error(status: StatusCode, message: &'static str) -> Response {
     (status, Json(json!({ "error": message }))).into_response()
+}
+
+fn upgrade_required(message: &'static str) -> Response {
+    let mut body = protocol_range();
+    body["error"] = json!(message);
+    (StatusCode::UPGRADE_REQUIRED, Json(body)).into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_oldest_protocol_taken_is_never_newer_than_the_newest() {
+        assert!(MIN_PROTOCOL <= newest_protocol());
+    }
+
+    #[test]
+    fn every_version_from_the_oldest_to_the_newest_is_taken() {
+        for v in MIN_PROTOCOL..=newest_protocol() {
+            assert_eq!(check_protocol(&v.to_string()), Protocol::Taken, "{v}");
+        }
+        assert_eq!(
+            check_protocol(&(MIN_PROTOCOL - 1).to_string()),
+            Protocol::TooOld
+        );
+        assert_eq!(
+            check_protocol(&(newest_protocol() + 1).to_string()),
+            Protocol::TooNew
+        );
+        assert_eq!(check_protocol("five"), Protocol::TooOld);
+    }
 }

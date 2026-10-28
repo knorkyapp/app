@@ -220,9 +220,11 @@ one forced refresh and one retry.
 
 ## Upload protocol
 
-The current version is 4. The server holds it in
+The current version is 5. The server holds it in
 `server/src/routes/upload.rs` (`PROTOCOL_VERSION`), the client in
-`src-tauri/src/sync/http.rs` (`PROTOCOL`).
+`src-tauri/src/sync/http.rs` (`PROTOCOL`). The server also takes every
+older version down to `MIN_PROTOCOL` (now 4); see
+[Version skew](#version-skew).
 
 **Request.** `POST /sync/upload`
 
@@ -267,13 +269,13 @@ The current version is 4. The server holds it in
 }
 ```
 
-| Whole-request status | Meaning                                                      | Client does                                                                                   |
-| -------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
-| `400`                | Missing header, or a body that is not `{"ops": [...]}`       | Keeps the ops queued and reports an upload error. This is a client bug, not the user's fault. |
-| `401`                | Bad token                                                    | One forced refresh, one retry; then "sign in again".                                          |
-| `413`                | More than 500 ops, or a body over 4 MiB                      | Splits the chunk in half and retries.                                                         |
-| `426`                | Unsupported protocol                                         | Pauses sync (see [Version skew](#version-skew)).                                              |
-| `429`, `5xx`         | Rate limit, or a database failure that is not the op's fault | Retries the whole transaction later.                                                          |
+| Whole-request status | Meaning                                                          | Client does                                                                                   |
+| -------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `400`                | Missing header, or a body that is not `{"ops": [...]}`           | Keeps the ops queued and reports an upload error. This is a client bug, not the user's fault. |
+| `401`                | Bad token                                                        | One forced refresh, one retry; then "sign in again".                                          |
+| `413`                | More than 500 ops, or a body over 4 MiB                          | Splits the chunk in half and retries.                                                         |
+| `426`                | A protocol outside `minProtocol` to `protocol`, both in the body | Pauses sync (see [Version skew](#version-skew)).                                              |
+| `429`, `5xx`         | Rate limit, or a database failure that is not the op's fault     | Retries the whole transaction later.                                                          |
 
 Per-op results:
 
@@ -595,6 +597,15 @@ only the columns that changed.
 **An old app writes.** The API writes only the columns it was sent, so an old
 app cannot null a column added after it shipped.
 
+**So an old app keeps syncing.** The server takes every protocol from
+`MIN_PROTOCOL` up to `PROTOCOL_VERSION`. A new column bumps
+`PROTOCOL_VERSION` only; apps on the older version go on syncing without an
+update, and the server tests (`upload_protocol.rs`) upload as one of them.
+`MIN_PROTOCOL` rises only for a change an older app cannot live with, such
+as a renamed or dropped column. The `426` body and `GET /sync/status` both
+name the range (`minProtocol`, `protocol`), so an app can tell whether it
+or the server is the one out of date.
+
 **Rules for changing the Postgres schema.**
 
 1. Additive only, while any supported app version might still send the column.
@@ -615,8 +626,13 @@ It is not the local `schema_version`, which also changes for harmless local
 changes like an index and must never lock a device out.
 
 When the API answers `426`, the connector pauses sync and the pause is saved in
-`settings.json`. A relaunch does not reconnect, fail and show the banner again.
-The status reads `paused` and tells the user to update the app. Since every
+`settings.json`. A relaunch does not reconnect, fail and show the banner again:
+it asks `GET /sync/status` first, and connects only when the server's range
+takes this build's protocol, clearing the pause. The desktop app also asks
+every hour while paused (`end_a_protocol_pause_when_taken` in
+`src-tauri/src/lib.rs`), so a server that learns to take an older app, or a
+self-hosted server that is updated, ends the pause by itself. Until then the
+status reads `paused` and tells the user to update the app. Since every
 change made meanwhile stays on the device, a banner across the app
 (`SyncPausedBanner.vue`) says so and counts the waiting changes; the web app
 offers to load the new version there, which is all it takes.

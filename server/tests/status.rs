@@ -3,7 +3,7 @@
 //! (any bearer-scheme case) succeeds), and its body reports the caller's own
 //! row count across the synced tables -- `false`/`0` for a fresh user,
 //! `true`/`1` after one row lands for them, and still `false`/`0` for a
-//! different user.
+//! different user. It also names the upload protocols the server takes.
 
 mod common;
 
@@ -115,17 +115,23 @@ async fn sync_status_reports_hasdata_and_row_count_scoped_to_the_caller() {
     let other_token = mock.token(&other, AUDIENCE, 300);
 
     let before = fetch_status(&client, addr, &owner_token).await;
-    assert_eq!(before, json!({ "hasData": false, "rows": 0 }));
+    assert_eq!(
+        before,
+        json!({ "hasData": false, "rows": 0, "minProtocol": 4, "protocol": 5 })
+    );
 
     insert_workspace(&owner).await;
 
     let after = fetch_status(&client, addr, &owner_token).await;
-    assert_eq!(after, json!({ "hasData": true, "rows": 1 }));
+    assert_eq!(
+        after,
+        json!({ "hasData": true, "rows": 1, "minProtocol": 4, "protocol": 5 })
+    );
 
     let other_status = fetch_status(&client, addr, &other_token).await;
     assert_eq!(
         other_status,
-        json!({ "hasData": false, "rows": 0 }),
+        json!({ "hasData": false, "rows": 0, "minProtocol": 4, "protocol": 5 }),
         "another user's row must not be counted for this caller"
     );
 }

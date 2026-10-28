@@ -140,6 +140,16 @@ impl Harness {
     /// Posts `ops` as `device`, with every protocol header set, after
     /// [`Self::seed_fixture_parents`].
     pub async fn upload(&self, device: &Device, ops: Value) -> (reqwest::StatusCode, Value) {
+        self.upload_as(device, PROTOCOL, ops).await
+    }
+
+    /// [`Self::upload`] from an app speaking upload protocol `protocol`.
+    pub async fn upload_as(
+        &self,
+        device: &Device,
+        protocol: &str,
+        ops: Value,
+    ) -> (reqwest::StatusCode, Value) {
         self.seed_fixture_parents(device).await;
         let response = self
             .client
@@ -148,7 +158,7 @@ impl Harness {
                 reqwest::header::AUTHORIZATION,
                 format!("Bearer {}", device.token),
             )
-            .header("X-Sync-Protocol", PROTOCOL)
+            .header("X-Sync-Protocol", protocol)
             .header("X-Sync-Device", &device.device_id)
             .header("X-Sync-Client", &device.client_id)
             .json(&json!({ "ops": ops }))
