@@ -17,7 +17,7 @@ describe('describeSendError', () => {
       "Tax type 'net' not allowed for this organization",
     ])
 
-    const shown = describeSendError(err, t)
+    const shown = describeSendError(err, t, 'Lexware Office')
 
     expect(shown.kind).toBe('notAllowed')
     expect(shown.explained).toHaveLength(1)
@@ -29,16 +29,16 @@ describe('describeSendError', () => {
   it('keeps what it does not understand, in Lexware’s words', () => {
     const err = new InvoiceApiError('badRequest', 'x', 400, ['lineItems[0].name: too long'])
 
-    expect(describeSendError(err, t)).toMatchObject({
+    expect(describeSendError(err, t, 'Lexware Office')).toMatchObject({
       explained: [],
       unexplained: ['lineItems[0].name: too long'],
     })
   })
 
   it('describes a failure that is not Lexware’s as unknown', () => {
-    const shown = describeSendError(new Error('boom'), t)
+    const shown = describeSendError(new Error('boom'), t, 'Lexware Office')
     expect(shown.kind).toBe('unknown')
-    expect(shown.message).toBe(t('invoice.errors.unknown'))
+    expect(shown.message).toBe(t('invoice.errors.unknown', { provider: 'Lexware Office' }))
   })
 })
 

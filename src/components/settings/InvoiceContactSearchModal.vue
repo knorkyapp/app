@@ -104,7 +104,7 @@ async function run() {
         {{ $t('invoice.contactTooShort') }}
       </p>
       <p v-else-if="errorKey" class="error msg" :data-test="`${provider.id}-error`">
-        {{ $t(errorKey) }}
+        {{ $t(errorKey, { provider: provider.name }) }}
       </p>
       <p
         v-else-if="searched && results.length === 0"

@@ -1,13 +1,15 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue'
 import { AlertTriangle, ExternalLink } from '@lucide/vue'
 import type { Client } from '@/domain/types'
 import type { ClientReport } from '@/utils/monthReport'
 import { useInvoiceExport } from '@/composables/useInvoiceExport'
 import InvoiceLinesTable from './InvoiceLinesTable.vue'
 import InvoiceDateField from './InvoiceDateField.vue'
-import { providerFor } from '@/integrations/invoicing/registry'
+import type { ProviderId } from '@/integrations/invoicing/types'
+import InvoiceProviderChoice from './InvoiceProviderChoice.vue'
 
-// One client's month as a draft invoice in Lexware: what blocks it, the lines
+// One client's month as a draft invoice in an invoicing tool: what blocks it, the lines
 // it would have, and the send. The invoice page around it names the client
 // and the month; `close` leaves it.
 const props = defineProps<{
@@ -18,6 +20,11 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{ close: [] }>()
+
+/** The tool picked, when more than one can take the invoice. */
+const chosen = ref<ProviderId | null>(null)
+/** For every text that names the tool. */
+const named = computed(() => ({ provider: provider.value.name }))
 
 const {
   checkedKey,
@@ -42,11 +49,13 @@ const {
   send,
   openInProvider,
   fmt,
+  available,
+  provider,
 } = useInvoiceExport({
   report: () => props.report,
   client: () => props.client,
   monthKey: () => props.monthKey,
-  provider: () => providerFor('lexware'),
+  chosen: () => chosen.value,
 })
 </script>
 
@@ -61,7 +70,7 @@ const {
       :data-kind="keyErrorKey === 'invoice.keyStoreUnavailable' ? 'unavailable' : 'unknown'"
     >
       <AlertTriangle :size="15" />
-      <span>{{ $t(keyErrorKey) }}</span>
+      <span>{{ $t(keyErrorKey, named) }}</span>
     </p>
 
     <!-- Each blocked reason carries the way out of it, not just the diagnosis:
@@ -73,7 +82,7 @@ const {
       :data-reason="blockedReason"
     >
       <AlertTriangle :size="15" />
-      <span>{{ $t(blockedKey) }}</span>
+      <span>{{ $t(blockedKey, named) }}</span>
       <RouterLink
         v-if="blockedReason === 'noKey'"
         to="/settings/integrations"
@@ -93,7 +102,7 @@ const {
     <template v-else-if="prepared">
       <p v-if="historyUnknown && !finished" class="notice warn" data-test="invoice-history-unknown">
         <AlertTriangle :size="15" />
-        {{ $t('invoice.historyUnknown') }}
+        {{ $t('invoice.historyUnknown', named) }}
       </p>
 
       <p
@@ -101,7 +110,7 @@ const {
         class="notice muted small"
         data-test="invoice-previous-deleted"
       >
-        {{ $t('invoice.deletedInLexware', { date: deletedOn }) }}
+        {{ $t('invoice.deletedIn', { date: deletedOn, ...named }) }}
       </p>
 
       <p v-if="previous && !finished" class="notice warn" data-test="invoice-already">
@@ -117,6 +126,14 @@ const {
         </button>
       </p>
 
+      <InvoiceProviderChoice
+        v-if="available.length > 1 && !finished"
+        v-model="chosen"
+        :providers="available"
+        :selected="provider.id"
+        :disabled="busy"
+      />
+
       <InvoiceDateField v-model="invoiceDate" :disabled="busy || finished" />
 
       <InvoiceLinesTable
@@ -129,7 +146,8 @@ const {
         {{
           $t('invoice.roundingNotice', {
             ours: fmt.money(report.earnedCents, report.currency),
-            lexware: fmt.money(prepared.expectedTotalCents, report.currency),
+            theirs: fmt.money(prepared.expectedTotalCents, report.currency),
+            ...named,
           })
         }}
       </p>
@@ -143,23 +161,28 @@ const {
         {{ sendError.message }}
         <span v-for="(line, i) in sendError.explained" :key="i" class="issues">{{ line }}</span>
         <span v-if="sendError.unexplained.length" class="issues" data-test="invoice-error-issues">
-          {{ $t('invoice.errors.lexwareSays', { issues: sendError.unexplained.join('; ') }) }}
+          {{
+            $t('invoice.errors.providerSays', {
+              issues: sendError.unexplained.join('; '),
+              ...named,
+            })
+          }}
         </span>
       </p>
 
       <p v-if="sentInvoiceId && !recordFailed" class="notice ok" data-test="invoice-sent">
-        {{ $t('invoice.sent') }}
+        {{ $t('invoice.sent', named) }}
       </p>
 
       <p v-if="recordFailed" class="notice warn" data-test="invoice-record-failed">
         <AlertTriangle :size="15" />
-        {{ $t('invoice.recordedFailed') }}
+        {{ $t('invoice.recordedFailed', named) }}
       </p>
 
       <!-- No "Open in Lexware" beside this one: there is no id to open. -->
       <p v-if="createdUnverifiable" class="notice warn" data-test="invoice-created-unverifiable">
         <AlertTriangle :size="15" />
-        {{ $t('invoice.createdUnverifiable') }}
+        {{ $t('invoice.createdUnverifiable', named) }}
       </p>
 
       <footer class="actions">
@@ -179,7 +202,7 @@ const {
           @click="openInProvider"
         >
           <ExternalLink :size="14" />
-          {{ $t('invoice.openInProvider') }}
+          {{ $t('invoice.openIn', named) }}
         </button>
         <button
           v-else-if="!createdUnverifiable"

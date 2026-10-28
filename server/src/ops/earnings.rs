@@ -1,7 +1,7 @@
 //! `get_earnings`: what each client's months come to in money, and whether
 //! they were invoiced. The amounts are the app's month report
 //! (`buildMonthReport` in `src/utils/monthReport.ts`), which `/report/[month]`
-//! shows and the Lexware export bills, so the AI and the invoice agree:
+//! shows and the invoice export bills, so the AI and the invoice agree:
 //!
 //! - finished entries only, in the local month they started;
 //! - only tasks of a live project that has a live client, in a live
@@ -170,7 +170,7 @@ pub fn build(entries: &[Billed], tz: Tz) -> BTreeMap<String, Vec<ClientMonth>> {
 
 /// `(net, tax, gross)` cents of `amount_cents` billed under `tax_type`: the
 /// rate is net for "net", gross for "gross", and taxless for "vatfree", as
-/// the Lexware export prices each line. Worked out on the total, so an
+/// the invoice export prices each line. Worked out on the total, so an
 /// invoice that rounds per line may differ by a cent.
 pub fn net_and_gross(amount_cents: i64, tax_type: &str, rate_percentage: f64) -> (i64, i64, i64) {
     let factor = 1.0 + rate_percentage / 100.0;

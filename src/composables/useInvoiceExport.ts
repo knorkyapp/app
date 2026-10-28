@@ -1,16 +1,12 @@
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Client } from '@/domain/types'
 import type { ClientReport } from '@/utils/monthReport'
 import { todayKey, toInvoiceDraft } from '@/utils/report/toInvoiceDraft'
-import { providerFor } from '@/integrations/invoicing/registry'
-import {
-  InvoiceApiError,
-  type InvoiceProvider,
-  type ProviderId,
-} from '@/integrations/invoicing/types'
+import { availableProviders, providerFor } from '@/integrations/invoicing/registry'
+import { InvoiceApiError, type ProviderId } from '@/integrations/invoicing/types'
 import { refusedBy } from '@/integrations/lexware/profile'
-import { useLexwareReadiness } from '@/composables/useLexwareReadiness'
+import { useInvoiceReadiness } from '@/composables/useInvoiceReadiness'
 import { usePreviousInvoice } from '@/composables/usePreviousInvoice'
 import { useInvoiceExportsStore } from '@/stores/invoiceExports'
 import { openExternal } from '@/utils/openExternal'
@@ -22,8 +18,8 @@ export interface InvoiceExportInput {
   client: () => Client
   /** "YYYY-MM" */
   monthKey: () => string
-  /** The tool the invoice goes to. */
-  provider: () => InvoiceProvider
+  /** The tool the user picked, when more than one can take the invoice. */
+  chosen: () => ProviderId | null
 }
 
 export type BlockedReason = 'noKey' | 'noContact' | 'taxType' | 'currency' | 'empty'
@@ -39,12 +35,28 @@ export function useInvoiceExport(input: InvoiceExportInput) {
   const fmt = useFormat()
 
   const {
-    hasKey,
+    tokens,
     checked: checkedKey,
     keyErrorKey,
     accountTax,
-    check: checkLexware,
-  } = useLexwareReadiness()
+    check: checkTokens,
+    checkTax,
+  } = useInvoiceReadiness()
+
+  /** The tools that can take this invoice: a token here, a contact for the client. */
+  const available = computed(() => availableProviders(input.client(), tokens.value))
+  /**
+   * The tool the invoice goes to: the one picked, else the first that can take
+   * it, else Lexware Office, whose blocked notices then say what is missing.
+   */
+  const provider = computed(
+    () =>
+      available.value.find((p) => p.id === input.chosen()) ??
+      available.value[0] ??
+      providerFor('lexware'),
+  )
+  const hasKey = computed(() => tokens.value.has(provider.value.id))
+  watch(provider, (p) => void checkTax(p))
   const { previous, deletedOn, check: checkPrevious } = usePreviousInvoice()
   /** False until the earlier invoices have been looked up in Lexware. */
   const previousChecked = ref(false)
@@ -83,8 +95,9 @@ export function useInvoiceExport(input: InvoiceExportInput) {
     // `load()` parks its failure in `error` instead of throwing. Ignoring it
     // would present a failed read as a clean "never invoiced" month.
     historyUnknown.value = exports.error != null
-    await checkLexware()
-    await checkPrevious(exports.allFor(input.client().id, input.monthKey()), hasKey.value)
+    await checkTokens()
+    await checkTax(provider.value)
+    await checkPrevious(exports.allFor(input.client().id, input.monthKey()), tokens.value)
     previousChecked.value = true
   })
 
@@ -103,10 +116,10 @@ export function useInvoiceExport(input: InvoiceExportInput) {
     // matters below; folding it in would leave no way to tell "not blocked" apart
     // from "not checked yet".
     if (!hasKey.value) return 'noKey'
-    if (!input.client()[input.provider().contactField]) return 'noContact'
+    if (!input.client()[provider.value.contactField]) return 'noContact'
     if (refusedBy(accountTax.value, input.client().taxType)) return 'taxType'
     // Lexware Office takes euros only; the other tools take the client's currency
-    if (input.provider().currencies === 'EUR' && input.report().currency !== 'EUR') {
+    if (provider.value.currencies === 'EUR' && input.report().currency !== 'EUR') {
       return 'currency'
     }
     if (input.report().tasks.length === 0) return 'empty'
@@ -125,7 +138,7 @@ export function useInvoiceExport(input: InvoiceExportInput) {
     return toInvoiceDraft({
       report: input.report(),
       client: input.client(),
-      contactId: input.client()[input.provider().contactField],
+      contactId: input.client()[provider.value.contactField],
       monthKey: input.monthKey(),
       unitName: t('invoice.unitHour'),
       title: t('invoice.title'),
@@ -178,7 +191,7 @@ export function useInvoiceExport(input: InvoiceExportInput) {
     // reported as "the send failed" — that draft already exists.
     let created: { id: string }
     try {
-      created = await input.provider().createDraft(ready.draft)
+      created = await provider.value.createDraft(ready.draft)
     } catch (err) {
       // A 2xx that could not be read is not a failed send: the invoice is real.
       // It goes down the same road as `recordFailed` — button retired, gap
@@ -188,7 +201,7 @@ export function useInvoiceExport(input: InvoiceExportInput) {
         busy.value = false
         return
       }
-      sendError.value = describeSendError(err, t)
+      sendError.value = describeSendError(err, t, provider.value.name)
       busy.value = false
       return
     }
@@ -200,7 +213,7 @@ export function useInvoiceExport(input: InvoiceExportInput) {
       await exports.record({
         clientId: input.client().id,
         month: input.monthKey(),
-        provider: input.provider().id,
+        provider: provider.value.id,
         externalId: created.id,
         totalCents: ready.expectedTotalCents,
         currency: input.report().currency,
@@ -219,7 +232,7 @@ export function useInvoiceExport(input: InvoiceExportInput) {
   /** The invoice just sent, or the earlier one, in the tool it went to. */
   function openInProvider() {
     if (sentInvoiceId.value) {
-      void openExternal(input.provider().invoiceUrl(sentInvoiceId.value))
+      void openExternal(provider.value.invoiceUrl(sentInvoiceId.value))
     } else if (previous.value) {
       const tool = providerFor(previous.value.provider as ProviderId)
       void openExternal(tool.invoiceUrl(previous.value.externalId))
@@ -227,6 +240,8 @@ export function useInvoiceExport(input: InvoiceExportInput) {
   }
 
   return {
+    available,
+    provider,
     hasKey,
     checkedKey,
     keyErrorKey,

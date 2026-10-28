@@ -33,8 +33,8 @@ const confirmingDisconnect = ref(false)
 const name = computed(() => props.linkedLabel || null)
 const disconnectMessage = computed(() =>
   name.value
-    ? t('invoice.contactDisconnectMessage', { name: name.value })
-    : t('invoice.contactDisconnectMessageUnnamed'),
+    ? t('invoice.contactDisconnectMessage', { name: name.value, provider: props.provider.name })
+    : t('invoice.contactDisconnectMessageUnnamed', { provider: props.provider.name }),
 )
 
 function pick(contact: ContactMatch) {
@@ -53,7 +53,7 @@ function disconnect() {
   <div class="picker">
     <template v-if="props.modelValue">
       <span class="label" :data-test="`${provider.id}-linked`">{{
-        name ?? $t('invoice.contactLinked')
+        name ?? $t('invoice.contactLinked', { provider: provider.name })
       }}</span>
       <button
         type="button"
@@ -89,7 +89,7 @@ function disconnect() {
 
     <ConfirmDialog
       v-if="confirmingDisconnect"
-      :title="t('invoice.contactDisconnectTitle')"
+      :title="t('invoice.contactDisconnectTitle', { provider: provider.name })"
       :message="disconnectMessage"
       :confirm-label="t('invoice.contactDisconnect')"
       @confirm="disconnect"
