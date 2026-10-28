@@ -44,6 +44,8 @@ function client(id: string, name: string, workspaceId = 'w1'): Client {
     hourlyRateCents: null,
     currency: 'EUR',
     lexwareContactId: null,
+    sevdeskContactId: null,
+    easybillCustomerId: null,
     taxType: 'net',
     taxRatePercentage: 19,
     goals: [],

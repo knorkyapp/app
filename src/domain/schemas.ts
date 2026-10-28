@@ -38,6 +38,8 @@ export const newClientSchema = z.object({
   hourlyRateCents: z.number().int().nonnegative().nullable().default(null),
   currency: z.string().trim().length(3).default('EUR'),
   lexwareContactId: z.string().min(1).nullable().default(null),
+  sevdeskContactId: z.string().min(1).nullable().default(null),
+  easybillCustomerId: z.string().min(1).nullable().default(null),
   taxType: z.enum(TAX_TYPES).default('net'),
   taxRatePercentage: z.number().min(0).max(100).default(19),
   goals: z.array(newClientGoalSchema).default([]),

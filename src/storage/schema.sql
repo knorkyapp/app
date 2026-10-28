@@ -43,7 +43,10 @@ CREATE TABLE IF NOT EXISTS clients (
   created_at        TEXT NOT NULL,
   updated_at        TEXT NOT NULL,
   deleted_at        TEXT,
-  _extra            TEXT
+  _extra            TEXT,
+  -- after `_extra`: migration 8 adds them to an existing table (see there)
+  sevdesk_contact_id   TEXT,
+  easybill_customer_id TEXT
 );
 
 CREATE TABLE IF NOT EXISTS client_goals (

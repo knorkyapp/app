@@ -302,6 +302,29 @@ export function repositoryContract(name: string, createRepo: RepositoryFactory):
       expect(created.goals).toEqual([])
     })
 
+    it("keeps a client's sevDesk and easybill contacts", async () => {
+      const repo = createRepo()
+      const ws = await seedWorkspace(repo)
+      const created = await repo.createClient({
+        workspaceId: ws,
+        name: 'Acme',
+        color: '#ff0000',
+        sevdeskContactId: '123',
+        easybillCustomerId: '456',
+      })
+      expect(created.sevdeskContactId).toBe('123')
+      expect(created.easybillCustomerId).toBe('456')
+
+      const updated = await repo.updateClient(
+        { ...created, sevdeskContactId: null, easybillCustomerId: null },
+        created,
+      )
+      expect(updated.sevdeskContactId).toBeNull()
+      expect(updated.easybillCustomerId).toBeNull()
+      const [read] = (await repo.listClients()).filter((c) => c.id === created.id)
+      expect([read.sevdeskContactId, read.easybillCustomerId]).toEqual([null, null])
+    })
+
     it('round-trips the Lexware contact and tax treatment', async () => {
       const repo = createRepo()
       const ws = await repo.createWorkspace({ name: 'W', color: '#3257e8' })

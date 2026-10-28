@@ -220,7 +220,7 @@ one forced refresh and one retry.
 
 ## Upload protocol
 
-The current version is 5. The server holds it in
+The current version is 6. The server holds it in
 `server/src/routes/upload.rs` (`PROTOCOL_VERSION`), the client in
 `src-tauri/src/sync/http.rs` (`PROTOCOL`). The server also takes every
 older version down to `MIN_PROTOCOL` (now 4); see
@@ -379,6 +379,12 @@ change to that day writes every row of the day (`src/storage/sql/workingDays.ts`
 Since server migration 0014, desktop migration 7 and protocol 5, a row also
 holds the day's own time (`minutes`, NULL for none): the month plan asks that
 day for exactly that and spreads the rest of the goal over the other days.
+
+Since server migration 0015, desktop migration 8 and protocol 6, a client also
+holds its sevDesk contact and its easybill customer (`sevdesk_contact_id`,
+`easybill_customer_id`, NULL for none), beside its Lexware Office contact.
+On the desktop the two columns follow `_extra`: `clients` is pointed at by
+other tables, so the migration adds them instead of rebuilding the table.
 
 ### The change log
 

@@ -22,6 +22,8 @@ function mapClient(row: SqlRow): Client {
     hourlyRateCents: optNum(row, 'hourly_rate_cents'),
     currency: str(row, 'currency'),
     lexwareContactId: optStr(row, 'lexware_contact_id'),
+    sevdeskContactId: optStr(row, 'sevdesk_contact_id'),
+    easybillCustomerId: optStr(row, 'easybill_customer_id'),
     taxType: str(row, 'tax_type') as Client['taxType'],
     taxRatePercentage: num(row, 'tax_rate_percentage'),
     goals: [],
@@ -198,8 +200,8 @@ export async function createClient(ctx: SqlContext, input: NewClient): Promise<C
     const id = ctx.ids.next()
     const now = ctx.clock.nowIso()
     await tx.run(
-      `INSERT INTO clients (id, workspace_id, name, color, icon, hourly_rate_cents, currency, lexware_contact_id, tax_type, tax_rate_percentage, archived, created_at, updated_at, deleted_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 0, ?11, ?11, NULL)`,
+      `INSERT INTO clients (id, workspace_id, name, color, icon, hourly_rate_cents, currency, lexware_contact_id, sevdesk_contact_id, easybill_customer_id, tax_type, tax_rate_percentage, archived, created_at, updated_at, deleted_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 0, ?13, ?13, NULL)`,
       [
         id,
         c.workspaceId,
@@ -209,6 +211,8 @@ export async function createClient(ctx: SqlContext, input: NewClient): Promise<C
         c.hourlyRateCents,
         c.currency,
         c.lexwareContactId,
+        c.sevdeskContactId,
+        c.easybillCustomerId,
         c.taxType,
         c.taxRatePercentage,
         now,
@@ -242,6 +246,8 @@ export async function updateClient(
     set.set('hourly_rate_cents', c.hourlyRateCents, baseline.hourlyRateCents)
     set.set('currency', c.currency, baseline.currency)
     set.set('lexware_contact_id', c.lexwareContactId, baseline.lexwareContactId)
+    set.set('sevdesk_contact_id', c.sevdeskContactId, baseline.sevdeskContactId)
+    set.set('easybill_customer_id', c.easybillCustomerId, baseline.easybillCustomerId)
     set.set('tax_type', c.taxType, baseline.taxType)
     set.set('tax_rate_percentage', c.taxRatePercentage, baseline.taxRatePercentage)
     set.set('archived', c.archived, baseline.archived)

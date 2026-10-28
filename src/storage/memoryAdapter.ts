@@ -94,6 +94,8 @@ const CLIENT_DIFF_FIELDS = [
   'hourlyRateCents',
   'currency',
   'lexwareContactId',
+  'sevdeskContactId',
+  'easybillCustomerId',
   'taxType',
   'taxRatePercentage',
   'archived',
@@ -489,6 +491,8 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
         hourlyRateCents: v.hourlyRateCents,
         currency: v.currency,
         lexwareContactId: v.lexwareContactId,
+        sevdeskContactId: v.sevdeskContactId,
+        easybillCustomerId: v.easybillCustomerId,
         taxType: v.taxType,
         taxRatePercentage: v.taxRatePercentage,
         // No existing rows to diff against — a brand-new client's goals are
