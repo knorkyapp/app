@@ -144,7 +144,7 @@ describe('sevDesk drafts', () => {
         contactPerson: { id: '55', objectName: 'SevUser' },
         invoiceDate: '31.10.2026',
         deliveryDate: '01.10.2026',
-        deliveryDateUntil: '31.10.2026',
+        deliveryDateUntil: new Date(2026, 9, 31).getTime() / 1000,
         header: 'Rechnung',
         headText: 'Leistungen im Oktober',
         status: '100',

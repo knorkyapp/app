@@ -81,3 +81,15 @@ describe('InvoiceContactSearchModal', () => {
     expect(wrapper.emitted('close')).toHaveLength(2)
   })
 })
+
+describe('InvoiceContactSearchModal, another tool', () => {
+  it('names easybill in its title and its hints, never Lexware', async () => {
+    const { easybillProvider } = await import('@/integrations/easybill/provider')
+    const wrapper = mount(InvoiceContactSearchModal, { props: { provider: easybillProvider } })
+    await wrapper.find('[data-test="easybill-search"]').setValue('ab')
+    await wrapper.find('[data-test="easybill-search-go"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('easybill')
+    expect(wrapper.text()).not.toContain('Lexware')
+  })
+})

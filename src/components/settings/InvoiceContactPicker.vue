@@ -67,7 +67,7 @@ function disconnect() {
     </template>
     <template v-else>
       <span class="muted label" :data-test="`${provider.id}-unlinked`">
-        {{ $t('invoice.contactUnlinked') }}
+        {{ $t('invoice.contactUnlinked', { provider: provider.name }) }}
       </span>
       <button
         type="button"

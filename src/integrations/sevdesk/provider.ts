@@ -89,6 +89,12 @@ async function hourUnitId(deps: ApiDeps): Promise<string> {
   return units.objects.find((u) => /^(std|stunde|hour)/i.test(u.name ?? ''))?.id ?? '1'
 }
 
+/** "YYYY-MM-DD" as seconds since 1970 at local midnight. */
+function localMidnightSeconds(day: string): number {
+  const [year, month, date] = day.split('-').map(Number)
+  return new Date(year, month - 1, date).getTime() / 1000
+}
+
 /** "YYYY-MM-DD" as sevDesk's "dd.mm.yyyy". */
 const germanDate = (day: string): string => day.split('-').reverse().join('.')
 
@@ -114,7 +120,8 @@ export async function createSevdeskDraft(
       contactPerson: { id: personId, objectName: 'SevUser' },
       invoiceDate: germanDate(draft.invoiceDate),
       deliveryDate: germanDate(draft.serviceStart),
-      deliveryDateUntil: germanDate(draft.serviceEnd),
+      // a Unix timestamp, unlike deliveryDate: the schema types it as an integer
+      deliveryDateUntil: localMidnightSeconds(draft.serviceEnd),
       header: draft.title,
       headText: draft.introduction,
       status: '100',

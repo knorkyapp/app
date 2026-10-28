@@ -107,6 +107,19 @@ describe('easybill customers', () => {
     expect(calls).toHaveLength(1)
     expect(calls[0].url).toBe(`${EASYBILL_API.base}/customers?limit=1000`)
   })
+
+  it('reads the list again a minute later, so new customers and another account show', async () => {
+    let now = 0
+    const { deps, calls } = fakeEasybill({ 'GET /customers': () => response(200, { items: [] }) })
+    const contacts = new EasybillContacts(deps, () => now)
+    await contacts.search('a')
+    now = 30_000
+    await contacts.search('b')
+    expect(calls).toHaveLength(1)
+    now = 61_000
+    await contacts.search('c')
+    expect(calls).toHaveLength(2)
+  })
 })
 
 describe('easybill drafts', () => {
@@ -123,6 +136,7 @@ describe('easybill drafts', () => {
       currency: 'EUR',
       calc_vat_from: 0,
       vat_option: null,
+      service_date: { type: 'SERVICE', date_from: '2026-10-01', date_to: '2026-10-31' },
       items: [
         {
           type: 'POSITION',

@@ -45,6 +45,8 @@ const customersSchema = z.object({
 
 type Customer = z.infer<typeof customersSchema>['items'][number]
 
+const LIST_LIFETIME_MS = 60_000
+
 const labelOf = (c: Customer): string =>
   c.display_name || c.company_name || [c.first_name, c.last_name].filter(Boolean).join(' ')
 
@@ -55,10 +57,18 @@ const labelOf = (c: Customer): string =>
  */
 export class EasybillContacts {
   private all: Promise<Customer[]> | null = null
+  private readAt = 0
 
-  constructor(private readonly deps: ApiDeps = {}) {}
+  constructor(
+    private readonly deps: ApiDeps = {},
+    private readonly now: () => number = () => Date.now(),
+  ) {}
 
   async search(term: string): Promise<ContactMatch[]> {
+    // A minute covers one search dialog's searches; after that the list is
+    // read again, so a customer made since, or another account's token, shows.
+    if (this.now() - this.readAt > LIST_LIFETIME_MS) this.all = null
+    if (!this.all) this.readAt = this.now()
     this.all ??= providerRequest(
       EASYBILL_API,
       '/customers?limit=1000',
@@ -99,6 +109,9 @@ export async function createEasybillDraft(
     currency: draft.currency,
     calc_vat_from: gross ? 1 : 0,
     vat_option: draft.taxType === 'vatfree' ? 'smallBusiness' : null,
+    // the time of supply a German invoice must state: the month the hours
+    // were tracked in (without it easybill prints "the invoice date")
+    service_date: { type: 'SERVICE', date_from: draft.serviceStart, date_to: draft.serviceEnd },
     items: draft.lines.map((line) => {
       // an issue id goes in the article number, the task describes it
       const item: Record<string, unknown> = { type: 'POSITION' }
@@ -142,7 +155,7 @@ export async function easybillInvoiceStatus(
   }
 }
 
-/** One customer list per app session: easybill's limit makes re-reading costly. */
+/** One customer list, read at most once a minute: easybill's limit makes re-reading costly. */
 const contacts = new EasybillContacts()
 
 export const easybillProvider: InvoiceProvider = {

@@ -684,3 +684,22 @@ describe('InvoiceExport, choosing the tool', () => {
     expect(wrapper.find('[data-test="invoice-already"]').exists()).toBe(true)
   })
 })
+
+describe('InvoiceExport, a tool connected but not for this client', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    getSecret.mockReset()
+    latestFor.mockReturnValue(null)
+    loadError.value = null
+    fetchTaxRequirement.mockResolvedValue(null)
+  })
+
+  it('says to link the client in that tool, not that no tool is connected', async () => {
+    getSecret.mockImplementation(async (account: string) => (account === 'sevdesk' ? 'tok' : null))
+    const wrapper = mountExport({ client: client({ lexwareContactId: null }) })
+    await flushPromises()
+    const blocked = wrapper.find('[data-test="invoice-blocked"]')
+    expect(blocked.attributes('data-reason')).toBe('noContact')
+    expect(blocked.text()).toContain('sevDesk')
+  })
+})
