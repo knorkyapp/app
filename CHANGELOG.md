@@ -6,6 +6,9 @@ page.
 
 ## Unreleased
 
+- In the new-task dialog, the issue title offered after you type an issue
+  number is now shown in full, however long. Before, only its first line
+  was visible.
 - When sync was paused because this version and the sync server did not
   match, it now starts again by itself as soon as the server takes this
   version again, at launch or within the hour. No update needed.

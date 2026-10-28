@@ -84,12 +84,10 @@ const ghost = computed(() => {
 
 // Tab takes the ghosted title; Enter creates, Shift+Enter breaks the line;
 // Escape closes
-async function onTitleKeydown(e: KeyboardEvent) {
+function onTitleKeydown(e: KeyboardEvent) {
   if (e.key === 'Tab' && ghost.value) {
     e.preventDefault()
     acceptIssueTitle()
-    await nextTick()
-    titleField.value?.autosize()
     return
   }
   if (isCommitEnter(e)) {
