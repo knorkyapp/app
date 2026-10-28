@@ -165,9 +165,13 @@ export async function listTaskFieldValues(
 }
 
 /**
- * Sets one value; `null` or blank text clears it. The row id is derived from
- * the pair, so clearing and setting again revives the same row — and two
- * devices writing the same field produce an update, never a duplicate.
+ * Sets one value; `null` or blank text clears it. Clearing removes the row
+ * rather than soft-deleting it: the server's "deleting wins" rule never
+ * clears a stored `deleted_at`, so a value cleared and set again would stay
+ * gone on every other device. The id is derived from the pair, so setting it
+ * again writes the same row id, and two devices writing the same field
+ * produce an update, never a duplicate. A row written deleted (its task was
+ * deleted) is left as it is.
  */
 export async function setTaskFieldValue(
   ctx: SqlContext,
@@ -178,27 +182,18 @@ export async function setTaskFieldValue(
   const id = pairId(taskId, fieldId)
   const now = ctx.clock.nowIso()
   return ctx.db.transaction(async (tx) => {
-    const current = await first(
-      tx,
-      'SELECT value, deleted_at FROM task_field_values WHERE id = ?',
-      [id],
-    )
     if (value === null || value.trim() === '') {
-      if (current && current.deleted_at === null) {
-        await tx.run(
-          'UPDATE task_field_values SET deleted_at = ?2, updated_at = ?2 WHERE id = ?1',
-          [id, now],
-        )
-      }
+      await tx.run('DELETE FROM task_field_values WHERE id = ? AND deleted_at IS NULL', [id])
       return
     }
     const json = JSON.stringify(value)
-    if (current && current.deleted_at === null && current.value === json) return
+    const current = await first(tx, 'SELECT value FROM task_field_values WHERE id = ?', [id])
+    if (current?.value === json) return
     await tx.run(
       `INSERT INTO task_field_values (id, task_id, field_id, value, created_at, updated_at)
        VALUES (?1, ?2, ?3, ?4, ?5, ?5)
-       ON CONFLICT(id) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at,
-         deleted_at = NULL`,
+       ON CONFLICT(id) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+         WHERE task_field_values.deleted_at IS NULL`,
       [id, taskId, fieldId, json, now],
     )
   })

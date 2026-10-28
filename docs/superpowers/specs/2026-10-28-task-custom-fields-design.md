@@ -84,8 +84,11 @@ owner asked. Each is final for v1 unless the owner overrides it.
 9. **Editing a value** works like the hourly rate field: a selection saves on
    change; text saves on blur and on Enter; multi-line text saves on blur.
    A failed save reverts the draft and shows a toast.
-10. **Empty means no value.** Clearing a value soft-deletes its row (or
-    never writes one). An empty string is never stored.
+10. **Empty means no value.** Clearing a value deletes its row (or never
+    writes one). An empty string is never stored. _(Changed during build:
+    the server's "deleting wins" rule never clears a stored `deleted_at`, so
+    a soft-deleted value set again would stay gone on other devices. Rows
+    are removed, the `task_tags` way.)_
 11. **A task moved to another workspace** cannot happen today (tasks never
     leave their project). If it ever can: values stay; values of fields the
     new workspace does not define are hidden, as for a removed field.
@@ -132,7 +135,7 @@ last-write-wins per row).
 | `field_id`                 | TEXT NOT NULL | REFERENCES task_fields(id) DEFERRABLE INITIALLY DEFERRED                                                                                   |
 | `value`                    | TEXT NOT NULL | JSON. v1: a JSON string (text, or the option id). Later types store a number, a date string, a boolean or an array without a schema change |
 | `created_at`, `updated_at` | TEXT NOT NULL |                                                                                                                                            |
-| `deleted_at`               | TEXT          | set when the value is cleared                                                                                                              |
+| `deleted_at`               | TEXT          | set only when the server writes the value under a deleted task                                                                             |
 | `_extra`                   | TEXT          |                                                                                                                                            |
 
 UNIQUE index on `(task_id, field_id)`; index on `task_id`; index on
@@ -196,13 +199,13 @@ New methods (names are the builder's call):
 - list the fields of all workspaces (non-deleted), create a field, update a
   field against its baseline (label, config, sort order), soft-delete a
   field;
-- list a task's values, set a value (`null` clears it, which soft-deletes
+- list a task's values, set a value (`null` clears it, which deletes
   the row).
 
 Because a value's row id is derived (`task:field`), setting a value after
-it was cleared updates the existing soft-deleted row (clears `deleted_at`,
-writes the new value); it never inserts a second row. The contract test
-covers set → clear → set again.
+it was cleared writes a row with the same id again; there is never a second
+row for one task and field. The contract test covers set → clear → set
+again.
 
 A field's sort order on create is after the workspace's last field. Moving
 a field up or down swaps the sort order with its neighbour.

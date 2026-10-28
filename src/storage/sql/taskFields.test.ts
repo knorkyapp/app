@@ -1,7 +1,7 @@
 // @vitest-environment node
 // What only the SQL adapter can meet: rows another app version or device wrote.
 import { describe, it, expect } from 'vitest'
-import { exec, frozen, makeTask, makeWorkspace } from './testing/fixtures'
+import { exec, frozen, makeTask, makeWorkspace, scalar } from './testing/fixtures'
 
 describe('task fields in SQL', () => {
   it('skips a value it cannot read, rather than failing the whole list', async () => {
@@ -37,6 +37,18 @@ describe('task fields in SQL', () => {
     const field = await repo.createTaskField({ workspaceId: ws, label: 'Hours', type: 'text' })
     exec(repo, `UPDATE task_fields SET type = 'number' WHERE id = ?`, field.id)
     expect(await repo.listAllTaskFields()).toEqual([])
+  })
+
+  it('removes a cleared value’s row, so setting it again is a fresh insert', async () => {
+    // The server's "deleting wins" rule never clears a stored deleted_at, so a
+    // value soft-deleted and set again would stay deleted on every other device.
+    const { repo } = frozen()
+    const ws = await makeWorkspace(repo)
+    const task = await makeTask(repo, ws)
+    const field = await repo.createTaskField({ workspaceId: ws, label: 'Ticket', type: 'text' })
+    await repo.setTaskFieldValue(task.id, field.id, 'A')
+    await repo.setTaskFieldValue(task.id, field.id, null)
+    expect(scalar(repo, 'SELECT count(*) FROM task_field_values')).toBe(0)
   })
 
   it('moves predictably between two fields that share a sort order', async () => {

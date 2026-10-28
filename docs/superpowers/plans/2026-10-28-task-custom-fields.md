@@ -18,7 +18,7 @@
 - No required fields, placeholders, help text, defaults. Type is fixed after creation. Selection is single choice.
 - Selection values store the option id. Values are keyed by field id.
 - Removing a field or option never deletes values. Removing a field is a soft delete.
-- Empty value = row soft-deleted (`deleted_at` set) or never written; never an empty string stored. Setting again after clearing updates the same row (derived id).
+- Empty value = row deleted (a DELETE, like `task_tags`) or never written; never an empty string stored. Setting again after clearing writes the same derived id. (Ruling in Task 5: the server never clears a stored `deleted_at`.)
 - Every user-facing word in English and German in `src/i18n/index.ts` (skill: `.claude/skills/translate-on-sight/`).
 - `.vue` block caps (non-blank lines): template 150, script 200, style 150. Split into child components/composables from the first commit.
 - Log via `createLogger('<area>')`, never `console.*`.
@@ -29,7 +29,7 @@
 
 ## Review Focus
 
-1. **Clear → set again on the same field** must update the soft-deleted row, not insert (derived id collides). Pinned in Task 4's contract test.
+1. **Clear → set again on the same field** must leave exactly one row with the derived id. Pinned in Task 4's contract test.
 2. **A select whose stored option id was removed** shows no choice and does not crash or write anything until the user picks. Pinned in Task 7's render test.
 3. **A value row whose JSON does not parse as a string** (newer app, broken) is skipped by the list, not thrown. Pinned in Task 4's SQL test.
 4. **Two fields with the same `sort_order`** (two devices created one each) still move up/down predictably. Pinned in Task 4's `moveTaskField` test.

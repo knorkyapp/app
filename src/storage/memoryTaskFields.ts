@@ -108,15 +108,13 @@ export function createMemoryTaskFields(clock: Clock, ids: IdGen): MemoryTaskFiel
     },
     async setTaskFieldValue(taskId, fieldId, value) {
       const id = `${taskId}:${fieldId}`
-      const current = values.get(id)
-      const now = clock.nowIso()
+      // cleared values are removed, as in sql/taskFields.ts
       if (value === null || value.trim() === '') {
-        if (current && current.deletedAt === null)
-          values.set(id, { ...current, deletedAt: now, updatedAt: now })
+        values.delete(id)
         return
       }
-      if (current && current.deletedAt === null && current.value === value) return
-      values.set(id, { id, taskId, fieldId, value, updatedAt: now, deletedAt: null })
+      if (values.get(id)?.value === value) return
+      values.set(id, { id, taskId, fieldId, value, updatedAt: clock.nowIso(), deletedAt: null })
     },
   }
 

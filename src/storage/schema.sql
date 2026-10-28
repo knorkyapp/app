@@ -186,7 +186,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_task_tags_pair ON task_tags(task_id, tag_i
 -- `config` and `value` are JSON. A value's `id` is derived from the pair
 -- (`task_id:field_id`), never random, so two devices writing the same field
 -- of the same task produce an update rather than a duplicate. Clearing a
--- value sets `deleted_at`; setting it again revives the same row.
+-- value deletes its row (the server never clears a stored `deleted_at`).
 CREATE TABLE IF NOT EXISTS task_fields (
   id           TEXT PRIMARY KEY,
   workspace_id TEXT NOT NULL REFERENCES workspaces(id) DEFERRABLE INITIALLY DEFERRED,
