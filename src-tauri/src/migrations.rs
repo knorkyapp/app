@@ -140,6 +140,13 @@ pub static MIGRATIONS: &[Migration] = &[
             "../migrations/0008_invoice_contacts.sql"
         ))],
     },
+    Migration {
+        version: 9,
+        name: "task_fields",
+        steps: &[Step::Sql(include_str!(
+            "../migrations/0009_task_fields.sql"
+        ))],
+    },
 ];
 
 /// The highest version in a list. Written once and shared with `run`, so the

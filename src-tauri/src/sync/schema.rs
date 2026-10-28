@@ -16,7 +16,7 @@ use rusqlite::Connection;
 /// Every table that syncs, parents before children. Order matters to the
 /// back-fill. `schema_lists_exactly_the_synced_tables` fails when a
 /// table is added to schema.sql and not here.
-pub const SYNCED_TABLES: [&str; 13] = [
+pub const SYNCED_TABLES: [&str; 15] = [
     "workspaces",
     "clients",
     "client_goals",
@@ -26,6 +26,8 @@ pub const SYNCED_TABLES: [&str; 13] = [
     "task_links",
     "tags",
     "task_tags",
+    "task_fields",
+    "task_field_values",
     "saved_views",
     "invoice_exports",
     "breaks",
