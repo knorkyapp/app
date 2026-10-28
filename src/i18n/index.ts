@@ -651,7 +651,7 @@ const en = {
     remindAfter: 'Remind me after',
     breaksEnabled: 'Breaks',
     breaksEnabledDesc:
-      'Saves the time you were away as a break: "Stepped away" becomes "Took a break" when you come back, and the report shows your breaks.',
+      'Keeps track of your breaks: a coffee cup beside the timer starts and ends one, "Stepped away" after time away becomes "Took a break", and the report shows your breaks.',
     minutes: 'minutes',
     dateFormat: 'Date format',
     dateFormatDesc: 'How dates are shown throughout the app.',
@@ -2220,7 +2220,7 @@ const de: typeof en = {
     remindAfter: 'Erinnern nach',
     breaksEnabled: 'Pausen',
     breaksEnabledDesc:
-      'Speichert die Zeit, in der du weg warst, als Pause: Bei deiner Rückkehr wird aus „Kurz weg“ dann „Pause gemacht“, und der Bericht zeigt deine Pausen.',
+      'Zeichnet deine Pausen auf: Eine Kaffeetasse beim Timer startet und beendet eine Pause, aus „Kurz weg“ nach einer Abwesenheit wird „Pause gemacht“, und der Bericht zeigt deine Pausen.',
     minutes: 'Minuten',
     dateFormat: 'Datumsformat',
     dateFormatDesc: 'Wie Daten in der App angezeigt werden.',

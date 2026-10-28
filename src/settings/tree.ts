@@ -36,8 +36,9 @@ export const SETTINGS_TREE: SettingNode[] = [
     node('datetime', 'settings.nav.datetime'),
     node('sounds', 'settings.nav.sounds'),
   ]),
-  // Idle detection, its one setting, needs the OS's idle time: desktop only.
-  node('tracking', 'settings.nav.tracking', undefined, true),
+  // Breaks work everywhere; idle detection, which needs the OS's idle time,
+  // only on the desktop (its row is left off on the web).
+  node('tracking', 'settings.nav.tracking'),
   node('tasks', 'settings.tasks', [
     node('workspaces', 'nav.workspaces'),
     node('clients', 'settings.clients'),
