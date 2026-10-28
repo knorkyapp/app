@@ -6,6 +6,8 @@ page.
 
 ## Unreleased
 
+## 0.3.0 — 2026-10-28
+
 - In a work goal's month plan, hold a day (or right-click it) to set how
   long you want to work that day. The plan asks exactly that of it and
   spreads the rest of the goal over the other working days. A pin marks
