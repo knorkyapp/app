@@ -3,7 +3,7 @@ import { computed, onMounted, ref, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { TAX_TYPES, type TaxType } from '@/domain/types'
 import { getSecret } from '@/integrations/secrets'
-import { PROVIDERS } from '@/integrations/invoicing/registry'
+import { offeredProviders } from '@/integrations/invoicing/registry'
 import type { ContactField, InvoiceProvider, ProviderId } from '@/integrations/invoicing/types'
 import InvoiceContactPicker from '@/components/settings/InvoiceContactPicker.vue'
 
@@ -26,7 +26,7 @@ const { t } = useI18n()
 /** The tools with a token on this computer. */
 const stored = ref(new Set<ProviderId>())
 onMounted(async () => {
-  for (const provider of PROVIDERS) {
+  for (const provider of offeredProviders()) {
     // no store, no token: the tool is simply not offered
     const token = await getSecret(provider.account).catch(() => null)
     if (token) stored.value = new Set([...stored.value, provider.id])
@@ -39,7 +39,7 @@ onMounted(async () => {
  * can be undone.
  */
 const shown = computed(() =>
-  PROVIDERS.filter(
+  offeredProviders().filter(
     (p) => p.id === 'lexware' || stored.value.has(p.id) || contacts[p.contactField].value,
   ),
 )

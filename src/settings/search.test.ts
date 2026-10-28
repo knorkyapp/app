@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
 import { i18n, type Locale } from '@/i18n'
 import { normalize, searchSettings } from './search'
 
@@ -49,6 +49,13 @@ describe('searchSettings', () => {
 
   it('ignores case', () => {
     expect([...searchSettings('ACCENT', en(), DESKTOP_DEV).entries]).toContain('accent')
+  })
+
+  it('finds the sevDesk token only while its feature switch is on', () => {
+    vi.stubEnv('VITE_FEATURES', '')
+    expect([...searchSettings('sevdesk', en(), DESKTOP_DEV).entries]).toEqual([])
+    vi.stubEnv('VITE_FEATURES', 'invoiceTools')
+    expect([...searchSettings('sevdesk', en(), DESKTOP_DEV).entries]).toContain('sevdesk-token')
   })
 
   it('matches a literal keyword that is never translated', () => {

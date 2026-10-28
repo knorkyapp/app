@@ -132,3 +132,16 @@ describe('ClientInvoicingFields', () => {
     expect(fetchTaxRequirement).not.toHaveBeenCalled()
   })
 })
+
+describe('ClientInvoicingFields, feature switch off', () => {
+  beforeEach(() => tokens.clear())
+
+  it('offers only Lexware Office, even with a sevDesk token', async () => {
+    vi.stubEnv('VITE_FEATURES', '')
+    tokens.add('sevdesk')
+    const { wrapper } = mountFields()
+    await flushPromises()
+    expect(wrapper.find('[data-test="pick"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="pick-sevdesk"]').exists()).toBe(false)
+  })
+})

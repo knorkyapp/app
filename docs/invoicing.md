@@ -7,6 +7,21 @@ sends it in that tool; the app never finalizes, sends or books anything.
 Every other invoicing tool is meant to be reached through the REST API and
 automation tools (Zapier, Make, n8n).
 
+## Behind a feature switch
+
+sevDesk and easybill are built but not released: they stay hidden until the
+`invoiceTools` feature is switched on (`src/config/features.ts`). Off, the
+app offers Lexware Office alone, as before. To switch it on:
+
+- **For a build:** set `VITE_FEATURES=invoiceTools` when building.
+- **On one device**, for trying it with a real account: in the app's
+  developer tools, run
+  `localStorage.setItem('<app slug>.features', 'invoiceTools')` (the key is
+  `settingKey('features')`) and reload.
+
+An invoice another device already sent to sevDesk or easybill keeps its
+tool either way, for the "already invoiced" check.
+
 ## How it is built
 
 - One seam, `InvoiceProvider` (`src/integrations/invoicing/types.ts`), and

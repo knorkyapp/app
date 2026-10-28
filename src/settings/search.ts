@@ -1,3 +1,4 @@
+import { featureEnabled } from '@/config/features'
 // Pure settings search. No Vue imports — the caller supplies the translator and
 // the environment flags so this stays trivially testable.
 
@@ -28,6 +29,7 @@ export function normalize(value: string): string {
 function applies(entry: SettingEntry, env: SettingsSearchEnv): boolean {
   if (entry.desktopOnly && !env.desktop) return false
   if (entry.devOnly && !env.dev) return false
+  if (entry.feature && !featureEnabled(entry.feature)) return false
   if (entry.telemetryOnly && !env.telemetry) return false
   return true
 }
