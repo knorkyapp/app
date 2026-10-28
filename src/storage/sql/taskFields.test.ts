@@ -31,6 +31,14 @@ describe('task fields in SQL', () => {
     expect(listed.config).toEqual({ options: [] })
   })
 
+  it('leaves out a field of a type this version does not know', async () => {
+    const { repo } = frozen()
+    const ws = await makeWorkspace(repo)
+    const field = await repo.createTaskField({ workspaceId: ws, label: 'Hours', type: 'text' })
+    exec(repo, `UPDATE task_fields SET type = 'number' WHERE id = ?`, field.id)
+    expect(await repo.listAllTaskFields()).toEqual([])
+  })
+
   it('moves predictably between two fields that share a sort order', async () => {
     const { repo } = frozen()
     const ws = await makeWorkspace(repo)
