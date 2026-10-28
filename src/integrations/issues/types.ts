@@ -126,7 +126,7 @@ export interface TokenCheck {
   /** Why it failed, for the screen to word: the service refused the token,
    *  answered something that is no answer to the question, or the account
    *  the token was to be kept in is signed out. */
-  reason?: 'rejected' | 'unexpected' | 'signedOut'
+  reason?: 'rejected' | 'unexpected' | 'signedOut' | 'outdatedAccount'
   /** What went wrong in words that came from elsewhere (a network error, the
    *  service's own message), when there is no `reason`. */
   message?: string
