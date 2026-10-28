@@ -8,6 +8,7 @@ function deps(): DescribeDeps {
     t: (key, named) => i18n.global.t(key, named ?? {}),
     taskTitle: () => null,
     tagName: () => null,
+    fieldLabel: () => null,
     time: (iso) => iso,
     date: (iso) => iso,
   }
@@ -103,5 +104,29 @@ describe('describeRejection', () => {
     i18n.global.locale.value = 'de'
     expect(describeRejection(finished, deps())).toContain('Eine Pause von 12:00 bis 12:30')
     expect(describeRejection(open, deps())).toContain('Eine Pause, begonnen um 12:00')
+  })
+
+  describe('task fields', () => {
+    it('names a task field by its label', () => {
+      const r = rejection({ tableName: 'task_fields', data: JSON.stringify({ label: 'Ticket' }) })
+      expect(describeRejection(r, deps())).toContain('The task field “Ticket”')
+    })
+
+    it('names a value by its field and its task', () => {
+      const r = rejection({
+        tableName: 'task_field_values',
+        data: JSON.stringify({ task_id: 't1', field_id: 'f1', value: '"A"' }),
+      })
+      const d = { ...deps(), taskTitle: () => 'Build login', fieldLabel: () => 'Ticket' }
+      expect(describeRejection(r, d)).toContain('The field “Ticket” on task “Build login”')
+    })
+
+    it('still says what it was when neither field nor task is here', () => {
+      const r = rejection({
+        tableName: 'task_field_values',
+        data: JSON.stringify({ task_id: 't1', field_id: 'f1' }),
+      })
+      expect(describeRejection(r, deps())).toContain('A field value on a task not on this device')
+    })
   })
 })
