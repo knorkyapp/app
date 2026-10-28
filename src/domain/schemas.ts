@@ -1,5 +1,11 @@
 import { z } from 'zod'
-import { GROUP_DIMENSIONS, REPORT_MODES, TAX_TYPES } from './types'
+import {
+  GROUP_DIMENSIONS,
+  REPORT_MODES,
+  TASK_FIELD_TYPES,
+  TAX_TYPES,
+  type TaskFieldConfig,
+} from './types'
 
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'color must be a #rrggbb hex value')
 const isoDateTime = z.iso.datetime({ error: 'must be ISO-8601 UTC' })
@@ -179,6 +185,51 @@ export const newTagSchema = z.object({
   name: z.string().trim().min(1, 'name is required').max(40),
   color: hexColor,
 })
+
+export const taskFieldTypeSchema = z.enum(TASK_FIELD_TYPES)
+
+const fieldLabel = z.string().trim().min(1, 'label is required').max(60)
+
+export const taskFieldConfigSchema = z
+  .object({
+    options: z
+      .array(z.object({ id: z.string().min(1), label: fieldLabel }))
+      .refine((options) => new Set(options.map((o) => o.id)).size === options.length, {
+        message: 'option ids must be unique',
+      })
+      .default([]),
+  })
+  .default({ options: [] })
+
+export const newTaskFieldSchema = z.object({
+  workspaceId: z.string().min(1),
+  label: fieldLabel,
+  type: taskFieldTypeSchema,
+  config: taskFieldConfigSchema,
+})
+
+/** A value as v1 stores it: the text, or the option id. */
+export const taskFieldValueSchema = z.string()
+
+/** Parses stored JSON against `schema`; null when it is not JSON or does not fit. */
+function parseStored<T>(schema: z.ZodType<T>, json: string): T | null {
+  let raw: unknown
+  try {
+    raw = JSON.parse(json)
+  } catch {
+    return null
+  }
+  const parsed = schema.safeParse(raw)
+  return parsed.success ? parsed.data : null
+}
+
+/** A field's stored config, or null when a newer app or a fault wrote something else. */
+export const parseTaskFieldConfig = (json: string): TaskFieldConfig | null =>
+  parseStored(taskFieldConfigSchema, json)
+
+/** A stored value, or null when it is not one this app version can show. */
+export const parseTaskFieldValue = (json: string): string | null =>
+  parseStored(taskFieldValueSchema, json)
 
 export const entryQuerySchema = z
   .object({
