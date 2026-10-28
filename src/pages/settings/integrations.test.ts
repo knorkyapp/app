@@ -315,7 +315,7 @@ describe('Integrations settings', () => {
     it('gives each provider its own card', async () => {
       const wrapper = mount(Integrations)
       await flushPromises()
-      expect(wrapper.findAll('[data-test="provider-card"]')).toHaveLength(3)
+      expect(wrapper.findAll('[data-test="provider-card"]')).toHaveLength(5) // Linear, GitHub, Lexware Office, sevDesk, easybill
     })
 
     it('says which providers are connected, before any field is read', async () => {
@@ -534,6 +534,21 @@ describe('Integrations settings', () => {
     })
   })
 
+  describe('sevDesk and easybill', () => {
+    it('offers a token card for each on the desktop', async () => {
+      const wrapper = mount(Integrations)
+      await flushPromises()
+
+      for (const id of ['sevdesk', 'easybill']) {
+        expect(wrapper.find(`[data-source="${id}"]`).exists()).toBe(true)
+        expect(wrapper.find(`[data-test="${id}-token"]`).exists()).toBe(true)
+      }
+      expect(wrapper.find('[data-test="sevdesk-token-link"]').attributes('href')).toBe(
+        'https://my.sevdesk.de/admin/userManagement',
+      )
+    })
+  })
+
   it('disables Test and save once the credential store is known unavailable, but not for a rejected token', async () => {
     verify.mockResolvedValue({ ok: false, message: 'Authentication failed' })
     const rejected = mount(Integrations)
@@ -663,6 +678,8 @@ describe('Integrations settings', () => {
       await flushPromises()
 
       expect(wrapper.find('[data-source="lexware"]').exists()).toBe(false)
+      expect(wrapper.find('[data-source="sevdesk"]').exists()).toBe(false)
+      expect(wrapper.find('[data-source="easybill"]').exists()).toBe(false)
       expect(wrapper.find('[data-source="github"]').exists()).toBe(true)
     })
 

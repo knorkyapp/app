@@ -1133,6 +1133,8 @@ const en = {
     githubTokenDesc:
       'A classic token with the repo scope. A fine-grained one reaches only the account or organization it was created for.',
     lexwareTokenDesc: 'A private API key, from Lexware Office → Extensions → Public API.',
+    sevdeskTokenDesc: 'The API token of a sevDesk administrator, from Settings → Users in sevDesk.',
+    easybillTokenDesc: 'An API key, from Settings → API in easybill.',
     repositories: 'Repositories',
     repositoriesDesc: 'What the panel searches — issues and pull requests both. Saved as you pick.',
     repositoriesChoose: 'Choose repositories',
@@ -1186,7 +1188,7 @@ const en = {
       vatfree: 'VAT-free (small business)',
     },
     taxRate: 'VAT rate (%)',
-    lexwareContact: 'Lexware customer',
+    contactIn: '{provider} customer',
     taxFromLexware: {
       smallBusiness:
         'Set to “VAT-free (small business)”: your Lexware account is a small business, and Lexware only accepts VAT-free invoices from it.',
@@ -2710,6 +2712,9 @@ const de: typeof en = {
     githubTokenDesc:
       'Ein klassischer Token mit dem Scope „repo“. Ein Fine-grained-Token erreicht nur das Konto bzw. die Organisation, für die er erstellt wurde.',
     lexwareTokenDesc: 'Ein privater API-Schlüssel aus Lexware Office → Erweiterungen → Public API.',
+    sevdeskTokenDesc:
+      'Der API-Token eines sevDesk-Administrators, aus Einstellungen → Benutzer in sevDesk.',
+    easybillTokenDesc: 'Ein API-Schlüssel, aus Einstellungen → API in easybill.',
     repositories: 'Repositories',
     repositoriesDesc:
       'Was das Panel durchsucht — Issues und Pull Requests. Wird beim Auswählen gespeichert.',
@@ -2767,7 +2772,7 @@ const de: typeof en = {
       vatfree: 'Umsatzsteuerfrei (Kleinunternehmer)',
     },
     taxRate: 'USt.-Satz (%)',
-    lexwareContact: 'Lexware-Kunde',
+    contactIn: 'Kunde in {provider}',
     taxFromLexware: {
       smallBusiness:
         'Auf „Umsatzsteuerfrei (Kleinunternehmer)“ gesetzt: Dein Lexware-Konto ist als Kleinunternehmer eingerichtet, und Lexware nimmt von dort nur umsatzsteuerfreie Rechnungen an.',

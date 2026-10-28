@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import LexwareContactSearchModal from './LexwareContactSearchModal.vue'
+import InvoiceContactSearchModal from './InvoiceContactSearchModal.vue'
+import { lexwareProvider } from '@/integrations/lexware/provider'
 
 const searchContacts = vi.fn()
 vi.mock('@/integrations/lexware/contacts', () => ({
@@ -11,14 +12,14 @@ vi.mock('@/integrations/lexware/contacts', () => ({
 // a stub here would only make the assertions disagree with the running app.
 
 async function search(term: string) {
-  const wrapper = mount(LexwareContactSearchModal)
+  const wrapper = mount(InvoiceContactSearchModal, { props: { provider: lexwareProvider } })
   await wrapper.find('[data-test="lexware-search"]').setValue(term)
   await wrapper.find('[data-test="lexware-search-go"]').trigger('click')
   await flushPromises()
   return wrapper
 }
 
-describe('LexwareContactSearchModal', () => {
+describe('InvoiceContactSearchModal', () => {
   it('does not search for a term the API would reject', async () => {
     searchContacts.mockReset()
     const wrapper = await search('ac')
@@ -48,7 +49,7 @@ describe('LexwareContactSearchModal', () => {
     // submit button: an unprevented Enter is implicit form submission, so a
     // search would save the client and leave the page.
     searchContacts.mockResolvedValue([])
-    const wrapper = mount(LexwareContactSearchModal)
+    const wrapper = mount(InvoiceContactSearchModal, { props: { provider: lexwareProvider } })
     const input = wrapper.find('[data-test="lexware-search"]')
     await input.setValue('Acme')
 
@@ -74,7 +75,7 @@ describe('LexwareContactSearchModal', () => {
   })
 
   it('closes from the close button and from Escape', async () => {
-    const wrapper = mount(LexwareContactSearchModal)
+    const wrapper = mount(InvoiceContactSearchModal, { props: { provider: lexwareProvider } })
     await wrapper.find('[data-test="lexware-search-close"]').trigger('click')
     await wrapper.find('[data-test="lexware-search-overlay"]').trigger('keyup', { key: 'Escape' })
     expect(wrapper.emitted('close')).toHaveLength(2)
