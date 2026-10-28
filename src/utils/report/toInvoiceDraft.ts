@@ -1,10 +1,6 @@
 import type { Client } from '@/domain/types'
 import type { ClientReport } from '@/utils/monthReport'
-import type {
-  LexwareInvoiceDraft,
-  LexwareLineItem,
-  LexwareUnitPrice,
-} from '@/integrations/lexware/types'
+import type { InvoiceDraft, InvoiceLine } from '@/integrations/invoicing/types'
 import { clockNow } from '@/utils/clock'
 
 export interface InvoiceDraftInput {
@@ -23,9 +19,9 @@ export interface InvoiceDraftInput {
 }
 
 export interface InvoiceDraftResult {
-  draft: LexwareInvoiceDraft
+  draft: InvoiceDraft
   /**
-   * Sum of round(hours x rateCents) per line — what Lexware will compute from
+   * Sum of round(hours x rateCents) per line — what the tool will compute from
    * the two-decimal hours we send. Compare it against the report's own
    * `earnedCents`, which is computed from milliseconds: the two can differ by a
    * cent or two, and that difference belongs on screen rather than hidden.
@@ -78,78 +74,71 @@ function localMidnightIso(date: Date): string {
   return `${stamp}T00:00:00.000${sign}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`
 }
 
+/** The last day of `monthKey`, "YYYY-MM-DD". Day zero of the next month is
+ *  the last of this one, for every month length. */
+function monthLastDay(monthKey: string): string {
+  const [year, month] = monthKey.split('-').map(Number)
+  return `${monthKey}-${pad(new Date(year, month, 0).getDate())}`
+}
+
 /**
- * One month of one client's tracked time, as a Lexware draft invoice.
+ * One month of one client's tracked time, as a draft invoice for whichever
+ * tool `contactId` belongs to; each provider maps it to its own request.
  *
  * Pure: no network, no stores, no translation. Everything locale-dependent is
  * passed in already translated, so the whole mapping is testable without a
  * component or a fake API.
  */
-export function toInvoiceDraft(input: InvoiceDraftInput): InvoiceDraftResult {
-  const { report, client, monthKey, unitName, title, introduction, invoiceDate } = input
+export function toInvoiceDraft(
+  input: InvoiceDraftInput & { contactId: string | null },
+): InvoiceDraftResult {
+  const { report, client, monthKey, unitName, title, introduction, invoiceDate, contactId } = input
 
-  const contactId = client.lexwareContactId
   if (!contactId) {
     // The UI blocks this path; reaching it means a caller skipped that check,
     // and an invoice addressed to nobody is worse than a crash.
-    throw new Error(`client ${client.id} has no Lexware contact`)
+    throw new Error(`client ${client.id} has no contact in the invoicing tool`)
   }
 
   const { taxType } = client
   // Forced here rather than trusting the stored value: a vat-free client must
   // never be able to emit a taxed line, whatever its rate field happens to say.
   const taxRatePercentage = taxType === 'vatfree' ? 0 : client.taxRatePercentage
-  const currency = report.currency
 
-  const lineItems: LexwareLineItem[] = []
+  const lines: InvoiceLine[] = []
   let expectedTotalCents = 0
 
   for (const row of report.tasks) {
-    const quantity = round2(row.ms / 3_600_000)
+    const hours = round2(row.ms / 3_600_000)
     // Under ~18 seconds of tracked time rounds to nothing. A zero-hour line
     // bills nothing and reads as a mistake on the invoice.
-    if (quantity === 0) continue
-
-    const amount = round2(row.rateCents / 100)
-    expectedTotalCents += Math.round(quantity * row.rateCents)
-
-    // Exactly one amount field, chosen by the tax type: net (and vatfree) lead
-    // with net, gross leads with gross. The API computes the other side.
-    const unitPrice: LexwareUnitPrice =
-      taxType === 'gross'
-        ? { currency, grossAmount: amount, taxRatePercentage }
-        : { currency, netAmount: amount, taxRatePercentage }
+    if (hours === 0) continue
+    expectedTotalCents += Math.round(hours * row.rateCents)
 
     // The issue id is the article name and the task describes it; without an
-    // issue the task is the name. No description then rather than '': an
-    // empty one prints a blank line.
-    const item: LexwareLineItem = {
-      type: 'custom',
+    // issue the task is the name, and no description.
+    const line: InvoiceLine = {
       name: row.identifier || row.title,
-      quantity,
-      unitName,
-      unitPrice,
+      hours,
+      unitPriceCents: row.rateCents,
     }
-    if (row.identifier) item.description = row.title
-    lineItems.push(item)
+    if (row.identifier) line.description = row.title
+    lines.push(line)
   }
 
   return {
     draft: {
-      voucherDate: dayIso(invoiceDate),
-      address: { contactId },
-      lineItems,
-      totalPrice: { currency },
-      taxConditions: { taxType },
-      // the month the hours were tracked in; the offsets can differ across a
-      // daylight-saving change, and each date carries its own
-      shippingConditions: {
-        shippingType: 'serviceperiod',
-        shippingDate: monthStartIso(monthKey),
-        shippingEndDate: monthEndIso(monthKey),
-      },
+      contactId,
+      invoiceDate,
+      serviceStart: `${monthKey}-01`,
+      serviceEnd: monthLastDay(monthKey),
       title,
       introduction,
+      unitName,
+      currency: report.currency,
+      taxType,
+      taxRatePercentage,
+      lines,
     },
     expectedTotalCents,
   }

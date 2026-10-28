@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import type { InvoiceExport } from '@/storage/Repository'
-import { invoiceStatus } from '@/integrations/lexware/invoices'
+import { providerFor } from '@/integrations/invoicing/registry'
+import type { ProviderId } from '@/integrations/invoicing/types'
 
 /**
  * The invoice already sent for a client-month, as far as Lexware still has
@@ -19,7 +20,9 @@ export function usePreviousInvoice() {
     deletedOn.value = null
     for (const record of records) {
       // without a key nothing can be checked: the record stands
-      const status = canAsk ? await invoiceStatus(record.externalId) : 'unknown'
+      const status = canAsk
+        ? await providerFor(record.provider as ProviderId).status(record.externalId)
+        : 'unknown'
       if (status !== 'deleted') {
         previous.value = record
         return

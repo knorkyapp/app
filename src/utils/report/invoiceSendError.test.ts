@@ -1,6 +1,6 @@
 import { describe, expect, it, afterEach } from 'vitest'
 import { i18n } from '@/i18n'
-import { LexwareApiError } from '@/integrations/lexware/types'
+import { InvoiceApiError } from '@/integrations/invoicing/types'
 import { describeSendError, explainIssue } from './invoiceSendError'
 
 const t = (key: string, named?: Record<string, unknown>) => i18n.global.t(key, named ?? {})
@@ -13,7 +13,7 @@ describe('describeSendError', () => {
   /** What the user hit: Lexware's English, turned into German with the way out. */
   it('explains a refused tax type in the user’s language', () => {
     i18n.global.locale.value = 'de'
-    const err = new LexwareApiError('notAllowed', 'Lexware returned 406', 406, [
+    const err = new InvoiceApiError('notAllowed', 'Lexware returned 406', 406, [
       "Tax type 'net' not allowed for this organization",
     ])
 
@@ -27,7 +27,7 @@ describe('describeSendError', () => {
   })
 
   it('keeps what it does not understand, in Lexware’s words', () => {
-    const err = new LexwareApiError('badRequest', 'x', 400, ['lineItems[0].name: too long'])
+    const err = new InvoiceApiError('badRequest', 'x', 400, ['lineItems[0].name: too long'])
 
     expect(describeSendError(err, t)).toMatchObject({
       explained: [],

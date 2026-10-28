@@ -5,6 +5,8 @@ import { usePreviousInvoice } from './usePreviousInvoice'
 const invoiceStatus = vi.fn()
 vi.mock('@/integrations/lexware/invoices', () => ({
   invoiceStatus: (...a: unknown[]) => invoiceStatus(...a),
+  createDraftInvoice: vi.fn(),
+  invoiceUrl: (id: string) => id,
 }))
 
 const sent = (externalId: string, day: string): InvoiceExport =>

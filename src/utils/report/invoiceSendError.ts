@@ -1,4 +1,4 @@
-import { LexwareApiError } from '@/integrations/lexware/types'
+import { InvoiceApiError } from '@/integrations/invoicing/types'
 import { TAX_TYPES, type TaxType } from '@/domain/types'
 
 type Translate = (key: string, named?: Record<string, unknown>) => string
@@ -27,14 +27,14 @@ const ERROR_KEYS: Record<string, string> = {
 }
 
 export function describeSendError(err: unknown, t: Translate): SendError {
-  const kind = err instanceof LexwareApiError ? err.kind : 'unknown'
+  const kind = err instanceof InvoiceApiError ? err.kind : 'unknown'
   const result: SendError = {
     kind,
     message: t(ERROR_KEYS[kind] ?? 'invoice.errors.unknown'),
     explained: [],
     unexplained: [],
   }
-  for (const issue of err instanceof LexwareApiError ? err.issues : []) {
+  for (const issue of err instanceof InvoiceApiError ? err.issues : []) {
     const text = explainIssue(issue, t)
     if (text) result.explained.push(text)
     else result.unexplained.push(issue)

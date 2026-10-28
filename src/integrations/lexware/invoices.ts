@@ -1,10 +1,6 @@
 import { LEXWARE_APP_BASE, lexwareRequest, type LexwareDeps } from './client'
-import {
-  createdInvoiceSchema,
-  LexwareApiError,
-  type LexwareCreatedInvoice,
-  type LexwareInvoiceDraft,
-} from './types'
+import { InvoiceApiError } from '@/integrations/invoicing/types'
+import { createdInvoiceSchema, type LexwareCreatedInvoice, type LexwareInvoiceDraft } from './types'
 
 /**
  * Create a draft. Deliberately no `?finalize=true`: a finalised invoice gets a
@@ -23,7 +19,7 @@ export async function createDraftInvoice(
     // send — reporting it as one would offer a retry that creates a second
     // real invoice. No id is invented; not knowing which invoice was created
     // is exactly what this says.
-    throw new LexwareApiError(
+    throw new InvoiceApiError(
       'createdUnverifiable',
       `Lexware created the invoice but the response could not be read: ${parsed.error.message}`,
     )
@@ -53,6 +49,6 @@ export async function invoiceStatus(
     await lexwareRequest(`/v1/invoices/${encodeURIComponent(id)}`, { method: 'GET' }, deps)
     return 'exists'
   } catch (err) {
-    return err instanceof LexwareApiError && err.kind === 'notFound' ? 'deleted' : 'unknown'
+    return err instanceof InvoiceApiError && err.kind === 'notFound' ? 'deleted' : 'unknown'
   }
 }

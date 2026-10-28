@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { dayIso, monthEndIso, monthStartIso, todayKey, toInvoiceDraft } from './toInvoiceDraft'
+import {
+  dayIso,
+  monthEndIso,
+  monthStartIso,
+  todayKey,
+  toInvoiceDraft as toNeutralDraft,
+  type InvoiceDraftInput,
+} from './toInvoiceDraft'
+import { toLexwareDraft } from '@/integrations/lexware/provider'
 import type { Client } from '@/domain/types'
 import type { ClientReport, ReportTaskRow } from '@/utils/monthReport'
 
@@ -52,6 +60,40 @@ const base = {
   introduction: 'Leistungen',
   invoiceDate: '2026-10-05',
 }
+
+/**
+ * The draft as Lexware Office receives it: the provider-neutral draft for the
+ * client's Lexware contact, mapped by the Lexware provider. Every expectation
+ * below predates the provider seam, so they prove the seam changed nothing.
+ */
+function toInvoiceDraft(input: InvoiceDraftInput) {
+  const result = toNeutralDraft({ ...input, contactId: input.client.lexwareContactId })
+  return { ...result, draft: toLexwareDraft(result.draft) }
+}
+
+describe('toInvoiceDraft, provider-neutral', () => {
+  it('carries hours, the rate in cents, the dates and the tax of the client', () => {
+    const { draft } = toNeutralDraft({
+      ...base,
+      contactId: 'x-1',
+      client: client({ currency: 'EUR' }),
+      report: report([task({ identifier: 'ENG-42', title: 'Fix login', ms: 1.5 * 3_600_000 })]),
+    })
+    expect(draft).toEqual({
+      contactId: 'x-1',
+      invoiceDate: '2026-10-05',
+      serviceStart: '2026-09-01',
+      serviceEnd: '2026-09-30',
+      title: 'Rechnung',
+      introduction: 'Leistungen',
+      unitName: 'Stunde',
+      currency: 'EUR',
+      taxType: 'net',
+      taxRatePercentage: 19,
+      lines: [{ name: 'ENG-42', description: 'Fix login', hours: 1.5, unitPriceCents: 9500 }],
+    })
+  })
+})
 
 describe('toInvoiceDraft', () => {
   /** Dated the day it is written (or the day picked), not the month's end. */

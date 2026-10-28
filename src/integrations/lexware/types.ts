@@ -1,47 +1,6 @@
 import { z } from 'zod'
 import type { TaxType } from '@/domain/types'
 
-/**
- * Why a Lexware call failed, as something the UI can branch on. Classified by
- * status code; the body is never shown raw, only the field-and-reason lines
- * `readIssues` takes from it.
- */
-export type LexwareErrorKind =
-  | 'notConfigured'
-  | 'unauthorized'
-  | 'badRequest'
-  | 'notFound'
-  | 'notAllowed'
-  | 'rateLimited'
-  | 'server'
-  | 'network'
-  /**
-   * Lexware answered 2xx and then the body could not be read or did not look
-   * the way we expected. Deliberately not an ordinary failure: the call went
-   * through, so whatever it was asked to do has happened. For a create that
-   * means the resource exists and must not be created a second time.
-   */
-  | 'createdUnverifiable'
-
-export class LexwareApiError extends Error {
-  readonly kind: LexwareErrorKind
-  readonly status: number | null
-  /** What Lexware said is wrong, as "field: reason" lines; often empty. */
-  readonly issues: string[]
-  constructor(
-    kind: LexwareErrorKind,
-    message: string,
-    status: number | null = null,
-    issues: string[] = [],
-  ) {
-    super(issues.length ? `${message}: ${issues.join('; ')}` : message)
-    this.name = 'LexwareApiError'
-    this.kind = kind
-    this.status = status
-    this.issues = issues
-  }
-}
-
 /** A Lexware customer, flattened to what the picker shows. */
 export interface LexwareContact {
   id: string

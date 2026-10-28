@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createDraftInvoice, invoiceStatus, invoiceUrl } from './invoices'
 import { createRateGate } from './gate'
-import { LexwareApiError, type LexwareInvoiceDraft } from './types'
+import { InvoiceApiError } from '@/integrations/invoicing/types'
+import type { LexwareInvoiceDraft } from './types'
 
 function response(status: number, body: unknown) {
   return {
@@ -66,8 +67,8 @@ describe('createDraftInvoice', () => {
   it('reports an unrecognisable 2xx body as created-but-unverifiable, not as a failure', async () => {
     const transport = vi.fn().mockResolvedValue(response(201, { unexpected: true }))
     const error = await createDraftInvoice(draft, deps(transport)).catch((e) => e)
-    expect(error).toBeInstanceOf(LexwareApiError)
-    expect((error as LexwareApiError).kind).toBe('createdUnverifiable')
+    expect(error).toBeInstanceOf(InvoiceApiError)
+    expect((error as InvoiceApiError).kind).toBe('createdUnverifiable')
     // No id may be invented: the point is that we cannot say which invoice it is.
     expect((error as { id?: unknown }).id).toBeUndefined()
   })
@@ -82,8 +83,8 @@ describe('createDraftInvoice', () => {
       },
     })
     const error = await createDraftInvoice(draft, deps(transport)).catch((e) => e)
-    expect(error).toBeInstanceOf(LexwareApiError)
-    expect((error as LexwareApiError).kind).toBe('createdUnverifiable')
+    expect(error).toBeInstanceOf(InvoiceApiError)
+    expect((error as InvoiceApiError).kind).toBe('createdUnverifiable')
   })
 })
 

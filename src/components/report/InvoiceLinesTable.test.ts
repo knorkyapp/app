@@ -2,21 +2,13 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import InvoiceLinesTable from './InvoiceLinesTable.vue'
-import type { LexwareLineItem } from '@/integrations/lexware/types'
+import type { InvoiceLine } from '@/integrations/invoicing/types'
 import { __resetIsPhone, PHONE_MAX_WIDTH } from '@/composables/useIsPhone'
 
-const items: LexwareLineItem[] = [
-  {
-    type: 'custom',
-    name: 'Design review',
-    quantity: 1.5,
-    unitName: 'hour',
-    unitPrice: { currency: 'EUR', netAmount: 95, taxRatePercentage: 19 },
-  },
-]
+const lines: InvoiceLine[] = [{ name: 'Design review', hours: 1.5, unitPriceCents: 9500 }]
 
 function setup() {
-  return mount(InvoiceLinesTable, { props: { items, totalCents: 14250, currency: 'EUR' } })
+  return mount(InvoiceLinesTable, { props: { lines, totalCents: 14250, currency: 'EUR' } })
 }
 
 const headings = (wrapper: ReturnType<typeof setup>) =>

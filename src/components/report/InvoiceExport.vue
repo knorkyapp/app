@@ -5,6 +5,7 @@ import type { ClientReport } from '@/utils/monthReport'
 import { useInvoiceExport } from '@/composables/useInvoiceExport'
 import InvoiceLinesTable from './InvoiceLinesTable.vue'
 import InvoiceDateField from './InvoiceDateField.vue'
+import { providerFor } from '@/integrations/invoicing/registry'
 
 // One client's month as a draft invoice in Lexware: what blocks it, the lines
 // it would have, and the send. The invoice page around it names the client
@@ -39,12 +40,13 @@ const {
   needsConfirm,
   canSend,
   send,
-  openInLexware,
+  openInProvider,
   fmt,
 } = useInvoiceExport({
   report: () => props.report,
   client: () => props.client,
   monthKey: () => props.monthKey,
+  provider: () => providerFor('lexware'),
 })
 </script>
 
@@ -109,7 +111,7 @@ const {
           type="button"
           class="linkish"
           data-test="invoice-open-existing"
-          @click="openInLexware"
+          @click="openInProvider"
         >
           {{ $t('invoice.openExisting') }}
         </button>
@@ -118,7 +120,7 @@ const {
       <InvoiceDateField v-model="invoiceDate" :disabled="busy || finished" />
 
       <InvoiceLinesTable
-        :items="prepared.draft.lineItems"
+        :lines="prepared.draft.lines"
         :total-cents="prepared.expectedTotalCents"
         :currency="report.currency"
       />
@@ -174,10 +176,10 @@ const {
           type="button"
           class="cta"
           data-test="invoice-open"
-          @click="openInLexware"
+          @click="openInProvider"
         >
           <ExternalLink :size="14" />
-          {{ $t('invoice.openInLexware') }}
+          {{ $t('invoice.openInProvider') }}
         </button>
         <button
           v-else-if="!createdUnverifiable"
