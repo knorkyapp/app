@@ -48,6 +48,11 @@ pub fn insert(conn: &Connection, table: &str, cols: &[(&str, Value)]) -> String 
             ("name", text_static("urgent")),
             ("color", text_static("#111111")),
         ],
+        "task_fields" => &[
+            ("label", text_static("Ticket")),
+            ("type", text_static("text")),
+        ],
+        "task_field_values" => &[("value", text_static("\"ABC-1\""))],
         "saved_views" => &[
             ("name", text_static("View")),
             ("query_json", text_static("{}")),

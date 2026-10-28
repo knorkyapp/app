@@ -50,12 +50,15 @@ fn wipe(conn: &Connection, with_rejections: bool) -> Result<(), String> {
          DELETE FROM invoice_exports;
          DELETE FROM breaks;
          DELETE FROM working_days;
+         -- no ON DELETE CASCADE on these two: children before parents
+         DELETE FROM task_field_values;
          DELETE FROM time_entries;
          DELETE FROM tasks;
          DELETE FROM projects;
          DELETE FROM client_goals;
          DELETE FROM clients;
          DELETE FROM saved_views;
+         DELETE FROM task_fields;
          DELETE FROM tags;
          DELETE FROM workspaces;
          {rejections}
@@ -90,6 +93,8 @@ pub fn rebuild_database(conn: &Connection) -> Result<(), String> {
          DROP TABLE IF EXISTS working_days;
          DROP TABLE IF EXISTS task_links;
          DROP TABLE IF EXISTS task_tags;
+         DROP TABLE IF EXISTS task_field_values;
+         DROP TABLE IF EXISTS task_fields;
          DROP TABLE IF EXISTS time_entries;
          DROP TABLE IF EXISTS tasks;
          DROP TABLE IF EXISTS projects;

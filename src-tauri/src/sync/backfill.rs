@@ -261,6 +261,16 @@ mod tests {
                 ("task_id", text(&task)),
             ],
         );
+        let field = rows::insert(&conn, "task_fields", &[("workspace_id", text(&ws))]);
+        rows::insert(
+            &conn,
+            "task_field_values",
+            &[
+                ("id", text(&format!("{task}:{field}"))),
+                ("task_id", text(&task)),
+                ("field_id", text(&field)),
+            ],
+        );
         rows::entry(&conn, &task);
         rows::insert(&conn, "saved_views", &[("workspace_id", text(&ws))]);
         rows::insert(&conn, "invoice_exports", &[("client_id", text(&client))]);
@@ -273,8 +283,8 @@ mod tests {
             .collect();
         let total: i64 = per_table.values().sum();
         assert_eq!(
-            total, 13,
-            "expected one row in each of the 13 synced tables: {per_table:?}"
+            total, 15,
+            "expected one row in each of the 15 synced tables: {per_table:?}"
         );
 
         // Install the ordinary CRUD triggers too, the way sign-in would: the
@@ -292,7 +302,7 @@ mod tests {
             .unwrap()
             .map(|s| serde_json::from_str(&s.unwrap()).unwrap())
             .collect();
-        assert_eq!(entries.len(), 13);
+        assert_eq!(entries.len(), 15);
 
         let mut by_type: HashMap<String, i64> = HashMap::new();
         for entry in &entries {

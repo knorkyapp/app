@@ -114,7 +114,7 @@ async fn relocating_to_a_database_that_refuses_to_open_puts_the_file_back() {
         let c = Connection::open(&from).unwrap();
         init(&c).unwrap();
         // a file written by a build newer than this one
-        c.execute("UPDATE schema_version SET version = 9", [])
+        c.execute("UPDATE schema_version SET version = 99", [])
             .unwrap();
     }
 
@@ -127,7 +127,7 @@ async fn relocating_to_a_database_that_refuses_to_open_puts_the_file_back() {
     let to_exists = to.exists();
     std::fs::remove_file(&from).ok();
     std::fs::remove_file(&to).ok();
-    assert!(err.message.contains("schema version 9"), "{err}");
+    assert!(err.message.contains("schema version 99"), "{err}");
     assert!(
         !err.stuck_at_target,
         "the move back succeeded, so this is not the stuck case"
