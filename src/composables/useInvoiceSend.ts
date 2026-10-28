@@ -24,6 +24,8 @@ export function useInvoiceSend(provider: Readonly<Ref<InvoiceProvider>>) {
   /** The last send's failure, translated, with the tool's own explanation. */
   const sendError = ref<SendError | null>(null)
   const sentInvoiceId = ref<string | null>(null)
+  /** The tool the last invoice went to, for "Open in …". */
+  const sentTo = ref<InvoiceProvider | null>(null)
   /**
    * True when the tool accepted the invoice but the local record of that could
    * not be written. The draft is real at that point — treating it as an
@@ -41,6 +43,9 @@ export function useInvoiceSend(provider: Readonly<Ref<InvoiceProvider>>) {
   const createdUnverifiable = ref(false)
 
   async function send(draft: InvoiceDraft, record: SendRecord): Promise<void> {
+    // Taken once: a client edit arriving by sync during the send can change
+    // which tool `provider` names, and the invoice must be recorded where it went.
+    const tool = provider.value
     busy.value = true
     sendError.value = null
     recordFailed.value = false
@@ -51,7 +56,7 @@ export function useInvoiceSend(provider: Readonly<Ref<InvoiceProvider>>) {
     // be reported as "the send failed" — that draft already exists.
     let created: { id: string }
     try {
-      created = await provider.value.createDraft(draft)
+      created = await tool.createDraft(draft)
     } catch (err) {
       // A 2xx that could not be read is not a failed send: the invoice is real.
       // It goes down the same road as `recordFailed` — button retired, gap
@@ -59,7 +64,7 @@ export function useInvoiceSend(provider: Readonly<Ref<InvoiceProvider>>) {
       if (err instanceof InvoiceApiError && err.kind === 'createdUnverifiable') {
         createdUnverifiable.value = true
       } else {
-        sendError.value = describeSendError(err, t, provider.value.name)
+        sendError.value = describeSendError(err, t, tool.name)
       }
       busy.value = false
       return
@@ -69,7 +74,7 @@ export function useInvoiceSend(provider: Readonly<Ref<InvoiceProvider>>) {
       // Recorded only after the tool accepted it and returned an id: a failed
       // send must leave no trace, or the "already invoiced" warning would be
       // raised by an invoice that does not exist.
-      await exports.record({ ...record, provider: provider.value.id, externalId: created.id })
+      await exports.record({ ...record, provider: tool.id, externalId: created.id })
     } catch {
       // The invoice is real regardless: it must not be sent again, so the send
       // button still retires. What is missing is only the local guard against a
@@ -77,9 +82,10 @@ export function useInvoiceSend(provider: Readonly<Ref<InvoiceProvider>>) {
       recordFailed.value = true
     } finally {
       sentInvoiceId.value = created.id
+      sentTo.value = tool
       busy.value = false
     }
   }
 
-  return { busy, sendError, sentInvoiceId, recordFailed, createdUnverifiable, send }
+  return { busy, sendError, sentInvoiceId, sentTo, recordFailed, createdUnverifiable, send }
 }

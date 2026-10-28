@@ -26,7 +26,10 @@ const { t } = useI18n()
 /** The tools with a token on this computer. */
 const stored = ref(new Set<ProviderId>())
 onMounted(async () => {
-  for (const provider of offeredProviders()) {
+  // Lexware Office shows whatever its token: with no other tool offered there
+  // is nothing to look up, and the form reads no keychain, as it always did.
+  const others = offeredProviders().filter((p) => p.id !== 'lexware')
+  for (const provider of others) {
     // no store, no token: the tool is simply not offered
     const token = await getSecret(provider.account).catch(() => null)
     if (token) stored.value = new Set([...stored.value, provider.id])

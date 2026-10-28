@@ -512,7 +512,7 @@ impl Tools {
     }
 
     #[tool(
-        description = "Money per client and month (default this month), in the user's IANA time zone (always pass the user's zone): tracked time, the amount as the app's month report and its invoice export (Lexware Office, sevDesk or easybill) bill it (each task's rate, else its project's, client's or workspace's; time rounded to 1/100 h per task), net / tax / gross from the client's tax type, what of it is on tasks marked non-billable, and whether the month was already exported as an invoice, with that export's total. Amounts are in cents of the client's currency. Finished entries only.",
+        description = "Money per client and month (default this month), in the user's IANA time zone (always pass the user's zone): tracked time, the amount as the app's month report and its invoice export bill it (each task's rate, else its project's, client's or workspace's; time rounded to 1/100 h per task), net / tax / gross from the client's tax type, what of it is on tasks marked non-billable, and whether the month was already exported as an invoice, with that export's total. Amounts are in cents of the client's currency. Finished entries only.",
         annotations(read_only_hint = true, open_world_hint = false)
     )]
     async fn get_earnings(
