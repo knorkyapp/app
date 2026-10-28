@@ -33,6 +33,7 @@
         { "url": "https://api.github.com/*" },
         { "url": "https://api.lexware.io/*" },
         { "url": "https://my.sevdesk.de/api/v1/*" },
+        { "url": "https://api.easybill.de/rest/v1/*" },
         { "url": "https://knorky.com/api/feedback" }
       ]
     },
