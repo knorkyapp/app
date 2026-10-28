@@ -138,6 +138,7 @@ const REASON = {
   rejected: 'integrations.tokenRejected',
   unexpected: 'integrations.unexpectedAnswer',
   signedOut: 'integrations.signInFirst',
+  outdatedAccount: 'integrations.outdatedAccount',
 } as const
 
 function show(check: TokenCheck): void {

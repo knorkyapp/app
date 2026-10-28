@@ -1160,6 +1160,8 @@ const en = {
     unavailable: 'No OS credential store is available, so the token cannot be stored securely.',
     verifyFailed: 'Could not verify the token.',
     tokenRejected: 'The service did not accept this token.',
+    outdatedAccount:
+      'This sevDesk account still runs bookkeeping version 1.0. Switch it to version 2.0 in sevDesk first.',
     unexpectedAnswer: 'The service gave an unexpected answer. Try again later.',
     signInFirst: 'Sign in to keep a token in your account.',
     githubTokenDescWeb:
@@ -2737,6 +2739,8 @@ const de: typeof en = {
       'Kein Anmeldeinformations-Speicher verfügbar — das Token kann nicht sicher gespeichert werden.',
     verifyFailed: 'Der Token konnte nicht überprüft werden.',
     tokenRejected: 'Der Dienst hat diesen Token nicht akzeptiert.',
+    outdatedAccount:
+      'Dieses sevDesk-Konto bucht noch nach Version 1.0. Stelle es zuerst in sevDesk auf Version 2.0 um.',
     unexpectedAnswer: 'Der Dienst hat unerwartet geantwortet. Versuche es später erneut.',
     signInFirst: 'Melde dich an, um einen Token in deinem Konto zu speichern.',
     githubTokenDescWeb:

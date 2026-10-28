@@ -85,7 +85,7 @@ export interface ContactMatch {
 }
 
 /** The client field that holds this tool's contact. */
-export type ContactField = 'lexwareContactId'
+export type ContactField = 'lexwareContactId' | 'sevdeskContactId' | 'easybillCustomerId'
 
 /** One invoicing tool. Desktop only: the token lives in the OS keychain. */
 export interface InvoiceProvider {
