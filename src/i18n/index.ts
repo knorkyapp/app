@@ -263,6 +263,8 @@ const en = {
   tags: {
     title: 'Tags',
     add: 'Add tag',
+    new: 'New tag',
+    remove: 'Remove tag “{name}”',
     namePlaceholder: 'Tag name',
     empty: 'No tags yet. Add your first one to get started.',
     colorLabel: 'Color {color}',
@@ -1845,6 +1847,8 @@ const de: typeof en = {
   tags: {
     title: 'Tags',
     add: 'Tag hinzufügen',
+    new: 'Neuer Tag',
+    remove: 'Tag „{name}“ entfernen',
     namePlaceholder: 'Tag-Name',
     empty: 'Noch keine Tags. Füge deinen ersten hinzu, um zu starten.',
     colorLabel: 'Farbe {color}',
