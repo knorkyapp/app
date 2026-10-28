@@ -29,7 +29,7 @@ import MarkdownEditor from '@/components/MarkdownEditor.vue'
 import TagPicker from '@/components/TagPicker.vue'
 import TaskTimeField from '@/components/task/TaskTimeField.vue'
 import TaskDeleteButton from '@/components/task/TaskDeleteButton.vue'
-import TaskRateField from '@/components/task/TaskRateField.vue'
+import TaskFieldsSection from '@/components/task/TaskFieldsSection.vue'
 import { refreshAfterTimeEdit } from '@/composables/refreshAfterTimeEdit'
 import TaskTitleEdit from '@/components/task/TaskTitleEdit.vue'
 import { clockNow } from '@/utils/clock'
@@ -217,7 +217,6 @@ async function onTagsChange(tagIds: string[]) {
     </div>
 
     <TaskTimeField :ms="todayMs" @edit="editingTime = true" />
-    <TaskRateField :task="task" />
 
     <!-- Markdown, rendered until you click into it — the same pipeline issue
          descriptions go through. See MarkdownEditor. No label above it: the
@@ -231,6 +230,8 @@ async function onTagsChange(tagIds: string[]) {
         @save="saveDescription"
       />
     </div>
+
+    <TaskFieldsSection :task="task" />
 
     <TaskHistory :task-id="task.id" :entries="history" @changed="onTimeSaved" />
 
@@ -367,10 +368,6 @@ async function onTagsChange(tagIds: string[]) {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-}
-.lbl {
-  font-size: 0.85rem;
-  color: var(--text-muted);
 }
 .drawer-foot {
   margin-top: auto; /* pin to the bottom of the available space (drawer) */

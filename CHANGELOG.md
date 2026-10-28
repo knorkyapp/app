@@ -6,6 +6,9 @@ page.
 
 ## Unreleased
 
+- A task's hourly rate has moved into a new "Fields" section below the
+  description. The section starts closed; click it to see and change the
+  rate.
 - In the new-task dialog, the issue title offered after you type an issue
   number is now shown in full, however long. Before, only its first line
   was visible.
