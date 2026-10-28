@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository } from '@/storage'
@@ -45,5 +45,14 @@ describe('taskFieldsStore', () => {
   it('rethrows a refused create for the caller to show', async () => {
     const store = useTaskFieldsStore()
     await expect(store.create({ workspaceId: 'w1', label: ' ', type: 'text' })).rejects.toThrow()
+  })
+
+  it('loads nothing, and throws nothing, when the storage cannot be read', async () => {
+    const failing = createMemoryAdapter()
+    vi.spyOn(failing, 'listAllTaskFields').mockRejectedValue(new Error('locked'))
+    __setRepository(failing)
+    const store = useTaskFieldsStore()
+    await expect(store.loadAll()).resolves.toBeUndefined()
+    expect(store.allItems).toEqual([])
   })
 })
