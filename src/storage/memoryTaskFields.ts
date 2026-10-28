@@ -98,7 +98,13 @@ export function createMemoryTaskFields(clock: Clock, ids: IdGen): MemoryTaskFiel
       return [...values.values()]
         .filter((v) => v.taskId === taskId && v.deletedAt === null)
         .sort((a, b) => a.fieldId.localeCompare(b.fieldId))
-        .map(({ deletedAt: _deleted, ...v }) => v)
+        .map(({ id, taskId, fieldId, value, updatedAt }) => ({
+          id,
+          taskId,
+          fieldId,
+          value,
+          updatedAt,
+        }))
     },
     async setTaskFieldValue(taskId, fieldId, value) {
       const id = `${taskId}:${fieldId}`

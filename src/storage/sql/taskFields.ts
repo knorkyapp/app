@@ -12,16 +12,19 @@ import type { SqlRow, SqlTx } from './executor'
 import { SetClause, first, num, optStr, pairId, str, type SqlContext } from './common'
 
 /**
- * A config this version cannot read (a newer app's, or a fault) reads as no
- * options. It is not overwritten by that: an edit writes `config` only when
- * the options themselves changed.
+ * A field of a type this version does not know (a newer app's) is left out:
+ * shown as text, it would take text a newer app cannot read. A config this
+ * version cannot read reads as no options, and is not overwritten by that: an
+ * edit writes `config` only when the options themselves changed.
  */
-function mapField(row: SqlRow): TaskField {
+function mapField(row: SqlRow): TaskField | null {
+  const type = taskFieldTypeSchema.safeParse(str(row, 'type'))
+  if (!type.success) return null
   return {
     id: str(row, 'id'),
     workspaceId: str(row, 'workspace_id'),
     label: str(row, 'label'),
-    type: taskFieldTypeSchema.catch('text').parse(str(row, 'type')),
+    type: type.data,
     config: parseTaskFieldConfig(str(row, 'config')) ?? { options: [] },
     sortOrder: num(row, 'sort_order'),
     createdAt: str(row, 'created_at'),
@@ -34,13 +37,16 @@ const ORDER = 'ORDER BY workspace_id, sort_order, created_at, id'
 
 async function getField(tx: Pick<SqlTx, 'all'>, id: string): Promise<TaskField> {
   const row = await first(tx, 'SELECT * FROM task_fields WHERE id = ? AND deleted_at IS NULL', [id])
-  if (!row) throw new Error(`task field ${id} not found`)
-  return mapField(row)
+  const field = row ? mapField(row) : null
+  if (!field) throw new Error(`task field ${id} not found`)
+  return field
 }
+
+const mapFields = (rows: SqlRow[]): TaskField[] => rows.flatMap((row) => mapField(row) ?? [])
 
 export async function listAllTaskFields(ctx: SqlContext): Promise<TaskField[]> {
   const rows = await ctx.db.all(`SELECT * FROM task_fields WHERE deleted_at IS NULL ${ORDER}`)
-  return rows.map(mapField)
+  return mapFields(rows)
 }
 
 export async function createTaskField(ctx: SqlContext, input: NewTaskField): Promise<TaskField> {
@@ -99,12 +105,12 @@ export async function moveTaskField(
 ): Promise<void> {
   return ctx.db.transaction(async (tx) => {
     const field = await getField(tx, id)
-    const siblings = (
+    const siblings = mapFields(
       await tx.all(
         `SELECT * FROM task_fields WHERE workspace_id = ? AND deleted_at IS NULL ${ORDER}`,
         [field.workspaceId],
-      )
-    ).map(mapField)
+      ),
+    )
     const from = siblings.findIndex((f) => f.id === id)
     const to = direction === 'up' ? from - 1 : from + 1
     if (to < 0 || to >= siblings.length) return
