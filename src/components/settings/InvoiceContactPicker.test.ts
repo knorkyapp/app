@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { i18n } from '@/i18n'
-import LexwareContactPicker from './LexwareContactPicker.vue'
+import InvoiceContactPicker from './InvoiceContactPicker.vue'
+import { lexwareProvider } from '@/integrations/lexware/provider'
 
 const searchContacts = vi.fn()
 vi.mock('@/integrations/lexware/contacts', () => ({
@@ -14,16 +15,18 @@ afterEach(() => {
 
 const linked = { modelValue: 'lex-1', linkedLabel: 'Acme GmbH' }
 
-describe('LexwareContactPicker', () => {
+describe('InvoiceContactPicker', () => {
   it('shows the linked customer and offers no search while one is linked', () => {
-    const wrapper = mount(LexwareContactPicker, { props: linked })
+    const wrapper = mount(InvoiceContactPicker, { props: { ...linked, provider: lexwareProvider } })
     expect(wrapper.find('[data-test="lexware-linked"]').text()).toBe('Acme GmbH')
     expect(wrapper.find('[data-test="lexware-connect"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="lexware-search"]').exists()).toBe(false)
   })
 
   it('never shows the internal id when the name is not known', async () => {
-    const wrapper = mount(LexwareContactPicker, { props: { modelValue: 'lex-internal-id' } })
+    const wrapper = mount(InvoiceContactPicker, {
+      props: { modelValue: 'lex-internal-id', provider: lexwareProvider },
+    })
     const linkedText = wrapper.find('[data-test="lexware-linked"]').text()
     expect(linkedText).toBe('Connected to a Lexware customer')
 
@@ -35,14 +38,16 @@ describe('LexwareContactPicker', () => {
 
   it('says it is connected in German too', () => {
     i18n.global.locale.value = 'de'
-    const wrapper = mount(LexwareContactPicker, { props: { modelValue: 'lex-internal-id' } })
+    const wrapper = mount(InvoiceContactPicker, {
+      props: { modelValue: 'lex-internal-id', provider: lexwareProvider },
+    })
     expect(wrapper.find('[data-test="lexware-linked"]').text()).toBe(
       'Mit einem Lexware-Kunden verknüpft',
     )
   })
 
   it('asks before disconnecting, and says what that changes', async () => {
-    const wrapper = mount(LexwareContactPicker, { props: linked })
+    const wrapper = mount(InvoiceContactPicker, { props: { ...linked, provider: lexwareProvider } })
     await wrapper.find('[data-test="lexware-clear"]').trigger('click')
 
     const dialog = wrapper.find('[data-test="confirm-dialog"]')
@@ -56,7 +61,7 @@ describe('LexwareContactPicker', () => {
   })
 
   it('keeps the customer when the disconnect is cancelled', async () => {
-    const wrapper = mount(LexwareContactPicker, { props: linked })
+    const wrapper = mount(InvoiceContactPicker, { props: { ...linked, provider: lexwareProvider } })
     await wrapper.find('[data-test="lexware-clear"]').trigger('click')
     await wrapper.find('[data-test="confirm-cancel"]').trigger('click')
     expect(wrapper.emitted('update:modelValue')).toBeUndefined()
@@ -65,7 +70,7 @@ describe('LexwareContactPicker', () => {
 
   it('asks in German too', async () => {
     i18n.global.locale.value = 'de'
-    const wrapper = mount(LexwareContactPicker, { props: linked })
+    const wrapper = mount(InvoiceContactPicker, { props: { ...linked, provider: lexwareProvider } })
     expect(wrapper.find('[data-test="lexware-clear"]').text()).toBe('Trennen')
     await wrapper.find('[data-test="lexware-clear"]').trigger('click')
     expect(wrapper.find('[data-test="confirm-dialog"]').text()).toContain('Lexware-Kunden trennen?')
@@ -73,7 +78,9 @@ describe('LexwareContactPicker', () => {
 
   it('searches in a dialog and links the picked customer', async () => {
     searchContacts.mockResolvedValue([{ id: 'lex-2', label: 'Acme Holding', customerNumber: null }])
-    const wrapper = mount(LexwareContactPicker, { props: { modelValue: null } })
+    const wrapper = mount(InvoiceContactPicker, {
+      props: { modelValue: null, provider: lexwareProvider },
+    })
     expect(wrapper.find('[data-test="lexware-search-modal"]').exists()).toBe(false)
 
     await wrapper.find('[data-test="lexware-connect"]').trigger('click')

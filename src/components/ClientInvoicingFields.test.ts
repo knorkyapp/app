@@ -9,21 +9,31 @@ vi.mock('@/integrations/lexware/profile', () => ({
   fetchTaxRequirement: () => fetchTaxRequirement(),
 }))
 
-// The picker searches Lexware; here it only has to report a pick. Built in
+// Which tools have a token on this computer.
+const tokens = new Set<string>()
+vi.mock('@/integrations/secrets', () => ({
+  getSecret: async (account: string) => (tokens.has(account) ? 'token' : null),
+}))
+
+// The picker searches the tool; here it only has to report a pick. Built in
 // the factory: `vi.mock` runs before anything declared in this file.
-vi.mock('@/components/settings/LexwareContactPicker.vue', async () => {
+vi.mock('@/components/settings/InvoiceContactPicker.vue', async () => {
   const { defineComponent: define, h: render } = await import('vue')
   return {
     default: define({
-      props: { modelValue: { type: String, default: null }, linkedLabel: String },
+      props: {
+        modelValue: { type: String, default: null },
+        linkedLabel: String,
+        provider: { type: Object, required: true },
+      },
       emits: ['update:modelValue', 'picked'],
       setup:
-        (_, { emit }) =>
+        (props, { emit }) =>
         () =>
           render('button', {
-            'data-test': 'pick',
+            'data-test': props.provider.id === 'lexware' ? 'pick' : `pick-${props.provider.id}`,
             onClick: () => {
-              emit('update:modelValue', 'lex-1')
+              emit('update:modelValue', `${props.provider.id}-1`)
               emit('picked', 'Keepthescore')
             },
           }),
@@ -33,6 +43,7 @@ vi.mock('@/components/settings/LexwareContactPicker.vue', async () => {
 
 function mountFields(start: TaxType = 'net') {
   const taxType = ref<TaxType>(start)
+  const sevdesk = ref<string | null>(null)
   const wrapper = mount(
     defineComponent({
       setup: () => () =>
@@ -41,11 +52,38 @@ function mountFields(start: TaxType = 'net') {
           'onUpdate:taxType': (v: TaxType) => (taxType.value = v),
           taxRatePercentage: 19,
           lexwareContactId: null,
+          sevdeskContactId: sevdesk.value,
+          'onUpdate:sevdeskContactId': (v: string | null) => (sevdesk.value = v),
+          easybillCustomerId: null,
         }),
     }),
   )
-  return { wrapper, taxType }
+  return { wrapper, taxType, sevdesk }
 }
+
+describe('ClientInvoicingFields, other tools', () => {
+  beforeEach(() => tokens.clear())
+
+  it('shows a contact picker for each tool with a stored token', async () => {
+    tokens.add('sevdesk')
+    const { wrapper } = mountFields()
+    await flushPromises()
+    expect(wrapper.find('[data-test="pick"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="pick-sevdesk"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="pick-easybill"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('sevDesk customer')
+  })
+
+  it('saves the picked sevDesk contact on the client, without asking Lexware about tax', async () => {
+    tokens.add('sevdesk')
+    const { wrapper, sevdesk } = mountFields()
+    await flushPromises()
+    await wrapper.find('[data-test="pick-sevdesk"]').trigger('click')
+    await flushPromises()
+    expect(sevdesk.value).toBe('sevdesk-1')
+    expect(fetchTaxRequirement).not.toHaveBeenCalled()
+  })
+})
 
 describe('ClientInvoicingFields', () => {
   beforeEach(() => fetchTaxRequirement.mockReset())

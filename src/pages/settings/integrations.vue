@@ -23,6 +23,7 @@ import { githubVault, linearVault } from '@/integrations/issues/vaults'
 import { integrationsRevision } from '@/integrations/revision'
 import { SOURCE_LOGOS } from '@/components/icons/sourceLogo'
 import LexwareLogo from '@/components/icons/LexwareLogo.vue'
+import InvoicingProviderCards from '@/components/settings/InvoicingProviderCards.vue'
 import {
   ISSUE_SOURCES,
   SOURCE_NAME,
@@ -165,6 +166,7 @@ watch(integrationsRevision, () => void refresh())
         :verify="verifyLexware"
       />
     </ProviderCard>
+    <InvoicingProviderCards v-if="!onServer" />
 
     <!-- Below both cards: it is about what connecting an issue does, and that
          is the same act whichever provider answered. -->

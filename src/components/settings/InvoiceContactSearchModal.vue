@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { ChevronRight, Search, X } from '@lucide/vue'
-import { searchContacts } from '@/integrations/lexware/contacts'
 import { InvoiceApiError } from '@/integrations/invoicing/types'
-import type { LexwareContact } from '@/integrations/lexware/types'
+import type { ContactMatch, InvoiceProvider } from '@/integrations/invoicing/types'
 
 // The search is explicit rather than debounced-as-you-type: Lexware allows two
 // requests a second across the whole key, and a keystroke-per-request search
 // would spend that budget on a field nobody is waiting on.
-const emit = defineEmits<{ pick: [LexwareContact]; close: [] }>()
+const props = defineProps<{ provider: InvoiceProvider }>()
+const emit = defineEmits<{ pick: [ContactMatch]; close: [] }>()
 
 const MIN_TERM_LENGTH = 3
 
@@ -21,7 +21,7 @@ const ERROR_KEYS: Record<string, string> = {
 }
 
 const term = ref('')
-const results = ref<LexwareContact[]>([])
+const results = ref<ContactMatch[]>([])
 const searched = ref(false)
 const busy = ref(false)
 const tooShort = ref(false)
@@ -37,7 +37,7 @@ async function run() {
   busy.value = true
   errorKey.value = null
   try {
-    results.value = await searchContacts(trimmed)
+    results.value = await props.provider.searchContacts(trimmed)
     searched.value = true
   } catch (err) {
     results.value = []
@@ -55,17 +55,22 @@ async function run() {
 <template>
   <div
     class="overlay"
-    data-test="lexware-search-overlay"
+    :data-test="`${provider.id}-search-overlay`"
     @click.self="emit('close')"
     @keyup.escape="emit('close')"
   >
-    <div class="dialog card stack" role="dialog" aria-modal="true" data-test="lexware-search-modal">
+    <div
+      class="dialog card stack"
+      role="dialog"
+      aria-modal="true"
+      :data-test="`${provider.id}-search-modal`"
+    >
       <header class="head">
         <h2>{{ $t('invoice.contactConnectTitle') }}</h2>
         <button
           type="button"
           class="icon"
-          data-test="lexware-search-close"
+          :data-test="`${provider.id}-search-close`"
           :title="$t('common.close')"
           :aria-label="$t('common.close')"
           @click="emit('close')"
@@ -84,25 +89,31 @@ async function run() {
           v-focus
           type="search"
           autocomplete="off"
-          data-test="lexware-search"
+          :data-test="`${provider.id}-search`"
           :placeholder="$t('invoice.contactSearchPlaceholder')"
           :aria-label="$t('invoice.contactSearchPlaceholder')"
           @keydown.enter.prevent="run"
         />
-        <button type="button" data-test="lexware-search-go" :disabled="busy" @click="run">
+        <button type="button" :data-test="`${provider.id}-search-go`" :disabled="busy" @click="run">
           <Search :size="14" />
           {{ $t('invoice.contactSearch') }}
         </button>
       </div>
 
-      <p v-if="tooShort" class="muted msg" data-test="lexware-too-short">
+      <p v-if="tooShort" class="muted msg" :data-test="`${provider.id}-too-short`">
         {{ $t('invoice.contactTooShort') }}
       </p>
-      <p v-else-if="errorKey" class="error msg" data-test="lexware-error">{{ $t(errorKey) }}</p>
-      <p v-else-if="searched && results.length === 0" class="muted msg" data-test="lexware-empty">
+      <p v-else-if="errorKey" class="error msg" :data-test="`${provider.id}-error`">
+        {{ $t(errorKey) }}
+      </p>
+      <p
+        v-else-if="searched && results.length === 0"
+        class="muted msg"
+        :data-test="`${provider.id}-empty`"
+      >
         {{ $t('invoice.contactNoResults') }}
       </p>
-      <p v-else-if="results.length" class="muted msg" data-test="lexware-pick-hint">
+      <p v-else-if="results.length" class="muted msg" :data-test="`${provider.id}-pick-hint`">
         {{ $t('invoice.contactPickHint') }}
       </p>
 
@@ -111,7 +122,7 @@ async function run() {
           <button
             type="button"
             class="option"
-            data-test="lexware-result"
+            :data-test="`${provider.id}-result`"
             @click="emit('pick', contact)"
           >
             <span class="text">

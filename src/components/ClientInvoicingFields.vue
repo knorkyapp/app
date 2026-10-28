@@ -1,33 +1,64 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, onMounted, ref, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { TAX_TYPES, type TaxType } from '@/domain/types'
-import { fetchTaxRequirement } from '@/integrations/lexware/profile'
-import LexwareContactPicker from '@/components/settings/LexwareContactPicker.vue'
+import { getSecret } from '@/integrations/secrets'
+import { PROVIDERS } from '@/integrations/invoicing/registry'
+import type { ContactField, InvoiceProvider, ProviderId } from '@/integrations/invoicing/types'
+import InvoiceContactPicker from '@/components/settings/InvoiceContactPicker.vue'
 
-// How a client is invoiced: tax type, VAT rate and the Lexware customer.
+// How a client is invoiced: tax type, VAT rate and its customer in each
+// invoicing tool.
 const taxType = defineModel<TaxType>('taxType', { required: true })
 // `v-model.number` hands back '' for a cleared or non-numeric field.
 const taxRatePercentage = defineModel<number | string>('taxRatePercentage', { required: true })
 const lexwareContactId = defineModel<string | null>('lexwareContactId', { required: true })
+const sevdeskContactId = defineModel<string | null>('sevdeskContactId', { default: null })
+const easybillCustomerId = defineModel<string | null>('easybillCustomerId', { default: null })
+const contacts: Record<ContactField, Ref<string | null>> = {
+  lexwareContactId,
+  sevdeskContactId,
+  easybillCustomerId,
+}
 
 const { t } = useI18n()
 
+/** The tools with a token on this computer. */
+const stored = ref(new Set<ProviderId>())
+onMounted(async () => {
+  for (const provider of PROVIDERS) {
+    // no store, no token: the tool is simply not offered
+    const token = await getSecret(provider.account).catch(() => null)
+    if (token) stored.value = new Set([...stored.value, provider.id])
+  }
+})
+
+/**
+ * Lexware Office always, as before there were others; another tool once its
+ * token is stored, or while this client is still linked to it, so the link
+ * can be undone.
+ */
+const shown = computed(() =>
+  PROVIDERS.filter(
+    (p) => p.id === 'lexware' || stored.value.has(p.id) || contacts[p.contactField].value,
+  ),
+)
+
 // Only known after a pick; on load the picker just says a customer is linked.
-const contactLabel = ref<string | null>(null)
+const contactLabels = ref<Partial<Record<ProviderId, string>>>({})
 /** Says what picking the customer changed about the tax type, and why. */
 const taxNote = ref<string | null>(null)
 
 /**
- * Connecting a Lexware customer sets the tax type the Lexware account asks
- * for: a small business can only send VAT-free invoices, and anyone else's
- * account names its own pricing. Only on a pick — opening the form changes
- * nothing — and only when Lexware answers: otherwise the choice stays.
+ * Connecting a customer in a tool that can tell (Lexware Office) sets the tax
+ * type its account asks for: a small business can only send VAT-free
+ * invoices, and anyone else's account names its own pricing. Only on a pick —
+ * opening the form changes nothing — and only when the tool answers.
  */
-async function onPicked(label: string) {
-  contactLabel.value = label
+async function onPicked(provider: InvoiceProvider, label: string) {
+  contactLabels.value = { ...contactLabels.value, [provider.id]: label }
   taxNote.value = null
-  const requirement = await fetchTaxRequirement()
+  const requirement = await provider.taxRequirement?.()
   if (!requirement || requirement.taxType === taxType.value) return
   taxType.value = requirement.taxType
   taxNote.value =
@@ -66,12 +97,13 @@ async function onPicked(label: string) {
   </div>
   <p v-if="taxNote" class="note" data-test="client-tax-note">{{ taxNote }}</p>
 
-  <div class="field">
-    <span class="lbl">{{ $t('invoice.lexwareContact') }}</span>
-    <LexwareContactPicker
-      v-model="lexwareContactId"
-      :linked-label="contactLabel"
-      @picked="onPicked"
+  <div v-for="provider in shown" :key="provider.id" class="field">
+    <span class="lbl">{{ $t('invoice.contactIn', { provider: provider.name }) }}</span>
+    <InvoiceContactPicker
+      v-model="contacts[provider.contactField].value"
+      :provider="provider"
+      :linked-label="contactLabels[provider.id] ?? null"
+      @picked="(label: string) => onPicked(provider, label)"
     />
   </div>
 </template>

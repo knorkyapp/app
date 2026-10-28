@@ -17,6 +17,8 @@ export interface ClientFormPayload {
   currency: string
   goals: NewClientGoal[]
   lexwareContactId: string | null
+  sevdeskContactId: string | null
+  easybillCustomerId: string | null
   taxType: TaxType
   taxRatePercentage: number
 }
@@ -38,6 +40,8 @@ const rate = ref<number | null>(
 )
 const currency = ref(props.initial?.currency ?? 'EUR')
 const lexwareContactId = ref<string | null>(props.initial?.lexwareContactId ?? null)
+const sevdeskContactId = ref<string | null>(props.initial?.sevdeskContactId ?? null)
+const easybillCustomerId = ref<string | null>(props.initial?.easybillCustomerId ?? null)
 const taxType = ref<TaxType>(props.initial?.taxType ?? 'net')
 const DEFAULT_TAX_RATE = 19
 // `v-model.number` hands back '' for a cleared or non-numeric field, so the
@@ -88,6 +92,8 @@ function values(v: {
   hourlyRateCents: number | null
   currency: string
   lexwareContactId: string | null
+  sevdeskContactId: string | null
+  easybillCustomerId: string | null
   taxType: TaxType
   taxRatePercentage: number
   goals: { label: string; minutes: number }[]
@@ -101,6 +107,8 @@ function values(v: {
     v.hourlyRateCents,
     v.currency,
     v.lexwareContactId,
+    v.sevdeskContactId,
+    v.easybillCustomerId,
     v.taxType,
     v.taxRatePercentage,
     v.goals.map(({ label, minutes }) => ({ label, minutes })),
@@ -117,6 +125,8 @@ const startValues = computed(() => {
     hourlyRateCents: init?.hourlyRateCents ?? null,
     currency: init?.currency ?? 'EUR',
     lexwareContactId: init?.lexwareContactId ?? null,
+    sevdeskContactId: init?.sevdeskContactId ?? null,
+    easybillCustomerId: init?.easybillCustomerId ?? null,
     taxType: init?.taxType ?? 'net',
     taxRatePercentage: init?.taxRatePercentage ?? DEFAULT_TAX_RATE,
     goals: init?.goals ?? [],
@@ -133,6 +143,8 @@ const dirty = computed(
       hourlyRateCents: normCents.value,
       currency: normCurrency.value,
       lexwareContactId: lexwareContactId.value,
+      sevdeskContactId: sevdeskContactId.value,
+      easybillCustomerId: easybillCustomerId.value,
       taxType: taxType.value,
       taxRatePercentage: normTaxRate.value,
       goals: normGoals.value,
@@ -166,6 +178,8 @@ function submit() {
     currency: normCurrency.value,
     goals: normGoals.value,
     lexwareContactId: lexwareContactId.value,
+    sevdeskContactId: sevdeskContactId.value,
+    easybillCustomerId: easybillCustomerId.value,
     taxType: taxType.value,
     taxRatePercentage: normTaxRate.value,
   })
@@ -244,6 +258,8 @@ defineExpose({ submit })
       v-model:tax-type="taxType"
       v-model:tax-rate-percentage="taxRatePercentage"
       v-model:lexware-contact-id="lexwareContactId"
+      v-model:sevdesk-contact-id="sevdeskContactId"
+      v-model:easybill-customer-id="easybillCustomerId"
     />
 
     <!-- work-time goals -->

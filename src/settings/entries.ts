@@ -243,6 +243,22 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     desktopOnly: true,
   },
   {
+    id: 'sevdesk-token',
+    sectionId: 'integrations',
+    labelKey: 'integrations.token',
+    descKey: 'integrations.sevdeskTokenDesc',
+    keywords: ['sevDesk', 'Rechnung', 'Invoice'],
+    desktopOnly: true,
+  },
+  {
+    id: 'easybill-token',
+    sectionId: 'integrations',
+    labelKey: 'integrations.token',
+    descKey: 'integrations.easybillTokenDesc',
+    keywords: ['easybill', 'Rechnung', 'Invoice'],
+    desktopOnly: true,
+  },
+  {
     id: 'strip-issue-reference',
     sectionId: 'integrations',
     labelKey: 'integrations.stripReference',
