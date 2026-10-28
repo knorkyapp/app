@@ -46,6 +46,22 @@ describe('seedDemo', () => {
     expect(tasks.some((t) => t.tagIds.length > 0)).toBe(true)
   })
 
+  it('defines a task field of each type, with values on some tasks', async () => {
+    const repo = createMemoryAdapter()
+    await seedDemo(repo, NOW)
+    const fields = await repo.listAllTaskFields()
+    expect(fields.map((f) => f.type)).toEqual(['text', 'textarea', 'select'])
+    const select = fields.find((f) => f.type === 'select')!
+    expect(select.config.options.length).toBeGreaterThan(1)
+    const tasks = await repo.listTasks({ includeDone: true })
+    const values = (await Promise.all(tasks.map((t) => repo.listTaskFieldValues(t.id)))).flat()
+    expect(new Set(values.map((v) => v.fieldId))).toEqual(new Set(fields.map((f) => f.id)))
+    const options = new Set(select.config.options.map((o) => o.id))
+    expect(values.filter((v) => v.fieldId === select.id).every((v) => options.has(v.value))).toBe(
+      true,
+    )
+  })
+
   it('puts finished time on today and on earlier workdays of the last weeks', async () => {
     const repo = createMemoryAdapter()
 

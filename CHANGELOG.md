@@ -6,6 +6,10 @@ page.
 
 ## Unreleased
 
+- Workspaces can now have task fields: text, multi-line text or a
+  selection. You set them up when you edit a workspace, and every task in
+  it shows them in its details, under Fields. Search also finds a task by
+  what you typed into its fields.
 - A task's hourly rate has moved into a new "Fields" section below the
   description. The section starts closed; click it to see and change the
   rate.

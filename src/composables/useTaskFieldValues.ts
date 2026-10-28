@@ -1,6 +1,9 @@
 import { ref, watch } from 'vue'
 import { getRepository } from '@/storage'
 import { useSyncStore } from '@/stores/sync'
+import { createLogger } from '@/utils/log'
+
+const log = createLogger('task-fields')
 
 /**
  * One task's custom field values, by field id. Loaded when the task changes,
@@ -14,12 +17,17 @@ export function useTaskFieldValues(taskId: () => string) {
   // never show on the next one.
   let request = 0
 
+  // Run on its own by the watchers below: a failed read is logged, and what
+  // was shown stays.
   async function reload(): Promise<void> {
     const mine = ++request
-    const id = taskId()
-    const rows = await (await getRepository()).listTaskFieldValues(id)
-    if (mine !== request) return
-    values.value = new Map(rows.map((v) => [v.fieldId, v.value]))
+    try {
+      const rows = await (await getRepository()).listTaskFieldValues(taskId())
+      if (mine !== request) return
+      values.value = new Map(rows.map((v) => [v.fieldId, v.value]))
+    } catch (e) {
+      log.error('could not load the task field values', e)
+    }
   }
 
   /** Writes one value (`null` clears it), then reads the task's values again. */

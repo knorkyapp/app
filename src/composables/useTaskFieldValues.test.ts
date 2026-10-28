@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
 import { setActivePinia, createPinia } from 'pinia'
 import { flushPromises } from '@vue/test-utils'
@@ -64,6 +64,15 @@ describe('useTaskFieldValues', () => {
     await flushPromises()
     await set(field, null)
     expect(values.value.has(field)).toBe(false)
+    stop()
+  })
+
+  it('shows no values, and throws nothing, when they cannot be read', async () => {
+    const { a } = await seed()
+    vi.spyOn(repo, 'listTaskFieldValues').mockRejectedValue(new Error('locked'))
+    const { values, reload, stop } = mount(() => a)
+    await expect(reload()).resolves.toBeUndefined()
+    expect(values.value.size).toBe(0)
     stop()
   })
 })

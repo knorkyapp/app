@@ -207,6 +207,16 @@ export const STATES = [
     reset: [{ target: 'index.vue', key: 'infoTaskId', value: null }],
   },
   {
+    name: 'task info fields',
+    route: '/',
+    set: [
+      { target: 'index.vue', key: 'infoTaskId', value: '$task' },
+      { wait: 300 },
+      { target: 'TaskFieldsSection.vue', key: 'open', value: true },
+    ],
+    reset: [{ target: 'index.vue', key: 'infoTaskId', value: null }],
+  },
+  {
     name: 'new project',
     route: '/',
     set: [{ target: 'index.vue', key: 'showProjectModal', value: true }],

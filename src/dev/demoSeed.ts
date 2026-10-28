@@ -1,4 +1,6 @@
+import type { TaskField } from '@/domain/types'
 import type { Repository } from '@/storage/Repository'
+import { uuid } from '@/utils/uuid'
 import { DEMO } from './demoData'
 
 /**
@@ -47,6 +49,14 @@ export async function seedDemo(repo: Repository, now = new Date()): Promise<void
     tagId.set(t.name, (await repo.createTag({ workspaceId, ...t })).id)
   }
 
+  // task fields: one of each type, so the details show each kind of input
+  const fieldByLabel = new Map<string, TaskField>()
+  for (const f of DEMO.fields) {
+    const options = (f.options ?? []).map((label) => ({ id: uuid(), label }))
+    const field = await repo.createTaskField({ workspaceId, ...f, config: { options } })
+    fieldByLabel.set(f.label, field)
+  }
+
   const clientId = new Map<string, string>()
   for (const c of DEMO.clients) {
     const client = await repo.createClient({
@@ -83,6 +93,12 @@ export async function seedDemo(repo: Repository, now = new Date()): Promise<void
         billable: t.billable ?? true,
         tagIds: (t.tags ?? []).map((name) => tagId.get(name)!).filter(Boolean),
       })
+      for (const [label, value] of Object.entries(t.fields ?? {})) {
+        const field = fieldByLabel.get(label)
+        if (!field) continue
+        const option = field.config.options.find((o) => o.label === value)
+        await repo.setTaskFieldValue(task.id, field.id, option ? option.id : value)
+      }
       if (t.today) {
         // Backwards from now, so nothing lands in the future. Seeded in the
         // small hours, the earliest of them reach back into yesterday.

@@ -1,4 +1,4 @@
-import type { TaxType } from '@/domain/types'
+import type { TaskFieldType, TaxType } from '@/domain/types'
 
 /**
  * The sample data `seedDemo` writes (`src/dev/demoSeed.ts`). Long, real-looking
@@ -16,6 +16,15 @@ export interface DemoTask {
   today?: number
   /** Finished minutes on earlier workdays: [workdays ago, minutes]. */
   past?: Array<[number, number]>
+  /** Task field values by field label; a selection's by its option's label. */
+  fields?: Record<string, string>
+}
+
+export interface DemoField {
+  label: string
+  type: TaskFieldType
+  /** A selection's option labels. */
+  options?: string[]
 }
 
 export interface DemoProject {
@@ -40,6 +49,7 @@ export interface DemoClient {
 export const DEMO: {
   workspaceRateCents: number
   tags: Array<{ name: string; color: string }>
+  fields: DemoField[]
   clients: DemoClient[]
   projects: DemoProject[]
 } = {
@@ -48,6 +58,11 @@ export const DEMO: {
     { name: 'Dringend', color: '#d23b3b' },
     { name: 'Kunde wartet', color: '#e8a13c' },
     { name: 'Recherche', color: '#0d9488' },
+  ],
+  fields: [
+    { label: 'Ticket', type: 'text' },
+    { label: 'Hinweise für den Kunden', type: 'textarea' },
+    { label: 'Priorität', type: 'select', options: ['Niedrig', 'Normal', 'Hoch'] },
   ],
   clients: [
     {
@@ -84,6 +99,12 @@ export const DEMO: {
         {
           title: 'Startseite gestalten',
           estimateMinutes: 480,
+          fields: {
+            Ticket: 'WEB-1042',
+            'Hinweise für den Kunden':
+              'Bildmaterial kommt bis Freitag, die Farben sind mit dem Marketing abgestimmt.',
+            Priorität: 'Hoch',
+          },
           today: 95,
           past: [
             [1, 120],
@@ -93,6 +114,7 @@ export const DEMO: {
         {
           title: 'Kontaktformular mit Validierung bauen',
           tags: ['Dringend'],
+          fields: { Ticket: 'WEB-1051', Priorität: 'Normal' },
           today: 40,
           past: [[2, 75]],
         },
