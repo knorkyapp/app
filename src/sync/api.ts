@@ -41,6 +41,17 @@ export type OpResult =
 export interface AccountStatus {
   hasData: boolean
   rows: number
+  /** The oldest and newest upload protocol the server takes; missing from a
+   *  server older than the range. */
+  minProtocol?: number
+  protocol?: number
+}
+
+/** Whether a server answering `status` takes uploads in `protocol`. One that
+ *  names no range takes only its own, which is not known: no. */
+export function takesProtocol(status: AccountStatus, protocol: number): boolean {
+  const { minProtocol: min, protocol: max } = status
+  return min !== undefined && max !== undefined && min <= protocol && protocol <= max
 }
 
 export interface ChangeRecord {

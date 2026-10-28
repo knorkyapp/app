@@ -1,5 +1,5 @@
 import type { AbstractPowerSyncDatabase, SyncStatus } from '@powersync/common'
-import { PROTOCOL, SyncApi, type AccessTokenSource, type ChangeRecord } from './api'
+import { PROTOCOL, SyncApi, takesProtocol, type AccessTokenSource, type ChangeRecord } from './api'
 import { localRowCount, queueBackfill, queueBackfillRows } from './backfill'
 import { SyncConnector } from './connector'
 import {
@@ -368,9 +368,10 @@ export class SyncController {
   }
 
   /**
-   * At launch: when signed in, sync was on, and the API has not refused this
-   * build's protocol, reinstall the triggers and connect. Resolves to whether
-   * it connected.
+   * At launch: when signed in, sync was on, and the API takes this build's
+   * protocol, reinstall the triggers and connect. Resolves to whether it
+   * connected. A tab paused for this build's protocol asks the server first
+   * (`GET /sync/status`), and the pause ends once the server takes it again.
    *
    * Reinstalling is not redundant: the core bakes a table's column list into
    * its triggers, so after an update that syncs a new column the old
@@ -396,11 +397,16 @@ export class SyncController {
         await this.publishStuck(`${NEEDS_RESYNC}: ${REBUILT_BUT_SYNCED}`)
         return false
       }
-      if (this.paused) {
-        await this.publishIdle()
-        return false
-      }
       const api = this.apiFor(session, tokens)
+      if (this.paused) {
+        // The server may have learnt to take this build again: then the
+        // pause ends by itself, with no update.
+        if (!(await serverTakesThisBuild(api))) {
+          await this.publishIdle()
+          return false
+        }
+        this.clearPause()
+      }
       this.subject = session.subject
       try {
         await this.db.writeTransaction((tx) => installTriggers(tx, this.platform.columns))
@@ -798,5 +804,15 @@ export function snapshotOf(status: SyncStatus): StatusSnapshot {
     downloadError: flow.downloadError ? classifyError(flow.downloadError) : null,
     uploadError: flow.uploadError ? classifyError(flow.uploadError) : null,
     lastSyncedAt: lastSyncedAt(status),
+  }
+}
+
+/** Whether the server says it takes this build's protocol again. Unreachable,
+ *  or too old to say: no, and the pause stays. */
+async function serverTakesThisBuild(api: SyncApi): Promise<boolean> {
+  try {
+    return takesProtocol(await api.status(), PROTOCOL)
+  } catch {
+    return false
   }
 }

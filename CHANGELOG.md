@@ -6,6 +6,10 @@ page.
 
 ## Unreleased
 
+- When sync was paused because this version and the sync server did not
+  match, it now starts again by itself as soon as the server takes this
+  version again, at launch or within the hour. No update needed.
+
 ## 0.3.0 — 2026-10-28
 
 - In a work goal's month plan, hold a day (or right-click it) to set how
