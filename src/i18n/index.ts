@@ -1378,6 +1378,11 @@ const en = {
       taskTagUnknownTask: 'The tag {tag} on a task not on this device',
       taskTagUnknownTag: 'A tag on task {task}',
       taskTagUnknown: 'A tag on a task not on this device',
+      taskField: 'The task field {name}',
+      fieldValue: 'The field {field} on task {task}',
+      fieldValueUnknownTask: 'The field {field} on a task not on this device',
+      fieldValueUnknownField: 'A field value on task {task}',
+      fieldValueUnknown: 'A field value on a task not on this device',
       row: 'A row in {table} ({id})',
       removed: '{what} was removed from this device because the server refused it: {reason}',
       reverted:
@@ -2971,6 +2976,11 @@ const de: typeof en = {
       taskTagUnknownTask: 'Das Tag {tag} an einer auf diesem Gerät unbekannten Aufgabe',
       taskTagUnknownTag: 'Ein Tag an der Aufgabe {task}',
       taskTagUnknown: 'Ein Tag an einer auf diesem Gerät unbekannten Aufgabe',
+      taskField: 'Das Aufgabenfeld {name}',
+      fieldValue: 'Das Feld {field} der Aufgabe {task}',
+      fieldValueUnknownTask: 'Das Feld {field} einer auf diesem Gerät unbekannten Aufgabe',
+      fieldValueUnknownField: 'Ein Feldwert der Aufgabe {task}',
+      fieldValueUnknown: 'Ein Feldwert einer auf diesem Gerät unbekannten Aufgabe',
       row: 'Ein Eintrag in {table} ({id})',
       removed:
         '{what} wurde von diesem Gerät entfernt, weil der Server die Änderung abgelehnt hat: {reason}',

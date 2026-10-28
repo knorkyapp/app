@@ -39,6 +39,8 @@ function everyTable(db: FakeSyncDb) {
      INSERT INTO task_links (id, task_id, source, external_id, identifier, url, linked_at) VALUES ('t:github', 't', 'github', '42', '#42', 'https://x', 'now');
      INSERT INTO tags (id, workspace_id, name, color, created_at, updated_at) VALUES ('tag', 'w', 'urgent', '#000000', ${STAMP});
      INSERT INTO task_tags (id, task_id, tag_id) VALUES ('t:tag', 't', 'tag');
+     INSERT INTO task_fields (id, workspace_id, label, type, created_at, updated_at) VALUES ('f', 'w', 'Ticket', 'text', ${STAMP});
+     INSERT INTO task_field_values (id, task_id, field_id, value, created_at, updated_at) VALUES ('t:f', 't', 'f', '"A-1"', ${STAMP});
      INSERT INTO saved_views (id, workspace_id, name, query_json, group_by, created_at, updated_at) VALUES ('v', 'w', 'V', '{}', 'client', ${STAMP});
      INSERT INTO invoice_exports (id, client_id, month, provider, external_id, total_cents, currency, created_at, updated_at) VALUES ('i', 'c', '2026-01', 'lexware', 'inv-1', 1, 'EUR', ${STAMP});
      INSERT INTO breaks (id, start_time, created_at, updated_at) VALUES ('b', '2026-01-01T12:00:00.000Z', ${STAMP});
@@ -50,7 +52,7 @@ describe('the back-fill', () => {
   it('queues exactly one back-fill PUT per row, in every table, parents first', async () => {
     const db = await openFakeSyncDb()
     everyTable(db)
-    expect(await queueBackfill(db.sql, db.columns)).toBe(13)
+    expect(await queueBackfill(db.sql, db.columns)).toBe(15)
     const entries = queued(db)
     expect(entries.map((e) => e.type)).toEqual([...SYNCED_TABLES])
     expect(entries.every((e) => e.op === 'PUT' && e.metadata === 'backfill')).toBe(true)

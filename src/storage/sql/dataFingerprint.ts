@@ -35,6 +35,8 @@ export const STAMPED_TABLES = [
   'projects',
   'tasks',
   'tags',
+  'task_fields',
+  'task_field_values',
   'saved_views',
   'invoice_exports',
   'breaks',

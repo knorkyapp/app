@@ -25,6 +25,7 @@ export async function wipeData(db: SyncSql, withRejections: boolean): Promise<vo
     'working_days',
     'invoice_exports',
     'time_entries',
+    'task_field_values',
     'task_tags',
     'task_links',
     'tasks',
@@ -32,6 +33,7 @@ export async function wipeData(db: SyncSql, withRejections: boolean): Promise<vo
     'client_goals',
     'clients',
     'saved_views',
+    'task_fields',
     'tags',
     'workspaces',
   ]) {

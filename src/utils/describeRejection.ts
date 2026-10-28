@@ -8,6 +8,8 @@ export interface DescribeDeps {
   taskTitle: (id: string) => string | null
   /** A tag's name, or null when the tag is not on this device. */
   tagName: (id: string) => string | null
+  /** A task field's label, or null when the field is not on this device. */
+  fieldLabel: (id: string) => string | null
   /** A clock time, per the user's settings. */
   time: (iso: string) => string
   /** A calendar date, per the user's settings. */
@@ -23,6 +25,7 @@ const NAMED: Record<string, { key: string; field: string }> = {
   clients: { key: 'sync.rejections.client', field: 'name' },
   workspaces: { key: 'sync.rejections.workspace', field: 'name' },
   tags: { key: 'sync.rejections.tag', field: 'name' },
+  task_fields: { key: 'sync.rejections.taskField', field: 'label' },
   saved_views: { key: 'sync.rejections.savedView', field: 'name' },
 }
 
@@ -113,6 +116,18 @@ function describeTaskTag(fields: Fields, deps: DescribeDeps): string {
   return deps.t('sync.rejections.taskTagUnknown')
 }
 
+/** "The field “Ticket” on task “X”", or what of it is known. */
+function describeFieldValue(fields: Fields, deps: DescribeDeps): string {
+  const fieldId = text(fields.field_id)
+  const label = fieldId ? deps.fieldLabel(fieldId) : null
+  const field = label ? deps.t('sync.rejections.quoted', { text: label }) : null
+  const task = quotedTask(fields, deps)
+  if (field && task) return deps.t('sync.rejections.fieldValue', { field, task })
+  if (field) return deps.t('sync.rejections.fieldValueUnknownTask', { field })
+  if (task) return deps.t('sync.rejections.fieldValueUnknownField', { task })
+  return deps.t('sync.rejections.fieldValueUnknown')
+}
+
 /** What the row was, in words — falling back to its table and id. */
 function subject(r: Rejection, fields: Fields, deps: DescribeDeps): string {
   if (r.tableName === 'time_entries') {
@@ -132,6 +147,7 @@ function subject(r: Rejection, fields: Fields, deps: DescribeDeps): string {
     if (link) return link
   }
   if (r.tableName === 'task_tags') return describeTaskTag(fields, deps)
+  if (r.tableName === 'task_field_values') return describeFieldValue(fields, deps)
   const named = NAMED[r.tableName]
   const name = named ? text(fields[named.field]) : null
   if (named && name)

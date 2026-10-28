@@ -135,6 +135,19 @@ describe('dataFingerprint', () => {
     )
     exec(
       repo,
+      `INSERT INTO task_fields (id, workspace_id, label, type, created_at, updated_at) VALUES ('f1', (SELECT id FROM workspaces), 'Ticket', 'text', ?, ?)`,
+      LATER,
+      LATER,
+    )
+    exec(
+      repo,
+      `INSERT INTO task_field_values (id, task_id, field_id, value, created_at, updated_at) VALUES ('vf1', ?, 'f1', '"A-1"', ?, ?)`,
+      task.id,
+      LATER,
+      LATER,
+    )
+    exec(
+      repo,
       `INSERT INTO saved_views (id, workspace_id, name, query_json, group_by, created_at, updated_at) VALUES ('v1', (SELECT id FROM workspaces), 'v', '{}', 'task', ?, ?)`,
       LATER,
       LATER,

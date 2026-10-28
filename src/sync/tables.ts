@@ -14,6 +14,8 @@ export const SYNCED_TABLES = [
   'task_links',
   'tags',
   'task_tags',
+  'task_fields',
+  'task_field_values',
   'saved_views',
   'invoice_exports',
   'breaks',
@@ -47,6 +49,9 @@ export const FOREIGN_KEYS: ReadonlyArray<readonly [SyncedTable, string, SyncedTa
   ['tags', 'workspace_id', 'workspaces'],
   ['task_tags', 'task_id', 'tasks'],
   ['task_tags', 'tag_id', 'tags'],
+  ['task_fields', 'workspace_id', 'workspaces'],
+  ['task_field_values', 'task_id', 'tasks'],
+  ['task_field_values', 'field_id', 'task_fields'],
   ['saved_views', 'workspace_id', 'workspaces'],
   ['invoice_exports', 'client_id', 'clients'],
 ]

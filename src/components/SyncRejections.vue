@@ -50,6 +50,8 @@ const rows = computed(() =>
       t: (key, named) => (named ? t(key, named) : t(key)),
       taskTitle: (id) => tasks.lookup.get(id)?.title ?? null,
       tagName: (id) => tags.lookup.get(id)?.name ?? null,
+      // wired to the task fields store once it exists
+      fieldLabel: () => null,
       time: fmt.time,
       date: (iso) => formatDate(iso, settings.dateFormat),
     }),

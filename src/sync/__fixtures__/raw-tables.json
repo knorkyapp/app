@@ -519,6 +519,99 @@
     "clear": null,
     "delete": {
       "params": ["Id"],
+      "sql": "DELETE FROM task_fields WHERE id = ?"
+    },
+    "ignore_empty_update": true,
+    "include_metadata": false,
+    "insert_only": false,
+    "local_only": false,
+    "name": "task_fields",
+    "put": {
+      "params": [
+        "Id",
+        {
+          "Column": "workspace_id"
+        },
+        {
+          "Column": "label"
+        },
+        {
+          "Column": "type"
+        },
+        {
+          "Column": "config"
+        },
+        {
+          "Column": "sort_order"
+        },
+        {
+          "Column": "created_at"
+        },
+        {
+          "Column": "updated_at"
+        },
+        {
+          "Column": "deleted_at"
+        },
+        "Rest"
+      ],
+      "sql": "INSERT INTO task_fields (id, workspace_id, label, type, config, sort_order, created_at, updated_at, deleted_at, _extra) VALUES (?, ?, ?, ?, COALESCE(?, '{}'), COALESCE(?, 0), ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET workspace_id = excluded.workspace_id, label = excluded.label, type = excluded.type, config = excluded.config, sort_order = excluded.sort_order, created_at = excluded.created_at, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at, _extra = excluded._extra"
+    },
+    "synced_columns": [
+      "workspace_id",
+      "label",
+      "type",
+      "config",
+      "sort_order",
+      "created_at",
+      "updated_at",
+      "deleted_at"
+    ],
+    "table_name": "task_fields"
+  },
+  {
+    "clear": null,
+    "delete": {
+      "params": ["Id"],
+      "sql": "DELETE FROM task_field_values WHERE id = ?"
+    },
+    "ignore_empty_update": true,
+    "include_metadata": false,
+    "insert_only": false,
+    "local_only": false,
+    "name": "task_field_values",
+    "put": {
+      "params": [
+        "Id",
+        {
+          "Column": "task_id"
+        },
+        {
+          "Column": "field_id"
+        },
+        {
+          "Column": "value"
+        },
+        {
+          "Column": "created_at"
+        },
+        {
+          "Column": "updated_at"
+        },
+        {
+          "Column": "deleted_at"
+        },
+        "Rest"
+      ],
+      "sql": "INSERT INTO task_field_values (id, task_id, field_id, value, created_at, updated_at, deleted_at, _extra) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET task_id = excluded.task_id, field_id = excluded.field_id, value = excluded.value, created_at = excluded.created_at, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at, _extra = excluded._extra"
+    },
+    "synced_columns": ["task_id", "field_id", "value", "created_at", "updated_at", "deleted_at"],
+    "table_name": "task_field_values"
+  },
+  {
+    "clear": null,
+    "delete": {
+      "params": ["Id"],
       "sql": "DELETE FROM saved_views WHERE id = ?"
     },
     "ignore_empty_update": true,
