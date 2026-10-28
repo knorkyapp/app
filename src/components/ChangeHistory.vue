@@ -11,6 +11,7 @@ import { formatDate } from '@/utils/datetime'
 import { useFormat } from '@/composables/useFormat'
 import { useIssueStateLabel } from '@/composables/useIssueStateLabel'
 import { linkStatusRecords } from '@/utils/linkStatusHistory'
+import { fieldValueRecords, type HistoryLine, type LinedRecord } from '@/utils/fieldValueHistory'
 import type { IssueSource } from '@/storage/Repository'
 
 // A row's change history as the server saw it, read on demand. `ignored`
@@ -18,14 +19,16 @@ import type { IssueSource } from '@/storage/Repository'
 // repeated write), so listing them would show changes that never happened.
 // `currency` prices `hourly_rate_cents`; the app default when the host does not know it.
 // `links` are the task's issue links: their status changes join the task's own.
+// `fieldValues` are its task field values, each named and put in words by the host.
 const props = withDefaults(
   defineProps<{
     table: string
     rowId: string
     currency?: string
     links?: { rowId: string; source: IssueSource }[]
+    fieldValues?: { rowId: string; name: string; show: (value: string | null) => string }[]
   }>(),
-  { currency: 'EUR', links: () => [] },
+  { currency: 'EUR', links: () => [], fieldValues: () => [] },
 )
 
 const { t, te } = useI18n()
@@ -43,7 +46,7 @@ const visible = computed(
 const open = ref(false)
 const loading = ref(false)
 const offline = ref(false)
-const records = ref<ChangeRecord[]>([])
+const records = ref<(ChangeRecord | LinedRecord)[]>([])
 
 // Only the newest request may write: a slow answer for an earlier row (or an
 // earlier revision) must never overwrite the one the reader is looking at.
@@ -53,17 +56,21 @@ async function load() {
   const mine = ++requestId
   loading.value = true
   try {
-    const links = props.links
-    const [own, ...linked] = await Promise.all([
+    const { links, fieldValues } = props
+    const [own, ...extra] = await Promise.all([
       sync.history(props.table, props.rowId),
-      // the issues' states are extra: without them the row's own history
-      // is still worth showing
+      // the issues' states and the field values are extra: without them the
+      // row's own history is still worth showing
       ...links.map((l) => sync.history('task_links', l.rowId).catch(() => [])),
+      ...fieldValues.map((f) => sync.history('task_field_values', f.rowId).catch(() => [])),
     ])
     if (mine !== requestId) return
-    const statuses = links.flatMap((l, i) => linkStatusRecords(linked[i], l.source, stateLabel))
-    // newest first, as each list comes: the server's sequence orders both
-    records.value = [...own, ...statuses].sort((a, b) => b.seq - a.seq)
+    const statuses = links.flatMap((l, i) => linkStatusRecords(extra[i], l.source, stateLabel))
+    const values = fieldValues.flatMap((f, i) =>
+      fieldValueRecords(extra[links.length + i], f.name, f.show),
+    )
+    // newest first, as each list comes: the server's sequence orders them all
+    records.value = [...own, ...statuses, ...values].sort((a, b) => b.seq - a.seq)
     offline.value = false
   } catch {
     if (mine !== requestId) return
@@ -84,7 +91,12 @@ function toggle() {
 
 // Another row, or another device's change arriving: refetch while open.
 watch(
-  () => [props.table, props.rowId, props.links.map((l) => l.rowId).join(',')],
+  () => [
+    props.table,
+    props.rowId,
+    props.links.map((l) => l.rowId).join(','),
+    props.fieldValues.map((f) => f.rowId).join(','),
+  ],
   () => {
     records.value = []
     offline.value = false
@@ -99,11 +111,7 @@ watch(
   },
 )
 
-interface Line {
-  field: string
-  from: string | null
-  to: string
-}
+type Line = HistoryLine
 interface Row {
   seq: number
   when: string
@@ -138,7 +146,9 @@ function showValue(column: string, value: unknown): string {
   return s.length > 80 ? `${s.slice(0, 80)}…` : s
 }
 
-function linesOf(r: ChangeRecord): Line[] {
+function linesOf(r: ChangeRecord | LinedRecord): Line[] {
+  // a field value's line comes in words already, under the field's own name
+  if ('line' in r) return [r.line]
   const changed = asObject(r.changed)
   const previous = asObject(r.previous)
   const created = r.previous === null
