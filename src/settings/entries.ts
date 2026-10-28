@@ -1,3 +1,4 @@
+import type { Feature } from '@/config/features'
 // The search index: one entry per individual setting. Adding a setting means
 // adding an entry here — registry.test.ts fails if a section has no entry or
 // an i18n key does not resolve, so the index cannot silently drift.
@@ -24,6 +25,8 @@ export interface SettingEntry {
   desktopOnly?: boolean
   /** Rendered only in dev builds; excluded from search elsewhere. */
   devOnly?: boolean
+  /** Only while this feature is switched on (src/config/features.ts). */
+  feature?: Feature
   /** Rendered only where the build has somewhere to send them (`telemetry.offered`). */
   telemetryOnly?: boolean
 }
@@ -249,6 +252,7 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     descKey: 'integrations.sevdeskTokenDesc',
     keywords: ['sevDesk', 'Rechnung', 'Invoice'],
     desktopOnly: true,
+    feature: 'invoiceTools',
   },
   {
     id: 'easybill-token',
@@ -257,6 +261,7 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     descKey: 'integrations.easybillTokenDesc',
     keywords: ['easybill', 'Rechnung', 'Invoice'],
     desktopOnly: true,
+    feature: 'invoiceTools',
   },
   {
     id: 'strip-issue-reference',

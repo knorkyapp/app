@@ -535,6 +535,15 @@ describe('Integrations settings', () => {
   })
 
   describe('sevDesk and easybill', () => {
+    it('are not offered while their feature switch is off', async () => {
+      vi.stubEnv('VITE_FEATURES', '')
+      const wrapper = mount(Integrations)
+      await flushPromises()
+      expect(wrapper.find('[data-source="sevdesk"]').exists()).toBe(false)
+      expect(wrapper.find('[data-source="easybill"]').exists()).toBe(false)
+      expect(wrapper.find('[data-source="lexware"]').exists()).toBe(true)
+    })
+
     it('offers a token card for each on the desktop', async () => {
       const wrapper = mount(Integrations)
       await flushPromises()

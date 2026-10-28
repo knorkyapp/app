@@ -17,11 +17,6 @@ page.
   the running timers stop, and the cup shows how long the break has run.
   Click it again to end the break and get back to the tasks it stopped.
   In a narrow window it sits in the player at the bottom.
-- Draft invoices can now go to sevDesk and easybill too, not only Lexware
-  Office: add the tool's API key under Settings → Integrations, link the
-  client to its customer there, and create the month's draft from the
-  report. When a client is linked to more than one tool, you pick which
-  one gets the invoice.
 
 ## 0.3.0 — 2026-10-28
 

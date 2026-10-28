@@ -703,3 +703,22 @@ describe('InvoiceExport, a tool connected but not for this client', () => {
     expect(blocked.text()).toContain('sevDesk')
   })
 })
+
+describe('InvoiceExport, feature switch off', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    getSecret.mockReset()
+    latestFor.mockReturnValue(null)
+    loadError.value = null
+    fetchTaxRequirement.mockResolvedValue(null)
+  })
+
+  it('sends to Lexware Office only, with no choice, though easybill could take it', async () => {
+    vi.stubEnv('VITE_FEATURES', '')
+    getSecret.mockResolvedValue('tok')
+    const wrapper = mountExport({ client: client({ easybillCustomerId: '31' }) })
+    await flushPromises()
+    expect(wrapper.find('[data-test="invoice-provider-easybill"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="invoice-send"]').exists()).toBe(true)
+  })
+})

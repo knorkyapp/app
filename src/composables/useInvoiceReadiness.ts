@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import type { TaxRequirement } from '@/integrations/lexware/profile'
-import { PROVIDERS } from '@/integrations/invoicing/registry'
+import { offeredProviders } from '@/integrations/invoicing/registry'
 import type { InvoiceProvider, ProviderId } from '@/integrations/invoicing/types'
 import { getSecret, SecretUnavailableError } from '@/integrations/secrets'
 
@@ -22,7 +22,7 @@ export function useInvoiceReadiness() {
   async function check(): Promise<void> {
     try {
       const found = new Set<ProviderId>()
-      for (const provider of PROVIDERS) {
+      for (const provider of offeredProviders()) {
         if ((await getSecret(provider.account)) !== null) found.add(provider.id)
       }
       tokens.value = found

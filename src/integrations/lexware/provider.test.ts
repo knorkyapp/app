@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { InvoiceDraft } from '@/integrations/invoicing/types'
-import { providerFor, PROVIDERS } from '@/integrations/invoicing/registry'
+import { offeredProviders, providerFor } from '@/integrations/invoicing/registry'
 import { dayIso, monthEndIso, monthStartIso } from '@/utils/report/toInvoiceDraft'
 import { lexwareProvider, toLexwareDraft } from './provider'
 
@@ -67,7 +67,7 @@ describe('toLexwareDraft', () => {
 describe('lexwareProvider', () => {
   it('is the registered provider for Lexware Office', () => {
     expect(providerFor('lexware')).toBe(lexwareProvider)
-    expect(PROVIDERS.map((p) => p.id)).toContain('lexware')
+    expect(offeredProviders().map((p) => p.id)).toContain('lexware')
     expect(lexwareProvider).toMatchObject({
       name: 'Lexware Office',
       account: 'lexware',

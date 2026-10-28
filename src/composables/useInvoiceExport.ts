@@ -3,7 +3,11 @@ import { useI18n } from 'vue-i18n'
 import type { Client } from '@/domain/types'
 import type { ClientReport } from '@/utils/monthReport'
 import { todayKey, toInvoiceDraft } from '@/utils/report/toInvoiceDraft'
-import { availableProviders, providerFor, PROVIDERS } from '@/integrations/invoicing/registry'
+import {
+  availableProviders,
+  providerFor,
+  offeredProviders,
+} from '@/integrations/invoicing/registry'
 import { InvoiceApiError, type ProviderId } from '@/integrations/invoicing/types'
 import { refusedBy } from '@/integrations/lexware/profile'
 import { useInvoiceReadiness } from '@/composables/useInvoiceReadiness'
@@ -55,7 +59,7 @@ export function useInvoiceExport(input: InvoiceExportInput) {
       available.value[0] ??
       // none can take it: a tool with a token, so the notice says to link the
       // client there; with no token at all, Lexware Office, and "connect one"
-      PROVIDERS.find((p) => tokens.value.has(p.id)) ??
+      offeredProviders().find((p) => tokens.value.has(p.id)) ??
       providerFor('lexware'),
   )
   const hasKey = computed(() => tokens.value.has(provider.value.id))
