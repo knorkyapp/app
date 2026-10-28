@@ -14,11 +14,11 @@ const REWRITES = [
     to: 'const canInvoice = true',
   },
   {
-    path: '/src/composables/useLexwareReadiness.ts',
+    path: '/src/composables/useInvoiceReadiness.ts',
     // as the dev server serves it: compiled, without the source's brackets
-    from: 'hasKey.value = await getSecret(LEXWARE_ACCOUNT) !== null',
-    // a key, and an account that asks nothing special of the tax
-    to: 'hasKey.value = true; return',
+    from: 'if (await getSecret(provider.account) !== null) found.add(provider.id);',
+    // a token for every tool
+    to: 'found.add(provider.id);',
   },
 ]
 
@@ -48,12 +48,14 @@ export async function fakeDesktopInvoicing(context) {
   return missed
 }
 
-/** Gives the first client a Lexware contact, so the form is not blocked on it. */
+/** Gives the first client a Lexware Office and an easybill customer, so the
+ *  form is not blocked on it and shows the choice between the two tools. */
 export function fakeLexwareContact(clientId) {
   const stores = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s
   const client = stores.get('clients').lookup.get(clientId)
   if (!client) return `no client ${clientId}`
   client.lexwareContactId = 'audit-contact'
+  client.easybillCustomerId = 'audit-customer'
   return 'ok'
 }
 

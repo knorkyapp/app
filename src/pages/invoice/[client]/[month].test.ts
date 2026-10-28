@@ -81,11 +81,11 @@ describe('Invoice page', () => {
   it("shows the client's month as an invoice to create, with its trail", async () => {
     const id = await seed()
     const { wrapper } = await open(`/invoice/${id}/2026-07`)
-    expect(wrapper.text()).toContain('Create a Lexware invoice')
+    expect(wrapper.text()).toContain('Create a draft invoice')
     expect(wrapper.text()).toContain('Acme')
     expect(wrapper.find('[data-test="invoice-export"]').exists()).toBe(true)
     const trail = useBreadcrumbsStore().items.map((c) => c.label)
-    expect(trail).toEqual(['Clients', 'Acme', 'July 2026', 'Create a Lexware invoice'])
+    expect(trail).toEqual(['Clients', 'Acme', 'July 2026', 'Create a draft invoice'])
   })
 
   it('says invoices are made in the desktop app, in the browser', async () => {

@@ -28,11 +28,11 @@ describe('InvoiceContactPicker', () => {
       props: { modelValue: 'lex-internal-id', provider: lexwareProvider },
     })
     const linkedText = wrapper.find('[data-test="lexware-linked"]').text()
-    expect(linkedText).toBe('Connected to a Lexware customer')
+    expect(linkedText).toBe('Connected to a Lexware Office customer')
 
     await wrapper.find('[data-test="lexware-clear"]').trigger('click')
     const dialog = wrapper.find('[data-test="confirm-dialog"]').text()
-    expect(dialog).toContain('its Lexware customer')
+    expect(dialog).toContain('its Lexware Office customer')
     expect(dialog).not.toContain('lex-internal-id')
   })
 
@@ -42,7 +42,7 @@ describe('InvoiceContactPicker', () => {
       props: { modelValue: 'lex-internal-id', provider: lexwareProvider },
     })
     expect(wrapper.find('[data-test="lexware-linked"]').text()).toBe(
-      'Mit einem Lexware-Kunden verknüpft',
+      'Mit einem Kunden in Lexware Office verknüpft',
     )
   })
 
@@ -52,7 +52,7 @@ describe('InvoiceContactPicker', () => {
 
     const dialog = wrapper.find('[data-test="confirm-dialog"]')
     expect(dialog.text()).toContain('Acme GmbH')
-    expect(dialog.text()).toContain('cannot create Lexware invoices')
+    expect(dialog.text()).toContain('cannot create Lexware Office invoices')
     expect(wrapper.emitted('update:modelValue')).toBeUndefined()
 
     await wrapper.find('[data-test="confirm-ok"]').trigger('click')
@@ -73,7 +73,9 @@ describe('InvoiceContactPicker', () => {
     const wrapper = mount(InvoiceContactPicker, { props: { ...linked, provider: lexwareProvider } })
     expect(wrapper.find('[data-test="lexware-clear"]').text()).toBe('Trennen')
     await wrapper.find('[data-test="lexware-clear"]').trigger('click')
-    expect(wrapper.find('[data-test="confirm-dialog"]').text()).toContain('Lexware-Kunden trennen?')
+    expect(wrapper.find('[data-test="confirm-dialog"]').text()).toContain(
+      'Kunden in Lexware Office trennen?',
+    )
   })
 
   it('searches in a dialog and links the picked customer', async () => {

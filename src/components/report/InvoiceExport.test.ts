@@ -29,6 +29,21 @@ vi.mock('@/integrations/lexware/profile', async (actual) => ({
   fetchTaxRequirement: () => fetchTaxRequirement(),
 }))
 
+// easybill, the second tool these tests offer: its sends and lookups, faked
+const easybillCreate = vi.fn()
+const easybillStatus = vi.fn()
+vi.mock('@/integrations/easybill/provider', async (actual) => {
+  const real = await actual<typeof import('@/integrations/easybill/provider')>()
+  return {
+    ...real,
+    easybillProvider: {
+      ...real.easybillProvider,
+      createDraft: (...a: unknown[]) => easybillCreate(...a),
+      status: (...a: unknown[]) => easybillStatus(...a),
+    },
+  }
+})
+
 const openExternal = vi.fn()
 vi.mock('@/utils/openExternal', () => ({ openExternal: (...a: unknown[]) => openExternal(...a) }))
 
@@ -584,5 +599,88 @@ describe('InvoiceExport, leaving', () => {
     await flushPromises()
     await wrapper.get('[data-test="invoice-fix-key"]').trigger('click')
     expect(wrapper.emitted('close')).toBeUndefined()
+  })
+})
+
+describe('InvoiceExport, choosing the tool', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    for (const f of [
+      getSecret,
+      createDraftInvoice,
+      invoiceStatus,
+      record,
+      latestFor,
+      easybillCreate,
+      easybillStatus,
+    ]) {
+      f.mockReset()
+    }
+    loadError.value = null
+    fetchTaxRequirement.mockResolvedValue(null)
+    latestFor.mockReturnValue(null)
+    easybillCreate.mockResolvedValue({ id: 'eb-1' })
+  })
+
+  const tokensFor = (...accounts: string[]) =>
+    getSecret.mockImplementation(async (account: string) =>
+      accounts.includes(account) ? 'tok' : null,
+    )
+
+  it('offers a choice when two providers can take the invoice', async () => {
+    tokensFor('lexware', 'easybill')
+    const wrapper = mountExport({ client: client({ easybillCustomerId: '31' }) })
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="invoice-provider-lexware"]').exists()).toBe(true)
+    await wrapper.find('[data-test="invoice-provider-easybill"]').setValue(true)
+    await wrapper.find('[data-test="invoice-send"]').trigger('click')
+    await flushPromises()
+
+    expect(easybillCreate).toHaveBeenCalledWith(expect.objectContaining({ contactId: '31' }))
+    expect(createDraftInvoice).not.toHaveBeenCalled()
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({ provider: 'easybill', externalId: 'eb-1' }),
+    )
+  })
+
+  it('sends without asking when one provider can', async () => {
+    tokensFor('lexware', 'easybill')
+    const wrapper = mountExport()
+    await flushPromises()
+    expect(wrapper.find('[data-test="invoice-provider-lexware"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="invoice-send"]').exists()).toBe(true)
+  })
+
+  it('explains what is missing when no tool has a token', async () => {
+    tokensFor()
+    const wrapper = mountExport()
+    await flushPromises()
+    expect(wrapper.find('[data-test="invoice-blocked"]').attributes('data-reason')).toBe('noKey')
+  })
+
+  it('lets easybill send a USD invoice and keeps Lexware at EUR', async () => {
+    tokensFor('easybill')
+    const usd = report({ currency: 'USD' })
+    const easy = mountExport({
+      report: usd,
+      client: client({ lexwareContactId: null, easybillCustomerId: '31' }),
+    })
+    await flushPromises()
+    expect(easy.find('[data-test="invoice-blocked"]').exists()).toBe(false)
+
+    tokensFor('lexware')
+    const lex = mountExport({ report: usd })
+    await flushPromises()
+    expect(lex.find('[data-test="invoice-blocked"]').attributes('data-reason')).toBe('currency')
+  })
+
+  it('an earlier export for a provider without a token reads as unknown', async () => {
+    tokensFor('lexware')
+    latestFor.mockReturnValue({ ...sentBefore, provider: 'easybill' })
+    const wrapper = mountExport()
+    await flushPromises()
+    expect(easybillStatus).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-test="invoice-already"]').exists()).toBe(true)
   })
 })

@@ -26,11 +26,12 @@ const ERROR_KEYS: Record<string, string> = {
   network: 'invoice.errors.network',
 }
 
-export function describeSendError(err: unknown, t: Translate): SendError {
+/** `provider`: the tool's name, for the messages that name it. */
+export function describeSendError(err: unknown, t: Translate, provider: string): SendError {
   const kind = err instanceof InvoiceApiError ? err.kind : 'unknown'
   const result: SendError = {
     kind,
-    message: t(ERROR_KEYS[kind] ?? 'invoice.errors.unknown'),
+    message: t(ERROR_KEYS[kind] ?? 'invoice.errors.unknown', { provider }),
     explained: [],
     unexplained: [],
   }

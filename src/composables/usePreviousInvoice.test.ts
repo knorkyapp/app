@@ -28,7 +28,7 @@ describe('usePreviousInvoice', () => {
     invoiceStatus.mockImplementation(async (id: string) => (id === 'new' ? 'deleted' : 'exists'))
     const { previous, deletedOn, check } = usePreviousInvoice()
 
-    await check([sent('new', '05'), sent('old', '01')], true)
+    await check([sent('new', '05'), sent('old', '01')], new Set(['lexware']))
 
     expect(previous.value?.externalId).toBe('old')
     expect(deletedOn.value).toBe('2026-10-05')
@@ -38,7 +38,7 @@ describe('usePreviousInvoice', () => {
     invoiceStatus.mockResolvedValue('deleted')
     const { previous, deletedOn, check } = usePreviousInvoice()
 
-    await check([sent('a', '05'), sent('b', '01')], true)
+    await check([sent('a', '05'), sent('b', '01')], new Set(['lexware']))
 
     expect(previous.value).toBeNull()
     expect(deletedOn.value).toBe('2026-10-05')
@@ -47,7 +47,7 @@ describe('usePreviousInvoice', () => {
   it('trusts the record without a key, and asks Lexware nothing', async () => {
     const { previous, check } = usePreviousInvoice()
 
-    await check([sent('a', '05')], false)
+    await check([sent('a', '05')], new Set())
 
     expect(previous.value?.externalId).toBe('a')
     expect(invoiceStatus).not.toHaveBeenCalled()

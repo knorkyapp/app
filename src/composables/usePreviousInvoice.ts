@@ -14,15 +14,14 @@ export function usePreviousInvoice() {
   /** When the newest record's invoice was deleted in Lexware and none is left. */
   const deletedOn = ref<string | null>(null)
 
-  /** `canAsk`: a key is stored, so Lexware can be asked at all. */
-  async function check(records: InvoiceExport[], canAsk: boolean): Promise<void> {
+  /** `tokens`: the tools with a token, the only ones that can be asked. */
+  async function check(records: InvoiceExport[], tokens: ReadonlySet<ProviderId>): Promise<void> {
     previous.value = null
     deletedOn.value = null
     for (const record of records) {
       // without a key nothing can be checked: the record stands
-      const status = canAsk
-        ? await providerFor(record.provider as ProviderId).status(record.externalId)
-        : 'unknown'
+      const id = record.provider as ProviderId
+      const status = tokens.has(id) ? await providerFor(id).status(record.externalId) : 'unknown'
       if (status !== 'deleted') {
         previous.value = record
         return
