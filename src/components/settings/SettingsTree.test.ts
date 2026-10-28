@@ -53,13 +53,14 @@ describe('SettingsTree', () => {
 
   it('starts with every branch collapsed, showing only the roots', async () => {
     const { wrapper } = await mountTree()
-    // tracking is desktopOnly — hidden under jsdom, where isTauri() is false.
-    // Integrations is not: the web app keeps its tokens in the account.
-    // Account is not: the web app signs in too.
+    // Tracking shows on the web too: breaks work there, only idle detection
+    // does not. Integrations: the web app keeps its tokens in the account.
+    // Account: the web app signs in too.
     expect(ids(wrapper)).toEqual([
       'account',
       'appearance',
       'general',
+      'tracking',
       'tasks',
       'integrations',
       'keymap',
@@ -74,6 +75,7 @@ describe('SettingsTree', () => {
       'account',
       'appearance',
       'general',
+      'tracking',
       'tasks',
       'integrations',
       'keymap',
@@ -155,6 +157,7 @@ describe('SettingsTree', () => {
       'account',
       'appearance',
       'general',
+      'tracking',
       'tasks',
       'integrations',
       'keymap',

@@ -88,13 +88,13 @@ describe('Settings shell', () => {
     await flushPromises()
     await wrapper.find('[data-test="settings-search-clear"]').trigger('click')
     await flushPromises()
-    // back to the default collapsed tree: seven roots, no children — tracking is
-    // desktopOnly and hidden under jsdom, where isTauri() is false
+    // back to the default collapsed tree: eight roots, no children
     const shown = wrapper.findAll('[data-test="tree-node"]').map((n) => n.attributes('data-node'))
     expect(shown).toEqual([
       'account',
       'appearance',
       'general',
+      'tracking',
       'tasks',
       'integrations',
       'keymap',

@@ -1,15 +1,23 @@
 <script setup lang="ts">
 import { useSettingsStore } from '@/stores/settings'
+import { isTauri } from '@/storage'
 import SettingRow from '@/components/settings/SettingRow.vue'
 
 const settings = useSettingsStore()
+// Idle detection needs the OS's idle time; breaks work on the web too.
+const desktop = isTauri()
 </script>
 
 <template>
   <section class="section stack">
-    <h2>{{ $t('settings.idle') }}</h2>
+    <h2>{{ $t(desktop ? 'settings.idle' : 'settings.nav.tracking') }}</h2>
 
-    <SettingRow id="idle-threshold" label-key="settings.remindAfter" desc-key="settings.idleDesc">
+    <SettingRow
+      v-if="desktop"
+      id="idle-threshold"
+      label-key="settings.remindAfter"
+      desc-key="settings.idleDesc"
+    >
       <input
         v-model.number="settings.idleThresholdMinutes"
         class="num"
