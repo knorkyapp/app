@@ -66,10 +66,10 @@ describe('IdleDialog', () => {
     ])
   })
 
-  it('leaves out the break answer while breaks are switched off', () => {
+  it('while breaks are off, offers "stepped away", which saves no break', () => {
     const wrapper = mount(IdleDialog, { props: coffee })
-    expect(labels(wrapper)).toEqual(['Worked', "Didn't work"])
-    expect(wrapper.find('[data-test="idle-break"]').exists()).toBe(false)
+    expect(labels(wrapper)).toEqual(['Worked', 'Stepped away', "Didn't work"])
+    expect(results(wrapper)[1]).toBe('20m is not counted. The timer runs on from now.')
   })
 
   it('says how much time "did not work" leaves uncounted', () => {
@@ -91,7 +91,7 @@ describe('IdleDialog', () => {
     expect(choices.map((c) => c.find('svg.choice-icon').exists())).toEqual([true, true, true])
     expect(choices.map((c) => c.classes().find((k) => k.startsWith('tone-')))).toEqual([
       'tone-worked',
-      'tone-break',
+      'tone-away',
       'tone-notWorking',
     ])
   })
@@ -100,10 +100,10 @@ describe('IdleDialog', () => {
     withBreaks()
     const wrapper = mount(IdleDialog, { props: coffee })
     await wrapper.find('[data-test="idle-worked"]').trigger('click')
-    await wrapper.find('[data-test="idle-break"]').trigger('click')
+    await wrapper.find('[data-test="idle-away"]').trigger('click')
     await wrapper.find('[data-test="idle-notWorking"]').trigger('click')
     expect(wrapper.emitted('worked')).toHaveLength(1)
-    expect(wrapper.emitted('break')).toHaveLength(1)
+    expect(wrapper.emitted('away')).toHaveLength(1)
     expect(wrapper.emitted('notWorking')).toHaveLength(1)
   })
 
@@ -112,12 +112,12 @@ describe('IdleDialog', () => {
 
   it('suggests a break after a short spell, and not working after hours away', () => {
     withBreaks()
-    expect(primary(mount(IdleDialog, { props: coffee }))).toEqual(['idle-break'])
+    expect(primary(mount(IdleDialog, { props: coffee }))).toEqual(['idle-away'])
     expect(primary(mount(IdleDialog, { props: overnight }))).toEqual(['idle-notWorking'])
   })
 
-  it('suggests nothing after a short spell while breaks are off', () => {
-    expect(primary(mount(IdleDialog, { props: coffee }))).toEqual([])
+  it('suggests "stepped away" after a short spell while breaks are off', () => {
+    expect(primary(mount(IdleDialog, { props: coffee }))).toEqual(['idle-away'])
     expect(primary(mount(IdleDialog, { props: overnight }))).toEqual(['idle-notWorking'])
   })
 

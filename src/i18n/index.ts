@@ -648,7 +648,7 @@ const en = {
     remindAfter: 'Remind me after',
     breaksEnabled: 'Breaks',
     breaksEnabledDesc:
-      'Adds "Took a break" to the answers when you come back: the away time is saved as a break, the timer runs on, and the report shows your breaks.',
+      'Saves the time you were away as a break: "Stepped away" becomes "Took a break" when you come back, and the report shows your breaks.',
     minutes: 'minutes',
     dateFormat: 'Date format',
     dateFormatDesc: 'How dates are shown throughout the app.',
@@ -943,6 +943,9 @@ const en = {
     worked: 'Worked',
     workedResult:
       '{duration} count as work time. The timer keeps running. | {duration} count as work time. The timers keep running.',
+    wasAway: 'Stepped away',
+    awayResult:
+      '{duration} is not counted. The timer runs on from now. | {duration} is not counted. The timers run on from now.',
     took: 'Took a break',
     breakResult:
       '{duration} is saved as a break. The timer runs on from now. | {duration} is saved as a break. The timers run on from now.',
@@ -2211,7 +2214,7 @@ const de: typeof en = {
     remindAfter: 'Erinnern nach',
     breaksEnabled: 'Pausen',
     breaksEnabledDesc:
-      'Bietet bei deiner Rückkehr auch „Pause gemacht“ an: Die Zeit wird als Pause gespeichert, der Timer läuft weiter, und der Bericht zeigt deine Pausen.',
+      'Speichert die Zeit, in der du weg warst, als Pause: Bei deiner Rückkehr wird aus „Kurz weg“ dann „Pause gemacht“, und der Bericht zeigt deine Pausen.',
     minutes: 'Minuten',
     dateFormat: 'Datumsformat',
     dateFormatDesc: 'Wie Daten in der App angezeigt werden.',
@@ -2515,6 +2518,9 @@ const de: typeof en = {
     worked: 'Gearbeitet',
     workedResult:
       '{duration} zählen als Arbeitszeit. Der Timer läuft weiter. | {duration} zählen als Arbeitszeit. Die Timer laufen weiter.',
+    wasAway: 'Kurz weg',
+    awayResult:
+      '{duration} werden nicht gezählt. Der Timer läuft ab jetzt weiter. | {duration} werden nicht gezählt. Die Timer laufen ab jetzt weiter.',
     took: 'Pause gemacht',
     breakResult:
       '{duration} werden als Pause gespeichert. Der Timer läuft ab jetzt weiter. | {duration} werden als Pause gespeichert. Die Timer laufen ab jetzt weiter.',

@@ -18,7 +18,7 @@ const props = withDefaults(
   }>(),
   { reason: 'idle', taskTitles: () => [] },
 )
-const emit = defineEmits<{ worked: []; break: []; notWorking: [] }>()
+const emit = defineEmits<{ worked: []; away: []; notWorking: [] }>()
 
 const { t } = useI18n()
 const fmt = useFormat()
@@ -47,20 +47,20 @@ const tasksLabel = computed(() => {
 // Plural forms in the result lines: "the timer" or "the timers".
 const timers = computed(() => Math.max(1, props.taskTitles.length))
 
-type Answer = 'worked' | 'break' | 'notWorking'
-// Hours away is most likely the end of the day; a shorter spell, a break.
-// Without breaks, neither other answer fits a short spell better: none is
-// suggested.
-const suggested = computed<Answer | null>(() => {
-  if (props.awaySeconds >= LONG_AWAY_SECONDS) return 'notWorking'
-  return settings.breaksEnabled ? 'break' : null
-})
+type Answer = 'worked' | 'away' | 'notWorking'
+// Hours away is most likely the end of the day; a shorter spell, a moment
+// away from the desk.
+const suggested = computed<Answer>(() =>
+  props.awaySeconds >= LONG_AWAY_SECONDS ? 'notWorking' : 'away',
+)
 
 // Each answer has its own icon and colour, so they read apart at a glance;
-// "didn't work" is a square, as a stop is everywhere in the app.
+// "didn't work" is a square, as a stop is everywhere in the app. "Stepped away"
+// becomes "took a break" with breaks switched on, as it then saves one.
 const answers = computed(() => {
   const named = { duration: awayLabel.value, time: fmt.time(props.idleStartIso) }
-  const all = [
+  const breaks = settings.breaksEnabled
+  return [
     {
       id: 'worked',
       icon: Briefcase,
@@ -68,10 +68,10 @@ const answers = computed(() => {
       result: t('idle.workedResult', named, timers.value),
     },
     {
-      id: 'break',
+      id: 'away',
       icon: Coffee,
-      label: t('idle.took'),
-      result: t('idle.breakResult', named, timers.value),
+      label: t(breaks ? 'idle.took' : 'idle.wasAway'),
+      result: t(breaks ? 'idle.breakResult' : 'idle.awayResult', named, timers.value),
     },
     {
       id: 'notWorking',
@@ -80,12 +80,11 @@ const answers = computed(() => {
       result: t('idle.notWorkingResult', named, timers.value),
     },
   ] as const
-  return all.filter((a) => a.id !== 'break' || settings.breaksEnabled)
 })
 
 function answer(id: Answer) {
   if (id === 'worked') emit('worked')
-  else if (id === 'break') emit('break')
+  else if (id === 'away') emit('away')
   else emit('notWorking')
 }
 </script>
