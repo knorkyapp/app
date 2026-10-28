@@ -60,7 +60,7 @@ async fn a_protocol_outside_the_range_is_426_with_the_range() {
         ("3", "unsupported sync protocol; update the app"),
         ("four", "unsupported sync protocol; update the app"),
         (
-            "6",
+            "7",
             "the sync server is older than the app; update the server",
         ),
     ] {
@@ -69,7 +69,7 @@ async fn a_protocol_outside_the_range_is_426_with_the_range() {
         let body: Value = response.json().await.expect("a JSON body");
         assert_eq!(
             body,
-            json!({ "error": error, "minProtocol": 4, "protocol": 5 }),
+            json!({ "error": error, "minProtocol": 4, "protocol": 6 }),
             "{version}"
         );
     }
@@ -79,7 +79,7 @@ async fn a_protocol_outside_the_range_is_426_with_the_range() {
 /// without an update.
 #[tokio::test]
 async fn an_older_protocol_in_the_range_is_accepted() {
-    for version in ["4", "5"] {
+    for version in ["4", "5", "6"] {
         assert_eq!(
             upload_with(version).await.status(),
             StatusCode::OK,
@@ -146,6 +146,68 @@ async fn an_app_on_protocol_4_keeps_the_own_time_it_does_not_know() {
         .await
         .expect("the added day's row");
     assert_eq!(new["minutes"], Value::Null);
+}
+
+/// What protocol 5 lacks is the sevDesk and easybill contact of a client. An
+/// app speaking it sends only the columns it changed, so renaming the client
+/// keeps the contacts a newer app gave it.
+#[tokio::test]
+async fn an_app_on_protocol_5_keeps_the_invoice_contacts_it_does_not_know() {
+    let h = Harness::start().await;
+    let device = h.device(&unique_user_id("proto-5"), "desktop");
+    let (ws, client) = (new_id("ws"), new_id("cl"));
+    let stamp = "2026-11-02T08:00:00.000Z";
+    let (status, body) = h
+        .upload(
+            &device,
+            json!([
+                put(
+                    1,
+                    "workspaces",
+                    &ws,
+                    json!({ "name": "W", "color": "#000000", "icon": "",
+                    "sort_order": 0, "archived": 0, "created_at": stamp, "updated_at": stamp,
+                    "deleted_at": null })
+                ),
+                put(
+                    2,
+                    "clients",
+                    &client,
+                    json!({ "workspace_id": ws, "name": "Acme",
+                    "color": "#000000", "icon": "", "currency": "EUR", "tax_type": "net",
+                    "tax_rate_percentage": 19, "archived": 0,
+                    "sevdesk_contact_id": "123", "easybill_customer_id": "456",
+                    "created_at": stamp, "updated_at": stamp, "deleted_at": null })
+                ),
+            ]),
+        )
+        .await;
+    assert_eq!(
+        (status, body),
+        (StatusCode::OK, json!({ "results": [applied(), applied()] }))
+    );
+
+    let rename = patch(
+        3,
+        "clients",
+        &client,
+        json!({ "name": "Acme GmbH", "updated_at": "2026-11-02T09:00:00.000Z" }),
+    );
+    let (status, body) = h.upload_as(&device, "5", json!([rename])).await;
+    assert_eq!(
+        (status, body),
+        (StatusCode::OK, json!({ "results": [applied()] }))
+    );
+
+    let kept = h.row("clients", &client).await.expect("the client's row");
+    assert_eq!(
+        (
+            kept["name"].clone(),
+            kept["sevdesk_contact_id"].clone(),
+            kept["easybill_customer_id"].clone()
+        ),
+        (json!("Acme GmbH"), json!("123"), json!("456"))
+    );
 }
 
 async fn upload_with(version: &str) -> reqwest::Response {

@@ -16,6 +16,8 @@ function makeClient(overrides: Partial<Client> = {}): Client {
     hourlyRateCents: null,
     currency: 'EUR',
     lexwareContactId: null,
+    sevdeskContactId: null,
+    easybillCustomerId: null,
     taxType: 'net',
     taxRatePercentage: 19,
     goals: [],

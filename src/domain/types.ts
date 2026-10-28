@@ -50,6 +50,10 @@ export interface Client {
   currency: string
   /** The Lexware Office contact this client invoices as, or null when unlinked. */
   lexwareContactId: string | null
+  /** The client's contact in sevDesk; null: not linked. */
+  sevdeskContactId: string | null
+  /** The client's customer in easybill; null: not linked. */
+  easybillCustomerId: string | null
   taxType: TaxType
   /** 0..100. Forced to 0 on export when `taxType` is 'vatfree'. */
   taxRatePercentage: number
@@ -173,6 +177,8 @@ export interface NewClient {
   hourlyRateCents?: number | null
   currency?: string
   lexwareContactId?: string | null
+  sevdeskContactId?: string | null
+  easybillCustomerId?: string | null
   taxType?: TaxType
   taxRatePercentage?: number
   goals?: NewClientGoal[]

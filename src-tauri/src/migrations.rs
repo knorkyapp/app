@@ -133,6 +133,13 @@ pub static MIGRATIONS: &[Migration] = &[
             "../migrations/0007_working_day_minutes.sql"
         ))],
     },
+    Migration {
+        version: 8,
+        name: "invoice_contacts",
+        steps: &[Step::Sql(include_str!(
+            "../migrations/0008_invoice_contacts.sql"
+        ))],
+    },
 ];
 
 /// The highest version in a list. Written once and shared with `run`, so the
@@ -820,6 +827,44 @@ mod tests {
         };
         assert_eq!(row("d1"), (0, None, None));
         assert_eq!(row("d2"), (1, Some(240), Some("{\"later\":1}".into())));
+    }
+
+    #[test]
+    fn migration_eight_adds_the_invoice_contacts_and_moves_them_out_of_extra() {
+        // A file at migration 7: one client as every desktop has it, one whose
+        // contacts arrived from sync before this build knew the columns.
+        let c = Connection::open_in_memory().unwrap();
+        run(&c, &MIGRATIONS[..7]).unwrap();
+        c.execute_batch(
+            "INSERT INTO workspaces (id, name, color, created_at, updated_at)
+               VALUES ('w', 'W', '#000000', 't', 't');
+             INSERT INTO clients (id, workspace_id, name, color, created_at, updated_at)
+               VALUES ('c1', 'w', 'Plain', '#000000', 't', 't');
+             INSERT INTO clients (id, workspace_id, name, color, created_at, updated_at, _extra)
+               VALUES ('c2', 'w', 'Synced', '#000000', 't', 't',
+                 '{\"sevdesk_contact_id\":\"123\",\"easybill_customer_id\":\"456\",\"later\":1}');",
+        )
+        .unwrap();
+
+        assert_eq!(run(&c, &MIGRATIONS[..8]).unwrap(), 8);
+
+        let row = |id: &str| -> (Option<String>, Option<String>, Option<String>) {
+            c.query_row(
+                "SELECT sevdesk_contact_id, easybill_customer_id, _extra FROM clients WHERE id = ?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap()
+        };
+        assert_eq!(row("c1"), (None, None, None));
+        assert_eq!(
+            row("c2"),
+            (
+                Some("123".into()),
+                Some("456".into()),
+                Some("{\"later\":1}".into())
+            )
+        );
     }
 
     #[test]

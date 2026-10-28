@@ -20,6 +20,8 @@ const client = (over: Partial<Client> = {}): Client => ({
   hourlyRateCents: 9500,
   currency: 'EUR',
   lexwareContactId: 'lex-1',
+  sevdeskContactId: null,
+  easybillCustomerId: null,
   taxType: 'net',
   taxRatePercentage: 19,
   goals: [],

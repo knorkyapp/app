@@ -202,12 +202,24 @@ mod tests {
         assert_eq!(tables, listed);
     }
 
+    /// Columns a migration had to add to a table other tables point at:
+    /// rebuilding it to put them before `_extra` would drop it while foreign
+    /// keys are on (see migration 8), so `ALTER TABLE` puts them after.
+    const ADDED_AFTER_EXTRA: &[(&str, &[&str])] =
+        &[("clients", &["sevdesk_contact_id", "easybill_customer_id"])];
+
     #[test]
     fn table_columns_follow_schema_sql_from_id_to_extra() {
         for table in SYNCED_TABLES {
             let cols = table_columns(table);
             assert_eq!(cols.first().map(String::as_str), Some("id"), "{table}");
-            assert_eq!(cols.last().map(String::as_str), Some("_extra"), "{table}");
+            let extra = cols.iter().position(|c| c == "_extra").expect("_extra");
+            let after: Vec<&str> = cols[extra + 1..].iter().map(String::as_str).collect();
+            let allowed = ADDED_AFTER_EXTRA
+                .iter()
+                .find(|(t, _)| *t == table)
+                .map_or(&[][..], |(_, cols)| *cols);
+            assert_eq!(after, allowed, "{table}");
         }
         assert_eq!(
             table_columns("task_tags"),
