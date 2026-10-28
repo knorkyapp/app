@@ -170,7 +170,7 @@ onMounted(async () => {
       :reason="prompt.reason"
       :task-titles="prompt.taskTitles"
       @worked="timePrompt.worked"
-      @break="timePrompt.countAsBreak"
+      @away="timePrompt.wasAway"
       @not-working="timePrompt.notWorking"
     />
     <DemoWelcomeDialog v-if="welcomeOpen" />

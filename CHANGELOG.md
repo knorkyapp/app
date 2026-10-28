@@ -9,6 +9,10 @@ page.
 - When sync was paused because this version and the sync server did not
   match, it now starts again by itself as soon as the server takes this
   version again, at launch or within the hour. No update needed.
+- When you come back after time away, "Stepped away" is now always one of
+  the answers: the time you were away is not counted and the timer keeps
+  running. With "Breaks" switched on in the settings, it reads "Took a
+  break" and also saves the time as a break.
 
 ## 0.3.0 — 2026-10-28
 

@@ -164,14 +164,16 @@ export function useTimePrompt() {
   }
 
   /**
-   * Discard the away time from the task, then save it as a break: it was not
-   * work, but it was not nothing either. The break runs up to the moment the
-   * timers start again, so no time falls between the two.
+   * "I was away": the away time is dropped from the task and the timers run
+   * on from now. With breaks switched on it is also saved as a break: not
+   * work, but not nothing either. The break runs up to the moment the timers
+   * start again, so no time falls between the two.
    */
-  function countAsBreak(): Promise<void> {
+  function wasAway(): Promise<void> {
     return settle(async (p) => {
       const endIso = clockNowIso()
       await timer.discardIdleAndResumeAll(p.idleStartIso, awayCredited(p))
+      if (!settings.breaksEnabled) return
       try {
         await useBreaksStore().record(p.idleStartIso, endIso)
       } catch (e) {
@@ -181,5 +183,5 @@ export function useTimePrompt() {
     })
   }
 
-  return { prompt, checkClosedGap, worked, countAsBreak, notWorking }
+  return { prompt, checkClosedGap, worked, wasAway, notWorking }
 }

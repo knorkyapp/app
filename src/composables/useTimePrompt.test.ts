@@ -7,6 +7,7 @@ import { useTimerStore } from '@/stores/timer'
 import { useTasksStore } from '@/stores/tasks'
 import { useBreaksStore } from '@/stores/breaks'
 import { useToastsStore } from '@/stores/toasts'
+import { useSettingsStore } from '@/stores/settings'
 import { writeHeartbeat } from './timerHeartbeat'
 import type { IdleReturn } from './useIdleWatcher'
 import { useTimePrompt } from './useTimePrompt'
@@ -137,18 +138,35 @@ describe('useTimePrompt — did not work', () => {
   })
 })
 
-describe('useTimePrompt — count as break', () => {
+describe('useTimePrompt — was away', () => {
   beforeEach(fresh)
   afterEach(() => vi.useRealTimers())
 
-  it('drops the away time from the task, saves it as a break, and keeps working', async () => {
+  it('drops the away time from the task and keeps working, saving no break while breaks are off', async () => {
+    const taskId = await runningTask()
+    const tp = useTimePrompt()
+    vi.setSystemTime(new Date('2026-10-09T10:00:00.000Z'))
+    comeBack({ idleStartIso: '2026-10-09T09:30:00.000Z', awaySeconds: 1800 })
+
+    await tp.wasAway()
+
+    const repo = await getRepository()
+    const entries = await repo.listEntries({ from: DAY[0], to: DAY[1] })
+    expect(entries.find((e) => e.endTime !== null)?.endTime).toBe('2026-10-09T09:30:00.000Z')
+    expect(useTimerStore().runningEntries.map((e) => e.taskId)).toEqual([taskId])
+    expect(await repo.listBreaks(...DAY)).toEqual([])
+    expect(tp.prompt.value).toBeNull()
+  })
+
+  it('with breaks on, also saves the away time as a break', async () => {
+    useSettingsStore().breaksEnabled = true
     const taskId = await runningTask()
     const tp = useTimePrompt()
     vi.setSystemTime(new Date('2026-10-09T10:00:00.000Z'))
     comeBack({ idleStartIso: '2026-10-09T09:30:00.000Z', awaySeconds: 1800 })
     expect(tp.prompt.value).not.toBeNull()
 
-    await tp.countAsBreak()
+    await tp.wasAway()
 
     const repo = await getRepository()
     const entries = await repo.listEntries({ from: DAY[0], to: DAY[1] })
@@ -163,13 +181,14 @@ describe('useTimePrompt — count as break', () => {
   })
 
   it('a break that cannot be saved is told, and the time stays discarded', async () => {
+    useSettingsStore().breaksEnabled = true
     await runningTask()
     const tp = useTimePrompt()
     vi.setSystemTime(new Date('2026-10-09T10:00:00.000Z'))
     comeBack({ idleStartIso: '2026-10-09T09:30:00.000Z', awaySeconds: 1800 })
     vi.spyOn(useBreaksStore(), 'record').mockRejectedValue(new Error('disk full'))
 
-    await tp.countAsBreak()
+    await tp.wasAway()
 
     expect(useToastsStore().items.map((t) => t.message)).toEqual([
       'The break could not be saved: disk full',
@@ -201,10 +220,10 @@ describe('useTimePrompt — a timer started after the user left', () => {
     return { tp, taskId: b.id }
   }
 
-  it('a break leaves it running and closes the prompt', async () => {
+  it('"was away" leaves it running and closes the prompt', async () => {
     const { tp, taskId } = await startedOnReturn()
 
-    await tp.countAsBreak()
+    await tp.wasAway()
 
     expect(useTimerStore().runningEntries.map((e) => e.taskId)).toEqual([taskId])
     expect(tp.prompt.value).toBeNull()
