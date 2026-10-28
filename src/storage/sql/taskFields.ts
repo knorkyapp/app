@@ -1,0 +1,199 @@
+// Task fields: a workspace's task template, and each task's values.
+
+import type { NewTaskField, TaskField, TaskFieldValue } from '@/domain/types'
+import {
+  newTaskFieldSchema,
+  parseTaskFieldConfig,
+  parseTaskFieldValue,
+  taskFieldConfigSchema,
+  taskFieldTypeSchema,
+} from '@/domain/schemas'
+import type { SqlRow, SqlTx } from './executor'
+import { SetClause, first, num, optStr, pairId, str, type SqlContext } from './common'
+
+/**
+ * A config this version cannot read (a newer app's, or a fault) reads as no
+ * options. It is not overwritten by that: an edit writes `config` only when
+ * the options themselves changed.
+ */
+function mapField(row: SqlRow): TaskField {
+  return {
+    id: str(row, 'id'),
+    workspaceId: str(row, 'workspace_id'),
+    label: str(row, 'label'),
+    type: taskFieldTypeSchema.catch('text').parse(str(row, 'type')),
+    config: parseTaskFieldConfig(str(row, 'config')) ?? { options: [] },
+    sortOrder: num(row, 'sort_order'),
+    createdAt: str(row, 'created_at'),
+    updatedAt: str(row, 'updated_at'),
+    deletedAt: optStr(row, 'deleted_at'),
+  }
+}
+
+const ORDER = 'ORDER BY workspace_id, sort_order, created_at, id'
+
+async function getField(tx: Pick<SqlTx, 'all'>, id: string): Promise<TaskField> {
+  const row = await first(tx, 'SELECT * FROM task_fields WHERE id = ? AND deleted_at IS NULL', [id])
+  if (!row) throw new Error(`task field ${id} not found`)
+  return mapField(row)
+}
+
+export async function listAllTaskFields(ctx: SqlContext): Promise<TaskField[]> {
+  const rows = await ctx.db.all(`SELECT * FROM task_fields WHERE deleted_at IS NULL ${ORDER}`)
+  return rows.map(mapField)
+}
+
+export async function createTaskField(ctx: SqlContext, input: NewTaskField): Promise<TaskField> {
+  const f = newTaskFieldSchema.parse(input)
+  return ctx.db.transaction(async (tx) => {
+    const id = ctx.ids.next()
+    const now = ctx.clock.nowIso()
+    const last = await first(
+      tx,
+      'SELECT MAX(sort_order) AS top FROM task_fields WHERE workspace_id = ? AND deleted_at IS NULL',
+      [f.workspaceId],
+    )
+    const top = last?.top
+    const sortOrder = typeof top === 'number' ? top + 1 : 0
+    await tx.run(
+      `INSERT INTO task_fields (id, workspace_id, label, type, config, sort_order, created_at, updated_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)`,
+      [id, f.workspaceId, f.label, f.type, JSON.stringify(f.config), sortOrder, now],
+    )
+    return getField(tx, id)
+  })
+}
+
+/** Writes the label and the options the caller changed. The type never changes. */
+export async function updateTaskField(
+  ctx: SqlContext,
+  field: TaskField,
+  baseline: TaskField,
+): Promise<TaskField> {
+  const label = newTaskFieldSchema.shape.label.parse(field.label)
+  const config = taskFieldConfigSchema.parse(field.config)
+  return ctx.db.transaction(async (tx) => {
+    await getField(tx, field.id)
+    const set = new SetClause()
+    set.set('label', label, baseline.label)
+    set.set('config', JSON.stringify(config), JSON.stringify(baseline.config))
+    if (
+      !set.isEmpty() &&
+      (await set.apply(tx, 'task_fields', field.id, ctx.clock.nowIso())) === 0
+    ) {
+      throw new Error(`task field ${field.id} not found`)
+    }
+    return getField(tx, field.id)
+  })
+}
+
+/**
+ * Swaps a field with its neighbour in its workspace. The workspace's fields
+ * are numbered 0..n-1 first: two devices adding a field at once can leave two
+ * with the same sort order, and a swap between equals would change nothing.
+ */
+export async function moveTaskField(
+  ctx: SqlContext,
+  id: string,
+  direction: 'up' | 'down',
+): Promise<void> {
+  return ctx.db.transaction(async (tx) => {
+    const field = await getField(tx, id)
+    const siblings = (
+      await tx.all(
+        `SELECT * FROM task_fields WHERE workspace_id = ? AND deleted_at IS NULL ${ORDER}`,
+        [field.workspaceId],
+      )
+    ).map(mapField)
+    const from = siblings.findIndex((f) => f.id === id)
+    const to = direction === 'up' ? from - 1 : from + 1
+    if (to < 0 || to >= siblings.length) return
+    const order = siblings.map((f) => f.id)
+    ;[order[from], order[to]] = [order[to], order[from]]
+    const now = ctx.clock.nowIso()
+    for (const [index, fieldId] of order.entries()) {
+      const was = siblings.find((f) => f.id === fieldId)?.sortOrder
+      if (was === index) continue
+      await tx.run('UPDATE task_fields SET sort_order = ?, updated_at = ? WHERE id = ?', [
+        index,
+        now,
+        fieldId,
+      ])
+    }
+  })
+}
+
+/** Soft delete. Its values stay where they are; the app stops showing them. */
+export async function deleteTaskField(ctx: SqlContext, id: string): Promise<void> {
+  return ctx.db.transaction(async (tx) => {
+    const changed = await tx.run(
+      'UPDATE task_fields SET deleted_at = ?2, updated_at = ?2 WHERE id = ?1 AND deleted_at IS NULL',
+      [id, ctx.clock.nowIso()],
+    )
+    if (changed === 0) throw new Error(`task field ${id} not found`)
+  })
+}
+
+/** A task's values. A value this version cannot read is left out, not thrown. */
+export async function listTaskFieldValues(
+  ctx: SqlContext,
+  taskId: string,
+): Promise<TaskFieldValue[]> {
+  const rows = await ctx.db.all(
+    'SELECT * FROM task_field_values WHERE task_id = ? AND deleted_at IS NULL ORDER BY field_id',
+    [taskId],
+  )
+  return rows.flatMap((row) => {
+    const value = parseTaskFieldValue(str(row, 'value'))
+    if (value === null) return []
+    return [
+      {
+        id: str(row, 'id'),
+        taskId: str(row, 'task_id'),
+        fieldId: str(row, 'field_id'),
+        value,
+        updatedAt: str(row, 'updated_at'),
+      },
+    ]
+  })
+}
+
+/**
+ * Sets one value; `null` or blank text clears it. The row id is derived from
+ * the pair, so clearing and setting again revives the same row — and two
+ * devices writing the same field produce an update, never a duplicate.
+ */
+export async function setTaskFieldValue(
+  ctx: SqlContext,
+  taskId: string,
+  fieldId: string,
+  value: string | null,
+): Promise<void> {
+  const id = pairId(taskId, fieldId)
+  const now = ctx.clock.nowIso()
+  return ctx.db.transaction(async (tx) => {
+    const current = await first(
+      tx,
+      'SELECT value, deleted_at FROM task_field_values WHERE id = ?',
+      [id],
+    )
+    if (value === null || value.trim() === '') {
+      if (current && current.deleted_at === null) {
+        await tx.run(
+          'UPDATE task_field_values SET deleted_at = ?2, updated_at = ?2 WHERE id = ?1',
+          [id, now],
+        )
+      }
+      return
+    }
+    const json = JSON.stringify(value)
+    if (current && current.deleted_at === null && current.value === json) return
+    await tx.run(
+      `INSERT INTO task_field_values (id, task_id, field_id, value, created_at, updated_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?5)
+       ON CONFLICT(id) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at,
+         deleted_at = NULL`,
+      [id, taskId, fieldId, json, now],
+    )
+  })
+}

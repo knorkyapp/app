@@ -13,6 +13,9 @@ import type {
   SavedView,
   SearchResult,
   Tag,
+  TaskField,
+  TaskFieldValue,
+  NewTaskField,
   Task,
   TaskFilter,
   TimeEntry,
@@ -204,6 +207,20 @@ export interface Repository {
   archiveTag(id: string): Promise<void>
   // soft delete (the row survives so sync can express it); drops its task_tags rows
   deleteTag(id: string): Promise<void>
+
+  // task fields: a workspace's task template, and each task's values
+  listAllTaskFields(): Promise<TaskField[]> // not deleted; by workspace, then order
+  createTaskField(input: NewTaskField): Promise<TaskField> // after the workspace's last field
+  // Same baseline contract as `updateTask`. Label and options only: the type is fixed.
+  updateTaskField(field: TaskField, baseline: TaskField): Promise<TaskField>
+  // swaps with the neighbour in its workspace; nothing at either end
+  moveTaskField(id: string, direction: 'up' | 'down'): Promise<void>
+  // soft delete; its values stay, unshown
+  deleteTaskField(id: string): Promise<void>
+  // a task's values; one this version cannot read is left out
+  listTaskFieldValues(taskId: string): Promise<TaskFieldValue[]>
+  // `null` or blank text clears the value; setting again revives the same row
+  setTaskFieldValue(taskId: string, fieldId: string, value: string | null): Promise<void>
 
   // saved views
   listSavedViews(): Promise<StoredSavedView[]>

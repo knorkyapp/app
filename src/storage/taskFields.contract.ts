@@ -1,0 +1,141 @@
+import { describe, it, expect } from 'vitest'
+import type { Clock, IdGen, Repository } from './Repository'
+
+/** Task field storage, run against both adapters: they must not drift apart. */
+export function taskFieldsContract(
+  name: string,
+  createRepo: (deps?: { clock?: Clock; ids?: IdGen }) => Repository,
+): void {
+  async function setup() {
+    let t = Date.parse('2026-10-28T12:00:00.000Z')
+    const clock: Clock = { nowIso: () => new Date(t).toISOString() }
+    let n = 0
+    const ids: IdGen = { next: () => `f-${++n}` }
+    const repo = createRepo({ clock, ids })
+    const ws = await repo.createWorkspace({ name: 'WS', color: '#000000' })
+    const project = await repo.createProject({ workspaceId: ws.id, name: 'P', color: '#00ff00' })
+    const task = await repo.createTask({ projectId: project.id, title: 'Build' })
+    return { repo, workspaceId: ws.id, taskId: task.id, advance: () => (t += 60_000) }
+  }
+
+  describe(`${name} — task fields`, () => {
+    it('appends each new field after the last, with its label trimmed', async () => {
+      const { repo, workspaceId } = await setup()
+      const ticket = await repo.createTaskField({ workspaceId, label: ' Ticket ', type: 'text' })
+      const notes = await repo.createTaskField({ workspaceId, label: 'Notes', type: 'textarea' })
+      expect(ticket).toMatchObject({ label: 'Ticket', type: 'text', sortOrder: 0 })
+      expect(ticket.config).toEqual({ options: [] })
+      expect(notes.sortOrder).toBe(1)
+      expect((await repo.listAllTaskFields()).map((f) => f.label)).toEqual(['Ticket', 'Notes'])
+    })
+
+    it('renames a field and changes its options', async () => {
+      const { repo, workspaceId } = await setup()
+      const field = await repo.createTaskField({ workspaceId, label: 'Prio', type: 'select' })
+      const options = [{ id: 'o1', label: 'High' }]
+      const saved = await repo.updateTaskField(
+        { ...field, label: 'Priority', config: { options } },
+        field,
+      )
+      expect(saved.label).toBe('Priority')
+      expect(saved.config.options).toEqual(options)
+    })
+
+    it('refuses to update a deleted field', async () => {
+      const { repo, workspaceId } = await setup()
+      const field = await repo.createTaskField({ workspaceId, label: 'Ticket', type: 'text' })
+      await repo.deleteTaskField(field.id)
+      await expect(repo.updateTaskField({ ...field, label: 'X' }, field)).rejects.toThrow(
+        'not found',
+      )
+    })
+
+    it('hides a deleted field but keeps its values', async () => {
+      const { repo, workspaceId, taskId } = await setup()
+      const field = await repo.createTaskField({ workspaceId, label: 'Ticket', type: 'text' })
+      await repo.setTaskFieldValue(taskId, field.id, 'ABC-1')
+      await repo.deleteTaskField(field.id)
+      expect(await repo.listAllTaskFields()).toEqual([])
+      expect((await repo.listTaskFieldValues(taskId)).map((v) => v.value)).toEqual(['ABC-1'])
+    })
+
+    it('moves a field up past its neighbour, and not past the top', async () => {
+      const { repo, workspaceId } = await setup()
+      const a = await repo.createTaskField({ workspaceId, label: 'A', type: 'text' })
+      const b = await repo.createTaskField({ workspaceId, label: 'B', type: 'text' })
+      await repo.moveTaskField(b.id, 'up')
+      expect((await repo.listAllTaskFields()).map((f) => f.label)).toEqual(['B', 'A'])
+      await repo.moveTaskField(b.id, 'up')
+      expect((await repo.listAllTaskFields()).map((f) => f.label)).toEqual(['B', 'A'])
+      await repo.moveTaskField(b.id, 'down')
+      expect((await repo.listAllTaskFields()).map((f) => f.label)).toEqual(['A', 'B'])
+      expect(a.id).toBeTruthy()
+    })
+
+    it('keeps one row per task and field: set, clear, set again', async () => {
+      const { repo, workspaceId, taskId } = await setup()
+      const field = await repo.createTaskField({ workspaceId, label: 'Ticket', type: 'text' })
+      await repo.setTaskFieldValue(taskId, field.id, 'A')
+      await repo.setTaskFieldValue(taskId, field.id, null)
+      expect(await repo.listTaskFieldValues(taskId)).toEqual([])
+      await repo.setTaskFieldValue(taskId, field.id, 'B')
+      const values = await repo.listTaskFieldValues(taskId)
+      expect(values).toHaveLength(1)
+      expect(values[0]).toMatchObject({
+        id: `${taskId}:${field.id}`,
+        fieldId: field.id,
+        value: 'B',
+      })
+    })
+
+    it('clears a value set to nothing but spaces', async () => {
+      const { repo, workspaceId, taskId } = await setup()
+      const field = await repo.createTaskField({ workspaceId, label: 'Ticket', type: 'text' })
+      await repo.setTaskFieldValue(taskId, field.id, 'A')
+      await repo.setTaskFieldValue(taskId, field.id, '   ')
+      expect(await repo.listTaskFieldValues(taskId)).toEqual([])
+    })
+
+    it('writes nothing for an unchanged value', async () => {
+      const { repo, workspaceId, taskId, advance } = await setup()
+      const field = await repo.createTaskField({ workspaceId, label: 'Ticket', type: 'text' })
+      await repo.setTaskFieldValue(taskId, field.id, 'A')
+      const [before] = await repo.listTaskFieldValues(taskId)
+      advance()
+      await repo.setTaskFieldValue(taskId, field.id, 'A')
+      const [after] = await repo.listTaskFieldValues(taskId)
+      expect(after.updatedAt).toBe(before.updatedAt)
+    })
+
+    it("removes a task's values with the task", async () => {
+      const { repo, workspaceId, taskId } = await setup()
+      const field = await repo.createTaskField({ workspaceId, label: 'Ticket', type: 'text' })
+      await repo.setTaskFieldValue(taskId, field.id, 'A')
+      await repo.deleteTask(taskId)
+      expect(await repo.listTaskFieldValues(taskId)).toEqual([])
+    })
+
+    it('finds a task by a text value, and not once it is cleared', async () => {
+      const { repo, workspaceId, taskId } = await setup()
+      const field = await repo.createTaskField({ workspaceId, label: 'Ticket', type: 'text' })
+      await repo.setTaskFieldValue(taskId, field.id, 'ABC-12')
+      const found = await repo.search('abc-12')
+      expect(found.map((r) => r.id)).toEqual([taskId])
+      await repo.setTaskFieldValue(taskId, field.id, null)
+      expect(await repo.search('abc-12')).toEqual([])
+    })
+
+    it('does not search a selection’s option id', async () => {
+      const { repo, workspaceId, taskId } = await setup()
+      const options = [{ id: 'zz-option', label: 'High' }]
+      const field = await repo.createTaskField({
+        workspaceId,
+        label: 'Priority',
+        type: 'select',
+        config: { options },
+      })
+      await repo.setTaskFieldValue(taskId, field.id, 'zz-option')
+      expect(await repo.search('zz-option')).toEqual([])
+    })
+  })
+}

@@ -60,6 +60,7 @@ import {
 import { OWNER_SILENCE_MS } from './sql/entries'
 import { BACKUP_UNAVAILABLE } from './sql/tableDump'
 import { checkMinutes } from './sql/workingDays'
+import { createMemoryTaskFields } from './memoryTaskFields'
 import { IssueAlreadyLinkedError } from './linkErrors'
 import { defaultProjectId } from '@/domain/defaultProject'
 
@@ -237,6 +238,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
   const invoiceExports = new Map<string, InvoiceExport>()
   const breaks = new Map<string, Break>()
   const workingDays = new Map<string, WorkingDay>() // by day: no two devices here
+  const taskFields = createMemoryTaskFields(clock, ids)
 
   const live = <T extends { deletedAt: string | null }>(rows: Iterable<T>): T[] =>
     [...rows].filter((r) => r.deletedAt === null)
@@ -391,6 +393,8 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
   }
 
   return {
+    ...taskFields.methods,
+
     // ---- workspaces ----
     async listWorkspaces() {
       return live(workspaces.values()).filter((w) => !w.archived)
@@ -935,6 +939,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       for (const e of own) entries.delete(e.id)
       taskTags.delete(id)
       for (const l of [...taskLinks.values()]) if (l.taskId === id) taskLinks.delete(l.id)
+      taskFields.dropTask(id)
       tasks.delete(id)
     },
 
@@ -1361,7 +1366,11 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
         }
       }
       for (const t of live(tasks.values())) {
-        if (t.title.toLowerCase().includes(q) || t.notes.toLowerCase().includes(q)) {
+        if (
+          t.title.toLowerCase().includes(q) ||
+          t.notes.toLowerCase().includes(q) ||
+          taskFields.textMatches(t.id, q)
+        ) {
           const proj = projects.get(t.projectId)
           results.push({
             kind: 'task',
@@ -1383,6 +1392,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       deletedGoalIds.clear() // the goal rows are gone too, tombstones included
       workspaces.clear()
       breaks.clear()
+      taskFields.clear()
     },
     // No schema in the in-memory store, so a "rebuild" is equivalent to a wipe.
     async rebuildDatabase() {
@@ -1393,6 +1403,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       deletedGoalIds.clear() // the goal rows are gone too, tombstones included
       workspaces.clear()
       breaks.clear()
+      taskFields.clear()
     },
 
     // The signed-out web demo keeps nothing, so it has nothing to back up and
