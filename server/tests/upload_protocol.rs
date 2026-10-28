@@ -1,12 +1,13 @@
 //! `POST /sync/upload`'s request-level answers, before any op is applied:
-//! `401` without a token, `426` for another protocol version, `400` without
+//! `401` without a token, `426` for a protocol version outside the range the
+//! server takes (an older one that only lacks added columns syncs), `400` without
 //! the protocol, device or client header or with a body that is not a batch,
 //! and `413` above 500 ops (500 itself is fine).
 
 mod common;
 
 use common::unique_user_id;
-use common::upload::{delete, new_id, Harness, PROTOCOL};
+use common::upload::{applied, delete, new_id, patch, put, Harness, PROTOCOL};
 use reqwest::StatusCode;
 use serde_json::{json, Value};
 
@@ -50,27 +51,110 @@ async fn no_token_is_401() {
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
 }
 
-/// Any version but the current one: an older app, or one newer than this
-/// server.
+/// An app older than the oldest protocol the server takes, a header that is
+/// no version, and an app newer than this server: each is told which
+/// protocols the server takes, and who has to update.
 #[tokio::test]
-async fn another_protocol_version_is_426() {
-    for version in ["4", "6"] {
-        assert_ne!(version, PROTOCOL);
+async fn a_protocol_outside_the_range_is_426_with_the_range() {
+    for (version, error) in [
+        ("3", "unsupported sync protocol; update the app"),
+        ("four", "unsupported sync protocol; update the app"),
+        (
+            "6",
+            "the sync server is older than the app; update the server",
+        ),
+    ] {
+        let response = upload_with(version).await;
+        assert_eq!(response.status(), StatusCode::UPGRADE_REQUIRED, "{version}");
+        let body: Value = response.json().await.expect("a JSON body");
         assert_eq!(
-            status_for(version).await,
-            StatusCode::UPGRADE_REQUIRED,
+            body,
+            json!({ "error": error, "minProtocol": 4, "protocol": 5 }),
             "{version}"
         );
     }
 }
 
-async fn status_for(version: &str) -> StatusCode {
+/// An older app whose protocol only lacks columns added since keeps syncing,
+/// without an update.
+#[tokio::test]
+async fn an_older_protocol_in_the_range_is_accepted() {
+    for version in ["4", "5"] {
+        assert_eq!(
+            upload_with(version).await.status(),
+            StatusCode::OK,
+            "{version}"
+        );
+    }
+}
+
+/// What protocol 4 lacks is `working_days.minutes`. An app speaking it
+/// sends only the columns it changed, so switching a day off and on again
+/// keeps the own time a newer app gave it, and a day it adds has none.
+#[tokio::test]
+async fn an_app_on_protocol_4_keeps_the_own_time_it_does_not_know() {
+    let h = Harness::start().await;
+    let device = h.device(&unique_user_id("proto-4"), "desktop");
+    let (day, added) = (new_id("wd"), new_id("wd"));
+    let stamp = "2026-11-02T08:00:00.000Z";
+    let row = |date: &str| {
+        json!({ "day": date, "working": 1, "created_at": stamp,
+                                    "updated_at": stamp, "deleted_at": null })
+    };
+    let mut own = row("2026-11-02");
+    own["minutes"] = json!(240);
+    let (status, body) = h
+        .upload(&device, json!([put(1, "working_days", &day, own)]))
+        .await;
+    assert_eq!(
+        (status, body),
+        (StatusCode::OK, json!({ "results": [applied()] }))
+    );
+
+    let old = |n: i64, working: i64, at: &str| {
+        patch(
+            n,
+            "working_days",
+            &day,
+            json!({ "working": working, "updated_at": at }),
+        )
+    };
+    let (status, body) = h
+        .upload_as(
+            &device,
+            "4",
+            json!([
+                old(2, 0, "2026-11-02T09:00:00.000Z"),
+                old(3, 1, "2026-11-02T10:00:00.000Z"),
+                put(4, "working_days", &added, row("2026-11-03")),
+            ]),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        body,
+        json!({ "results": [applied(), applied(), applied()] })
+    );
+
+    let kept = h.row("working_days", &day).await.expect("the day's row");
+    assert_eq!(
+        (kept["working"].clone(), kept["minutes"].clone()),
+        (json!(1), json!(240))
+    );
+    let new = h
+        .row("working_days", &added)
+        .await
+        .expect("the added day's row");
+    assert_eq!(new["minutes"], Value::Null);
+}
+
+async fn upload_with(version: &str) -> reqwest::Response {
     let h = Harness::start().await;
     let token = h
         .mock
         .token(&unique_user_id("proto"), common::AUDIENCE, 300);
 
-    let response = request(
+    request(
         &h,
         &token,
         &[
@@ -82,9 +166,7 @@ async fn status_for(version: &str) -> StatusCode {
     .json(&empty_batch())
     .send()
     .await
-    .expect("the test app responds");
-
-    response.status()
+    .expect("the test app responds")
 }
 
 #[tokio::test]
