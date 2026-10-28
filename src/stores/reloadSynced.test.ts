@@ -10,6 +10,7 @@ import { useSavedViewsStore } from './savedViews'
 import { useInvoiceExportsStore } from './invoiceExports'
 import { useEntriesStore } from './entries'
 import { useBreaksStore } from './breaks'
+import { useTaskFieldsStore } from './taskFields'
 import { reloadSynced } from './reloadSynced'
 
 describe('reloadSynced', () => {
@@ -28,6 +29,7 @@ describe('reloadSynced', () => {
     const invoiceExports = useInvoiceExportsStore()
     const entries = useEntriesStore()
     const breaks = useBreaksStore()
+    const taskFields = useTaskFieldsStore()
 
     const spies = [
       vi.spyOn(workspaces, 'load').mockResolvedValue(undefined),
@@ -48,6 +50,8 @@ describe('reloadSynced', () => {
       vi.spyOn(entries, 'reload').mockResolvedValue(undefined),
       // A break started or ended on another device.
       vi.spyOn(breaks, 'load').mockResolvedValue(undefined),
+      // A task field defined, renamed or removed on another device.
+      vi.spyOn(taskFields, 'loadAll').mockResolvedValue(undefined),
     ]
 
     await reloadSynced()

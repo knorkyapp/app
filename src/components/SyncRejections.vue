@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useSyncStore } from '@/stores/sync'
 import { useTasksStore } from '@/stores/tasks'
 import { useTagsStore } from '@/stores/tags'
+import { useTaskFieldsStore } from '@/stores/taskFields'
 import { useSettingsStore } from '@/stores/settings'
 import { useToastsStore } from '@/stores/toasts'
 import { useFormat } from '@/composables/useFormat'
@@ -26,6 +27,7 @@ const log = createLogger('sync')
 const sync = useSyncStore()
 const tasks = useTasksStore()
 const tags = useTagsStore()
+const taskFields = useTaskFieldsStore()
 const settings = useSettingsStore()
 const toasts = useToastsStore()
 const fmt = useFormat()
@@ -39,6 +41,7 @@ onMounted(() => {
   // a task's tag by the tag's name.
   if (tasks.lookup.size === 0) void tasks.loadAll()
   if (tags.lookup.size === 0) void tags.loadAll()
+  if (taskFields.lookup.size === 0) void taskFields.loadAll()
 })
 
 const rows = computed(() =>
@@ -50,8 +53,7 @@ const rows = computed(() =>
       t: (key, named) => (named ? t(key, named) : t(key)),
       taskTitle: (id) => tasks.lookup.get(id)?.title ?? null,
       tagName: (id) => tags.lookup.get(id)?.name ?? null,
-      // wired to the task fields store once it exists
-      fieldLabel: () => null,
+      fieldLabel: (id) => taskFields.lookup.get(id)?.label ?? null,
       time: fmt.time,
       date: (iso) => formatDate(iso, settings.dateFormat),
     }),
