@@ -66,7 +66,7 @@ async function run() {
       :data-test="`${provider.id}-search-modal`"
     >
       <header class="head">
-        <h2>{{ $t('invoice.contactConnectTitle') }}</h2>
+        <h2>{{ $t('invoice.contactConnectTitle', { provider: provider.name }) }}</h2>
         <button
           type="button"
           class="icon"

@@ -55,3 +55,13 @@ describe('explainIssue', () => {
     expect(explainIssue('something else entirely', t)).toBeNull()
   })
 })
+
+describe('describeSendError, the missing-field line', () => {
+  it('names the tool that misses the field', () => {
+    i18n.global.locale.value = 'en'
+    const err = new InvoiceApiError('notAllowed', 'x', 406, ['shippingConditions: missing_entity'])
+    expect(describeSendError(err, t, 'Lexware Office').explained).toEqual([
+      'Lexware Office is missing “shippingConditions”.',
+    ])
+  })
+})

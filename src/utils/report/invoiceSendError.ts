@@ -36,7 +36,7 @@ export function describeSendError(err: unknown, t: Translate, provider: string):
     unexplained: [],
   }
   for (const issue of err instanceof InvoiceApiError ? err.issues : []) {
-    const text = explainIssue(issue, t)
+    const text = explainIssue(issue, t, provider)
     if (text) result.explained.push(text)
     else result.unexplained.push(issue)
   }
@@ -48,7 +48,7 @@ export function describeSendError(err: unknown, t: Translate, provider: string):
  * language, or null when it is not one this app knows. Lexware words these in
  * English whatever the account's language.
  */
-export function explainIssue(issue: string, t: Translate): string | null {
+export function explainIssue(issue: string, t: Translate, provider = ''): string | null {
   const taxType = /tax type '([^']+)' not allowed/i.exec(issue)?.[1]
   if (taxType) {
     const known = (TAX_TYPES as readonly string[]).includes(taxType)
@@ -56,6 +56,6 @@ export function explainIssue(issue: string, t: Translate): string | null {
     return t('invoice.errors.issues.taxType', { type: label })
   }
   const missing = /^(.+): missing_entity$/.exec(issue)?.[1]
-  if (missing) return t('invoice.errors.issues.missing', { field: missing })
+  if (missing) return t('invoice.errors.issues.missing', { field: missing, provider })
   return null
 }

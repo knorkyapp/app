@@ -97,3 +97,14 @@ describe('InvoiceContactPicker', () => {
     expect(wrapper.find('[data-test="lexware-search-modal"]').exists()).toBe(false)
   })
 })
+
+describe('InvoiceContactPicker, another tool', () => {
+  it('names sevDesk, not Lexware, when nothing is linked', async () => {
+    const { sevdeskProvider } = await import('@/integrations/sevdesk/provider')
+    const wrapper = mount(InvoiceContactPicker, {
+      props: { modelValue: null, provider: sevdeskProvider },
+    })
+    expect(wrapper.text()).toContain('sevDesk')
+    expect(wrapper.text()).not.toContain('Lexware')
+  })
+})
