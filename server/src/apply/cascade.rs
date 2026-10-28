@@ -83,7 +83,7 @@ fn parents(table: &str) -> &'static [(&'static str, &'static str)] {
         "clients" => &[("workspace_id", "workspaces")],
         "projects" => &[("client_id", "clients"), ("workspace_id", "workspaces")],
         "tasks" => &[("project_id", "projects")],
-        "time_entries" => &[("task_id", "tasks")],
+        "time_entries" | "task_field_values" => &[("task_id", "tasks")],
         _ => &[],
     }
 }
@@ -150,7 +150,12 @@ pub async fn after_inherited_delete(
 }
 
 /// What still names a task deleted outright, removed with it.
-const DELETED_TASK_CHILDREN: [&str; 3] = ["time_entries", "task_tags", "task_links"];
+const DELETED_TASK_CHILDREN: [&str; 4] = [
+    "time_entries",
+    "task_tags",
+    "task_links",
+    "task_field_values",
+];
 
 /// Whether a timer still runs on the task: its delete is refused, so the
 /// running time is not thrown away (the app refuses the same locally).

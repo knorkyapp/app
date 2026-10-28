@@ -70,12 +70,12 @@ The status indicator depends on both.
 
 PowerSync does not check the rules against the database. A misspelled table
 syncs nothing, silently. `server/tests/schema_consistency.rs` asserts that the
-rules, the publication and the API's `SYNCED_TABLES` name the same thirteen
+rules, the publication and the API's `SYNCED_TABLES` name the same fifteen
 tables.
 
 ## The local database
 
-The thirteen synced tables are PowerSync **raw tables**: ordinary SQLite tables
+The fifteen synced tables are PowerSync **raw tables**: ordinary SQLite tables
 owned by the app. `src/storage/schema.sql` stays the canonical DDL, every query
 in `src/storage/sql/` runs on them unchanged, and foreign keys stay enforced. Every `REFERENCES`
 clause is `DEFERRABLE INITIALLY DEFERRED`, because downloaded rows arrive in an
@@ -83,7 +83,7 @@ order the app does not control.
 
 The synced tables, parents first: `workspaces`, `clients`, `client_goals`,
 `projects`, `tasks`, `time_entries`, `task_links`, `tags`, `task_tags`,
-`saved_views`, `invoice_exports`, `breaks`, `working_days`. Settings in
+`task_fields`, `task_field_values`, `saved_views`, `invoice_exports`, `breaks`, `working_days`. Settings in
 `settings.json` do not sync,
 and neither does the device id.
 
@@ -385,6 +385,15 @@ holds its sevDesk contact and its easybill customer (`sevdesk_contact_id`,
 `easybill_customer_id`, NULL for none), beside its Lexware Office contact.
 On the desktop the two columns follow `_extra`: `clients` is pointed at by
 other tables, so the migration adds them instead of rebuilding the table.
+
+Since server migration 0016, desktop migration 9 and protocol 7, a workspace
+has task fields (`task_fields`: label, type, `config` as JSON, order) and a
+task has a value per field (`task_field_values`: `value` as JSON). A value's
+id is `task_id:field_id`, so two devices writing the same field of the same
+task update one row. Clearing a value deletes its row rather than setting
+`deleted_at`: "deleting wins" would keep a soft-deleted value deleted after
+it was set again. A removed field is soft-deleted; its values stay and are
+not shown.
 
 ### The change log
 
