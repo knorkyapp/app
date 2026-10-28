@@ -10,6 +10,7 @@ import type { Workspace } from '@/domain/types'
 import EditorHeader from '@/components/editor/EditorHeader.vue'
 import DangerZone from '@/components/danger/DangerZone.vue'
 import DangerRow from '@/components/danger/DangerRow.vue'
+import WorkspaceFieldsCard from '@/components/workspace/WorkspaceFieldsCard.vue'
 
 const route = useRoute('/workspace/[id]/edit')
 const router = useRouter()
@@ -129,6 +130,8 @@ async function remove() {
           @can-save="onCanSave"
         />
       </div>
+
+      <WorkspaceFieldsCard :workspace-id="id" />
 
       <DangerZone>
         <DangerRow

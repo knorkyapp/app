@@ -54,6 +54,17 @@ describe('Edit workspace page', () => {
     ).toBe('🏢')
   })
 
+  it('shows the workspace’s task fields between the form and the danger zone', async () => {
+    const repo = await getRepository()
+    await repo.createTaskField({ workspaceId, label: 'Ticket', type: 'text' })
+    const wrapper = await mountAt(workspaceId, pinia)
+    const html = wrapper.html()
+    const card = html.indexOf('data-test="workspace-fields"')
+    expect(card).toBeGreaterThan(html.indexOf('data-test="workspace-name-input"'))
+    expect(card).toBeLessThan(html.indexOf('data-test="workspace-archive"'))
+    expect(wrapper.findAll('[data-test="field-row"]')).toHaveLength(1)
+  })
+
   it('save is disabled until a field changes', async () => {
     const wrapper = await mountAt(workspaceId, pinia)
     const save = wrapper.find('[data-test="workspace-save"]')
