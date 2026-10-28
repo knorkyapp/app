@@ -103,6 +103,20 @@ describe('TagPicker', () => {
     expect(wrapper.find('[data-test="tag-create-row"]').exists()).toBe(false)
   })
 
+  it('creates a tag in a colour picked outside the presets', async () => {
+    __setRepository(createMemoryAdapter())
+    const wrapper = await mountPicker({ modelValue: [] })
+    await wrapper.find('[data-test="tag-add-open"]').trigger('click')
+    await wrapper.find('[data-test="tag-create-open"]').trigger('click')
+    await wrapper.find('[data-test="tag-create-color-custom"]').setValue('#123abc')
+    await wrapper.find('[data-test="tag-create-name"]').setValue('Custom')
+    await wrapper.find('[data-test="tag-create-submit"]').trigger('click')
+    await flushPromises()
+
+    const created = (await (await getRepository()).listAllTags()).find((t) => t.name === 'Custom')
+    expect(created?.color).toBe('#123abc')
+  })
+
   it('refuses a name an existing tag already has, archived ones included', async () => {
     __setRepository(createMemoryAdapter())
     const wrapper = await mountPicker({ modelValue: [] })

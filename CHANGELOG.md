@@ -20,6 +20,9 @@ page.
 - A task's details now show only the tags the task has, each with an × to
   take it off. The other tags appear once you click "Add tag", where you
   can also make a new one.
+- A new tag can have any color: the last swatch opens your system's color
+  picker. Making a tag on a task now saves with a tick and cancels with a
+  cross, so the form fits in the narrow panel.
 
 ## 0.3.0 — 2026-10-28
 
