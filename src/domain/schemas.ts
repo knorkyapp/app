@@ -2,6 +2,7 @@ import { z } from 'zod'
 import {
   GROUP_DIMENSIONS,
   REPORT_MODES,
+  TASK_FIELD_LABEL_MAX,
   TASK_FIELD_TYPES,
   TAX_TYPES,
   type TaskFieldConfig,
@@ -188,7 +189,7 @@ export const newTagSchema = z.object({
 
 export const taskFieldTypeSchema = z.enum(TASK_FIELD_TYPES)
 
-const fieldLabel = z.string().trim().min(1, 'label is required').max(60)
+const fieldLabel = z.string().trim().min(1, 'label is required').max(TASK_FIELD_LABEL_MAX)
 
 export const taskFieldConfigSchema = z
   .object({
