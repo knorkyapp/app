@@ -317,8 +317,14 @@ const en = {
     updateFailed: 'Could not update the tag: {error}',
     deleteFailed: 'Could not delete the tag: {error}',
   },
+  reports: {
+    scope: 'Report scope',
+    allWorkspaces: 'All workspaces',
+    allClients: 'All clients',
+    allProjects: 'All projects',
+    detailed: 'Detailed report',
+  },
   dashboard: {
-    noClient: 'Select a client to see their reports.',
     daysThisMonth: 'Day this month | Days this month',
     activity: 'Activity',
     viewGraph: 'Graph',
@@ -1954,8 +1960,14 @@ const de: typeof en = {
     updateFailed: 'Tag konnte nicht aktualisiert werden: {error}',
     deleteFailed: 'Tag konnte nicht gelöscht werden: {error}',
   },
+  reports: {
+    scope: 'Berichtsumfang',
+    allWorkspaces: 'Alle Arbeitsbereiche',
+    allClients: 'Alle Kunden',
+    allProjects: 'Alle Projekte',
+    detailed: 'Detailbericht',
+  },
   dashboard: {
-    noClient: 'Wähle einen Kunden, um seine Berichte zu sehen.',
     daysThisMonth: 'Tag im Monat | Tage im Monat',
     activity: 'Aktivität',
     viewGraph: 'Grafik',

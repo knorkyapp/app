@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { Client, Project } from '@/domain/types'
 import {
+  ALL_ID,
   ALL_SCOPE,
+  pickScope,
+  type ReportScope,
   clientScope,
   normalizeScope,
   projectInScope,
@@ -133,5 +136,65 @@ describe('scopeOfView', () => {
 
   it('is everything when nothing is open', () => {
     expect(scopeOfView(view)).toEqual(ALL_SCOPE)
+  })
+})
+
+describe('pickScope', () => {
+  const projects = new Map([
+    ['p1', project('p1', 'w1', 'c1')],
+    ['p2', project('p2', 'w2', 'c2')],
+    ['p3', project('p3', 'w1', null)],
+  ])
+  const clients = new Map([
+    ['c1', client('c1', 'w1')],
+    ['c2', client('c2', 'w2')],
+  ])
+  const pick = (current: ReportScope, box: 'workspace' | 'client' | 'project', id: string) =>
+    pickScope(current, box, id, projects, clients)
+
+  it("moves to a client's workspace and drops a project of another client", () => {
+    expect(pick({ workspaceId: 'w1', clientId: 'c1', projectId: 'p1' }, 'client', 'c2')).toEqual({
+      workspaceId: 'w2',
+      clientId: 'c2',
+      projectId: null,
+    })
+  })
+
+  it('drops a client and project that are not in the new workspace', () => {
+    expect(pick({ workspaceId: 'w1', clientId: 'c1', projectId: 'p1' }, 'workspace', 'w2')).toEqual(
+      {
+        workspaceId: 'w2',
+        clientId: null,
+        projectId: null,
+      },
+    )
+  })
+
+  it('keeps a client that is in the new workspace', () => {
+    expect(pick({ ...ALL_SCOPE, clientId: 'c1' }, 'workspace', 'w1')).toEqual({
+      workspaceId: 'w1',
+      clientId: 'c1',
+      projectId: null,
+    })
+  })
+
+  it("takes a project's client and workspace, none for a project without a client", () => {
+    expect(pick(ALL_SCOPE, 'project', 'p2')).toEqual({
+      workspaceId: 'w2',
+      clientId: 'c2',
+      projectId: 'p2',
+    })
+    expect(pick({ ...ALL_SCOPE, clientId: 'c1' }, 'project', 'p3')).toEqual({
+      workspaceId: 'w1',
+      clientId: null,
+      projectId: 'p3',
+    })
+  })
+
+  it('"All" clears that box and the ones below it', () => {
+    const full = { workspaceId: 'w1', clientId: 'c1', projectId: 'p1' }
+    expect(pick(full, 'workspace', ALL_ID)).toEqual(ALL_SCOPE)
+    expect(pick(full, 'client', ALL_ID)).toEqual({ ...ALL_SCOPE, workspaceId: 'w1' })
+    expect(pick(full, 'project', ALL_ID)).toEqual({ ...full, projectId: null })
   })
 })

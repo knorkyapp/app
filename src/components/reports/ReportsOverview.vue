@@ -5,7 +5,9 @@ import { useI18n } from 'vue-i18n'
 import { useClientsStore } from '@/stores/clients'
 import { useTasksStore } from '@/stores/tasks'
 import { useDashboardStats } from '@/composables/useDashboardStats'
-import type { ReportScope } from '@/utils/reportScope'
+import type { ReportScope, ScopeBox } from '@/utils/reportScope'
+import { presetRange, routeQueryFrom } from '@/composables/useReportQuery'
+import ReportScopeBoxes from '@/components/reports/ReportScopeBoxes.vue'
 import StatsBar from '@/components/StatsBar.vue'
 import WorkGoalCard from '@/components/WorkGoalCard.vue'
 import ContributionGraph from '@/components/ContributionGraph.vue'
@@ -20,6 +22,7 @@ import type { DayNode } from '@/utils/activityTree'
 
 // What to add up: a workspace, client and/or project, or everything.
 const props = defineProps<{ scope: ReportScope }>()
+const emit = defineEmits<{ pick: [box: ScopeBox, id: string] }>()
 const clientId = computed(() => props.scope.clientId)
 
 const { t } = useI18n()
@@ -29,7 +32,9 @@ const tasks = useTasksStore()
 const client = computed(() =>
   clientId.value ? (clients.lookup.get(clientId.value) ?? null) : null,
 )
-const hasGoal = computed(() => (client.value?.goals.length ?? 0) > 0)
+// a goal belongs to the whole client: next to one project's numbers it would
+// not add up, so it shows only while all of the client's projects are shown
+const showGoal = computed(() => !props.scope.projectId && (client.value?.goals.length ?? 0) > 0)
 
 const { stats, daily, tasksForDay, calendarEvents, weekMs, monthMs, reload } = useDashboardStats(
   () => props.scope,
@@ -72,6 +77,18 @@ function openTaskDrawer(taskId: string) {
   openDay.value = null // close the day modal when the drawer takes over
 }
 
+// the detailed report on this month, filtered to the same choice
+function openDetailed() {
+  const { workspaceId, clientId: cid, projectId } = props.scope
+  const query = {
+    ...presetRange('thisMonth', new Date()),
+    workspaceIds: workspaceId ? [workspaceId] : undefined,
+    clientIds: cid ? [cid] : undefined,
+    projectIds: projectId ? [projectId] : undefined,
+  }
+  router.push({ path: '/reports/detailed', query: routeQueryFrom(query, ['client'], 'overview') })
+}
+
 // navigate to the month report, carrying the current client scope. That page
 // links on to /report for anything the fixed monthly view cannot express.
 function goMonthReport(monthKey: string) {
@@ -99,79 +116,81 @@ clients.loadAll()
 
 <template>
   <section class="page stack">
-    <p v-if="clientId && !client" class="card muted">{{ $t('dashboard.noClient') }}</p>
+    <header class="ov-head">
+      <h1>{{ $t('nav.reports') }}</h1>
+      <StatsBar :stats="stats" />
+    </header>
+    <ReportScopeBoxes :scope="scope" @pick="(box, id) => emit('pick', box, id)" />
 
-    <template v-else>
-      <header class="ov-head">
-        <h1>{{ client ? client.name : $t('nav.reports') }}</h1>
-        <StatsBar :stats="stats" />
-      </header>
+    <WorkGoalCard
+      v-if="client && showGoal"
+      data-test="work-goal-card"
+      :goals="client.goals"
+      :week-ms="weekMs"
+      :month-ms="monthMs"
+      :daily="daily"
+    />
 
-      <WorkGoalCard
-        v-if="client && hasGoal"
-        data-test="work-goal-card"
-        :goals="client.goals"
-        :week-ms="weekMs"
-        :month-ms="monthMs"
-        :daily="daily"
-      />
-
-      <div class="card stack">
-        <div class="activity-head">
-          <h2 class="activity-title">{{ $t('dashboard.activity') }}</h2>
-          <div class="view-switch" role="tablist">
-            <button
-              type="button"
-              class="seg"
-              :class="{ active: activityView === 'graph' }"
-              :aria-selected="activityView === 'graph'"
-              data-test="view-graph"
-              @click="activityView = 'graph'"
-            >
-              {{ $t('dashboard.viewGraph') }}
-            </button>
-            <button
-              type="button"
-              class="seg"
-              :class="{ active: activityView === 'calendar' }"
-              :aria-selected="activityView === 'calendar'"
-              data-test="view-calendar"
-              @click="activityView = 'calendar'"
-            >
-              {{ $t('dashboard.viewCalendar') }}
-            </button>
-          </div>
-        </div>
-        <ContributionGraph v-if="activityView === 'graph'" :daily="daily" />
-        <template v-else>
-          <CalendarView
-            :events="calendarEvents"
-            :clickable="false"
-            :task-label="taskCountLabel"
-            :addable="true"
-            :daily-ms="daily"
-            @add-time="openAddTime"
-          />
+    <div class="card stack">
+      <div class="activity-head">
+        <h2 class="activity-title">{{ $t('dashboard.activity') }}</h2>
+        <div class="view-switch" role="tablist">
           <button
             type="button"
-            class="full-cal-link"
-            data-test="open-full-calendar"
-            @click="goFullCalendar"
+            class="seg"
+            :class="{ active: activityView === 'graph' }"
+            :aria-selected="activityView === 'graph'"
+            data-test="view-graph"
+            @click="activityView = 'graph'"
           >
-            {{ $t('dashboard.fullCalendar') }}
+            {{ $t('dashboard.viewGraph') }}
           </button>
-        </template>
+          <button
+            type="button"
+            class="seg"
+            :class="{ active: activityView === 'calendar' }"
+            :aria-selected="activityView === 'calendar'"
+            data-test="view-calendar"
+            @click="activityView = 'calendar'"
+          >
+            {{ $t('dashboard.viewCalendar') }}
+          </button>
+        </div>
       </div>
-
-      <div class="card stack">
-        <h2 class="activity-title">{{ $t('dashboard.breakdown') }}</h2>
-        <ActivityBreakdown
-          :daily="daily"
-          :on-day-click="(day) => (openDay = day)"
-          :on-month-report="goMonthReport"
+      <ContributionGraph v-if="activityView === 'graph'" :daily="daily" />
+      <template v-else>
+        <CalendarView
+          :events="calendarEvents"
+          :clickable="false"
+          :task-label="taskCountLabel"
+          :addable="true"
+          :daily-ms="daily"
+          @add-time="openAddTime"
         />
+        <button
+          type="button"
+          class="text-link full-cal-link"
+          data-test="open-full-calendar"
+          @click="goFullCalendar"
+        >
+          {{ $t('dashboard.fullCalendar') }}
+        </button>
+      </template>
+    </div>
+
+    <div class="card stack">
+      <div class="activity-head">
+        <h2 class="activity-title">{{ $t('dashboard.breakdown') }}</h2>
+        <button type="button" class="text-link" data-test="open-detailed" @click="openDetailed">
+          {{ $t('reports.detailed') }}
+        </button>
       </div>
-    </template>
+      <ActivityBreakdown
+        :daily="daily"
+        :on-day-click="(day) => (openDay = day)"
+        :on-month-report="goMonthReport"
+      />
+    </div>
 
     <DayTasksModal
       v-if="openDay"
@@ -250,6 +269,9 @@ clients.loadAll()
 }
 .full-cal-link {
   align-self: flex-end;
+}
+/* a way on to another page: a link, not a main action */
+.text-link {
   padding: var(--space-1) var(--space-2);
   border: none;
   background: transparent;
@@ -258,7 +280,7 @@ clients.loadAll()
   font-size: 0.82rem;
   cursor: pointer;
 }
-.full-cal-link:hover {
+.text-link:hover {
   text-decoration: underline;
 }
 </style>

@@ -6,7 +6,7 @@ import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
 import { useClientsStore } from '@/stores/clients'
 import { localDateKey } from '@/utils/contributions'
-import DashboardView from './DashboardView.vue'
+import ReportsOverview from './ReportsOverview.vue'
 import { clientScope } from '@/utils/reportScope'
 
 async function seedEntry(taskId: string, hours: number) {
@@ -26,7 +26,7 @@ async function seedEntry(taskId: string, hours: number) {
   )
 }
 
-describe('DashboardView', () => {
+describe('ReportsOverview', () => {
   let acmeId: string
 
   beforeEach(async () => {
@@ -67,7 +67,7 @@ describe('DashboardView', () => {
   })
 
   it('aggregates all clients when clientId is null', async () => {
-    const wrapper = mount(DashboardView, {
+    const wrapper = mount(ReportsOverview, {
       props: { scope: clientScope(null) },
       global: { plugins: [createPinia()] },
     })
@@ -83,7 +83,7 @@ describe('DashboardView', () => {
   })
 
   it('filters to a single client when given an id', async () => {
-    const wrapper = mount(DashboardView, {
+    const wrapper = mount(ReportsOverview, {
       props: { scope: clientScope(acmeId) },
       global: { plugins: [createPinia()] },
     })
@@ -96,7 +96,7 @@ describe('DashboardView', () => {
   })
 
   it('switches the Activity view between graph and calendar', async () => {
-    const wrapper = mount(DashboardView, {
+    const wrapper = mount(ReportsOverview, {
       props: { scope: clientScope(null) },
       global: {
         plugins: [createPinia()],
@@ -116,7 +116,7 @@ describe('DashboardView', () => {
   })
 
   it('opens the add-time form from a day in its calendar', async () => {
-    const wrapper = mount(DashboardView, {
+    const wrapper = mount(ReportsOverview, {
       props: { scope: clientScope(null) },
       global: {
         plugins: [createPinia()],
@@ -137,15 +137,6 @@ describe('DashboardView', () => {
     await wrapper.find('[data-test="add-day-time-cancel"]').trigger('click')
     expect(wrapper.find('[data-test="add-day-time"]').exists()).toBe(false)
   })
-
-  it('prompts when the filtered client is unknown', async () => {
-    const wrapper = mount(DashboardView, {
-      props: { scope: clientScope('nope') },
-      global: { plugins: [createPinia()] },
-    })
-    await flushPromises()
-    expect(wrapper.text()).toContain('Select a client')
-  })
 })
 
 const router: Router = createRouter({
@@ -157,7 +148,7 @@ async function mountView(clientId: string) {
   const pinia = createPinia()
   setActivePinia(pinia)
   await useClientsStore().loadAll()
-  const wrapper = mount(DashboardView, {
+  const wrapper = mount(ReportsOverview, {
     props: { scope: clientScope(clientId) },
     global: { plugins: [pinia, router], stubs: { CalendarView: true, ContributionGraph: true } },
   })
@@ -165,7 +156,7 @@ async function mountView(clientId: string) {
   return wrapper
 }
 
-describe('DashboardView work-goal card', () => {
+describe('ReportsOverview work-goal card', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     __setRepository(createMemoryAdapter())
@@ -189,7 +180,7 @@ describe('DashboardView work-goal card', () => {
   })
 })
 
-describe('DashboardView month report navigation', () => {
+describe('ReportsOverview month report navigation', () => {
   let acmeId: string
   let reportRouter: Router
 
@@ -225,7 +216,7 @@ describe('DashboardView month report navigation', () => {
   async function mountWithReportRouter(clientId: string | null) {
     const pinia = createPinia()
     setActivePinia(pinia)
-    const wrapper = mount(DashboardView, {
+    const wrapper = mount(ReportsOverview, {
       props: { scope: clientScope(clientId) },
       global: {
         plugins: [pinia, reportRouter],

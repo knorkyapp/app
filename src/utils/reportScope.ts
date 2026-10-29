@@ -91,3 +91,40 @@ export function scopeOfView(view: ViewSelection): ReportScope {
     projectId: view.selectedProjectId === 'all' ? null : view.selectedProjectId,
   }
 }
+
+/** The "All" choice in each of the Reports page's boxes. */
+export const ALL_ID = '__all__'
+
+export type ScopeBox = 'workspace' | 'client' | 'project'
+
+/**
+ * The scope after a pick in one box. A pick brings the boxes above it along
+ * (a client's workspace, a project's client and workspace); a pick in an upper
+ * box drops what below it no longer fits; "All" clears that box and the ones
+ * below it.
+ */
+export function pickScope(
+  current: ReportScope,
+  box: ScopeBox,
+  id: string,
+  projects: ReadonlyMap<string, Project>,
+  clients: ReadonlyMap<string, Client>,
+): ReportScope {
+  const all = id === ALL_ID
+  if (box === 'project') {
+    if (all) return { ...current, projectId: null }
+    return normalizeScope({ ...current, projectId: id }, projects, clients)
+  }
+  if (box === 'client') {
+    if (all) return { ...current, clientId: null, projectId: null }
+    return normalizeScope({ ...current, clientId: id, projectId: null }, projects, clients)
+  }
+  if (all) return ALL_SCOPE
+  const client = current.clientId ? clients.get(current.clientId) : undefined
+  const project = current.projectId ? projects.get(current.projectId) : undefined
+  return {
+    workspaceId: id,
+    clientId: client?.workspaceId === id ? current.clientId : null,
+    projectId: project?.workspaceId === id ? current.projectId : null,
+  }
+}
