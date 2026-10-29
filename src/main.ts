@@ -24,12 +24,15 @@ import './styles/phone.css'
 // First, so an error while starting is reported too (when the person allows it).
 reportUncaughtErrors()
 
-const router = createRouter({
-  history: appHistory(), // the desktop keeps `#/…`, the web app uses real paths
-  routes: [...routes, ...REDIRECTS],
-})
-installPanelGuard(router)
-installOverlayGuard(router) // a link followed inside a drawer replaces its Back entry
+function createAppRouter() {
+  const router = createRouter({
+    history: appHistory(), // the desktop keeps `#/…`, the web app uses real paths
+    routes: [...routes, ...REDIRECTS],
+  })
+  installPanelGuard(router)
+  installOverlayGuard(router) // a link followed inside a drawer replaces its Back entry
+  return router
+}
 
 async function start(): Promise<void> {
   // The web app comes back from the sign-in page here: finish the sign-in
@@ -37,6 +40,11 @@ async function start(): Promise<void> {
   if (!isTauri()) {
     const { handleSignInCallback } = await import('./platform/webSyncBackend')
     await handleSignInCallback()
+  }
+  // Only now: the router reads the address once, when it is made, and the
+  // sign-in above has just moved it from the return address to the start page.
+  const router = createAppRouter()
+  if (!isTauri()) {
     // A sign-in or sign-out in another tab changes which database this tab
     // should be on: start over, as the signing tab does.
     const { watchSessionInOtherTabs } = await import('./sync/web/webStorage')

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { createRouter, createMemoryHistory } from 'vue-router'
+import { createRouter, createMemoryHistory, createWebHistory } from 'vue-router'
 import { REDIRECTS } from './redirects'
 
 describe('REDIRECTS', () => {
@@ -11,5 +11,20 @@ describe('REDIRECTS', () => {
     })
     await router.push('/workspaces')
     expect(router.currentRoute.value.path).toBe('/settings/workspaces')
+  })
+})
+
+describe('the sign-in return address', () => {
+  it('opens the start page, not an empty one, also when the address bar still holds it', async () => {
+    // the browser comes back from sign-up or sign-in to /auth/callback
+    window.history.replaceState(null, '', '/auth/callback?code=c&state=s')
+    const home = { template: '<div>home</div>' }
+    const router = createRouter({
+      history: createWebHistory(),
+      routes: [{ path: '/', component: home }, ...REDIRECTS],
+    })
+    await router.push(router.options.history.location)
+    expect(router.currentRoute.value.path).toBe('/')
+    window.history.replaceState(null, '', '/')
   })
 })
