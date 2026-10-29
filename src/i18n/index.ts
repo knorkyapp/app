@@ -531,6 +531,7 @@ const en = {
     stopTimer: 'Stop timer',
     // the pill's toggle keeps the running set for a one-press resume — pause, not stop
     pauseTimer: 'Pause timer',
+    expandPlayer: 'Show the task',
     startLast: 'Start last task',
     createProjectFirst: 'Create a client or a project first',
     addATask: 'Add a task',
@@ -2170,6 +2171,7 @@ const de: typeof en = {
     addTask: '+ Aufgabe',
     stopTimer: 'Timer stoppen',
     pauseTimer: 'Timer pausieren',
+    expandPlayer: 'Aufgabe zeigen',
     startLast: 'Letzte Aufgabe starten',
     createProjectFirst: 'Erst einen Kunden oder ein Projekt erstellen',
     addATask: 'Aufgabe hinzufügen',

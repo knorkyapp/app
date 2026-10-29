@@ -132,6 +132,65 @@ describe('FloatingPlayer', () => {
     expect(w.find('[data-test="running-dots"]').exists()).toBe(false)
   })
 
+  describe('folding while the page scrolls', () => {
+    // a flick down the page: two scroll events, 200 px in 40 ms
+    function flick(el: HTMLElement) {
+      el.scrollTop = 0
+      el.dispatchEvent(new Event('scroll'))
+      el.scrollTop = 200
+      el.dispatchEvent(new Event('scroll'))
+    }
+    let page: HTMLElement
+    beforeEach(() => {
+      useTimerStore().lastTaskId = alpha
+      page = document.createElement('div')
+      page.className = 'page-scroll'
+      document.body.appendChild(page)
+    })
+    afterEach(() => page.remove())
+
+    it('folds to the play button and an expand arrow, and the arrow unfolds it', async () => {
+      const w = await mountIt()
+      const bar = w.find('[data-test="floating-player"]')
+      const expand = w.find('[data-test="floating-player-expand"]')
+      expect(bar.classes()).not.toContain('folded')
+      expect(expand.attributes('tabindex')).toBe('-1')
+      expect(w.find('.rest').attributes('inert')).toBeUndefined()
+
+      flick(page)
+      await flushPromises()
+      expect(bar.classes()).toContain('folded')
+      expect(expand.attributes('tabindex')).toBeUndefined()
+      expect(w.find('.rest').attributes('inert')).toBeDefined()
+      // the play button still plays, folded
+      await w.find('[data-test="floating-player-toggle"]').trigger('click')
+      await flushPromises()
+      expect(useTimerStore().runningEntries.map((e) => e.taskId)).toEqual([alpha])
+
+      await expand.trigger('click')
+      await flushPromises()
+      expect(bar.classes()).not.toContain('folded')
+      expect(w.find('.rest').attributes('inert')).toBeUndefined()
+    })
+
+    it("does not fold while the sheet's own list scrolls", async () => {
+      await useDeviceStore().load()
+      await useTimerStore().start(alpha, '')
+      wrapper = mount(FloatingPlayer, {
+        global: { plugins: [pinia, router] },
+        attachTo: document.body,
+      })
+      await Promise.all([useTasksStore().loadAll(), useProjectsStore().load()])
+      await flushPromises()
+      await wrapper.find('[data-test="floating-player-name"]').trigger('click')
+      await flushPromises()
+
+      flick(wrapper.find<HTMLElement>('[data-test="running-sheet"]').element)
+      await flushPromises()
+      expect(wrapper.find('[data-test="floating-player"]').classes()).not.toContain('folded')
+    })
+  })
+
   describe('the sheet of running timers', () => {
     let beta: string
     beforeEach(async () => {
