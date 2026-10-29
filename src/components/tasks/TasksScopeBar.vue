@@ -16,7 +16,8 @@ const router = useRouter()
 const view = useViewStore()
 const { looseProject, scopeHeading, scopeDot } = useTaskScope()
 
-// this client's reports, on the project tab that is open
+// the reports of what is open: this client on its open project tab, or a
+// project without a client
 function openReports() {
   router.push({ path: '/reports', query: scopeToQuery(scopeOfView(view)) })
 }
@@ -73,9 +74,9 @@ function openClientSettings() {
     </div>
     <div class="scopebar-actions">
       <button
-        v-if="view.selectedClientId"
+        v-if="view.selectedClientId || looseProject"
         class="quiet action-btn"
-        data-test="client-reports"
+        data-test="scope-reports"
         @click="openReports"
       >
         <ChartColumn :size="15" />
