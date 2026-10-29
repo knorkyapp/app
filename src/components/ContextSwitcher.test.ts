@@ -142,27 +142,27 @@ describe('ContextSwitcher', () => {
     expect(wrapper.find('[data-test="context-list"]').exists()).toBe(false)
   })
 
-  it("opens the client's dashboard from the name, without opening the list", async () => {
+  it("opens the client's reports from the name, without opening the list", async () => {
     push.mockReset()
     const view = useViewStore()
     view.selectClient('c1')
     view.selectProject('p1')
     const wrapper = mountIt()
     const label = wrapper.find('[data-test="context-label"]')
-    expect(label.attributes('title')).toBe('Open the client dashboard')
+    expect(label.attributes('title')).toBe("Open the client's reports")
     await label.trigger('click')
 
-    expect(push).toHaveBeenCalledWith('/client')
+    expect(push).toHaveBeenCalledWith({ path: '/reports', query: { client: 'c1', project: 'p1' } })
     expect(wrapper.find('[data-test="context-list"]').exists()).toBe(false)
   })
 
-  it('opens the tasks of a project without a client from the name', async () => {
+  it('opens the reports of a project without a client from the name', async () => {
     push.mockReset()
     const loose = { ...SITE, id: 'p4', name: 'Internal', clientId: null }
     useProjectsStore().lookup = new Map([[loose.id, loose]])
     useViewStore().selectLooseProject('p4')
     await mountIt().find('[data-test="context-label"]').trigger('click')
-    expect(push).toHaveBeenCalledWith('/')
+    expect(push).toHaveBeenCalledWith({ path: '/reports', query: { project: 'p4' } })
   })
 
   it('opens the list only from the arrow once something is picked', async () => {

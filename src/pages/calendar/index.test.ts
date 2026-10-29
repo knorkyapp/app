@@ -12,8 +12,7 @@ const router: Router = createRouter({
   history: createMemoryHistory(),
   routes: [
     { path: '/calendar', component: Calendar },
-    { path: '/dashboard', component: { template: '<div />' } },
-    { path: '/client', component: { template: '<div />' } },
+    { path: '/reports', component: { template: '<div />' } },
     { path: '/clients', component: { template: '<div />' } },
     { path: '/', component: { template: '<div />' } },
   ],

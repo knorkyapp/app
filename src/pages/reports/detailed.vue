@@ -23,13 +23,19 @@ const activeView = useActiveSavedView(
   () => savedViews.items,
 )
 
-// Second crumb only when the report *is* a saved view. "Report" then leads back
-// to the unfiltered report, which is what dropping the view means.
-useBreadcrumbs(() =>
-  activeView.value
-    ? [{ label: t('report.title'), to: '/report' }, { label: activeView.value.name }]
-    : [{ label: t('report.title') }],
-)
+// Under Reports. A last crumb only when the report *is* a saved view: "Detailed
+// report" then leads back to the unfiltered report, which is what dropping the
+// view means.
+useBreadcrumbs(() => {
+  const reports = { label: t('nav.reports'), to: '/reports' }
+  return activeView.value
+    ? [
+        reports,
+        { label: t('report.title'), to: '/reports/detailed' },
+        { label: activeView.value.name },
+      ]
+    : [reports, { label: t('report.title') }]
+})
 
 // A single leading slash only: rejects both a relative value (no route to land
 // on) and `//host/path`, which the browser treats as protocol-relative and

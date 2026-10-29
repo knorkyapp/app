@@ -72,23 +72,24 @@ describe('Tasks page (merged timer + tasks)', () => {
     expect(router.currentRoute.value.path).toMatch(/^\/client\/.+\/edit$/)
   })
 
-  it('opens the client dashboard from the heading itself, not just the button', async () => {
+  it("opens the client's reports from the heading itself, not just the button", async () => {
     const pinia = createPinia()
     setActivePinia(pinia)
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [
         { path: '/', component: { template: '<div />' } },
-        { path: '/client', component: { template: '<div />' } },
+        { path: '/reports', component: { template: '<div />' } },
       ],
     })
     const wrapper = mount(Tasks, { global: { plugins: [pinia, router] } })
     await router.isReady()
     await flushPromises()
 
-    await wrapper.find('[data-test="client-dashboard-link"]').trigger('click')
+    await wrapper.find('[data-test="client-reports-link"]').trigger('click')
     await flushPromises()
-    expect(router.currentRoute.value.path).toBe('/client')
+    expect(router.currentRoute.value.path).toBe('/reports')
+    expect(router.currentRoute.value.query.client).toBe(useViewStore().selectedClientId)
   })
 
   // The card is the only list view of a task, so a tag put on it in the drawer
@@ -1238,8 +1239,35 @@ describe('Tasks page (merged timer + tasks)', () => {
     expect(wrapper.text()).toContain('Freelance')
     expect(wrapper.find('[data-test="client-settings"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="edit-loose-project"]').exists()).toBe(true)
-    expect(wrapper.find('[data-test="client-dashboard"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="add-project"]').exists()).toBe(false)
+  })
+
+  it("opens a project's reports from its Reports button, for a project without a client", async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', component: { template: '<div />' } },
+        { path: '/reports', component: { template: '<div />' } },
+      ],
+    })
+    const repo = await getRepository()
+    const loose = await repo.createProject({
+      name: 'Freelance',
+      color: '#3300ff',
+      clientId: null,
+      workspaceId: 'w1',
+    })
+    useViewStore().selectLooseProject(loose.id)
+    const wrapper = mount(Tasks, { global: { plugins: [pinia, router] } })
+    await router.isReady()
+    await flushPromises()
+
+    await wrapper.find('[data-test="scope-reports"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/reports')
+    expect(router.currentRoute.value.query).toEqual({ project: loose.id })
   })
 
   it('renders a loose project selected while already on / (created after mount, no remount)', async () => {

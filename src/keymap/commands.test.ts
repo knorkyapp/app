@@ -85,6 +85,12 @@ describe('createCommands', () => {
     expect(d.settings.sidebarCollapsed).toBe(true)
   })
 
+  it('goes to Reports with the command that was the Dashboard', () => {
+    const d = deps()
+    createCommands(d).get('nav.dashboard')!.run()
+    expect(d.router.push).toHaveBeenCalledWith('/reports')
+  })
+
   it('navigates', () => {
     const d = deps()
     createCommands(d).get('nav.calendar')!.run()

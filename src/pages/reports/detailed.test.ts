@@ -8,13 +8,13 @@ import { useToastsStore } from '@/stores/toasts'
 import { useTasksStore } from '@/stores/tasks'
 import { useBreadcrumbsStore } from '@/stores/breadcrumbs'
 import { localDateKey } from '@/utils/contributions'
-import Report from './index.vue'
+import Report from './detailed.vue'
 import { APP_SLUG } from '@/config/app'
 
 const router: Router = createRouter({
   history: createMemoryHistory(),
   routes: [
-    { path: '/report', component: Report },
+    { path: '/reports/detailed', component: Report },
     { path: '/', component: { template: '<div />' } },
   ],
 })
@@ -267,7 +267,7 @@ async function mountReport(
     await repo.addBreak('d', '2026-08-15T12:00:00.000Z', '2026-08-15T12:45:00.000Z', '')
   }
 
-  await router.push({ path: '/report', query: opts.route ?? {} })
+  await router.push({ path: '/reports/detailed', query: opts.route ?? {} })
   await router.isReady()
   const wrapper = mount(Report, { global: { plugins: [pinia, router] } })
   await flushPromises()
@@ -353,7 +353,7 @@ describe('Report overview page', () => {
     })
 
     await router.push({
-      path: '/report',
+      path: '/reports/detailed',
       query: { from: '2026-08-01T00:00:00.000Z', to: '2026-09-01T00:00:00.000Z', group: 'client' },
     })
     await router.isReady()
@@ -421,14 +421,14 @@ describe('Report entry fetching', () => {
     const spy = vi.spyOn(repo, 'listEntries')
 
     await router.push({
-      path: '/report',
+      path: '/reports/detailed',
       query: { ...router.currentRoute.value.query, group: 'task' },
     })
     await flushPromises()
     expect(spy).not.toHaveBeenCalled()
 
     await router.push({
-      path: '/report',
+      path: '/reports/detailed',
       query: { ...router.currentRoute.value.query, mode: 'detailed' },
     })
     await flushPromises()
@@ -445,7 +445,7 @@ describe('Report entry fetching', () => {
     const spy = vi.spyOn(repo, 'listEntries')
 
     await router.push({
-      path: '/report',
+      path: '/reports/detailed',
       query: {
         ...router.currentRoute.value.query,
         from: '2020-01-01T00:00:00.000Z',
@@ -488,15 +488,20 @@ describe('Saved views on the report page', () => {
       withSavedView: true,
     })
     const crumbs = useBreadcrumbsStore()
-    expect(crumbs.items.map((c) => c.label)).toEqual(['Report'])
+    expect(crumbs.items.map((c) => c.label)).toEqual(['Reports', 'Detailed report'])
+    expect(crumbs.items[0].to).toBe('/reports')
 
     await wrapper.find('[data-test="views-toggle"]').trigger('click')
     await wrapper.find('[data-test="saved-view"]').trigger('click')
     await flushPromises()
 
-    expect(crumbs.items.map((c) => c.label)).toEqual(['Report', 'Old, filtered view'])
+    expect(crumbs.items.map((c) => c.label)).toEqual([
+      'Reports',
+      'Detailed report',
+      'Old, filtered view',
+    ])
     // the ancestor crumb drops back to the unfiltered report
-    expect(crumbs.items[0].to).toBe('/report')
+    expect(crumbs.items[1].to).toBe('/reports/detailed')
   })
 
   it('drops the view crumb once the report no longer matches any saved view', async () => {
@@ -510,7 +515,7 @@ describe('Saved views on the report page', () => {
     await wrapper.find('[data-test="mode-overview"]').trigger('click')
     await flushPromises()
 
-    expect(useBreadcrumbsStore().items.map((c) => c.label)).toEqual(['Report'])
+    expect(useBreadcrumbsStore().items.map((c) => c.label)).toEqual(['Reports', 'Detailed report'])
   })
 })
 

@@ -224,27 +224,27 @@ export const STATES = [
   },
   {
     name: 'day tasks',
-    route: '/dashboard',
+    route: '/reports',
     set: [
       {
-        target: 'DashboardView.vue',
+        target: 'ReportsOverview.vue',
         key: 'openDay',
         value: { key: '$today', date: '$today', ms: 3 * 3600_000 },
       },
     ],
-    reset: [{ target: 'DashboardView.vue', key: 'openDay', value: null }],
+    reset: [{ target: 'ReportsOverview.vue', key: 'openDay', value: null }],
   },
   {
     name: 'add time',
-    route: '/dashboard',
+    route: '/reports',
     set: [
       {
-        target: 'DashboardView.vue',
+        target: 'ReportsOverview.vue',
         key: 'adding',
         value: { dayKey: '$today', startMinutes: 9 * 60, durationMs: 3600_000 },
       },
     ],
-    reset: [{ target: 'DashboardView.vue', key: 'adding', value: null }],
+    reset: [{ target: 'ReportsOverview.vue', key: 'adding', value: null }],
   },
   {
     name: 'feedback',

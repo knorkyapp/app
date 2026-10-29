@@ -24,7 +24,7 @@ export interface MetaIndex {
  * stores load projects, clients and workspaces without soft-deleted rows, so
  * a missing ancestor here is a deleted one. Shared by `buildMetaIndex` (the
  * report/invoice path) and `useDashboardStats`'s own `metaOf` (the
- * `/report/[month]` page and its Lexware export), so the two cannot drift on
+ * `/reports/[month]` page and its Lexware export), so the two cannot drift on
  * what "resolves" means — time under a deleted client or workspace must not
  * reach a total or an invoice from either path.
  */

@@ -82,7 +82,7 @@ export function measure() {
 
 /**
  * Sets one piece of state: a component's setup state (`target` is its file
- * name, such as `DashboardView.vue`) or a Pinia store's (`store:<id>`). A
+ * name, such as `ReportsOverview.vue`) or a Pinia store's (`store:<id>`). A
  * value of `'$task'` or `'$today'`, also as an object's field, becomes the
  * first task's id or today's date. Returns 'ok', or why it could not.
  */

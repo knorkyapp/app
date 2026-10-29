@@ -12,7 +12,7 @@ const router: Router = createRouter({
   history: createMemoryHistory(),
   routes: [
     { path: '/', component: { template: '<div />' } },
-    { path: '/report', component: { template: '<div />' } },
+    { path: '/reports/detailed', component: { template: '<div />' } },
   ],
 })
 
@@ -69,7 +69,7 @@ describe('SidebarSavedViews', () => {
   it('links to the report URL the view describes, mode included', async () => {
     const wrapper = await mountViews('w1')
     const href = wrapper.find('a').attributes('href') ?? ''
-    expect(href).toContain('/report')
+    expect(href).toContain('/reports/detailed?')
     expect(href).toContain('from=2026-08-01')
     expect(href).toContain('group=project')
     expect(href).toContain('clients=acme')
