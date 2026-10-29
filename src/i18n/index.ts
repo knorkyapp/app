@@ -185,6 +185,7 @@ const en = {
     addClientHint: 'Use + to add a client',
     collapse: 'Collapse sidebar',
     expand: 'Expand sidebar',
+    more: 'More',
   },
   feedback: {
     open: 'Send feedback',
@@ -1822,6 +1823,7 @@ const de: typeof en = {
     addClientHint: 'Mit + einen Kunden hinzufügen',
     collapse: 'Seitenleiste einklappen',
     expand: 'Seitenleiste ausklappen',
+    more: 'Mehr',
   },
   feedback: {
     open: 'Feedback senden',

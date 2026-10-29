@@ -6,7 +6,7 @@ import { useBreadcrumbsStore } from '@/stores/breadcrumbs'
 import Breadcrumbs from '@/components/Breadcrumbs.vue'
 import SyncIndicator from '@/components/SyncIndicator.vue'
 import UpdateIndicator from '@/components/UpdateIndicator.vue'
-import PanelButtons from '@/components/PanelButtons.vue'
+import StatusBarMore from '@/components/StatusBarMore.vue'
 
 const ui = useUiStore()
 const mode = useSidebarMode()
@@ -61,10 +61,12 @@ const crumbs = useBreadcrumbsStore()
     <!-- only while signed in with sync on; renders nothing otherwise -->
     <SyncIndicator />
 
-    <!-- a phone has no room for the right rail: its panels open from here -->
-    <PanelButtons v-if="mode.isPhone.value" class="sb-panels" />
+    <!-- a phone has no room for the right rail, nor for a row of buttons
+         beside the path: the calendar, panels and history are one menu -->
+    <StatusBarMore v-if="mode.isPhone.value" />
 
     <RouterLink
+      v-else
       to="/history"
       class="sb-item"
       data-test="statusbar-history"

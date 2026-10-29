@@ -1,25 +1,13 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
 import { CircleDot, SlidersHorizontal } from '@lucide/vue'
 import { ISSUES_PANEL_ID, REPORT_PANEL_ID } from '@/panels/registry'
+import { usePanelToggle } from '@/composables/usePanelToggle'
 
-// The buttons that open the side panels: the right rail stacks them on a wide
-// screen, the status bar lines them up on a phone. Both work in the browser
-// too: there the issue trackers are reached through the account.
-const route = useRoute()
-const router = useRouter()
-
-const openPanel = computed(() => route.query.panel)
-
-// same-path navigation: the guard deliberately leaves these alone, which is what
-// lets a panel be closed at all
-function toggle(id: string): void {
-  void router.replace({
-    path: route.path,
-    query: { ...route.query, panel: openPanel.value === id ? undefined : id },
-  })
-}
+// The buttons that open the side panels, stacked in the right rail on a wide
+// screen; a phone has them in the status bar's "more" menu (StatusBarMore).
+// They work in the browser too: there the issue trackers are reached through
+// the account.
+const { openPanel, toggle } = usePanelToggle()
 </script>
 
 <template>
@@ -61,7 +49,7 @@ function toggle(id: string): void {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  /* the rail makes them larger (RightBar.vue); the phone's status bar keeps these */
+  /* the rail sets its own size (RightBar.vue) */
   width: var(--pb-size, 24px);
   height: var(--pb-size, 24px);
   border: none;
