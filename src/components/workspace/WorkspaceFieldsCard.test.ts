@@ -118,4 +118,15 @@ describe('WorkspaceFieldsCard', () => {
     expect(field.config.options.map((o) => o.label)).toEqual(['High'])
     expect(field.config.options[0].id).toBeTruthy()
   })
+
+  it('stops a field’s or an option’s name at the 60 characters it may have', async () => {
+    const w = await mountCard()
+    await add(w, 'Priority', 'select')
+    await rows(w)[0].find('[data-test="option-new"]').setValue('High')
+    await rows(w)[0].find('[data-test="option-add"]').trigger('click')
+    await flushPromises()
+    for (const sel of ['field-add-label', 'field-label', 'option-label', 'option-new']) {
+      expect(w.find(`[data-test="${sel}"]`).attributes('maxlength'), sel).toBe('60')
+    }
+  })
 })

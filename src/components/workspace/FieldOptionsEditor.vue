@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { Plus, X } from '@lucide/vue'
-import type { TaskFieldOption } from '@/domain/types'
+import { TASK_FIELD_LABEL_MAX, type TaskFieldOption } from '@/domain/types'
 import { uuid } from '@/utils/uuid'
 
 // A selection field's options: rename one where it stands, remove one, add
@@ -50,6 +50,7 @@ function add() {
         type="text"
         :value="o.label"
         data-test="option-label"
+        :maxlength="TASK_FIELD_LABEL_MAX"
         :aria-label="$t('taskFields.optionAria', { n: i + 1 })"
         @blur="rename(o, $event)"
         @keydown.enter="($event.target as HTMLInputElement).blur()"
@@ -70,6 +71,7 @@ function add() {
         v-model="newLabel"
         type="text"
         data-test="option-new"
+        :maxlength="TASK_FIELD_LABEL_MAX"
         :placeholder="$t('taskFields.optionPlaceholder')"
         :aria-label="$t('taskFields.optionPlaceholder')"
         @keydown.enter="add"

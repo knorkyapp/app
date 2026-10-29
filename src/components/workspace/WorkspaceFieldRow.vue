@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ChevronDown, ChevronUp, Trash2 } from '@lucide/vue'
-import type { TaskField, TaskFieldOption } from '@/domain/types'
+import { TASK_FIELD_LABEL_MAX, type TaskField, type TaskFieldOption } from '@/domain/types'
 import { useTaskFieldsStore } from '@/stores/taskFields'
 import { useToastsStore } from '@/stores/toasts'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
@@ -57,6 +57,7 @@ function remove() {
         class="label"
         :value="field.label"
         data-test="field-label"
+        :maxlength="TASK_FIELD_LABEL_MAX"
         :aria-label="$t('taskFields.labelAria')"
         @blur="rename"
         @keydown.enter="($event.target as HTMLInputElement).blur()"

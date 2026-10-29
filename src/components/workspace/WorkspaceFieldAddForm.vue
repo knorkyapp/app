@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { TASK_FIELD_TYPES, type TaskFieldType } from '@/domain/types'
+import { TASK_FIELD_LABEL_MAX, TASK_FIELD_TYPES, type TaskFieldType } from '@/domain/types'
 import { useTaskFieldsStore } from '@/stores/taskFields'
 
 // A new task field for the workspace: a name and a type. The type cannot
@@ -38,6 +38,7 @@ async function add() {
         v-model="label"
         type="text"
         data-test="field-add-label"
+        :maxlength="TASK_FIELD_LABEL_MAX"
         :placeholder="$t('taskFields.labelPlaceholder')"
         :aria-label="$t('taskFields.labelAria')"
         @keydown.enter="add"

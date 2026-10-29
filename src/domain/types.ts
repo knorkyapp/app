@@ -258,6 +258,9 @@ export interface NewTag {
 export const TASK_FIELD_TYPES = ['text', 'textarea', 'select'] as const
 export type TaskFieldType = (typeof TASK_FIELD_TYPES)[number]
 
+/** The most characters a task field's name, or an option's, may have. */
+export const TASK_FIELD_LABEL_MAX = 60
+
 /** One choice of a selection field. Values store the id, so a rename keeps them. */
 export interface TaskFieldOption {
   id: string
