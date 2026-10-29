@@ -32,6 +32,8 @@ const ui = useUiStore()
 }
 .brand {
   height: 30px;
+  /* on the rows' edge (--row-inset, AppSidebar) */
+  margin-left: var(--row-inset);
 }
 .close {
   width: 34px;

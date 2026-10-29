@@ -154,10 +154,12 @@ function pickAndFold(): void {
   gap: var(--space-2);
 }
 .ws-head {
+  /* tight around the name: "Mein Arbeitsbereich" fits the default width */
+  gap: var(--space-1);
   cursor: pointer;
   border-radius: var(--radius-sm);
-  padding: 2px 4px;
-  margin-left: -4px;
+  /* the menu at the right end brings its own room */
+  padding: 2px 0 2px var(--row-inset);
 }
 .ws-head:hover {
   background: var(--surface-hover);
@@ -178,7 +180,7 @@ function pickAndFold(): void {
 .ws-label {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1);
   margin-top: 0;
   min-width: 0;
   overflow: hidden;
@@ -187,7 +189,7 @@ function pickAndFold(): void {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
+  width: 14px;
   height: 18px;
   flex: 0 0 auto;
   color: var(--text-muted);

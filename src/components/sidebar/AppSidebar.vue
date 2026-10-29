@@ -131,6 +131,9 @@ useBackCloses(
   background: var(--surface);
   /* narrow at the sides: the names need the width more than the margin does */
   padding: var(--space-4) var(--space-2);
+  /* every row's content starts this far inside its own box, so the logo,
+     the Dashboard icon, a workspace's name and its clients share one edge */
+  --row-inset: var(--space-3);
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -146,7 +149,7 @@ nav {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--row-inset);
   border-radius: var(--radius);
   color: var(--text-muted);
   text-decoration: none;
