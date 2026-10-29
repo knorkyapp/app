@@ -828,6 +828,15 @@ Changing a synced table touches three places: a local migration (filling a new
 column from `_extra`), a server migration (additive, with a default), and the
 protocol fingerprint in `server/tests/schema_consistency.rs`.
 
+**A new synced table** reaches installed desktop builds that do not know it
+yet: they download its rows anyway, and PowerSync parks them in
+`ps_untyped` — moved out only for its own view tables, never for raw tables,
+and never downloaded again. So `db::open` hands every parked row of a known
+synced table to `src-tauri/src/sync/untyped.rs`, which moves it into its
+table before sync connects: parents first, in one transaction, with the CRUD
+triggers lifted so the rows are not queued to go back up. The web app needs
+nothing: a changed `schema.sql` rebuilds its database and downloads again.
+
 ## The PowerSync SDK
 
 The client uses the `powersync` crate directly, pinned at `=0.1.1`, not the

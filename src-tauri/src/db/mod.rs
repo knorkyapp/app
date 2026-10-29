@@ -98,7 +98,11 @@ pub async fn open<P: AsRef<Path>>(path: P) -> Result<Opened, String> {
     // The SDK initialises lazily on the first lease. Take one now so a failure
     // there is reported by `open`, where the launch can show it, and not by
     // whichever command happens to run first.
-    drop(db.writer().await.map_err(|e| e.to_string())?);
+    let writer = db.writer().await.map_err(|e| e.to_string())?;
+    // Rows an older build downloaded for a table it did not know yet: taken
+    // over before sync connects, or the tables would never see them.
+    crate::sync::untyped::adopt(&writer)?;
+    drop(writer);
     Ok(Opened { db, syncs: true })
 }
 

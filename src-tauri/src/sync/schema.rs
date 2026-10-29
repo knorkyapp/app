@@ -96,6 +96,14 @@ fn synced_columns(table: &str) -> Vec<&'static ColumnInfo> {
         .collect()
 }
 
+/// The columns a server row fills, each with schema.sql's default, if any.
+pub(crate) fn synced_column_defaults(table: &str) -> Vec<(String, Option<String>)> {
+    synced_columns(table)
+        .into_iter()
+        .map(|c| (c.name.clone(), c.default.clone()))
+        .collect()
+}
+
 /// Applies a server row. `ON CONFLICT DO UPDATE`, never `INSERT OR REPLACE`:
 /// REPLACE deletes first, and the delete fires `ON DELETE CASCADE`. A column
 /// the row lacks (an older server) falls back to schema.sql's default. Every
