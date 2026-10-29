@@ -31,7 +31,7 @@ async function mountSidebar(attachTo?: HTMLElement) {
     history: createMemoryHistory(),
     routes: [
       { path: '/', component: stub },
-      { path: '/dashboard', component: stub },
+      { path: '/reports', component: stub },
       { path: '/workspaces/new', component: stub },
       { path: '/clients/new', component: stub },
     ],
@@ -182,7 +182,15 @@ describe('AppSidebar workspace hint', () => {
     expect(wrapper.text()).not.toContain('No projects or clients here yet.')
   })
 
-  it('has no "+" for a new workspace next to Dashboard any more', async () => {
+  it('links to Reports with a bar-chart icon', async () => {
+    const { wrapper } = await mountSidebar()
+    const link = wrapper.find('a.navlink')
+    expect(link.attributes('href')).toBe('/reports')
+    expect(link.text()).toBe('Reports')
+    expect(link.find('svg').classes()).toContain('lucide-chart-column')
+  })
+
+  it('has no "+" for a new workspace next to Reports any more', async () => {
     const wrapper = await withProjects([])
     expect(wrapper.find('nav').findAll('button')).toHaveLength(0)
   })

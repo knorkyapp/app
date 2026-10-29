@@ -85,9 +85,12 @@ const crumbs = computed(() => {
     ? [
         { label: t('nav.clients'), to: '/clients', inTitleBar: true },
         { label: scopeClient.value.name, to: '/', inTitleBar: true },
-        { label: t('nav.dashboard'), to: '/client' },
+        {
+          label: t('nav.reports'),
+          to: `/reports?client=${encodeURIComponent(scopeClient.value.id)}`,
+        },
       ]
-    : [{ label: t('nav.dashboard'), to: '/dashboard' }]
+    : [{ label: t('nav.reports'), to: '/reports' }]
   return [...base, { label: t('nav.calendar') }]
 })
 

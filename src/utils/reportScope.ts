@@ -73,3 +73,21 @@ export function projectInScope(scope: ReportScope, project: Project | undefined)
   if (scope.projectId && project.id !== scope.projectId) return false
   return true
 }
+
+/** The app's current client and project tab, or project without a client. */
+export interface ViewSelection {
+  selectedClientId: string | null
+  selectedProjectId: 'all' | string
+  selectedLooseProjectId: string | null
+}
+
+/** What is open in the task list, as a report scope: where its Reports button leads. */
+export function scopeOfView(view: ViewSelection): ReportScope {
+  if (view.selectedLooseProjectId) return { ...ALL_SCOPE, projectId: view.selectedLooseProjectId }
+  if (!view.selectedClientId) return ALL_SCOPE
+  return {
+    ...ALL_SCOPE,
+    clientId: view.selectedClientId,
+    projectId: view.selectedProjectId === 'all' ? null : view.selectedProjectId,
+  }
+}

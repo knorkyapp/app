@@ -26,7 +26,7 @@ export const PANEL_REGISTRY: Record<string, PanelDefinition> = {
   report: {
     id: 'report',
     component: ReportView,
-    fullRoute: '/report',
+    fullRoute: '/reports/detailed',
     titleKey: 'report.title',
   },
 }

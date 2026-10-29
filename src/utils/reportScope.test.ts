@@ -6,6 +6,7 @@ import {
   normalizeScope,
   projectInScope,
   scopeFromQuery,
+  scopeOfView,
   scopeToQuery,
 } from './reportScope'
 
@@ -108,5 +109,29 @@ describe('normalizeScope', () => {
   it('keeps ids it cannot find yet', () => {
     const scope = { workspaceId: 'w9', clientId: 'c9', projectId: 'p9' }
     expect(normalizeScope(scope, projects, clients)).toEqual(scope)
+  })
+})
+
+describe('scopeOfView', () => {
+  const view = { selectedClientId: null, selectedProjectId: 'all', selectedLooseProjectId: null }
+
+  it('names the open client and its project tab', () => {
+    expect(scopeOfView({ ...view, selectedClientId: 'c1' })).toEqual(clientScope('c1'))
+    expect(scopeOfView({ ...view, selectedClientId: 'c1', selectedProjectId: 'p1' })).toEqual({
+      workspaceId: null,
+      clientId: 'c1',
+      projectId: 'p1',
+    })
+  })
+
+  it('names a project without a client', () => {
+    expect(scopeOfView({ ...view, selectedLooseProjectId: 'p9' })).toEqual({
+      ...ALL_SCOPE,
+      projectId: 'p9',
+    })
+  })
+
+  it('is everything when nothing is open', () => {
+    expect(scopeOfView(view)).toEqual(ALL_SCOPE)
   })
 })

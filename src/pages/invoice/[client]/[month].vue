@@ -42,7 +42,7 @@ onMounted(async () => {
 const canInvoice = isTauri()
 
 const reportPath = computed(
-  () => `/report/${monthKey.value}?client=${encodeURIComponent(clientId.value)}`,
+  () => `/reports/${monthKey.value}?client=${encodeURIComponent(clientId.value)}`,
 )
 
 /** Back to where the user came from; to the month's report on a direct visit. */

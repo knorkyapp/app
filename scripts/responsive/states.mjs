@@ -224,7 +224,7 @@ export const STATES = [
   },
   {
     name: 'day tasks',
-    route: '/dashboard',
+    route: '/reports',
     set: [
       {
         target: 'DashboardView.vue',
@@ -236,7 +236,7 @@ export const STATES = [
   },
   {
     name: 'add time',
-    route: '/dashboard',
+    route: '/reports',
     set: [
       {
         target: 'DashboardView.vue',

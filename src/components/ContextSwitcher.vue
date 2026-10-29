@@ -64,7 +64,7 @@ const placeholder = computed(() => {
 const labelTitle = computed(() => {
   const target = switcher.currentTarget.value
   if (target === 'client') return t('nav.openClient')
-  if (target === 'project') return t('nav.openProjectTasks')
+  if (target === 'project') return t('nav.openProject')
   return t('nav.switchContext')
 })
 </script>

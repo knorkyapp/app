@@ -7,6 +7,7 @@ import { __setRepository, getRepository } from '@/storage'
 import { useClientsStore } from '@/stores/clients'
 import { localDateKey } from '@/utils/contributions'
 import DashboardView from './DashboardView.vue'
+import { clientScope } from '@/utils/reportScope'
 
 async function seedEntry(taskId: string, hours: number) {
   const repo = await getRepository()
@@ -67,12 +68,12 @@ describe('DashboardView', () => {
 
   it('aggregates all clients when clientId is null', async () => {
     const wrapper = mount(DashboardView, {
-      props: { clientId: null },
+      props: { scope: clientScope(null) },
       global: { plugins: [createPinia()] },
     })
     await flushPromises()
 
-    expect(wrapper.text()).toContain('Dashboard')
+    expect(wrapper.find('h1').text()).toBe('Reports')
     // the header carries the days worked and nothing else — no tracked total,
     // and no earnings anywhere in the DOM
     expect(wrapper.find('[data-test="days-month"]').exists()).toBe(true)
@@ -83,7 +84,7 @@ describe('DashboardView', () => {
 
   it('filters to a single client when given an id', async () => {
     const wrapper = mount(DashboardView, {
-      props: { clientId: acmeId },
+      props: { scope: clientScope(acmeId) },
       global: { plugins: [createPinia()] },
     })
     await flushPromises()
@@ -96,7 +97,7 @@ describe('DashboardView', () => {
 
   it('switches the Activity view between graph and calendar', async () => {
     const wrapper = mount(DashboardView, {
-      props: { clientId: null },
+      props: { scope: clientScope(null) },
       global: {
         plugins: [createPinia()],
         stubs: { CalendarView: { template: '<div data-test="calendar-stub" />' } },
@@ -116,7 +117,7 @@ describe('DashboardView', () => {
 
   it('opens the add-time form from a day in its calendar', async () => {
     const wrapper = mount(DashboardView, {
-      props: { clientId: null },
+      props: { scope: clientScope(null) },
       global: {
         plugins: [createPinia()],
         stubs: {
@@ -139,7 +140,7 @@ describe('DashboardView', () => {
 
   it('prompts when the filtered client is unknown', async () => {
     const wrapper = mount(DashboardView, {
-      props: { clientId: 'nope' },
+      props: { scope: clientScope('nope') },
       global: { plugins: [createPinia()] },
     })
     await flushPromises()
@@ -157,7 +158,7 @@ async function mountView(clientId: string) {
   setActivePinia(pinia)
   await useClientsStore().loadAll()
   const wrapper = mount(DashboardView, {
-    props: { clientId },
+    props: { scope: clientScope(clientId) },
     global: { plugins: [pinia, router], stubs: { CalendarView: true, ContributionGraph: true } },
   })
   await flushPromises()
@@ -199,7 +200,7 @@ describe('DashboardView month report navigation', () => {
       history: createMemoryHistory(),
       routes: [
         { path: '/', component: { template: '<div />' } },
-        { path: '/report', component: { template: '<div />' } },
+        { path: '/reports/:month', component: { template: '<div />' } },
       ],
     })
 
@@ -225,7 +226,7 @@ describe('DashboardView month report navigation', () => {
     const pinia = createPinia()
     setActivePinia(pinia)
     const wrapper = mount(DashboardView, {
-      props: { clientId },
+      props: { scope: clientScope(clientId) },
       global: {
         plugins: [pinia, reportRouter],
         stubs: { CalendarView: true, ContributionGraph: true },
@@ -246,7 +247,7 @@ describe('DashboardView month report navigation', () => {
     const call = pushSpy.mock.calls[0][0] as { path: string; query: Record<string, string> }
     // the month key comes from the activity tree, so derive the expectation the
     // same way rather than hardcoding a month that rots
-    expect(call.path).toBe(`/report/${localDateKey(new Date()).slice(0, 7)}`)
+    expect(call.path).toBe(`/reports/${localDateKey(new Date()).slice(0, 7)}`)
     expect(call.query.client).toBeUndefined()
   })
 

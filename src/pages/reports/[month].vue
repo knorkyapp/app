@@ -20,7 +20,7 @@ import { isTauri } from '@/storage'
 import MonthReportCard from '@/components/report/MonthReportCard.vue'
 import type { ClientReport } from '@/utils/monthReport'
 
-const route = useRoute('/report/[month]')
+const route = useRoute('/reports/[month]')
 const router = useRouter()
 const { t } = useI18n()
 const settings = useSettingsStore()
@@ -49,7 +49,7 @@ function openFlexibleReport() {
     ...presetRange('thisMonth', anchor),
     clientIds: scopeClientId.value ? [scopeClientId.value] : undefined,
   }
-  router.push({ path: '/report', query: routeQueryFrom(query, ['client'], 'overview') })
+  router.push({ path: '/reports/detailed', query: routeQueryFrom(query, ['client'], 'overview') })
 }
 
 // worked-time display format, cycled by clicking the Aufwand column: hm → clock → decimal,
@@ -116,9 +116,12 @@ const crumbs = computed(() => {
     ? [
         { label: t('nav.clients'), to: '/clients', inTitleBar: true },
         { label: scopeClient.value.name, to: '/', inTitleBar: true },
-        { label: t('nav.dashboard'), to: '/client' },
+        {
+          label: t('nav.reports'),
+          to: `/reports?client=${encodeURIComponent(scopeClient.value.id)}`,
+        },
       ]
-    : [{ label: t('nav.dashboard'), to: '/dashboard' }]
+    : [{ label: t('nav.reports'), to: '/reports' }]
   return [...base, { label: monthLabel.value }]
 })
 

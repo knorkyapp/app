@@ -63,7 +63,7 @@ export function useDashboardStats(scope: () => ReportScope) {
 
   // A task's project, client and workspace, as the report engine sees them.
   // Same ancestor rule as `buildMetaIndex`: a deleted client or workspace
-  // drops the task here too, or this page and `/report/[month]` with its
+  // drops the task here too, or this page and `/reports/[month]` with its
   // Lexware export would price time the flexible report treats as unresolved.
   const entryMetaOf = (taskId: string): EntryMeta | undefined => {
     const task = tasks.lookup.get(taskId)

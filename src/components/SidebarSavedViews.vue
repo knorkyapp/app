@@ -38,7 +38,7 @@ function toggle() {
 // a saved view already *is* a location. That buys middle-click, back/forward
 // and copy-link for free, and keeps this component free of the report's stores.
 function target(view: SavedView) {
-  return { path: '/report', query: routeQueryFrom(view.query, view.groupBy, view.mode) }
+  return { path: '/reports/detailed', query: routeQueryFrom(view.query, view.groupBy, view.mode) }
 }
 </script>
 

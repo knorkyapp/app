@@ -6,6 +6,7 @@ import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
 import { localDateKey } from '@/utils/contributions'
 import Report from './[month].vue'
+import { useBreadcrumbsStore } from '@/stores/breadcrumbs'
 
 vi.mock('@/storage', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/storage')>()),
@@ -24,11 +25,10 @@ vi.mock('@/integrations/secrets', () => ({
 const router: Router = createRouter({
   history: createMemoryHistory(),
   routes: [
-    { path: '/report/:month', component: Report },
-    { path: '/report', component: { template: '<div />' } },
+    { path: '/reports/:month', component: Report },
+    { path: '/reports/detailed', component: { template: '<div />' } },
     { path: '/invoice/:client/:month', component: { template: '<div />' } },
-    { path: '/dashboard', component: { template: '<div />' } },
-    { path: '/client', component: { template: '<div />' } },
+    { path: '/reports', component: { template: '<div />' } },
     { path: '/clients', component: { template: '<div />' } },
     { path: '/', component: { template: '<div />' } },
   ],
@@ -91,7 +91,7 @@ describe('Month report page', () => {
 
   it('renders a per-client table with task, project subline, worked and total', async () => {
     await seedClient('Acme', 'Build login', 'Website', 2)
-    const wrapper = await mountReport('/report/2026-07', pinia)
+    const wrapper = await mountReport('/reports/2026-07', pinia)
 
     const tables = wrapper.findAll('[data-test="report-table"]')
     expect(tables).toHaveLength(1)
@@ -109,7 +109,7 @@ describe('Month report page', () => {
 
   it('cycles the Aufwand time format from the column header (hm → clock → decimal → hm)', async () => {
     await seedClient('Acme', 'Build login', 'Website', 2)
-    const wrapper = await mountReport('/report/2026-07', pinia)
+    const wrapper = await mountReport('/reports/2026-07', pinia)
     const header = () => wrapper.get('[data-test="worked-header"]')
     const value = () => wrapper.find('[data-test="worked-value"]')
     expect(value().text()).toBe('2h 0m')
@@ -123,7 +123,7 @@ describe('Month report page', () => {
 
   it('does not switch the format when the time itself is clicked', async () => {
     await seedClient('Acme', 'Build login', 'Website', 2)
-    const wrapper = await mountReport('/report/2026-07', pinia)
+    const wrapper = await mountReport('/reports/2026-07', pinia)
     await wrapper.get('[data-test="worked-value"]').trigger('click')
     expect(wrapper.get('[data-test="worked-value"]').text()).toBe('2h 0m')
     await wrapper.get('[data-test="report-total"]').trigger('click')
@@ -132,7 +132,7 @@ describe('Month report page', () => {
 
   it('copies the report as CSV (header + a row per task)', async () => {
     await seedClient('Acme', 'Build login', 'Website', 2)
-    const wrapper = await mountReport('/report/2026-07', pinia)
+    const wrapper = await mountReport('/reports/2026-07', pinia)
     await wrapper.find('[data-test="copy-csv"]').trigger('click')
     await flushPromises()
     expect(writeText).toHaveBeenCalledTimes(1)
@@ -144,13 +144,13 @@ describe('Month report page', () => {
 
   it('shows earned money in the total row', async () => {
     await seedClient('Acme', 'Build login', 'Website', 2, 10_000) // 100/h × 2h = 200
-    const wrapper = await mountReport('/report/2026-07', pinia)
+    const wrapper = await mountReport('/reports/2026-07', pinia)
     expect(wrapper.find('[data-test="report-earned"]').text()).toContain('200')
   })
 
   it('toggles the project subline on and off', async () => {
     await seedClient('Acme', 'Build login', 'Website', 2)
-    const wrapper = await mountReport('/report/2026-07', pinia)
+    const wrapper = await mountReport('/reports/2026-07', pinia)
     expect(wrapper.text()).not.toContain('Website') // hidden by default
     await wrapper.find('[data-test="toggle-projects"]').setValue(true)
     expect(wrapper.text()).toContain('Website')
@@ -160,7 +160,7 @@ describe('Month report page', () => {
 
   it('opens the task sidebar when a task is clicked', async () => {
     await seedClient('Acme', 'Build login', 'Website', 2)
-    const wrapper = await mountReport('/report/2026-07', pinia)
+    const wrapper = await mountReport('/reports/2026-07', pinia)
     expect(wrapper.find('[data-test="task-drawer"]').exists()).toBe(false)
     await wrapper.find('[data-test="report-task-open"]').trigger('click')
     await flushPromises()
@@ -172,7 +172,7 @@ describe('Month report page', () => {
 
   it('drops time deleted in the task sidebar from the report', async () => {
     await seedClient('Acme', 'Build login', 'Website', 2)
-    const wrapper = await mountReport('/report/2026-07', pinia)
+    const wrapper = await mountReport('/reports/2026-07', pinia)
     await wrapper.find('[data-test="report-task-open"]').trigger('click')
     await flushPromises()
 
@@ -196,7 +196,7 @@ describe('Month report page', () => {
       url: 'https://linear.app/x/issue/ENG-42',
     })
     await seedClient('Globex', 'Unlinked work', 'API', 1)
-    const w = await mountReport('/report/2026-07', pinia)
+    const w = await mountReport('/reports/2026-07', pinia)
 
     // only the linked task carries an issue line, and it shares the title's cell
     const ids = w.findAll('[data-test="report-issue"]')
@@ -212,7 +212,7 @@ describe('Month report page', () => {
 
   it('leads the task name with its copy button', async () => {
     await seedClient('Acme', 'Build login', 'Website', 2)
-    const w = await mountReport('/report/2026-07', pinia)
+    const w = await mountReport('/reports/2026-07', pinia)
     const title = w.get('[data-test="report-task-open"]')
     const line = title.element.closest('.title-cell')
     const copy = line?.querySelector('[data-test="copy-btn"]')
@@ -224,7 +224,7 @@ describe('Month report page', () => {
 
   it('copies the amount from a button after the amount', async () => {
     await seedClient('Acme', 'Build login', 'Website', 2, 10_000) // 100/h × 2h = 200
-    const w = await mountReport('/report/2026-07', pinia)
+    const w = await mountReport('/reports/2026-07', pinia)
     const cell = w.get('[data-test="report-row-amount"]')
     const amount = cell.get('[data-test="amount-value"]').text()
     const copy = cell.element.querySelector('.amount-cell')?.lastElementChild
@@ -240,7 +240,7 @@ describe('Month report page', () => {
       identifier: '#17',
       url: 'https://github.com/a/b/issues/17',
     })
-    const w = await mountReport('/report/2026-07', pinia)
+    const w = await mountReport('/reports/2026-07', pinia)
     await w.get('[data-test="copy-csv"]').trigger('click')
     const csv = writeText.mock.calls[0][0] as string
     expect(csv.split(/\r\n/)[1]).toContain('#17')
@@ -248,13 +248,13 @@ describe('Month report page', () => {
 
   it('does not show the CSV button when the month is empty', async () => {
     await seedClient('Acme', 'Build login', 'Website', 2)
-    const wrapper = await mountReport('/report/2026-01', pinia)
+    const wrapper = await mountReport('/reports/2026-01', pinia)
     expect(wrapper.find('[data-test="copy-csv"]').exists()).toBe(false)
   })
 
   it('shows an empty state for a month with no tracked tasks', async () => {
     await seedClient('Acme', 'Build login', 'Website', 2)
-    const wrapper = await mountReport('/report/2026-01', pinia)
+    const wrapper = await mountReport('/reports/2026-01', pinia)
     expect(wrapper.find('[data-test="report-empty"]').exists()).toBe(true)
     expect(wrapper.findAll('[data-test="report-table"]')).toHaveLength(0)
   })
@@ -263,10 +263,10 @@ describe('Month report page', () => {
     const acme = await seedClient('Acme', 'Build login', 'Website', 2)
     await seedClient('Globex', 'Deploy', 'API', 3)
 
-    const all = await mountReport('/report/2026-07', pinia)
+    const all = await mountReport('/reports/2026-07', pinia)
     expect(all.findAll('[data-test="report-table"]')).toHaveLength(2)
 
-    const scoped = await mountReport(`/report/2026-07?client=${acme.id}`, pinia)
+    const scoped = await mountReport(`/reports/2026-07?client=${acme.id}`, pinia)
     const tables = scoped.findAll('[data-test="report-table"]')
     expect(tables).toHaveLength(1)
     expect(tables[0].text()).toContain('Acme')
@@ -299,22 +299,34 @@ describe('Month report page', () => {
       note: '',
     })
 
-    const wrapper = await mountReport('/report/2026-07', pinia)
+    const wrapper = await mountReport('/reports/2026-07', pinia)
     // one hour at the project's 90.00, not the client's 60.00
     const earned = wrapper.find('[data-test="report-earned"]').text()
     expect(earned).toContain('90')
     expect(earned).not.toContain('60')
   })
 
+  it("leads back to the client's Reports through the trail", async () => {
+    const acme = await seedClient('Acme', 'Build login', 'Website', 2)
+    await mountReport(`/reports/2026-07?client=${acme.id}`, pinia)
+    const reports = useBreadcrumbsStore().items.find((c) => c.label === 'Reports')
+    expect(reports?.to).toBe(`/reports?client=${acme.id}`)
+  })
+
+  it('leads back to all Reports without a client', async () => {
+    await mountReport('/reports/2026-07', pinia)
+    expect(useBreadcrumbsStore().items[0]).toMatchObject({ label: 'Reports', to: '/reports' })
+  })
+
   it('hands the month and client scope to the flexible report', async () => {
     const acme = await seedClient('Acme', 'Build login', 'Website', 2)
-    const wrapper = await mountReport(`/report/2026-07?client=${acme.id}`, pinia)
+    const wrapper = await mountReport(`/reports/2026-07?client=${acme.id}`, pinia)
     const push = vi.spyOn(router, 'push')
 
     await wrapper.find('[data-test="open-flexible"]').trigger('click')
 
     const call = push.mock.calls[0][0] as { path: string; query: Record<string, string> }
-    expect(call.path).toBe('/report')
+    expect(call.path).toBe('/reports/detailed')
     expect(call.query.group).toBe('client')
     expect(call.query.clients).toBe(acme.id)
     // the same local month the page is showing, so the numbers carry over
@@ -324,7 +336,7 @@ describe('Month report page', () => {
 
   it('offers the flexible report even when the month is empty', async () => {
     await seedClient('Acme', 'Build login', 'Website', 2)
-    const wrapper = await mountReport('/report/2026-01', pinia)
+    const wrapper = await mountReport('/reports/2026-01', pinia)
     expect(wrapper.find('[data-test="report-empty"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="open-flexible"]').exists()).toBe(true)
   })
@@ -343,7 +355,7 @@ describe('invoice export', () => {
     setActivePinia(pinia)
     __setRepository(createMemoryAdapter())
     await seedClient('Acme', 'Build the thing', 'P', 2, 9500)
-    const wrapper = await mountReport('/report/2026-07', pinia)
+    const wrapper = await mountReport('/reports/2026-07', pinia)
     expect(wrapper.find('[data-test="create-invoice"]').exists()).toBe(true)
   })
 
@@ -352,7 +364,7 @@ describe('invoice export', () => {
     setActivePinia(pinia)
     __setRepository(createMemoryAdapter())
     const acme = await seedClient('Acme', 'Build the thing', 'P', 2, 9500)
-    const wrapper = await mountReport('/report/2026-07', pinia)
+    const wrapper = await mountReport('/reports/2026-07', pinia)
     await wrapper.find('[data-test="create-invoice"]').trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.fullPath).toBe(`/invoice/${acme.id}/2026-07`)
@@ -364,7 +376,7 @@ describe('invoice export', () => {
     setActivePinia(pinia)
     __setRepository(createMemoryAdapter())
     await seedClient('Acme', 'Build the thing', 'P', 2, 9500)
-    const wrapper = await mountReport('/report/2026-07', pinia)
+    const wrapper = await mountReport('/reports/2026-07', pinia)
     expect(wrapper.find('[data-test="create-invoice"]').exists()).toBe(false)
   })
 })

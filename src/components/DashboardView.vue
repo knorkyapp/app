@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { useClientsStore } from '@/stores/clients'
 import { useTasksStore } from '@/stores/tasks'
 import { useDashboardStats } from '@/composables/useDashboardStats'
-import { clientScope } from '@/utils/reportScope'
+import type { ReportScope } from '@/utils/reportScope'
 import StatsBar from '@/components/StatsBar.vue'
 import WorkGoalCard from '@/components/WorkGoalCard.vue'
 import ContributionGraph from '@/components/ContributionGraph.vue'
@@ -18,20 +18,21 @@ import { refreshAfterTimeEdit } from '@/composables/refreshAfterTimeEdit'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
 import type { DayNode } from '@/utils/activityTree'
 
-// `clientId` = null aggregates all clients; a value filters to that one.
-const props = defineProps<{ clientId: string | null }>()
+// What to add up: a workspace, client and/or project, or everything.
+const props = defineProps<{ scope: ReportScope }>()
+const clientId = computed(() => props.scope.clientId)
 
 const { t } = useI18n()
 const router = useRouter()
 const clients = useClientsStore()
 const tasks = useTasksStore()
 const client = computed(() =>
-  props.clientId ? (clients.lookup.get(props.clientId) ?? null) : null,
+  clientId.value ? (clients.lookup.get(clientId.value) ?? null) : null,
 )
 const hasGoal = computed(() => (client.value?.goals.length ?? 0) > 0)
 
 const { stats, daily, tasksForDay, calendarEvents, weekMs, monthMs, reload } = useDashboardStats(
-  () => clientScope(props.clientId),
+  () => props.scope,
 )
 
 // Activity view switch: contribution graph (default) or calendar
@@ -43,7 +44,7 @@ const taskCountLabel = (n: number) =>
 function goFullCalendar() {
   router.push({
     path: '/calendar',
-    query: props.clientId ? { client: props.clientId } : {},
+    query: clientId.value ? { client: clientId.value } : {},
   })
 }
 
@@ -75,8 +76,8 @@ function openTaskDrawer(taskId: string) {
 // links on to /report for anything the fixed monthly view cannot express.
 function goMonthReport(monthKey: string) {
   router.push({
-    path: `/report/${monthKey}`,
-    query: props.clientId ? { client: props.clientId } : {},
+    path: `/reports/${monthKey}`,
+    query: clientId.value ? { client: clientId.value } : {},
   })
 }
 
@@ -85,9 +86,9 @@ const crumbs = computed(() =>
     ? [
         { label: t('nav.clients'), to: '/clients', inTitleBar: true },
         { label: client.value.name, to: '/', inTitleBar: true },
-        { label: t('nav.dashboard') },
+        { label: t('nav.reports') },
       ]
-    : [{ label: t('nav.dashboard') }],
+    : [{ label: t('nav.reports') }],
 )
 
 useBreadcrumbs(crumbs)
@@ -102,7 +103,7 @@ clients.loadAll()
 
     <template v-else>
       <header class="ov-head">
-        <h1>{{ client ? client.name : $t('nav.dashboard') }}</h1>
+        <h1>{{ client ? client.name : $t('nav.reports') }}</h1>
         <StatsBar :stats="stats" />
       </header>
 
