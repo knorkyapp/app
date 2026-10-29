@@ -6,6 +6,9 @@ page.
 
 ## Unreleased
 
+- In a narrow window, the calendar can now be reached: the bottom bar has
+  a "⋯" button whose menu opens the calendar, the issues and report
+  panels, and the history. The path on the left has more room for itself.
 - The calendar shows what the week adds up to: each day's hours under its
   name, and above the calendar the total of the week, day or month on
   screen, what it earned (blurred until you click it), and how it split
