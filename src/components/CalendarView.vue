@@ -7,7 +7,7 @@ import enLocale from 'vue-cal/dist/i18n/en.es.js'
 import { useSettingsStore } from '@/stores/settings'
 import { useFormat } from '@/composables/useFormat'
 import { useIsPhone } from '@/composables/useIsPhone'
-import { useCalendarScroll } from '@/composables/useCalendarScroll'
+import { DEFAULT_HOURS, visibleHours } from '@/utils/calendarHours'
 import {
   groupIntoBlocks,
   buildDayCountEvents,
@@ -112,12 +112,18 @@ function onBlockTask(taskId: string) {
   emit('select', taskId)
 }
 
-const calRef = ref<{ $el?: Element } | null>(null)
-const { scrollToWork } = useCalendarScroll(calRef, () => props.events.map((e) => e.start), HOUR_PX)
+// The day's clock runs from an hour before the shown week's first work to an
+// hour after its last, so there is no empty night to scroll past.
+const shownRange = ref<{ from: Date; to: Date } | null>(null)
+const hours = computed(() =>
+  shownRange.value
+    ? visibleHours(props.events, shownRange.value.from, shownRange.value.to)
+    : DEFAULT_HOURS,
+)
 function onViewChange(e: { view?: string; startDate?: Date; endDate?: Date }) {
   if (e?.view) currentView.value = e.view
   openBlock.value = null
-  void scrollToWork(e ?? {})
+  if (e?.startDate && e?.endDate) shownRange.value = { from: e.startDate, to: e.endDate }
 }
 
 // vue-cal hands over the time under the cursor. The week and day views have a
@@ -162,7 +168,6 @@ function onDragCreate(event: { start: Date; end: Date }) {
 
 <template>
   <VueCal
-    ref="calRef"
     class="app-cal"
     :class="{ clickable, addable }"
     :style="{ height }"
@@ -171,8 +176,8 @@ function onDragCreate(event: { start: Date; end: Date }) {
     :disable-views="disabledViews"
     :events="vcEvents"
     events-on-month-view="short"
-    :time-from="0"
-    :time-to="24 * 60"
+    :time-from="hours.from * 60"
+    :time-to="hours.to * 60"
     :time-step="60"
     :time-cell-height="HOUR_PX"
     :min-event-width="0"
