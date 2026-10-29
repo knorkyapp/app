@@ -16,6 +16,12 @@ import { effectiveCurrency, effectiveRateCents } from '@/utils/report/rate'
 import { ancestryResolves } from '@/utils/report/meta'
 import type { EntryMeta } from '@/utils/report/types'
 import { buildCalendarEvents, type CalEvent } from '@/utils/calendarEvents'
+import {
+  summarizeRange,
+  type RangeSummary,
+  type SpanOwner,
+  type WorkedSpan,
+} from '@/utils/calendarSummary'
 import type { TimeEntry } from '@/domain/types'
 import { useTimerStore } from '@/stores/timer'
 import { useElapsed } from '@/composables/useElapsed'
@@ -133,6 +139,38 @@ export function useDashboardStats(clientId: () => string | null) {
     )
   })
 
+  // What the week, day or month on the calendar adds up to (same client
+  // scope): the time, each project's share and the money. A running timer
+  // counts live, as in `daily`, so the day headings and this agree.
+  const spanOwnerOf = (taskId: string): SpanOwner | undefined => {
+    const task = tasks.lookup.get(taskId)
+    if (!task) return undefined
+    const owner = ownerOf(taskId)
+    return {
+      projectId: task.projectId,
+      rateCents: owner?.rateCents ?? 0,
+      currency: owner ? (clients.lookup.get(owner.clientId)?.currency ?? null) : null,
+    }
+  }
+  function rangeSummary(range: Range): RangeSummary {
+    const filter = clientId()
+    const keep = (taskId: string) => filter === null || ownerOf(taskId)?.clientId === filter
+    const spans: WorkedSpan[] = []
+    for (const e of entries.value) {
+      if (e.endTime === null || !keep(e.taskId)) continue
+      spans.push({ taskId: e.taskId, startMs: Date.parse(e.startTime), ms: e.durationMs })
+    }
+    for (const e of timer.runningEntries) {
+      if (!keep(e.taskId)) continue
+      spans.push({
+        taskId: e.taskId,
+        startMs: Date.parse(e.startTime),
+        ms: timer.liveCreditedFor(e.id, now.value),
+      })
+    }
+    return summarizeRange(spans, range, spanOwnerOf)
+  }
+
   // grouped task report for a given local month ("YYYY-MM"), same client scope;
   // one table per client, tasks aggregated + longest-first.
   //
@@ -203,5 +241,15 @@ export function useDashboardStats(clientId: () => string | null) {
   // needs its own re-fetch here.
   watch(() => sync.revision, reload)
 
-  return { stats, daily, tasksForDay, monthReport, calendarEvents, weekMs, monthMs, reload }
+  return {
+    stats,
+    daily,
+    tasksForDay,
+    monthReport,
+    calendarEvents,
+    rangeSummary,
+    weekMs,
+    monthMs,
+    reload,
+  }
 }

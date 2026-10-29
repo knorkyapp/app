@@ -147,6 +147,7 @@ clients.loadAll()
             :clickable="false"
             :task-label="taskCountLabel"
             :addable="true"
+            :daily-ms="daily"
             @add-time="openAddTime"
           />
           <button

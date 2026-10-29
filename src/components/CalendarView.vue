@@ -29,13 +29,23 @@ const props = withDefaults(
     taskLabel?: (count: number) => string
     /** a click on a day asks to add time there (`addTime`) */
     addable?: boolean
+    /** time worked per local day ("YYYY-MM-DD"), shown under the week's day names */
+    dailyMs?: Map<string, number>
   }>(),
-  { clickable: false, height: '560px', taskLabel: undefined, addable: false },
+  {
+    clickable: false,
+    height: '560px',
+    taskLabel: undefined,
+    addable: false,
+    dailyMs: undefined,
+  },
 )
 const emit = defineEmits<{
   select: [string]
   /** `durationMs` when a span was dragged out, not when a point was clicked */
   addTime: [dayKey: string, startMinutes: number, durationMs?: number]
+  /** the view and the days it shows, `to` exclusive, on every change */
+  range: [view: string, from: Date, to: Date]
 }>()
 
 const settings = useSettingsStore()
@@ -123,7 +133,20 @@ const hours = computed(() =>
 function onViewChange(e: { view?: string; startDate?: Date; endDate?: Date }) {
   if (e?.view) currentView.value = e.view
   openBlock.value = null
-  if (e?.startDate && e?.endDate) shownRange.value = { from: e.startDate, to: e.endDate }
+  if (!e?.startDate || !e?.endDate) return
+  shownRange.value = { from: e.startDate, to: e.endDate }
+  // vue-cal's end is the last day's 23:59; the day after it starts the next range
+  const to = new Date(e.endDate)
+  to.setHours(0, 0, 0, 0)
+  to.setDate(to.getDate() + 1)
+  emit('range', currentView.value, e.startDate, to)
+}
+
+const headingName = (heading: { label: string; date?: Date }, view: string) =>
+  view === 'week' && heading.date ? `${heading.label} ${heading.date.getDate()}` : heading.label
+const dayTotal = (date: Date) => {
+  const ms = props.dailyMs?.get(localDateKey(date)) ?? 0
+  return ms > 0 ? fmt.duration(ms) : ''
 }
 
 // vue-cal hands over the time under the cursor. The week and day views have a
@@ -195,6 +218,18 @@ function onDragCreate(event: { start: Date; end: Date }) {
     @view-change="onViewChange"
     @ready="onViewChange"
   >
+    <!-- a month's headings are weekdays, not days: no date, no total -->
+    <template #weekday-heading="{ heading, view }">
+      <span class="day-head">
+        <span class="day-name">{{ headingName(heading, view.id) }}</span>
+        <span
+          v-if="dailyMs && view.id === 'week' && heading.date"
+          class="day-total"
+          data-test="day-total"
+          >{{ dayTotal(heading.date) }}</span
+        >
+      </span>
+    </template>
     <template #event="{ event, view }">
       <CalendarBlock
         :title="event.title"
@@ -222,6 +257,31 @@ function onDragCreate(event: { start: Date; end: Date }) {
 <style scoped>
 .app-cal {
   font: inherit;
+}
+/* the week's day names, each with the time worked that day below it */
+.app-cal :deep(.vuecal__heading) {
+  height: auto;
+  min-height: 2.8em;
+}
+.day-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+}
+.day-name,
+.day-total {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.day-total {
+  min-height: 1.2em;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
 }
 /* hide vue-cal's "no events" placeholder text */
 .app-cal :deep(.vuecal__no-event) {
