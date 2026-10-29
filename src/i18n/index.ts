@@ -258,6 +258,10 @@ const en = {
     deleteHint:
       'Permanently remove this workspace and all of its clients, projects, tasks, and time.',
     emptyClients: 'No projects or clients here yet.',
+    // the small buttons right under that line
+    emptyAddProject: 'Project',
+    emptyAddClient: 'Client',
+    newClient: 'New client',
     addProject: 'Add project',
     newProject: 'New project',
     menu: 'Workspace actions',
@@ -1878,6 +1882,9 @@ const de: typeof en = {
     deleteHint:
       'Diesen Arbeitsbereich und alle Kunden, Projekte, Aufgaben und Zeiten dauerhaft entfernen.',
     emptyClients: 'Noch keine Projekte oder Kunden.',
+    emptyAddProject: 'Projekt',
+    emptyAddClient: 'Kunde',
+    newClient: 'Neuer Kunde',
     addProject: 'Projekt hinzufügen',
     newProject: 'Neues Projekt',
     menu: 'Arbeitsbereich-Aktionen',

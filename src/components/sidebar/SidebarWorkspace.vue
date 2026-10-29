@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronRight } from '@lucide/vue'
+import { ChevronRight, Plus } from '@lucide/vue'
 import { useViewStore } from '@/stores/view'
 import { useSidebarNavigation } from '@/composables/useSidebarNavigation'
 import { useDataLoading } from '@/composables/useDataLoading'
@@ -11,18 +11,23 @@ import SidebarSavedViews from '@/components/SidebarSavedViews.vue'
 import SidebarEntityRow from './SidebarEntityRow.vue'
 import LoadingHint from '@/components/LoadingHint.vue'
 
-// One workspace in the sidebar: its head (select, fold, drag, menu) and, while
-// unfolded, its clients, loose projects and saved views.
-defineProps<{ workspace: Workspace; tree: SidebarTree }>()
+// One workspace in the sidebar: its head (a click selects and folds it; drag,
+// menu) and, while unfolded, its clients, loose projects and saved views.
+const props = defineProps<{ workspace: Workspace; tree: SidebarTree }>()
 const emit = defineEmits<{ 'add-project': [] }>()
 
 const view = useViewStore()
 const nav = useSidebarNavigation()
 const loading = useDataLoading()
+
+function pickAndFold(): void {
+  nav.pickWorkspace(props.workspace.id)
+  props.tree.toggleCollapsed(props.workspace.id)
+}
 </script>
 
 <template>
-  <div class="ws-section">
+  <div class="ws-section" :class="{ folded: tree.isCollapsed(workspace.id) }">
     <div
       class="section-head ws-head"
       :class="{
@@ -33,9 +38,10 @@ const loading = useDataLoading()
       draggable="true"
       role="button"
       tabindex="0"
-      @click="nav.pickWorkspace(workspace.id)"
-      @keydown.enter.prevent="nav.pickWorkspace(workspace.id)"
-      @keydown.space.prevent="nav.pickWorkspace(workspace.id)"
+      :aria-expanded="!tree.isCollapsed(workspace.id)"
+      @click="pickAndFold"
+      @keydown.enter.prevent="pickAndFold"
+      @keydown.space.prevent="pickAndFold"
       @dragstart="tree.onWorkspaceDragStart($event, workspace)"
       @dragover.prevent="tree.onWorkspaceDragOver($event, workspace)"
       @drop.prevent="tree.onWorkspaceDrop(workspace)"
@@ -44,19 +50,14 @@ const loading = useDataLoading()
       <div class="ws-main">
         <span class="ws-label">
           <span class="label ws-name">{{ workspace.name }}</span>
-          <button
-            class="ws-toggle"
-            :aria-expanded="!tree.isCollapsed(workspace.id)"
-            :title="workspace.name"
-            :data-test="`workspace-toggle-${workspace.id}`"
-            @click.stop="tree.toggleCollapsed(workspace.id)"
-          >
+          <!-- the whole head folds; the arrow only says which way -->
+          <span class="ws-toggle" aria-hidden="true">
             <ChevronRight
               class="chevron"
               :class="{ open: !tree.isCollapsed(workspace.id) }"
               :size="14"
             />
-          </button>
+          </span>
         </span>
       </div>
       <div class="ws-actions">
@@ -97,9 +98,29 @@ const loading = useDataLoading()
         "
       >
         <LoadingHint v-if="loading.clients.value" class="empty-hint label" />
-        <p v-else class="muted empty-hint label">
-          {{ $t('workspace.emptyClients') }}
-        </p>
+        <div v-else class="empty-hint label" :data-test="`workspace-empty-${workspace.id}`">
+          <p class="muted empty-text">{{ $t('workspace.emptyClients') }}</p>
+          <div class="empty-add">
+            <button
+              type="button"
+              class="add-chip"
+              :title="$t('workspace.newProject')"
+              :data-test="`empty-add-project-${workspace.id}`"
+              @click="emit('add-project')"
+            >
+              <Plus :size="12" />{{ $t('workspace.emptyAddProject') }}
+            </button>
+            <button
+              type="button"
+              class="add-chip"
+              :title="$t('workspace.newClient')"
+              :data-test="`empty-add-client-${workspace.id}`"
+              @click="nav.addClientTo(workspace.id)"
+            >
+              <Plus :size="12" />{{ $t('workspace.emptyAddClient') }}
+            </button>
+          </div>
+        </div>
       </template>
       <SidebarEntityRow
         v-for="p in tree.looseProjectsIn(workspace.id)"
@@ -169,11 +190,15 @@ const loading = useDataLoading()
   width: 18px;
   height: 18px;
   flex: 0 0 auto;
-  padding: 0;
-  border: none;
-  background: transparent;
   color: var(--text-muted);
-  cursor: pointer;
+  /* shown on hover, or while folded: then it is the only sign of what is inside */
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+.ws-head:hover .ws-toggle,
+.ws-head:focus-visible .ws-toggle,
+.ws-section.folded .ws-toggle {
+  opacity: 1;
 }
 .ws-toggle .chevron {
   transition: transform 0.12s ease;
@@ -209,5 +234,30 @@ const loading = useDataLoading()
   font-size: 0.8rem;
   padding: var(--space-2) var(--space-3);
   margin: 0;
+}
+.empty-text {
+  margin: 0 0 var(--space-2);
+}
+.empty-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.add-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+.add-chip:hover {
+  background: var(--surface-hover);
+  color: var(--text);
 }
 </style>

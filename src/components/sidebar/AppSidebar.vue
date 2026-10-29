@@ -129,7 +129,8 @@ useBackCloses(
 .sidebar {
   position: relative; /* the resize handle sits on its right seam */
   background: var(--surface);
-  padding: var(--space-4);
+  /* narrow at the sides: the names need the width more than the margin does */
+  padding: var(--space-4) var(--space-2);
   display: flex;
   flex-direction: column;
   gap: var(--space-4);

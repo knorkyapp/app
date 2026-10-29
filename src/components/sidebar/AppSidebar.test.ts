@@ -8,6 +8,7 @@ import { __resetIsPhone, PHONE_MAX_WIDTH } from '@/composables/useIsPhone'
 import { useWorkspacesStore } from '@/stores/workspaces'
 import { useClientsStore } from '@/stores/clients'
 import { useProjectsStore } from '@/stores/projects'
+import { useViewStore } from '@/stores/view'
 import type { Project, Workspace } from '@/domain/types'
 import AppSidebar from './AppSidebar.vue'
 import SidebarWorkspace from './SidebarWorkspace.vue'
@@ -32,6 +33,7 @@ async function mountSidebar(attachTo?: HTMLElement) {
       { path: '/', component: stub },
       { path: '/dashboard', component: stub },
       { path: '/workspaces/new', component: stub },
+      { path: '/clients/new', component: stub },
     ],
   })
   await router.push('/')
@@ -111,8 +113,8 @@ describe('AppSidebar workspace hint', () => {
   const STAMP = '2026-10-01T00:00:00.000Z'
   const ws = { id: 'w1', name: 'Studio', color: '#333333', archived: false } as Workspace
 
-  async function withProjects(list: Project[]) {
-    const { wrapper } = await mountSidebar()
+  async function withProjects(list: Project[], attachTo?: HTMLElement) {
+    const { wrapper } = await mountSidebar(attachTo)
     const workspaces = useWorkspacesStore()
     workspaces.items = [ws]
     workspaces.allItems = [ws]
@@ -127,6 +129,39 @@ describe('AppSidebar workspace hint', () => {
 
   it('says a workspace is empty only when it has neither clients nor projects', async () => {
     expect((await withProjects([])).text()).toContain('No projects or clients here yet.')
+  })
+
+  it('offers a project and a client right where it says the workspace is empty', async () => {
+    const host = document.body.appendChild(document.createElement('div'))
+    const wrapper = await withProjects([], host)
+    const hint = wrapper.find('[data-test="workspace-empty-w1"]')
+    expect(hint.find('[data-test="empty-add-project-w1"]').text()).toBe('Project')
+    expect(hint.find('[data-test="empty-add-client-w1"]').text()).toBe('Client')
+
+    await hint.find('[data-test="empty-add-project-w1"]').trigger('click')
+    await flushPromises()
+    expect(document.body.querySelector('[data-test="project-name-input"]')).not.toBeNull()
+
+    await hint.find('[data-test="empty-add-client-w1"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.vm.$router.currentRoute.value.path).toBe('/clients/new')
+    wrapper.unmount()
+    host.remove()
+  })
+
+  it('folds and unfolds a workspace with a click on its name, and selects it', async () => {
+    const wrapper = await withProjects([])
+    const head = wrapper.find('[data-test="workspace-link-w1"]')
+    expect(head.attributes('aria-expanded')).toBe('true')
+
+    await head.trigger('click')
+    expect(head.attributes('aria-expanded')).toBe('false')
+    expect(wrapper.text()).not.toContain('No projects or clients here yet.')
+    expect(useViewStore().selectedWorkspaceId).toBe('w1')
+
+    await head.trigger('click')
+    expect(head.attributes('aria-expanded')).toBe('true')
+    expect(wrapper.text()).toContain('No projects or clients here yet.')
   })
 
   it('lists a project without a client instead of calling the workspace empty', async () => {
