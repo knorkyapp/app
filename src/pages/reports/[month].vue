@@ -6,6 +6,7 @@ import { useSettingsStore } from '@/stores/settings'
 import { useClientsStore } from '@/stores/clients'
 import { useTasksStore } from '@/stores/tasks'
 import { useDashboardStats } from '@/composables/useDashboardStats'
+import { clientScope } from '@/utils/reportScope'
 import { presetRange, routeQueryFrom } from '@/composables/useReportQuery'
 import type { EntryQuery } from '@/domain/types'
 import { Copy, Check, SlidersHorizontal } from '@lucide/vue'
@@ -19,7 +20,7 @@ import { isTauri } from '@/storage'
 import MonthReportCard from '@/components/report/MonthReportCard.vue'
 import type { ClientReport } from '@/utils/monthReport'
 
-const route = useRoute('/report/[month]')
+const route = useRoute('/reports/[month]')
 const router = useRouter()
 const { t } = useI18n()
 const settings = useSettingsStore()
@@ -33,7 +34,7 @@ const scopeClientId = computed(() => {
   return typeof q === 'string' && q.length ? q : null
 })
 
-const { monthReport, reload } = useDashboardStats(() => scopeClientId.value)
+const { monthReport, reload } = useDashboardStats(() => clientScope(scopeClientId.value))
 const report = computed(() => monthReport(monthKey.value))
 
 const monthLabel = computed(() => fmt.month(monthKey.value))
@@ -48,7 +49,7 @@ function openFlexibleReport() {
     ...presetRange('thisMonth', anchor),
     clientIds: scopeClientId.value ? [scopeClientId.value] : undefined,
   }
-  router.push({ path: '/report', query: routeQueryFrom(query, ['client'], 'overview') })
+  router.push({ path: '/reports/detailed', query: routeQueryFrom(query, ['client'], 'overview') })
 }
 
 // worked-time display format, cycled by clicking the Aufwand column: hm → clock → decimal,
@@ -115,9 +116,12 @@ const crumbs = computed(() => {
     ? [
         { label: t('nav.clients'), to: '/clients', inTitleBar: true },
         { label: scopeClient.value.name, to: '/', inTitleBar: true },
-        { label: t('nav.dashboard'), to: '/client' },
+        {
+          label: t('nav.reports'),
+          to: `/reports?client=${encodeURIComponent(scopeClient.value.id)}`,
+        },
       ]
-    : [{ label: t('nav.dashboard'), to: '/dashboard' }]
+    : [{ label: t('nav.reports'), to: '/reports' }]
   return [...base, { label: monthLabel.value }]
 })
 

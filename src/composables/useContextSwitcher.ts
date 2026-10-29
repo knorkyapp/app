@@ -6,6 +6,7 @@ import { useViewStore } from '@/stores/view'
 import { useSidebarTree } from '@/composables/useSidebarTree'
 import { useSidebarNavigation } from '@/composables/useSidebarNavigation'
 import type { Client, Project } from '@/domain/types'
+import { scopeOfView, scopeToQuery } from '@/utils/reportScope'
 
 /**
  * The phone title bar's client/project switcher: what is picked, in the
@@ -70,16 +71,15 @@ export function useContextSwitcher() {
   }
 
   /**
-   * Where the name in the bar leads: a client's dashboard, or for a project
-   * without a client (which has no dashboard) its tasks. Null before anything
-   * is picked.
+   * Whose reports the name in the bar opens: a client's (on the open project
+   * tab), or a project's without a client. Null before anything is picked.
    */
   const currentTarget = computed<'client' | 'project' | null>(() =>
     currentClient.value ? 'client' : currentLoose.value ? 'project' : null,
   )
   function openCurrent(): void {
-    if (currentTarget.value === 'client') void router.push('/client')
-    else if (currentTarget.value === 'project') void router.push('/')
+    if (currentTarget.value === null) return
+    void router.push({ path: '/reports', query: scopeToQuery(scopeOfView(view)) })
   }
 
   // marked whichever of its projects is picked: the list names none of them

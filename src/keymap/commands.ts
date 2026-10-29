@@ -54,7 +54,8 @@ export function runCommand(command: Command | undefined, label: string): void {
 
 const NAV_ROUTES: Record<string, string> = {
   'nav.tasks': '/',
-  'nav.dashboard': '/dashboard',
+  // the id stays: users' own key bindings are stored under it
+  'nav.dashboard': '/reports',
   'nav.calendar': '/calendar',
   'nav.history': '/history',
   'nav.clients': '/clients',

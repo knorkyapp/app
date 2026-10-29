@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
-import { LayoutDashboard, Pencil } from '@lucide/vue'
+import { ChartColumn, Pencil } from '@lucide/vue'
 import StatsBar from '@/components/StatsBar.vue'
 import { useViewStore } from '@/stores/view'
 import { useTaskScope } from '@/composables/useTaskScope'
 import type { DashboardStats } from '@/utils/clientStats'
 import type { Project } from '@/domain/types'
+import { scopeOfView, scopeToQuery } from '@/utils/reportScope'
 
 // The tasks page's header: who you are looking at (badge + name), the one
 // number that qualifies it, and what you can do about it.
@@ -15,8 +16,10 @@ const router = useRouter()
 const view = useViewStore()
 const { looseProject, scopeHeading, scopeDot } = useTaskScope()
 
-function openDashboard() {
-  router.push('/client')
+// the reports of what is open: this client on its open project tab, or a
+// project without a client
+function openReports() {
+  router.push({ path: '/reports', query: scopeToQuery(scopeOfView(view)) })
 }
 // edit the selected client on its own page
 function openClientSettings() {
@@ -32,15 +35,15 @@ function openClientSettings() {
       </span>
       <div class="scope-title">
         <h2 class="scope">
-          <!-- the name is the shortest path to this client's dashboard; the
+          <!-- the name is the shortest path to this client's reports; the
                button beside it keeps that destination visible for anyone who
                would never think to click a heading -->
           <a
             v-if="view.selectedClientId"
             class="scope-link"
             href="#"
-            data-test="client-dashboard-link"
-            @click.prevent="openDashboard"
+            data-test="client-reports-link"
+            @click.prevent="openReports"
           >
             {{ scopeHeading }}
           </a>
@@ -71,13 +74,13 @@ function openClientSettings() {
     </div>
     <div class="scopebar-actions">
       <button
-        v-if="view.selectedClientId"
+        v-if="view.selectedClientId || looseProject"
         class="quiet action-btn"
-        data-test="client-dashboard"
-        @click="openDashboard"
+        data-test="scope-reports"
+        @click="openReports"
       >
-        <LayoutDashboard :size="15" />
-        {{ $t('nav.dashboard') }}
+        <ChartColumn :size="15" />
+        {{ $t('nav.reports') }}
       </button>
     </div>
   </header>

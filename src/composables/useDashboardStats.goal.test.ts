@@ -5,6 +5,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
 import { useDashboardStats } from './useDashboardStats'
+import { clientScope } from '@/utils/reportScope'
 import { useTimerStore } from '@/stores/timer'
 import { localDateKey } from '@/utils/contributions'
 
@@ -14,7 +15,7 @@ const H = 3_600_000
 const Harness = defineComponent({
   props: { clientId: { type: String, default: null } },
   setup(props) {
-    const stats = useDashboardStats(() => props.clientId)
+    const stats = useDashboardStats(() => clientScope(props.clientId))
     return () =>
       h('div', [
         h('span', { class: 'wk' }, String(stats.weekMs.value)),

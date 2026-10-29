@@ -37,13 +37,6 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
-    '/client/': RouteRecordInfo<
-      '/client/',
-      '/client',
-      Record<never, never>,
-      Record<never, never>,
-      | never
-    >,
     '/client/[id]/edit': RouteRecordInfo<
       '/client/[id]/edit',
       '/client/:id/edit',
@@ -61,13 +54,6 @@ declare module 'vue-router/auto-routes' {
     '/clients/new': RouteRecordInfo<
       '/clients/new',
       '/clients/new',
-      Record<never, never>,
-      Record<never, never>,
-      | never
-    >,
-    '/dashboard': RouteRecordInfo<
-      '/dashboard',
-      '/dashboard',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -107,18 +93,25 @@ declare module 'vue-router/auto-routes' {
       { id: ParamValue<false> },
       | never
     >,
-    '/report/': RouteRecordInfo<
-      '/report/',
-      '/report',
+    '/reports/': RouteRecordInfo<
+      '/reports/',
+      '/reports',
       Record<never, never>,
       Record<never, never>,
       | never
     >,
-    '/report/[month]': RouteRecordInfo<
-      '/report/[month]',
-      '/report/:month',
+    '/reports/[month]': RouteRecordInfo<
+      '/reports/[month]',
+      '/reports/:month',
       { month: ParamValue<true> },
       { month: ParamValue<false> },
+      | never
+    >,
+    '/reports/detailed': RouteRecordInfo<
+      '/reports/detailed',
+      '/reports/detailed',
+      Record<never, never>,
+      Record<never, never>,
       | never
     >,
     '/settings': RouteRecordInfo<
@@ -340,12 +333,6 @@ declare module 'vue-router/auto-routes' {
       views:
         | never
     }
-    'src/pages/client/index.vue': {
-      routes:
-        | '/client/'
-      views:
-        | never
-    }
     'src/pages/client/[id]/edit.vue': {
       routes:
         | '/client/[id]/edit'
@@ -361,12 +348,6 @@ declare module 'vue-router/auto-routes' {
     'src/pages/clients/new.vue': {
       routes:
         | '/clients/new'
-      views:
-        | never
-    }
-    'src/pages/dashboard.vue': {
-      routes:
-        | '/dashboard'
       views:
         | never
     }
@@ -400,15 +381,21 @@ declare module 'vue-router/auto-routes' {
       views:
         | never
     }
-    'src/pages/report/index.vue': {
+    'src/pages/reports/index.vue': {
       routes:
-        | '/report/'
+        | '/reports/'
       views:
         | never
     }
-    'src/pages/report/[month].vue': {
+    'src/pages/reports/[month].vue': {
       routes:
-        | '/report/[month]'
+        | '/reports/[month]'
+      views:
+        | never
+    }
+    'src/pages/reports/detailed.vue': {
+      routes:
+        | '/reports/detailed'
       views:
         | never
     }

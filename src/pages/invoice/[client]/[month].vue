@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { isTauri } from '@/storage'
 import { useClientsStore } from '@/stores/clients'
 import { useDashboardStats } from '@/composables/useDashboardStats'
+import { clientScope } from '@/utils/reportScope'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
 import { useFormat } from '@/composables/useFormat'
 import InvoiceExport from '@/components/report/InvoiceExport.vue'
@@ -22,7 +23,7 @@ const clientId = computed(() => String(route.params.client))
 const monthKey = computed(() => String(route.params.month)) // "YYYY-MM"
 const monthLabel = computed(() => fmt.month(monthKey.value))
 
-const { monthReport, reload } = useDashboardStats(() => clientId.value)
+const { monthReport, reload } = useDashboardStats(() => clientScope(clientId.value))
 const client = computed(() => clients.lookup.get(clientId.value) ?? null)
 const report = computed(
   () => monthReport(monthKey.value).find((r) => r.clientId === clientId.value) ?? null,
@@ -41,7 +42,7 @@ onMounted(async () => {
 const canInvoice = isTauri()
 
 const reportPath = computed(
-  () => `/report/${monthKey.value}?client=${encodeURIComponent(clientId.value)}`,
+  () => `/reports/${monthKey.value}?client=${encodeURIComponent(clientId.value)}`,
 )
 
 /** Back to where the user came from; to the month's report on a direct visit. */

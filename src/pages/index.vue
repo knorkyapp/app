@@ -24,6 +24,7 @@ import ProjectTabs from '@/components/tasks/ProjectTabs.vue'
 import ProjectTaskGroup from '@/components/tasks/ProjectTaskGroup.vue'
 import { provideTaskList } from '@/components/tasks/taskListContext'
 import { useDashboardStats } from '@/composables/useDashboardStats'
+import { clientScope } from '@/utils/reportScope'
 import { refreshAfterTimeEdit } from '@/composables/refreshAfterTimeEdit'
 import { useCreateTask, type NewTaskPayload } from '@/composables/useCreateTask'
 import { useDataLoading } from '@/composables/useDataLoading'
@@ -71,7 +72,7 @@ const {
   weekMs,
   monthMs,
   reload: reloadStats,
-} = useDashboardStats(() => view.selectedClientId)
+} = useDashboardStats(() => clientScope(view.selectedClientId))
 // the goal widget starts compact; the header chevron expands it to the full card in place
 const goalExpanded = ref(false)
 watch(

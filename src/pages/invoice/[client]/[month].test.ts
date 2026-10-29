@@ -26,7 +26,7 @@ function makeRouter(history = createMemoryHistory()): Router {
     history,
     routes: [
       { path: '/invoice/:client/:month', component: InvoicePage },
-      { path: '/report/:month', component: { template: '<div />' } },
+      { path: '/reports/:month', component: { template: '<div />' } },
       { path: '/clients', component: { template: '<div />' } },
       { path: '/', component: { template: '<div />' } },
     ],
@@ -107,14 +107,14 @@ describe('Invoice page', () => {
     const { wrapper, router } = await open(`/invoice/${id}/2026-07`)
     wrapper.findComponent(InvoiceExport).vm.$emit('close')
     await flushPromises()
-    expect(router.currentRoute.value.fullPath).toBe(`/report/2026-07?client=${id}`)
+    expect(router.currentRoute.value.fullPath).toBe(`/reports/2026-07?client=${id}`)
   })
 
   it('goes back to where it was opened from', async () => {
     const id = await seed()
     // the app's own kind of history: it records where a page was opened from
     const router = makeRouter(createWebHistory())
-    await router.push('/report/2026-07')
+    await router.push('/reports/2026-07')
     await router.push(`/invoice/${id}/2026-07`)
     await router.isReady()
     const wrapper = mount(InvoicePage, {
@@ -130,6 +130,6 @@ describe('Invoice page', () => {
     })
     wrapper.findComponent(InvoiceExport).vm.$emit('close')
     await moved
-    expect(router.currentRoute.value.fullPath).toBe('/report/2026-07')
+    expect(router.currentRoute.value.fullPath).toBe('/reports/2026-07')
   })
 })
