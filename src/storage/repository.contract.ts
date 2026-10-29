@@ -1025,6 +1025,29 @@ export function repositoryContract(name: string, createRepo: RepositoryFactory):
       expect(after.map((e) => e.id)).toEqual([e1.id])
     })
 
+    it('lastTrackedProjectId names the project of the entry that started last', async () => {
+      const { repo } = fixtures()
+      expect(await repo.lastTrackedProjectId()).toBeNull()
+      const workspaceId = await seedWorkspace(repo)
+      const a = await repo.createProject({ workspaceId, name: 'A', color: '#00ff00' })
+      const b = await repo.createProject({ workspaceId, name: 'B', color: '#00ff00' })
+      const ta = await repo.createTask({ projectId: a.id, title: 'On A' })
+      const tb = await repo.createTask({ projectId: b.id, title: 'On B' })
+      const entry = (taskId: string, day: string) =>
+        repo.createEntry({
+          taskId,
+          startTime: `2026-09-${day}T08:00:00.000Z`,
+          endTime: `2026-09-${day}T09:00:00.000Z`,
+        })
+
+      const later = await entry(ta.id, '02')
+      await entry(tb.id, '01') // typed in afterwards, for an earlier day: not the last work
+      expect(await repo.lastTrackedProjectId()).toBe(a.id)
+
+      await repo.deleteEntry(later.id)
+      expect(await repo.lastTrackedProjectId()).toBe(b.id)
+    })
+
     it('updateEntry validates that endTime is after startTime', async () => {
       const { repo } = fixtures()
       const workspaceId = await seedWorkspace(repo)

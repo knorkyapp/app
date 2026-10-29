@@ -11,6 +11,9 @@ export const useViewStore = defineStore('view', () => {
   const selectedProjectId = ref<'all' | string>('all')
   // a loose project id (a project with clientId === null), or null when none is selected
   const selectedLooseProjectId = ref<string | null>(null)
+  // the project time was tracked on last, on any device: null when none,
+  // undefined until read (the app opens there, see useScopeRestore)
+  const lastTrackedProjectId = ref<string | null | undefined>(undefined)
   // a task to briefly highlight/scroll to on the Tasks screen (e.g. after navigating
   // there from the running-task popup)
   const highlightTaskId = ref<string | null>(null)
@@ -56,6 +59,7 @@ export const useViewStore = defineStore('view', () => {
     selectedClientId,
     selectedProjectId,
     selectedLooseProjectId,
+    lastTrackedProjectId,
     highlightTaskId,
     selectWorkspace,
     selectClient,
