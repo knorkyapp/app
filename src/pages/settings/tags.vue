@@ -80,7 +80,10 @@ async function confirmDelete() {
       <input
         v-model="newName"
         type="text"
+        name="tag-label"
+        autocomplete="off"
         data-test="tag-name"
+        :aria-label="$t('tags.namePlaceholder')"
         :placeholder="$t('tags.namePlaceholder')"
         @keyup.enter="createTag"
       />

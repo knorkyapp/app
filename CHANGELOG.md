@@ -6,6 +6,8 @@ page.
 
 ## Unreleased
 
+- Typing a new tag's name no longer brings up saved logins or e-mail
+  addresses to fill in.
 - The calendar's week and day are tidier. Short entries are no longer
   drawn over each other: what starts inside a short block joins it, and a
   task you came back to after a pause of up to 10 minutes is one block.

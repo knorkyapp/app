@@ -37,6 +37,8 @@ async function submitCreate() {
         ref="nameInput"
         v-model="newName"
         type="text"
+        name="tag-label"
+        autocomplete="off"
         class="name-input"
         data-test="tag-create-name"
         :aria-label="$t('tags.namePlaceholder')"
