@@ -6,6 +6,10 @@ page.
 
 ## Unreleased
 
+- The download is smaller. Fira Code is no longer part of it: the app
+  downloads it the first time you choose it in Settings → Appearance, and
+  keeps it. There you can also choose any font installed on your computer,
+  under "Show installed fonts".
 - "Dashboard" is now called "Reports", with a new icon. At the top you
   choose a workspace, client and project, and the app switches to them too.
   A client's or project's Reports button opens it with that one already

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { useSettingsStore } from '@/stores/settings'
 import { ACCENTS, NAMED_THEMES, THEME_LABELS, isBaseMode } from '@/styles/themes'
-import { FONTS, FONT_LABELS } from '@/styles/fonts'
 import SettingRow from '@/components/settings/SettingRow.vue'
+import FontSetting from '@/components/settings/FontSetting.vue'
 
 const settings = useSettingsStore()
 </script>
@@ -39,11 +39,7 @@ const settings = useSettingsStore()
       />
     </SettingRow>
 
-    <SettingRow id="font" label-key="settings.font">
-      <select v-model="settings.font" data-test="font">
-        <option v-for="f in FONTS" :key="f" :value="f">{{ FONT_LABELS[f] }}</option>
-      </select>
-    </SettingRow>
+    <FontSetting />
   </section>
 </template>
 

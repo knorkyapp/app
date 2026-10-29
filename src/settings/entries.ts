@@ -4,7 +4,7 @@ import type { Feature } from '@/config/features'
 // an i18n key does not resolve, so the index cannot silently drift.
 
 import { NAMED_THEMES, THEME_LABELS, ACCENTS } from '@/styles/themes'
-import { FONTS, FONT_LABELS } from '@/styles/fonts'
+import { FONT_LABELS } from '@/styles/fonts'
 import { CLOCK_STYLES } from '@/styles/clock'
 import { SOUNDS } from '@/sound/catalog'
 
@@ -49,7 +49,8 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     id: 'font',
     sectionId: 'appearance',
     labelKey: 'settings.font',
-    keywords: FONTS.map((f) => FONT_LABELS[f]),
+    keywords: Object.values(FONT_LABELS),
+    keywordKeys: ['settings.fontSystemSans', 'settings.fontSystemMono', 'settings.fontInstalled'],
   },
   {
     id: 'indicator-color',

@@ -33,6 +33,13 @@
 		file_server
 	}
 
+	# Fonts the app does not build in (src/styles/fontLoader.ts), also
+	# downloaded by the desktop app. Same rule: a font that is not here is a
+	# 404, never the app's page saved as a font.
+	handle /fonts/* {
+		file_server
+	}
+
 	# A single-page app: every other path that is not a file — /settings,
 	# the sign-in return at /auth/callback — is the app itself.
 	handle {
