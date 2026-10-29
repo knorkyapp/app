@@ -200,6 +200,41 @@ describe('FloatingPlayer', () => {
       expect(dots.attributes('aria-label')).toBe('2 paused')
     })
 
+    it('lists every paused task, not "no timer", when opened while paused', async () => {
+      const w = await mountIt()
+      await w.find('[data-test="floating-player-toggle"]').trigger('click')
+      await flushPromises()
+      await swipe(w.find('[data-test="floating-player"]'), 700, 600)
+      await flushPromises()
+
+      const sheet = w.find('[data-test="running-sheet"]')
+      expect(sheet.attributes('aria-label')).toBe('Paused timers')
+      const rows = w.findAll('[data-test="paused-row"]')
+      expect(rows.map((r) => r.find('.row-name').text())).toEqual(['Alpha', 'Beta'])
+      expect(sheet.text()).not.toContain('No timer running')
+    })
+
+    it('resumes the whole paused group from the sheet', async () => {
+      const w = await mountIt()
+      await w.find('[data-test="floating-player-toggle"]').trigger('click')
+      await flushPromises()
+      await w.find('[data-test="floating-player-name"]').trigger('click')
+      await w.find('[data-test="paused-resume-all"]').trigger('click')
+      await flushPromises()
+      expect(useTimerStore().runningEntries.map((e) => e.taskId)).toEqual([alpha, beta])
+      expect(w.find('[data-test="running-sheet"]').exists()).toBe(false)
+    })
+
+    it('starts one paused task on its own from its row', async () => {
+      const w = await mountIt()
+      await w.find('[data-test="floating-player-toggle"]').trigger('click')
+      await flushPromises()
+      await w.find('[data-test="floating-player-name"]').trigger('click')
+      await w.findAll('[data-test="paused-play"]')[1].trigger('click')
+      await flushPromises()
+      expect(useTimerStore().runningEntries.map((e) => e.taskId)).toEqual([beta])
+    })
+
     it('says which row the AI assistant started', async () => {
       const repo = await getRepository()
       const p = (await repo.listProjects())[0]
