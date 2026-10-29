@@ -307,17 +307,17 @@ async function onTagsChange(tagIds: string[]) {
 /* The tag chips join this row as pills of their own, so the status, the
    issue, the tags and "Add tag" flow and wrap as one line. Kept in a box of
    their own, they wrapped inside it instead: a narrow column of tags beside
-   the status. The new-tag form and its error still take a line each. */
+   the status. The tray of tags to add takes a line of its own. */
 .badges > .tag-picker,
 .badges :deep(.chips) {
   display: contents;
 }
-.badges :deep(.create-row),
+.badges :deep(.tag-options),
 .badges :deep(.error) {
   flex: 1 1 100%;
 }
 /* the link offer is a pill of this row too; its form, its choices and what it
-   has to say (a .error, above) take a line each, as the new-tag form does */
+   has to say (a .error, above) take a line each, as the tag tray does */
 .badges :deep(.issue-connect) {
   display: contents;
 }

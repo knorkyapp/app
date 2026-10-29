@@ -296,6 +296,7 @@ describe('TaskDetails', () => {
     const wrapper = mount(TaskDetails, { props: { task } })
     await flushPromises()
 
+    await wrapper.find('[data-test="tag-add-open"]').trigger('click')
     await wrapper.find(`[data-test="tag-option-${tag.id}"]`).trigger('click')
     await flushPromises()
 
@@ -315,6 +316,7 @@ describe('TaskDetails', () => {
     vi.spyOn(repo, 'updateTask').mockRejectedValue(new Error('locked'))
     const toastSpy = vi.spyOn(useToastsStore(), 'show')
 
+    await wrapper.find('[data-test="tag-add-open"]').trigger('click')
     await wrapper.find(`[data-test="tag-option-${tag.id}"]`).trigger('click')
     await flushPromises()
 
