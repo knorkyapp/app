@@ -16,10 +16,11 @@ export interface DashboardStats extends DashboardTotals {
   currency: string
 }
 
-/** The client an entry belongs to, with that client's hourly rate (cents/hour). */
+/** Who an entry's time belongs to (null: a project without a client), and what an hour of it earns. */
 export interface EntryOwner {
-  clientId: string
+  clientId: string | null
   rateCents: number
+  currency?: string
 }
 
 /** Tracked time as billable hours, rounded to 1/100 h — the same precision the

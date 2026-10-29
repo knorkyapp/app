@@ -61,14 +61,41 @@ export function useDashboardStats(scope: () => ReportScope) {
     return clockNow()
   })
 
-  const ownerOf = (taskId: string): EntryOwner | undefined => {
+  // A task's project, client and workspace, as the report engine sees them.
+  // Same ancestor rule as `buildMetaIndex`: a deleted client or workspace
+  // drops the task here too, or this page and `/report/[month]` with its
+  // Lexware export would price time the flexible report treats as unresolved.
+  const entryMetaOf = (taskId: string): EntryMeta | undefined => {
     const task = tasks.lookup.get(taskId)
-    const cid = task ? projects.lookup.get(task.projectId)?.clientId : undefined
-    if (!cid) return undefined
-    // use the rate frozen on the task; fall back to the client's current rate
-    // for tasks created before a rate existed (or imported tasks)
-    const rateCents = task?.hourlyRateCents ?? clients.lookup.get(cid)?.hourlyRateCents ?? 0
-    return { clientId: cid, rateCents }
+    if (!task) return undefined
+    const project = projects.lookup.get(task.projectId) ?? null
+    const client = project?.clientId ? (clients.lookup.get(project.clientId) ?? null) : null
+    const workspace = project ? (workspaces.lookup.get(project.workspaceId) ?? null) : null
+    if (!ancestryResolves(project, client, workspace)) return undefined
+    // tags play no part in rate or currency resolution, so an empty list
+    // changes nothing here
+    return {
+      task,
+      project,
+      client,
+      workspace,
+      tags: [],
+      billable: task.billable,
+      identifier: taskLinks.linkFor(taskId)?.identifier ?? null,
+    }
+  }
+
+  // Rate and currency go through the report engine's resolvers (task →
+  // project → client → workspace), not a local fallback chain: this page and
+  // the reports show money for the same time, and must not disagree.
+  const ownerOf = (taskId: string): EntryOwner | undefined => {
+    const meta = entryMetaOf(taskId)
+    if (!meta) return undefined
+    return {
+      clientId: meta.client?.id ?? null,
+      rateCents: effectiveRateCents(meta),
+      currency: effectiveCurrency(meta),
+    }
   }
 
   // does this task's time count in the scope?
@@ -148,7 +175,7 @@ export function useDashboardStats(scope: () => ReportScope) {
     return {
       projectId: task.projectId,
       rateCents: owner?.rateCents ?? 0,
-      currency: owner ? (clients.lookup.get(owner.clientId)?.currency ?? null) : null,
+      currency: owner?.currency ?? null,
     }
   }
   function rangeSummary(range: Range): RangeSummary {
@@ -176,35 +203,14 @@ export function useDashboardStats(scope: () => ReportScope) {
   // so a second implementation here would let them disagree.
   function monthReport(monthKey: string): ClientReport[] {
     const metaOf = (taskId: string): TaskMeta | undefined => {
-      const task = tasks.lookup.get(taskId)
-      if (!task) return undefined
-      const project = projects.lookup.get(task.projectId) ?? null
-      const cid = project?.clientId
-      if (!cid) return undefined
-      const client = clients.lookup.get(cid) ?? null
-      const workspace = project ? (workspaces.lookup.get(project.workspaceId) ?? null) : null
-      // Same ancestor rule as `buildMetaIndex`: a deleted client or workspace
-      // must drop the task here too, or `/report/[month]` and its Lexware
-      // export would bill time the flexible report already treats as
-      // unresolved. `cid` being falsy (no client at all) already returned
-      // above — that is this function's own grouping rule, not part of the
-      // shared ancestor check.
-      if (!ancestryResolves(project, client, workspace)) return undefined
-      // tags play no part in rate or currency resolution, so an empty list
-      // changes nothing here
-      const meta: EntryMeta = {
-        task,
-        project,
-        client,
-        workspace,
-        tags: [],
-        billable: task.billable,
-        identifier: taskLinks.linkFor(taskId)?.identifier ?? null,
-      }
+      const meta = entryMetaOf(taskId)
+      // a project without a client has no place in a report grouped by client
+      if (!meta?.client) return undefined
+      const { task, project, client } = meta
       return {
-        clientId: cid,
-        clientName: client?.name ?? '—',
-        clientColor: client?.color ?? '#888',
+        clientId: client.id,
+        clientName: client.name,
+        clientColor: client.color,
         projectName: project?.name ?? '—',
         title: task.title,
         // external issue id (Linear/GitHub), billed as the invoice item number
