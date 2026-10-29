@@ -42,14 +42,17 @@ describe('SidebarAccount', () => {
     const wrapper = await mountAs(ACCOUNT)
 
     expect(wrapper.find('[data-test="sidebar-avatar"]').text()).toBe('AL')
-    expect(wrapper.text()).toContain('ada@example.com')
+    expect(link(wrapper).find('.who').text()).toBe('Ada Lovelace')
+    // the e-mail stays at hand, on hover
+    expect(link(wrapper).attributes('title')).toContain('ada@example.com')
     expect(link(wrapper).props('to')).toBe('/settings/account')
     expect(wrapper.find('[data-test="sidebar-sign-in"]').exists()).toBe(false)
   })
 
-  it('takes the initial from the e-mail when there is no name', async () => {
+  it('takes the initial and the shown name from the e-mail when there is no name', async () => {
     const wrapper = await mountAs({ ...ACCOUNT, name: null, email: 'bob@example.com' })
     expect(wrapper.find('[data-test="sidebar-avatar"]').text()).toBe('B')
+    expect(link(wrapper).find('.who').text()).toBe('bob@example.com')
   })
 
   /** A username-only account has neither: an initial of its opaque ID means nothing. */
@@ -64,6 +67,6 @@ describe('SidebarAccount', () => {
     const wrapper = await mountAs(ACCOUNT, true)
 
     expect(wrapper.find('[data-test="sidebar-avatar"]').exists()).toBe(true)
-    expect(wrapper.text()).not.toContain('ada@example.com')
+    expect(wrapper.text()).not.toContain('Ada Lovelace')
   })
 })
