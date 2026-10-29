@@ -78,7 +78,17 @@ select {
   max-width: 100%;
   font: inherit;
 }
+/* textarea is not covered by the base input rule in tokens.css */
 textarea {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
   resize: vertical;
+}
+textarea:focus {
+  outline: 2px solid var(--primary-soft);
+  border-color: var(--primary);
 }
 </style>

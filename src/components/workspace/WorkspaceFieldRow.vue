@@ -61,7 +61,6 @@ function remove() {
         @blur="rename"
         @keydown.enter="($event.target as HTMLInputElement).blur()"
       />
-      <span class="type" data-test="field-type">{{ $t(`taskFields.type.${field.type}`) }}</span>
       <div class="actions">
         <button
           type="button"
@@ -97,6 +96,7 @@ function remove() {
         </button>
       </div>
     </div>
+    <span class="type" data-test="field-type">{{ $t(`taskFields.type.${field.type}`) }}</span>
     <FieldOptionsEditor
       v-if="field.type === 'select'"
       :options="field.config.options"
@@ -118,29 +118,27 @@ function remove() {
 .field-row {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-1);
   padding: var(--space-2) 0;
   border-bottom: 1px solid var(--border);
 }
+/* the name gives way; the three buttons stay whole beside it */
 .line {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  flex-wrap: wrap;
 }
 .label {
-  flex: 1 1 10rem;
+  flex: 1 1 auto;
   min-width: 0;
 }
 .type {
-  flex: none;
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   color: var(--text-muted);
 }
 .actions {
   display: flex;
   flex: none;
-  margin-left: auto;
 }
 .icon {
   display: inline-flex;
