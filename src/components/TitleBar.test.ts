@@ -223,6 +223,7 @@ describe('TitleBar', () => {
 
     const brand = wrapper.find('[data-test="titlebar-brand"]')
     expect(brand.find('[data-test="brand-wordmark"]').exists()).toBe(true)
+    expect(brand.classes()).toContain('wordmark')
     await brand.trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.path).toBe('/')
@@ -404,6 +405,8 @@ describe('TitleBar account control', () => {
     const brand = bar.find('[data-test="titlebar-brand"]')
     expect(brand.find('[data-test="brand-logo"]').exists()).toBe(true)
     expect(brand.find('[data-test="brand-wordmark"]').exists()).toBe(false)
+    // without the wordmark's wider sides: at 320px the bar has no room for them
+    expect(brand.classes()).not.toContain('wordmark')
   })
 
   it('on a wide screen, signed in: the settings icon stays', async () => {

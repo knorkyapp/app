@@ -110,7 +110,7 @@ const dragHandlers = computed(() =>
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--row-inset);
   border: none;
   border-radius: var(--radius);
   background: transparent;

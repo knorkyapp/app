@@ -121,6 +121,7 @@ onMounted(async () => {
       <RouterLink
         to="/"
         class="tb-brand"
+        :class="{ wordmark: !sidebarMode.isPhone.value }"
         data-test="titlebar-brand"
         :title="$t('top.backToWork')"
         :aria-label="$t('top.backToWork')"
@@ -226,9 +227,15 @@ onMounted(async () => {
   padding: var(--space-1);
   border-radius: var(--radius);
 }
-/* with no burger before it (the web, wide), in line with the sidebar below */
+/* room at the sides: the wordmark's "y" ends right at the drawing's edge
+   (a phone shows only the round logo, and needs the width) */
+.tb-brand.wordmark {
+  padding: var(--space-1) var(--space-2);
+}
+/* with no burger before it (the web, wide): the logo on the sidebar rows'
+   edge below, 20px in (16px less the wider padding) */
 .tb-brand:first-child {
-  margin-left: var(--space-4);
+  margin-left: calc(var(--space-4) - var(--space-1));
 }
 .tb-brand:hover {
   background: var(--surface-hover);
