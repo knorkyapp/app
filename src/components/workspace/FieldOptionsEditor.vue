@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { X } from '@lucide/vue'
+import { Plus, X } from '@lucide/vue'
 import type { TaskFieldOption } from '@/domain/types'
 import { uuid } from '@/utils/uuid'
 
@@ -74,8 +74,15 @@ function add() {
         :aria-label="$t('taskFields.optionPlaceholder')"
         @keydown.enter="add"
       />
-      <button type="button" class="secondary" data-test="option-add" @click="add">
-        {{ $t('taskFields.addOption') }}
+      <button
+        type="button"
+        class="icon"
+        data-test="option-add"
+        :title="$t('taskFields.addOption')"
+        :aria-label="$t('taskFields.addOption')"
+        @click="add"
+      >
+        <Plus :size="14" />
       </button>
     </div>
   </div>
