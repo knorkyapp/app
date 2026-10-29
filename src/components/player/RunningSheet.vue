@@ -7,6 +7,8 @@ import { useProjectsStore } from '@/stores/projects'
 import { useElapsed } from '@/composables/useElapsed'
 import { useTimerControls } from '@/composables/useTimerControls'
 import { useGoToTask } from '@/composables/useGoToTask'
+import { useTaskTotal } from '@/composables/useTaskTotal'
+import { useFormat } from '@/composables/useFormat'
 import { useSwipe } from '@/composables/useSwipe'
 import { elsewhereLabelKey } from '@/sync/assistant'
 import LiveClock from '@/components/LiveClock.vue'
@@ -15,8 +17,10 @@ import { clockNow } from '@/utils/clock'
 
 // The phone's running timers, in a sheet the floating bar opens: the task it
 // shows and every one tracked alongside it (the cards' plus button), each with
-// its live share and its own stop. Slides up from the bar; swipe down, the
-// backdrop or Back puts it away.
+// its live share and its own stop. While the group is paused, the tasks the
+// bar's play would resume instead, each with its own play and its total, and
+// Resume all. Slides up from the bar; swipe down, the backdrop or Back puts it
+// away.
 defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 
@@ -25,7 +29,12 @@ const tasks = useTasksStore()
 const projects = useProjectsStore()
 const controls = reactive(useTimerControls())
 const goToTask = useGoToTask()
+const { taskTotalMs } = useTaskTotal()
+const fmt = useFormat()
 const { t } = useI18n()
+
+// paused: nothing runs, and the bar's play would resume these
+const paused = computed(() => !controls.anyRunning && controls.resumeIds.length > 0)
 
 // one rAF "now" for every clock in the list
 const { elapsedMs } = useElapsed(() => (timer.runningEntries.length ? 0 : null))
@@ -55,6 +64,17 @@ async function stopAll() {
   await controls.stopAll()
   emit('close')
 }
+// one task out of the paused group, on its own
+async function playOne(taskId: string) {
+  await timer.start(taskId, '')
+  await controls.refresh()
+  emit('close')
+}
+// the whole group, as the bar's play does
+async function resumeAll() {
+  await controls.toggle()
+  emit('close')
+}
 
 const head = ref<HTMLElement | null>(null)
 const swipe = useSwipe(head, { down: () => emit('close') })
@@ -72,14 +92,16 @@ const swipe = useSwipe(head, { down: () => emit('close') })
         class="sheet"
         role="dialog"
         aria-modal="true"
-        :aria-label="$t('top.runningTitle')"
+        :aria-label="$t(paused ? 'top.pausedTitle' : 'top.runningTitle')"
         data-test="running-sheet"
         :style="{ transform: swipe.offset.value.y ? `translateY(${swipe.offset.value.y}px)` : '' }"
       >
         <!-- the swipe down lives on the head, so a long list still scrolls -->
         <header ref="head" class="sheet-head">
           <span class="grabber" aria-hidden="true" />
-          <h2 class="sheet-title">{{ $t('top.runningTitle') }}</h2>
+          <h2 class="sheet-title">
+            {{ $t(paused ? 'top.pausedTitle' : 'top.runningTitle') }}
+          </h2>
         </header>
         <p v-if="timer.runningEntries.length > 1" class="hint">{{ $t('top.splitHint') }}</p>
         <ul v-if="timer.runningEntries.length" class="rows">
@@ -109,6 +131,39 @@ const swipe = useSwipe(head, { down: () => emit('close') })
             </button>
           </li>
         </ul>
+        <ul v-else-if="paused" class="rows">
+          <li v-for="id in controls.resumeIds" :key="id" class="row" data-test="paused-row">
+            <span class="dot hollow" :style="{ borderColor: colorFor(id) }" />
+            <button
+              type="button"
+              class="row-name"
+              :title="$t('top.openTask')"
+              @click="openTask(id)"
+            >
+              {{ titleFor(id) }}
+            </button>
+            <span class="row-total" :title="$t('tasks.totalTracked')">
+              <span class="sigma">Σ</span>{{ fmt.duration(taskTotalMs(id, now)) }}
+            </span>
+            <button
+              type="button"
+              class="row-play"
+              data-test="paused-play"
+              :title="$t('tasks.startTimer')"
+              :aria-label="$t('tasks.startTimer')"
+              @click="playOne(id)"
+            >
+              <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
+                <polygon
+                  points="9,6.5 17.5,12 9,17.5"
+                  stroke="currentColor"
+                  stroke-width="2.4"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </button>
+          </li>
+        </ul>
         <p v-else class="hint">{{ $t('top.noTimer') }}</p>
         <button
           v-if="controls.anyRunning && timer.runningEntries.length > 1"
@@ -119,11 +174,21 @@ const swipe = useSwipe(head, { down: () => emit('close') })
         >
           {{ $t('top.stopAll') }}
         </button>
+        <button
+          v-if="paused && controls.resumeIds.length > 1"
+          type="button"
+          class="stop-all"
+          data-test="paused-resume-all"
+          @click="resumeAll"
+        >
+          {{ $t('top.resumeAll') }}
+        </button>
       </section>
     </div>
   </Transition>
 </template>
 
+<style scoped src="./sheet.css"></style>
 <style scoped>
 .sheet-scrim {
   position: fixed;
@@ -164,67 +229,6 @@ const swipe = useSwipe(head, { down: () => emit('close') })
   margin: 0 0 var(--space-2);
   font-size: 0.8rem;
   color: var(--text-muted);
-}
-.rows {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 48px;
-  border-bottom: 1px solid var(--border);
-}
-.dot {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-}
-.row-name {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  padding: var(--space-2) 0;
-  border: none;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.elsewhere {
-  color: var(--text-muted);
-  font-size: 0.75rem;
-}
-.row-clock {
-  flex: none;
-  color: var(--primary);
-  --seg-height: 14px;
-}
-.row-stop {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border: none;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.row-stop:hover {
-  background: var(--surface-hover);
-  color: var(--text);
 }
 .stop-all {
   width: 100%;
