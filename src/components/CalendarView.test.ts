@@ -73,6 +73,19 @@ describe('CalendarView', () => {
     expect(cal.props('editableEvents')).toBe(false)
   })
 
+  it('tells which days it shows, the last one included', () => {
+    const wrapper = mountCalendar()
+    const cal = wrapper.findComponent(VueCalStub)
+    cal.vm.$emit('view-change', {
+      view: 'week',
+      startDate: new Date(2026, 9, 26),
+      endDate: new Date(2026, 10, 1, 23, 59),
+    })
+    expect(wrapper.emitted('range')).toEqual([
+      ['week', new Date(2026, 9, 26), new Date(2026, 10, 2)],
+    ])
+  })
+
   describe('blocks', () => {
     const ev = (taskId: string, title: string, h: number, m: number, minutes: number) => ({
       taskId,

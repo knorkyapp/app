@@ -6,6 +6,11 @@ page.
 
 ## Unreleased
 
+- The calendar shows what the week adds up to: each day's hours under its
+  name, and above the calendar the total of the week, day or month on
+  screen, what it earned (blurred until you click it), and how it split
+  over your projects, in their colours. For one client with a work goal, the total also shows how far
+  it is towards that goal.
 - Typing a new tag's name no longer brings up saved logins or e-mail
   addresses to fill in.
 - The calendar's week and day are tidier. Short entries are no longer

@@ -5,9 +5,12 @@ import { useI18n } from 'vue-i18n'
 import { useClientsStore } from '@/stores/clients'
 import { useTasksStore } from '@/stores/tasks'
 import { useDashboardStats } from '@/composables/useDashboardStats'
+import { useWorkGoalChoice } from '@/composables/useWorkGoalChoice'
+import { weeklyTargetMinutes } from '@/utils/workGoal'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
 import { refreshAfterTimeEdit } from '@/composables/refreshAfterTimeEdit'
 import CalendarView from '@/components/CalendarView.vue'
+import CalendarSummary from '@/components/calendar/CalendarSummary.vue'
 import TaskDrawer from '@/components/TaskDrawer.vue'
 import AddDayTimeModal from '@/components/AddDayTimeModal.vue'
 
@@ -21,7 +24,9 @@ const scopeClientId = computed(() => {
   return typeof q === 'string' && q.length ? q : null
 })
 
-const { calendarEvents, reload } = useDashboardStats(() => scopeClientId.value)
+const { calendarEvents, daily, rangeSummary, monthMs, reload } = useDashboardStats(
+  () => scopeClientId.value,
+)
 
 // as on the Dashboard: a block of several tasks and a month day say "N tasks"
 const taskCountLabel = (n: number) =>
@@ -50,6 +55,30 @@ const scopeClient = computed(() =>
   scopeClientId.value ? (clients.lookup.get(scopeClientId.value) ?? null) : null,
 )
 
+// the week, day or month on screen, and what it adds up to
+const shown = ref<{ view: string; from: Date; to: Date } | null>(null)
+function onRange(view: string, from: Date, to: Date) {
+  shown.value = { view, from, to }
+}
+const summary = computed(() =>
+  shown.value
+    ? rangeSummary({ fromMs: shown.value.from.getTime(), toMs: shown.value.to.getTime() })
+    : null,
+)
+// Goals belong to a client, so only a calendar of one client has one: the
+// goal the work-goal card follows, as a week's or the month's share.
+const { activeGoal } = useWorkGoalChoice(
+  () => scopeClient.value?.goals ?? [],
+  () => monthMs.value,
+)
+const goalMs = computed(() => {
+  const goal = activeGoal.value
+  if (!goal || !shown.value) return null
+  if (shown.value.view === 'week') return weeklyTargetMinutes(goal.minutes) * 60_000
+  if (shown.value.view === 'month') return goal.minutes * 60_000
+  return null
+})
+
 const crumbs = computed(() => {
   const base = scopeClient.value
     ? [
@@ -74,15 +103,23 @@ clients.loadAll()
         }}<span v-if="scopeClient" class="scope muted"> · {{ scopeClient.name }}</span>
       </h1>
     </header>
-    <div class="card">
+    <div class="card stack">
+      <CalendarSummary
+        v-if="summary && shown"
+        :summary="summary"
+        :view="shown.view"
+        :goal-ms="goalMs"
+      />
       <CalendarView
         :events="calendarEvents"
         :clickable="true"
         :task-label="taskCountLabel"
         :addable="true"
-        height="calc(100vh - 220px)"
+        :daily-ms="daily"
+        height="calc(100vh - 300px)"
         @select="openTaskDrawer"
         @add-time="openAddTime"
+        @range="onRange"
       />
     </div>
 
