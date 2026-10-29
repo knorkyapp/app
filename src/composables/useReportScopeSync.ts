@@ -39,6 +39,15 @@ export function useReportScopeSync(scope: () => ReportScope): void {
     view.selectProject('all')
   }
 
-  // the lookups too: a cold load names a client before the stores know it
-  watch([scope, () => clients.lookup, () => projects.lookup], follow, { immediate: true })
+  // Only when what the address names changes, or first becomes known (a cold
+  // load names a client before the stores do): a later reload of the data
+  // must not undo a pick the user made elsewhere in the meantime.
+  const followKey = () => {
+    const { clientId, projectId } = scope()
+    const known = projectId
+      ? projects.lookup.has(projectId)
+      : !!clientId && clients.lookup.has(clientId)
+    return `${clientId}|${projectId}|${known}`
+  }
+  watch(followKey, follow, { immediate: true })
 }

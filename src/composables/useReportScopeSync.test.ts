@@ -95,6 +95,18 @@ describe('useReportScopeSync', () => {
     expect(view.selectedWorkspaceId).toBe(null)
   })
 
+  it("does not undo the user's own pick in the app when the data reloads", async () => {
+    const { c1 } = await seed()
+    await loadStores()
+    syncWith({ ...ALL_SCOPE, clientId: c1.id })
+    await nextTick()
+    const view = useViewStore()
+    view.selectWorkspace('other') // a workspace clicked in the sidebar, no navigation
+    await loadStores() // another device's change reloads the lookups
+    await flushPromises()
+    expect(view.selectedWorkspaceId).toBe('other')
+  })
+
   it('keeps an address client while clients are still loading, and follows once known', async () => {
     const { c1 } = await seed()
     syncWith({ ...ALL_SCOPE, clientId: c1.id })

@@ -9,9 +9,10 @@ page.
 - "Dashboard" is now called "Reports", with a new icon. At the top you
   choose a workspace, client and project, and the app switches to them too.
   A client's or project's Reports button opens it with that one already
-  chosen, and projects without a client have reports now as well. Earnings
-  there now also count project and workspace rates, as the other reports do.
-  The detailed report is one click away, under "Breakdown".
+  chosen, and projects without a client have reports now as well. The
+  detailed report is one click away, under "Breakdown".
+- The calendar's earnings now also count project and workspace rates, as
+  the reports do, and include projects without a client.
 - In a narrow window, the calendar can now be reached: the bottom bar has
   a "⋯" button whose menu opens the calendar, the issues and report
   panels, and the history. The path on the left has more room for itself.
