@@ -43,6 +43,7 @@ const isCustom = computed(() => !(TAG_COLOR_PRESETS as readonly string[]).includ
       <input
         v-model="color"
         type="color"
+        name="tag-color"
         :data-test="`${testPrefix}-custom`"
         :aria-label="$t('tags.customColor')"
       />

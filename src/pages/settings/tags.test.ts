@@ -42,6 +42,13 @@ describe('Settings › Tags', () => {
     expect(createSpy).toHaveBeenCalledWith(expect.objectContaining({ name: 'urgent' }))
   })
 
+  it('names the new-tag field so the browser does not take it for a login', async () => {
+    const wrapper = await mountTagsSettings({ seed: false })
+    const name = wrapper.find('[data-test="tag-name"]')
+    expect(name.attributes('name')).toBe('tag-label')
+    expect(name.attributes('autocomplete')).toBe('off')
+  })
+
   it('refuses an empty name and a name that already exists in the workspace', async () => {
     const wrapper = await mountTagsSettings() // seeds an 'urgent' tag
     await wrapper.find('[data-test="tag-name"]').setValue('   ')
