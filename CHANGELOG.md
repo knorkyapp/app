@@ -37,6 +37,12 @@ page.
   the running timers stop, and the cup shows how long the break has run.
   Click it again to end the break and get back to the tasks it stopped.
   In a narrow window it sits in the player at the bottom.
+- A task's details now show only the tags the task has, each with an × to
+  take it off. The other tags appear once you click "Add tag", where you
+  can also make a new one.
+- A new tag can have any color: the last swatch opens your system's color
+  picker. Making a tag on a task now saves with a tick and cancels with a
+  cross, so the form fits in the narrow panel.
 
 ## 0.3.0 — 2026-10-28
 

@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Check } from '@lucide/vue'
 import { useTagsStore } from '@/stores/tags'
 import { useViewStore } from '@/stores/view'
 import { useWorkspacesStore } from '@/stores/workspaces'
 import { useToastsStore } from '@/stores/toasts'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
-import { TAG_COLOR_PRESETS as PRESETS } from '@/utils/colors'
+import TagColorSwatches from '@/components/TagColorSwatches.vue'
+import { useTagCreate } from '@/composables/useTagCreate'
 import type { Tag } from '@/domain/types'
 
 const { t } = useI18n()
@@ -17,10 +17,6 @@ const workspaces = useWorkspacesStore()
 const toasts = useToastsStore()
 
 onMounted(() => void Promise.all([tags.loadAll(), workspaces.load(), workspaces.loadAll()]))
-
-const newName = ref('')
-const newColor = ref<string>(PRESETS[0])
-const formError = ref('')
 
 // This page isn't scoped to a single workspace by a prop (settings has no
 // workspace picker of its own) — fall back to whatever the app already has
@@ -37,29 +33,12 @@ function reportFailure(key: string, e: unknown) {
   toasts.show({ message: t(key, { error: (e as Error).message }) })
 }
 
-async function createTag() {
-  formError.value = ''
-  const name = newName.value.trim()
-  if (!name) {
-    formError.value = t('tags.nameRequired')
-    return
-  }
-  const duplicate = workspaceTags.value.some(
-    (tg) => tg.name.trim().toLowerCase() === name.toLowerCase(),
-  )
-  if (duplicate) {
-    formError.value = t('tags.duplicate', { name })
-    return
-  }
-  const workspaceId = currentWorkspaceId()
-  try {
-    await tags.create({ workspaceId, name, color: newColor.value })
-    newName.value = ''
-    newColor.value = PRESETS[0]
-  } catch (e) {
-    formError.value = t('tags.createFailed', { error: (e as Error).message })
-  }
-}
+const {
+  name: newName,
+  color: newColor,
+  error: formError,
+  submit: createTag,
+} = useTagCreate(currentWorkspaceId)
 
 async function toggleArchive(tag: Tag) {
   try {
@@ -97,22 +76,7 @@ async function confirmDelete() {
     <h2>{{ $t('tags.title') }}</h2>
 
     <div class="create-row">
-      <div class="swatches">
-        <button
-          v-for="c in PRESETS"
-          :key="c"
-          type="button"
-          class="swatch-btn"
-          :class="{ sel: newColor === c }"
-          :style="{ background: c }"
-          :data-test="`tag-color-${c}`"
-          :aria-label="t('tags.colorLabel', { color: c })"
-          :aria-pressed="newColor === c"
-          @click="newColor = c"
-        >
-          <Check v-if="newColor === c" :size="13" :stroke-width="3" class="swatch-check" />
-        </button>
-      </div>
+      <TagColorSwatches v-model="newColor" test-prefix="tag-color" />
       <input
         v-model="newName"
         type="text"
@@ -173,34 +137,8 @@ async function confirmDelete() {
   gap: var(--space-3);
   flex-wrap: wrap;
 }
-.swatches {
-  display: flex;
-  gap: var(--space-2);
-}
-.swatch-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border-radius: 50%;
-  border: 2px solid transparent;
-  cursor: pointer;
-  color: #fff;
-  box-shadow: 0 0 0 1px var(--border);
-}
-.swatch-btn.sel {
-  box-shadow:
-    0 0 0 2px var(--surface),
-    0 0 0 4px var(--text);
-}
-.swatch-check {
-  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
-}
 .error {
   margin: 0;
-  color: var(--danger);
   font-size: 0.85rem;
 }
 .tag-list {

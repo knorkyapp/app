@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { Check, Plus } from '@lucide/vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
+import { Plus, X } from '@lucide/vue'
 import { useTagsStore } from '@/stores/tags'
-import { TAG_COLOR_PRESETS } from '@/utils/colors'
+import TagCreateForm from '@/components/TagCreateForm.vue'
 
 // Controlled: this component never fetches on its own and never mutates the
 // prop it is given. It only reads whatever `tagsStore.allItems` already holds
@@ -15,160 +14,134 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ 'update:modelValue': [string[]] }>()
 
-const { t } = useI18n()
 const tags = useTagsStore()
 
-// Archived tags drop out of the offered choices — except one already on this
-// task. Hiding it unconditionally would mean the next save silently strips it
-// (the task's `tagIds` is replaced wholesale), which is data loss the user
-// never asked for.
-const visibleTags = computed(() =>
-  tags.allItems.filter(
-    (tag) =>
-      tag.workspaceId === props.workspaceId && (!tag.archived || props.modelValue.includes(tag.id)),
-  ),
+const workspaceTags = computed(() =>
+  tags.allItems.filter((tag) => tag.workspaceId === props.workspaceId),
 )
 
-function toggle(id: string) {
-  const next = props.modelValue.includes(id)
-    ? props.modelValue.filter((existing) => existing !== id)
-    : [...props.modelValue, id]
-  emit('update:modelValue', next)
-}
+// What the task has, in the order it was given them. Only these sit in the row:
+// shown beside them, the tags it could have looked like ones it has. An
+// archived tag stays here while it's on the task — hiding it would mean the
+// next save silently strips it (`tagIds` is replaced wholesale).
+const selectedTags = computed(() =>
+  props.modelValue.flatMap((id) => workspaceTags.value.find((tag) => tag.id === id) ?? []),
+)
 
-// ---- inline create ----------------------------------------------------
-// Settings owns the tag list, but a tag is almost always wanted while looking
-// at the task that needs it, and walking to settings and back loses the task.
-// So the picker can also make one: it writes through the tags store (the same
-// path the settings page uses, which reloads both lists) and then selects the
-// new tag straight away, which is the only reason you'd have made it here.
-// Creating needs a workspace to put the tag in, so with no workspace resolved
-// the picker stays read-only rather than offering a button that cannot work.
+// What could still be added: the workspace's live tags the task doesn't have.
+// They only show once "Add tag" is open.
+const availableTags = computed(() =>
+  workspaceTags.value.filter((tag) => !tag.archived && !props.modelValue.includes(tag.id)),
+)
 
+const picking = ref(false)
 const creating = ref(false)
-const newName = ref('')
-const newColor = ref<string>(TAG_COLOR_PRESETS[0])
-const createError = ref('')
-const saving = ref(false)
-const nameInput = ref<HTMLInputElement | null>(null)
 
-function beginCreate() {
-  newName.value = ''
-  newColor.value = TAG_COLOR_PRESETS[0]
-  createError.value = ''
-  creating.value = true
-  void nextTick(() => nameInput.value?.focus())
+function onKey(e: KeyboardEvent) {
+  // with the new-tag form open, Escape is the form's: it closes the form and
+  // keeps the tray, and with it whatever else was there to pick
+  if (e.key === 'Escape' && !creating.value) {
+    e.stopPropagation()
+    closePicker()
+  }
 }
-
-function cancelCreate() {
+function openPicker() {
+  picking.value = true
+  document.addEventListener('keydown', onKey, true)
+}
+function closePicker() {
+  picking.value = false
   creating.value = false
-  createError.value = ''
+  document.removeEventListener('keydown', onKey, true)
 }
+onBeforeUnmount(closePicker)
 
-async function submitCreate() {
-  if (saving.value) return
-  const name = newName.value.trim()
-  if (!name) {
-    createError.value = t('tags.nameRequired')
-    return
-  }
-  // Same check the settings page makes, and against the same list: archived
-  // tags count, otherwise "create" would quietly make a second Urgent that
-  // only differs by the one you can't see.
-  const duplicate = tags.allItems.some(
-    (tag) =>
-      tag.workspaceId === props.workspaceId && tag.name.trim().toLowerCase() === name.toLowerCase(),
+function add(id: string) {
+  emit('update:modelValue', [...props.modelValue, id])
+}
+function remove(id: string) {
+  emit(
+    'update:modelValue',
+    props.modelValue.filter((existing) => existing !== id),
   )
-  if (duplicate) {
-    createError.value = t('tags.duplicate', { name })
-    return
-  }
-  saving.value = true
-  try {
-    const created = await tags.create({
-      workspaceId: props.workspaceId,
-      name,
-      color: newColor.value,
-    })
-    emit('update:modelValue', [...props.modelValue, created.id])
-    creating.value = false
-    createError.value = ''
-  } catch (e) {
-    createError.value = t('tags.createFailed', { error: (e as Error).message })
-  } finally {
-    saving.value = false
-  }
+}
+function onCreated(id: string) {
+  add(id)
+  creating.value = false
 }
 </script>
 
 <template>
   <div class="tag-picker">
     <div class="chips">
-      <button
-        v-for="tag in visibleTags"
+      <span
+        v-for="tag in selectedTags"
         :key="tag.id"
-        type="button"
-        class="tag-chip"
-        :class="{ selected: modelValue.includes(tag.id), archived: tag.archived }"
+        class="tag-chip selected"
+        :class="{ archived: tag.archived }"
         :style="{ '--c': tag.color }"
-        :data-test="`tag-option-${tag.id}`"
-        :aria-pressed="modelValue.includes(tag.id)"
-        @click="toggle(tag.id)"
+        :data-test="`tag-chip-${tag.id}`"
       >
         <span class="dot" />
         {{ tag.name }}
-      </button>
-      <p v-if="!visibleTags.length && !creating" class="muted empty" data-test="tag-picker-empty">
-        {{ $t('tags.empty') }}
-      </p>
+        <button
+          type="button"
+          class="remove"
+          :data-test="`tag-remove-${tag.id}`"
+          :aria-label="$t('tags.remove', { name: tag.name })"
+          :title="$t('tags.remove', { name: tag.name })"
+          @click="remove(tag.id)"
+        >
+          <X :size="12" />
+        </button>
+      </span>
       <button
-        v-if="workspaceId && !creating"
+        v-if="workspaceId"
         type="button"
         class="tag-chip add-chip"
-        data-test="tag-create-open"
-        @click="beginCreate"
+        :class="{ open: picking }"
+        data-test="tag-add-open"
+        :aria-expanded="picking"
+        @click="picking ? closePicker() : openPicker()"
       >
         <Plus :size="13" />
         {{ $t('tags.add') }}
       </button>
     </div>
 
-    <div v-if="creating" class="create-row" data-test="tag-create-row">
-      <div class="swatches">
-        <button
-          v-for="c in TAG_COLOR_PRESETS"
-          :key="c"
-          type="button"
-          class="swatch-btn"
-          :class="{ sel: newColor === c }"
-          :style="{ background: c }"
-          :data-test="`tag-create-color-${c}`"
-          :aria-label="$t('tags.colorLabel', { color: c })"
-          :aria-pressed="newColor === c"
-          @click="newColor = c"
-        >
-          <Check v-if="newColor === c" :size="13" :stroke-width="3" class="swatch-check" />
-        </button>
-      </div>
-      <input
-        ref="nameInput"
-        v-model="newName"
-        type="text"
-        class="name-input"
-        data-test="tag-create-name"
-        :aria-label="$t('tags.namePlaceholder')"
-        :placeholder="$t('tags.namePlaceholder')"
-        @keyup.enter="submitCreate"
-        @keyup.escape="cancelCreate"
+    <div v-if="picking" class="tag-options" data-test="tag-options">
+      <button
+        v-for="tag in availableTags"
+        :key="tag.id"
+        type="button"
+        class="tag-chip option"
+        :style="{ '--c': tag.color }"
+        :data-test="`tag-option-${tag.id}`"
+        @click="add(tag.id)"
+      >
+        <span class="dot" />
+        {{ tag.name }}
+      </button>
+      <p v-if="!workspaceTags.length && !creating" class="muted empty" data-test="tag-picker-empty">
+        {{ $t('tags.empty') }}
+      </p>
+      <button
+        v-if="!creating"
+        type="button"
+        class="tag-chip add-chip"
+        data-test="tag-create-open"
+        @click="creating = true"
+      >
+        <Plus :size="13" />
+        {{ $t('tags.new') }}
+      </button>
+      <TagCreateForm
+        v-else
+        :workspace-id="workspaceId"
+        @created="onCreated"
+        @cancel="creating = false"
       />
-      <button type="button" data-test="tag-create-submit" :disabled="saving" @click="submitCreate">
-        {{ $t('common.save') }}
-      </button>
-      <button type="button" class="ghost" data-test="tag-create-cancel" @click="cancelCreate">
-        {{ $t('common.cancel') }}
-      </button>
     </div>
-    <p v-if="createError" class="error" data-test="tag-create-error">{{ createError }}</p>
   </div>
 </template>
 
@@ -178,11 +151,23 @@ async function submitCreate() {
   flex-direction: column;
   gap: var(--space-2);
 }
-.chips {
+.chips,
+.tag-options {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+}
+/* The offered tags, set apart from the ones the task has: a tray under the
+   row, so nothing in it reads as already given */
+.tag-options {
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-hover);
+}
+.tag-options > .tag-create {
+  flex: 1 1 100%;
 }
 .tag-chip {
   display: inline-flex;
@@ -195,20 +180,24 @@ async function submitCreate() {
   color: var(--text-muted);
   font: inherit;
   font-size: 0.82rem;
+  line-height: 1.5;
+}
+button.tag-chip {
   cursor: pointer;
   transition:
     background 0.12s ease,
     border-color 0.12s ease,
     color 0.12s ease;
 }
-.tag-chip:hover {
+.option:hover {
   filter: none;
   border-color: color-mix(in srgb, var(--c) 45%, var(--border));
+  color: var(--text);
 }
-/* selected: a wash of the tag's colour with no outline, as the chip looks on a
-   task card; the border stays transparent so the pill keeps its size */
-.tag-chip.selected,
-.tag-chip.selected:hover {
+/* on the task: a wash of the tag's colour with no outline, as the chip looks
+   on a task card; the border stays transparent so the pill keeps its size */
+.tag-chip.selected {
+  padding-right: var(--space-1);
   background: color-mix(in srgb, var(--c) 22%, var(--surface));
   border-color: transparent;
   color: color-mix(in srgb, var(--c) 72%, var(--text));
@@ -216,15 +205,35 @@ async function submitCreate() {
 }
 /* an archived tag that is only shown because it's on this task — same shape,
    dashed so it reads as "kept" rather than "offered" */
-.tag-chip.archived {
+.tag-chip.selected.archived {
+  border-color: color-mix(in srgb, var(--c) 45%, var(--border));
   border-style: dashed;
+}
+.remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  opacity: 0.7;
+  cursor: pointer;
+}
+.remove:hover {
+  filter: none;
+  opacity: 1;
+  background: color-mix(in srgb, var(--c) 30%, transparent);
 }
 /* the way in, not a tag: no colour of its own, dashed like an outline waiting
    to be filled */
 .add-chip {
   border-style: dashed;
 }
-.add-chip:hover {
+.add-chip:hover,
+.add-chip.open {
+  filter: none;
   border-color: var(--text-muted);
   color: var(--text);
 }
@@ -237,46 +246,6 @@ async function submitCreate() {
 }
 .empty {
   margin: 0;
-  font-size: 0.85rem;
-}
-.create-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
-.swatches {
-  display: flex;
-  gap: var(--space-2);
-}
-.swatch-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  border-radius: 50%;
-  border: 2px solid transparent;
-  cursor: pointer;
-  color: #fff;
-  box-shadow: 0 0 0 1px var(--border);
-}
-.swatch-btn.sel {
-  box-shadow:
-    0 0 0 2px var(--surface),
-    0 0 0 4px var(--text);
-}
-.swatch-check {
-  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
-}
-.name-input {
-  flex: 1 1 10rem;
-  min-width: 8rem;
-}
-.error {
-  margin: 0;
-  color: var(--danger);
   font-size: 0.85rem;
 }
 </style>
