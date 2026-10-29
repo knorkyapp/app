@@ -6,6 +6,9 @@ page.
 
 ## Unreleased
 
+- The app now opens on the client and project you last tracked time on,
+  also when you tracked it on another device. Before, it could open on the
+  client you had added last.
 - Workspaces can now have task fields: text, multi-line text or a
   selection. You set them up when you edit a workspace, and every task in
   it shows them in its details, under Fields. Search also finds a task by

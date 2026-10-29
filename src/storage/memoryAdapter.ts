@@ -1138,6 +1138,12 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
         .filter((e) => e.taskId === taskId)
         .sort((a, b) => b.startTime.localeCompare(a.startTime)) // newest first
     },
+    async lastTrackedProjectId() {
+      const latest = live(entries.values())
+        .filter((e) => tasks.get(e.taskId)?.deletedAt === null)
+        .sort((a, b) => b.startTime.localeCompare(a.startTime))[0]
+      return latest ? tasks.get(latest.taskId)!.projectId : null
+    },
     // `baseline` is the patch as the dialog was opened with, same contract as
     // `updateTask`: only fields that differ from it are written, so a note or
     // task reassignment another device made survives an edit to the times.

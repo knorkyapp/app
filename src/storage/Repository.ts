@@ -319,6 +319,8 @@ export interface Repository {
    */
   listEntries(query: EntryQuery): Promise<TimeEntry[]>
   listEntriesByTask(taskId: string): Promise<TimeEntry[]> // full history of one task, newest first
+  /** The project of the entry that started last, running or not; null: no time tracked yet. */
+  lastTrackedProjectId(): Promise<string | null>
   // `baseline` is the patch as the dialog was opened with; only fields that
   // differ from it are written, so a note or task reassignment another device
   // made survives an edit to the times. Same contract as `updateTask`.

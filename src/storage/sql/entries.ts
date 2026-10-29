@@ -201,6 +201,17 @@ export async function getRunningEntries(ctx: SqlContext): Promise<TimeEntry[]> {
   return rows.map(mapEntry)
 }
 
+/** The project of the entry that started last, running or not; null: none yet. */
+export async function lastTrackedProjectId(ctx: SqlContext): Promise<string | null> {
+  const row = await first(
+    ctx.db,
+    `SELECT t.project_id FROM time_entries e JOIN tasks t ON t.id = e.task_id
+     WHERE e.deleted_at IS NULL AND t.deleted_at IS NULL
+     ORDER BY e.start_time DESC LIMIT 1`,
+  )
+  return row ? str(row, 'project_id') : null
+}
+
 /**
  * Entries starting in `[from, to)`. Only the date range is pushed down; the
  * rest of a query is re-applied by the report engine, so a wider result is

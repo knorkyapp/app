@@ -112,6 +112,7 @@ export function createSqlAdapter(
     getRunningEntries: () => entries.getRunningEntries(ctx),
     listEntries: (query) => entries.listEntries(ctx, query),
     listEntriesByTask: (taskId) => entries.listEntriesByTask(ctx, taskId),
+    lastTrackedProjectId: () => entries.lastTrackedProjectId(ctx),
     updateEntry: (id, patch, baseline) => entries.updateEntry(ctx, id, patch, baseline),
     deleteEntry: (id) => entries.deleteEntry(ctx, id),
     claimRunningEntry: (id, deviceId) => entries.claimRunningEntry(ctx, id, deviceId),
