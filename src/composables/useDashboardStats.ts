@@ -126,6 +126,10 @@ export function useDashboardStats(clientId: () => string | null) {
       entries.value,
       keep,
       (id) => tasks.lookup.get(id)?.title ?? t('common.unnamedTask'),
+      (id) => {
+        const task = tasks.lookup.get(id)
+        return task ? projects.lookup.get(task.projectId)?.color : undefined
+      },
     )
   })
 

@@ -7,6 +7,8 @@ export interface CalEvent {
   title: string
   start: Date
   end: Date
+  /** The task's project colour, for the block's edge */
+  color?: string
 }
 
 /**
@@ -40,42 +42,80 @@ export function buildDayCountEvents(
   }))
 }
 
+/** One task inside a calendar block, with the time it got there. */
+export interface BlockTask {
+  taskId: string
+  title: string
+  ms: number
+  color?: string
+}
+
 /**
- * Merge events whose time ranges overlap or touch into single blocks (union of
- * intervals), regardless of task — so parallel and back-to-back work collapses
- * into one block. The block title is `labelFor(distinctTaskCount)`.
- * Used by the compact Dashboard calendar.
+ * A stretch of work as the week and day views draw it: one task, or several
+ * that ran beside or right after each other. `taskId` is set only for one.
  */
-export function mergeOverlappingEvents(
+export interface CalBlock extends CalEvent {
+  tasks: BlockTask[]
+}
+
+export interface BlockOptions {
+  /** The shortest a block is drawn: a 3-minute entry still needs a line of text. */
+  minMs: number
+  /** A pause up to this long between entries of a task in a block joins them. */
+  gapMs: number
+}
+
+/**
+ * Group a day's sessions into the blocks the calendar draws. A session joins
+ * the block before it when it starts before that block's drawn end (its real
+ * end, or `minMs` after its start for a short one), so no two blocks are drawn
+ * over each other; and when a task already in the block carries on after a
+ * pause of up to `gapMs`. A block of one task keeps its name and stays
+ * clickable; one of several is titled `labelFor(count)` and lists them.
+ */
+export function groupIntoBlocks(
   events: CalEvent[],
   labelFor: (taskCount: number) => string,
-): CalEvent[] {
-  if (events.length === 0) return []
+  { minMs, gapMs }: BlockOptions,
+): CalBlock[] {
   const sorted = [...events].sort((a, b) => a.start.getTime() - b.start.getTime())
-  const blocks: { start: Date; end: Date; taskIds: Set<string>; taskId: string; title: string }[] =
-    []
+  const blocks: { day: string; start: Date; end: Date; tasks: Map<string, BlockTask> }[] = []
   for (const e of sorted) {
     const last = blocks[blocks.length - 1]
-    // overlap or touch (e starts before/at the current block's end)
-    if (last && e.start.getTime() <= last.end.getTime()) {
-      if (e.end.getTime() > last.end.getTime()) last.end = e.end
-      last.taskIds.add(e.taskId)
-    } else {
-      blocks.push({
-        start: e.start,
-        end: e.end,
-        taskIds: new Set([e.taskId]),
-        taskId: e.taskId,
-        title: e.title,
-      })
+    const s = e.start.getTime()
+    const joins =
+      last !== undefined &&
+      last.day === localDateKey(e.start) &&
+      (s < Math.max(last.end.getTime(), last.start.getTime() + minMs) ||
+        (last.tasks.has(e.taskId) && s - last.end.getTime() <= gapMs))
+    const block = joins
+      ? last
+      : { day: localDateKey(e.start), start: e.start, end: e.end, tasks: new Map() }
+    if (!joins) blocks.push(block)
+    if (e.end.getTime() > block.end.getTime()) block.end = e.end
+    const task = block.tasks.get(e.taskId) ?? {
+      taskId: e.taskId,
+      title: e.title,
+      ms: 0,
+      color: e.color,
     }
+    task.ms += e.end.getTime() - s
+    block.tasks.set(e.taskId, task)
   }
-  return blocks.map((b) =>
-    // a single-task block keeps its name + stays clickable; parallel work shows the count
-    b.taskIds.size === 1
-      ? { taskId: b.taskId, title: b.title, start: b.start, end: b.end }
-      : { taskId: '', title: labelFor(b.taskIds.size), start: b.start, end: b.end },
-  )
+  return blocks.map((b) => {
+    const tasks = [...b.tasks.values()].sort((x, y) => y.ms - x.ms)
+    const one = tasks.length === 1
+    // several tasks share an edge colour only when they are all of one project's
+    const color = tasks.every((t) => t.color === tasks[0].color) ? tasks[0].color : undefined
+    return {
+      taskId: one ? tasks[0].taskId : '',
+      title: one ? tasks[0].title : labelFor(tasks.length),
+      start: b.start,
+      end: b.end,
+      color,
+      tasks,
+    }
+  })
 }
 
 /** Clock time beyond the credited time that this rule lets pass unexplained. */
@@ -162,13 +202,15 @@ function blockEnd(spans: () => Spans, e: TimeEntry, endTime: string): Date {
 
 /**
  * Build calendar events from finished time entries that pass `keep` (the client
- * scope filter). `titleOf` resolves a task id to its display title. Each block
- * is as long as the entry is credited, see `blockEnd`.
+ * scope filter). `titleOf` resolves a task id to its display title, `colorOf`
+ * to its project's colour. Each block is as long as the entry is credited, see
+ * `blockEnd`.
  */
 export function buildCalendarEvents(
   entries: TimeEntry[],
   keep: (taskId: string) => boolean,
   titleOf: (taskId: string) => string,
+  colorOf: (taskId: string) => string | undefined = () => undefined,
 ): CalEvent[] {
   const out: CalEvent[] = []
   let spans: Spans | null = null // built on first need: most entries are not shared
@@ -180,6 +222,7 @@ export function buildCalendarEvents(
       title: titleOf(e.taskId),
       start: new Date(e.startTime),
       end: blockEnd(allSpans, e, e.endTime),
+      color: colorOf(e.taskId),
     })
   }
   return out

@@ -5,7 +5,7 @@ import CalendarView from './CalendarView.vue'
 
 // vue-cal itself is stubbed: these tests are about what a click on it means
 const VueCalStub = {
-  props: ['activeView', 'onEventCreate', 'editableEvents', 'dragToCreateEvent'],
+  props: ['activeView', 'onEventCreate', 'editableEvents', 'dragToCreateEvent', 'events'],
   emits: ['cell-click', 'event-click', 'view-change'],
   template: '<div data-test="vue-cal" />',
 }
@@ -13,7 +13,8 @@ const VueCalStub = {
 function mountCalendar(props: Record<string, unknown> = {}) {
   return mount(CalendarView, {
     props: { events: [], ...props },
-    global: { stubs: { VueCal: VueCalStub } },
+    global: { stubs: { VueCal: VueCalStub }, mocks: { $t: (key: string) => key } },
+    attachTo: document.body,
   })
 }
 
@@ -70,5 +71,63 @@ describe('CalendarView', () => {
     const cal = wrapper.findComponent(VueCalStub)
     expect(cal.props('dragToCreateEvent')).toBe(false)
     expect(cal.props('editableEvents')).toBe(false)
+  })
+
+  describe('blocks', () => {
+    const ev = (taskId: string, title: string, h: number, m: number, minutes: number) => ({
+      taskId,
+      title,
+      start: new Date(2026, 9, 5, h, m),
+      end: new Date(2026, 9, 5, h, m + minutes),
+    })
+    // an element standing in for the block vue-cal draws, to place the list by
+    function clickOn(cal: ReturnType<typeof mountCalendar>['vm'], block: unknown) {
+      const el = document.createElement('div')
+      el.className = 'vuecal__event'
+      document.body.appendChild(el)
+      ;(cal as unknown as { $emit: (n: string, ...a: unknown[]) => void }).$emit(
+        'event-click',
+        block,
+        { target: el },
+      )
+    }
+
+    it('draws a task resumed after a short pause as one block with its name', () => {
+      const wrapper = mountCalendar({
+        events: [ev('t1', 'Ship', 13, 0, 20), ev('t1', 'Ship', 13, 25, 20)],
+      })
+      const drawn = wrapper.findComponent(VueCalStub).props('events')
+      expect(drawn).toHaveLength(1)
+      expect(drawn[0]).toMatchObject({ taskId: 't1', title: 'Ship' })
+    })
+
+    it('opens the tasks of a block of several, and a task from there', async () => {
+      const wrapper = mountCalendar({
+        clickable: true,
+        events: [ev('t1', 'Ship', 10, 0, 60), ev('t2', 'Keys', 10, 30, 20)],
+      })
+      const cal = wrapper.findComponent(VueCalStub)
+      const [block] = cal.props('events')
+      expect(block.title).toBe('2')
+      clickOn(cal.vm, block)
+      await wrapper.vm.$nextTick()
+
+      const rows = document.querySelectorAll('[data-test="block-task"]')
+      expect([...rows].map((r) => r.querySelector('.name')?.textContent)).toEqual(['Ship', 'Keys'])
+      ;(rows[1] as HTMLElement).click()
+      await wrapper.vm.$nextTick()
+
+      expect(wrapper.emitted('select')).toEqual([['t2']])
+      expect(document.querySelector('[data-test="block-tasks"]')).toBeNull()
+      wrapper.unmount()
+    })
+
+    it('opens a block of one task straight away', () => {
+      const wrapper = mountCalendar({ clickable: true, events: [ev('t1', 'Ship', 10, 0, 60)] })
+      const cal = wrapper.findComponent(VueCalStub)
+      clickOn(cal.vm, cal.props('events')[0])
+      expect(wrapper.emitted('select')).toEqual([['t1']])
+      wrapper.unmount()
+    })
   })
 })
