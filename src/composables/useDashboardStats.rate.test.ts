@@ -7,7 +7,6 @@ import { __setRepository, getRepository } from '@/storage'
 import { useDashboardStats } from './useDashboardStats'
 import { ALL_SCOPE } from '@/utils/reportScope'
 
-const H = 3_600_000
 const range = { fromMs: 0, toMs: 8_000_000_000_000 }
 
 // the money the calendar's summary shows, as "CUR:cents" pairs
@@ -76,7 +75,7 @@ describe('useDashboardStats prices time like the reports', () => {
       clientId: null,
       workspaceId: ws.id,
     })
-    const t = await repo.createTask({ projectId: p.id, title: 'Write', hourlyRateCents: null })
+    const t = await repo.createTask({ projectId: p.id, title: 'Write' })
     await trackHour(t.id)
     expect(await earned()).toBe('CHF:4000')
   })
