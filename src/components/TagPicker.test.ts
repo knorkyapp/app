@@ -96,6 +96,18 @@ describe('TagPicker', () => {
     wrapper.unmount()
   })
 
+  it('names the new-tag fields so the browser does not take them for a login', async () => {
+    const wrapper = await mountPicker({ modelValue: [] })
+    await wrapper.find('[data-test="tag-add-open"]').trigger('click')
+    await wrapper.find('[data-test="tag-create-open"]').trigger('click')
+    const name = wrapper.find('[data-test="tag-create-name"]')
+    expect(name.attributes('name')).toBe('tag-label')
+    expect(name.attributes('autocomplete')).toBe('off')
+    expect(wrapper.find('[data-test="tag-create-color-custom"]').attributes('name')).toBe(
+      'tag-color',
+    )
+  })
+
   it('never offers archived tags but keeps an archived one the task already has', async () => {
     const wrapper = await mountPicker({ modelValue: ['archived-1'] })
     expect(wrapper.find('[data-test="tag-chip-archived-1"]').exists()).toBe(true)
