@@ -38,7 +38,9 @@ const picking = ref(false)
 const creating = ref(false)
 
 function onKey(e: KeyboardEvent) {
-  if (e.key === 'Escape') {
+  // with the new-tag form open, Escape is the form's: it closes the form and
+  // keeps the tray, and with it whatever else was there to pick
+  if (e.key === 'Escape' && !creating.value) {
     e.stopPropagation()
     closePicker()
   }

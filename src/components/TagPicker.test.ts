@@ -20,7 +20,10 @@ function tag(id: string, name: string, archived = false): Tag {
   }
 }
 
-async function mountPicker(props: { modelValue: string[]; workspaceId?: string }) {
+async function mountPicker(
+  props: { modelValue: string[]; workspaceId?: string },
+  attachTo?: HTMLElement,
+) {
   const pinia = createPinia()
   setActivePinia(pinia)
   const tags = useTagsStore()
@@ -35,6 +38,7 @@ async function mountPicker(props: { modelValue: string[]; workspaceId?: string }
   const wrapper = mount(TagPicker, {
     props: { workspaceId: 'w1', ...props },
     global: { plugins: [pinia] },
+    attachTo,
   })
   await flushPromises()
   return wrapper
@@ -76,6 +80,20 @@ describe('TagPicker', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     await flushPromises()
     expect(wrapper.find('[data-test="tag-options"]').exists()).toBe(false)
+  })
+
+  it('closes only the new-tag form on Escape in it, keeping the offered tags open', async () => {
+    // in the document, where the tray listens for Escape
+    const wrapper = await mountPicker({ modelValue: [] }, document.body)
+    await wrapper.find('[data-test="tag-add-open"]').trigger('click')
+    await wrapper.find('[data-test="tag-create-open"]').trigger('click')
+    const name = wrapper.find('[data-test="tag-create-name"]')
+    name.element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await name.trigger('keyup', { key: 'Escape' })
+    await flushPromises()
+    expect(wrapper.find('[data-test="tag-create-row"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="tag-options"]').exists()).toBe(true)
+    wrapper.unmount()
   })
 
   it('never offers archived tags but keeps an archived one the task already has', async () => {

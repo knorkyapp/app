@@ -75,6 +75,11 @@ const isCustom = computed(() => !(TAG_COLOR_PRESETS as readonly string[]).includ
     0 0 0 2px var(--surface),
     0 0 0 4px var(--text);
 }
+/* the colour input is invisible over its swatch, so the swatch shows its focus */
+.custom:has(input:focus-visible) {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
 .swatch-check {
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
 }
