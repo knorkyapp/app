@@ -7,7 +7,16 @@ import enLocale from 'vue-cal/dist/i18n/en.es.js'
 import { useSettingsStore } from '@/stores/settings'
 import { useFormat } from '@/composables/useFormat'
 import { useIsPhone } from '@/composables/useIsPhone'
-import { mergeOverlappingEvents, buildDayCountEvents, type CalEvent } from '@/utils/calendarEvents'
+import { useCalendarScroll } from '@/composables/useCalendarScroll'
+import {
+  groupIntoBlocks,
+  buildDayCountEvents,
+  type BlockTask,
+  type CalBlock,
+  type CalEvent,
+} from '@/utils/calendarEvents'
+import CalendarBlock from '@/components/calendar/CalendarBlock.vue'
+import CalendarBlockTasks from '@/components/calendar/CalendarBlockTasks.vue'
 import { localDateKey } from '@/utils/contributions'
 import { DEFAULT_START_MINUTES } from '@/utils/manualEntry'
 
@@ -16,14 +25,12 @@ const props = withDefaults(
     events: CalEvent[]
     clickable?: boolean
     height?: string
-    /** summary mode: week = merged blocks, month = per-day task count (uniform cells) */
-    summary?: boolean
-    /** label for a merged block's distinct-task count (summary + week) */
+    /** label for a block's or a month day's count of tasks ("3 tasks") */
     taskLabel?: (count: number) => string
     /** a click on a day asks to add time there (`addTime`) */
     addable?: boolean
   }>(),
-  { clickable: false, height: '560px', summary: false, taskLabel: undefined, addable: false },
+  { clickable: false, height: '560px', taskLabel: undefined, addable: false },
 )
 const emit = defineEmits<{
   select: [string]
@@ -46,32 +53,71 @@ const firstView = isPhone.value ? 'day' : 'week'
 const disabledViews = isPhone.value ? ['years', 'year'] : ['years', 'year', 'day']
 
 const currentView = ref(firstView)
-function onViewChange(e: { view?: string }) {
-  if (e?.view) currentView.value = e.view
-}
-
-const toVc = (list: CalEvent[]) =>
-  list.map((e) => ({ start: e.start, end: e.end, title: e.title, taskId: e.taskId }))
 
 const labelFor = computed(() => props.taskLabel ?? ((n: number) => String(n)))
 
-// vue-cal accepts Date start/end and preserves custom props (taskId) on the event.
-// Month view (both modes): one labeled "N tasks" box per day. Week view: summary =
-// merged blocks, detail = individual (clickable) events.
+// One hour is HOUR_PX high and no block is drawn lower than MIN_BLOCK_PX, so
+// the shortest block covers MIN_BLOCK_MS of the day. Grouping uses the same
+// figure: whatever starts inside a drawn block joins it rather than being
+// drawn over it. A block lower than TWO_LINES_PX puts name and time on one line.
+const HOUR_PX = 52
+const MIN_BLOCK_PX = 20
+const TWO_LINES_PX = 36
+/** The name and time of a block of several tasks take this much; its list the rest. */
+const HEAD_PX = 34
+const LIST_LINE_PX = 14
+const MIN_BLOCK_MS = Math.ceil(((MIN_BLOCK_PX + 2) / HOUR_PX) * 60) * 60_000
+/** A task carrying on after a pause this short stays one block. */
+const GAP_MS = 10 * 60_000
+
+const blocks = computed(() =>
+  groupIntoBlocks(props.events, labelFor.value, { minMs: MIN_BLOCK_MS, gapMs: GAP_MS }),
+)
+
+const heightPx = (e: CalEvent) => ((e.end.getTime() - e.start.getTime()) / 3_600_000) * HOUR_PX
+
+// vue-cal takes Date start/end and keeps the other fields on the event, so a
+// click hands the block back. Month view: one "N tasks" box per day; week
+// and day view: the blocks.
 const vcEvents = computed(() => {
   if (currentView.value === 'month') {
     const label = isPhone.value ? (n: number) => String(n) : labelFor.value
-    return toVc(buildDayCountEvents(props.events, label))
+    return buildDayCountEvents(props.events, label)
   }
-  if (props.summary) return toVc(mergeOverlappingEvents(props.events, labelFor.value))
-  return toVc(props.events)
+  return blocks.value.map((b) => {
+    const px = heightPx(b)
+    return {
+      ...b,
+      short: px < TWO_LINES_PX,
+      room: Math.max(0, Math.floor((px - HEAD_PX) / LIST_LINE_PX)),
+    }
+  })
 })
 
-function onEventClick(event: { taskId?: string; start?: Date }) {
+// a block of several tasks opens their list, a click there opens the task
+const openBlock = ref<{ block: CalBlock; anchor: DOMRect } | null>(null)
+function onEventClick(event: Partial<CalBlock>, domEvent?: Event) {
+  const tasks: BlockTask[] = event?.tasks ?? []
   if (props.clickable && event?.taskId) emit('select', event.taskId)
+  else if (props.clickable && tasks.length > 1 && event.start && event.end) {
+    const el = (domEvent?.target as Element | null)?.closest?.('.vuecal__event')
+    if (el) openBlock.value = { block: event as CalBlock, anchor: el.getBoundingClientRect() }
+  }
   // a month day's "N tasks" box fills most of the day: clicking it is clicking the day
   else if (props.addable && currentView.value === 'month' && event?.start)
     emit('addTime', localDateKey(event.start), DEFAULT_START_MINUTES)
+}
+function onBlockTask(taskId: string) {
+  openBlock.value = null
+  emit('select', taskId)
+}
+
+const calRef = ref<{ $el?: Element } | null>(null)
+const { scrollToWork } = useCalendarScroll(calRef, () => props.events.map((e) => e.start), HOUR_PX)
+function onViewChange(e: { view?: string; startDate?: Date; endDate?: Date }) {
+  if (e?.view) currentView.value = e.view
+  openBlock.value = null
+  void scrollToWork(e ?? {})
 }
 
 // vue-cal hands over the time under the cursor. The week and day views have a
@@ -116,18 +162,19 @@ function onDragCreate(event: { start: Date; end: Date }) {
 
 <template>
   <VueCal
+    ref="calRef"
     class="app-cal"
-    :class="{ clickable, summary, addable }"
+    :class="{ clickable, addable }"
     :style="{ height }"
     :active-view="firstView"
     :locale="calLocale"
     :disable-views="disabledViews"
     :events="vcEvents"
     events-on-month-view="short"
-    :time-from="6 * 60"
-    :time-to="22 * 60"
+    :time-from="0"
+    :time-to="24 * 60"
     :time-step="60"
-    :time-cell-height="52"
+    :time-cell-height="HOUR_PX"
     :min-event-width="0"
     :start-week-on-sunday="startOnSunday"
     :twelve-hour="twelveHour"
@@ -141,6 +188,29 @@ function onDragCreate(event: { start: Date; end: Date }) {
     @event-drag-create="onDragCreate"
     @event-click="onEventClick"
     @view-change="onViewChange"
+    @ready="onViewChange"
+  >
+    <template #event="{ event, view }">
+      <CalendarBlock
+        :title="event.title"
+        :start="event.start"
+        :end="event.end"
+        :tasks="event.tasks"
+        :color="event.color"
+        :short="event.short"
+        :room="event.room"
+        :bare="view === 'month'"
+      />
+    </template>
+  </VueCal>
+  <CalendarBlockTasks
+    v-if="openBlock"
+    :tasks="openBlock.block.tasks"
+    :start="openBlock.block.start"
+    :end="openBlock.block.end"
+    :anchor="openBlock.anchor"
+    @select="onBlockTask"
+    @close="openBlock = null"
   />
 </template>
 
@@ -186,34 +256,27 @@ function onDragCreate(event: { start: Date; end: Date }) {
 }
 .app-cal :deep(.vuecal--month-view .vuecal__event) {
   margin: 2px 4px;
-  padding: 2px 6px;
-  text-align: center;
-  font-weight: 600;
+  width: auto;
 }
 .app-cal :deep(.vuecal__event) {
+  padding: 0;
   background: var(--primary-soft);
   color: var(--text);
   border: 1px solid color-mix(in srgb, var(--primary) 40%, transparent);
   border-radius: 4px;
-  /* keep very short events readable (Gmail-style min height) instead of a hairline */
-  min-height: 22px;
+  /* a short entry still gets a line of text (grouping keeps this much free
+     below it, see MIN_BLOCK_PX) instead of a hairline */
+  min-height: 20px;
   overflow: hidden;
+}
+.app-cal :deep(.vuecal__event:hover) {
+  border-color: var(--primary);
 }
 .app-cal.clickable :deep(.vuecal__event) {
   cursor: pointer;
 }
 .app-cal.addable :deep(.vuecal__cell) {
   cursor: copy;
-}
-.app-cal :deep(.vuecal__event-title) {
-  font-size: 0.75rem;
-  font-weight: 600;
-  padding: 2px 4px;
-}
-.app-cal :deep(.vuecal__event-time) {
-  font-size: 0.68rem;
-  opacity: 0.75;
-  padding: 0 4px;
 }
 .app-cal :deep(.vuecal__menu),
 .app-cal :deep(.vuecal__cell) {

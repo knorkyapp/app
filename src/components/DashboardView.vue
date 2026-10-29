@@ -145,7 +145,6 @@ clients.loadAll()
           <CalendarView
             :events="calendarEvents"
             :clickable="false"
-            :summary="true"
             :task-label="taskCountLabel"
             :addable="true"
             @add-time="openAddTime"

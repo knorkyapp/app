@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildCalendarEvents, mergeOverlappingEvents, buildDayCountEvents } from './calendarEvents'
+import { buildCalendarEvents, groupIntoBlocks, buildDayCountEvents } from './calendarEvents'
 import type { TimeEntry } from '@/domain/types'
 
 function entry(taskId: string, startLocal: string, hours: number, finished = true): TimeEntry {
@@ -96,46 +96,93 @@ describe('buildCalendarEvents', () => {
 // test labeler: just render the distinct-task count as a plain number
 const countLabel = (n: number) => String(n)
 
-describe('mergeOverlappingEvents', () => {
-  it('collapses parallel (overlapping) sessions into a single block, titled with the task count', () => {
-    const events = buildCalendarEvents(
-      [
-        entry('t1', '2026-07-13T09:00', 2), // 09:00–11:00
-        entry('t2', '2026-07-13T09:00', 2), // 09:00–11:00 in parallel
-      ],
-      () => true,
-      titleOf,
-    )
-    const merged = mergeOverlappingEvents(events, countLabel)
-    expect(merged).toHaveLength(1)
-    expect(merged[0].start.getHours()).toBe(9)
-    expect(merged[0].end.getHours()).toBe(11)
-    expect(merged[0].title).toBe('2') // 2 distinct tasks
+const MIN = 60_000
+const opts = { minMs: 25 * MIN, gapMs: 10 * MIN }
+const at = (hhmm: string) => `2026-07-13T${hhmm}`
+const blocksOf = (entries: TimeEntry[]) =>
+  groupIntoBlocks(
+    buildCalendarEvents(entries, () => true, titleOf),
+    countLabel,
+    opts,
+  )
+
+describe('groupIntoBlocks', () => {
+  it('collapses parallel sessions into one block, titled with the task count', () => {
+    const blocks = blocksOf([entry('t1', at('09:00'), 2), entry('t2', at('09:00'), 2)])
+    expect(blocks).toHaveLength(1)
+    expect(blocks[0].start.getHours()).toBe(9)
+    expect(blocks[0].end.getHours()).toBe(11)
+    expect(blocks[0].title).toBe('2')
+    expect(blocks[0].taskId).toBe('') // several tasks: no one task to open
+    expect(blocks[0].tasks.map((t) => t.taskId).sort()).toEqual(['t1', 't2'])
   })
 
-  it('merges overlapping and touching ranges but keeps gaps separate', () => {
+  it('merges overlapping and touching ranges but keeps a real gap separate', () => {
+    const blocks = blocksOf([
+      entry('t1', at('09:00'), 1), // 09–10
+      entry('t2', at('10:00'), 1), // 10–11, touches
+      entry('t1', at('09:30'), 1), // 09:30–10:30, overlaps
+      entry('t1', at('14:00'), 1), // 14–15, after a gap
+    ])
+    expect(blocks).toHaveLength(2)
+    expect(blocks[0].end.getHours()).toBe(11)
+    expect(blocks[0].title).toBe('2')
+    expect(blocks[1].start.getHours()).toBe(14)
+    expect(blocks[1].title).toBe('Build') // one task keeps its name
+    expect(blocks[1].taskId).toBe('t1') // and opens it
+  })
+
+  it('joins a task carrying on after a short pause, but not after a long one', () => {
+    const blocks = blocksOf([
+      entry('t1', at('13:00'), 0.5), // 13:00–13:30
+      entry('t1', at('13:38'), 0.5), // 8 min pause: same block
+      entry('t1', at('14:30'), 0.5), // 22 min pause: a block of its own
+    ])
+    expect(blocks).toHaveLength(2)
+    expect(blocks[0].title).toBe('Build')
+    expect(blocks[0].end.toISOString()).toBe(new Date(at('14:08')).toISOString())
+    expect(blocks[0].tasks[0].ms).toBe(60 * MIN) // the work, not the pause
+  })
+
+  it('does not join another task after a pause', () => {
+    const blocks = blocksOf([entry('t1', at('13:00'), 0.5), entry('t2', at('13:38'), 0.5)])
+    expect(blocks.map((b) => b.title)).toEqual(['Build', 'Design'])
+  })
+
+  it('takes what starts inside a short block in, so no block is drawn over another', () => {
+    const blocks = blocksOf([
+      entry('t1', at('10:00'), 5 / 60), // 10:00–10:05, drawn as 25 min
+      entry('t2', at('10:12'), 1), // starts inside that drawn block
+      entry('t1', at('11:40'), 1), // 28 min after: free
+    ])
+    expect(blocks).toHaveLength(2)
+    expect(blocks[0].title).toBe('2')
+    expect(blocks[0].tasks.map((t) => t.taskId)).toEqual(['t2', 't1']) // longest first
+  })
+
+  it('keeps days apart', () => {
+    const blocks = blocksOf([
+      entry('t1', '2026-07-13T23:30', 0.5),
+      entry('t1', '2026-07-14T00:00', 0.5),
+    ])
+    expect(blocks).toHaveLength(2)
+  })
+
+  it('gives a block the colour its tasks share, and none when they differ', () => {
+    const color = (id: string) => ({ t1: '#f00', t2: '#00f' })[id]
     const events = buildCalendarEvents(
-      [
-        entry('t1', '2026-07-13T09:00', 1), // 09–10
-        entry('t2', '2026-07-13T10:00', 1), // 10–11 (touches -> merges)
-        entry('t1', '2026-07-13T09:30', 1), // 09:30–10:30 (overlaps -> merges)
-        entry('t1', '2026-07-13T14:00', 1), // 14–15 (gap -> separate)
-      ],
+      [entry('t1', at('09:00'), 1), entry('t2', at('09:00'), 1), entry('t1', at('14:00'), 1)],
       () => true,
       titleOf,
+      color,
     )
-    const merged = mergeOverlappingEvents(events, countLabel)
-    expect(merged).toHaveLength(2)
-    expect(merged[0].end.getHours()).toBe(11) // 09–11 continuous
-    expect(merged[0].title).toBe('2') // t1 + t2 distinct -> count
-    expect(merged[0].taskId).toBe('') // multi-task -> not clickable
-    expect(merged[1].start.getHours()).toBe(14)
-    expect(merged[1].title).toBe('Build') // single task -> keeps its name
-    expect(merged[1].taskId).toBe('t1') // single task -> clickable
+    const blocks = groupIntoBlocks(events, countLabel, opts)
+    expect(blocks[0].color).toBeUndefined()
+    expect(blocks[1].color).toBe('#f00')
   })
 
   it('returns [] for no events', () => {
-    expect(mergeOverlappingEvents([], countLabel)).toEqual([])
+    expect(groupIntoBlocks([], countLabel, opts)).toEqual([])
   })
 })
 
