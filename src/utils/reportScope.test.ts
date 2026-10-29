@@ -1,0 +1,112 @@
+import { describe, expect, it } from 'vitest'
+import type { Client, Project } from '@/domain/types'
+import {
+  ALL_SCOPE,
+  clientScope,
+  normalizeScope,
+  projectInScope,
+  scopeFromQuery,
+  scopeToQuery,
+} from './reportScope'
+
+const project = (id: string, workspaceId: string, clientId: string | null): Project => ({
+  id,
+  workspaceId,
+  clientId,
+  name: id,
+  color: '#888',
+  hourlyRateCents: null,
+  archived: false,
+  createdAt: '',
+  updatedAt: '',
+  deletedAt: null,
+})
+const client = (id: string, workspaceId: string) => ({ id, workspaceId }) as Client
+
+describe('scopeFromQuery / scopeToQuery', () => {
+  it('reads the first value of each key and ignores the rest', () => {
+    const scope = scopeFromQuery({ client: 'c1', project: ['p1', 'p2'], x: 'y' })
+    expect(scope).toEqual({ workspaceId: null, clientId: 'c1', projectId: 'p1' })
+    expect(scopeToQuery(scope)).toEqual({ client: 'c1', project: 'p1' })
+  })
+
+  it('writes nothing for "All"', () => {
+    expect(scopeToQuery(ALL_SCOPE)).toEqual({})
+    expect(scopeFromQuery({})).toEqual(ALL_SCOPE)
+  })
+
+  it('treats an empty value as "All"', () => {
+    expect(scopeFromQuery({ client: '', workspace: [null] })).toEqual(ALL_SCOPE)
+  })
+
+  it('clientScope names only the client', () => {
+    expect(clientScope('c1')).toEqual({ workspaceId: null, clientId: 'c1', projectId: null })
+    expect(clientScope(null)).toEqual(ALL_SCOPE)
+  })
+})
+
+describe('projectInScope', () => {
+  const p = project('p1', 'w1', 'c1')
+  const loose = project('p2', 'w1', null)
+
+  it('matches each box against the project', () => {
+    expect(projectInScope({ ...ALL_SCOPE, workspaceId: 'w1' }, p)).toBe(true)
+    expect(projectInScope({ ...ALL_SCOPE, workspaceId: 'w2' }, p)).toBe(false)
+    expect(projectInScope({ ...ALL_SCOPE, clientId: 'c1' }, p)).toBe(true)
+    expect(projectInScope({ ...ALL_SCOPE, clientId: 'c2' }, p)).toBe(false)
+    expect(projectInScope({ ...ALL_SCOPE, projectId: 'p1' }, p)).toBe(true)
+    expect(projectInScope({ ...ALL_SCOPE, projectId: 'p9' }, p)).toBe(false)
+  })
+
+  it('keeps a project without a client out of any client', () => {
+    expect(projectInScope({ ...ALL_SCOPE, clientId: 'c1' }, loose)).toBe(false)
+    expect(projectInScope({ ...ALL_SCOPE, workspaceId: 'w1' }, loose)).toBe(true)
+  })
+
+  it('counts an unknown project only under "All"', () => {
+    expect(projectInScope(ALL_SCOPE, undefined)).toBe(true)
+    expect(projectInScope({ ...ALL_SCOPE, workspaceId: 'w1' }, undefined)).toBe(false)
+  })
+})
+
+describe('normalizeScope', () => {
+  const projects = new Map([
+    ['p2', project('p2', 'w2', 'c2')],
+    ['p3', project('p3', 'w1', null)],
+  ])
+  const clients = new Map([
+    ['c1', client('c1', 'w1')],
+    ['c2', client('c2', 'w2')],
+  ])
+
+  it("lets the project's own client and workspace win", () => {
+    expect(
+      normalizeScope({ workspaceId: 'w1', clientId: 'c1', projectId: 'p2' }, projects, clients),
+    ).toEqual({ workspaceId: 'w2', clientId: 'c2', projectId: 'p2' })
+  })
+
+  it('clears the client for a project without one', () => {
+    expect(
+      normalizeScope({ ...ALL_SCOPE, clientId: 'c1', projectId: 'p3' }, projects, clients),
+    ).toEqual({
+      workspaceId: 'w1',
+      clientId: null,
+      projectId: 'p3',
+    })
+  })
+
+  it("lets a client's workspace win over another workspace", () => {
+    expect(
+      normalizeScope({ ...ALL_SCOPE, workspaceId: 'w1', clientId: 'c2' }, projects, clients),
+    ).toEqual({
+      workspaceId: 'w2',
+      clientId: 'c2',
+      projectId: null,
+    })
+  })
+
+  it('keeps ids it cannot find yet', () => {
+    const scope = { workspaceId: 'w9', clientId: 'c9', projectId: 'p9' }
+    expect(normalizeScope(scope, projects, clients)).toEqual(scope)
+  })
+})

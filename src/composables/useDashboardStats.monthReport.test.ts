@@ -5,6 +5,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
 import { useDashboardStats } from './useDashboardStats'
+import { ALL_SCOPE } from '@/utils/reportScope'
 import { useClientsStore } from '@/stores/clients'
 import { useWorkspacesStore } from '@/stores/workspaces'
 import type { ClientReport } from '@/utils/monthReport'
@@ -14,7 +15,7 @@ import type { ClientReport } from '@/utils/monthReport'
 // this codebase for methods a template has no reason to call itself.
 const Harness = defineComponent({
   setup() {
-    const { monthReport } = useDashboardStats(() => null)
+    const { monthReport } = useDashboardStats(() => ALL_SCOPE)
     return { monthReport }
   },
   template: '<div />',

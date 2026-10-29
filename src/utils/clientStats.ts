@@ -42,12 +42,12 @@ export function computeEarnedCents(totalMs: number, hourlyRateCents: number): nu
 /**
  * Compute dashboard totals from entries.
  * `ownerOf(taskId)` resolves an entry's task to its owning client + rate.
- * `filterClientId` = `null` aggregates ALL clients; otherwise only that client's entries.
+ * `keep(taskId)` says whether an entry's time counts (the report's scope).
  */
 export function computeDashboardTotals(
   entries: TimeEntry[],
   ownerOf: (taskId: string) => EntryOwner | undefined,
-  filterClientId: string | null,
+  keep: (taskId: string) => boolean,
   now: Date = new Date(clockNow()),
 ): DashboardTotals {
   let totalMs = 0
@@ -59,8 +59,8 @@ export function computeDashboardTotals(
   const month = now.getMonth()
 
   for (const e of entries) {
+    if (!keep(e.taskId)) continue
     const owner = ownerOf(e.taskId)
-    if (filterClientId !== null && owner?.clientId !== filterClientId) continue
 
     if (e.endTime) {
       const ms = e.durationMs

@@ -62,22 +62,25 @@ describe('computeDashboardTotals', () => {
     }), // B 1h @100 last month
   ]
 
-  it('aggregates ALL clients when filter is null', () => {
-    const s = computeDashboardTotals(entries, ownerOf, null, now)
+  const all = () => true
+  const onlyClient = (id: string) => (taskId: string) => ownerOf(taskId)?.clientId === id
+
+  it('aggregates everything the scope keeps', () => {
+    const s = computeDashboardTotals(entries, ownerOf, all, now)
     expect(s.totalMs).toBe(3.5 * 3_600_000) // 1h + 1.5h + 1h
     expect(s.daysThisMonth).toBe(3) // Jun 10, 11, 12 (May excluded)
     expect(s.earnedCents).toBe(5000 + 15000 + 10000) // 300.00
   })
 
-  it('filters to a single client when a filter is given', () => {
-    const s = computeDashboardTotals(entries, ownerOf, 'A', now)
+  it('counts only what the scope keeps', () => {
+    const s = computeDashboardTotals(entries, ownerOf, onlyClient('A'), now)
     expect(s.totalMs).toBe(1 * 3_600_000) // only A's finished hour
     expect(s.daysThisMonth).toBe(2) // Jun 10 + Jun 12 (running counts)
     expect(s.earnedCents).toBe(5000) // 50.00
   })
 
   it('returns zeros for a client with no entries', () => {
-    expect(computeDashboardTotals(entries, ownerOf, 'Z', now)).toEqual({
+    expect(computeDashboardTotals(entries, ownerOf, onlyClient('Z'), now)).toEqual({
       totalMs: 0,
       daysThisMonth: 0,
       earnedCents: 0,
@@ -102,7 +105,7 @@ describe('computeDashboardTotals', () => {
     const totals = computeDashboardTotals(
       dividedEntries,
       owner,
-      null,
+      () => true,
       new Date('2026-06-01T10:00:00.000Z'),
     )
     expect(totals.totalMs).toBe(1_800_000)

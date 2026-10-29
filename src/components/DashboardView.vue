@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { useClientsStore } from '@/stores/clients'
 import { useTasksStore } from '@/stores/tasks'
 import { useDashboardStats } from '@/composables/useDashboardStats'
+import { clientScope } from '@/utils/reportScope'
 import StatsBar from '@/components/StatsBar.vue'
 import WorkGoalCard from '@/components/WorkGoalCard.vue'
 import ContributionGraph from '@/components/ContributionGraph.vue'
@@ -30,7 +31,7 @@ const client = computed(() =>
 const hasGoal = computed(() => (client.value?.goals.length ?? 0) > 0)
 
 const { stats, daily, tasksForDay, calendarEvents, weekMs, monthMs, reload } = useDashboardStats(
-  () => props.clientId,
+  () => clientScope(props.clientId),
 )
 
 // Activity view switch: contribution graph (default) or calendar

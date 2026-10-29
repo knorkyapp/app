@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { useClientsStore } from '@/stores/clients'
 import { useTasksStore } from '@/stores/tasks'
 import { useDashboardStats } from '@/composables/useDashboardStats'
+import { clientScope } from '@/utils/reportScope'
 import { useWorkGoalChoice } from '@/composables/useWorkGoalChoice'
 import { weeklyTargetMinutes } from '@/utils/workGoal'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
@@ -24,8 +25,8 @@ const scopeClientId = computed(() => {
   return typeof q === 'string' && q.length ? q : null
 })
 
-const { calendarEvents, daily, rangeSummary, monthMs, reload } = useDashboardStats(
-  () => scopeClientId.value,
+const { calendarEvents, daily, rangeSummary, monthMs, reload } = useDashboardStats(() =>
+  clientScope(scopeClientId.value),
 )
 
 // as on the Dashboard: a block of several tasks and a month day say "N tasks"

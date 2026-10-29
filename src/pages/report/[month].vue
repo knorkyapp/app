@@ -6,6 +6,7 @@ import { useSettingsStore } from '@/stores/settings'
 import { useClientsStore } from '@/stores/clients'
 import { useTasksStore } from '@/stores/tasks'
 import { useDashboardStats } from '@/composables/useDashboardStats'
+import { clientScope } from '@/utils/reportScope'
 import { presetRange, routeQueryFrom } from '@/composables/useReportQuery'
 import type { EntryQuery } from '@/domain/types'
 import { Copy, Check, SlidersHorizontal } from '@lucide/vue'
@@ -33,7 +34,7 @@ const scopeClientId = computed(() => {
   return typeof q === 'string' && q.length ? q : null
 })
 
-const { monthReport, reload } = useDashboardStats(() => scopeClientId.value)
+const { monthReport, reload } = useDashboardStats(() => clientScope(scopeClientId.value))
 const report = computed(() => monthReport(monthKey.value))
 
 const monthLabel = computed(() => fmt.month(monthKey.value))
