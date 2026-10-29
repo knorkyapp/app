@@ -11,8 +11,9 @@ page.
   task you came back to after a pause of up to 10 minutes is one block.
   Each block shows its time, a long name ends in "…", and its left edge
   has the project's colour. A block of several tasks lists them, and a
-  click on it shows each with its time, to open one. The calendar now
-  shows the whole day and opens at the week's first work.
+  click on it shows each with its time, to open one. The day's hours now
+  follow the week: from an hour before its first work to an hour after
+  its last, so there is no empty morning or evening to scroll past.
 - The sidebar is roomier: a workspace's name has more space, and a click
   on it folds or unfolds the workspace. Its arrow shows only when you point
   at it, or while the workspace is folded. An empty workspace offers small
