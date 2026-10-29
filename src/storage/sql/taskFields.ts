@@ -198,3 +198,21 @@ export async function setTaskFieldValue(
     )
   })
 }
+
+/**
+ * The tasks with a text or multi-line field whose value holds `query`, for
+ * the task search. A selection holds an option id, nothing a person types, and a
+ * removed field's values are shown nowhere, so neither is searched.
+ */
+export async function taskIdsWithFieldText(ctx: SqlContext, query: string): Promise<string[]> {
+  const q = query.trim().toLowerCase()
+  if (!q) return []
+  const rows = await ctx.db.all(
+    `SELECT DISTINCT v.task_id FROM task_field_values v
+     JOIN task_fields f ON f.id = v.field_id
+     WHERE v.deleted_at IS NULL AND f.deleted_at IS NULL AND f.type IN ('text', 'textarea')
+       AND LOWER(v.value) LIKE ?`,
+    [`%${q}%`],
+  )
+  return rows.map((r) => str(r, 'task_id'))
+}

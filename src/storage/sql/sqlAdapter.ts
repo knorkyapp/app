@@ -70,6 +70,7 @@ export function createSqlAdapter(
     listTaskFieldValues: (taskId) => taskFields.listTaskFieldValues(ctx, taskId),
     setTaskFieldValue: (taskId, fieldId, value) =>
       taskFields.setTaskFieldValue(ctx, taskId, fieldId, value),
+    taskIdsWithFieldText: (query) => taskFields.taskIdsWithFieldText(ctx, query),
 
     listSavedViews: () => savedViews.listSavedViews(ctx),
     createSavedView: (input) => savedViews.createSavedView(ctx, input),

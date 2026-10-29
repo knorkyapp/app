@@ -1366,11 +1366,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
         }
       }
       for (const t of live(tasks.values())) {
-        if (
-          t.title.toLowerCase().includes(q) ||
-          t.notes.toLowerCase().includes(q) ||
-          taskFields.textMatches(t.id, q)
-        ) {
+        if (t.title.toLowerCase().includes(q) || t.notes.toLowerCase().includes(q)) {
           const proj = projects.get(t.projectId)
           results.push({
             kind: 'task',
