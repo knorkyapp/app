@@ -22,9 +22,16 @@
     "fs:allow-write-text-file",
     "fs:allow-exists",
     "fs:allow-watch",
+    "fs:allow-read-file",
+    "fs:allow-write-file",
+    "fs:allow-mkdir",
     {
       "identifier": "fs:scope",
-      "allow": [{ "path": "$APPCONFIG/keymap.json" }]
+      "allow": [
+        { "path": "$APPCONFIG/keymap.json" },
+        { "path": "$APPCACHE/fonts" },
+        { "path": "$APPCACHE/fonts/*" }
+      ]
     },
     {
       "identifier": "http:default",
@@ -34,7 +41,8 @@
         { "url": "https://api.lexware.io/*" },
         { "url": "https://my.sevdesk.de/api/v1/*" },
         { "url": "https://api.easybill.de/rest/v1/*" },
-        { "url": "https://knorky.com/api/feedback" }
+        { "url": "https://knorky.com/api/feedback" },
+        { "url": "https://app.knorky.com/fonts/*" }
       ]
     },
     {

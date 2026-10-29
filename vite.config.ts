@@ -4,6 +4,8 @@ import vue from '@vitejs/plugin-vue'
 import VueDevTools from 'vite-plugin-vue-devtools'
 import { fileURLToPath, URL } from 'node:url'
 import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import type { Plugin } from 'vite'
 
 // Read, not imported: the Vite config is its own TypeScript project, and
 // src/config/app.ts imports this same file for the app itself.
@@ -21,6 +23,60 @@ const APP_VERSION: string = JSON.parse(
 // an open tab which build the server has now (src/platform/webUpdate.ts).
 const BUILD_ID = Date.now().toString(36)
 
+// Fonts the app does not build in (src/styles/fontLoader.ts): file name ->
+// its path in node_modules. Named the same in every build, so the desktop can
+// download them by name from the hosted web app.
+const DOWNLOADABLE_FONTS: Record<
+  string,
+  { package: string; weights: number[]; subsets: Record<string, string> }
+> = JSON.parse(
+  readFileSync(new URL('./src/styles/downloadable-fonts.json', import.meta.url), 'utf8'),
+)
+const require = createRequire(import.meta.url)
+const fontFiles = new Map(
+  Object.entries(DOWNLOADABLE_FONTS).flatMap(([id, font]) => {
+    const dir = new URL('.', `file://${require.resolve(`${font.package}/package.json`)}`)
+    return font.weights.flatMap((w) =>
+      Object.keys(font.subsets).map((subset) => {
+        const file = `${id}-${subset}-${w}-normal.woff2`
+        return [file, fileURLToPath(new URL(`files/${file}`, dir))] as const
+      }),
+    )
+  }),
+)
+
+// The Tauri CLI sets this while it builds the desktop app's frontend.
+const isDesktopBuild = !!process.env.TAURI_ENV_PLATFORM
+
+/**
+ * The web app serves the downloadable fonts at `/fonts/<file>`; the desktop
+ * build leaves them out. It also leaves out the web app's own SQLite (the
+ * `.wasm` files): the desktop has its database in Rust and never loads them,
+ * and every file in the build is inside the installer.
+ */
+function downloadableFonts(): Plugin {
+  return {
+    name: 'downloadable-fonts',
+    configureServer(server) {
+      server.middlewares.use('/fonts', (req, res, next) => {
+        const path = fontFiles.get((req.url ?? '').replace(/^\//, ''))
+        if (!path) return next()
+        res.setHeader('Content-Type', 'font/woff2')
+        res.end(readFileSync(path))
+      })
+    },
+    generateBundle(_options, bundle) {
+      if (isDesktopBuild) {
+        for (const name of Object.keys(bundle)) if (name.endsWith('.wasm')) delete bundle[name]
+        return
+      }
+      for (const [file, path] of fontFiles) {
+        this.emitFile({ type: 'asset', fileName: `fonts/${file}`, source: readFileSync(path) })
+      }
+    },
+  }
+}
+
 export default defineConfig({
   plugins: [
     // VueRouter must be registered BEFORE the vue plugin.
@@ -35,6 +91,7 @@ export default defineConfig({
       name: 'app-name',
       transformIndexHtml: (html) => html.replaceAll('%APP_NAME%', APP_NAME),
     },
+    downloadableFonts(),
     {
       name: 'build-id',
       config: () => ({

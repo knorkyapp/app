@@ -81,6 +81,9 @@ jsonwebtoken = { version = "11", features = ["rust_crypto"] }
 #                           session (pure Rust, no OpenSSL link); optional to compile
 #                           (falls back to plaintext-over-local-D-Bus without it) but
 #                           cheap to include, so we do
+# The installed fonts the font choice lists (src/fonts.rs). Pure Rust, reads
+# the font files themselves, the same on Windows, macOS and Linux.
+fontdb = "0.24"
 keyring = { version = "3", features = [
   "windows-native",
   "apple-native",
@@ -128,3 +131,13 @@ debug = false
 # library by the sync tests; `"*"` would strip it along with the rest.
 [profile.dev.package.sync-api]
 debug = true
+
+# The installer carries this binary: build it for size. `lto` and one codegen
+# unit let the compiler drop code nothing calls across all crates, `strip`
+# leaves out the debug symbols, and "s" prefers smaller code where speed does
+# not matter. Release builds take longer; `tauri dev` builds are unchanged.
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+opt-level = "s"

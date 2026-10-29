@@ -5,6 +5,12 @@ import { useSettingsStore } from './settings'
 import { i18n } from '@/i18n'
 import { settingKey } from '@/config/app'
 
+const loadFont = vi.fn<(id: string) => Promise<void>>(() => Promise.resolve())
+vi.mock('@/styles/fontLoader', async (orig) => ({
+  ...(await orig<typeof import('@/styles/fontLoader')>()),
+  loadFont: (id: string) => loadFont(id),
+}))
+
 describe('settingsStore', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
@@ -163,6 +169,47 @@ describe('settingsStore', () => {
     await s.load()
     expect(s.font).toBe('system-sans')
     expect(document.documentElement.style.getPropertyValue('--font')).toContain('system-ui')
+  })
+
+  it('loads a font that is not built in when it is chosen, and says when it is ready', async () => {
+    loadFont.mockClear()
+    let finish = () => {}
+    loadFont.mockImplementationOnce(() => new Promise<void>((r) => (finish = r)))
+    const s = useSettingsStore()
+    await s.load()
+    expect(loadFont).not.toHaveBeenCalled()
+
+    s.font = 'fira-code'
+    await flushPromises()
+    expect(loadFont).toHaveBeenCalledWith('fira-code')
+    expect(s.fontStatus).toBe('loading')
+    finish()
+    await flushPromises()
+    expect(s.fontStatus).toBe('ready')
+  })
+
+  it('says when a font could not be loaded, and tries again on request', async () => {
+    loadFont.mockClear()
+    loadFont.mockImplementationOnce(() => Promise.reject(new Error('offline')))
+    const s = useSettingsStore()
+    await s.load()
+    s.font = 'fira-code'
+    await flushPromises()
+    expect(s.fontStatus).toBe('failed')
+
+    s.retryFont()
+    await flushPromises()
+    expect(loadFont).toHaveBeenCalledTimes(2)
+    expect(s.fontStatus).toBe('ready')
+  })
+
+  it('applies an installed font by name', async () => {
+    localStorage.setItem(settingKey('font'), '"system:Segoe UI"')
+    const s = useSettingsStore()
+    await s.load()
+    expect(s.font).toBe('system:Segoe UI')
+    expect(document.documentElement.style.getPropertyValue('--font')).toMatch(/^'Segoe UI', /)
+    expect(s.fontStatus).toBe('ready')
   })
 
   it('defaults the clock style to seven-segment and persists/reads it', async () => {

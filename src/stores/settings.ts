@@ -14,11 +14,15 @@ import {
 import { settingsPersistence } from '@/utils/settingsPersistence'
 import { i18n, detectLocale, type Locale } from '@/i18n'
 import { isAccent, isBaseMode, isTheme, type Accent, type Theme } from '@/styles/themes'
-import { isFont, FONT_STACKS, DEFAULT_FONT, type FontChoice } from '@/styles/fonts'
+import { isFont, fontStack, DEFAULT_FONT, type FontChoice } from '@/styles/fonts'
+import { isDownloadable, loadFont } from '@/styles/fontLoader'
+import { createLogger } from '@/utils/log'
 import { isClockStyle, DEFAULT_CLOCK_STYLE, type ClockStyle } from '@/styles/clock'
 import { settingKey } from '@/config/app'
 import { isSoundChoice, SOUND_OFF, type SoundChoice } from '@/sound/catalog'
 import type { IssueSource } from '@/storage/Repository'
+
+const log = createLogger('settings')
 
 const IDLE_KEY = settingKey('idleThresholdMinutes')
 const DATE_KEY = settingKey('dateFormat')
@@ -135,9 +139,28 @@ export const useSettingsStore = defineStore('settings', () => {
   /** True once the stored settings are read: before, every value is a default. */
   const isLoaded = ref(false)
 
+  /** Whether the chosen font is on screen; a font not built in is downloaded first. */
+  const fontStatus = ref<'ready' | 'loading' | 'failed'>('ready')
+
   function applyFont() {
     if (typeof document === 'undefined') return
-    document.documentElement.style.setProperty('--font', FONT_STACKS[font.value])
+    const f = font.value
+    // the fallback in the stack shows until a downloaded font has arrived
+    document.documentElement.style.setProperty('--font', fontStack(f))
+    if (!isDownloadable(f)) {
+      fontStatus.value = 'ready'
+      return
+    }
+    fontStatus.value = 'loading'
+    loadFont(f).then(
+      () => {
+        if (font.value === f) fontStatus.value = 'ready'
+      },
+      (e: unknown) => {
+        log.warn(`could not load the font ${f}: ${String(e)}`)
+        if (font.value === f) fontStatus.value = 'failed'
+      },
+    )
   }
 
   const prefersDark = () =>
@@ -410,6 +433,8 @@ export const useSettingsStore = defineStore('settings', () => {
     sidebarWidth,
     rightPanelWidth,
     font,
+    fontStatus,
+    retryFont: applyFont,
     clockStyle,
     clientOrder,
     coarseDoneGrouping,

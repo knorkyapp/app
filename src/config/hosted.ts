@@ -95,6 +95,14 @@ export function resourceFor(apiUrl: string): string {
   return apiUrl.trim().replace(/\/+$/, '')
 }
 
+/**
+ * Where the desktop downloads a font that is not built in, the first time
+ * someone picks it (src/styles/fontLoader.ts). The hosted web app serves the
+ * same files to itself from `/fonts/` (the `downloadable-fonts` plugin in
+ * vite.config.ts). The desktop's http permission lists this address.
+ */
+export const FONTS_URL = 'https://app.knorky.com/fonts'
+
 /** The website's feedback endpoint, see docs/feedback.md. */
 const FEEDBACK_URL = 'https://knorky.com/api/feedback'
 

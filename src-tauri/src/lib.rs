@@ -4,6 +4,7 @@
 // library.
 pub mod auth;
 mod commands;
+mod fonts;
 pub mod db;
 pub mod db_handle;
 pub mod identity;
@@ -1040,6 +1041,7 @@ pub fn run() {
             commands::wipe_all_data,
             commands::rebuild_database,
             commands::open_keymap_file,
+            fonts::list_system_fonts,
             commands::secret_get,
             commands::secret_set,
             commands::secret_delete,
