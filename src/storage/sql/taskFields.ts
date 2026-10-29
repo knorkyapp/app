@@ -201,18 +201,21 @@ export async function setTaskFieldValue(
 
 /**
  * The tasks with a text or multi-line field whose value holds `query`, for
- * the task search. A selection holds an option id, nothing a person types, and a
- * removed field's values are shown nowhere, so neither is searched.
+ * the task search. A selection holds an option id, nothing a person types, and
+ * a removed field's values are shown nowhere, so neither is searched. Matched
+ * here, not in SQL: SQLite's LOWER knows no umlauts, LIKE reads % and _ as
+ * wildcards, and the stored value is JSON, not the text itself.
  */
 export async function taskIdsWithFieldText(ctx: SqlContext, query: string): Promise<string[]> {
   const q = query.trim().toLowerCase()
   if (!q) return []
   const rows = await ctx.db.all(
-    `SELECT DISTINCT v.task_id FROM task_field_values v
+    `SELECT v.task_id, v.value FROM task_field_values v
      JOIN task_fields f ON f.id = v.field_id
-     WHERE v.deleted_at IS NULL AND f.deleted_at IS NULL AND f.type IN ('text', 'textarea')
-       AND LOWER(v.value) LIKE ?`,
-    [`%${q}%`],
+     WHERE v.deleted_at IS NULL AND f.deleted_at IS NULL AND f.type IN ('text', 'textarea')`,
   )
-  return rows.map((r) => str(r, 'task_id'))
+  const found = rows.filter((r) =>
+    (parseTaskFieldValue(str(r, 'value')) ?? '').toLowerCase().includes(q),
+  )
+  return [...new Set(found.map((r) => str(r, 'task_id')))]
 }

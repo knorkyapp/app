@@ -124,6 +124,16 @@ export function taskFieldsContract(
       expect(await repo.taskIdsWithFieldText('abc-12')).toEqual([])
     })
 
+    it('finds capitals with umlauts, and takes % and _ as the characters they are', async () => {
+      const { repo, workspaceId, taskId } = await setup()
+      const field = await repo.createTaskField({ workspaceId, label: 'Note', type: 'text' })
+      await repo.setTaskFieldValue(taskId, field.id, 'Öffnung 50 x')
+      expect(await repo.taskIdsWithFieldText('öff')).toEqual([taskId])
+      expect(await repo.taskIdsWithFieldText('5_')).toEqual([])
+      expect(await repo.taskIdsWithFieldText('%')).toEqual([])
+      expect(await repo.taskIdsWithFieldText('"Öff')).toEqual([])
+    })
+
     it('does not search a selection’s option id, nor a removed field', async () => {
       const { repo, workspaceId, taskId } = await setup()
       const options = [{ id: 'zz-option', label: 'High' }]
