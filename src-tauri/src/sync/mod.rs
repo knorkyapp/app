@@ -17,3 +17,4 @@ pub mod status;
 #[cfg(test)]
 pub mod test_support;
 pub mod triggers;
+pub mod untyped;
