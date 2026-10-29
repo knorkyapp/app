@@ -25,13 +25,13 @@ detailed report.
    "Reports" / "Berichte": sidebar, client view button, breadcrumbs,
    keymap command label, page title.
 2. **Addresses** (owner's decision; no redirects from the old ones):
-   | Page | Old | New |
-   |---|---|---|
-   | Reports overview | `/dashboard`, `/client` | `/reports` |
-   | Month report | `/report/YYYY-MM` | `/reports/YYYY-MM` |
-   | Detailed report | `/report` | `/reports/detailed` |
-   Saved views (`SidebarSavedViews.vue`) build their address in code and
-   follow the move.
+   | Page                                                                  | Old                     | New                 |
+   | --------------------------------------------------------------------- | ----------------------- | ------------------- |
+   | Reports overview                                                      | `/dashboard`, `/client` | `/reports`          |
+   | Month report                                                          | `/report/YYYY-MM`       | `/reports/YYYY-MM`  |
+   | Detailed report                                                       | `/report`               | `/reports/detailed` |
+   | Saved views (`SidebarSavedViews.vue`) build their address in code and |
+   | follow the move.                                                      |
 3. **Scope boxes.** The overview has three select boxes at the top, the
    same component and look as in the new-task dialog (`SelectPill`,
    `useTaskScopePicker`): **Workspace → Client → Project**. Each box
@@ -70,7 +70,7 @@ detailed report.
    report. Both carry the current choice along as far as the target can
    express it: the month report and the calendar take a client; the
    detailed report takes clients and projects (`clientIds`, `projectIds`).
-   A workspace choice alone is not carried. *(My call.)*
+   A workspace choice alone is not carried. _(My call.)_
 
 9. **Money follows the detailed report's rules** (owner's decision). The
    overview's earnings use `effectiveRateCents` / `effectiveCurrency`
