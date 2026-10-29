@@ -221,6 +221,8 @@ export interface Repository {
   listTaskFieldValues(taskId: string): Promise<TaskFieldValue[]>
   // `null` or blank text clears the value; setting again revives the same row
   setTaskFieldValue(taskId: string, fieldId: string, value: string | null): Promise<void>
+  // the tasks whose text or multi-line field holds `query` (any case); for the task search
+  taskIdsWithFieldText(query: string): Promise<string[]>
 
   // saved views
   listSavedViews(): Promise<StoredSavedView[]>

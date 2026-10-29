@@ -31,9 +31,10 @@ a slim, well-known library rather than reinvented code.
 - Changes to a task's field values appear in the task's change history.
 - Task search also finds a task by the text in its field values: values of
   Text and Multi-line text fields only (a Selection value is an option id
-  and is not searched in v1). `src/storage/sql/search.ts` already matches
-  `tasks.notes` with LIKE; values are one more `EXISTS` against non-deleted
-  `task_field_values` of text-type fields.
+  and is not searched in v1). _(Changed during build: the task search a
+  person uses, `TaskSearch.vue`, matches titles and issue ids in the
+  stores, not `src/storage/sql/search.ts`; it asks the storage for the
+  tasks whose field text matches, through `taskIdsWithFieldText`.)_
 
 ## Non-goals (v1)
 

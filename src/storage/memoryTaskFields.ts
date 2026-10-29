@@ -13,6 +13,7 @@ type TaskFieldMethods = Pick<
   | 'deleteTaskField'
   | 'listTaskFieldValues'
   | 'setTaskFieldValue'
+  | 'taskIdsWithFieldText'
 >
 
 interface StoredValue extends TaskFieldValue {
@@ -21,8 +22,6 @@ interface StoredValue extends TaskFieldValue {
 
 export interface MemoryTaskFields {
   methods: TaskFieldMethods
-  /** Whether any text-type value of the task contains `q` (lower case). */
-  textMatches(taskId: string, q: string): boolean
   /** A task deleted for good takes its values with it. */
   dropTask(taskId: string): void
   clear(): void
@@ -116,21 +115,24 @@ export function createMemoryTaskFields(clock: Clock, ids: IdGen): MemoryTaskFiel
       if (values.get(id)?.value === value) return
       values.set(id, { id, taskId, fieldId, value, updatedAt: clock.nowIso(), deletedAt: null })
     },
+    async taskIdsWithFieldText(query) {
+      const q = query.trim().toLowerCase()
+      if (!q) return []
+      const found = [...values.values()].filter((v) => {
+        const field = fields.get(v.fieldId)
+        return (
+          v.deletedAt === null &&
+          field?.deletedAt === null &&
+          (field.type === 'text' || field.type === 'textarea') &&
+          v.value.toLowerCase().includes(q)
+        )
+      })
+      return [...new Set(found.map((v) => v.taskId))]
+    },
   }
 
   return {
     methods,
-    textMatches(taskId, q) {
-      return [...values.values()].some((v) => {
-        const type = fields.get(v.fieldId)?.type
-        return (
-          v.taskId === taskId &&
-          v.deletedAt === null &&
-          (type === 'text' || type === 'textarea') &&
-          v.value.toLowerCase().includes(q)
-        )
-      })
-    },
     dropTask(taskId) {
       for (const v of [...values.values()]) if (v.taskId === taskId) values.delete(v.id)
     },

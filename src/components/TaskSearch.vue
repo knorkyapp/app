@@ -10,6 +10,7 @@ import { useViewStore } from '@/stores/view'
 import { useUiStore } from '@/stores/ui'
 import IssueBadge from '@/components/IssueBadge.vue'
 import { matchesTaskQuery } from '@/utils/taskMatch'
+import { useFieldTextMatches } from '@/composables/useFieldTextMatches'
 import type { TaskLink } from '@/storage/Repository'
 
 const router = useRouter()
@@ -21,6 +22,8 @@ const view = useViewStore()
 const ui = useUiStore()
 
 const query = ref('')
+// tasks whose task fields hold the query, as the storage answers
+const fieldMatches = useFieldTextMatches(query)
 const input = ref<HTMLInputElement | null>(null)
 
 interface Hit {
@@ -42,8 +45,11 @@ const results = computed<Hit[]>(() => {
   const hits: Hit[] = []
   for (const t of tasks.lookup.values()) {
     // a task is found by its own title or by the issue it came from — "ENG-214"
-    // or "#42" is often the only name one remembers a task by
-    if (!matchesTaskQuery(t.title, taskLinks.linksFor(t.id), q)) continue
+    // or "#42" is often the only name one remembers a task by — or by what is
+    // written in its task fields, a client's ticket number say
+    const found =
+      matchesTaskQuery(t.title, taskLinks.linksFor(t.id), q) || fieldMatches.value.has(t.id)
+    if (!found) continue
     const issue = taskLinks.linkFor(t.id)
     const p = projects.lookup.get(t.projectId)
     const c = p?.clientId ? clients.lookup.get(p.clientId) : undefined

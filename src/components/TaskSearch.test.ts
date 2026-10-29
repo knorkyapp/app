@@ -64,6 +64,22 @@ describe('TaskSearch', () => {
     expect(wrapper.find('[data-test="search-input"]').exists()).toBe(false) // modal closed
   })
 
+  it('finds a task by the text in its task fields', async () => {
+    const repo = await getRepository()
+    const field = await repo.createTaskField({ workspaceId: 'w1', label: 'Ticket', type: 'text' })
+    await repo.setTaskFieldValue(loginTaskId, field.id, 'ACME-4711')
+    const wrapper = mount(TaskSearch, { global: { plugins: [pinia, router] } })
+    await router.isReady()
+    await wrapper.find('[data-test="open-search"]').trigger('click')
+    await flushPromises()
+    await wrapper.find('[data-test="search-input"]').setValue('acme-47')
+    await flushPromises()
+
+    const results = wrapper.findAll('[data-test="search-result"]')
+    expect(results).toHaveLength(1)
+    expect(results[0].text()).toContain('Build login page')
+  })
+
   it('opens the top hit on Enter', async () => {
     const wrapper = mount(TaskSearch, { global: { plugins: [pinia, router] } })
     await router.isReady()

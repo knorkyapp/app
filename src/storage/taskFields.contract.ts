@@ -115,27 +115,30 @@ export function taskFieldsContract(
       expect(await repo.listTaskFieldValues(taskId)).toEqual([])
     })
 
-    it('finds a task by a text value, and not once it is cleared', async () => {
+    it('finds a task by the text of its fields, and not once it is cleared', async () => {
       const { repo, workspaceId, taskId } = await setup()
       const field = await repo.createTaskField({ workspaceId, label: 'Ticket', type: 'text' })
       await repo.setTaskFieldValue(taskId, field.id, 'ABC-12')
-      const found = await repo.search('abc-12')
-      expect(found.map((r) => r.id)).toEqual([taskId])
+      expect(await repo.taskIdsWithFieldText('abc-12')).toEqual([taskId])
       await repo.setTaskFieldValue(taskId, field.id, null)
-      expect(await repo.search('abc-12')).toEqual([])
+      expect(await repo.taskIdsWithFieldText('abc-12')).toEqual([])
     })
 
-    it('does not search a selection’s option id', async () => {
+    it('does not search a selection’s option id, nor a removed field', async () => {
       const { repo, workspaceId, taskId } = await setup()
       const options = [{ id: 'zz-option', label: 'High' }]
-      const field = await repo.createTaskField({
+      const select = await repo.createTaskField({
         workspaceId,
         label: 'Priority',
         type: 'select',
         config: { options },
       })
-      await repo.setTaskFieldValue(taskId, field.id, 'zz-option')
-      expect(await repo.search('zz-option')).toEqual([])
+      await repo.setTaskFieldValue(taskId, select.id, 'zz-option')
+      const gone = await repo.createTaskField({ workspaceId, label: 'Old', type: 'text' })
+      await repo.setTaskFieldValue(taskId, gone.id, 'hidden-text')
+      await repo.deleteTaskField(gone.id)
+      expect(await repo.taskIdsWithFieldText('zz-option')).toEqual([])
+      expect(await repo.taskIdsWithFieldText('hidden-text')).toEqual([])
     })
   })
 }
