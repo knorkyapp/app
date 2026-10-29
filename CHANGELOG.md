@@ -6,6 +6,10 @@ page.
 
 ## Unreleased
 
+- The sidebar is roomier: a workspace's name has more space, and a click
+  on it folds or unfolds the workspace. Its arrow shows only when you point
+  at it, or while the workspace is folded. An empty workspace offers small
+  "Project" and "Client" buttons right where it says it is empty.
 - The sidebar shows your name under your account, not your e-mail
   address. The e-mail still shows when you point at it, and when your
   account has no name.
