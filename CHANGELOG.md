@@ -6,6 +6,9 @@ page.
 
 ## Unreleased
 
+- The sidebar shows your name under your account, not your e-mail
+  address. The e-mail still shows when you point at it, and when your
+  account has no name.
 - The app now opens on the client and project you last tracked time on,
   also when you tracked it on another device. Before, it could open on the
   client you had added last.

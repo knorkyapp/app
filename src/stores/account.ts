@@ -168,10 +168,12 @@ export const useAccountStore = defineStore('account', () => {
       effective.value.clientId !== '' &&
       effective.value.apiUrl !== '',
   )
-  /** What to show as the signed-in identity. */
+  /** What to show as the signed-in identity: the e-mail, which names the account exactly. */
   const label = computed(
     () => account.value?.email ?? account.value?.name ?? account.value?.subject ?? null,
   )
+  /** What to call the person signed in: their name, else what `label` shows. */
+  const displayName = computed(() => account.value?.name?.trim() || label.value)
 
   /**
    * Reads who is signed in again. The sync connector's token source clears a
@@ -478,6 +480,7 @@ export const useAccountStore = defineStore('account', () => {
     signedIn,
     configured,
     label,
+    displayName,
     lastSubject,
     switchedAccount,
     firstRun,

@@ -33,7 +33,7 @@ const initials = computed(() => {
       <template v-if="initials">{{ initials }}</template>
       <User v-else :size="15" />
     </span>
-    <span v-if="!collapsed" class="who">{{ account.label }}</span>
+    <span v-if="!collapsed" class="who">{{ account.displayName }}</span>
   </RouterLink>
   <RouterLink
     v-else
