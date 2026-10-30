@@ -4,15 +4,21 @@ A plugin for [Claude Code](https://claude.com/claude-code) that tracks the time
 you work with Claude on your Knorky account.
 
 - **A timer above the prompt**, like the app's player: ▶ and ⏸, the task and
-  its project, a clock, and Σ, the time tracked on the task in all. A **+**
-  adds a paused task back next to the timers that run, so the time is split.
+  its project, a clock that counts the task's share while several run, and
+  Σ, the time tracked on the task in all. A **+** adds a paused task back next
+  to the timers that run, so the time is split. On a break, ▶ ends it.
 - **Claude tracks by itself.** When you start a piece of work, Claude finds
-  the task (by the issue in the branch name, else by its topic) or creates
-  it, starts its timer and tells you in one line. It does not ask first.
+  the task or creates it, starts its timer and tells you in one line. It does
+  not ask first. An issue in the branch name finds the task linked to it: a
+  key like `ENG-123`, or a GitHub issue number (`feat/102-…`, `gh-102`).
 - **One project per repository.** Claude asks once which project a
   repository's work goes to, and remembers it.
 - **Timers stop with you.** When the session ends, or after 20 minutes with
-  no prompt, the session's timer stops.
+  no prompt once Claude has finished, the session's timer stops. A long
+  piece of work by Claude is not "no activity". When another Claude Code
+  window tracks the same task, its timer keeps running.
+- **Notes from your commits.** When the plugin stops a timer, the entry's
+  note lists the commits made since it started.
 
 ## What you need
 
@@ -71,8 +77,10 @@ You can also just ask Claude: "track this in parallel", "stop the timer".
 
 On your computer, in Claude Code's plugin storage: the project chosen for
 each repository (keyed by the repository's `origin` address) and the single
-or split choice. Everything else stays on the server, which the plugin
-reaches only through the server's own tools.
+or split choice. In `~/.claude/plugin-sessions/knorky/`, one small file per
+session naming the task it tracks, so two windows on one task know of each
+other. Everything else stays on the server, which the plugin reaches only
+through the server's own tools.
 
 ## Developing
 

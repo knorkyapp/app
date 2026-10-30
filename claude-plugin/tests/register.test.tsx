@@ -1,4 +1,4 @@
-import { expect, test } from 'claude-code/testing'
+import { expect, mock, test } from 'claude-code/testing'
 
 const SERVER = 'claude_ai_Time'
 const TOOLS = ['start_timer', 'stop_timer', 'get_running_timers', 'create_task', 'list_tasks']
@@ -22,29 +22,79 @@ type Timer = {
   task: string
   project: string
   hm: string
+  seconds?: number
   started_at: string
   started_by: string
 }
+type On = Parameters<Parameters<typeof test>[1]>[1]
+
+/** What the mod meets around it, beyond the server's timers. */
+type World = {
+  tools?: string[]
+  branch?: string
+  remote?: string
+  /** `git log` of the commits since the timer started, newest first. */
+  log?: string
+  /** Files by path: the other sessions' claims. */
+  files?: Map<string, { text: string; mtimeMs: number }>
+  onBreak?: boolean
+}
+
+const CLAIMS = '/home/me/.claude/plugin-sessions/knorky'
+const NOW = Date.parse('2026-10-30T12:00:05Z')
 
 /** The engine and the time-tracking server, as far as the mod reaches them. */
-function engine(
-  on: Parameters<Parameters<typeof test>[1]>[1],
-  timers: Timer[],
-  calls: Call[],
-  tools = TOOLS,
-) {
+function engine(on: On, timers: Timer[], calls: Call[], world: World = {}) {
   const store = new Map<string, unknown>()
+  const files = world.files ?? new Map<string, { text: string; mtimeMs: number }>()
+  // waits are held until a test moves the clock
+  const clock = mock.clock(on, { now: NOW })
+  const now = () => clock.now()
+  // the engine hands over paths as the system spells them: P:\home\me\…
+  const plain = (path: string) => path.replace(/\\/g, '/').replace(/^[A-Za-z]:/, '')
   on('tool.list', () => ({
-    value: tools.map((t) => ({ name: `mcp__${SERVER}__${t}`, description: '', mcp: true })),
+    value: (world.tools ?? TOOLS).map((t) => ({
+      name: `mcp__${SERVER}__${t}`,
+      description: '',
+      mcp: true,
+    })),
   }))
   on('process.run', (_, e) => ({
     value: {
       exitCode: 0,
-      stdout: e.argv.includes('remote') ? 'git@example.com:me/repo.git\n' : 'feat/ACME-1013-fix\n',
+      stdout: e.argv.includes('remote')
+        ? (world.remote ?? 'git@example.com:me/repo.git\n')
+        : e.argv.includes('log')
+          ? (world.log ?? '')
+          : (world.branch ?? 'feat/ACME-1013-fix\n'),
       stderr: '',
+      isStdoutTruncated: false,
+      isStderrTruncated: false,
     },
   }))
   on('session.root', () => ({ value: '/repo' }))
+  on('session.id', () => ({ value: 'me' }))
+  on('env.get', (_, e) => ({ value: e.name === 'HOME' ? '/home/me' : undefined }))
+  on('fs.write', (_, e) => {
+    files.set(plain(e.path), { text: e.text, mtimeMs: now() })
+    return { value: undefined }
+  })
+  on('fs.read', (_, e) => {
+    const file = files.get(plain(e.path))
+    if (!file) throw new Error(`no file ${e.path}`)
+    return { value: file.text }
+  })
+  on('fs.list', (_, e) => ({
+    value: [...files]
+      .filter(([path]) => path.startsWith(`${plain(e.path)}/`))
+      .map(([path, f]) => ({
+        name: path.slice(plain(e.path).length + 1),
+        kind: 'file' as const,
+        size: f.text.length,
+        mtimeMs: f.mtimeMs,
+        isLink: false,
+      })),
+  }))
   on('store.get', (_, e) => ({ value: store.get(e.key) }))
   on('store.set', (_, e) => {
     store.set(e.key, e.value)
@@ -52,17 +102,14 @@ function engine(
   })
   on('command.register', (_, e) => ({ value: { command: e.name } }))
   on('tool.register', (_, e) => ({ value: { tool: `mcp__knorky__${e.name}` } }))
-  on('clock.every', () => ({ value: undefined }))
-  on('clock.after', () => ({ value: undefined }))
-  on('clock.now', () => ({ value: Date.parse('2026-10-30T12:00:05Z') }))
   on('mcp.call', (_, e) => {
     calls.push({ tool: e.tool, args: e.args })
     // the server's timers follow what the mod starts and stops
-    if (e.tool === 'stop_timer')
-      timers.splice(
-        timers.findIndex((t) => t.task_id === e.args.task_id),
-        1,
-      )
+    if (e.tool === 'stop_timer') {
+      const at = timers.findIndex((t) => t.task_id === e.args.task_id)
+      if (at >= 0) timers.splice(at, 1)
+    }
+    if (e.tool === 'end_break') world.onBreak = false
     if (e.tool === 'start_timer') {
       const known = { t1: 'Fix the scoreboard' } as Record<string, string>
       timers.push({
@@ -76,7 +123,7 @@ function engine(
     }
     const answer =
       e.tool === 'get_running_timers'
-        ? { break: null, running: timers }
+        ? { break: world.onBreak ? { hm: '0:12' } : null, running: timers }
         : e.tool === 'list_projects'
           ? [
               { id: 'p1', name: 'Acme' },
@@ -95,6 +142,23 @@ function engine(
     return { value: { content: [{ type: 'text', text: JSON.stringify(answer) }], isError: false } }
   })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('session.end', (_, e) => ({ sessionId: e.sessionId }))
+  on('prompt.submit', (_, e) => ({ text: e.text }))
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('turn.complete', (_, e) => ({ text: e.answer }))
+  return clock
+}
+
+/** Waits until a button press has done its work: its button is drawn. */
+async function drawn(
+  ui: { find: (q: { type: 'Button'; key: string }) => Promise<unknown> },
+  key: string,
+) {
+  for (let i = 0; i < 50; i++) {
+    if (await ui.find({ type: 'Button', key })) return true
+    await new Promise((r) => setTimeout(r, 5))
+  }
+  return false
 }
 
 const SCOREBOARD: Timer = {
@@ -131,6 +195,7 @@ test('pause keeps the task in the band, and play resumes it alone', async ($, on
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
 
   await ui.press({ key: 'pause' })
+  expect(await drawn(ui, 'start')).toBe(true)
   expect(calls.find((c) => c.tool === 'stop_timer')?.args.task_id).toBe('t1')
   expect((await ui.find({ type: 'Text', text: /Fix the scoreboard/ }))?.text).toContain(
     'Fix the scoreboard',
@@ -138,6 +203,7 @@ test('pause keeps the task in the band, and play resumes it alone', async ($, on
   expect(await ui.find({ type: 'Button', key: 'start' })).toBeDefined()
 
   await ui.press({ key: 'start' })
+  expect(await drawn(ui, 'pause')).toBe(true)
   const start = calls.find((c) => c.tool === 'start_timer')
   expect(start?.args).toEqual({ task_id: 't1', keep_others_running: false })
   expect(await ui.find({ type: 'Button', key: 'pause' })).toBeDefined()
@@ -274,9 +340,112 @@ test('/track single goes back to one task at a time', async ($, on) => {
 })
 
 test('without the server, /track says how to connect it', async ($, on) => {
-  engine(on, [], [], [])
+  engine(on, [], [], { tools: [] })
 
   await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
   const ran = await $.command.run({ command: 'track', args: '' })
   expect(ran.text).toContain('Run /mcp, choose plugin:knorky:knorky and sign in')
+})
+
+const TURN = { text: 'do the work', turnId: 'turn-1' }
+const ANSWERED = {
+  turnId: 'turn-1',
+  answer: 'done',
+  durationMs: 1,
+  isAborted: false,
+  reason: 'answer' as const,
+}
+
+test('the idle clock waits while Claude works, however long the turn', async ($, on) => {
+  const calls: Call[] = []
+  const clock = engine(on, [], calls)
+
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+  await $.command.run({ command: 'track', args: 'project acme' })
+  await $.command.run({ command: 'track', args: 'Fix login' })
+  await $.prompt.submit({ text: TURN.text })
+  await $.turn.start(TURN)
+  await clock.advance(25 * 60 * 1000)
+  expect(calls.some((c) => c.tool === 'stop_timer')).toBe(false)
+
+  await $.turn.complete(ANSWERED)
+  await clock.advance(21 * 60 * 1000)
+  expect(calls.some((c) => c.tool === 'stop_timer')).toBe(true)
+})
+
+test('a session that ends leaves a timer another session tracks', async ($, on) => {
+  const calls: Call[] = []
+  const files = new Map([[`${CLAIMS}/other.json`, { text: '{"task_id":"new"}', mtimeMs: NOW }]])
+  engine(on, [], calls, { files })
+
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+  await $.command.run({ command: 'track', args: 'project acme' })
+  await $.command.run({ command: 'track', args: 'Fix login' })
+  await $.session.end({ reason: 'other', sessionId: 'me' })
+
+  expect(calls.some((c) => c.tool === 'stop_timer')).toBe(false)
+})
+
+test("a session that ends alone stops its timer, noting the session's commits", async ($, on) => {
+  const calls: Call[] = []
+  engine(on, [], calls, { log: 'Add the tests\nFix the clock\n' })
+
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+  await $.command.run({ command: 'track', args: 'project acme' })
+  await $.command.run({ command: 'track', args: 'Fix login' })
+  await $.session.end({ reason: 'other', sessionId: 'me' })
+
+  expect(calls.find((c) => c.tool === 'stop_timer')?.args).toEqual({
+    task_id: 'new',
+    note: 'Commits: Fix the clock; Add the tests',
+  })
+})
+
+test('a GitHub issue number in the branch finds and links the task', async ($, on) => {
+  engine(on, [], [], {
+    branch: 'feat/102-claude-tracking\n',
+    remote: 'git@github.com:knorkyapp/app.git\n',
+  })
+  on('prompt.compose', () => ({ sections: [] }))
+
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+  const composed = await $.prompt.compose(COMPOSE)
+  const rules = composed.sections.find((s) => s.id === 'knorky:rules')?.text ?? ''
+  expect(rules).toContain('list_tasks with issue "knorkyapp/app#102"')
+  expect(rules).toContain('external_id "knorkyapp/app#102"')
+})
+
+test('on a break, the band shows it and ▶ ends it', async ($, on) => {
+  const calls: Call[] = []
+  engine(on, [], calls, { onBreak: true })
+
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect((await ui.find({ type: 'Text', text: /on a break/ }))?.text).toContain('0:12')
+
+  await ui.press({ key: 'endBreak' })
+  expect(await drawn(ui, 'endBreak')).toBe(false)
+  expect(calls.some((c) => c.tool === 'end_break')).toBe(true)
+  await ui.unmount()
+})
+
+test("with timers split, the band's clock shows this one's share", async ($, on) => {
+  const split = (id: string, task: string): Timer => ({
+    task_id: id,
+    task,
+    project: 'Acme',
+    hm: '0:10',
+    seconds: 600,
+    started_at: '2026-10-30T11:00:00Z',
+    started_by: 'app',
+  })
+  const clock = engine(on, [split('t1', 'Fix the scoreboard'), split('t2', 'Docs')], [])
+
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  await clock.advance(2000)
+
+  // 600 s credited, and half of the 2 s since: not the hour since it started
+  expect((await ui.find({ type: 'Text', text: /\d:\d\d:\d\d/ }))?.text).toContain('0:10:01')
+  await ui.unmount()
 })

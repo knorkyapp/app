@@ -679,6 +679,7 @@ async fn get_running_timers_reports_credit_and_who_started_it() {
     assert_eq!(app["started_by"], "app");
     assert_eq!(app["minutes"], 10, "banked 10 minutes, a few ms since");
     assert_eq!(app["hm"], "0:10");
+    assert_eq!(app["seconds"], 600, "the same, in whole seconds");
     let ai = by_task(&c.open);
     assert_eq!(ai["task"], "Write invoice");
     assert_eq!(ai["project"], "Website");

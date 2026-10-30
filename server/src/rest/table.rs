@@ -102,7 +102,7 @@ pub fn routes() -> Vec<Route> {
             example: || {
                 json!({"running": [{"entry_id": "e1", "task_id": "t1", "task": "Write invoice",
                         "project": "Website", "started_at": "2026-10-27T08:00:00.000Z",
-                        "minutes": 25, "hm": "0:25", "started_by": "api"}], "break": null})
+                        "minutes": 25, "hm": "0:25", "seconds": 1500, "started_by": "api"}], "break": null})
             },
             handler: || get(reads::timers),
         },
