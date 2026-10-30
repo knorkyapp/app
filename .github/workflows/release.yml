@@ -73,3 +73,6 @@ jobs:
           updaterJsonPreferNsis: true
           # projectPath is the repo root (default), so --config resolves from there
           args: --bundles nsis --config src-tauri/tauri.release.conf.json
+      # a warning on the run's page when the download grew too big; never stops the release
+      - name: Download size
+        run: node scripts/release/check-sizes.mjs
