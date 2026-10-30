@@ -81,11 +81,38 @@ describe('useScrollFold', () => {
     expect(fold.durationMs.value).toBe(FOLD_MIN_MS)
   })
 
-  it('folds on a scroll up as well', () => {
+  it('leaves it as it is on a scroll up', () => {
     setup()
     const page = scroller()
     scrollTo(page, 500, 1000)
     scrollTo(page, 400, 1100)
+    expect(fold.folded.value).toBe(false)
+  })
+
+  it('unfolds back at the top, at the pace of the scroll that got there', () => {
+    setup()
+    const page = scroller()
+    scrollTo(page, 0, 1000)
+    scrollTo(page, 600, 1040)
+    expect(fold.folded.value).toBe(true)
+    scrollTo(page, 300, 2000) // up again, after a pause: still folded
+    expect(fold.folded.value).toBe(true)
+    scrollTo(page, 200, 2100)
+    scrollTo(page, 100, 2200)
+    expect(fold.folded.value).toBe(true)
+    scrollTo(page, 0, 2300) // 300 px in 300 ms
+    expect(fold.folded.value).toBe(false)
+    expect(fold.durationMs.value).toBe(foldDuration(1))
+  })
+
+  it('unfolds only when the element that folded it is back at its top', () => {
+    setup()
+    const page = scroller()
+    const list = scroller('list')
+    scrollTo(page, 0, 1000)
+    scrollTo(page, 600, 1040)
+    scrollTo(list, 100, 2000)
+    scrollTo(list, 0, 2100)
     expect(fold.folded.value).toBe(true)
   })
 
