@@ -98,6 +98,12 @@ server's MCP address and Client ID. Install it at the prompt of Claude Code:
 
 What it does, and its commands: [claude-plugin/README.md](../claude-plugin/README.md).
 
+One tool is not for you to ask for: `record_agent_work`. It is for a coding
+agent's add-on, such as the plugin, which reports with it what the agent did
+in a session on a task and day: its working time, turns and tokens. That is
+kept apart from your own time and never counts in your totals, goals or
+invoices. Claude is told never to call it because you ask.
+
 ## The first time
 
 Claude sends you to the login page in your browser. Sign in with the same

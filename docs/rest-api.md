@@ -61,10 +61,16 @@ there. The parameter names and rules are those of the MCP tools.
 | `GET /reports/goals`            | progress against the monthly goals                                               |
 | `GET /reports/earnings`         | money per client and month                                                       |
 | `PUT /working-days/{date}`      | a working day or a day off (`working`), or a day's own time (`minutes`)          |
+| `POST /agent-work`              | a coding agent's session totals on a task and day, from its add-on (see below)   |
 
 The full description, with every parameter, is the OpenAPI document at
 `GET /api/v1/openapi.json` (no key needed). Import it into Postman,
 Insomnia, or an AI tool that reads OpenAPI.
+
+`POST /agent-work` is for an add-on that reports what a coding agent (Claude
+Code, Codex, ...) did, not for tracking your own time: it never counts in
+your totals. Each report carries the session's totals so far; every count only
+ever rises, so a report sent twice or late changes nothing.
 
 Times are ISO 8601. Durations come in minutes and as `h:mm`; money in cents
 of the client's currency. Routes about days take your IANA time zone, such

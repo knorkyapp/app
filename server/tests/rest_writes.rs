@@ -342,3 +342,30 @@ async fn a_plan_limit_is_402() {
         "The change was not saved: needs a paid plan."
     );
 }
+
+#[tokio::test]
+async fn a_coding_agents_report_is_recorded_through_the_api() {
+    let a = Api::start().await;
+    let session = common::upload::new_id("session");
+    let body = json!({
+        "agent": "codex", "session_id": session, "day": "2026-10-30",
+        "task_id": a.c.open, "model": "gpt-5",
+        "started_at": "2026-10-30T09:00:00.000Z", "last_at": "2026-10-30T09:30:00.000Z",
+        "work_ms": 60_000, "turns": 2, "input_tokens": 10, "output_tokens": 20,
+        "cache_read_tokens": 0, "cache_write_tokens": 0,
+    });
+
+    let answer = a.ok(Method::POST, "/api/v1/agent-work", Some(body)).await;
+
+    let id = format!("aw:codex:2026-10-30:{}:{session}", a.c.open);
+    assert_eq!(answer, json!({"id": id, "work_ms": 60_000, "turns": 2}));
+    let stored: Option<i64> =
+        sqlx::query_scalar("SELECT output_tokens FROM agent_work WHERE id = $1 AND user_id = $2")
+            .bind(&id)
+            .bind(&a.user)
+            .fetch_optional(a.h.pool())
+            .await
+            .unwrap();
+    assert_eq!(stored, Some(20));
+    assert_eq!(a.server_devices().await, vec!["api".to_string()]);
+}

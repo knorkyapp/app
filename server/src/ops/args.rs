@@ -3,6 +3,7 @@
 
 use super::tasks;
 
+pub use super::agent_work::AgentWorkReport;
 pub use super::daylog::DayLogArgs;
 pub use super::earnings::EarningsArgs;
 pub use super::entries::{AddEntryArgs, DeleteEntryArgs, UpdateEntryArgs};

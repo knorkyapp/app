@@ -398,7 +398,8 @@ not shown.
 Since server migration 0017, desktop migration 10 and protocol 8, `agent_work`
 records what coding agents (Claude Code, Codex, ...) did: one row per agent
 session, day and task, with working time (`work_ms`), `turns` and token counts.
-Only the server writes it; the apps read it. A row's id is
+The server writes it, from the agents' reports (`record_agent_work`); the apps
+only read it and never write it. A row's id is
 `aw:{agent}:{day}:{task_id or "-"}:{session_id}`, so a report sent twice
 updates one row. It is never the person's working time: no total, goal,
 earning, invoice or export reads it. Its `task_id` and `project_id` are

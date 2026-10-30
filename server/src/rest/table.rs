@@ -240,5 +240,15 @@ pub fn routes() -> Vec<Route> {
             example: || json!({"date": "2026-12-24", "working": true, "minutes": 240, "changed": true}),
             handler: || put(writes::set_working_day),
         },
+        Route {
+            method: "POST",
+            path: "/agent-work",
+            tools: &["record_agent_work"],
+            summary: "For a coding agent's add-on: record the totals so far of one agent session on a task and day. Each counter only ever rises, so a report sent twice or late changes nothing. Not the user's working time.",
+            answer: "The row's id and its working time and turns as stored now.",
+            input: Input::Body(schema::<AgentWorkReport>),
+            example: || json!({"id": "aw:claude-code:2026-10-30:t1:5f0c", "work_ms": 600000, "turns": 4}),
+            handler: || post(writes::record_agent_work),
+        },
     ]
 }

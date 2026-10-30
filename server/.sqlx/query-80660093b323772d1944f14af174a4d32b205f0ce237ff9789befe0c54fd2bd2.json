@@ -1,0 +1,125 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT model, started_at, last_at, work_ms, turns, input_tokens,\n                output_tokens, cache_read_tokens, cache_write_tokens\n         FROM agent_work WHERE id = $1 AND user_id = $2\n         FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "model",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "agent_work",
+            "name": "model"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "started_at",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "agent_work",
+            "name": "started_at"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "last_at",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "agent_work",
+            "name": "last_at"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "work_ms",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "agent_work",
+            "name": "work_ms"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "turns",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "agent_work",
+            "name": "turns"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "input_tokens",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "agent_work",
+            "name": "input_tokens"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "output_tokens",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "agent_work",
+            "name": "output_tokens"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "cache_read_tokens",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "agent_work",
+            "name": "cache_read_tokens"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "cache_write_tokens",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "agent_work",
+            "name": "cache_write_tokens"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "80660093b323772d1944f14af174a4d32b205f0ce237ff9789befe0c54fd2bd2"
+}
