@@ -1448,6 +1448,7 @@ const en = {
       fieldValueUnknownTask: 'The field {field} on a task not on this device',
       fieldValueUnknownField: 'A field value on task {task}',
       fieldValueUnknown: 'A field value on a task not on this device',
+      agentWork: '{agent} on {day}',
       row: 'A row in {table} ({id})',
       removed: '{what} was removed from this device because the server refused it: {reason}',
       reverted:
@@ -3111,6 +3112,7 @@ const de: typeof en = {
       fieldValueUnknownTask: 'Das Feld {field} einer auf diesem Gerät unbekannten Aufgabe',
       fieldValueUnknownField: 'Ein Feldwert der Aufgabe {task}',
       fieldValueUnknown: 'Ein Feldwert einer auf diesem Gerät unbekannten Aufgabe',
+      agentWork: '{agent} am {day}',
       row: 'Ein Eintrag in {table} ({id})',
       removed:
         '{what} wurde von diesem Gerät entfernt, weil der Server die Änderung abgelehnt hat: {reason}',

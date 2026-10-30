@@ -41,6 +41,7 @@ export const STAMPED_TABLES = [
   'invoice_exports',
   'breaks',
   'working_days',
+  'agent_work',
 ] as const
 
 /** The columns a running entry's heartbeat writes. */

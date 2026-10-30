@@ -61,6 +61,14 @@ async function seedEveryTable(repo: TestSqlRepository): Promise<void> {
   )
   exec(
     repo,
+    `INSERT INTO agent_work (id, agent, session_id, day, started_at, last_at, work_ms, created_at, updated_at) VALUES ('aw:codex:2025-12-02:-:s', 'codex', 's', '2025-12-02', ?, ?, 5000, ?, ?)`,
+    T,
+    T,
+    T,
+    T,
+  )
+  exec(
+    repo,
     `INSERT INTO task_links VALUES ('l1', ?, 'linear', 'ext-1', 'ENG-1', 'https://x', ?, 'done', 'Done', '{"keep":1}')`,
     task.id,
     T,
@@ -125,6 +133,7 @@ describe('restoring a dump', () => {
     expect(counts.time_entries).toBe(2)
     expect(counts.invoice_exports).toBe(1)
     expect(counts.working_days).toBe(1)
+    expect(counts.agent_work).toBe(1)
   })
 
   it('restores into an empty database', async () => {

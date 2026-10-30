@@ -129,4 +129,19 @@ describe('describeRejection', () => {
       expect(describeRejection(r, deps())).toContain('A field value on a task not on this device')
     })
   })
+
+  describe('agent work', () => {
+    it('names a row by its agent and its day', () => {
+      const r = rejection({
+        tableName: 'agent_work',
+        data: JSON.stringify({ agent: 'claude-code', day: '2026-10-30' }),
+      })
+      expect(describeRejection(r, deps())).toContain('Claude Code on 2026-10-30T00:00')
+    })
+
+    it('falls back to the table when agent or day is missing', () => {
+      const r = rejection({ tableName: 'agent_work', rowId: 'aw:x', data: '{}' })
+      expect(describeRejection(r, deps())).toContain('A row in agent_work (aw:x)')
+    })
+  })
 })

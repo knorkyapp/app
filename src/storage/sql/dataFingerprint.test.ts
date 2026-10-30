@@ -148,6 +148,14 @@ describe('dataFingerprint', () => {
     )
     exec(
       repo,
+      `INSERT INTO agent_work (id, agent, session_id, day, started_at, last_at, created_at, updated_at) VALUES ('aw:claude-code:2025-12-02:-:s', 'claude-code', 's', '2025-12-02', ?, ?, ?, ?)`,
+      LATER,
+      LATER,
+      LATER,
+      LATER,
+    )
+    exec(
+      repo,
       `INSERT INTO saved_views (id, workspace_id, name, query_json, group_by, created_at, updated_at) VALUES ('v1', (SELECT id FROM workspaces), 'v', '{}', 'task', ?, ?)`,
       LATER,
       LATER,
