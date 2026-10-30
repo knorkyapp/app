@@ -70,12 +70,12 @@ The status indicator depends on both.
 
 PowerSync does not check the rules against the database. A misspelled table
 syncs nothing, silently. `server/tests/schema_consistency.rs` asserts that the
-rules, the publication and the API's `SYNCED_TABLES` name the same fifteen
+rules, the publication and the API's `SYNCED_TABLES` name the same sixteen
 tables.
 
 ## The local database
 
-The fifteen synced tables are PowerSync **raw tables**: ordinary SQLite tables
+The sixteen synced tables are PowerSync **raw tables**: ordinary SQLite tables
 owned by the app. `src/storage/schema.sql` stays the canonical DDL, every query
 in `src/storage/sql/` runs on them unchanged, and foreign keys stay enforced. Every `REFERENCES`
 clause is `DEFERRABLE INITIALLY DEFERRED`, because downloaded rows arrive in an
@@ -83,7 +83,7 @@ order the app does not control.
 
 The synced tables, parents first: `workspaces`, `clients`, `client_goals`,
 `projects`, `tasks`, `time_entries`, `task_links`, `tags`, `task_tags`,
-`task_fields`, `task_field_values`, `saved_views`, `invoice_exports`, `breaks`, `working_days`. Settings in
+`task_fields`, `task_field_values`, `saved_views`, `invoice_exports`, `breaks`, `working_days`, `agent_work`. Settings in
 `settings.json` do not sync,
 and neither does the device id.
 
@@ -394,6 +394,16 @@ task update one row. Clearing a value deletes its row rather than setting
 `deleted_at`: "deleting wins" would keep a soft-deleted value deleted after
 it was set again. A removed field is soft-deleted; its values stay and are
 not shown.
+
+Since server migration 0017, desktop migration 10 and protocol 8, `agent_work`
+records what coding agents (Claude Code, Codex, ...) did: one row per agent
+session, day and task, with working time (`work_ms`), `turns` and token counts.
+Only the server writes it; the apps read it. A row's id is
+`aw:{agent}:{day}:{task_id or "-"}:{session_id}`, so a report sent twice
+updates one row. It is never the person's working time: no total, goal,
+earning, invoice or export reads it. Its `task_id` and `project_id` are
+checked like any foreign key, but deleting a task does not delete its agent
+work: the history stays.
 
 ### The change log
 

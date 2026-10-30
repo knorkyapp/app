@@ -60,7 +60,7 @@ async fn a_protocol_outside_the_range_is_426_with_the_range() {
         ("3", "unsupported sync protocol; update the app"),
         ("four", "unsupported sync protocol; update the app"),
         (
-            "8",
+            "9",
             "the sync server is older than the app; update the server",
         ),
     ] {
@@ -69,7 +69,7 @@ async fn a_protocol_outside_the_range_is_426_with_the_range() {
         let body: Value = response.json().await.expect("a JSON body");
         assert_eq!(
             body,
-            json!({ "error": error, "minProtocol": 4, "protocol": 7 }),
+            json!({ "error": error, "minProtocol": 4, "protocol": 8 }),
             "{version}"
         );
     }

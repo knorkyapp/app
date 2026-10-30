@@ -149,7 +149,8 @@ pub async fn after_inherited_delete(
     Ok(())
 }
 
-/// What still names a task deleted outright, removed with it.
+/// What still names a task deleted outright, removed with it. Not
+/// `agent_work`: the owner's history of what agents did stays.
 const DELETED_TASK_CHILDREN: [&str; 4] = [
     "time_entries",
     "task_tags",
