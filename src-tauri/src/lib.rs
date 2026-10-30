@@ -4,9 +4,9 @@
 // library.
 pub mod auth;
 mod commands;
-mod fonts;
 pub mod db;
 pub mod db_handle;
+mod fonts;
 pub mod identity;
 mod idle;
 mod migrations;
