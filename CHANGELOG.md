@@ -6,6 +6,8 @@ page.
 
 ## Unreleased
 
+## 0.4.0 — 2026-10-30
+
 - The download is smaller. Fira Code is no longer part of it: the app
   downloads it the first time you choose it in Settings → Appearance, and
   keeps it. There you can also choose any font installed on your computer,
