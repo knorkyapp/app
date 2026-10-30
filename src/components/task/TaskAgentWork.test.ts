@@ -81,6 +81,17 @@ describe('TaskAgentWork', () => {
     ])
   })
 
+  it('marks a price that leaves part of the tokens unpriced', async () => {
+    await repo.seedAgentWork([
+      work({ id: 'priced', taskId, workMs: 60 * 60_000, inputTokens: 1_000_000 }),
+      work({ id: 'unpriced', taskId, sessionId: 's2', model: 'gpt-x', inputTokens: 1_100_000 }),
+    ])
+    const wrapper = await mountLine()
+    expect(wrapper.find('[data-test="task-agent-line"]').text()).toBe(
+      'Claude Code: 1:00 · 2.1 M tokens · ≈ $4.00 (partly priced)',
+    )
+  })
+
   it('reads again when sync brings new work', async () => {
     const wrapper = await mountLine()
     expect(wrapper.find('[data-test="task-agent-line"]').exists()).toBe(false)

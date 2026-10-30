@@ -97,10 +97,14 @@ describe('AgentWorkCard', () => {
 
   it('speaks German', async () => {
     i18n.global.locale.value = 'de'
-    await repo.seedAgentWork([work({ id: 'today', workMs: 60_000, inputTokens: 2_100_000 })])
+    await repo.seedAgentWork([
+      work({ id: 'today', workMs: 60_000, inputTokens: 2_100_000 }),
+      work({ id: 'unpriced', sessionId: 's2', model: 'gpt-x', inputTokens: 1_000 }),
+    ])
     const wrapper = await mountCard()
 
     expect(wrapper.find('h2').text()).toBe('Coding-Agenten')
+    expect(wrapper.find('[data-test="agent-line"]').text()).toContain('(teilweise bepreist)')
     expect(column(wrapper, 'today')).toContain('Mio.')
     expect(wrapper.text()).toContain('Nicht deine Arbeitszeit.')
   })

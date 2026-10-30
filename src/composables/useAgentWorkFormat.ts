@@ -29,11 +29,15 @@ export function useAgentWorkFormat() {
 
   const tokensText = (n: number): string => t('agentWork.tokens', { n: tokens(n) })
 
-  /** "≈ $4.20", or null when nothing in the total has a price. */
+  /**
+   * "≈ $4.20"; "≈ $4.20 (partly priced)" when some of the tokens have no
+   * price; null when nothing in the total has a price.
+   */
   function price(totals: AgentTotals): string | null {
     if (totals.costUsd === null) return null
     const cents = Math.round(totals.costUsd * 100)
-    return t('agentWork.estimate', { price: formatMoney(cents, 'USD', numberLocale.value) })
+    const key = totals.unpricedTokens > 0 ? 'agentWork.estimatePartial' : 'agentWork.estimate'
+    return t(key, { price: formatMoney(cents, 'USD', numberLocale.value) })
   }
 
   /** "Claude Code: 1:40 · 2.1 M tokens · ≈ $4.20" */
