@@ -317,7 +317,7 @@ describe('FloatingPlayer', () => {
 
       const rows = w.findAll('[data-test="running-row"]')
       const aiRow = rows.find((r) => r.text().includes('Gamma'))!
-      expect(aiRow.find('[data-test="running-elsewhere"]').text()).toBe(
+      expect(aiRow.find('[data-test="running-elsewhere"]').attributes('aria-label')).toBe(
         'Started by your AI assistant',
       )
       const ownRow = rows.find((r) => r.text().includes('Alpha'))!

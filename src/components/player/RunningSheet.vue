@@ -10,7 +10,7 @@ import { useGoToTask } from '@/composables/useGoToTask'
 import { useTaskTotal } from '@/composables/useTaskTotal'
 import { useFormat } from '@/composables/useFormat'
 import { useSwipe } from '@/composables/useSwipe'
-import { elsewhereLabelKey } from '@/sync/assistant'
+import ElsewhereMark from './ElsewhereMark.vue'
 import LiveClock from '@/components/LiveClock.vue'
 import StopIcon from '@/components/icons/StopIcon.vue'
 import { clockNow } from '@/utils/clock'
@@ -114,9 +114,7 @@ const swipe = useSwipe(head, { down: () => emit('close') })
               @click="openTask(e.taskId)"
             >
               {{ titleFor(e.taskId) }}
-              <small v-if="runsElsewhere(e)" class="elsewhere" data-test="running-elsewhere">{{
-                $t(elsewhereLabelKey(e))
-              }}</small>
+              <ElsewhereMark v-if="runsElsewhere(e)" :entry="e" />
             </button>
             <LiveClock class="row-clock" :ms="timer.liveCreditedFor(e.id, now)" />
             <button

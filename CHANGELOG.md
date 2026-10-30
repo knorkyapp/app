@@ -6,6 +6,10 @@ page.
 
 ## Unreleased
 
+- A timer started by your AI assistant, through the API or on another
+  device now shows a small icon beside it instead of a line of words. Point
+  at the icon to read who started it.
+
 ## 0.4.0 — 2026-10-30
 
 - The download is smaller. Fira Code is no longer part of it: the app
