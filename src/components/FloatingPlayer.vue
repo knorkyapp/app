@@ -41,8 +41,8 @@ useBackCloses(
 
 // Scrolling the page folds the bar down to its play button, at the right
 // with an expand arrow before it, at the pace of the scroll (useScrollFold).
-// A tap on the arrow unfolds it. The sheet's own list scrolling does not
-// count.
+// Scrolling back to the top unfolds it, at that scroll's pace; so does a tap
+// on the arrow. The sheet's own list scrolling does not count.
 const fold = useScrollFold((el) => !!el.closest('[data-test="running-sheet"]'))
 
 // The name and the cup slide out and back in: CSS cannot transition to an

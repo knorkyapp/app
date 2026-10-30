@@ -173,6 +173,18 @@ describe('FloatingPlayer', () => {
       expect(w.find('.rest').attributes('inert')).toBeUndefined()
     })
 
+    it('unfolds when the page is scrolled back to the top', async () => {
+      const w = await mountIt()
+      flick(page)
+      await flushPromises()
+      expect(w.find('[data-test="floating-player"]').classes()).toContain('folded')
+
+      page.scrollTop = 0
+      page.dispatchEvent(new Event('scroll'))
+      await flushPromises()
+      expect(w.find('[data-test="floating-player"]').classes()).not.toContain('folded')
+    })
+
     it("does not fold while the sheet's own list scrolls", async () => {
       await useDeviceStore().load()
       await useTimerStore().start(alpha, '')
