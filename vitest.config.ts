@@ -13,6 +13,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./vitest.setup.ts'],
     // Git-ignored folders hold other checkouts with test runners of their own.
-    exclude: [...configDefaults.exclude, 'private/**'],
+    // The Claude Code plugin's tests run with `claude plugin test`.
+    exclude: [...configDefaults.exclude, 'private/**', 'claude-plugin/**'],
   },
 })

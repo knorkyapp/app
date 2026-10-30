@@ -139,9 +139,9 @@ pnpm icons
 ```
 
 which writes the web app's `public/favicon.svg`, `favicon.ico` and
-`apple-touch-icon.png`, and the desktop app's set in `src-tauri/icons/`
-(through `tauri icon`). It draws with the local Chrome, so Chrome must be
-installed. Commit what it writes.
+`apple-touch-icon.png`, the desktop app's set in `src-tauri/icons/`
+(through `tauri icon`), and the Claude Code plugin's icon. It draws with the
+local Chrome, so Chrome must be installed. Commit what it writes.
 
 The wordmark, the logo with the name beside it, is
 `src/assets/logo/wordmark.svg`. The top bar and the welcome screen show it.

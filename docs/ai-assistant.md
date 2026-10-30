@@ -85,6 +85,18 @@ Code and choose it to sign in.
 **Keep `--callback-port 33418`.** Claude Code otherwise waits for the sign-in
 on a random port, and the login server only accepts the one it knows.
 
+### The Claude Code plugin
+
+With the server connected, the plugin makes Claude track your work by
+itself: a timer above the prompt with play and pause, `/track`, and a
+project per repository. Install it at the prompt of Claude Code:
+
+```
+/plugin install knorky --marketplace knorkyapp/app
+```
+
+What it does, and its commands: [claude-plugin/README.md](../claude-plugin/README.md).
+
 ## The first time
 
 Claude sends you to the login page in your browser. Sign in with the same

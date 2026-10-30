@@ -1,0 +1,11 @@
+{
+  "name": "knorky",
+  "version": "0.1.0",
+  "description": "Tracks your Claude Code work in Knorky: a timer above the prompt with play and pause, /track, and timers Claude starts for the work it does, per repository",
+  "author": { "name": "Knorky" },
+  "homepage": "https://github.com/knorkyapp/app/blob/main/claude-plugin/README.md",
+  "repository": "https://github.com/knorkyapp/app",
+  "license": "AGPL-3.0-or-later",
+  "keywords": ["time tracking", "timer", "mcp"],
+  "types": "./types/index.d.ts"
+}
