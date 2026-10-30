@@ -1,4 +1,5 @@
 import type {
+  AgentWork,
   Break,
   WorkingDay,
   Client,
@@ -48,6 +49,7 @@ import {
   type NewInvoiceExport,
   type NewTaskLink,
   type Repository,
+  type SeedAgentWork,
   type StopOptions,
   type TaskLink,
   type TaskLinkDetails,
@@ -177,6 +179,17 @@ export type MemoryRepository = Repository & {
    *  has no matching command and must never be called in production; only the
    *  memory adapter (used by every frontend test) implements it for real. */
   setEntryHeartbeat(id: string, heartbeatAt: string): Promise<TimeEntry>
+  /** Test seam: puts agent work in. Only the server writes it in the product. */
+  seedAgentWork(rows: SeedAgentWork[]): Promise<void>
+}
+
+type StoredAgentWork = AgentWork & { deletedAt: string | null }
+
+/** A stored row without its bookkeeping. */
+function toAgentWork(row: StoredAgentWork): AgentWork {
+  const { deletedAt, ...work } = row
+  void deletedAt
+  return work
 }
 
 export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
@@ -239,6 +252,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
   const breaks = new Map<string, Break>()
   const workingDays = new Map<string, WorkingDay>() // by day: no two devices here
   const taskFields = createMemoryTaskFields(clock, ids)
+  const agentWork = new Map<string, StoredAgentWork>()
 
   const live = <T extends { deletedAt: string | null }>(rows: Iterable<T>): T[] =>
     [...rows].filter((r) => r.deletedAt === null)
@@ -394,6 +408,23 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
 
   return {
     ...taskFields.methods,
+
+    // ---- agent work (read only) ----
+    async listAgentWork(fromDay: string, toDay: string) {
+      return live(agentWork.values())
+        .filter((w) => w.day >= fromDay && w.day <= toDay)
+        .sort((a, b) => a.day.localeCompare(b.day) || a.agent.localeCompare(b.agent))
+        .map(toAgentWork)
+    },
+    async listAgentWorkForTask(taskId: string) {
+      return live(agentWork.values())
+        .filter((w) => w.taskId === taskId)
+        .sort((a, b) => a.day.localeCompare(b.day) || a.agent.localeCompare(b.agent))
+        .map(toAgentWork)
+    },
+    async seedAgentWork(rows: SeedAgentWork[]) {
+      for (const r of rows) agentWork.set(r.id, { ...r, deletedAt: r.deletedAt ?? null })
+    },
 
     // ---- workspaces ----
     async listWorkspaces() {
@@ -940,6 +971,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       taskTags.delete(id)
       for (const l of [...taskLinks.values()]) if (l.taskId === id) taskLinks.delete(l.id)
       taskFields.dropTask(id)
+      for (const w of [...agentWork.values()]) if (w.taskId === id) agentWork.delete(w.id)
       tasks.delete(id)
     },
 
@@ -1395,6 +1427,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       workspaces.clear()
       breaks.clear()
       taskFields.clear()
+      agentWork.clear()
     },
     // No schema in the in-memory store, so a "rebuild" is equivalent to a wipe.
     async rebuildDatabase() {
@@ -1406,6 +1439,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       workspaces.clear()
       breaks.clear()
       taskFields.clear()
+      agentWork.clear()
     },
 
     // The signed-out web demo keeps nothing, so it has nothing to back up and

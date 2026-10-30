@@ -13,6 +13,7 @@ import type {
   SavedView,
   SearchResult,
   Tag,
+  AgentWork,
   TaskField,
   TaskFieldValue,
   NewTaskField,
@@ -218,6 +219,9 @@ export interface Repository {
   // soft delete; its values stay, unshown
   deleteTaskField(id: string): Promise<void>
   // a task's values; one this version cannot read is left out
+  // Agent work is written by the server and only read here: no create or update.
+  listAgentWork(fromDay: string, toDay: string): Promise<AgentWork[]> // not deleted; days inclusive; by day, then agent
+  listAgentWorkForTask(taskId: string): Promise<AgentWork[]> // not deleted; any day
   listTaskFieldValues(taskId: string): Promise<TaskFieldValue[]>
   // `null` or blank text clears the value; setting again revives the same row
   setTaskFieldValue(taskId: string, fieldId: string, value: string | null): Promise<void>
@@ -379,3 +383,7 @@ export interface Repository {
    */
   dataFingerprint(): Promise<string | null>
 }
+
+/** A row for the `seedAgentWork` test seam (memory adapter and the SQL test
+ *  repository): the only writer of agent work in this app. */
+export type SeedAgentWork = AgentWork & { deletedAt?: string | null }
