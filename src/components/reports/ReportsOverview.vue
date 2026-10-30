@@ -13,6 +13,7 @@ import WorkGoalCard from '@/components/WorkGoalCard.vue'
 import ContributionGraph from '@/components/ContributionGraph.vue'
 import CalendarView from '@/components/CalendarView.vue'
 import ActivityBreakdown from '@/components/ActivityBreakdown.vue'
+import AgentWorkCard from '@/components/reports/AgentWorkCard.vue'
 import DayTasksModal from '@/components/DayTasksModal.vue'
 import TaskDrawer from '@/components/TaskDrawer.vue'
 import AddDayTimeModal from '@/components/AddDayTimeModal.vue'
@@ -177,6 +178,9 @@ clients.loadAll()
         </button>
       </template>
     </div>
+
+    <!-- coding agents' time and tokens: beside the person's figures, never in them -->
+    <AgentWorkCard :scope="scope" />
 
     <div class="card stack">
       <div class="activity-head">

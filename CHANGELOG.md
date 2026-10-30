@@ -6,6 +6,11 @@ page.
 
 ## Unreleased
 
+- Reports has a new "Coding agents" card: how long coding agents such as
+  Claude Code worked for you today, this week and this month, how many
+  tokens they used, and an estimated price. A task's details show the same
+  for that task. None of it counts as your working time.
+
 ## 0.4.0 — 2026-10-30
 
 - The download is smaller. Fira Code is no longer part of it: the app
