@@ -76,6 +76,13 @@ pub fn insert(conn: &Connection, table: &str, cols: &[(&str, Value)]) -> String 
             ("start_time", text_static("2026-01-01T12:00:00.000Z")),
             ("end_time", text_static("2026-01-01T12:30:00.000Z")),
         ],
+        "agent_work" => &[
+            ("agent", text_static("claude-code")),
+            ("session_id", text_static("s1")),
+            ("day", text_static("2026-01-05")),
+            ("started_at", text_static("2026-01-05T09:00:00.000Z")),
+            ("last_at", text_static("2026-01-05T09:30:00.000Z")),
+        ],
         "working_days" => &[
             ("day", text_static("2026-01-05")),
             ("working", Value::Integer(0)),
