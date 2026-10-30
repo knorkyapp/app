@@ -47,6 +47,8 @@ for accounts. All of it starts with `docker compose up`.
 - [docs/sync.md](docs/sync.md) — how sync works
 - [docs/ai-assistant.md](docs/ai-assistant.md) — connect Claude to your
   tasks and timers
+- [claude-plugin/](claude-plugin/README.md) — the Claude Code plugin that
+  tracks your work with Claude
 
 ## Contributing
 

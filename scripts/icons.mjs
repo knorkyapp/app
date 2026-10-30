@@ -3,6 +3,7 @@
 // into
 //   public/favicon.svg, favicon.ico, apple-touch-icon.png   (the web app)
 //   src-tauri/icons/*                                       (the desktop app)
+//   claude-plugin/.claude-plugin/icon.png                   (the Claude Code plugin)
 // Run `pnpm icons` after changing it, and commit what it writes.
 //
 // PNGs are drawn by the local Chrome through playwright-core; the desktop set
@@ -87,4 +88,9 @@ for (const dir of ['android', 'ios'])
 // .ico's 16–32 px images in the title bar and taskbar)
 writeFileSync(at('src-tauri/icons/32x32.png'), await png(32))
 writeFileSync(at('src-tauri/icons/icon.ico'), ico(await images([16, 24, 32, 48, 64, 256])))
+// The Claude Code plugin's icon: the desktop app's 512 px one
+writeFileSync(
+  at('claude-plugin/.claude-plugin/icon.png'),
+  readFileSync(at('src-tauri/icons/icon.png')),
+)
 await browser.close()
