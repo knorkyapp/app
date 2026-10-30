@@ -122,6 +122,31 @@ export interface TimeEntry {
 }
 
 /**
+ * Work a coding agent (Claude Code, Codex, ...) did in one session on one day:
+ * its time and tokens. Never the person's working time, so no sum of work
+ * time includes it.
+ */
+export interface AgentWork {
+  id: string
+  /** Which agent: 'claude-code', 'codex', ... */
+  agent: string
+  sessionId: string
+  /** Local calendar day, YYYY-MM-DD. */
+  day: string
+  taskId: string | null
+  projectId: string | null
+  model: string
+  startedAt: string
+  lastAt: string
+  workMs: number
+  turns: number
+  inputTokens: number
+  outputTokens: number
+  cacheReadTokens: number
+  cacheWriteTokens: number
+}
+
+/**
  * A break: time the person tracked as not working. Its own table, never a
  * time entry, so no sum of work time can include it. No task, no workspace:
  * a break belongs to the person. Length is always end − start.
