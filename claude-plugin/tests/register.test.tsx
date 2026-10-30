@@ -38,6 +38,22 @@ type World = {
   /** Files by path: the other sessions' claims. */
   files?: Map<string, { text: string; mtimeMs: number }>
   onBreak?: boolean
+  /** What each model request costs, in the order the steps come. */
+  steps?: StepUsage[]
+  /** Tools whose next call the server answers with an error, once each. */
+  failOnce?: Set<string>
+  /** Where the clock starts, when not at NOW. */
+  now?: number
+  /** The plugin's store, as earlier sessions left it. */
+  store?: Map<string, unknown>
+}
+
+type StepUsage = {
+  model: string
+  input_tokens: number
+  output_tokens: number
+  cache_read_input_tokens: number
+  cache_creation_input_tokens: number
 }
 
 const CLAIMS = '/home/me/.claude/plugin-sessions/knorky'
@@ -45,10 +61,10 @@ const NOW = Date.parse('2026-10-30T12:00:05Z')
 
 /** The engine and the time-tracking server, as far as the mod reaches them. */
 function engine(on: On, timers: Timer[], calls: Call[], world: World = {}) {
-  const store = new Map<string, unknown>()
+  const store = world.store ?? new Map<string, unknown>()
   const files = world.files ?? new Map<string, { text: string; mtimeMs: number }>()
   // waits are held until a test moves the clock
-  const clock = mock.clock(on, { now: NOW })
+  const clock = mock.clock(on, { now: world.now ?? NOW })
   const now = () => clock.now()
   // the engine hands over paths as the system spells them: P:\home\me\…
   const plain = (path: string) => path.replace(/\\/g, '/').replace(/^[A-Za-z]:/, '')
@@ -100,10 +116,18 @@ function engine(on: On, timers: Timer[], calls: Call[], world: World = {}) {
     store.set(e.key, e.value)
     return { value: undefined }
   })
+  on('store.delete', (_, e) => {
+    store.delete(e.key)
+    return { value: undefined }
+  })
+  on('store.keys', () => ({ value: [...store.keys()] }))
   on('command.register', (_, e) => ({ value: { command: e.name } }))
   on('tool.register', (_, e) => ({ value: { tool: `mcp__knorky__${e.name}` } }))
   on('mcp.call', (_, e) => {
     calls.push({ tool: e.tool, args: e.args })
+    if (world.failOnce?.delete(e.tool)) {
+      return { value: { content: [{ type: 'text', text: 'unreachable' }], isError: true } }
+    }
     // the server's timers follow what the mod starts and stops
     if (e.tool === 'stop_timer') {
       const at = timers.findIndex((t) => t.task_id === e.args.task_id)
@@ -146,6 +170,19 @@ function engine(on: On, timers: Timer[], calls: Call[], world: World = {}) {
   on('prompt.submit', (_, e) => ({ text: e.text }))
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
   on('turn.complete', (_, e) => ({ text: e.answer }))
+  // the model's answer to each request, with what it cost
+  on('turn.step', async function* (_, e) {
+    yield* []
+    return {
+      turnId: e.turnId,
+      index: e.index,
+      answer: '',
+      toolUses: [],
+      stopReason: 'end_turn' as const,
+      usage: world.steps?.shift() ?? null,
+    }
+  })
+  on('tool.describe', (_, e) => ({ description: e.description }))
   return clock
 }
 
@@ -448,4 +485,205 @@ test("with timers split, the band's clock shows this one's share", async ($, on)
   // 600 s credited, and half of the 2 s since: not the hour since it started
   expect((await ui.find({ type: 'Text', text: /\d:\d\d:\d\d/ }))?.text).toContain('0:10:01')
   await ui.unmount()
+})
+
+// Agent work: Claude's own time and tokens, never the person's working time.
+
+type Api = Parameters<Parameters<typeof test>[1]>[0]
+
+const usage = (input: number, output: number, model = 'claude-opus-5-5'): StepUsage => ({
+  model,
+  input_tokens: input,
+  output_tokens: output,
+  cache_read_input_tokens: 0,
+  cache_creation_input_tokens: 0,
+})
+
+/** One model request of a turn, read to its end. */
+async function step($: Api, turnId: string, index: number, agentId?: string) {
+  const stream = $.turn.step({
+    turnId,
+    index,
+    model: 'claude-opus-5-5',
+    messageCount: 1,
+    ...(agentId ? { agentId } : {}),
+  })
+  for await (const chunk of stream) void chunk
+  return stream.result
+}
+
+/** A main-loop turn of `steps` requests that took `ms`. */
+async function turn($: Api, turnId: string, steps: number, ms: number) {
+  await $.turn.start({ text: 'work', turnId })
+  for (let i = 0; i < steps; i++) await step($, turnId, i)
+  await $.turn.complete({ ...ANSWERED, turnId, durationMs: ms })
+}
+
+/** The local date of a time, as the plugin names the day. */
+function dayOf(ms: number) {
+  const d = new Date(ms)
+  const two = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`
+}
+
+const reports = (calls: Call[]) => calls.filter((c) => c.tool === 'record_agent_work')
+
+/** A session tracking task "new" (Fix login) in project Acme. */
+async function tracking($: Api) {
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+  await $.command.run({ command: 'track', args: 'project acme' })
+  await $.command.run({ command: 'track', args: 'Fix login' })
+}
+
+test("a turn's time and tokens go to the server with the session task", async ($, on) => {
+  const calls: Call[] = []
+  const clock = engine(on, [], calls, { steps: [usage(100, 10), usage(200, 20)] })
+
+  await tracking($)
+  await turn($, 'turn-1', 2, 3000)
+  await clock.settle()
+
+  const sent = reports(calls)
+  expect(sent.length).toBe(1)
+  expect(sent[0]?.args).toEqual({
+    agent: 'claude-code',
+    session_id: 'me',
+    day: dayOf(clock.now()),
+    task_id: 'new',
+    model: 'claude-opus-5-5',
+    started_at: new Date(clock.now() - 3000).toISOString(),
+    last_at: new Date(clock.now()).toISOString(),
+    work_ms: 3000,
+    turns: 1,
+    input_tokens: 300,
+    output_tokens: 30,
+    cache_read_tokens: 0,
+    cache_write_tokens: 0,
+  })
+})
+
+test('a second turn sends the totals of both', async ($, on) => {
+  const calls: Call[] = []
+  const clock = engine(on, [], calls, { steps: [usage(100, 10), usage(200, 20), usage(5, 1)] })
+
+  await tracking($)
+  await turn($, 'turn-1', 2, 3000)
+  const first = clock.now() - 3000
+  await clock.advance(60 * 1000)
+  await turn($, 'turn-2', 1, 1000)
+  await clock.settle()
+
+  const last = reports(calls).at(-1)?.args
+  expect(reports(calls).length).toBe(2)
+  expect(last?.work_ms).toBe(4000)
+  expect(last?.turns).toBe(2)
+  expect(last?.input_tokens).toBe(305)
+  expect(last?.output_tokens).toBe(31)
+  expect(last?.started_at).toBe(new Date(first).toISOString())
+  expect(last?.last_at).toBe(new Date(clock.now()).toISOString())
+})
+
+test("a sub-agent's steps add tokens, its turn's end no time", async ($, on) => {
+  const calls: Call[] = []
+  const clock = engine(on, [], calls, { steps: [usage(100, 10), usage(50, 5, 'claude-haiku')] })
+
+  await tracking($)
+  await $.turn.start({ text: 'work', turnId: 'turn-1' })
+  await step($, 'turn-1', 0)
+  await step($, 'sub-1', 0, 'agent-1')
+  await $.turn.complete({ ...ANSWERED, turnId: 'sub-1', agentId: 'agent-1', durationMs: 9999 })
+  await clock.settle()
+  expect(reports(calls).length).toBe(0)
+
+  await $.turn.complete({ ...ANSWERED, durationMs: 3000 })
+  await clock.settle()
+  const sent = reports(calls)[0]?.args
+  expect(sent?.work_ms).toBe(3000)
+  expect(sent?.turns).toBe(1)
+  expect(sent?.input_tokens).toBe(150)
+  expect(sent?.output_tokens).toBe(15)
+  // the model that wrote the most
+  expect(sent?.model).toBe('claude-opus-5-5')
+})
+
+test('a session past midnight puts each turn on its own day', async ($, on) => {
+  const calls: Call[] = []
+  // local times: the day is the user's, wherever the test runs
+  const evening = new Date(2026, 9, 31, 23, 59).getTime()
+  const morning = new Date(2026, 10, 1, 0, 1).getTime()
+  const steps = [usage(100, 10), usage(7, 3)]
+  const clock = engine(on, [], calls, { steps, now: evening })
+
+  await tracking($)
+  await turn($, 'turn-1', 1, 2000)
+  await clock.set(morning)
+  await turn($, 'turn-2', 1, 1000)
+  await clock.settle()
+
+  const sent = reports(calls).map((c) => c.args)
+  expect(sent.length).toBe(2)
+  expect(sent[0]).toMatchObject({ day: '2026-10-31', work_ms: 2000, turns: 1, input_tokens: 100 })
+  expect(sent[1]).toMatchObject({ day: '2026-11-01', work_ms: 1000, turns: 1, input_tokens: 7 })
+  expect(sent[1]?.started_at).toBe(new Date(morning - 1000).toISOString())
+})
+
+test('Claude may not call record_agent_work itself', async ($, on) => {
+  const calls: Call[] = []
+  engine(on, [], calls)
+  // the server's tool, had the plugin let the call through
+  on('tool.call', () => ({ result: 'recorded' }))
+
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+  const tool = `mcp__${SERVER}__record_agent_work`
+  const ran = (await $.tool.call({ tool, agent: 'claude-code', work_ms: 1 } as never)) as {
+    text?: string
+    deny?: string
+  }
+  expect(ran.deny ?? ran.text).toContain('This tool is for the plugin only.')
+  expect(reports(calls).length).toBe(0)
+
+  const described = await $.tool.describe({
+    tool,
+    description: 'Records agent work.',
+    provider: { plugin: `mcp:${SERVER}`, tier: 'user' },
+  } as never)
+  expect(described.isDeferred).toBe(true)
+})
+
+test('a failed send is carried by the next one', async ($, on) => {
+  const calls: Call[] = []
+  const clock = engine(on, [], calls, {
+    steps: [usage(100, 10), usage(200, 20)],
+    failOnce: new Set(['record_agent_work']),
+  })
+
+  await tracking($)
+  await turn($, 'turn-1', 1, 3000)
+  await clock.settle()
+  await turn($, 'turn-2', 1, 2000)
+  await clock.settle()
+
+  const sent = reports(calls).map((c) => c.args)
+  expect(sent.length).toBe(2)
+  expect(sent[1]).toMatchObject({ work_ms: 5000, turns: 2, input_tokens: 300, output_tokens: 30 })
+})
+
+test('rows over a week old leave the store; newer ones stay', async ($, on) => {
+  const store = new Map<string, unknown>([
+    ['work:old:2026-10-20:-', { day: '2026-10-20' }],
+    ['work:old:2026-10-25:t1', { day: '2026-10-25' }],
+    ['mode', 'split'],
+  ])
+  const clock = engine(on, [], [], { steps: [usage(1, 1)], store })
+
+  await tracking($)
+  await turn($, 'turn-1', 1, 1000)
+  await clock.settle()
+
+  expect(store.has('work:old:2026-10-20:-')).toBe(false)
+  expect(store.has('work:old:2026-10-25:t1')).toBe(true)
+  expect(store.has('mode')).toBe(true)
+  expect(store.has(`work:me:${dayOf(clock.now())}:new`)).toBe(true)
+  expect(store.has('work:me:pending')).toBe(false)
+  expect(store.has('work:me:unsent')).toBe(false)
 })

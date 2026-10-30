@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Mode, Project, Running, SessionTask } from '../types'
+import { addStep, endTurn } from './agentWork'
 import { drawBand } from './band'
 import { armIdle, setWorking, stopIdle } from './idle'
 import { branchIssue, git } from './git'
@@ -24,6 +25,9 @@ const sessionTask = atom(
 // The server is recognised by its tools, whatever name it was added under.
 const NEEDED = ['start_timer', 'stop_timer', 'get_running_timers', 'create_task']
 const REFRESH_MS = 60 * 1000
+// The plugin reports Claude's work itself; the model never calls this one.
+const PLUGIN_ONLY = /^mcp__.+__record_agent_work$/
+const PLUGIN_ONLY_SAYS = 'This tool is for the plugin only.'
 
 type Api = EngineInterface
 type Cancel = { cancel: () => void } | null
@@ -211,13 +215,41 @@ export const register: Register = (on) => {
   })
 
   on('turn.complete', async ($, e, next) => {
-    if (e.agentId === undefined) setWorking($, false)
-    return next(e)
+    if (e.agentId !== undefined) return next(e)
+    setWorking($, false)
+    const done = await next(e)
+    try {
+      await endTurn($, e.durationMs)
+    } catch (err) {
+      $.ui.log(`knorky: agent work not counted: ${(err as Error).message}`, { to: 'debug' })
+    }
+    return done
+  })
+
+  // What each model request cost, sub-agents' too: Claude's work, never the
+  // person's working time.
+  on('turn.step', async function* ($, e, next) {
+    const result = yield* next(e)
+    if (result.usage) {
+      try {
+        await addStep($, result.usage.model, result.usage)
+      } catch (err) {
+        $.ui.log(`knorky: agent work not counted: ${(err as Error).message}`, { to: 'debug' })
+      }
+    }
+    return result
+  })
+
+  on('tool.describe', async ($, e, next) => {
+    const described = await next(e)
+    return PLUGIN_ONLY.test(e.tool) ? { ...described, isDeferred: true } : described
   })
 
   // Claude starts and stops timers through the server's own tools: the band
-  // follows, and a timer Claude starts becomes this session's task.
+  // follows, and a timer Claude starts becomes this session's task. Agent
+  // work is the plugin's to report: Claude's own call of it is refused.
   on('tool.call', async ($, e, next) => {
+    if (PLUGIN_ONLY.test(e.tool)) return { deny: PLUGIN_ONLY_SAYS }
     const name = await read($, server)
     const prefix = name ? `mcp__${name}__` : null
     if (!prefix || !e.tool.startsWith(prefix)) return next(e)
@@ -235,7 +267,10 @@ export const register: Register = (on) => {
       await refresh($)
     }
     return ran
-  })
+  }).catch(($, e, next) =>
+    // a failure refuses the agent-work tool still; any other call goes on
+    next.called || !PLUGIN_ONLY.test(e.tool) ? next(e) : { deny: PLUGIN_ONLY_SAYS },
+  )
 
   on('tool.call', { tool: 'mcp__knorky__remember_project' }, async ($, e) => {
     const { project_id, project_name } = e as unknown as {
