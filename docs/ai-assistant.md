@@ -87,9 +87,10 @@ on a random port, and the login server only accepts the one it knows.
 
 ### The Claude Code plugin
 
-With the server connected, the plugin makes Claude track your work by
-itself: a timer above the prompt with play and pause, `/track`, and a
-project per repository. Install it at the prompt of Claude Code:
+The plugin makes Claude track your work by itself: a timer above the prompt
+with play and pause, `/track`, and a project per repository. It brings its
+own connection to the server, to the hosted service unless you give it your
+server's MCP address and Client ID. Install it at the prompt of Claude Code:
 
 ```
 /plugin install knorky --marketplace knorkyapp/app

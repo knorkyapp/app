@@ -278,5 +278,5 @@ test('without the server, /track says how to connect it', async ($, on) => {
 
   await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
   const ran = await $.command.run({ command: 'track', args: '' })
-  expect(ran.text).toContain('Settings → Account → AI & API')
+  expect(ran.text).toContain('Run /mcp, choose plugin:knorky:knorky and sign in')
 })

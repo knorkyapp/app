@@ -231,7 +231,7 @@ export const register: Register = (on) => {
     try {
       if (!(await read($, server))) {
         return {
-          text: 'No time-tracking server is connected. Connect it first: in the app, Settings → Account → AI & API shows how.',
+          text: 'No time-tracking server is connected. Run /mcp, choose plugin:knorky:knorky and sign in.',
         }
       }
       if (args === '') {

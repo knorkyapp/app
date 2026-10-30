@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "knorky": {
+      "type": "http",
+      "url": "${user_config.mcp_url}",
+      "oauth": {
+        "clientId": "${user_config.client_id}",
+        "callbackPort": 33418
+      }
+    }
+  }
+}
