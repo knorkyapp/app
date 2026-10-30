@@ -42,6 +42,8 @@ type World = {
   steps?: StepUsage[]
   /** Tools whose next call the server answers with an error, once each. */
   failOnce?: Set<string>
+  /** Tools whose next call the server never answers, once each. */
+  hangOnce?: Set<string>
   /** Where the clock starts, when not at NOW. */
   now?: number
   /** The plugin's store, as earlier sessions left it. */
@@ -128,6 +130,7 @@ function engine(on: On, timers: Timer[], calls: Call[], world: World = {}) {
     if (world.failOnce?.delete(e.tool)) {
       return { value: { content: [{ type: 'text', text: 'unreachable' }], isError: true } }
     }
+    if (world.hangOnce?.delete(e.tool)) return new Promise<never>(() => undefined)
     // the server's timers follow what the mod starts and stops
     if (e.tool === 'stop_timer') {
       const at = timers.findIndex((t) => t.task_id === e.args.task_id)
@@ -686,4 +689,34 @@ test('rows over a week old leave the store; newer ones stay', async ($, on) => {
   expect(store.has(`work:me:${dayOf(clock.now())}:new`)).toBe(true)
   expect(store.has('work:me:pending')).toBe(false)
   expect(store.has('work:me:unsent')).toBe(false)
+})
+
+/** What a promise settles to within half a second of real time, or 'blocked'. */
+function within<T>(promise: Promise<T>) {
+  const late = new Promise<'blocked'>((r) => setTimeout(() => r('blocked'), 500))
+  return Promise.race([promise, late])
+}
+
+test('a server that never answers holds neither the turn nor the next step', async ($, on) => {
+  const calls: Call[] = []
+  const clock = engine(on, [], calls, {
+    steps: [usage(100, 10), usage(200, 20)],
+    hangOnce: new Set(['record_agent_work']),
+  })
+
+  await tracking($)
+  await $.turn.start({ text: 'work', turnId: 'turn-1' })
+  await step($, 'turn-1', 0)
+  const ended = $.turn.complete({ ...ANSWERED, durationMs: 3000 })
+  expect(await within(ended)).not.toBe('blocked')
+  await clock.settle()
+  expect(reports(calls).length).toBe(1)
+
+  // the send still hangs: the next turn steps, ends and sends all the same
+  await $.turn.start({ text: 'more', turnId: 'turn-2' })
+  expect(await within(step($, 'turn-2', 0))).not.toBe('blocked')
+  const again = $.turn.complete({ ...ANSWERED, turnId: 'turn-2', durationMs: 2000 })
+  expect(await within(again)).not.toBe('blocked')
+  await clock.settle()
+  expect(reports(calls).at(-1)?.args).toMatchObject({ work_ms: 5000, turns: 2, input_tokens: 300 })
 })

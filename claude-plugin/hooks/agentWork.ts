@@ -167,29 +167,41 @@ async function closeTurn($: Api, durationMs: number) {
   await $.store.set(key, row)
   await $.store.delete(k.pending)
   const unsent = ((await $.store.get(k.unsent)) as string[] | undefined) ?? []
-  const toSend = unsent.includes(key) ? unsent : [...unsent, key]
-  await $.store.set(k.unsent, toSend)
-  return { unsentKey: k.unsent, toSend }
+  if (!unsent.includes(key)) await $.store.set(k.unsent, [...unsent, key])
+  return k.unsent
 }
 
 /**
- * Sends each row not yet sent; one that fails waits for the next turn's
- * send. The rows hold totals, so a late send loses nothing.
+ * Sends each row not yet sent, outside any hook and the store's queue: a
+ * slow server holds neither the turn nor the steps after it. The rows hold
+ * totals, so sends that cross or arrive late lose nothing; one that fails
+ * waits for the next turn's send.
  */
-async function sendRows($: Api, unsentKey: string, toSend: string[]) {
-  const failed: string[] = []
+async function sendRows($: Api, unsentKey: string) {
+  const toSend = ((await $.store.get(unsentKey)) as string[] | undefined) ?? []
+  const sent = new Map<string, number>()
   for (const key of toSend) {
     const row = (await $.store.get(key)) as Row | undefined
     if (!row) continue
     try {
       await call($, 'record_agent_work', await report($, row))
+      sent.set(key, row.turns)
     } catch (err) {
-      failed.push(key)
       $.ui.log(`knorky: agent work not sent yet: ${(err as Error).message}`, { to: 'debug' })
     }
   }
-  if (failed.length) await $.store.set(unsentKey, failed)
-  else await $.store.delete(unsentKey)
+  await serially(async () => {
+    // a row a turn changed while it was on its way is sent again
+    const listed = ((await $.store.get(unsentKey)) as string[] | undefined) ?? []
+    const left: string[] = []
+    for (const key of listed) {
+      const row = (await $.store.get(key)) as Row | undefined
+      if (row && sent.get(key) !== row.turns) left.push(key)
+    }
+    if (left.length) await $.store.set(unsentKey, left)
+    else await $.store.delete(unsentKey)
+    await prune($)
+  })
 }
 
 /**
@@ -206,13 +218,14 @@ async function prune($: Api) {
 
 /**
  * The end of a main-loop turn: its time, one turn and the tokens counted
- * since go to the row of the day it ends on, and the row's totals so far go
- * to the server.
+ * since go to the row of the day it ends on (in the store, at once), and
+ * the row's totals so far go to the server in the background.
  */
 export async function endTurn($: Api, durationMs: number) {
-  await serially(async () => {
-    const { unsentKey, toSend } = await closeTurn($, durationMs)
-    await sendRows($, unsentKey, toSend)
-    await prune($)
+  const unsentKey = await serially(() => closeTurn($, durationMs))
+  $.clock.after(0, () => {
+    sendRows($, unsentKey).catch((err: Error) =>
+      $.ui.log(`knorky: agent work not sent: ${err.message}`, { to: 'debug' }),
+    )
   })
 }
