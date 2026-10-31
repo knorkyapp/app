@@ -1,14 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
 import { useTimerStore } from '@/stores/timer'
 import { useTasksStore } from '@/stores/tasks'
-import { useProjectsStore } from '@/stores/projects'
-import { useViewStore } from '@/stores/view'
 import { useSettingsStore } from '@/stores/settings'
 import { useElapsed } from '@/composables/useElapsed'
 import { useMiddleEllipsis } from '@/composables/useMiddleEllipsis'
 import { useTimerControls } from '@/composables/useTimerControls'
+import { useGoToTask } from '@/composables/useGoToTask'
 import PlayerPop from '@/components/player/PlayerPop.vue'
 import RunningDots from '@/components/player/RunningDots.vue'
 import { clockNow } from '@/utils/clock'
@@ -17,10 +15,8 @@ const emit = defineEmits<{ changed: [] }>()
 
 const timer = useTimerStore()
 const tasks = useTasksStore()
-const projects = useProjectsStore()
-const view = useViewStore()
 const settings = useSettingsStore()
-const router = useRouter()
+const goTo = useGoToTask()
 // reactive() so nested computeds (controls.anyRunning, controls.extraCount, ...)
 // auto-unwrap in the template the same way a Pinia store's refs do — a plain
 // object return would leave them as Ref instances when accessed via dot-path.
@@ -99,16 +95,6 @@ async function togglePop() {
   }
   await tasks.loadTotals() // refresh "recent" ordering
   popOpen.value = true
-}
-
-function goTo(taskId: string) {
-  const t = tasks.lookup.get(taskId)
-  if (!t) return
-  const p = projects.lookup.get(t.projectId) ?? projects.items.find((x) => x.id === t.projectId)
-  if (p?.clientId) view.selectClient(p.clientId)
-  view.selectProject(t.projectId)
-  view.highlightTask(taskId) // flag the task to highlight on the Tasks screen
-  router.push('/')
 }
 
 function openTask(taskId: string) {

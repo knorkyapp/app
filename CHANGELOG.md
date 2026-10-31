@@ -16,6 +16,9 @@ page.
 - The "Breaks" switch in Settings → Tracking now applies on all your
   devices. Your AI assistant starts a break only while it is on; otherwise
   it stops your timers.
+- Clicking the running task in the title bar opens it again when it
+  belongs to a project without a client and a client's page was open.
+  Before, the page stayed on that client and showed no tasks.
 
 ## 0.4.0 — 2026-10-30
 
