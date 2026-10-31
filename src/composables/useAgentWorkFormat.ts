@@ -8,6 +8,8 @@ const THOUSAND = 1_000
 const MILLION = 1_000_000
 // a count that would round to "1,000 k" reads as millions instead
 const MILLION_FROM = MILLION - 50
+/** Between the parts of an agent's line. */
+export const LINE_SEPARATOR = ' · '
 
 /**
  * The words and numbers agent work is shown in: its time as h:mm, its tokens
@@ -40,11 +42,16 @@ export function useAgentWorkFormat() {
     return t(key, { price: formatMoney(cents, 'USD', numberLocale.value) })
   }
 
-  /** "Claude Code: 1:40 · 2.1 M tokens · ≈ $4.20" */
-  function line(agent: string, totals: AgentTotals): string {
-    const parts = [formatClockHM(totals.workMs), tokensText(totals.tokens), price(totals)]
-    return `${agentLabel(agent)}: ${parts.filter((p) => p !== null).join(' · ')}`
+  /** ["Claude Code: 1:40", "2.1 M tokens", "≈ $4.20"]: an agent's line, shown
+   *  joined by LINE_SEPARATOR, each part kept whole when the line wraps. */
+  function lineParts(agent: string, totals: AgentTotals): string[] {
+    const parts = [
+      `${agentLabel(agent)}: ${formatClockHM(totals.workMs)}`,
+      tokensText(totals.tokens),
+      price(totals),
+    ]
+    return parts.filter((p): p is string => p !== null)
   }
 
-  return { time: formatClockHM, tokens, tokensText, price, line }
+  return { time: formatClockHM, tokens, tokensText, price, lineParts }
 }

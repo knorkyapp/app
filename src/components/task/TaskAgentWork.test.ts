@@ -92,6 +92,14 @@ describe('TaskAgentWork', () => {
     )
   })
 
+  it('wraps the line between its parts, so "≈" stays with its price', async () => {
+    await repo.seedAgentWork([work({ id: 'a', taskId, workMs: 60_000, inputTokens: 1_000_000 })])
+    const wrapper = await mountLine()
+    const parts = wrapper.findAll('[data-test="task-agent-part"]')
+    expect(parts.map((p) => p.text())).toEqual(['Claude Code: 0:01', '1 M tokens', '≈ $4.00'])
+    expect(parts.every((p) => p.classes('agent-part'))).toBe(true)
+  })
+
   it('reads again when sync brings new work', async () => {
     const wrapper = await mountLine()
     expect(wrapper.find('[data-test="task-agent-line"]').exists()).toBe(false)

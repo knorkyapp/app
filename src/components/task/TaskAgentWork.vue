@@ -4,7 +4,7 @@ import { getRepository } from '@/storage'
 import type { AgentWork } from '@/domain/types'
 import { useSyncStore } from '@/stores/sync'
 import { byAgent } from '@/utils/agentWork'
-import { useAgentWorkFormat } from '@/composables/useAgentWorkFormat'
+import { LINE_SEPARATOR, useAgentWorkFormat } from '@/composables/useAgentWorkFormat'
 import { createLogger } from '@/utils/log'
 
 /**
@@ -36,7 +36,10 @@ watch(() => props.taskId, load, { immediate: true })
 watch(() => sync.revision, load)
 
 const lines = computed(() =>
-  [...byAgent(rows.value)].map(([agent, totals]) => ({ agent, text: format.line(agent, totals) })),
+  [...byAgent(rows.value)].map(([agent, totals]) => ({
+    agent,
+    parts: format.lineParts(agent, totals),
+  })),
 )
 </script>
 
@@ -45,7 +48,10 @@ const lines = computed(() =>
     <dt class="agent-dt">{{ $t('agentWork.title') }}</dt>
     <dd class="agent-dd">
       <span v-for="l in lines" :key="l.agent" class="agent-line" data-test="task-agent-line">
-        {{ l.text }}
+        <template v-for="(part, i) in l.parts" :key="i">
+          <span v-if="i > 0">{{ LINE_SEPARATOR }}</span>
+          <span class="agent-part" data-test="task-agent-part">{{ part }}</span>
+        </template>
       </span>
     </dd>
   </template>
@@ -65,5 +71,11 @@ const lines = computed(() =>
   font-variant-numeric: tabular-nums;
   overflow-wrap: break-word;
   min-width: 0;
+}
+/* a line wraps between its parts first: "≈" stays with its price. A part
+   wider than the line still wraps inside its own box. */
+.agent-part {
+  display: inline-block;
+  max-width: 100%;
 }
 </style>

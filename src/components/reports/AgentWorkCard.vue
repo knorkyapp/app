@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useAgentWork } from '@/composables/useAgentWork'
-import { useAgentWorkFormat } from '@/composables/useAgentWorkFormat'
+import { LINE_SEPARATOR, useAgentWorkFormat } from '@/composables/useAgentWorkFormat'
 import type { ReportScope } from '@/utils/reportScope'
 
 /**
@@ -20,7 +20,7 @@ const columns = computed(() => [
   { key: 'month', label: 'agentWork.month', totals: month.value },
 ])
 const lines = computed(() =>
-  [...agents.value].map(([agent, totals]) => ({ agent, text: format.line(agent, totals) })),
+  [...agents.value].map(([agent, totals]) => ({ agent, parts: format.lineParts(agent, totals) })),
 )
 </script>
 
@@ -36,7 +36,12 @@ const lines = computed(() =>
       </div>
     </div>
     <ul class="agent-lines">
-      <li v-for="l in lines" :key="l.agent" data-test="agent-line">{{ l.text }}</li>
+      <li v-for="l in lines" :key="l.agent" data-test="agent-line">
+        <template v-for="(part, i) in l.parts" :key="i">
+          <span v-if="i > 0">{{ LINE_SEPARATOR }}</span>
+          <span class="agent-part" data-test="agent-line-part">{{ part }}</span>
+        </template>
+      </li>
     </ul>
     <p class="agent-note">
       {{ $t('agentWork.note') }}
@@ -82,6 +87,12 @@ const lines = computed(() =>
   font-size: 0.85rem;
   font-variant-numeric: tabular-nums;
   overflow-wrap: break-word;
+}
+/* a line wraps between its parts first: "≈" stays with its price. A part
+   wider than the line still wraps inside its own box. */
+.agent-part {
+  display: inline-block;
+  max-width: 100%;
 }
 .agent-note {
   margin: 0;

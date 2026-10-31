@@ -79,6 +79,15 @@ describe('AgentWorkCard', () => {
     expect(wrapper.text()).toContain('Not your working time.')
   })
 
+  it('wraps an agent line between its parts, so "≈" stays with its price', async () => {
+    await repo.seedAgentWork([work({ id: 'today', workMs: 60_000, inputTokens: 1_000_000 })])
+    const wrapper = await mountCard()
+
+    const parts = wrapper.findAll('[data-test="agent-line-part"]')
+    expect(parts.map((p) => p.text())).toEqual(['Claude Code: 0:01', '1 M tokens', '≈ $4.00'])
+    expect(parts.every((p) => p.classes('agent-part'))).toBe(true)
+  })
+
   it('shows the tokens of a model with no price, and no price', async () => {
     await repo.seedAgentWork([
       work({ id: 'x', model: 'some-other-model', workMs: 60_000, inputTokens: 2_100_000 }),
