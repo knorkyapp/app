@@ -5,7 +5,7 @@
 mod common;
 
 use chrono::Utc;
-use common::mcp::{seed_catalog, Catalog};
+use common::mcp::{breaks_on, seed_catalog, Catalog};
 use common::rest::{Answer, RestHarness};
 use common::{set_capabilities, unique_user_id};
 use reqwest::{Method, StatusCode};
@@ -25,6 +25,7 @@ impl Api {
         let h = RestHarness::start().await;
         let user = unique_user_id("rest-writes");
         let c = seed_catalog(&h.mcp, &user).await;
+        breaks_on(&h.mcp, &c).await;
         let key = h.key(&user).await;
         Api { h, user, key, c }
     }
@@ -151,6 +152,23 @@ async fn a_post_without_a_body_means_no_arguments() {
     assert_eq!(all.json["stopped"][0]["task_id"], a.c.open, "{}", all.json);
     let pause = a.call(Method::POST, "/api/v1/break", None).await;
     assert_eq!(pause.status, StatusCode::OK, "{}", pause.json);
+}
+
+#[tokio::test]
+async fn a_break_is_refused_while_breaks_are_off() {
+    let h = RestHarness::start().await;
+    let user = unique_user_id("rest-writes");
+    seed_catalog(&h.mcp, &user).await;
+    let key = h.key(&user).await;
+
+    let answer = h.send(&key, Method::POST, "/api/v1/break", None).await;
+
+    assert_ne!(answer.status, StatusCode::OK, "{}", answer.json);
+    assert!(
+        answer.json.to_string().contains("Breaks are off"),
+        "{}",
+        answer.json
+    );
 }
 
 #[tokio::test]

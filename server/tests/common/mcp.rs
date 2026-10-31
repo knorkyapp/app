@@ -87,6 +87,25 @@ pub struct Catalog {
     pub in_gone: String,
 }
 
+/// A setting the account holds, as a device uploads it.
+pub fn setting(op: i64, name: &str, value: &str, updated_at: &str) -> Value {
+    put(
+        op,
+        "account_settings",
+        &new_id("setting"),
+        json!({"name": name, "value": value, "created_at": updated_at, "updated_at": updated_at}),
+    )
+}
+
+/// Switches breaks on for the catalog's account, as the app does: the server
+/// starts a break only while they are on.
+pub async fn breaks_on(h: &McpHarness, c: &Catalog) {
+    let t = "2026-10-01T08:00:00.000Z";
+    h.inner
+        .upload_ok(&c.device, json!([setting(1, "breaks_enabled", "true", t)]))
+        .await;
+}
+
 /// Seeds `user` through the real upload path (a device of the same user),
 /// so the rows are exactly what the apps write: a client "Acme" with an
 /// active project "Website", an archived project "Old" and a deleted

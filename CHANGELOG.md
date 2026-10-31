@@ -13,6 +13,9 @@ page.
 - A timer started by your AI assistant, through the API or on another
   device now shows a small icon beside it instead of a line of words. Point
   at the icon to read who started it.
+- The "Breaks" switch in Settings → Tracking now applies on all your
+  devices. Your AI assistant starts a break only while it is on; otherwise
+  it stops your timers.
 
 ## 0.4.0 — 2026-10-30
 

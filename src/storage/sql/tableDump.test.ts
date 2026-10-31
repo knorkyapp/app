@@ -69,6 +69,12 @@ async function seedEveryTable(repo: TestSqlRepository): Promise<void> {
   )
   exec(
     repo,
+    `INSERT INTO account_settings (id, name, value, created_at, updated_at) VALUES ('s1', 'breaks_enabled', 'true', ?, ?)`,
+    T,
+    T,
+  )
+  exec(
+    repo,
     `INSERT INTO task_links VALUES ('l1', ?, 'linear', 'ext-1', 'ENG-1', 'https://x', ?, 'done', 'Done', '{"keep":1}')`,
     task.id,
     T,

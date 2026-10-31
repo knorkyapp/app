@@ -730,7 +730,7 @@ const en = {
     remindAfter: 'Remind me after',
     breaksEnabled: 'Breaks',
     breaksEnabledDesc:
-      'Keeps track of your breaks: a coffee cup beside the timer starts and ends one, "Stepped away" after time away becomes "Took a break", and the report shows your breaks.',
+      'Keeps track of your breaks: a coffee cup beside the timer starts and ends one, "Stepped away" after time away becomes "Took a break", and the report shows your breaks. It applies on all your devices, and your AI assistant can start a break only while it is on.',
     minutes: 'minutes',
     dateFormat: 'Date format',
     dateFormatDesc: 'How dates are shown throughout the app.',
@@ -1462,6 +1462,8 @@ const en = {
       fieldValueUnknownField: 'A field value on task {task}',
       fieldValueUnknown: 'A field value on a task not on this device',
       agentWork: '{agent} on {day}',
+      breaksSetting: 'The "Breaks" setting',
+      setting: 'A setting',
       row: 'A row in {table} ({id})',
       removed: '{what} was removed from this device because the server refused it: {reason}',
       reverted:
@@ -2391,7 +2393,7 @@ const de: typeof en = {
     remindAfter: 'Erinnern nach',
     breaksEnabled: 'Pausen',
     breaksEnabledDesc:
-      'Zeichnet deine Pausen auf: Eine Kaffeetasse beim Timer startet und beendet eine Pause, aus „Kurz weg“ nach einer Abwesenheit wird „Pause gemacht“, und der Bericht zeigt deine Pausen.',
+      'Zeichnet deine Pausen auf: Eine Kaffeetasse beim Timer startet und beendet eine Pause, aus „Kurz weg“ nach einer Abwesenheit wird „Pause gemacht“, und der Bericht zeigt deine Pausen. Gilt auf all deinen Geräten, und dein KI-Assistent kann nur dann eine Pause starten.',
     minutes: 'Minuten',
     dateFormat: 'Datumsformat',
     dateFormatDesc: 'Wie Daten in der App angezeigt werden.',
@@ -3139,6 +3141,8 @@ const de: typeof en = {
       fieldValueUnknownField: 'Ein Feldwert der Aufgabe {task}',
       fieldValueUnknown: 'Ein Feldwert einer auf diesem Gerät unbekannten Aufgabe',
       agentWork: '{agent} am {day}',
+      breaksSetting: 'Die Einstellung „Pausen“',
+      setting: 'Eine Einstellung',
       row: 'Ein Eintrag in {table} ({id})',
       removed:
         '{what} wurde von diesem Gerät entfernt, weil der Server die Änderung abgelehnt hat: {reason}',

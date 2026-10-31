@@ -9,6 +9,10 @@
 //! its `start_break` stopped end at the very instant the break starts, so
 //! ending a break the same channel started resumes exactly the tasks whose
 //! entries ended then.
+//!
+//! Breaks are off until the user switches them on in the app, which keeps
+//! the switch in `account_settings` (`breaks_enabled`). While they are off a
+//! channel cannot start one; ending one that runs stays possible.
 
 use chrono::{DateTime, Utc};
 use serde_json::{json, Value};
@@ -21,6 +25,23 @@ use super::timers::{self, valid_note, EndedBreak, RunningEntry};
 use super::writes::Writer;
 use crate::capabilities::Capabilities;
 use crate::schema::Columns;
+
+const BREAKS_OFF: &str = "Breaks are off for this account: the user switches them on in the app, under Settings, Tracking, Breaks. To stop working, stop the running timers instead.";
+
+/// Whether the user switched breaks on. The newest row counts (two devices
+/// offline can each write one), as in the app; never set is off.
+async fn breaks_enabled(conn: &mut PgConnection, user: &str) -> Result<bool, OpError> {
+    let value = sqlx::query_scalar!(
+        "SELECT value FROM account_settings
+         WHERE user_id = $1 AND name = 'breaks_enabled' AND deleted_at IS NULL
+         ORDER BY updated_at DESC, id DESC
+         LIMIT 1",
+        user,
+    )
+    .fetch_optional(&mut *conn)
+    .await?;
+    Ok(value.is_some_and(|v| v.trim() == "true"))
+}
 
 /// Starts a break: banks the channel's own entries, stops every running
 /// timer (on every device, as the app's break does through its pause-all),
@@ -36,6 +57,9 @@ pub async fn start(
 ) -> Result<Value, OpError> {
     let note = valid_note(note)?;
     let mut tx = pool.begin().await?;
+    if !breaks_enabled(&mut tx, user).await? {
+        return Err(OpError::Refused(BREAKS_OFF.into()));
+    }
     let running = timers::lock_running(&mut tx, user).await?;
     let now = clock::now();
     let mut writer = Writer::new(user, channel, columns, default);

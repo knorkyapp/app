@@ -70,12 +70,12 @@ The status indicator depends on both.
 
 PowerSync does not check the rules against the database. A misspelled table
 syncs nothing, silently. `server/tests/schema_consistency.rs` asserts that the
-rules, the publication and the API's `SYNCED_TABLES` name the same sixteen
+rules, the publication and the API's `SYNCED_TABLES` name the same seventeen
 tables.
 
 ## The local database
 
-The sixteen synced tables are PowerSync **raw tables**: ordinary SQLite tables
+The seventeen synced tables are PowerSync **raw tables**: ordinary SQLite tables
 owned by the app. `src/storage/schema.sql` stays the canonical DDL, every query
 in `src/storage/sql/` runs on them unchanged, and foreign keys stay enforced. Every `REFERENCES`
 clause is `DEFERRABLE INITIALLY DEFERRED`, because downloaded rows arrive in an
@@ -83,8 +83,8 @@ order the app does not control.
 
 The synced tables, parents first: `workspaces`, `clients`, `client_goals`,
 `projects`, `tasks`, `time_entries`, `task_links`, `tags`, `task_tags`,
-`task_fields`, `task_field_values`, `saved_views`, `invoice_exports`, `breaks`, `working_days`, `agent_work`. Settings in
-`settings.json` do not sync,
+`task_fields`, `task_field_values`, `saved_views`, `invoice_exports`, `breaks`, `working_days`, `agent_work`, `account_settings`. Settings in
+`settings.json` do not sync (those in `account_settings` do),
 and neither does the device id.
 
 - **The connection.** `db::open()` opens a PowerSync connection pool: one
@@ -406,6 +406,17 @@ updates one row. It is never the person's working time: no total, goal,
 earning, invoice or export reads it. Its `task_id` and `project_id` are
 checked like any foreign key, but deleting a task on the server does not delete its agent
 work: the history stays.
+
+Also since server migration 0018 and desktop migration 11 (still protocol 8,
+which no release had shipped yet), `account_settings` holds the settings that
+belong to the account rather than to one device: one row per `name`, its
+`value` as JSON. The server reads them too: `breaks_enabled` must be `true`
+for the AI assistant or the API to start a break. Like `working_days`, two
+devices offline can each write a row for one name; the app and the server read
+the one written last (`updated_at`, then `id`), and the app's next change
+writes every row of that name (`src/storage/sql/accountSettings.ts`). Breaks
+were switched on per device before: a device whose account has no
+`breaks_enabled` yet brings its old switch along, once its first sync is done.
 
 ### The change log
 

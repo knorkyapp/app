@@ -161,6 +161,10 @@ function subject(r: Rejection, fields: Fields, deps: DescribeDeps): string {
     const work = describeAgentWork(fields, deps)
     if (work) return work
   }
+  if (r.tableName === 'account_settings') {
+    const key = text(fields.name) === 'breaks_enabled' ? 'breaksSetting' : 'setting'
+    return deps.t(`sync.rejections.${key}`)
+  }
   if (r.tableName === 'task_tags') return describeTaskTag(fields, deps)
   if (r.tableName === 'task_field_values') return describeFieldValue(fields, deps)
   const named = NAMED[r.tableName]

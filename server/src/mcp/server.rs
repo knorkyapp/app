@@ -278,7 +278,7 @@ impl Tools {
     }
 
     #[tool(
-        description = "Start a break (\"I'm taking lunch\"): stops every running timer on the account, in every app, and records the break. A break already running is joined. end_break, or starting a timer, ends it.",
+        description = "Start a break (\"I'm taking lunch\"): stops every running timer on the account, in every app, and records the break. A break already running is joined. end_break, or starting a timer, ends it. Only while the user has breaks switched on in the app (Settings, Tracking); otherwise refused: stop the timers instead.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,

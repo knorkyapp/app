@@ -1,5 +1,5 @@
 //! The Postgres mirror, the app's `schema.sql`, the `powersync` publication
-//! and the sync rules must all agree on the same sixteen tables and columns.
+//! and the sync rules must all agree on the same seventeen tables and columns.
 //! Nothing at runtime checks this — these two tests, plus the version-skew
 //! guard below, are the check.
 
@@ -58,7 +58,7 @@ async fn postgres_mirrors_every_app_column(pool: PgPool) {
 /// PowerSync replicates what the publication names and syncs what the rules
 /// select. The service does not warn when they differ; this test does.
 #[sqlx::test(migrations = "./migrations")]
-async fn publication_rules_and_tables_name_the_same_sixteen(pool: PgPool) {
+async fn publication_rules_and_tables_name_the_same_seventeen(pool: PgPool) {
     let publication_tables: HashSet<String> = sqlx::query_scalar(
         "SELECT tablename FROM pg_publication_tables WHERE pubname = 'powersync'",
     )
@@ -235,9 +235,9 @@ const CLIENT_SOURCE: &str = include_str!(concat!(
 /// removing a synced column does.
 const EXPECTED_PROTOCOL: &str = "8";
 const EXPECTED_COLUMN_FINGERPRINT: &str =
-    "0b581a7b8d6a5957ac1fd47571511db8182352a11bdf74244c586e8a89f2d1b6";
+    "cdf97e826a37ac4fb88937bcfa7f5c7f00cef60566990746d4653600b65f4f2a";
 
-/// The sorted `table:column` pairs across the sixteen synced tables, hashed —
+/// The sorted `table:column` pairs across the seventeen synced tables, hashed —
 /// changes whenever a synced column is added, renamed or removed, and only
 /// then (column *type* changes are caught by `postgres_mirrors_every_app_column`
 /// instead, and don't need a protocol bump on their own).

@@ -16,6 +16,7 @@ import * as taskFields from './taskFields'
 import * as taskLinks from './taskLinks'
 import * as tasks from './tasks'
 import * as workingDays from './workingDays'
+import * as accountSettings from './accountSettings'
 import * as workspaces from './workspaces'
 
 /**
@@ -129,6 +130,8 @@ export function createSqlAdapter(
     listBreaks: (fromIso, toIso) => breaks.listBreaks(ctx, fromIso, toIso),
     listWorkingDays: () => workingDays.listWorkingDays(ctx),
     setWorkingDay: (day, working, minutes) => workingDays.setWorkingDay(ctx, day, working, minutes),
+    getAccountSetting: (name) => accountSettings.getAccountSetting(ctx, name),
+    setAccountSetting: (name, value) => accountSettings.setAccountSetting(ctx, name, value),
 
     search: (query) => search.search(ctx, query),
 

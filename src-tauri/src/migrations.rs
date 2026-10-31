@@ -152,6 +152,13 @@ pub static MIGRATIONS: &[Migration] = &[
         name: "agent_work",
         steps: &[Step::Sql(include_str!("../migrations/0010_agent_work.sql"))],
     },
+    Migration {
+        version: 11,
+        name: "account_settings",
+        steps: &[Step::Sql(include_str!(
+            "../migrations/0011_account_settings.sql"
+        ))],
+    },
 ];
 
 /// The highest version in a list. Written once and shared with `run`, so the

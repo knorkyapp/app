@@ -17,6 +17,9 @@ you work with Claude on your Knorky account.
   no prompt once Claude has finished, the session's timer stops. A long
   piece of work by Claude is not "no activity". When another Claude Code
   window tracks the same task, its timer keeps running.
+- **Breaks only when you use them.** Claude starts a break ("I'm off to
+  lunch") only while breaks are switched on in the app (Settings → Tracking,
+  off at first); otherwise it stops the timers.
 - **Notes from your commits.** When the plugin stops a timer, the entry's
   note lists the commits made since it started.
 - **Claude's own work, kept apart.** How long Claude worked and the tokens

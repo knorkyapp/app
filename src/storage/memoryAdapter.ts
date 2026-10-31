@@ -1,4 +1,6 @@
 import type {
+  AccountSettingName,
+  AccountSettings,
   AgentWork,
   Break,
   WorkingDay,
@@ -251,6 +253,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
   const invoiceExports = new Map<string, InvoiceExport>()
   const breaks = new Map<string, Break>()
   const workingDays = new Map<string, WorkingDay>() // by day: no two devices here
+  const accountSettings = new Map<AccountSettingName, unknown>()
   const taskFields = createMemoryTaskFields(clock, ids)
   const agentWork = new Map<string, StoredAgentWork>()
 
@@ -1388,6 +1391,14 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       return next
     },
 
+    // ---- account settings ---- (mirrors src/storage/sql/accountSettings.ts)
+    async getAccountSetting<K extends AccountSettingName>(name: K) {
+      return (accountSettings.get(name) ?? null) as AccountSettings[K] | null
+    },
+    async setAccountSetting<K extends AccountSettingName>(name: K, value: AccountSettings[K]) {
+      accountSettings.set(name, value)
+    },
+
     // ---- search ----
     async search(query: string) {
       const q = query.trim().toLowerCase()
@@ -1428,6 +1439,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       breaks.clear()
       taskFields.clear()
       agentWork.clear()
+      accountSettings.clear()
     },
     // No schema in the in-memory store, so a "rebuild" is equivalent to a wipe.
     async rebuildDatabase() {
@@ -1440,6 +1452,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       breaks.clear()
       taskFields.clear()
       agentWork.clear()
+      accountSettings.clear()
     },
 
     // The signed-out web demo keeps nothing, so it has nothing to back up and

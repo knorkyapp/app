@@ -21,6 +21,8 @@ import type {
   TaskFilter,
   TimeEntry,
   WorkingDay,
+  AccountSettingName,
+  AccountSettings,
   Workspace,
 } from '@/domain/types'
 import { uuid } from '@/utils/uuid'
@@ -353,6 +355,11 @@ export interface Repository {
   listWorkingDays(): Promise<WorkingDay[]> // one per day, the newest where a day has several, by day
   // day: YYYY-MM-DD, local; minutes: the working day's own time, null to spread the goal over it
   setWorkingDay(day: string, working: boolean, minutes?: number | null): Promise<WorkingDay>
+
+  // account settings — the same on every device (see AccountSettings)
+  // null: never written, or not readable
+  getAccountSetting<K extends AccountSettingName>(name: K): Promise<AccountSettings[K] | null>
+  setAccountSetting<K extends AccountSettingName>(name: K, value: AccountSettings[K]): Promise<void>
 
   // search
   search(query: string): Promise<SearchResult[]>

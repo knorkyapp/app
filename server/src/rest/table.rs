@@ -140,7 +140,7 @@ pub fn routes() -> Vec<Route> {
             method: "POST",
             path: "/break",
             tools: &["start_break"],
-            summary: "Start a break: stops every running timer and records the break. A running break is joined.",
+            summary: "Start a break: stops every running timer and records the break. A running break is joined. Refused while breaks are switched off in the app.",
             answer: "When the break started and what it stopped.",
             input: Input::Body(schema::<StartBreak>),
             example: || json!({"break_started_at": "2026-10-27T12:00:00.000Z", "stopped": []}),

@@ -144,4 +144,20 @@ describe('describeRejection', () => {
       expect(describeRejection(r, deps())).toContain('A row in agent_work (aw:x)')
     })
   })
+
+  it('names a refused account setting in words, in English and German', () => {
+    const breaks = rejection({
+      tableName: 'account_settings',
+      data: JSON.stringify({ name: 'breaks_enabled', value: 'true' }),
+    })
+    const other = rejection({ tableName: 'account_settings', data: JSON.stringify({ name: 'x' }) })
+    expect(describeRejection(breaks, deps())).toContain('The "Breaks" setting')
+    expect(describeRejection(other, deps())).toContain('A setting')
+    i18n.global.locale.value = 'de'
+    try {
+      expect(describeRejection(breaks, deps())).toContain('Die Einstellung „Pausen“')
+    } finally {
+      i18n.global.locale.value = 'en'
+    }
+  })
 })

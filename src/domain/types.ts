@@ -169,6 +169,18 @@ export interface WorkingDay {
   deletedAt: string | null
 }
 
+/**
+ * Settings that belong to the account rather than to one device: every
+ * device and the server read the same value. Stored as JSON, by name.
+ */
+export interface AccountSettings {
+  /** Breaks are tracked: the app shows the coffee cup, and the AI assistant
+   *  and the API may start a break. Off when never set. */
+  breaks_enabled: boolean
+}
+
+export type AccountSettingName = keyof AccountSettings
+
 export interface Break {
   id: string
   startTime: string

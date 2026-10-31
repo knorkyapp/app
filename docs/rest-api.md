@@ -41,27 +41,27 @@ parameters, everything else as a JSON body (with
 `Content-Type: application/json`); ids that are part of the path go only
 there. The parameter names and rules are those of the MCP tools.
 
-| Route                           | Does                                                                             |
-| ------------------------------- | -------------------------------------------------------------------------------- |
-| `GET /clients`                  | the clients (`include_archived`)                                                 |
-| `GET /projects`                 | the projects (`client_id`, `include_archived`)                                   |
-| `GET /tasks`                    | tasks (`project_id`, `status`, `search`, `issue`, `limit`)                       |
-| `POST /tasks`                   | a new task (`project_id`, `title`, `notes`, `link`)                              |
-| `PATCH /tasks/{task_id}`        | rename (`title`), mark done or open (`done`), or both                            |
-| `GET /timers`                   | what runs now, and the running break                                             |
-| `POST /timers`                  | start a timer (`task_id`, `note`, `keep_others_running`)                         |
-| `POST /timers/{task_id}/stop`   | stop a task's timer (`note`)                                                     |
-| `POST /timers/stop`             | stop every timer                                                                 |
-| `POST /break` / `DELETE /break` | start a break (`note`) / end it (`?resume=false` to not resume)                  |
-| `GET /entries`                  | the day log (`from_date`, `to_date`, `timezone`, …)                              |
-| `POST /entries`                 | add forgotten time (`task_id`, `start`, `end` or `duration_minutes`, `timezone`) |
-| `PATCH /entries/{entry_id}`     | correct an entry                                                                 |
-| `DELETE /entries/{entry_id}`    | delete an entry (`?timezone=`)                                                   |
-| `GET /reports/totals`           | tracked time between two dates, grouped                                          |
-| `GET /reports/goals`            | progress against the monthly goals                                               |
-| `GET /reports/earnings`         | money per client and month                                                       |
-| `PUT /working-days/{date}`      | a working day or a day off (`working`), or a day's own time (`minutes`)          |
-| `POST /agent-work`              | a coding agent's session totals on a task and day, from its add-on (see below)   |
+| Route                           | Does                                                                                      |
+| ------------------------------- | ----------------------------------------------------------------------------------------- |
+| `GET /clients`                  | the clients (`include_archived`)                                                          |
+| `GET /projects`                 | the projects (`client_id`, `include_archived`)                                            |
+| `GET /tasks`                    | tasks (`project_id`, `status`, `search`, `issue`, `limit`)                                |
+| `POST /tasks`                   | a new task (`project_id`, `title`, `notes`, `link`)                                       |
+| `PATCH /tasks/{task_id}`        | rename (`title`), mark done or open (`done`), or both                                     |
+| `GET /timers`                   | what runs now, and the running break                                                      |
+| `POST /timers`                  | start a timer (`task_id`, `note`, `keep_others_running`)                                  |
+| `POST /timers/{task_id}/stop`   | stop a task's timer (`note`)                                                              |
+| `POST /timers/stop`             | stop every timer                                                                          |
+| `POST /break` / `DELETE /break` | start a break (`note`; only while breaks are on) / end it (`?resume=false` to not resume) |
+| `GET /entries`                  | the day log (`from_date`, `to_date`, `timezone`, …)                                       |
+| `POST /entries`                 | add forgotten time (`task_id`, `start`, `end` or `duration_minutes`, `timezone`)          |
+| `PATCH /entries/{entry_id}`     | correct an entry                                                                          |
+| `DELETE /entries/{entry_id}`    | delete an entry (`?timezone=`)                                                            |
+| `GET /reports/totals`           | tracked time between two dates, grouped                                                   |
+| `GET /reports/goals`            | progress against the monthly goals                                                        |
+| `GET /reports/earnings`         | money per client and month                                                                |
+| `PUT /working-days/{date}`      | a working day or a day off (`working`), or a day's own time (`minutes`)                   |
+| `POST /agent-work`              | a coding agent's session totals on a task and day, from its add-on (see below)            |
 
 The full description, with every parameter, is the OpenAPI document at
 `GET /api/v1/openapi.json` (no key needed). Import it into Postman,

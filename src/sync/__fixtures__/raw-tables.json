@@ -902,5 +902,41 @@
       "deleted_at"
     ],
     "table_name": "agent_work"
+  },
+  {
+    "clear": null,
+    "delete": {
+      "params": ["Id"],
+      "sql": "DELETE FROM account_settings WHERE id = ?"
+    },
+    "ignore_empty_update": true,
+    "include_metadata": false,
+    "insert_only": false,
+    "local_only": false,
+    "name": "account_settings",
+    "put": {
+      "params": [
+        "Id",
+        {
+          "Column": "name"
+        },
+        {
+          "Column": "value"
+        },
+        {
+          "Column": "created_at"
+        },
+        {
+          "Column": "updated_at"
+        },
+        {
+          "Column": "deleted_at"
+        },
+        "Rest"
+      ],
+      "sql": "INSERT INTO account_settings (id, name, value, created_at, updated_at, deleted_at, _extra) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, value = excluded.value, created_at = excluded.created_at, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at, _extra = excluded._extra"
+    },
+    "synced_columns": ["name", "value", "created_at", "updated_at", "deleted_at"],
+    "table_name": "account_settings"
   }
 ]
