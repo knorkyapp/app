@@ -64,7 +64,9 @@ export async function drawBand($: Api, e: RenderInput<'AbovePrompt'>) {
   }
   const entry = now.find((r) => r.task_id === task.id)
   const others = now.filter((r) => r.task_id !== task.id).length
-  const ms = sessionMs(entry, await read($, nowMs), await read($, refreshedAt), now.length)
+  // until the second tick has run, the last check is the latest time known
+  const askedAt = await read($, refreshedAt)
+  const ms = sessionMs(entry, (await read($, nowMs)) || askedAt, askedAt, now.length)
   const sigma = await read($, total)
   const projectName = entry?.project ?? (await read($, project))?.name ?? null
 
