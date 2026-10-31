@@ -51,11 +51,7 @@ async function countSecond($: Api) {
  * started, or come back after a reconnect.
  */
 async function everyMinute($: Api) {
-  if (!(await read($, server))) {
-    const found = await findServer($)
-    if (!found) return
-    await update($, server, () => found)
-  }
+  if (!(await ensureServer($))) return
   await refresh($)
   const task = await read($, sessionTask)
   const isRunning = task && (await read($, running)).some((r) => r.task_id === task.id)
@@ -71,6 +67,20 @@ async function findServer($: Api) {
   }
   const found = [...servers].find(([, names]) => NEEDED.every((n) => names.has(n)))
   return found ? found[0] : null
+}
+
+/**
+ * The server's name, looking for it again while it is missing: Claude Code
+ * connects its MCP servers after the session started, and may reconnect one.
+ */
+async function ensureServer($: Api) {
+  const known = await read($, server)
+  if (known) return known
+  const found = await findServer($)
+  if (!found) return null
+  await update($, server, () => found)
+  await refresh($)
+  return found
 }
 
 async function rememberProject($: Api, p: Project) {
@@ -290,7 +300,7 @@ export const register: Register = (on) => {
 
   on('command.run', { command: 'track' }, async ($, e) => {
     try {
-      if (!(await read($, server))) {
+      if (!(await ensureServer($))) {
         return {
           text: 'No time-tracking server is connected. Run /mcp, choose plugin:knorky:knorky and sign in.',
         }
@@ -303,7 +313,7 @@ export const register: Register = (on) => {
 
   on('prompt.compose', async ($, e, next) => {
     const composed = await next(e)
-    const name = await read($, server)
+    const name = await ensureServer($)
     if (!name) return composed
     const text = await rules($, name)
     return {

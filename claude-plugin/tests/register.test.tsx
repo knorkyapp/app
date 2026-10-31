@@ -406,6 +406,16 @@ test('a server that connects after the session started still gets the band', asy
   await ui.unmount()
 })
 
+test('/track finds a server that connected after the session started', async ($, on) => {
+  const world: World = { tools: [] }
+  engine(on, [{ ...SCOREBOARD }], [], world)
+
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+  world.tools = TOOLS
+  const ran = await $.command.run({ command: 'track', args: '' })
+  expect(ran.text).not.toContain('No time-tracking server')
+})
+
 const TURN = { text: 'do the work', turnId: 'turn-1' }
 const ANSWERED = {
   turnId: 'turn-1',
