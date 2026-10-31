@@ -13,6 +13,8 @@ const sessionTask = atom(
 )
 
 const AGENT = 'claude-code'
+/** The most work_ms the server takes in one row: a whole day. */
+const WORK_MS_MAX = 24 * 60 * 60 * 1000
 const KEEP_MS = 7 * 24 * 60 * 60 * 1000
 /** `work:{session}:{day}:{task|-}`: a row; its day is the match. */
 const ROW_KEY = /^work:.+:(\d{4}-\d{2}-\d{2}):[^:]+$/
@@ -161,7 +163,7 @@ async function closeTurn($: Api, durationMs: number) {
     project_id: projectId,
     started_at: before?.started_at ?? new Date(end - durationMs).toISOString(),
     last_at: new Date(end).toISOString(),
-    work_ms: (before?.work_ms ?? 0) + durationMs,
+    work_ms: Math.min(WORK_MS_MAX, (before?.work_ms ?? 0) + durationMs),
     turns: (before?.turns ?? 0) + 1,
   }
   await $.store.set(key, row)

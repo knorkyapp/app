@@ -38,7 +38,9 @@ pub struct AgentWorkReport {
     /// The agent's key: lower-case letters, digits, '.', '_' or '-', 1–40
     /// characters, starting with a letter or digit, e.g. claude-code, codex.
     pub agent: String,
-    /// The agent's own id of the session, 1–200 characters.
+    /// The agent's id of the session, 1–200 characters. It must be unique
+    /// across all sessions of that agent (use a UUID): two sessions sharing an
+    /// id would count into the same rows.
     pub session_id: String,
     /// The day the work belongs to, as YYYY-MM-DD.
     pub day: String,

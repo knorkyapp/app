@@ -609,6 +609,20 @@ test("a sub-agent's steps add tokens, its turn's end no time", async ($, on) => 
   expect(sent?.model).toBe('claude-opus-5-5')
 })
 
+test('a day of work never exceeds what the server accepts', async ($, on) => {
+  const calls: Call[] = []
+  const clock = engine(on, [], calls, { steps: [usage(100, 10), usage(7, 3)] })
+
+  await tracking($)
+  await turn($, 'turn-1', 1, 25 * 60 * 60 * 1000)
+  await clock.settle()
+  expect(reports(calls).at(-1)?.args.work_ms).toBe(86_400_000)
+
+  await turn($, 'turn-2', 1, 1000)
+  await clock.settle()
+  expect(reports(calls).at(-1)?.args.work_ms).toBe(86_400_000)
+})
+
 test('a session past midnight puts each turn on its own day', async ($, on) => {
   const calls: Call[] = []
   // local times: the day is the user's, wherever the test runs
