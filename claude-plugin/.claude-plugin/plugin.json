@@ -1,6 +1,6 @@
 {
   "name": "knorky",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Tracks your Claude Code work in Knorky: a timer above the prompt with play and pause, /track, and timers Claude starts for the work it does, per repository",
   "author": {
     "name": "Knorky"
@@ -9,19 +9,5 @@
   "repository": "https://github.com/knorkyapp/app",
   "license": "AGPL-3.0-or-later",
   "keywords": ["time tracking", "timer", "mcp"],
-  "types": "./types/index.d.ts",
-  "userConfig": {
-    "mcp_url": {
-      "type": "string",
-      "title": "Server address",
-      "description": "The MCP address of your Knorky server. Self-hosted: the app shows it under Settings → Account → AI & API.",
-      "default": "https://api.knorky.com/mcp"
-    },
-    "client_id": {
-      "type": "string",
-      "title": "Client ID",
-      "description": "The client ID the login server knows Claude by. Self-hosted: the app shows it under Settings → Account → AI & API. Not a secret.",
-      "default": "zk1dhz74qjnvy3ff7c6ly"
-    }
-  }
+  "types": "./types/index.d.ts"
 }
