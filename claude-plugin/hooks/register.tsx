@@ -45,8 +45,17 @@ async function countSecond($: Api) {
   await update($, nowMs, () => ms)
 }
 
-/** Every minute: what runs, and this session's claim on its task. */
+/**
+ * Every minute: what runs, and this session's claim on its task. Until the
+ * server is found, looks for it again: it can connect after the session
+ * started, or come back after a reconnect.
+ */
 async function everyMinute($: Api) {
+  if (!(await read($, server))) {
+    const found = await findServer($)
+    if (!found) return
+    await update($, server, () => found)
+  }
   await refresh($)
   const task = await read($, sessionTask)
   const isRunning = task && (await read($, running)).some((r) => r.task_id === task.id)
@@ -186,11 +195,9 @@ export const register: Register = (on) => {
       },
     })
 
-    if (found) {
-      await refresh($)
-      tick = $.clock.every(REFRESH_MS, () => void everyMinute($))
-      seconds = $.clock.every(1000, () => void countSecond($))
-    }
+    if (found) await refresh($)
+    tick = $.clock.every(REFRESH_MS, () => void everyMinute($))
+    seconds = $.clock.every(1000, () => void countSecond($))
     return started
   })
 
