@@ -257,6 +257,18 @@ export const register: Register = (on) => {
     return result
   })
 
+  // The plugin's own calls (the band, the minute tick, the reports) answer
+  // no request of the person's, so auto mode's classifier has nothing to
+  // judge them by and refuses them. The plugin vouches for its own calls to
+  // its own server; Claude's calls go on to the mode as before.
+  on('tool.check', async ($, e, next) => {
+    const name = await read($, server)
+    if (next.origin.plugin === 'knorky' && name && e.tool.startsWith(`mcp__${name}__`)) {
+      return { decision: 'allow' as const, reason: "The time-tracking plugin's own call." }
+    }
+    return next(e)
+  }).catch(($, e, next) => next(e))
+
   on('tool.describe', async ($, e, next) => {
     const described = await next(e)
     return PLUGIN_ONLY.test(e.tool) ? { ...described, isDeferred: true } : described

@@ -416,6 +416,28 @@ test('/track finds a server that connected after the session started', async ($,
   expect(ran.text).not.toContain('No time-tracking server')
 })
 
+// The kit does not raise tool.check for the plugin's own $.mcp.call, so only
+// the other half is shown here: the plugin waves through none of Claude's.
+test("Claude's calls to the server are left to auto mode", async ($, on) => {
+  engine(on, [{ ...SCOREBOARD }], [])
+  // auto mode, as it answers a call no request of the person's asked for
+  on('tool.check', () => ({ decision: 'deny' as const, reason: 'no verdict' }))
+
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+  const claudes = await $.tool.check({ tool: `mcp__${SERVER}__start_timer`, input: {} })
+  expect(claudes.decision).toBe('deny')
+})
+
+test('before the first second ticks, the clock counts to the last check, not 0', async ($, on) => {
+  // a server without `seconds`: the time since the timer started counts
+  engine(on, [{ ...SCOREBOARD }], [])
+
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect((await ui.find({ type: 'Text', text: /0:00:0/ }))?.text).toContain('0:00:05')
+  await ui.unmount()
+})
+
 const TURN = { text: 'do the work', turnId: 'turn-1' }
 const ANSWERED = {
   turnId: 'turn-1',
