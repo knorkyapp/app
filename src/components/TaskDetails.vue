@@ -30,6 +30,7 @@ import TagPicker from '@/components/TagPicker.vue'
 import TaskTimeField from '@/components/task/TaskTimeField.vue'
 import TaskDeleteButton from '@/components/task/TaskDeleteButton.vue'
 import TaskFieldsSection from '@/components/task/TaskFieldsSection.vue'
+import TaskAgentWork from '@/components/task/TaskAgentWork.vue'
 import { refreshAfterTimeEdit } from '@/composables/refreshAfterTimeEdit'
 import { useFieldValueHistory } from '@/composables/useFieldValueHistory'
 import TaskTitleEdit from '@/components/task/TaskTitleEdit.vue'
@@ -245,6 +246,7 @@ async function onTagsChange(tagIds: string[]) {
         <dt>{{ $t('taskInfo.completed') }}</dt>
         <dd data-test="task-completed">{{ formatDate(completedIso, settings.dateFormat) }}</dd>
       </template>
+      <TaskAgentWork :task-id="task.id" />
     </dl>
 
     <ChangeHistory

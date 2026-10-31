@@ -10,7 +10,7 @@ import { useElapsed } from '@/composables/useElapsed'
 import { useTaskTotal } from '@/composables/useTaskTotal'
 import { useTimerControls } from '@/composables/useTimerControls'
 import { useFormat } from '@/composables/useFormat'
-import { elsewhereLabelKey } from '@/sync/assistant'
+import ElsewhereMark from '@/components/player/ElsewhereMark.vue'
 import LiveClock from '@/components/LiveClock.vue'
 import TaskTransportLane from '@/components/task/TaskTransportLane.vue'
 import TaskTitleEdit from '@/components/task/TaskTitleEdit.vue'
@@ -39,9 +39,6 @@ const running = computed(() => entry.value !== null)
 // claimed by another device: still shown and stoppable (see `runsElsewhere`)
 const elsewhere = computed(() => entry.value !== null && runsElsewhere(entry.value))
 // "Running on another device", or who started it when that was the AI assistant
-const elsewhereKey = computed(() =>
-  elsewhereLabelKey({ ownerDeviceId: entry.value?.ownerDeviceId ?? null }),
-)
 // credited, not wall-clock: parallel tracking divides time between entries
 const sessionMs = computed(() => {
   const e = entry.value
@@ -135,9 +132,7 @@ async function onAlongside(): Promise<void> {
       >
         <Plus :size="16" />
       </button>
-      <span v-if="elsewhere" class="elsewhere" data-test="running-elsewhere">
-        {{ $t(elsewhereKey) }}
-      </span>
+      <ElsewhereMark v-if="elsewhere && entry" :entry="entry" />
       <!-- only while there is a session to show: a stopped task's 0 says nothing
            the Σ total beside it does not -->
       <span
@@ -228,12 +223,6 @@ async function onAlongside(): Promise<void> {
 .alongside:hover {
   background: var(--surface-hover);
   color: var(--text);
-}
-/* Quiet on purpose: this is context, not a warning. */
-.elsewhere {
-  font-size: 0.75rem;
-  color: var(--text-muted);
-  white-space: nowrap;
 }
 .session {
   display: inline-flex;

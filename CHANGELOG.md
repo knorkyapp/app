@@ -6,6 +6,17 @@ page.
 
 ## Unreleased
 
+- Reports has a new "Coding agents" card: how long coding agents such as
+  Claude Code worked for you today, this week and this month, how many
+  tokens they used, and an estimated price. A task's details show the same
+  for that task. None of it counts as your working time.
+- A timer started by your AI assistant, through the API or on another
+  device now shows a small icon beside it instead of a line of words. Point
+  at the icon to read who started it.
+- The "Breaks" switch in Settings → Tracking now applies on all your
+  devices. Your AI assistant starts a break only while it is on; otherwise
+  it stops your timers.
+
 ## 0.4.0 — 2026-10-30
 
 - The download is smaller. Fira Code is no longer part of it: the app

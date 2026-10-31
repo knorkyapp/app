@@ -1,5 +1,5 @@
 import type { TimeEntry } from '@/domain/types'
-import type { Clock, IdGen, Repository } from '../../Repository'
+import type { Clock, IdGen, Repository, SeedAgentWork } from '../../Repository'
 import { createSqlAdapter } from '../sqlAdapter'
 import { openNodeDatabase, type NodeDatabase } from './nodeExecutor'
 
@@ -13,6 +13,8 @@ export type TestSqlRepository = Repository & {
   setEntryOwner(id: string, owner: string | null): Promise<TimeEntry>
   /** A heartbeat no product path writes directly. */
   setEntryHeartbeat(id: string, heartbeatAt: string): Promise<TimeEntry>
+  /** Puts agent work in: only the server writes it in the product. */
+  seedAgentWork(rows: SeedAgentWork[]): Promise<void>
   /** The raw database, to look at or set up rows directly. */
   database: NodeDatabase['db']
 }
@@ -49,6 +51,36 @@ export function createTestSqlRepository(
         )
         .run(owner, owner, id)
       return entry(id)
+    },
+    async seedAgentWork(rows) {
+      const insert = node.db.prepare(
+        `INSERT INTO agent_work (id, agent, session_id, day, task_id, project_id, model,
+           started_at, last_at, work_ms, turns, input_tokens, output_tokens,
+           cache_read_tokens, cache_write_tokens, created_at, updated_at, deleted_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      for (const r of rows) {
+        insert.run(
+          r.id,
+          r.agent,
+          r.sessionId,
+          r.day,
+          r.taskId,
+          r.projectId,
+          r.model,
+          r.startedAt,
+          r.lastAt,
+          r.workMs,
+          r.turns,
+          r.inputTokens,
+          r.outputTokens,
+          r.cacheReadTokens,
+          r.cacheWriteTokens,
+          r.startedAt,
+          r.lastAt,
+          r.deletedAt ?? null,
+        )
+      }
     },
     async setEntryHeartbeat(id, heartbeatAt) {
       node.db.prepare('UPDATE time_entries SET heartbeat_at = ? WHERE id = ?').run(heartbeatAt, id)

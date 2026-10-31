@@ -11,10 +11,12 @@ import * as savedViews from './savedViews'
 import * as search from './search'
 import * as tableDump from './tableDump'
 import * as tags from './tags'
+import * as agentWork from './agentWork'
 import * as taskFields from './taskFields'
 import * as taskLinks from './taskLinks'
 import * as tasks from './tasks'
 import * as workingDays from './workingDays'
+import * as accountSettings from './accountSettings'
 import * as workspaces from './workspaces'
 
 /**
@@ -67,6 +69,8 @@ export function createSqlAdapter(
     updateTaskField: (f, baseline) => taskFields.updateTaskField(ctx, f, baseline),
     moveTaskField: (id, direction) => taskFields.moveTaskField(ctx, id, direction),
     deleteTaskField: (id) => taskFields.deleteTaskField(ctx, id),
+    listAgentWork: (from, to) => agentWork.listAgentWork(ctx, from, to),
+    listAgentWorkForTask: (taskId) => agentWork.listAgentWorkForTask(ctx, taskId),
     listTaskFieldValues: (taskId) => taskFields.listTaskFieldValues(ctx, taskId),
     setTaskFieldValue: (taskId, fieldId, value) =>
       taskFields.setTaskFieldValue(ctx, taskId, fieldId, value),
@@ -126,6 +130,8 @@ export function createSqlAdapter(
     listBreaks: (fromIso, toIso) => breaks.listBreaks(ctx, fromIso, toIso),
     listWorkingDays: () => workingDays.listWorkingDays(ctx),
     setWorkingDay: (day, working, minutes) => workingDays.setWorkingDay(ctx, day, working, minutes),
+    getAccountSetting: (name) => accountSettings.getAccountSetting(ctx, name),
+    setAccountSetting: (name, value) => accountSettings.setAccountSetting(ctx, name, value),
 
     search: (query) => search.search(ctx, query),
 

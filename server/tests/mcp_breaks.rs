@@ -5,7 +5,7 @@
 mod common;
 
 use chrono::{Duration, Utc};
-use common::mcp::{seed_catalog, Catalog, McpHarness};
+use common::mcp::{breaks_on, seed_catalog, setting, Catalog, McpHarness};
 use common::unique_user_id;
 use common::upload::{new_id, put, Device};
 use serde_json::{json, Value};
@@ -44,6 +44,13 @@ async fn add_task(h: &McpHarness, c: &Catalog, title: &str) -> String {
     id
 }
 
+/// The catalog, for an account with breaks switched on.
+async fn seed(h: &McpHarness, user: &str) -> Catalog {
+    let c = seed_catalog(h, user).await;
+    breaks_on(h, &c).await;
+    c
+}
+
 async fn breaks_of(h: &McpHarness, user: &str) -> Vec<Value> {
     sqlx::query_scalar(
         "SELECT to_jsonb(b) - 'server_updated_at' FROM breaks b
@@ -72,7 +79,7 @@ async fn running_tasks(h: &McpHarness, user: &str) -> Vec<(String, Option<String
 async fn start_break_stops_every_timer_and_records_a_break() {
     let h = McpHarness::start().await;
     let user = unique_user_id("mcp");
-    let c = seed_catalog(&h, &user).await;
+    let c = seed(&h, &user).await;
     let other = add_task(&h, &c, "Other").await;
     h.inner
         .upload_ok(
@@ -120,7 +127,7 @@ async fn a_break_already_running_is_joined_not_doubled() {
     let h = McpHarness::start().await;
     let user = unique_user_id("mcp");
     let token = h.token(&user);
-    seed_catalog(&h, &user).await;
+    seed(&h, &user).await;
 
     let first = h.call(&token, "start_break", json!({})).await;
     let second = h.call(&token, "start_break", json!({})).await;
@@ -139,7 +146,7 @@ async fn end_break_resumes_what_the_assistants_break_stopped() {
     let h = McpHarness::start().await;
     let user = unique_user_id("mcp");
     let token = h.token(&user);
-    let c = seed_catalog(&h, &user).await;
+    let c = seed(&h, &user).await;
     let (other, finished) = (
         add_task(&h, &c, "Other").await,
         add_task(&h, &c, "Finished").await,
@@ -194,7 +201,7 @@ async fn end_break_without_resume_leaves_the_timers_stopped() {
     let h = McpHarness::start().await;
     let user = unique_user_id("mcp");
     let token = h.token(&user);
-    let c = seed_catalog(&h, &user).await;
+    let c = seed(&h, &user).await;
     h.inner
         .upload_ok(&c.device, json!([running(1, &c.device, &c.open)]))
         .await;
@@ -210,7 +217,7 @@ async fn end_break_without_resume_leaves_the_timers_stopped() {
 async fn ending_an_apps_break_resumes_nothing_and_says_why() {
     let h = McpHarness::start().await;
     let user = unique_user_id("mcp");
-    let c = seed_catalog(&h, &user).await;
+    let c = seed(&h, &user).await;
     let start = iso(Utc::now() - Duration::minutes(30));
     let pause = new_id("break");
     h.inner
@@ -238,7 +245,7 @@ async fn ending_an_apps_break_resumes_nothing_and_says_why() {
 async fn end_break_with_none_running_says_so() {
     let h = McpHarness::start().await;
     let user = unique_user_id("mcp");
-    seed_catalog(&h, &user).await;
+    seed(&h, &user).await;
 
     let answer = h.call(&h.token(&user), "end_break", json!({})).await;
 
@@ -254,7 +261,7 @@ async fn end_break_with_none_running_says_so() {
 async fn ending_a_break_the_api_started_resumes_nothing_and_says_so() {
     let h = McpHarness::start().await;
     let user = unique_user_id("mcp");
-    let c = seed_catalog(&h, &user).await;
+    let c = seed(&h, &user).await;
     let token = h.token(&user);
     let started = h
         .call(&token, "start_timer", json!({"task_id": c.open}))
@@ -281,4 +288,66 @@ async fn ending_a_break_the_api_started_resumes_nothing_and_says_so() {
         answer.json["message"],
         "This break was started through the API; resume what it stopped with start_timer."
     );
+}
+
+#[tokio::test]
+async fn start_break_is_refused_while_breaks_are_off() {
+    let h = McpHarness::start().await;
+    let user = unique_user_id("mcp");
+    let c = seed_catalog(&h, &user).await;
+    h.inner
+        .upload_ok(&c.device, json!([running(1, &c.device, &c.open)]))
+        .await;
+
+    let answer = h.call(&h.token(&user), "start_break", json!({})).await;
+
+    assert!(answer.is_error, "{}", answer.text);
+    assert!(answer.text.contains("Breaks are off"), "{}", answer.text);
+    assert!(breaks_of(&h, &user).await.is_empty());
+    assert_eq!(running_tasks(&h, &user).await.len(), 1, "the timer runs on");
+}
+
+#[tokio::test]
+async fn the_breaks_setting_written_last_counts() {
+    let h = McpHarness::start().await;
+    let user = unique_user_id("mcp");
+    let c = seed_catalog(&h, &user).await;
+    // two devices offline each wrote a row: on, then off
+    h.inner
+        .upload_ok(
+            &c.device,
+            json!([
+                setting(1, "breaks_enabled", "true", "2026-10-01T08:00:00.000Z"),
+                setting(2, "breaks_enabled", "false", "2026-10-02T08:00:00.000Z"),
+            ]),
+        )
+        .await;
+
+    let answer = h.call(&h.token(&user), "start_break", json!({})).await;
+
+    assert!(answer.is_error, "{}", answer.text);
+    assert!(breaks_of(&h, &user).await.is_empty());
+}
+
+#[tokio::test]
+async fn the_tool_says_it_needs_breaks_switched_on() {
+    let h = McpHarness::start().await;
+    let token = h.token(&unique_user_id("mcp"));
+    let list: Value = h
+        .rpc(
+            Some(&token),
+            json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    let start = list["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["name"] == "start_break")
+        .expect("start_break is listed");
+    let says = start["description"].as_str().unwrap();
+    assert!(says.contains("switched on"), "{says}");
 }

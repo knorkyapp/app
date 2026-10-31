@@ -21,6 +21,7 @@ import { isClockStyle, DEFAULT_CLOCK_STYLE, type ClockStyle } from '@/styles/clo
 import { settingKey } from '@/config/app'
 import { isSoundChoice, SOUND_OFF, type SoundChoice } from '@/sound/catalog'
 import type { IssueSource } from '@/storage/Repository'
+import { getRepository } from '@/storage'
 
 const log = createLogger('settings')
 
@@ -99,7 +100,8 @@ export const useSettingsStore = defineStore('settings', () => {
   const clockStyle = ref<ClockStyle>(DEFAULT_CLOCK_STYLE) // how the live clocks are drawn
   const clientOrder = ref<string[]>([]) // sidebar client order (ids); missing ids sort last
   const coarseDoneGrouping = ref(true) // done tasks grouped into broad ranges vs. granular relative dates
-  const breaksEnabled = ref(false) // "Took a break" among the answers after time away
+  // "Took a break" among the answers after time away; the account's, not the device's
+  const breaksEnabled = ref(false)
   const collapsedWorkspaceIds = ref<string[]>([]) // sidebar workspace sections collapsed by the user (ids)
   // workspace ids whose saved-view group in the sidebar is folded away. Keyed by
   // workspace, not by group, because a workspace has exactly one such group.
@@ -262,9 +264,35 @@ export const useSettingsStore = defineStore('settings', () => {
   watch(coarseDoneGrouping, (v) => {
     if (isLoaded.value) void settingsPersistence.set(COARSE_DONE_GROUPING_KEY, v)
   })
+  // the account's value as last read or written; null until read
+  let accountBreaks: boolean | null = null
   watch(breaksEnabled, (v) => {
-    if (isLoaded.value) void settingsPersistence.set(BREAKS_ENABLED_KEY, v)
+    if (accountBreaks === null || v === accountBreaks) return
+    accountBreaks = v
+    void getRepository()
+      .then((repo) => repo.setAccountSetting('breaks_enabled', v))
+      .catch((e: unknown) => log.error('could not save the breaks setting', e))
   })
+
+  /**
+   * Reads the settings that belong to the account. Once the data is open:
+   * after sign-in and the first sync, so a new device takes the account's
+   * value rather than handing it its own. Breaks were switched on per device
+   * before, so a device brings its old switch along when the account has none.
+   */
+  async function loadAccountSettings(): Promise<void> {
+    const repo = await getRepository()
+    let breaks = await repo.getAccountSetting('breaks_enabled')
+    if (breaks === null) {
+      const old = await settingsPersistence.get<boolean>(BREAKS_ENABLED_KEY)
+      if (typeof old === 'boolean' && old) {
+        await repo.setAccountSetting('breaks_enabled', old)
+        breaks = old
+      }
+    }
+    accountBreaks = breaks === true
+    breaksEnabled.value = accountBreaks
+  }
   watch(collapsedWorkspaceIds, (v) => {
     if (isLoaded.value) void settingsPersistence.set(COLLAPSED_WORKSPACES_KEY, v)
   })
@@ -365,8 +393,6 @@ export const useSettingsStore = defineStore('settings', () => {
     }
     const cdg = await settingsPersistence.get<boolean>(COARSE_DONE_GROUPING_KEY)
     if (typeof cdg === 'boolean') coarseDoneGrouping.value = cdg
-    const be = await settingsPersistence.get<boolean>(BREAKS_ENABLED_KEY)
-    if (typeof be === 'boolean') breaksEnabled.value = be
     const cw = await settingsPersistence.get<unknown>(COLLAPSED_WORKSPACES_KEY)
     if (Array.isArray(cw) && cw.every((x) => typeof x === 'string')) {
       collapsedWorkspaceIds.value = cw as string[]
@@ -439,6 +465,7 @@ export const useSettingsStore = defineStore('settings', () => {
     clientOrder,
     coarseDoneGrouping,
     breaksEnabled,
+    loadAccountSettings,
     collapsedWorkspaceIds,
     collapsedViewGroupIds,
     workspaceOrder,

@@ -1,7 +1,8 @@
 import type { TaskField } from '@/domain/types'
-import type { Repository } from '@/storage/Repository'
+import type { Repository, SeedAgentWork } from '@/storage/Repository'
+import { localDateKey } from '@/utils/contributions'
 import { uuid } from '@/utils/uuid'
-import { DEMO } from './demoData'
+import { DEMO, type DemoAgentWork } from './demoData'
 
 /**
  * Sample data for looking at the app with something in it — layout work,
@@ -21,6 +22,40 @@ function workdayStart(now: Date, n: number): Date {
     if (d.getDay() !== 0 && d.getDay() !== 6) left--
   }
   return d
+}
+
+/** A repository that can take agent work in: the in-memory one. The app never
+ *  writes agent work, so the SQL ones (desktop, signed-in web) get none. */
+type AgentWorkSeedable = Repository & { seedAgentWork(rows: SeedAgentWork[]): Promise<void> }
+
+function canSeedAgentWork(repo: Repository): repo is AgentWorkSeedable {
+  return typeof (repo as Partial<AgentWorkSeedable>).seedAgentWork === 'function'
+}
+
+/** A demo agent row: today's ends at `now`, earlier days' start at 09:00. */
+function agentWorkRow(now: Date, taskId: string, w: DemoAgentWork, n: number): SeedAgentWork {
+  const workMs = w.minutes * MINUTE
+  const start = w.daysAgo === 0 ? now.getTime() - workMs : workdayStart(now, w.daysAgo).getTime()
+  const day = localDateKey(new Date(start + workMs))
+  const sessionId = `demo-${w.agent}-${n}`
+  const [inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens] = w.tokens
+  return {
+    id: `aw:${w.agent}:${day}:${taskId}:${sessionId}`,
+    agent: w.agent,
+    sessionId,
+    day,
+    taskId,
+    projectId: null,
+    model: w.model,
+    startedAt: new Date(start).toISOString(),
+    lastAt: new Date(start + workMs).toISOString(),
+    workMs,
+    turns: w.turns,
+    inputTokens,
+    outputTokens,
+    cacheReadTokens,
+    cacheWriteTokens,
+  }
 }
 
 /**
@@ -76,6 +111,7 @@ export async function seedDemo(repo: Repository, now = new Date()): Promise<void
 
   let todayCursor = now.getTime()
   const dayCursor = new Map<number, number>()
+  const agentRows: SeedAgentWork[] = []
 
   for (const p of DEMO.projects) {
     const project = await repo.createProject({
@@ -122,7 +158,11 @@ export async function seedDemo(repo: Repository, now = new Date()): Promise<void
           note: '',
         })
       }
+      for (const w of t.agentWork ?? []) {
+        agentRows.push(agentWorkRow(now, task.id, w, agentRows.length + 1))
+      }
       if (t.done) await repo.setTaskDone(task.id, true)
     }
   }
+  if (canSeedAgentWork(repo)) await repo.seedAgentWork(agentRows)
 }

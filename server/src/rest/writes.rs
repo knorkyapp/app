@@ -12,11 +12,11 @@ use super::auth::RestUser;
 use super::error::RestError;
 use super::extract::{merged, parse, Body, Query};
 use crate::ops::args::{
-    AddEntryArgs, CreateTask, DeleteEntryArgs, EndBreak, SetWorkingDay, StartBreak, StartTimer,
-    StopTimer, UpdateEntryArgs,
+    AddEntryArgs, AgentWorkReport, CreateTask, DeleteEntryArgs, EndBreak, SetWorkingDay,
+    StartBreak, StartTimer, StopTimer, UpdateEntryArgs,
 };
 use crate::ops::channel::Channel;
-use crate::ops::{breaks, clock, entries, tasks, timers, workdays};
+use crate::ops::{agent_work, breaks, clock, entries, tasks, timers, workdays};
 use crate::AppState;
 
 type Answer = Result<Json<Value>, RestError>;
@@ -257,6 +257,25 @@ pub async fn set_working_day(
         &args.date,
         args.working,
         args.minutes,
+    )
+    .await?;
+    Ok(Json(answer))
+}
+
+/// `record_agent_work`.
+pub async fn record_agent_work(
+    State(state): State<AppState>,
+    Extension(RestUser(user)): Extension<RestUser>,
+    Body(body): Body,
+) -> Answer {
+    let report: AgentWorkReport = parse(body)?;
+    let answer = agent_work::record(
+        &state.pool,
+        &state.columns,
+        &state.default_capabilities,
+        &user,
+        CHANNEL,
+        report,
     )
     .await?;
     Ok(Json(answer))
