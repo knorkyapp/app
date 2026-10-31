@@ -387,6 +387,25 @@ test('without the server, /track says how to connect it', async ($, on) => {
   expect(ran.text).toContain('Run /mcp, choose plugin:knorky:knorky and sign in')
 })
 
+test('a server that connects after the session started still gets the band', async ($, on) => {
+  const world: World = { tools: [] }
+  const clock = engine(on, [{ ...SCOREBOARD }], [], world)
+  // the engine's own band, drawn while the mod passes
+  on('ui.render', ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    return <Text>engine</Text>
+  })
+
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect(await ui.find({ type: 'Text', text: /Fix the scoreboard/ })).toBeUndefined()
+
+  world.tools = TOOLS
+  await clock.advance(60 * 1000)
+  expect(await drawn(ui, 'pause')).toBe(true)
+  await ui.unmount()
+})
+
 const TURN = { text: 'do the work', turnId: 'turn-1' }
 const ANSWERED = {
   turnId: 'turn-1',
