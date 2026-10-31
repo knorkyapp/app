@@ -35,10 +35,6 @@
   white-space: nowrap;
   cursor: pointer;
 }
-.elsewhere {
-  color: var(--text-muted);
-  font-size: 0.75rem;
-}
 .row-clock {
   flex: none;
   color: var(--primary);

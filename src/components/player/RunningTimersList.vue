@@ -3,7 +3,7 @@ import { useI18n } from 'vue-i18n'
 import { runsElsewhere, useTimerStore } from '@/stores/timer'
 import { useTasksStore } from '@/stores/tasks'
 import { useTimerControls } from '@/composables/useTimerControls'
-import { elsewhereLabelKey } from '@/sync/assistant'
+import ElsewhereMark from './ElsewhereMark.vue'
 import LiveClock from '@/components/LiveClock.vue'
 import StopIcon from '@/components/icons/StopIcon.vue'
 
@@ -44,9 +44,7 @@ async function stopEverything() {
     <ul>
       <li v-for="e in timer.runningEntries" :key="e.id">
         <button class="pop-name" @click="emit('open', e.taskId)">{{ titleFor(e.taskId) }}</button>
-        <span v-if="runsElsewhere(e)" class="elsewhere" data-test="running-elsewhere">
-          {{ $t(elsewhereLabelKey(e)) }}
-        </span>
+        <ElsewhereMark v-if="runsElsewhere(e)" :entry="e" />
         <span class="pop-clock"><LiveClock :ms="timer.liveCreditedFor(e.id, now)" /></span>
         <!-- Stop works from any device on purpose (see timer store's stop());
              only writing the duration is owner-only, so no edit control lives here. -->
@@ -74,13 +72,6 @@ async function stopEverything() {
 
 <style scoped src="./pop.css"></style>
 <style scoped>
-/* Quiet on purpose: this is context, not a warning. */
-.elsewhere {
-  flex: 0 0 auto;
-  font-size: 0.75rem;
-  color: var(--text-muted);
-  white-space: nowrap;
-}
 .pop-clock {
   flex: 0 0 auto;
   display: inline-flex;
