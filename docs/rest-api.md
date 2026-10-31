@@ -70,7 +70,9 @@ Insomnia, or an AI tool that reads OpenAPI.
 `POST /agent-work` is for an add-on that reports what a coding agent (Claude
 Code, Codex, ...) did, not for tracking your own time: it never counts in
 your totals. Each report carries the session's totals so far; every count only
-ever rises, so a report sent twice or late changes nothing.
+ever rises, so a report sent twice or late changes nothing. The `session_id`
+must be globally unique for that agent, such as a UUID: sessions that share an
+id count into the same rows.
 
 Times are ISO 8601. Durations come in minutes and as `h:mm`; money in cents
 of the client's currency. Routes about days take your IANA time zone, such
