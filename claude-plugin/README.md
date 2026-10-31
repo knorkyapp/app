@@ -46,19 +46,18 @@ A Knorky account whose plan includes the API. The plugin connects Claude
 Code to the Knorky server by itself: run `/mcp`, choose `plugin:knorky:knorky`
 and sign in with your Knorky account.
 
-If you already added Knorky as a connector on claude.ai, Claude Code uses
-that one and leaves the plugin's own connection out.
+If you also added Knorky as a connector on claude.ai, `/mcp` lists it too, as
+`claude.ai Knorky`. Turn it off there, for Claude Code only: the plugin cannot
+use a claude.ai connector, and with both on Claude sees every tool twice. It
+stays on for claude.ai and your phone.
 
 ### Your own server
 
-The plugin connects to `https://api.knorky.com/mcp` unless you change its two
-settings: **Server address** and **Client ID**. Your app shows both under
-Settings → Account → AI & API. Claude Code asks for them when you install
-the plugin, and lists them in `/config` afterwards.
-
-A server you added yourself, with `claude mcp add` or as a connector, also
-works: the plugin finds the server by its tools, whatever its name. See
-[Connecting an AI assistant](../docs/ai-assistant.md).
+The plugin connects to the hosted server, `https://api.knorky.com/mcp`. For
+your own server, add it to Claude Code yourself with `claude mcp add` (the
+command is in [Connecting an AI assistant](../docs/ai-assistant.md)), and turn
+off `plugin:knorky:knorky` in `/mcp`. The plugin finds a server by its tools,
+whatever its name.
 
 ## Install
 
