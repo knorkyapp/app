@@ -46,10 +46,10 @@ A Knorky account whose plan includes the API. The plugin connects Claude
 Code to the Knorky server by itself: run `/mcp`, choose `plugin:knorky:knorky`
 and sign in with your Knorky account.
 
-If you also added Knorky as a connector on claude.ai, turn that connector
-off for Claude Code in `/mcp`. Claude Code then keeps the claude.ai one and
-leaves the plugin's own connection out, and the plugin cannot use a claude.ai
-connector.
+If you also added Knorky as a connector on claude.ai, `/mcp` lists it too, as
+`claude.ai Knorky`. Turn it off there, for Claude Code only: the plugin cannot
+use a claude.ai connector, and with both on Claude sees every tool twice. It
+stays on for claude.ai and your phone.
 
 ### Your own server
 
