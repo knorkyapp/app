@@ -40,7 +40,7 @@ watch(cols, showToday)
 
 function tip(day: ContribDay): string {
   if (day.future) return ''
-  return `${fmt.duration(day.ms)} · ${formatDate(day.date + 'T00:00', settings.dateFormat)}`
+  return `${fmt.duration(day.ms)} · ${formatDate(day.date + 'T00:00', settings.dateFormat, settings.locale)}`
 }
 </script>
 

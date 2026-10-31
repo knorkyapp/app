@@ -80,7 +80,9 @@ const ownerLabelKey = computed(() =>
       </template>
       <template v-if="detail.updatedAt">
         <dt>{{ $t('issues.updated') }}</dt>
-        <dd data-test="detail-updated">{{ formatDate(detail.updatedAt, settings.dateFormat) }}</dd>
+        <dd data-test="detail-updated">
+          {{ formatDate(detail.updatedAt, settings.dateFormat, settings.locale) }}
+        </dd>
       </template>
     </dl>
 

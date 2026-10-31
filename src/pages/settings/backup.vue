@@ -35,7 +35,7 @@ const lastRun = computed(() => {
   if (backup.lastBackupAt === null) return t('settings.backupNever')
   const at = new Date(backup.lastBackupAt)
   const time = fmt.time(at.toISOString())
-  return `${formatDate(at.toISOString(), settings.dateFormat)} ${time}`
+  return `${formatDate(at.toISOString(), settings.dateFormat, settings.locale)} ${time}`
 })
 
 // Icon and tone of the status line: the last run failed, worked, or never ran.

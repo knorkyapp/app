@@ -23,10 +23,10 @@ describe('settingsStore', () => {
 
   afterEach(() => vi.unstubAllGlobals())
 
-  it('defaults idle threshold to 5 and dateFormat to ISO 8601', () => {
+  it('defaults idle threshold to 5 and dateFormat to automatic', () => {
     const s = useSettingsStore()
     expect(s.idleThresholdMinutes).toBe(5)
-    expect(s.dateFormat).toBe('iso')
+    expect(s.dateFormat).toBe('auto')
   })
 
   it('load() reads previously stored values', async () => {

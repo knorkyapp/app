@@ -30,6 +30,11 @@ describe('datetime helpers', () => {
     expect(formatDate('2026-06-09T08:30', 'us')).toBe('06/09/2026')
   })
 
+  it('formatDate auto follows the language', () => {
+    expect(formatDate('2026-10-30T08:30', 'auto', 'de')).toBe('30.10.2026')
+    expect(formatDate('2026-10-30T08:30', 'auto', 'en')).toBe('10/30/2026')
+  })
+
   it('formatRelativeDate gives locale-aware relative days (calendar-based)', () => {
     const now = new Date(2026, 6, 7, 10, 0, 0) // 2026-07-07 local
     const at = (y: number, m: number, d: number) => new Date(y, m, d, 9, 0, 0).toISOString()

@@ -141,7 +141,7 @@ function showValue(column: string, value: unknown): string {
     if (column === 'duration_ms') return fmt.duration(value)
   }
   if (column.endsWith('_at') && typeof value === 'string')
-    return `${formatDate(value, settings.dateFormat)} ${fmt.time(value)}`
+    return `${formatDate(value, settings.dateFormat, settings.locale)} ${fmt.time(value)}`
   const s = typeof value === 'string' ? value : JSON.stringify(value)
   return s.length > 80 ? `${s.slice(0, 80)}…` : s
 }
@@ -175,7 +175,7 @@ const rows = computed<Row[]>(() =>
       const at = r.clientTime ?? r.appliedAt
       return {
         seq: r.seq,
-        when: `${formatDate(at, settings.dateFormat)} ${fmt.time(at)}`,
+        when: `${formatDate(at, settings.dateFormat, settings.locale)} ${fmt.time(at)}`,
         who: t(changeAuthorKey(r.deviceId, device.id)),
         text: textOf(r),
         // A cascade explains itself in words; its {deleted_at: null} is noise.
