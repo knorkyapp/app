@@ -1,8 +1,11 @@
 export type Running = {
+  entry_id?: string
   task_id: string
   task: string
   project: string | null
   hm: string
+  /** The time credited to the entry, its share while several run. */
+  seconds?: number
   started_at: string
   started_by: string
 }
@@ -21,11 +24,15 @@ declare module 'claude-code' {
       server: string | null
       running: Running[]
       onBreak: boolean
+      /** How long the break has run, as the server last said. */
+      breakHm: string | null
       project: Project | null
       sessionTask: SessionTask | null
       error: string | null
       mode: Mode
       nowMs: number
+      /** When `running` was last read from the server. */
+      refreshedAt: number
       total: string | null
     }
   }

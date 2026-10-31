@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { seedDemo } from './demoSeed'
 import { DEMO } from './demoData'
+import { priceOf } from '@/config/modelPrices'
+import type { Repository } from '@/storage/Repository'
 
 const NOW = new Date(2026, 9, 7, 15, 0) // a Wednesday afternoon
 const allTasks = DEMO.projects.flatMap((p) => p.tasks)
@@ -85,5 +87,34 @@ describe('seedDemo', () => {
 
     expect((await repo.listAllWorkspaces()).map((w) => w.id)).toEqual([ws.id])
     expect((await repo.listClients()).every((c) => c.workspaceId === ws.id)).toBe(true)
+  })
+  it("adds coding agents' work today, on demo tasks, one of it a model without a price", async () => {
+    const repo = createMemoryAdapter()
+
+    await seedDemo(repo, NOW)
+
+    const work = await repo.listAgentWork('2026-10-07', '2026-10-07')
+    const tasks = new Set((await repo.listTasks({ includeDone: true })).map((t) => t.id))
+    expect(work.length).toBeGreaterThanOrEqual(2)
+    expect(work.every((w) => w.taskId !== null && tasks.has(w.taskId))).toBe(true)
+    expect(work.every((w) => w.workMs > 0 && w.lastAt <= NOW.toISOString())).toBe(true)
+    expect(work.some((w) => priceOf(w.model) === null)).toBe(true)
+    expect(work.some((w) => priceOf(w.model) !== null)).toBe(true)
+    expect(new Set(work.map((w) => w.agent)).size).toBeGreaterThan(1)
+    for (const w of work) {
+      expect(w.id).toBe(`aw:${w.agent}:${w.day}:${w.taskId}:${w.sessionId}`)
+    }
+  })
+
+  it('seeds a repository that cannot hold agent work without it', async () => {
+    const memory = createMemoryAdapter()
+    const { seedAgentWork, ...rest } = memory
+    void seedAgentWork
+    const repo: Repository = rest
+
+    await seedDemo(repo, NOW)
+
+    expect(await repo.listAllProjects()).toHaveLength(DEMO.projects.length)
+    expect(await repo.listAgentWork('2026-01-01', '2026-12-31')).toEqual([])
   })
 })

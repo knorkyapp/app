@@ -526,7 +526,7 @@ describe('NowPlaying', () => {
     const foreignRow = wrapper.findAll('.running-list li').find((r) => r.text().includes('Beta'))!
     const marker = foreignRow.find('[data-test="running-elsewhere"]')
     expect(marker.exists()).toBe(true)
-    expect(marker.text()).toBe('Running on another device')
+    expect(marker.attributes('aria-label')).toBe('Running on another device')
   })
 
   it('says the AI assistant started an entry in the running-timers popover', async () => {
@@ -549,7 +549,7 @@ describe('NowPlaying', () => {
     await flushPromises()
 
     const aiRow = wrapper.findAll('.running-list li').find((r) => r.text().includes('Beta'))!
-    expect(aiRow.find('[data-test="running-elsewhere"]').text()).toBe(
+    expect(aiRow.find('[data-test="running-elsewhere"]').attributes('aria-label')).toBe(
       'Started by your AI assistant',
     )
   })

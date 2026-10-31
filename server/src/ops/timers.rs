@@ -408,6 +408,7 @@ pub async fn running(pool: &PgPool, user: &str, now: DateTime<Utc>) -> Result<Va
                 "started_at": r.start_time,
                 "minutes": minutes(credited),
                 "hm": hm(credited),
+                "seconds": credited / 1000,
                 "started_by": Channel::started_by_device(r.owner_device_id.as_deref()),
             })
         })

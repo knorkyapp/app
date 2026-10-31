@@ -124,7 +124,15 @@ describe('WorkGoalCard', () => {
   })
 
   describe('month plan', () => {
-    // the real current month, exactly as the card sees it
+    // A fixed mid-month weekday: on the real date, the last day of a month
+    // has no working day left to switch off or plan for.
+    beforeEach(() => {
+      vi.useFakeTimers()
+      vi.setSystemTime(new Date(2026, 8, 15, 9, 0, 0)) // Tue 2026-09-15
+    })
+    afterEach(() => vi.useRealTimers())
+
+    // the month the card sees: the faked one
     const days = () => monthDays(new Date())
     const working = () => defaultWorkingDays(days())
     // 42 h tracked against a 60 h minimum -> Minimum is the next unreached goal

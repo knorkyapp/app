@@ -13,6 +13,7 @@ import type {
   SavedView,
   SearchResult,
   Tag,
+  AgentWork,
   TaskField,
   TaskFieldValue,
   NewTaskField,
@@ -20,6 +21,8 @@ import type {
   TaskFilter,
   TimeEntry,
   WorkingDay,
+  AccountSettingName,
+  AccountSettings,
   Workspace,
 } from '@/domain/types'
 import { uuid } from '@/utils/uuid'
@@ -218,6 +221,9 @@ export interface Repository {
   // soft delete; its values stay, unshown
   deleteTaskField(id: string): Promise<void>
   // a task's values; one this version cannot read is left out
+  // Agent work is written by the server and only read here: no create or update.
+  listAgentWork(fromDay: string, toDay: string): Promise<AgentWork[]> // not deleted; days inclusive; by day, then agent
+  listAgentWorkForTask(taskId: string): Promise<AgentWork[]> // not deleted; any day
   listTaskFieldValues(taskId: string): Promise<TaskFieldValue[]>
   // `null` or blank text clears the value; setting again revives the same row
   setTaskFieldValue(taskId: string, fieldId: string, value: string | null): Promise<void>
@@ -350,6 +356,11 @@ export interface Repository {
   // day: YYYY-MM-DD, local; minutes: the working day's own time, null to spread the goal over it
   setWorkingDay(day: string, working: boolean, minutes?: number | null): Promise<WorkingDay>
 
+  // account settings — the same on every device (see AccountSettings)
+  // null: never written, or not readable
+  getAccountSetting<K extends AccountSettingName>(name: K): Promise<AccountSettings[K] | null>
+  setAccountSetting<K extends AccountSettingName>(name: K, value: AccountSettings[K]): Promise<void>
+
   // search
   search(query: string): Promise<SearchResult[]>
 
@@ -379,3 +390,7 @@ export interface Repository {
    */
   dataFingerprint(): Promise<string | null>
 }
+
+/** A row for the `seedAgentWork` test seam (memory adapter and the SQL test
+ *  repository): the only writer of agent work in this app. */
+export type SeedAgentWork = AgentWork & { deletedAt?: string | null }

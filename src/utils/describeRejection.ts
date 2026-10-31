@@ -1,5 +1,6 @@
 import type { Rejection } from '@/stores/sync'
 import { SOURCE_NAME } from '@/integrations/issues/types'
+import { agentLabel } from './agentWork'
 
 /** What `describeRejection` needs from the app: translation and formatting. */
 export interface DescribeDeps {
@@ -128,6 +129,16 @@ function describeFieldValue(fields: Fields, deps: DescribeDeps): string {
   return deps.t('sync.rejections.fieldValueUnknown')
 }
 
+/** "Claude Code on 2026-10-30", or null when the row names no agent or day. */
+function describeAgentWork(fields: Fields, deps: DescribeDeps): string | null {
+  const agent = text(fields.agent)
+  const day = text(fields.day)
+  if (!agent || !day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null
+  // local midnight, as for a working day: a bare date reads as UTC
+  const date = deps.date(`${day}T00:00`)
+  return deps.t('sync.rejections.agentWork', { agent: agentLabel(agent), day: date })
+}
+
 /** What the row was, in words — falling back to its table and id. */
 function subject(r: Rejection, fields: Fields, deps: DescribeDeps): string {
   if (r.tableName === 'time_entries') {
@@ -145,6 +156,14 @@ function subject(r: Rejection, fields: Fields, deps: DescribeDeps): string {
   if (r.tableName === 'task_links') {
     const link = describeLink(fields, deps)
     if (link) return link
+  }
+  if (r.tableName === 'agent_work') {
+    const work = describeAgentWork(fields, deps)
+    if (work) return work
+  }
+  if (r.tableName === 'account_settings') {
+    const key = text(fields.name) === 'breaks_enabled' ? 'breaksSetting' : 'setting'
+    return deps.t(`sync.rejections.${key}`)
   }
   if (r.tableName === 'task_tags') return describeTaskTag(fields, deps)
   if (r.tableName === 'task_field_values') return describeFieldValue(fields, deps)

@@ -5,7 +5,7 @@
 mod common;
 
 use chrono::Utc;
-use common::mcp::{seed_catalog, Catalog};
+use common::mcp::{breaks_on, seed_catalog, Catalog};
 use common::rest::{Answer, RestHarness};
 use common::{set_capabilities, unique_user_id};
 use reqwest::{Method, StatusCode};
@@ -25,6 +25,7 @@ impl Api {
         let h = RestHarness::start().await;
         let user = unique_user_id("rest-writes");
         let c = seed_catalog(&h.mcp, &user).await;
+        breaks_on(&h.mcp, &c).await;
         let key = h.key(&user).await;
         Api { h, user, key, c }
     }
@@ -151,6 +152,23 @@ async fn a_post_without_a_body_means_no_arguments() {
     assert_eq!(all.json["stopped"][0]["task_id"], a.c.open, "{}", all.json);
     let pause = a.call(Method::POST, "/api/v1/break", None).await;
     assert_eq!(pause.status, StatusCode::OK, "{}", pause.json);
+}
+
+#[tokio::test]
+async fn a_break_is_refused_while_breaks_are_off() {
+    let h = RestHarness::start().await;
+    let user = unique_user_id("rest-writes");
+    seed_catalog(&h.mcp, &user).await;
+    let key = h.key(&user).await;
+
+    let answer = h.send(&key, Method::POST, "/api/v1/break", None).await;
+
+    assert_ne!(answer.status, StatusCode::OK, "{}", answer.json);
+    assert!(
+        answer.json.to_string().contains("Breaks are off"),
+        "{}",
+        answer.json
+    );
 }
 
 #[tokio::test]
@@ -341,4 +359,31 @@ async fn a_plan_limit_is_402() {
         answer.json["error"],
         "The change was not saved: needs a paid plan."
     );
+}
+
+#[tokio::test]
+async fn a_coding_agents_report_is_recorded_through_the_api() {
+    let a = Api::start().await;
+    let session = common::upload::new_id("session");
+    let body = json!({
+        "agent": "codex", "session_id": session, "day": "2026-10-30",
+        "task_id": a.c.open, "model": "gpt-5",
+        "started_at": "2026-10-30T09:00:00.000Z", "last_at": "2026-10-30T09:30:00.000Z",
+        "work_ms": 60_000, "turns": 2, "input_tokens": 10, "output_tokens": 20,
+        "cache_read_tokens": 0, "cache_write_tokens": 0,
+    });
+
+    let answer = a.ok(Method::POST, "/api/v1/agent-work", Some(body)).await;
+
+    let id = format!("aw:codex:2026-10-30:{}:{session}", a.c.open);
+    assert_eq!(answer, json!({"id": id, "work_ms": 60_000, "turns": 2}));
+    let stored: Option<i64> =
+        sqlx::query_scalar("SELECT output_tokens FROM agent_work WHERE id = $1 AND user_id = $2")
+            .bind(&id)
+            .bind(&a.user)
+            .fetch_optional(a.h.pool())
+            .await
+            .unwrap();
+    assert_eq!(stored, Some(20));
+    assert_eq!(a.server_devices().await, vec!["api".to_string()]);
 }

@@ -18,6 +18,20 @@ export interface DemoTask {
   past?: Array<[number, number]>
   /** Task field values by field label; a selection's by its option's label. */
   fields?: Record<string, string>
+  /** A coding agent's work on this task. */
+  agentWork?: DemoAgentWork[]
+}
+
+/** A coding agent's work on a task on one day, as the server would have stored it. */
+export interface DemoAgentWork {
+  agent: string
+  model: string
+  /** 0 for today, ending at now; else workdays before today, from 09:00. */
+  daysAgo: number
+  minutes: number
+  turns: number
+  /** Input, output, cache read and cache write tokens. */
+  tokens: [number, number, number, number]
 }
 
 export interface DemoField {
@@ -110,6 +124,24 @@ export const DEMO: {
             [1, 120],
             [3, 90],
           ],
+          agentWork: [
+            {
+              agent: 'claude-code',
+              model: 'claude-opus-5-5',
+              daysAgo: 0,
+              minutes: 42,
+              turns: 18,
+              tokens: [48_000, 61_000, 2_350_000, 310_000],
+            },
+            {
+              agent: 'claude-code',
+              model: 'claude-sonnet-5-5',
+              daysAgo: 2,
+              minutes: 25,
+              turns: 9,
+              tokens: [21_000, 28_000, 940_000, 120_000],
+            },
+          ],
         },
         {
           title: 'Kontaktformular mit Validierung bauen',
@@ -117,6 +149,17 @@ export const DEMO: {
           fields: { Ticket: 'WEB-1051', Priorität: 'Normal' },
           today: 40,
           past: [[2, 75]],
+          // a model without a list price: tokens, but only a partial price
+          agentWork: [
+            {
+              agent: 'codex',
+              model: 'gpt-5-codex',
+              daysAgo: 0,
+              minutes: 17,
+              turns: 6,
+              tokens: [96_000, 14_000, 380_000, 0],
+            },
+          ],
         },
         {
           title: 'SEO-Texte überarbeiten',
@@ -135,6 +178,17 @@ export const DEMO: {
           past: [
             [8, 150],
             [9, 90],
+          ],
+          // the task the phone audit's task details open
+          agentWork: [
+            {
+              agent: 'claude-code',
+              model: 'claude-opus-5-5',
+              daysAgo: 8,
+              minutes: 34,
+              turns: 12,
+              tokens: [39_000, 52_000, 1_870_000, 240_000],
+            },
           ],
         },
       ],

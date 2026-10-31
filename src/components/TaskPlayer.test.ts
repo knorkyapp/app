@@ -197,7 +197,7 @@ describe('TaskPlayer', () => {
 
     const marker = wrapper.find('[data-test="running-elsewhere"]')
     expect(marker.exists()).toBe(true)
-    expect(marker.text()).toBe('Running on another device')
+    expect(marker.attributes('aria-label')).toBe('Running on another device')
   })
 
   it('says the AI assistant started the session', async () => {
@@ -207,9 +207,12 @@ describe('TaskPlayer', () => {
     await timer.init()
     const wrapper = await mountFor(task)
 
-    expect(wrapper.find('[data-test="running-elsewhere"]').text()).toBe(
-      'Started by your AI assistant',
-    )
+    const marker = wrapper.find('[data-test="running-elsewhere"]')
+    expect(marker.attributes('aria-label')).toBe('Started by your AI assistant')
+    expect(marker.attributes('title')).toBe('Started by your AI assistant')
+    // an icon, not the words: they are long and crowd the player
+    expect(marker.text()).toBe('')
+    expect(marker.find('svg').exists()).toBe(true)
   })
 
   it('does not mark the session when this device owns it', async () => {

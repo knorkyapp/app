@@ -272,6 +272,7 @@ export async function deleteTask(ctx: SqlContext, id: string): Promise<void> {
     await tx.run('DELETE FROM task_tags WHERE task_id = ?', [id])
     await tx.run('DELETE FROM task_links WHERE task_id = ?', [id])
     await tx.run('DELETE FROM task_field_values WHERE task_id = ?', [id])
+    await tx.run('DELETE FROM agent_work WHERE task_id = ?', [id])
     await tx.run('DELETE FROM tasks WHERE id = ?', [id])
   })
 }

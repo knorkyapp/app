@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
-import { createMemoryAdapter } from '@/storage/memoryAdapter'
+import { createMemoryAdapter, type MemoryRepository } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
 import { useClientsStore } from '@/stores/clients'
 import { localDateKey } from '@/utils/contributions'
@@ -251,5 +251,66 @@ describe('ReportsOverview month report navigation', () => {
 
     const call = pushSpy.mock.calls[0][0] as { path: string; query: Record<string, string> }
     expect(call.query.client).toBe(acmeId)
+  })
+})
+
+describe('ReportsOverview agent work', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    __setRepository(createMemoryAdapter())
+  })
+
+  it("changes none of the person's figures", async () => {
+    const repo = await getRepository()
+    const acme = await repo.createClient({
+      name: 'Acme',
+      color: '#ff0000',
+      goals: [{ label: '', minutes: 3600 }],
+      workspaceId: 'w1',
+    })
+    const project = await repo.createProject({
+      name: 'Website',
+      color: '#00ff00',
+      clientId: acme.id,
+      workspaceId: 'w1',
+    })
+    const task = await repo.createTask({ projectId: project.id, title: 'Build' })
+    await seedEntry(task.id, 1)
+
+    const figures = (w: Awaited<ReturnType<typeof mountView>>) => ({
+      head: w.find('.ov-head').text(),
+      goal: w.find('[data-test="work-goal-card"]').text(),
+    })
+    const before = figures(await mountView(acme.id))
+
+    const now = new Date()
+    const days = [
+      localDateKey(now),
+      localDateKey(new Date(now.getFullYear(), now.getMonth(), 1)),
+      localDateKey(new Date(now.getFullYear(), now.getMonth(), 2)),
+    ]
+    await (repo as MemoryRepository).seedAgentWork(
+      days.map((day, i) => ({
+        id: `aw-${i}`,
+        agent: 'claude-code',
+        sessionId: `s${i}`,
+        day,
+        taskId: task.id,
+        projectId: project.id,
+        model: 'claude-opus-5-5',
+        startedAt: `${day}T08:00:00.000Z`,
+        lastAt: `${day}T12:00:00.000Z`,
+        workMs: 4 * 3_600_000,
+        turns: 9,
+        inputTokens: 1_000_000,
+        outputTokens: 0,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+      })),
+    )
+    const after = await mountView(acme.id)
+
+    expect(after.find('[data-test="agent-work-card"]').exists()).toBe(true)
+    expect(figures(after)).toEqual(before)
   })
 })

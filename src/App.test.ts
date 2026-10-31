@@ -452,6 +452,29 @@ describe('App defers the default workspace to the sync gate', () => {
     expect(ws.allItems).toHaveLength(0)
   })
 
+  it("reads the account's settings once the first sync is done", async () => {
+    await (await getRepository()).setAccountSetting('breaks_enabled', true)
+    const sync = useSyncStore(pinia)
+    vi.spyOn(sync, 'load').mockResolvedValue(undefined)
+    vi.spyOn(sync, 'firstSyncPending').mockResolvedValue(false)
+
+    await mountApp()
+
+    expect(useSettingsStore(pinia).breaksEnabled).toBe(true)
+  })
+
+  it("leaves the account's settings unread while the first sync is pending", async () => {
+    // a device that read them now would hand its own old switch to the account
+    await (await getRepository()).setAccountSetting('breaks_enabled', true)
+    const sync = useSyncStore(pinia)
+    vi.spyOn(sync, 'load').mockResolvedValue(undefined)
+    vi.spyOn(sync, 'firstSyncPending').mockResolvedValue(true)
+
+    await mountApp()
+
+    expect(useSettingsStore(pinia).breaksEnabled).toBe(false)
+  })
+
   it('creates the default workspace right away when the first sync is not pending', async () => {
     const sync = useSyncStore(pinia)
     vi.spyOn(sync, 'load').mockResolvedValue(undefined)

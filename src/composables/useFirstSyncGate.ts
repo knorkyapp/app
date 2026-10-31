@@ -1,4 +1,5 @@
 import { ref, watch } from 'vue'
+import { useSettingsStore } from '@/stores/settings'
 import { useSyncStore } from '@/stores/sync'
 import { useViewStore } from '@/stores/view'
 import { useWorkspacesStore } from '@/stores/workspaces'
@@ -22,6 +23,7 @@ export function useFirstSyncGate() {
   const sync = useSyncStore()
   const ws = useWorkspacesStore()
   const view = useViewStore()
+  const settings = useSettingsStore()
 
   // Whether there is still a first-sync gate to resolve. Doubles as a mutex:
   // `checkFirstSync` claims it (sets it `false`) synchronously, before its
@@ -39,6 +41,13 @@ export function useFirstSyncGate() {
     const def = await ws.ensureDefault()
     await ws.load()
     if (!view.selectedWorkspaceId) view.selectWorkspace(def.id)
+    // here, not at launch: a device mid-first-sync would hand the account its
+    // own old switch before the account's arrives
+    try {
+      await settings.loadAccountSettings()
+    } catch (e) {
+      log.error("could not read the account's settings", e)
+    }
   }
 
   /**
