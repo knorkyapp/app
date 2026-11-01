@@ -2,9 +2,9 @@
   "mcpServers": {
     "knorky": {
       "type": "http",
-      "url": "${user_config.mcp_url}",
+      "url": "https://api.knorky.com/mcp",
       "oauth": {
-        "clientId": "${user_config.client_id}",
+        "clientId": "zk1dhz74qjnvy3ff7c6ly",
         "callbackPort": 33418
       }
     }

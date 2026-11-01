@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { CloudAlert } from '@lucide/vue'
+import { CloudAlert, Info } from '@lucide/vue'
 import { useAccountStore } from '@/stores/account'
 import { useSyncStore } from '@/stores/sync'
 import { useUiStore } from '@/stores/ui'
@@ -8,11 +8,9 @@ import { isTauri } from '@/storage'
 
 // Across the app while the sync server refuses this build's protocol: every
 // change made meanwhile stays on this device, and one line in the status bar
-// is easy to miss for days. The web app gets the new version by loading the
-// page again; the desktop app updates as a whole.
-const props = withDefaults(defineProps<{ reload?: () => void }>(), {
-  reload: () => window.location.reload(),
-})
+// is easy to miss for days. On the desktop an old app is behind, and its user
+// updates it. The web app is always the newest page, so there the server is
+// the one behind, mid-deploy: a calm hint, with nothing to do.
 const account = useAccountStore()
 const sync = useSyncStore()
 const ui = useUiStore()
@@ -23,7 +21,11 @@ const web = !isTauri()
 </script>
 
 <template>
-  <div v-if="paused" class="paused" role="alert" data-test="sync-paused-banner">
+  <div v-if="paused && web" class="paused hint" role="status" data-test="sync-paused-banner">
+    <Info :size="16" class="icon" aria-hidden="true" />
+    <span class="text">{{ $t('sync.pausedBanner.webText') }}</span>
+  </div>
+  <div v-else-if="paused" class="paused" role="alert" data-test="sync-paused-banner">
     <CloudAlert :size="16" class="icon" aria-hidden="true" />
     <span class="text">
       <strong>{{ $t('sync.pausedBanner.title') }}</strong>
@@ -39,15 +41,13 @@ const web = !isTauri()
       >
         {{ $t('sync.pausedBanner.details') }}
       </button>
-      <button v-if="web" type="button" data-test="sync-paused-reload" @click="props.reload()">
-        {{ $t('sync.pausedBanner.reload') }}
-      </button>
     </span>
   </div>
 </template>
 
 <style scoped>
-/* The demo banner's shape: a strip above the page, red for something to act on. */
+/* The demo banner's shape: a strip above the page, red for something to act on,
+   the soft primary for a hint. */
 .paused {
   flex: none;
   display: flex;
@@ -64,6 +64,12 @@ const web = !isTauri()
 .icon {
   flex: none;
   color: var(--danger);
+}
+.hint {
+  background: var(--primary-soft);
+}
+.hint .icon {
+  color: var(--primary);
 }
 .text {
   flex: 1 1 16rem;

@@ -97,7 +97,7 @@ describe('TaskDetails', () => {
 
   it('shows the creation date and current description', () => {
     const wrapper = mount(TaskDetails, { props: { task: makeTask() } })
-    expect(wrapper.find('[data-test="drawer-created"]').text()).toMatch(/\d{4}-\d{2}-\d{2}/)
+    expect(wrapper.find('[data-test="drawer-created"]').text()).toMatch(/\d{2}\/\d{2}\/\d{4}/)
     // the description is rendered markdown until it is clicked into
     expect(wrapper.find('[data-test="md-view"]').text()).toBe('hello')
     expect(wrapper.find('[data-test="md-input"]').exists()).toBe(false)
@@ -219,7 +219,7 @@ describe('TaskDetails', () => {
     await flushPromises()
 
     expect(wrapper.find('[data-test="task-status"]').text()).toContain('Done')
-    expect(wrapper.find('[data-test="task-completed"]').text()).toContain('2026-07-01')
+    expect(wrapper.find('[data-test="task-completed"]').text()).toContain('07/01/2026')
     // that hour was another day: today's field leaves it out, the history keeps it
     expect(wrapper.find('[data-test="task-total"]').text()).toBe('0m')
     expect(wrapper.find('[data-test="history-total"]').text()).toBe('1h 0m 0s')

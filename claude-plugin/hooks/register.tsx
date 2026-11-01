@@ -45,8 +45,13 @@ async function countSecond($: Api) {
   await update($, nowMs, () => ms)
 }
 
-/** Every minute: what runs, and this session's claim on its task. */
+/**
+ * Every minute: what runs, and this session's claim on its task. Until the
+ * server is found, looks for it again: it can connect after the session
+ * started, or come back after a reconnect.
+ */
 async function everyMinute($: Api) {
+  if (!(await ensureServer($))) return
   await refresh($)
   const task = await read($, sessionTask)
   const isRunning = task && (await read($, running)).some((r) => r.task_id === task.id)
@@ -62,6 +67,20 @@ async function findServer($: Api) {
   }
   const found = [...servers].find(([, names]) => NEEDED.every((n) => names.has(n)))
   return found ? found[0] : null
+}
+
+/**
+ * The server's name, looking for it again while it is missing: Claude Code
+ * connects its MCP servers after the session started, and may reconnect one.
+ */
+async function ensureServer($: Api) {
+  const known = await read($, server)
+  if (known) return known
+  const found = await findServer($)
+  if (!found) return null
+  await update($, server, () => found)
+  await refresh($)
+  return found
 }
 
 async function rememberProject($: Api, p: Project) {
@@ -186,11 +205,9 @@ export const register: Register = (on) => {
       },
     })
 
-    if (found) {
-      await refresh($)
-      tick = $.clock.every(REFRESH_MS, () => void everyMinute($))
-      seconds = $.clock.every(1000, () => void countSecond($))
-    }
+    if (found) await refresh($)
+    tick = $.clock.every(REFRESH_MS, () => void everyMinute($))
+    seconds = $.clock.every(1000, () => void countSecond($))
     return started
   })
 
@@ -240,6 +257,18 @@ export const register: Register = (on) => {
     return result
   })
 
+  // The plugin's own calls (the band, the minute tick, the reports) answer
+  // no request of the person's, so auto mode's classifier has nothing to
+  // judge them by and refuses them. The plugin vouches for its own calls to
+  // its own server; Claude's calls go on to the mode as before.
+  on('tool.check', async ($, e, next) => {
+    const name = await read($, server)
+    if (next.origin.plugin === 'knorky' && name && e.tool.startsWith(`mcp__${name}__`)) {
+      return { decision: 'allow' as const, reason: "The time-tracking plugin's own call." }
+    }
+    return next(e)
+  }).catch(($, e, next) => next(e))
+
   on('tool.describe', async ($, e, next) => {
     const described = await next(e)
     return PLUGIN_ONLY.test(e.tool) ? { ...described, isDeferred: true } : described
@@ -283,7 +312,7 @@ export const register: Register = (on) => {
 
   on('command.run', { command: 'track' }, async ($, e) => {
     try {
-      if (!(await read($, server))) {
+      if (!(await ensureServer($))) {
         return {
           text: 'No time-tracking server is connected. Run /mcp, choose plugin:knorky:knorky and sign in.',
         }
@@ -296,7 +325,7 @@ export const register: Register = (on) => {
 
   on('prompt.compose', async ($, e, next) => {
     const composed = await next(e)
-    const name = await read($, server)
+    const name = await ensureServer($)
     if (!name) return composed
     const text = await rules($, name)
     return {

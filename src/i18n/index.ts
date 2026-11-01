@@ -735,6 +735,9 @@ const en = {
     dateFormat: 'Date format',
     dateFormatDesc: 'How dates are shown throughout the app.',
     showDatesAs: 'Show dates as',
+    dateAuto: 'Automatic (app language)',
+    dateEu: 'European',
+    dateUs: 'US',
     showTimesAs: 'Show times as',
     timeFormatDesc: 'Clock times, such as when an entry started.',
     timeAuto: 'Automatic (app language)',
@@ -1416,7 +1419,7 @@ const en = {
       text: `This version of ${APP_NAME} and the sync server don’t match. Changes made now stay on this device until ${APP_NAME} is updated.`,
       waiting:
         'No changes are waiting. | {n} change is waiting to upload. | {n} changes are waiting to upload.',
-      reload: 'Load the new version',
+      webText: `${APP_NAME} is being updated. Your changes are saved in this browser and upload as soon as it’s done.`,
       details: 'Details',
     },
     // the web app's launch, held while its changes go up before a rebuild
@@ -2398,6 +2401,9 @@ const de: typeof en = {
     dateFormat: 'Datumsformat',
     dateFormatDesc: 'Wie Daten in der App angezeigt werden.',
     showDatesAs: 'Daten anzeigen als',
+    dateAuto: 'Automatisch (App-Sprache)',
+    dateEu: 'Europäisch',
+    dateUs: 'US',
     showTimesAs: 'Uhrzeiten anzeigen als',
     timeFormatDesc: 'Uhrzeiten, etwa wann ein Eintrag begann.',
     timeAuto: 'Automatisch (App-Sprache)',
@@ -3095,7 +3101,7 @@ const de: typeof en = {
       text: `Diese Version von ${APP_NAME} und der Sync-Server passen nicht zusammen. Was du jetzt änderst, bleibt auf diesem Gerät, bis ${APP_NAME} aktualisiert ist.`,
       waiting:
         'Es wartet keine Änderung. | {n} Änderung wartet auf das Hochladen. | {n} Änderungen warten auf das Hochladen.',
-      reload: 'Neue Version laden',
+      webText: `${APP_NAME} wird gerade aktualisiert. Deine Änderungen sind in diesem Browser gespeichert und werden hochgeladen, sobald es fertig ist.`,
       details: 'Details',
     },
     upgrade: {

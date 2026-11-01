@@ -6,6 +6,12 @@ import { useSyncStore, type SyncStatusView } from '@/stores/sync'
 import { useUiStore } from '@/stores/ui'
 import SyncPausedBanner from './SyncPausedBanner.vue'
 
+const env = vi.hoisted(() => ({ desktop: true }))
+vi.mock('@/storage', async () => {
+  const actual = await vi.importActual<typeof import('@/storage')>('@/storage')
+  return { ...actual, isTauri: () => env.desktop }
+})
+
 const PAUSED: SyncStatusView = {
   state: 'paused',
   uploading: false,
@@ -16,7 +22,8 @@ const PAUSED: SyncStatusView = {
   message: 'update the app',
 }
 
-function setup(status: Partial<SyncStatusView> | null, signedIn = true) {
+function setup(status: Partial<SyncStatusView> | null, signedIn = true, desktop = true) {
+  env.desktop = desktop
   setActivePinia(createPinia())
   const account = useAccountStore()
   account.account = signedIn
@@ -24,9 +31,8 @@ function setup(status: Partial<SyncStatusView> | null, signedIn = true) {
     : null
   const sync = useSyncStore()
   sync.status = status === null ? null : { ...PAUSED, ...status }
-  const reload = vi.fn()
-  const wrapper = mount(SyncPausedBanner, { props: { reload } })
-  return { wrapper, reload }
+  const wrapper = mount(SyncPausedBanner)
+  return { wrapper }
 }
 
 describe('SyncPausedBanner', () => {
@@ -59,15 +65,29 @@ describe('SyncPausedBanner', () => {
     expect(setup(null).wrapper.find('[data-test="sync-paused-banner"]').exists()).toBe(false)
   })
 
-  it('loads the new version on the web, and opens the sync details', async () => {
-    const { wrapper, reload } = setup({})
+  it('opens the sync details on the desktop, which has no page to load again', async () => {
+    const { wrapper } = setup({})
     const ui = useUiStore()
     ui.openSyncPanel = vi.fn()
 
-    await wrapper.get('[data-test="sync-paused-reload"]').trigger('click')
     await wrapper.get('[data-test="sync-paused-details"]').trigger('click')
 
-    expect(reload).toHaveBeenCalledTimes(1)
     expect(ui.openSyncPanel).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('[data-test="sync-paused-reload"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="sync-paused-banner"]').attributes('role')).toBe('alert')
+  })
+
+  // In a browser nobody can update anything: the server is the one behind,
+  // mid-deploy, so the web app says so calmly and asks nothing.
+  it('is a calm hint on the web, with nothing to do', () => {
+    const { wrapper } = setup({}, true, false)
+
+    const banner = wrapper.get('[data-test="sync-paused-banner"]')
+    expect(banner.text()).toBe(
+      'Knorky is being updated. Your changes are saved in this browser and upload as soon as it’s done.',
+    )
+    expect(banner.classes()).toContain('hint')
+    expect(banner.attributes('role')).toBe('status')
+    expect(wrapper.findAll('button')).toHaveLength(0)
   })
 })

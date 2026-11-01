@@ -55,7 +55,7 @@ const rows = computed(() =>
       tagName: (id) => tags.lookup.get(id)?.name ?? null,
       fieldLabel: (id) => taskFields.lookup.get(id)?.label ?? null,
       time: fmt.time,
-      date: (iso) => formatDate(iso, settings.dateFormat),
+      date: (iso) => formatDate(iso, settings.dateFormat, settings.locale),
     }),
     details: rejectionDetails(newest),
     restorable: newest.localRow !== null,

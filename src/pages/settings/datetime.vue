@@ -5,6 +5,7 @@ import SettingRow from '@/components/settings/SettingRow.vue'
 import { formatDuration } from '@/utils/duration'
 import { formatMoney } from '@/utils/money'
 import { formatTimeOfDay } from '@/utils/timeOfDay'
+import { formatDate, type DateFormat } from '@/utils/datetime'
 import {
   DURATION_FORMATS,
   NUMBER_FORMATS,
@@ -18,6 +19,9 @@ const settings = useSettingsStore()
 // the list can never drift from what the app will actually show.
 const SAMPLE_MS = 90 * 60_000 // 1h 30m
 const SAMPLE_AT = new Date(2026, 0, 1, 13, 5).toISOString()
+
+const dateExample = (format: Exclude<DateFormat, 'auto'>) =>
+  formatDate(SAMPLE_AT, format, settings.locale)
 
 const timeExample = (setting: '24h' | '12h') =>
   formatTimeOfDay(SAMPLE_AT, { hourCycle: resolveHourCycle(setting), locale: settings.locale })
@@ -51,9 +55,10 @@ const autoNumberExample = computed(() => formatMoney(123456, 'EUR', resolveNumbe
       desc-key="settings.dateFormatDesc"
     >
       <select v-model="settings.dateFormat" data-test="date-format">
-        <option value="iso">ISO 8601 — 2026-06-09</option>
-        <option value="eu">European — 09.06.2026</option>
-        <option value="us">US — 06/09/2026</option>
+        <option value="auto">{{ $t('settings.dateAuto') }}</option>
+        <option value="iso">ISO 8601 — {{ dateExample('iso') }}</option>
+        <option value="eu">{{ $t('settings.dateEu') }} — {{ dateExample('eu') }}</option>
+        <option value="us">{{ $t('settings.dateUs') }} — {{ dateExample('us') }}</option>
       </select>
     </SettingRow>
 

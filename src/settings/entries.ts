@@ -130,7 +130,8 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     sectionId: 'datetime',
     labelKey: 'settings.showDatesAs',
     descKey: 'settings.dateFormatDesc',
-    keywords: ['ISO 8601', 'European', 'US'],
+    keywordKeys: ['settings.dateAuto', 'settings.dateEu'],
+    keywords: ['ISO 8601', 'US'],
   },
   {
     id: 'time-format',

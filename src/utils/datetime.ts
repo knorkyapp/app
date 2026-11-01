@@ -20,8 +20,9 @@ export function localDateStartToIso(date: string): string {
   return new Date(`${date}T00:00`).toISOString()
 }
 
-/** Supported display date formats. */
-export type DateFormat = 'iso' | 'eu' | 'us'
+/** Supported display date formats; `auto` follows the app language. */
+export type DateFormat = 'auto' | 'iso' | 'eu' | 'us'
+export const DATE_FORMATS: DateFormat[] = ['auto', 'iso', 'eu', 'us']
 
 /**
  * Locale-aware relative day: "today", "yesterday", "3 days ago", "2 weeks ago",
@@ -125,8 +126,16 @@ export function todayRange(now: Date = new Date(clockNow())): { from: string; to
 }
 
 /** Format a date (local time) per the chosen format. Default ISO 8601 (YYYY-MM-DD). */
-export function formatDate(input: string, format: DateFormat = 'iso'): string {
+export function formatDate(input: string, format: DateFormat = 'iso', locale = 'en'): string {
   const d = new Date(input)
+  // the language's own numeric date: 30.10.2026 in German, 10/30/2026 in English
+  if (format === 'auto') {
+    return new Intl.DateTimeFormat(locale, {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    }).format(d)
+  }
   const y = String(d.getFullYear())
   const m = pad(d.getMonth() + 1)
   const day = pad(d.getDate())
