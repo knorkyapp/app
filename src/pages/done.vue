@@ -97,7 +97,8 @@ const pageData = computed(() =>
 )
 
 const totalFor = (task: Task) => fmt.duration((tasks.totals.get(task.id) ?? 0) * 1000)
-const dateFor = (task: Task) => formatDate(doneDate(task, tasks.lastWorked), settings.dateFormat)
+const dateFor = (task: Task) =>
+  formatDate(doneDate(task, tasks.lastWorked), settings.dateFormat, settings.locale)
 
 // the Project column shows whenever no single project is selected; once the
 // filter narrows to one, every row would just repeat that same name

@@ -124,7 +124,7 @@ describe('ReportEntryTable', () => {
   it('sorts entries newest first', () => {
     const wrapper = mountEntryTable()
     const rows = wrapper.findAll('[data-test="entry-row"]')
-    expect(rows[0].text()).toContain('2026-08-12')
+    expect(rows[0].text()).toContain('08/12/2026')
   })
 
   it('stacks client and project into one column', () => {

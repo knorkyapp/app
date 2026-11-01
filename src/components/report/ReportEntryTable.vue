@@ -42,7 +42,9 @@ const rows = computed(() =>
            here would silently retarget whatever the user believes they're
            changing. -->
       <tr v-for="{ entry, meta } in rows" :key="entry.id" data-test="entry-row">
-        <td class="date">{{ formatDate(entry.startTime, settings.dateFormat) }}</td>
+        <td class="date">
+          {{ formatDate(entry.startTime, settings.dateFormat, settings.locale) }}
+        </td>
         <td class="who-cell">
           <div class="who" data-test="entry-client-project">
             <span>{{ meta?.client?.name ?? '—' }}</span>

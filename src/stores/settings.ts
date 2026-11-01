@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
-import type { DateFormat } from '@/utils/datetime'
+import { DATE_FORMATS, type DateFormat } from '@/utils/datetime'
 import {
   isTimeFormat,
   isDurationFormat,
@@ -82,7 +82,7 @@ export type WorkGoalBar = 'catchUp' | 'week'
 
 export const useSettingsStore = defineStore('settings', () => {
   const idleThresholdMinutes = ref(5)
-  const dateFormat = ref<DateFormat>('iso')
+  const dateFormat = ref<DateFormat>('auto') // dates: app language's own, or a fixed format
   const timeFormat = ref<TimeFormat>('auto') // clock times: locale default, 24 h or 12 h
   const durationFormat = ref<DurationFormat>('hm') // totals: "1h 30m", "1:30" or "1.50"
   const numberFormat = ref<NumberFormat>('auto') // separators for amounts and decimal hours
@@ -352,7 +352,7 @@ export const useSettingsStore = defineStore('settings', () => {
     const idle = await settingsPersistence.get<number>(IDLE_KEY)
     if (typeof idle === 'number' && idle > 0) idleThresholdMinutes.value = idle
     const df = await settingsPersistence.get<DateFormat>(DATE_KEY)
-    if (df === 'iso' || df === 'eu' || df === 'us') dateFormat.value = df
+    if (df && DATE_FORMATS.includes(df)) dateFormat.value = df
     const tf = await settingsPersistence.get<string>(TIME_FORMAT_KEY)
     if (isTimeFormat(tf)) timeFormat.value = tf
     const dfmt = await settingsPersistence.get<string>(DURATION_FORMAT_KEY)

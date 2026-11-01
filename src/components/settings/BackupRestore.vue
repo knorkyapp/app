@@ -20,7 +20,7 @@ const picker = ref<HTMLInputElement | null>(null)
 
 const takenAt = computed(() => {
   const at = restore.summary.value?.createdAt
-  return at ? `${formatDate(at, settings.dateFormat)} ${fmt.time(at)}` : ''
+  return at ? `${formatDate(at, settings.dateFormat, settings.locale)} ${fmt.time(at)}` : ''
 })
 
 const busy = computed(

@@ -16,6 +16,11 @@ page.
 - The "Breaks" switch in Settings → Tracking now applies on all your
   devices. Your AI assistant starts a break only while it is on; otherwise
   it stops your timers.
+- Dates now follow the app's language by default: 30.10.2026 in German,
+  10/30/2026 in English. ISO, European and US stay available in Settings →
+  Date, time & numbers.
+- A task's details show when it was created right below today's tracked
+  time, instead of near the bottom.
 
 ## 0.4.0 — 2026-10-30
 
