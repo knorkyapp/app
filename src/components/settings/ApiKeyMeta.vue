@@ -8,7 +8,7 @@ import { formatDate } from '@/utils/datetime'
 defineProps<{ apiKey: ApiKey }>()
 
 const settings = useSettingsStore()
-const day = (at: string) => formatDate(at, settings.dateFormat)
+const day = (at: string) => formatDate(at, settings.dateFormat, settings.locale)
 </script>
 
 <template>

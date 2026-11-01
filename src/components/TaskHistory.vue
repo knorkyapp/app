@@ -80,7 +80,7 @@ const rows = computed<(DayRow | EntryRow)[]>(() => {
       day = {
         type: 'day',
         key,
-        label: formatDate(e.startTime, settings.dateFormat),
+        label: formatDate(e.startTime, settings.dateFormat, settings.locale),
         weekday: weekdayOf(e.startTime),
         totalMs: 0,
         running: false,
@@ -122,7 +122,7 @@ const deleteMessage = computed(() => {
   const e = row.entry
   return t('taskInfo.deleteEntryDesc', {
     duration: fmt.duration(entryMs(e)),
-    date: formatDate(e.startTime, settings.dateFormat),
+    date: formatDate(e.startTime, settings.dateFormat, settings.locale),
     range: `${timeOfDay(e.startTime)}–${timeOfDay(e.endTime ?? e.startTime)}`,
   })
 })
@@ -229,7 +229,7 @@ async function retime(row: DayRow | EntryRow, targetMs: number): Promise<void> {
               <span class="entry-weekday" data-test="history-weekday">
                 {{ weekdayOf(row.entry.startTime) }}
               </span>
-              {{ formatDate(row.entry.startTime, settings.dateFormat) }}
+              {{ formatDate(row.entry.startTime, settings.dateFormat, settings.locale) }}
             </span>
             <span class="entry-range">
               {{ timeOfDay(row.entry.startTime) }}–{{

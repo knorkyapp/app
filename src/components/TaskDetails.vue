@@ -220,7 +220,16 @@ async function onTagsChange(tagIds: string[]) {
       <IssueConnect :task="task" @connected="onIssueConnected" />
     </div>
 
-    <TaskTimeField :ms="todayMs" @edit="editingTime = true" />
+    <!-- the task's dates sit with its time, near the top -->
+    <div class="time-block">
+      <TaskTimeField :ms="todayMs" @edit="editingTime = true" />
+      <dl class="meta">
+        <dt>{{ $t('taskInfo.created') }}</dt>
+        <dd data-test="drawer-created">
+          {{ formatDate(task.createdAt, settings.dateFormat, settings.locale) }}
+        </dd>
+      </dl>
+    </div>
 
     <!-- Markdown, rendered until you click into it — the same pipeline issue
          descriptions go through. See MarkdownEditor. No label above it: the
@@ -240,11 +249,11 @@ async function onTagsChange(tagIds: string[]) {
     <TaskHistory :task-id="task.id" :entries="history" @changed="onTimeSaved" />
 
     <dl class="meta">
-      <dt>{{ $t('taskInfo.created') }}</dt>
-      <dd data-test="drawer-created">{{ formatDate(task.createdAt, settings.dateFormat) }}</dd>
       <template v-if="task.done">
         <dt>{{ $t('taskInfo.completed') }}</dt>
-        <dd data-test="task-completed">{{ formatDate(completedIso, settings.dateFormat) }}</dd>
+        <dd data-test="task-completed">
+          {{ formatDate(completedIso, settings.dateFormat, settings.locale) }}
+        </dd>
       </template>
       <TaskAgentWork :task-id="task.id" />
     </dl>
@@ -355,6 +364,15 @@ async function onTagsChange(tagIds: string[]) {
 .status-badge.is-open {
   background: var(--surface-hover);
   color: var(--text-muted);
+}
+.time-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+/* an open task no agent worked on has nothing left in the lower list */
+.meta:empty {
+  display: none;
 }
 .meta {
   display: grid;

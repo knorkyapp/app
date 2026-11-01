@@ -229,7 +229,7 @@ onMounted(async () => {
 
       <div v-for="g in groupedByDay" :key="g.day" class="card stack">
         <div class="row">
-          <h2>{{ formatDate(g.day + 'T00:00', settings.dateFormat) }}</h2>
+          <h2>{{ formatDate(g.day + 'T00:00', settings.dateFormat, settings.locale) }}</h2>
           <span class="total">{{ fmt.duration(g.totalMs) }}</span>
         </div>
 
