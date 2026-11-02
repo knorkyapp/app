@@ -18,6 +18,10 @@ const WORK_MS_MAX = 24 * 60 * 60 * 1000
 const KEEP_MS = 7 * 24 * 60 * 60 * 1000
 /** `work:{session}:{day}:{task|-}`: a row; its day is the match. */
 const ROW_KEY = /^work:.+:(\d{4}-\d{2}-\d{2}):[^:]+$/
+/** `work:{session}:unsent`: the rows a session has still to send. */
+const UNSENT_KEY = /^work:[^:]+:unsent$/
+/** How long a turn's end waits for the server to take the rows. */
+const SEND_WAIT_MS = 3000
 
 type Api = EngineInterface
 
@@ -121,11 +125,11 @@ export async function addStep($: Api, model: string, usage: StepUsage) {
 }
 
 /** The row's totals as `record_agent_work` takes them. */
-async function report($: Api, row: Row) {
+function report(sessionId: string, row: Row) {
   const model = mainModel(row.models)
   return {
     agent: AGENT,
-    session_id: await $.session.id(),
+    session_id: sessionId,
     day: row.day,
     ...(row.task_id ? { task_id: row.task_id } : {}),
     ...(row.project_id ? { project_id: row.project_id } : {}),
@@ -180,13 +184,15 @@ async function closeTurn($: Api, durationMs: number) {
  * waits for the next turn's send.
  */
 async function sendRows($: Api, unsentKey: string) {
+  // the session that counted the rows, which may have ended since
+  const sessionId = unsentKey.split(':')[1] ?? ''
   const toSend = ((await $.store.get(unsentKey)) as string[] | undefined) ?? []
   const sent = new Map<string, number>()
   for (const key of toSend) {
     const row = (await $.store.get(key)) as Row | undefined
     if (!row) continue
     try {
-      await call($, 'record_agent_work', await report($, row))
+      await call($, 'record_agent_work', report(sessionId, row))
       sent.set(key, row.turns)
     } catch (err) {
       $.ui.log(`knorky: agent work not sent yet: ${(err as Error).message}`, { to: 'debug' })
@@ -221,13 +227,24 @@ async function prune($: Api) {
 /**
  * The end of a main-loop turn: its time, one turn and the tokens counted
  * since go to the row of the day it ends on (in the store, at once), and
- * the row's totals so far go to the server in the background.
+ * the rows not yet sent go to the server: this session's, and those an
+ * earlier session could not send before it ended.
+ *
+ * The send runs inside the turn's hook: only there does Claude Code let
+ * the plugin's own call through its permission check. A slow server holds
+ * the hook at most SEND_WAIT_MS; what is not sent by then goes next turn.
  */
 export async function endTurn($: Api, durationMs: number) {
-  const unsentKey = await serially(() => closeTurn($, durationMs))
-  $.clock.after(0, () => {
-    sendRows($, unsentKey).catch((err: Error) =>
-      $.ui.log(`knorky: agent work not sent: ${err.message}`, { to: 'debug' }),
-    )
-  })
+  await serially(() => closeTurn($, durationMs))
+  const lists = (await $.store.keys()).filter((key) => UNSENT_KEY.test(key))
+  const sending = (async () => {
+    for (const list of lists) await sendRows($, list)
+  })().catch((err: Error) =>
+    $.ui.log(`knorky: agent work not sent: ${err.message}`, { to: 'debug' }),
+  )
+  let waited!: () => void
+  const timeout = new Promise<void>((resolve) => (waited = resolve))
+  const timer = $.clock.after(SEND_WAIT_MS, waited)
+  await Promise.race([sending, timeout])
+  timer.cancel()
 }

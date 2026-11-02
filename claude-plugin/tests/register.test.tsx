@@ -782,7 +782,42 @@ function within<T>(promise: Promise<T>) {
   return Promise.race([promise, late])
 }
 
-test('a server that never answers holds neither the turn nor the next step', async ($, on) => {
+test('rows an ended session could not send go with the next turn, as its own', async ($, on) => {
+  const day = dayOf(NOW)
+  const earlier = {
+    day,
+    task_id: 't1',
+    project_id: null,
+    started_at: new Date(NOW - 60_000).toISOString(),
+    last_at: new Date(NOW - 30_000).toISOString(),
+    work_ms: 30_000,
+    turns: 2,
+    input_tokens: 5,
+    output_tokens: 7,
+    cache_read_tokens: 0,
+    cache_write_tokens: 0,
+    models: { 'claude-opus-5-5': 7 },
+  }
+  const store = new Map<string, unknown>([
+    [`work:gone:${day}:t1`, earlier],
+    ['work:gone:unsent', [`work:gone:${day}:t1`]],
+  ])
+  const calls: Call[] = []
+  const clock = engine(on, [], calls, { steps: [usage(1, 1)], store })
+
+  await tracking($)
+  await turn($, 'turn-1', 1, 1000)
+  await clock.settle()
+
+  const sent = reports(calls).map((c) => c.args)
+  expect(sent).toContainEqual(
+    expect.objectContaining({ session_id: 'gone', task_id: 't1', work_ms: 30_000, turns: 2 }),
+  )
+  expect(sent).toContainEqual(expect.objectContaining({ session_id: 'me', task_id: 'new' }))
+  expect(store.has('work:gone:unsent')).toBe(false)
+})
+
+test('a server that never answers holds the turn briefly, never the next step', async ($, on) => {
   const calls: Call[] = []
   const clock = engine(on, [], calls, {
     steps: [usage(100, 10), usage(200, 20)],
@@ -793,6 +828,9 @@ test('a server that never answers holds neither the turn nor the next step', asy
   await $.turn.start({ text: 'work', turnId: 'turn-1' })
   await step($, 'turn-1', 0)
   const ended = $.turn.complete({ ...ANSWERED, durationMs: 3000 })
+  // the send waits inside the hook, where the plugin's own call is let through
+  expect(await within(ended)).toBe('blocked')
+  await clock.advance(3000)
   expect(await within(ended)).not.toBe('blocked')
   await clock.settle()
   expect(reports(calls).length).toBe(1)
@@ -801,6 +839,8 @@ test('a server that never answers holds neither the turn nor the next step', asy
   await $.turn.start({ text: 'more', turnId: 'turn-2' })
   expect(await within(step($, 'turn-2', 0))).not.toBe('blocked')
   const again = $.turn.complete({ ...ANSWERED, turnId: 'turn-2', durationMs: 2000 })
+  await within(again)
+  await clock.advance(3000)
   expect(await within(again)).not.toBe('blocked')
   await clock.settle()
   expect(reports(calls).at(-1)?.args).toMatchObject({ work_ms: 5000, turns: 2, input_tokens: 300 })

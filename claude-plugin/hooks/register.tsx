@@ -278,7 +278,10 @@ export const register: Register = (on) => {
   // follows, and a timer Claude starts becomes this session's task. Agent
   // work is the plugin's to report: Claude's own call of it is refused.
   on('tool.call', async ($, e, next) => {
-    if (PLUGIN_ONLY.test(e.tool)) return { deny: PLUGIN_ONLY_SAYS }
+    // the plugin's own report comes through here too, from endTurn
+    if (PLUGIN_ONLY.test(e.tool) && next.origin.plugin !== 'knorky') {
+      return { deny: PLUGIN_ONLY_SAYS }
+    }
     const name = await read($, server)
     const prefix = name ? `mcp__${name}__` : null
     if (!prefix || !e.tool.startsWith(prefix)) return next(e)
@@ -297,8 +300,10 @@ export const register: Register = (on) => {
     }
     return ran
   }).catch(($, e, next) =>
-    // a failure refuses the agent-work tool still; any other call goes on
-    next.called || !PLUGIN_ONLY.test(e.tool) ? next(e) : { deny: PLUGIN_ONLY_SAYS },
+    // a failure refuses Claude the agent-work tool still; any other call goes on
+    next.called || !PLUGIN_ONLY.test(e.tool) || next.origin.plugin === 'knorky'
+      ? next(e)
+      : { deny: PLUGIN_ONLY_SAYS },
   )
 
   on('tool.call', { tool: 'mcp__knorky__remember_project' }, async ($, e) => {
