@@ -71,6 +71,8 @@ pub async fn tasks(pool: &PgPool, user: &str, args: ListTasks) -> Result<Value, 
             let ms = row.finished_ms + running.get(&row.id).copied().unwrap_or(0);
             let mut out = json!(row);
             out["tracked_minutes"] = json!(minutes(ms));
+            // to the second: a client that counts on between reads stays exact
+            out["tracked_seconds"] = json!(ms / 1000);
             out["tracked_hm"] = json!(hm(ms));
             out["links"] = json!(links.remove(&row.id).unwrap_or_default());
             out

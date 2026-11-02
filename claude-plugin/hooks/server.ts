@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
-import type { Project, Running, SessionTask } from '../types'
+import type { Project, Running, SessionTask, TaskTotal } from '../types'
 import { commitNote } from './git'
 import { claim, sharedWithOthers } from './sessions'
 
@@ -17,7 +17,7 @@ const sessionTask = atom(
   { plugin: 'knorky', key: 'sessionTask' } as const,
   null as SessionTask | null,
 )
-const total = atom({ plugin: 'knorky', key: 'total' } as const, null as string | null)
+const taskTotal = atom({ plugin: 'knorky', key: 'taskTotal' } as const, null as TaskTotal | null)
 
 type Api = EngineInterface
 
@@ -43,16 +43,24 @@ export async function refresh($: Api) {
     await update($, onBreak, () => now.break !== null)
     await update($, breakHm, () => now.break?.hm ?? null)
     await update($, error, () => null)
-    const task = await read($, sessionTask)
+    // the task the band shows: this session's, else the first that runs
+    const first = now.running[0]
+    const task =
+      (await read($, sessionTask)) ?? (first ? { id: first.task_id, title: first.task } : null)
+    let sum: TaskTotal | null = null
     if (task) {
       // Σ, as the app's player shows it: everything tracked on the task
       const found = (await call($, 'list_tasks', { search: task.title, status: 'all' })) as {
         id: string
-        tracked_hm: string
+        tracked_minutes: number
+        tracked_seconds?: number
       }[]
-      const hm = found.find((t) => t.id === task.id)?.tracked_hm ?? null
-      await update($, total, () => hm)
+      const hit = found.find((t) => t.id === task.id)
+      // a server from before `tracked_seconds` counts in whole minutes
+      const seconds = hit ? (hit.tracked_seconds ?? hit.tracked_minutes * 60) : null
+      if (seconds !== null) sum = { taskId: task.id, seconds }
     }
+    await update($, taskTotal, () => sum)
   } catch (e) {
     await update($, error, () => String((e as Error).message ?? e))
   }
