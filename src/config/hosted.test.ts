@@ -135,7 +135,8 @@ describe('where usage statistics and error reports go', () => {
     release()
     expect(posthogConfig()).toEqual({
       key: expect.stringMatching(/^phc_/),
-      host: 'https://eu.i.posthog.com',
+      host: 'https://s.knorky.com',
+      uiHost: 'https://eu.posthog.com',
     })
   })
 
@@ -145,7 +146,7 @@ describe('where usage statistics and error reports go', () => {
       CLIENT_ID: 'web-app',
       API_URL: 'https://api.knorky.com',
     })
-    expect(posthogConfig()?.host).toBe('https://eu.i.posthog.com')
+    expect(posthogConfig()?.host).toBe('https://s.knorky.com')
   })
 
   it('sends nowhere from a build for another server, unless it names its own project', () => {
