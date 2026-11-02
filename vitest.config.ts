@@ -14,6 +14,6 @@ export default defineConfig({
     setupFiles: ['./vitest.setup.ts'],
     // Git-ignored folders hold other checkouts with test runners of their own.
     // The Claude Code plugin's tests run with `claude plugin test`.
-    exclude: [...configDefaults.exclude, 'private/**', 'claude-plugin/**'],
+    exclude: [...configDefaults.exclude, 'private/**'],
   },
 })
