@@ -4,8 +4,8 @@ A plugin for [Claude Code](https://claude.com/claude-code) that tracks the time
 you work with Claude on your Knorky account.
 
 - **A timer above the prompt**, like the app's player: ▶ and ⏸, the task and
-  its project, a clock that counts the task's share while several run, and
-  Σ, the time tracked on the task in all. A **+** adds a paused task back next
+  its project, and Σ, the time tracked on the task in all, in hours and
+  minutes as the app shows it. A **+** adds a paused task back next
   to the timers that run, so the time is split. On a break, ▶ ends it.
 - **Claude tracks by itself.** When you start a piece of work, Claude finds
   the task or creates it, starts its timer and tells you in one line. It does
@@ -113,20 +113,19 @@ Not happy with a task Claude chose? Name the right one: `/track <task>`.
 ## The timer above the prompt
 
 ```
-⏸ Fix the login redirect · Website 0:12:04 Σ 2:40 · +1 split
+⏸ Fix the login redirect · Website Σ 2:40 · +1 split
 ```
 
-| Part                     | What it means                                                       |
-| ------------------------ | ------------------------------------------------------------------- |
-| ⏸                        | Pauses the task: its timer stops, the task stays here               |
-| ▶                        | Starts the task again, alone                                        |
-| +                        | Starts the task again next to the running timers: the time is split |
-| `Fix the login redirect` | This session's task                                                 |
-| `Website`                | Its project                                                         |
-| `0:12:04`                | This timer's time, counting its share while several run             |
-| `Σ 2:40`                 | Everything tracked on the task                                      |
-| `+1 split`               | One more timer runs; the time is split between them                 |
-| `+1 running`             | This task is paused; one other timer runs                           |
+| Part                     | What it means                                                                                                   |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| ⏸                        | Pauses the task: its timer stops, the task stays here                                                           |
+| ▶                        | Starts the task again, alone                                                                                    |
+| +                        | Starts the task again next to the running timers: the time is split                                             |
+| `Fix the login redirect` | This session's task                                                                                             |
+| `Website`                | Its project                                                                                                     |
+| `Σ 2:40`                 | Everything tracked on the task, as in the app; it counts on while the timer runs, by its share when several run |
+| `+1 split`               | One more timer runs; the time is split between them                                                             |
+| `+1 running`             | This task is paused; one other timer runs                                                                       |
 
 On a break the line reads `▶ on a break · 0:15`, and ▶ ends the break. When
 the server reports a problem, the line shows it: `⏱ time tracking: …`.
