@@ -116,19 +116,24 @@ export function feedbackUrl(): string {
 }
 
 /**
- * The hosted PostHog project, in the EU. A project token is public: it can
- * only send events, never read them, and every page that sends carries it.
+ * The hosted PostHog project, in the EU, reached through our own address
+ * (a reverse proxy to PostHog), which blockers of PostHog's own let through.
+ * A project token is public: it can only send events, never read them, and
+ * every page that sends carries it.
  */
 const HOSTED_POSTHOG: PosthogConfig = {
   key: 'phc_CKJgJiC4iN7DtKarVKpMqMMjNw8L2xa7PA5M8RwUDZEb',
-  host: 'https://eu.i.posthog.com',
+  host: 'https://s.knorky.com',
+  uiHost: 'https://eu.posthog.com',
 }
 
 export interface PosthogConfig {
   /** The project token, `phc_…`. */
   key: string
-  /** Where events go: PostHog's ingestion address for the project's region. */
+  /** Where events go: PostHog's ingestion address for the project's region, or a proxy to it. */
   host: string
+  /** PostHog's own app, when `host` is a proxy: its links and toolbar point there. */
+  uiHost?: string
 }
 
 /**

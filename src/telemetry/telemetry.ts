@@ -118,6 +118,7 @@ export function createTelemetry({ config, load = loadPostHog, dev = false }: Tel
       const posthog = await load()
       posthog.init(config.key, {
         api_host: config.host,
+        ...(config.uiHost ? { ui_host: config.uiHost } : {}),
         defaults: '2026-05-30',
         persistence: 'localStorage',
         person_profiles: 'identified_only',
