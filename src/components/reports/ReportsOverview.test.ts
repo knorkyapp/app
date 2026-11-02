@@ -82,6 +82,21 @@ describe('ReportsOverview', () => {
     expect(wrapper.text()).not.toMatch(/250[.,]00/)
   })
 
+  it('holds a skeleton until its figures and the agents are read, then shows all at once', async () => {
+    const wrapper = mount(ReportsOverview, {
+      props: { scope: clientScope(null) },
+      global: { plugins: [createPinia()] },
+    })
+    // nothing read yet: the skeleton, and none of the cards in sight
+    expect(wrapper.find('[data-test="skeleton"]').exists()).toBe(true)
+    const body = () => wrapper.get('[data-test="overview-body"]').element as HTMLElement
+    expect(body().style.display).toBe('none')
+
+    await flushPromises()
+    expect(wrapper.find('[data-test="skeleton"]').exists()).toBe(false)
+    expect(body().style.display).toBe('')
+  })
+
   it('filters to a single client when given an id', async () => {
     const wrapper = mount(ReportsOverview, {
       props: { scope: clientScope(acmeId) },

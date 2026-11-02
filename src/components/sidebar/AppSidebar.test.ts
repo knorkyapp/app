@@ -94,6 +94,8 @@ describe('AppSidebar on a phone', () => {
     workspaces.items = [ws]
     workspaces.allItems = [ws]
     workspaces.loaded = true
+    useClientsStore().loaded = true
+    useProjectsStore().loaded = true
     ui.openDrawer()
     await flushPromises()
 
@@ -126,6 +128,27 @@ describe('AppSidebar workspace hint', () => {
     await flushPromises()
     return wrapper
   }
+
+  it('holds its place until workspaces, clients and projects are all read', async () => {
+    const { wrapper } = await mountSidebar()
+    const workspaces = useWorkspacesStore()
+    workspaces.items = [ws]
+    workspaces.allItems = [ws]
+    workspaces.loaded = true
+    const clients = useClientsStore()
+    clients.items = [{ id: 'c1', name: 'Acme', color: '#ff0000', workspaceId: 'w1' } as never]
+    clients.loaded = true
+    await flushPromises()
+
+    // the projects are not read yet: no list that grows row by row
+    expect(wrapper.find('[data-test="skeleton"]').exists()).toBe(true)
+    expect(wrapper.text()).not.toContain('Acme')
+
+    useProjectsStore().loaded = true
+    await flushPromises()
+    expect(wrapper.find('[data-test="skeleton"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Acme')
+  })
 
   it('says a workspace is empty only when it has neither clients nor projects', async () => {
     expect((await withProjects([])).text()).toContain('No projects or clients here yet.')
@@ -201,6 +224,8 @@ describe('AppSidebar workspace hint', () => {
     workspaces.items = []
     workspaces.allItems = []
     workspaces.loaded = true
+    useClientsStore().loaded = true
+    useProjectsStore().loaded = true
     await flushPromises()
     const link = wrapper.find('[data-test="sidebar-new-workspace"]')
     expect(link.text()).toBe('New workspace')

@@ -65,8 +65,11 @@ function selectTracked(projectId: string | null | undefined): boolean {
  * A selection of something that is gone counts as none: deleted on another
  * device, or with all of the account's data, it would leave the app on
  * nothing, with no name to show in the title bar.
+ *
+ * Done when the promise resolves: where time was tracked last is read from
+ * storage first, the first time.
  */
-export function restoreScope(): void {
+export async function restoreScope(): Promise<void> {
   const view = useViewStore()
   const clients = useClientsStore()
   const projects = useProjectsStore()
@@ -74,8 +77,8 @@ export function restoreScope(): void {
   if (loading.clients.value || loading.projects.value) return
   if (view.lastTrackedProjectId === undefined) {
     // read only now: after a sign-in, the time entries come with the download
-    void readLastTracked().then(restoreScope)
-    return
+    await readLastTracked()
+    return restoreScope()
   }
   const clientId = view.selectedClientId
   const looseId = view.selectedLooseProjectId
