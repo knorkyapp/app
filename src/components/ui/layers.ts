@@ -5,6 +5,10 @@
 /** An ordinary dialog, over the page and its panels. */
 export const MODAL_LAYER = 50
 
+/** A search palette (TaskSearch, TaskPickerModal): over ordinary dialogs, since the
+ *  task picker also opens from inside one (adding time to a day). */
+export const PICKER_LAYER = 80
+
 /** A confirmation: above the app's dropdowns, not with the ordinary dialogs.
  *  A confirmation is raised *from* something — often a menu item — and that
  *  something must not end up painted over it: the first click then lands on

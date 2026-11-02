@@ -253,6 +253,12 @@ export const STATES = [
     reset: [{ target: 'ReportsOverview.vue', key: 'adding', value: null }],
   },
   {
+    name: 'search',
+    route: '/',
+    set: [{ target: 'store:ui', key: 'searchOpen', value: true }],
+    reset: [{ target: 'store:ui', key: 'searchOpen', value: false }],
+  },
+  {
     name: 'feedback',
     route: '/',
     set: [{ target: 'SidebarFeedback.vue', key: 'open', value: true }],

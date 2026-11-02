@@ -1,28 +1,19 @@
-import { describe, it, expect, beforeEach } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { enableAutoUnmount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { createI18n } from 'vue-i18n'
 import DayTasksModal from './DayTasksModal.vue'
+import { mountAttached, pressEscape, pressTab, settle } from './ui/dialogTesting'
+
+// A dialog left mounted would still answer Escape and hold the focus.
+enableAutoUnmount(afterEach)
 
 const H = 3_600_000
-
-const i18n = createI18n({
-  legacy: false,
-  locale: 'en',
-  messages: {
-    en: {
-      common: { close: 'Close' },
-      dashboard: { dayTasksEmpty: 'No tasks tracked on this day.' },
-    },
-  },
-})
 
 const day = { key: '2026-07-13', date: '2026-07-13', ms: 5 * H }
 
 function mountModal(rows: Array<{ taskId: string; title: string; ms: number }>) {
-  return mount(DayTasksModal, {
-    props: { day, rows },
-    global: { plugins: [i18n] },
+  return mountAttached(DayTasksModal, {
+    props: { day, rows }, // the app's own i18n is installed for every test (vitest.setup.ts)
   })
 }
 
@@ -56,5 +47,53 @@ describe('DayTasksModal', () => {
     const wrapper = mountModal([])
     expect(wrapper.find('[data-test="day-tasks-empty"]').exists()).toBe(true)
     expect(wrapper.findAll('[data-test="day-task-row"]')).toHaveLength(0)
+  })
+})
+
+describe('DayTasksModal, keyboard', () => {
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  async function openFrom(opener: HTMLElement) {
+    document.body.appendChild(opener)
+    opener.focus()
+    const wrapper = mountModal([
+      { taskId: 't1', title: 'Build', ms: 2 * H },
+      { taskId: 't2', title: 'Design', ms: 1 * H },
+    ])
+    await settle()
+    return wrapper
+  }
+
+  it('is a dialog named by its title (the date and the total)', async () => {
+    await openFrom(document.createElement('button'))
+    const dlg = document.querySelector('[data-test="day-tasks-modal"]')!
+    expect(dlg.getAttribute('role')).toBe('dialog')
+    const name = document.getElementById(dlg.getAttribute('aria-labelledby')!)?.textContent
+    expect(name).toContain('July')
+    expect(name).toContain('5h 0m')
+  })
+
+  it('keeps Tab inside, in both directions', async () => {
+    const wrapper = await openFrom(document.createElement('button'))
+    const rows = wrapper.findAll('[data-test="day-task-row"]')
+    const last = rows[rows.length - 1].element as HTMLElement
+    const close = wrapper.get('[data-test="day-tasks-close"]').element as HTMLElement
+    last.focus()
+    pressTab(last)
+    expect(document.activeElement).toBe(close)
+    pressTab(close, { shift: true })
+    expect(document.activeElement).toBe(last)
+  })
+
+  it('closes on Escape and gives the focus back to what opened it', async () => {
+    const opener = document.createElement('button')
+    const wrapper = await openFrom(opener)
+    pressEscape(wrapper.get('[data-test="day-task-row"]').element)
+    await settle()
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    wrapper.unmount()
+    expect(document.activeElement).toBe(opener)
   })
 })

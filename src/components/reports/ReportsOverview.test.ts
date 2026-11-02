@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import { createMemoryAdapter, type MemoryRepository } from '@/storage/memoryAdapter'
@@ -8,6 +8,10 @@ import { useClientsStore } from '@/stores/clients'
 import { localDateKey } from '@/utils/contributions'
 import ReportsOverview from './ReportsOverview.vue'
 import { clientScope } from '@/utils/reportScope'
+import { mountAttached } from '@/components/ui/dialogTesting'
+
+// A dialog left mounted would still answer Escape and hold the focus.
+enableAutoUnmount(afterEach)
 
 async function seedEntry(taskId: string, hours: number) {
   const repo = await getRepository()
@@ -67,7 +71,7 @@ describe('ReportsOverview', () => {
   })
 
   it('aggregates all clients when clientId is null', async () => {
-    const wrapper = mount(ReportsOverview, {
+    const wrapper = mountAttached(ReportsOverview, {
       props: { scope: clientScope(null) },
       global: { plugins: [createPinia()] },
     })
@@ -83,7 +87,7 @@ describe('ReportsOverview', () => {
   })
 
   it('holds a skeleton until its figures and the agents are read, then shows all at once', async () => {
-    const wrapper = mount(ReportsOverview, {
+    const wrapper = mountAttached(ReportsOverview, {
       props: { scope: clientScope(null) },
       global: { plugins: [createPinia()] },
     })
@@ -98,7 +102,7 @@ describe('ReportsOverview', () => {
   })
 
   it('filters to a single client when given an id', async () => {
-    const wrapper = mount(ReportsOverview, {
+    const wrapper = mountAttached(ReportsOverview, {
       props: { scope: clientScope(acmeId) },
       global: { plugins: [createPinia()] },
     })
@@ -111,7 +115,7 @@ describe('ReportsOverview', () => {
   })
 
   it('switches the Activity view between graph and calendar', async () => {
-    const wrapper = mount(ReportsOverview, {
+    const wrapper = mountAttached(ReportsOverview, {
       props: { scope: clientScope(null) },
       global: {
         plugins: [createPinia()],
@@ -131,7 +135,7 @@ describe('ReportsOverview', () => {
   })
 
   it('opens the add-time form from a day in its calendar', async () => {
-    const wrapper = mount(ReportsOverview, {
+    const wrapper = mountAttached(ReportsOverview, {
       props: { scope: clientScope(null) },
       global: {
         plugins: [createPinia()],
@@ -163,7 +167,7 @@ async function mountView(clientId: string) {
   const pinia = createPinia()
   setActivePinia(pinia)
   await useClientsStore().loadAll()
-  const wrapper = mount(ReportsOverview, {
+  const wrapper = mountAttached(ReportsOverview, {
     props: { scope: clientScope(clientId) },
     global: { plugins: [pinia, router], stubs: { CalendarView: true, ContributionGraph: true } },
   })
@@ -231,7 +235,7 @@ describe('ReportsOverview month report navigation', () => {
   async function mountWithReportRouter(clientId: string | null) {
     const pinia = createPinia()
     setActivePinia(pinia)
-    const wrapper = mount(ReportsOverview, {
+    const wrapper = mountAttached(ReportsOverview, {
       props: { scope: clientScope(clientId) },
       global: {
         plugins: [pinia, reportRouter],

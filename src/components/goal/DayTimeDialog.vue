@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useSettingsStore } from '@/stores/settings'
+import { DialogTitle } from 'reka-ui'
 import DurationInput from '@/components/DurationInput.vue'
+import AppDialog from '@/components/ui/AppDialog.vue'
 
 // A day's own time in the month plan: how long the user wants to work on it.
 // The rest of the month's goal is spread over the other working days.
@@ -20,6 +22,7 @@ const emit = defineEmits<{ save: [minutes: number | null]; cancel: [] }>()
 const MAX_MS = 24 * 3_600_000
 const settings = useSettingsStore()
 
+const form = ref<HTMLFormElement | null>(null)
 const ms = ref<number | null>(props.ownMinutes === null ? props.planMs : props.ownMinutes * 60_000)
 
 const title = computed(() =>
@@ -38,21 +41,14 @@ function save() {
 
 <template>
   <Teleport to="body">
-    <div
-      class="overlay"
-      data-test="day-time-overlay"
-      @click.self="emit('cancel')"
-      @keyup.escape="emit('cancel')"
+    <AppDialog
+      max-width="380px"
+      overlay-test="day-time-overlay"
+      :initial-focus="() => form?.querySelector('input')"
+      @close="emit('cancel')"
     >
-      <form
-        class="dialog card stack"
-        role="dialog"
-        aria-modal="true"
-        :aria-label="title"
-        data-test="day-time-dialog"
-        @submit.prevent="save"
-      >
-        <h2>{{ title }}</h2>
+      <form ref="form" class="stack" data-test="day-time-dialog" @submit.prevent="save">
+        <DialogTitle as="h2">{{ title }}</DialogTitle>
         <p class="muted">{{ $t('goal.dayTimeIntro') }}</p>
         <DurationInput
           v-model="ms"
@@ -84,24 +80,11 @@ function save() {
           </button>
         </div>
       </form>
-    </div>
+    </AppDialog>
   </Teleport>
 </template>
 
 <style scoped>
-.overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(20, 28, 44, 0.45);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 50;
-}
-.dialog {
-  max-width: 380px;
-  width: calc(100% - var(--space-8));
-}
 h2 {
   margin: 0;
 }

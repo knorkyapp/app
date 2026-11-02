@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
@@ -16,6 +16,10 @@ import { useSyncStore, type SyncStatusView } from '@/stores/sync'
 import { useAccountStore } from '@/stores/account'
 import App from './App.vue'
 import { settingKey } from '@/config/app'
+import { mountAttached } from '@/components/ui/dialogTesting'
+
+// A dialog left mounted would still answer Escape and hold the focus.
+enableAutoUnmount(afterEach)
 
 // The real idle watcher listens for a Rust event and is a no-op outside the
 // desktop shell, so under jsdom App's idle handler would never run. Stand in
@@ -73,7 +77,7 @@ describe('App sidebar entity settings shortcut', () => {
   async function mountApp() {
     await router.push('/')
     await router.isReady()
-    const wrapper = mount(App, { global: { plugins: [pinia, router] } })
+    const wrapper = mountAttached(App, { global: { plugins: [pinia, router] } })
     await flushPromises()
     return wrapper
   }
@@ -123,7 +127,7 @@ describe('App closed-gap prompt reconciles only this device’s own timer', () =
   async function mountApp() {
     await router.push('/')
     await router.isReady()
-    const wrapper = mount(App, { global: { plugins: [pinia, router] } })
+    const wrapper = mountAttached(App, { global: { plugins: [pinia, router] } })
     await flushPromises()
     return wrapper
   }
@@ -189,7 +193,7 @@ describe('App idle prompt reconciles only this device’s own timer', () => {
   async function mountApp() {
     await router.push('/')
     await router.isReady()
-    const wrapper = mount(App, { global: { plugins: [pinia, router] } })
+    const wrapper = mountAttached(App, { global: { plugins: [pinia, router] } })
     await flushPromises()
     return wrapper
   }
@@ -262,7 +266,7 @@ describe('App sidebar width', () => {
   async function mountApp() {
     await router.push('/')
     await router.isReady()
-    const wrapper = mount(App, { global: { plugins: [pinia, router] } })
+    const wrapper = mountAttached(App, { global: { plugins: [pinia, router] } })
     await flushPromises()
     return wrapper
   }
@@ -340,7 +344,7 @@ describe('App wires up the remote timer discovery beat', () => {
   async function mountApp() {
     await router.push('/')
     await router.isReady()
-    const wrapper = mount(App, { global: { plugins: [pinia, router] } })
+    const wrapper = mountAttached(App, { global: { plugins: [pinia, router] } })
     // flushPromises schedules on a real macrotask, which fake timers now
     // intercept — advance past it instead so pending init() work resolves.
     await vi.advanceTimersByTimeAsync(0)
@@ -404,7 +408,7 @@ describe('App defers the default workspace to the sync gate', () => {
   async function mountApp() {
     await router.push('/')
     await router.isReady()
-    const wrapper = mount(App, { global: { plugins: [pinia, router] } })
+    const wrapper = mountAttached(App, { global: { plugins: [pinia, router] } })
     await flushPromises()
     return wrapper
   }

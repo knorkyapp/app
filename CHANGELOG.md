@@ -12,7 +12,9 @@ page.
   "start your first task" when you have tasks.
 - Dialogs behave better with the keyboard: Tab stays inside the open
   dialog, Escape closes it, and when it closes you are back where you
-  were before it opened.
+  were before it opened. This includes adding time to a day, a day's task
+  list, a day's own time in the month plan, the task search and the "you
+  were away" question, which Escape never answers for you.
 
 ## 0.5.0 — 2026-11-02
 

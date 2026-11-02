@@ -1,11 +1,15 @@
-import { describe, it, expect, beforeEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { useTasksStore } from '@/stores/tasks'
 import { useProjectsStore } from '@/stores/projects'
 import { useClientsStore } from '@/stores/clients'
 import { i18n } from '@/i18n'
 import TaskPickerModal from './TaskPickerModal.vue'
+import { mountAttached, pressEscape, pressTab, settle } from '@/components/ui/dialogTesting'
+
+// A dialog left mounted would still answer Escape and hold the focus.
+enableAutoUnmount(afterEach)
 import type { Client, Project, Task } from '@/domain/types'
 
 function task(id: string, title: string, done = false): Task {
@@ -75,7 +79,7 @@ function seed(): Pinia {
 
 async function mountPicker(selectedIds: string[] = []) {
   const pinia = seed()
-  const wrapper = mount(TaskPickerModal, {
+  const wrapper = mountAttached(TaskPickerModal, {
     props: { selectedIds },
     global: { plugins: [pinia] },
   })
@@ -151,8 +155,10 @@ describe('TaskPickerModal', () => {
 
   it('closes on Escape and on a scrim click', async () => {
     const onEscape = await mountPicker()
-    await onEscape.find('[data-test="task-picker-input"]').trigger('keyup', { key: 'Escape' })
+    pressEscape(onEscape.get('[data-test="task-picker-input"]').element)
+    await settle()
     expect(onEscape.emitted('close')).toHaveLength(1)
+    onEscape.unmount()
 
     const onScrim = await mountPicker()
     await onScrim.find('[data-test="task-picker"]').trigger('click')
@@ -189,5 +195,49 @@ describe('TaskPickerModal', () => {
     } finally {
       i18n.global.locale.value = 'en'
     }
+  })
+})
+
+describe('TaskPickerModal, keyboard', () => {
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  async function openFrom(opener: HTMLElement) {
+    document.body.appendChild(opener)
+    opener.focus()
+    const wrapper = await mountPicker()
+    await settle()
+    return wrapper
+  }
+
+  it('is a dialog named by its title, with the cursor in the search field', async () => {
+    const wrapper = await openFrom(document.createElement('button'))
+    const dlg = document.querySelector('[role="dialog"]')!
+    expect(document.getElementById(dlg.getAttribute('aria-labelledby')!)?.textContent).toBe(
+      i18n.global.t('report.taskPicker.title'),
+    )
+    expect(document.activeElement).toBe(wrapper.get('[data-test="task-picker-input"]').element)
+  })
+
+  it('keeps Tab inside: from the last result it comes round to the search field', async () => {
+    const wrapper = await openFrom(document.createElement('button'))
+    const results = wrapper.findAll('[data-test="task-picker-result"]')
+    const last = results[results.length - 1].element as HTMLElement
+    last.focus()
+    pressTab(last)
+    expect(document.activeElement).toBe(wrapper.get('[data-test="task-picker-input"]').element)
+    pressTab(document.activeElement!, { shift: true })
+    expect(document.activeElement).toBe(last)
+  })
+
+  it('gives the focus back to what opened it', async () => {
+    const opener = document.createElement('button')
+    const wrapper = await openFrom(opener)
+    pressEscape(wrapper.get('[data-test="task-picker-input"]').element)
+    await settle()
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    wrapper.unmount()
+    expect(document.activeElement).toBe(opener)
   })
 })

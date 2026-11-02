@@ -9,6 +9,8 @@ import { useClientsStore } from '@/stores/clients'
 import { useViewStore } from '@/stores/view'
 import { useUiStore } from '@/stores/ui'
 import IssueBadge from '@/components/IssueBadge.vue'
+import AppDialog from '@/components/ui/AppDialog.vue'
+import { PICKER_LAYER } from '@/components/ui/layers'
 import { matchesTaskQuery } from '@/utils/taskMatch'
 import { useFieldTextMatches } from '@/composables/useFieldTextMatches'
 import type { TaskLink } from '@/storage/Repository'
@@ -128,8 +130,16 @@ watch(
       <Search :size="18" />
     </button>
 
-    <div v-if="ui.searchOpen" class="scrim" @click.self="close">
-      <div class="palette card" role="dialog" aria-modal="true">
+    <AppDialog
+      v-if="ui.searchOpen"
+      bare
+      placement="top"
+      :z-index="PICKER_LAYER"
+      :hidden-title="$t('search.title')"
+      :initial-focus="() => input"
+      @close="close"
+    >
+      <div class="palette card">
         <div class="field">
           <Search :size="18" class="field-icon" />
           <input
@@ -137,7 +147,6 @@ watch(
             v-model="query"
             data-test="search-input"
             :placeholder="$t('search.placeholder')"
-            @keyup.escape="close"
             @keyup.enter="results[0] && go(results[0])"
           />
         </div>
@@ -167,7 +176,7 @@ watch(
           {{ $t('search.noResults') }}
         </p>
       </div>
-    </div>
+    </AppDialog>
   </div>
 </template>
 
@@ -191,16 +200,6 @@ watch(
 .icon-btn:hover {
   background: var(--surface-hover);
   color: var(--text);
-}
-.scrim {
-  position: fixed;
-  inset: 0;
-  background: rgba(20, 28, 44, 0.4);
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  padding-top: 12vh;
-  z-index: 80;
 }
 .palette {
   width: min(560px, calc(100% - var(--space-8)));

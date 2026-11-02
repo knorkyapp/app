@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { flushPromises, enableAutoUnmount } from '@vue/test-utils'
-import { mountAttached } from '@/components/ui/dialogTesting'
+import { mountAttached, pressEscape, pressTab, settle } from '@/components/ui/dialogTesting'
 import { createPinia, setActivePinia } from 'pinia'
+import { createRouter, createMemoryHistory } from 'vue-router'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
 import { i18n } from '@/i18n'
@@ -18,9 +19,16 @@ const local = (d: number, h: number, min = 0) => new Date(2026, 9, d, h, min).to
 let taskId = ''
 let clientId = ''
 
+// The task picker inside asks for the router.
+const router = createRouter({
+  history: createMemoryHistory(),
+  routes: [{ path: '/:any(.*)*', component: { template: '<div />' } }],
+})
+
 async function mountModal(startMinutes = 14 * 60, presetClientId: string | null = null) {
   const wrapper = mountAttached(AddDayTimeModal, {
     props: { dayKey: '2026-10-05', startMinutes, presetClientId },
+    global: { plugins: [router] },
   })
   await flushPromises()
   return wrapper
@@ -81,6 +89,7 @@ describe('AddDayTimeModal', () => {
   it('fills in the duration of a span dragged out in the calendar', async () => {
     const wrapper = mountAttached(AddDayTimeModal, {
       props: { dayKey: '2026-10-05', startMinutes: 9 * 60 + 15, durationMs: 105 * 60_000 },
+      global: { plugins: [router] },
     })
     await flushPromises()
     const value = (sel: string) => (wrapper.find(sel).element as HTMLInputElement).value
@@ -206,7 +215,8 @@ describe('AddDayTimeModal', () => {
   it('keeps the form when the task search is closed', async () => {
     const wrapper = await mountModal()
     await wrapper.find('[data-test="add-day-time-task"]').trigger('click')
-    await wrapper.find('[data-test="task-picker-input"]').trigger('keyup', { key: 'Escape' })
+    pressEscape(wrapper.get('[data-test="task-picker-input"]').element)
+    await settle()
 
     expect(wrapper.find('[data-test="task-picker"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="add-day-time"]').exists()).toBe(true)
@@ -215,9 +225,73 @@ describe('AddDayTimeModal', () => {
 
   it('closes on Escape in the form', async () => {
     const wrapper = await mountModal()
-    await wrapper
-      .find('[data-test="add-day-time-duration-hours"]')
-      .trigger('keyup', { key: 'Escape' })
+    pressEscape(wrapper.get('[data-test="add-day-time-duration-hours"]').element)
+    await settle()
     expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+})
+
+describe('AddDayTimeModal, keyboard', () => {
+  beforeEach(async () => {
+    setActivePinia(createPinia())
+    __setRepository(createMemoryAdapter())
+    useSettingsStore().locale = 'en'
+  })
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  async function openFrom(opener: HTMLElement) {
+    document.body.appendChild(opener)
+    opener.focus()
+    const wrapper = await mountModal()
+    await settle()
+    return wrapper
+  }
+
+  it('is a dialog named by its title, with the cursor in the duration', async () => {
+    const wrapper = await openFrom(document.createElement('button'))
+    const dlg = document.querySelector('[role="dialog"]')!
+    expect(document.getElementById(dlg.getAttribute('aria-labelledby')!)?.textContent).toContain(
+      'Add time',
+    )
+    expect(document.activeElement).toBe(
+      wrapper.get('[data-test="add-day-time-duration-hours"]').element,
+    )
+  })
+
+  it('keeps Tab inside: from Cancel it comes round to the close button', async () => {
+    const wrapper = await openFrom(document.createElement('button'))
+    // Save is disabled until a task is picked, so Cancel is the last stop
+    const cancel = wrapper.get('[data-test="add-day-time-cancel"]').element as HTMLElement
+    cancel.focus()
+    pressTab(cancel)
+    expect(document.activeElement).toBe(wrapper.get('[data-test="add-day-time-close"]').element)
+    pressTab(wrapper.get('[data-test="add-day-time-close"]').element, { shift: true })
+    expect(document.activeElement).toBe(cancel)
+  })
+
+  it('closes on Escape and gives the focus back to what opened it', async () => {
+    const opener = document.createElement('button')
+    const wrapper = await openFrom(opener)
+    pressEscape(wrapper.get('[data-test="add-day-time-duration-hours"]').element)
+    await settle()
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    wrapper.unmount()
+    expect(document.activeElement).toBe(opener)
+  })
+
+  it('Escape in the task search closes only the search, and the focus returns to its button', async () => {
+    const wrapper = await openFrom(document.createElement('button'))
+    const pick = wrapper.get('[data-test="add-day-time-task"]').element as HTMLElement
+    pick.focus()
+    await wrapper.get('[data-test="add-day-time-task"]').trigger('click')
+    await settle()
+    expect(document.activeElement).toBe(wrapper.get('[data-test="task-picker-input"]').element)
+    pressEscape(wrapper.get('[data-test="task-picker-input"]').element)
+    await settle()
+    expect(wrapper.emitted('close')).toBeUndefined()
+    expect(wrapper.find('[data-test="task-picker"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(pick)
   })
 })
