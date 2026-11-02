@@ -48,6 +48,8 @@ type World = {
   now?: number
   /** The plugin's store, as earlier sessions left it. */
   store?: Map<string, unknown>
+  /** Seconds tracked on "Fix the scoreboard" in all, when not 3:10. */
+  scoreboardSeconds?: number
 }
 
 type StepUsage = {
@@ -159,8 +161,20 @@ function engine(on: On, timers: Timer[], calls: Call[], world: World = {}) {
           : e.tool === 'list_tasks'
             ? e.args.status === 'all'
               ? [
-                  { id: 't1', title: 'Fix the scoreboard', tracked_hm: '3:10' },
-                  { id: 'new', title: 'Fix the scoreboard', tracked_hm: '1:05' },
+                  {
+                    id: 't1',
+                    title: 'Fix the scoreboard',
+                    tracked_hm: '3:10',
+                    tracked_minutes: 190,
+                    tracked_seconds: world.scoreboardSeconds ?? 190 * 60,
+                  },
+                  {
+                    id: 'new',
+                    title: 'Fix the scoreboard',
+                    tracked_hm: '1:05',
+                    tracked_minutes: 65,
+                    tracked_seconds: 65 * 60,
+                  },
                 ]
               : []
             : e.tool === 'create_task'
@@ -259,6 +273,8 @@ test('the band shows Σ, the time tracked on the session task in all', async ($,
   await $.command.run({ command: 'track', args: 'add Fix the scoreboard' })
 
   expect((await ui.find({ type: 'Text', text: /Σ/ }))?.text).toContain('Σ 1:05')
+  // hours and minutes, as the app shows the total: no clock with seconds
+  expect(await ui.find({ type: 'Text', text: /\d:\d\d:\d\d/ })).toBeUndefined()
   await ui.unmount()
 })
 
@@ -428,13 +444,13 @@ test("Claude's calls to the server are left to auto mode", async ($, on) => {
   expect(claudes.decision).toBe('deny')
 })
 
-test('before the first second ticks, the clock counts to the last check, not 0', async ($, on) => {
-  // a server without `seconds`: the time since the timer started counts
+test("a timer started in the app shows its task's total, as the app does", async ($, on) => {
+  // the session tracks nothing: the band shows the timer that runs
   engine(on, [{ ...SCOREBOARD }], [])
 
   await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
-  expect((await ui.find({ type: 'Text', text: /0:00:0/ }))?.text).toContain('0:00:05')
+  expect((await ui.find({ type: 'Text', text: /Σ/ }))?.text).toContain('Σ 3:10')
   await ui.unmount()
 })
 
@@ -520,7 +536,7 @@ test('on a break, the band shows it and ▶ ends it', async ($, on) => {
   await ui.unmount()
 })
 
-test("with timers split, the band's clock shows this one's share", async ($, on) => {
+test("with timers split, the total counts on by this one's share", async ($, on) => {
   const split = (id: string, task: string): Timer => ({
     task_id: id,
     task,
@@ -530,14 +546,18 @@ test("with timers split, the band's clock shows this one's share", async ($, on)
     started_at: '2026-10-30T11:00:00Z',
     started_by: 'app',
   })
-  const clock = engine(on, [split('t1', 'Fix the scoreboard'), split('t2', 'Docs')], [])
+  // 3:10:50 tracked on the task when the server was asked
+  const clock = engine(on, [split('t1', 'Fix the scoreboard'), split('t2', 'Docs')], [], {
+    scoreboardSeconds: 190 * 60 + 50,
+  })
 
   await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
-  await clock.advance(2000)
+  expect((await ui.find({ type: 'Text', text: /Σ/ }))?.text).toContain('Σ 3:10')
+  await clock.advance(24_000)
 
-  // 600 s credited, and half of the 2 s since: not the hour since it started
-  expect((await ui.find({ type: 'Text', text: /\d:\d\d:\d\d/ }))?.text).toContain('0:10:01')
+  // half of the 24 s since: 3:11:02, not the whole 24 s on top
+  expect((await ui.find({ type: 'Text', text: /Σ/ }))?.text).toContain('Σ 3:11')
   await ui.unmount()
 })
 
