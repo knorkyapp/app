@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, enableAutoUnmount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import MonthGoalPlan from './MonthGoalPlan.vue'
 import { useWorkingDaysStore } from '@/stores/workingDays'
@@ -10,6 +10,10 @@ import { formatHoursMinutes } from '@/utils/duration'
 import { defaultWorkingDays, monthDays, monthPlan } from '@/utils/workGoal'
 import { drag } from '@/composables/testing/pointer'
 import type { ClientGoal } from '@/domain/types'
+import { mountAttached } from '@/components/ui/dialogTesting'
+
+// A dialog left mounted would still answer Escape and hold the focus.
+enableAutoUnmount(afterEach)
 
 const H = 3_600_000
 const goal: ClientGoal = { id: 'g1', clientId: 'c1', label: '', minutes: 60 * 60 }
@@ -27,7 +31,7 @@ const daily = new Map([
 let pinia: ReturnType<typeof createPinia>
 
 function mountPlan() {
-  return mount(MonthGoalPlan, {
+  return mountAttached(MonthGoalPlan, {
     props: { goal, goalName: 'Goal 1', monthMs: 5 * H, daily, choices: [] },
     // the own-time dialog renders in place rather than at the end of <body>
     global: { plugins: [pinia], stubs: { teleport: true } },

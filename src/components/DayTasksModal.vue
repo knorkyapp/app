@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { X } from '@lucide/vue'
+import { DialogTitle } from 'reka-ui'
 import { useSettingsStore } from '@/stores/settings'
 import { useFormat } from '@/composables/useFormat'
+import AppDialog from '@/components/ui/AppDialog.vue'
 import type { DayNode } from '@/utils/activityTree'
 import type { DayTaskRow } from '@/composables/useDashboardStats'
 
@@ -22,53 +24,36 @@ const dateLabel = computed(() =>
 </script>
 
 <template>
-  <div class="overlay" @click.self="emit('close')">
-    <div class="dialog card stack" role="dialog" aria-modal="true" data-test="day-tasks-modal">
-      <header class="head">
-        <h2 class="title">
-          {{ dateLabel }} <span class="total">· {{ fmt.duration(day.ms) }}</span>
-        </h2>
-        <button
-          class="icon"
-          :title="$t('common.close')"
-          data-test="day-tasks-close"
-          @click="emit('close')"
-        >
-          <X :size="18" />
-        </button>
-      </header>
+  <AppDialog max-width="460px" data-test="day-tasks-modal" @close="emit('close')">
+    <header class="head">
+      <DialogTitle as="h2" class="title">
+        {{ dateLabel }} <span class="total">· {{ fmt.duration(day.ms) }}</span>
+      </DialogTitle>
+      <button
+        class="icon"
+        :title="$t('common.close')"
+        data-test="day-tasks-close"
+        @click="emit('close')"
+      >
+        <X :size="18" />
+      </button>
+    </header>
 
-      <p v-if="rows.length === 0" class="muted" data-test="day-tasks-empty">
-        {{ $t('dashboard.dayTasksEmpty') }}
-      </p>
-      <ul v-else class="task-list">
-        <li v-for="row in rows" :key="row.taskId">
-          <button class="task-row" data-test="day-task-row" @click="emit('select', row.taskId)">
-            <span class="task-title">{{ row.title }}</span>
-            <span class="task-total">{{ fmt.duration(row.ms) }}</span>
-          </button>
-        </li>
-      </ul>
-    </div>
-  </div>
+    <p v-if="rows.length === 0" class="muted" data-test="day-tasks-empty">
+      {{ $t('dashboard.dayTasksEmpty') }}
+    </p>
+    <ul v-else class="task-list">
+      <li v-for="row in rows" :key="row.taskId">
+        <button class="task-row" data-test="day-task-row" @click="emit('select', row.taskId)">
+          <span class="task-title">{{ row.title }}</span>
+          <span class="task-total">{{ fmt.duration(row.ms) }}</span>
+        </button>
+      </li>
+    </ul>
+  </AppDialog>
 </template>
 
 <style scoped>
-.overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(20, 28, 44, 0.45);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 50;
-}
-.dialog {
-  max-width: 460px;
-  width: calc(100% - var(--space-8));
-  max-height: calc(100vh - var(--space-8));
-  overflow-y: auto;
-}
 .head {
   display: flex;
   align-items: center;

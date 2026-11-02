@@ -1,7 +1,12 @@
-import { describe, it, expect, beforeEach } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { enableAutoUnmount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import IdleDialog from './IdleDialog.vue'
+import { mountAttached, pressEscape, pressTab, settle } from './ui/dialogTesting'
+
+// A dialog left mounted would still answer Escape and hold the focus.
+enableAutoUnmount(afterEach)
+const mount = mountAttached
 import { APP_NAME } from '@/config/app'
 import { useSettingsStore } from '@/stores/settings'
 
@@ -27,8 +32,9 @@ const coffee = {
   taskTitles: ['Evaluate SDK upgrade'],
 }
 
-const labels = (w: ReturnType<typeof mount>) => w.findAll('.choice-label').map((l) => l.text())
-const results = (w: ReturnType<typeof mount>) =>
+const labels = (w: ReturnType<typeof mountAttached>) =>
+  w.findAll('.choice-label').map((l) => l.text())
+const results = (w: ReturnType<typeof mountAttached>) =>
   w.findAll('[data-test="idle-result"]').map((r) => r.text())
 
 describe('IdleDialog', () => {
@@ -107,7 +113,7 @@ describe('IdleDialog', () => {
     expect(wrapper.emitted('notWorking')).toHaveLength(1)
   })
 
-  const primary = (w: ReturnType<typeof mount>) =>
+  const primary = (w: ReturnType<typeof mountAttached>) =>
     w.findAll('.choice:not(.secondary)').map((b) => b.attributes('data-test'))
 
   it('suggests a break after a short spell, and not working after hours away', () => {
@@ -124,5 +130,53 @@ describe('IdleDialog', () => {
   it('titles the app-closed case as such', () => {
     expect(mount(IdleDialog, { props: overnight }).find('h2').text()).toBe(`${APP_NAME} was closed`)
     expect(mount(IdleDialog, { props: coffee }).find('h2').text()).toBe('You were away')
+  })
+})
+
+describe('IdleDialog, keyboard', () => {
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  async function openFrom(opener: HTMLElement) {
+    document.body.appendChild(opener)
+    opener.focus()
+    const wrapper = mountAttached(IdleDialog, { props: coffee })
+    await settle()
+    return wrapper
+  }
+
+  it('is a dialog named by its title, with the focus on the suggested answer', async () => {
+    const wrapper = await openFrom(document.createElement('button'))
+    const dlg = document.querySelector('[role="dialog"]')!
+    expect(document.getElementById(dlg.getAttribute('aria-labelledby')!)?.textContent).toBe(
+      'You were away',
+    )
+    expect(document.activeElement).toBe(wrapper.get('[data-test="idle-away"]').element)
+  })
+
+  it('keeps Tab inside, in both directions', async () => {
+    const wrapper = await openFrom(document.createElement('button'))
+    const first = wrapper.get('[data-test="idle-worked"]').element as HTMLElement
+    const last = wrapper.get('[data-test="idle-notWorking"]').element as HTMLElement
+    last.focus()
+    pressTab(last)
+    expect(document.activeElement).toBe(first)
+    pressTab(first, { shift: true })
+    expect(document.activeElement).toBe(last)
+  })
+
+  it('does not answer for the user on Escape or a click on the backdrop', async () => {
+    const wrapper = await openFrom(document.createElement('button'))
+    pressEscape(wrapper.get('[data-test="idle-away"]').element)
+    await settle()
+    await document
+      .querySelector('.app-dialog-overlay')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await settle()
+    for (const answer of ['worked', 'away', 'notWorking']) {
+      expect(wrapper.emitted(answer)).toBeUndefined()
+    }
+    expect(wrapper.find('[data-test="idle-away"]').exists()).toBe(true)
   })
 })

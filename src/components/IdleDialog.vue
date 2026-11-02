@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Briefcase, Coffee, Square } from '@lucide/vue'
+import { DialogTitle } from 'reka-ui'
+import AppDialog from '@/components/ui/AppDialog.vue'
 import { useFormat } from '@/composables/useFormat'
 import { useSettingsStore } from '@/stores/settings'
 import { dayWord, LONG_AWAY_SECONDS } from '@/composables/idle'
@@ -23,6 +25,10 @@ const emit = defineEmits<{ worked: []; away: []; notWorking: [] }>()
 const { t } = useI18n()
 const fmt = useFormat()
 const settings = useSettingsStore()
+
+const choices = ref<HTMLElement | null>(null)
+// the cursor starts on the suggested answer
+const firstFocus = () => choices.value?.querySelector<HTMLElement>('.choice:not(.secondary)')
 
 const awayLabel = computed(() => fmt.duration(props.awaySeconds * 1000))
 const title = computed(() => (props.reason === 'closed' ? 'idle.closedTitle' : 'idle.away'))
@@ -90,53 +96,39 @@ function answer(id: Answer) {
 </script>
 
 <template>
-  <div class="overlay">
-    <div class="dialog card stack" role="dialog" aria-modal="true" aria-labelledby="idle-title">
-      <h2 id="idle-title">{{ $t(title) }}</h2>
-      <div class="facts">
-        <p class="period" data-test="idle-period">
-          {{ period }} · <strong>{{ awayLabel }}</strong>
-        </p>
-        <p v-if="tasksLabel" class="tasks" data-test="idle-tasks">
-          {{ $t('idle.timerFor', { tasks: tasksLabel }) }}
-        </p>
-      </div>
-      <p class="question">{{ $t('idle.question') }}</p>
-      <div class="choices">
-        <button
-          v-for="a in answers"
-          :key="a.id"
-          type="button"
-          class="choice"
-          :class="[`tone-${a.id}`, { secondary: a.id !== suggested }]"
-          :data-test="`idle-${a.id}`"
-          @click="answer(a.id)"
-        >
-          <component :is="a.icon" class="choice-icon" :size="18" aria-hidden="true" />
-          <span class="choice-text">
-            <span class="choice-label">{{ a.label }}</span>
-            <span class="choice-result" data-test="idle-result">{{ a.result }}</span>
-          </span>
-        </button>
-      </div>
+  <!-- no `close`: Escape and the backdrop do not answer the question for the user -->
+  <AppDialog max-width="440px" :initial-focus="firstFocus">
+    <DialogTitle as="h2">{{ $t(title) }}</DialogTitle>
+    <div class="facts">
+      <p class="period" data-test="idle-period">
+        {{ period }} · <strong>{{ awayLabel }}</strong>
+      </p>
+      <p v-if="tasksLabel" class="tasks" data-test="idle-tasks">
+        {{ $t('idle.timerFor', { tasks: tasksLabel }) }}
+      </p>
     </div>
-  </div>
+    <p class="question">{{ $t('idle.question') }}</p>
+    <div ref="choices" class="choices">
+      <button
+        v-for="a in answers"
+        :key="a.id"
+        type="button"
+        class="choice"
+        :class="[`tone-${a.id}`, { secondary: a.id !== suggested }]"
+        :data-test="`idle-${a.id}`"
+        @click="answer(a.id)"
+      >
+        <component :is="a.icon" class="choice-icon" :size="18" aria-hidden="true" />
+        <span class="choice-text">
+          <span class="choice-label">{{ a.label }}</span>
+          <span class="choice-result" data-test="idle-result">{{ a.result }}</span>
+        </span>
+      </button>
+    </div>
+  </AppDialog>
 </template>
 
 <style scoped>
-.overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(20, 28, 44, 0.45);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 50;
-}
-.dialog {
-  max-width: 440px;
-  width: calc(100% - var(--space-8));
-}
 .facts p {
   margin: 0;
 }

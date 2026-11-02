@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Plus, X } from '@lucide/vue'
+import { DialogTitle } from 'reka-ui'
 import { getRepository } from '@/storage'
 import { useSettingsStore } from '@/stores/settings'
 import { useTasksStore } from '@/stores/tasks'
@@ -15,6 +16,7 @@ import { manualEntryRangeAt, readWholeNumber } from '@/utils/manualEntry'
 import HourMinuteFields from '@/components/HourMinuteFields.vue'
 import TaskPickerModal from '@/components/report/TaskPickerModal.vue'
 import TaskModal from '@/components/TaskModal.vue'
+import AppDialog from '@/components/ui/AppDialog.vue'
 
 // Time worked without the timer, added from a day in the calendar: the task
 // (picked, or made here), when it started and how long it took, each typed as
@@ -39,6 +41,10 @@ const projects = useProjectsStore()
 const workspaces = useWorkspacesStore()
 const { createTask } = useCreateTask()
 
+const form = ref<HTMLFormElement | null>(null)
+// the cursor starts in how long it took, the field that is nearly always typed
+const firstFocus = () =>
+  form.value?.querySelector<HTMLElement>('[data-test="add-day-time-duration-hours"]')
 const taskId = ref<string | null>(null)
 const picking = ref(false)
 const creatingTask = ref(false)
@@ -115,18 +121,12 @@ async function add() {
 </script>
 
 <template>
-  <div class="overlay" @click.self="emit('close')">
-    <form
-      class="dialog card stack"
-      role="dialog"
-      aria-modal="true"
-      :aria-label="$t('calendar.addTitle', { day: dayLabel })"
-      data-test="add-day-time"
-      @submit.prevent="add"
-      @keyup.escape="emit('close')"
-    >
+  <AppDialog max-width="460px" :initial-focus="firstFocus" @close="emit('close')">
+    <form ref="form" class="stack" data-test="add-day-time" @submit.prevent="add">
       <header class="head">
-        <h2 class="title">{{ $t('calendar.addTitle', { day: dayLabel }) }}</h2>
+        <DialogTitle as="h2" class="title">{{
+          $t('calendar.addTitle', { day: dayLabel })
+        }}</DialogTitle>
         <button
           type="button"
           class="icon"
@@ -219,25 +219,10 @@ async function add() {
       @create="onTaskCreated"
       @close="creatingTask = false"
     />
-  </div>
+  </AppDialog>
 </template>
 
 <style scoped>
-.overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(20, 28, 44, 0.45);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 50;
-}
-.dialog {
-  max-width: 460px;
-  width: calc(100% - var(--space-8));
-  max-height: calc(100vh - var(--space-8));
-  overflow-y: auto;
-}
 .head {
   display: flex;
   align-items: center;

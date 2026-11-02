@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
@@ -7,6 +7,11 @@ import { __setRepository, getRepository } from '@/storage'
 import { useViewStore } from '@/stores/view'
 import { useUiStore } from '@/stores/ui'
 import TaskSearch from './TaskSearch.vue'
+import { mountAttached, pressEscape, pressTab, settle } from './ui/dialogTesting'
+
+// A dialog left mounted would still answer Escape and hold the focus.
+enableAutoUnmount(afterEach)
+const mount = mountAttached
 
 const router: Router = createRouter({
   history: createMemoryHistory(),
@@ -191,9 +196,9 @@ describe('TaskSearch', () => {
     expect(wrapper.find('[data-test="search-input"]').exists()).toBe(true)
     expect(document.activeElement).toBe(wrapper.find('[data-test="search-input"]').element)
 
-    // close via the palette's own Escape handler
-    await wrapper.find('[data-test="search-input"]').trigger('keyup.escape')
-    await flushPromises()
+    // close with Escape
+    pressEscape(wrapper.get('[data-test="search-input"]').element)
+    await settle()
     expect(wrapper.find('[data-test="search-input"]').exists()).toBe(false)
     expect(ui.searchOpen).toBe(false)
 
@@ -204,5 +209,47 @@ describe('TaskSearch', () => {
     expect(document.activeElement).toBe(wrapper.find('[data-test="search-input"]').element)
 
     wrapper.unmount()
+  })
+  it('is a dialog named "Search tasks", with the cursor in the field', async () => {
+    const wrapper = mount(TaskSearch, { global: { plugins: [pinia, router] } })
+    await router.isReady()
+    await wrapper.get('[data-test="open-search"]').trigger('click')
+    await settle()
+    const dlg = document.querySelector('[role="dialog"]')!
+    expect(dlg.getAttribute('aria-modal')).toBe('true')
+    expect(document.getElementById(dlg.getAttribute('aria-labelledby')!)?.textContent).toBe(
+      'Search tasks',
+    )
+    expect(document.activeElement).toBe(wrapper.get('[data-test="search-input"]').element)
+  })
+
+  it('keeps Tab inside: from the last result it comes round to the field', async () => {
+    const wrapper = mount(TaskSearch, { global: { plugins: [pinia, router] } })
+    await router.isReady()
+    await wrapper.get('[data-test="open-search"]').trigger('click')
+    await settle()
+    await wrapper.get('[data-test="search-input"]').setValue('i') // "Build login page", "Fix navbar"
+    await settle()
+    const rows = wrapper.findAll('[data-test="search-result"]')
+    expect(rows.length).toBeGreaterThan(1)
+    const last = rows[rows.length - 1].element as HTMLElement
+    last.focus()
+    pressTab(last)
+    expect(document.activeElement).toBe(wrapper.get('[data-test="search-input"]').element)
+    pressTab(document.activeElement!, { shift: true })
+    expect(document.activeElement).toBe(last)
+  })
+
+  it('gives the focus back to the search button when Escape closes it', async () => {
+    const wrapper = mount(TaskSearch, { global: { plugins: [pinia, router] } })
+    await router.isReady()
+    const button = wrapper.get('[data-test="open-search"]').element as HTMLElement
+    button.focus()
+    await wrapper.get('[data-test="open-search"]').trigger('click')
+    await settle()
+    pressEscape(wrapper.get('[data-test="search-input"]').element)
+    await settle()
+    expect(useUiStore().searchOpen).toBe(false)
+    expect(document.activeElement).toBe(button)
   })
 })

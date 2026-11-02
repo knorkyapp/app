@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { Search } from '@lucide/vue'
 import { useTasksStore } from '@/stores/tasks'
 import { useProjectsStore } from '@/stores/projects'
 import { useClientsStore } from '@/stores/clients'
+import AppDialog from '@/components/ui/AppDialog.vue'
+import { PICKER_LAYER } from '@/components/ui/layers'
 
 /**
  * Pick one task by search, instead of a `<select>` of every task in the
@@ -83,14 +85,6 @@ function highlight(title: string): { text: string; hit: boolean }[] {
   return out
 }
 
-onMounted(async () => {
-  // Deliberately does NOT load the stores: this only ever renders inside
-  // ReportView, which has already awaited them, and calling loadAll() here
-  // would re-fetch on every open just to arrive at the same lookup.
-  await nextTick()
-  input.value?.focus()
-})
-
 function onQueryInput(): void {
   activeIndex.value = 0 // a new result set makes the old highlight meaningless
 }
@@ -112,13 +106,16 @@ function choose(index: number): void {
 </script>
 
 <template>
-  <div class="scrim" data-test="task-picker" @click.self="emit('close')">
-    <div
-      class="palette card"
-      role="dialog"
-      aria-modal="true"
-      :aria-label="$t('report.taskPicker.title')"
-    >
+  <AppDialog
+    bare
+    placement="top"
+    :z-index="PICKER_LAYER"
+    :hidden-title="$t('report.taskPicker.title')"
+    overlay-test="task-picker"
+    :initial-focus="() => input"
+    @close="emit('close')"
+  >
+    <div class="palette card">
       <div class="field">
         <Search :size="18" class="field-icon" />
         <input
@@ -130,7 +127,6 @@ function choose(index: number): void {
           @keydown.down.prevent="move(1)"
           @keydown.up.prevent="move(-1)"
           @keydown.enter.prevent="choose(activeIndex)"
-          @keyup.escape="emit('close')"
         />
       </div>
 
@@ -163,20 +159,10 @@ function choose(index: number): void {
         }}
       </p>
     </div>
-  </div>
+  </AppDialog>
 </template>
 
 <style scoped>
-.scrim {
-  position: fixed;
-  inset: 0;
-  background: rgba(20, 28, 44, 0.4);
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  padding-top: 12vh;
-  z-index: 80;
-}
 .palette {
   width: min(560px, calc(100% - var(--space-8)));
   padding: var(--space-2);

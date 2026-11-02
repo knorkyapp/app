@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { flushPromises } from '@vue/test-utils'
-import { mount } from '@vue/test-utils'
+import { flushPromises, enableAutoUnmount } from '@vue/test-utils'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { useClientsStore } from '@/stores/clients'
 import { useProjectsStore } from '@/stores/projects'
@@ -8,6 +7,10 @@ import { useTasksStore } from '@/stores/tasks'
 import { useTagsStore } from '@/stores/tags'
 import ReportFilterBar from './ReportFilterBar.vue'
 import type { Client, EntryQuery, Project, Tag, Task } from '@/domain/types'
+import { mountAttached } from '@/components/ui/dialogTesting'
+
+// A dialog left mounted would still answer Escape and hold the focus.
+enableAutoUnmount(afterEach)
 
 function client(id: string, name: string): Client {
   return {
@@ -113,7 +116,7 @@ function baseQuery(): EntryQuery {
 
 function mountFilterBar(overrides: { query?: Partial<EntryQuery> } = {}) {
   const pinia = seedStores()
-  return mount(ReportFilterBar, {
+  return mountAttached(ReportFilterBar, {
     props: { query: { ...baseQuery(), ...overrides.query } },
     global: { plugins: [pinia] },
   })
