@@ -6,6 +6,8 @@ page.
 
 ## Unreleased
 
+## 0.5.0 — 2026-11-02
+
 - Reports has a new "Coding agents" card: how long coding agents such as
   Claude Code worked for you today, this week and this month, how many
   tokens they used, and an estimated price. A task's details show the same
