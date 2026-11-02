@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { useAgentWork } from '@/composables/useAgentWork'
 import { LINE_SEPARATOR, useAgentWorkFormat } from '@/composables/useAgentWorkFormat'
 import type { ReportScope } from '@/utils/reportScope'
@@ -10,8 +10,11 @@ import type { ReportScope } from '@/utils/reportScope'
  * person's own figures, and says so: none of it is their working time.
  */
 const props = defineProps<{ scope: ReportScope }>()
+// once its first read is in, shown or not: a page can wait for it
+const emit = defineEmits<{ ready: [] }>()
 
-const { today, week, month, agents, hasAny } = useAgentWork(() => props.scope)
+const { today, week, month, agents, hasAny, loaded } = useAgentWork(() => props.scope)
+watch(loaded, (done) => done && emit('ready'), { immediate: true })
 const format = useAgentWorkFormat()
 
 const columns = computed(() => [

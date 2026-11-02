@@ -2,14 +2,12 @@
 import { ChevronRight, Plus } from '@lucide/vue'
 import { useViewStore } from '@/stores/view'
 import { useSidebarNavigation } from '@/composables/useSidebarNavigation'
-import { useDataLoading } from '@/composables/useDataLoading'
 import type { SidebarTree } from '@/composables/useSidebarTree'
 import type { Workspace } from '@/domain/types'
 import { entityGlyph } from '@/utils/glyph'
 import WorkspaceMenu from '@/components/WorkspaceMenu.vue'
 import SidebarSavedViews from '@/components/SidebarSavedViews.vue'
 import SidebarEntityRow from './SidebarEntityRow.vue'
-import LoadingHint from '@/components/LoadingHint.vue'
 
 // One workspace in the sidebar: its head (a click selects and folds it; drag,
 // menu) and, while unfolded, its clients, loose projects and saved views.
@@ -18,7 +16,6 @@ const emit = defineEmits<{ 'add-project': [] }>()
 
 const view = useViewStore()
 const nav = useSidebarNavigation()
-const loading = useDataLoading()
 
 function pickAndFold(): void {
   nav.pickWorkspace(props.workspace.id)
@@ -97,8 +94,7 @@ function pickAndFold(): void {
           tree.looseProjectsIn(workspace.id).length === 0
         "
       >
-        <LoadingHint v-if="loading.clients.value" class="empty-hint label" />
-        <div v-else class="empty-hint label" :data-test="`workspace-empty-${workspace.id}`">
+        <div class="empty-hint label" :data-test="`workspace-empty-${workspace.id}`">
           <p class="muted empty-text">{{ $t('workspace.emptyClients') }}</p>
           <div class="empty-add">
             <button

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ChartColumn, Plus } from '@lucide/vue'
 import { useUiStore } from '@/stores/ui'
@@ -11,7 +11,7 @@ import { useNewLooseProject } from '@/composables/useNewLooseProject'
 import { useBackCloses } from '@/composables/useBackCloses'
 import type { SidebarDrag } from '@/composables/useSidebarWidth'
 import ProjectModal from '@/components/ProjectModal.vue'
-import LoadingHint from '@/components/LoadingHint.vue'
+import SidebarSkeleton from './SidebarSkeleton.vue'
 import SidebarAccount from '@/components/SidebarAccount.vue'
 import SidebarFeedback from '@/components/SidebarFeedback.vue'
 import SidebarDrawerHead from './SidebarDrawerHead.vue'
@@ -30,6 +30,11 @@ const view = useViewStore()
 const mode = useSidebarMode()
 const tree = useSidebarTree()
 const loading = useDataLoading()
+// The list appears once workspaces, clients and projects are all read, so it
+// does not grow row by row; a skeleton holds its place until then.
+const listLoading = computed(
+  () => loading.workspaces.value || loading.clients.value || loading.projects.value,
+)
 const newLoose = useNewLooseProject()
 
 // "Add project" from a workspace's menu: a project with no client. On a
@@ -84,12 +89,11 @@ useBackCloses(
     </nav>
 
     <div class="workspaces">
-      <template v-if="tree.workspaces.value.length === 0">
-        <LoadingHint v-if="loading.workspaces.value" class="empty-hint label" />
+      <SidebarSkeleton v-if="listLoading" />
+      <template v-else-if="tree.workspaces.value.length === 0">
         <!-- no "+" up here any more: new workspaces are made in Settings and
              a workspace's "…" menu, and with none at all, right here -->
         <button
-          v-else
           type="button"
           class="ghost empty-hint label new-ws"
           data-test="sidebar-new-workspace"
@@ -99,13 +103,15 @@ useBackCloses(
           {{ $t('workspace.new') }}
         </button>
       </template>
-      <SidebarWorkspace
-        v-for="w in tree.workspaces.value"
-        :key="w.id"
-        :workspace="w"
-        :tree="tree"
-        @add-project="addProject(w.id)"
-      />
+      <template v-else>
+        <SidebarWorkspace
+          v-for="w in tree.workspaces.value"
+          :key="w.id"
+          :workspace="w"
+          :tree="tree"
+          @add-project="addProject(w.id)"
+        />
+      </template>
     </div>
     <SidebarFeedback :collapsed="mode.collapsed.value" />
     <SidebarAccount :collapsed="mode.collapsed.value" />

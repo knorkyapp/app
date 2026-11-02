@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount, flushPromises, enableAutoUnmount, type DOMWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import { nextTick } from 'vue'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
@@ -123,6 +124,26 @@ describe('Tasks page (merged timer + tasks)', () => {
     expect(dot.attributes('style')).toContain('rgb(255, 0, 0)')
   })
 
+  it('never offers a first project while it restores the client used last', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const wrapper = mount(Tasks, { global: { plugins: [pinia], stubs: routerLinkStub } })
+    // every render on the way in: the skeleton, then the client's page, nothing between
+    const seen = new Set<string>()
+    for (let i = 0; i < 40; i++) {
+      await nextTick()
+      if (wrapper.find('[data-test="tasks-start"]').exists()) seen.add('start')
+      if (wrapper.find('[data-test="loading-hint"]').exists()) seen.add('hint')
+      await Promise.resolve()
+    }
+    await flushPromises()
+
+    expect([...seen]).toEqual([])
+    expect(wrapper.find('[data-test="skeleton"]').exists()).toBe(false)
+    expect(wrapper.find('.scope').text()).toContain('Acme')
+    expect(wrapper.text()).toContain('Build')
+  })
+
   describe('while the data is still on its way', () => {
     beforeEach(() => __setRepository(createMemoryAdapter())) // an empty device
 
@@ -133,16 +154,16 @@ describe('Tasks page (merged timer + tasks)', () => {
       const wrapper = mount(Tasks, { global: { plugins: [pinia], stubs: routerLinkStub } })
       await flushPromises()
 
-      expect(wrapper.find('[data-test="loading-hint"]').text()).toBe('Loading…')
+      expect(wrapper.find('[data-test="skeleton"]').text()).toBe('Loading…')
       expect(wrapper.find('[data-test="tasks-start"]').exists()).toBe(false)
-      expect(wrapper.find('.scope').text()).toBe('Loading…')
+      expect(wrapper.find('.scope').exists()).toBe(false)
     })
 
     it('says it is loading before the first read of the clients has finished', () => {
       setActivePinia(createPinia())
       const wrapper = mount(Tasks, { global: { stubs: routerLinkStub } })
       // no flushPromises: the page's own load has not come back yet
-      expect(wrapper.find('[data-test="loading-hint"]').exists()).toBe(true)
+      expect(wrapper.find('[data-test="skeleton"]').exists()).toBe(true)
       expect(wrapper.find('[data-test="tasks-start"]').exists()).toBe(false)
     })
 
@@ -152,7 +173,7 @@ describe('Tasks page (merged timer + tasks)', () => {
       const wrapper = mount(Tasks, { global: { plugins: [pinia], stubs: routerLinkStub } })
       await flushPromises()
 
-      expect(wrapper.find('[data-test="loading-hint"]').exists()).toBe(false)
+      expect(wrapper.find('[data-test="skeleton"]').exists()).toBe(false)
       const start = wrapper.find('[data-test="tasks-start"]')
       expect(start.text()).toContain('A client is optional')
       expect(start.find('[data-test="start-new-project"]').text()).toBe('New project')
@@ -224,7 +245,7 @@ describe('Tasks page (merged timer + tasks)', () => {
         useSyncStore().firstSyncWaiting = true
         const wrapper = mount(Tasks, { global: { plugins: [pinia], stubs: routerLinkStub } })
         await flushPromises()
-        expect(wrapper.find('[data-test="loading-hint"]').text()).toBe('Lädt…')
+        expect(wrapper.find('[data-test="skeleton"]').text()).toBe('Lädt…')
       } finally {
         i18n.global.locale.value = 'en'
       }

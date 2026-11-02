@@ -269,6 +269,19 @@ describe('TitleBar', () => {
     expect(view.selectedProjectId).not.toBe('all')
   })
 
+  it("holds the player's place until the timers are read, never saying none runs", async () => {
+    await useTimerStore().start(taskId, '') // left running last time
+    wrapper = mountBar()
+
+    const bar = wrapper.get('[data-test="titlebar-running"]')
+    expect(bar.find('[data-test="skeleton"]').exists()).toBe(true)
+    expect(bar.text()).not.toContain('No timer running')
+
+    await flushPromises()
+    expect(bar.find('[data-test="skeleton"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="active-task"]').text()).toBe('Build')
+  })
+
   it('shows the day total, labelled, before any timer has run', async () => {
     wrapper = mountBar()
     await flushPromises()

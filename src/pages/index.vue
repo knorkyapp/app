@@ -18,7 +18,7 @@ import TaskDrawer from '@/components/TaskDrawer.vue'
 import EditTimeModal from '@/components/EditTimeModal.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import WorkGoalCard from '@/components/WorkGoalCard.vue'
-import LoadingHint from '@/components/LoadingHint.vue'
+import TasksPageSkeleton from '@/components/tasks/TasksPageSkeleton.vue'
 import TasksScopeBar from '@/components/tasks/TasksScopeBar.vue'
 import ProjectTabs from '@/components/tasks/ProjectTabs.vue'
 import ProjectTaskGroup from '@/components/tasks/ProjectTaskGroup.vue'
@@ -64,6 +64,11 @@ const listLoading = computed(
     (clients.items.length === 0 && !looseProject.value && loading.clients.value) ||
     (scopedProjects.value.length === 0 && loading.projects.value),
 )
+// The page's first load, which ends by restoring the client used last: until
+// then the page is a skeleton, so its parts arrive at once and nothing claims
+// there is no client yet.
+const firstLoadDone = ref(false)
+const pageLoading = computed(() => !firstLoadDone.value || listLoading.value)
 
 // compact client dashboard above the tasks; refresh when a timer starts/stops
 const {
@@ -168,6 +173,13 @@ provideTaskList({
 })
 
 async function refresh() {
+  try {
+    await load()
+  } finally {
+    firstLoadDone.value = true
+  }
+}
+async function load() {
   await Promise.all([
     projects.load(),
     clients.load(),
@@ -180,7 +192,7 @@ async function refresh() {
     entries.load(todayRange()),
   ])
   // the last-used client or project, if App's restore has not picked one yet
-  restoreScope()
+  await restoreScope()
 }
 
 onMounted(refresh)
@@ -189,73 +201,79 @@ useHighlightScroll()
 
 <template>
   <section class="page stack">
-    <TasksScopeBar :stats="clientStats" @edit-project="openEditProject" />
+    <TasksPageSkeleton v-if="pageLoading" />
+    <template v-else>
+      <TasksScopeBar :stats="clientStats" @edit-project="openEditProject" />
 
-    <WorkGoalCard
-      v-if="selectedClient && hasGoal"
-      :compact="!goalExpanded"
-      toggleable
-      :daily="daily"
-      data-test="work-goal-card"
-      :goals="selectedClient.goals"
-      :week-ms="weekMs"
-      :month-ms="monthMs"
-      @toggle="goalExpanded = !goalExpanded"
-    />
+      <WorkGoalCard
+        v-if="selectedClient && hasGoal"
+        :compact="!goalExpanded"
+        toggleable
+        :daily="daily"
+        data-test="work-goal-card"
+        :goals="selectedClient.goals"
+        :week-ms="weekMs"
+        :month-ms="monthMs"
+        @toggle="goalExpanded = !goalExpanded"
+      />
 
-    <ProjectTabs
-      v-model:query="filterQuery"
-      :projects="scopedProjects"
-      @edit-project="openEditProject"
-      @add-project="openCreateProject"
-    />
+      <ProjectTabs
+        v-model:query="filterQuery"
+        :projects="scopedProjects"
+        @edit-project="openEditProject"
+        @add-project="openCreateProject"
+      />
 
-    <LoadingHint v-if="listLoading" class="card" />
-    <!-- nothing picked: a project is all it takes to track time, a client is optional -->
-    <div
-      v-else-if="!selectedClient && !looseProject"
-      class="card stack empty-start"
-      data-test="tasks-start"
-    >
-      <p class="muted">{{ $t('tasks.startHint') }}</p>
-      <div class="start-actions">
-        <button data-test="start-new-project" @click="openCreateProject">
-          {{ $t('tasks.newProject') }}
-        </button>
-        <button class="secondary" data-test="start-new-client" @click="router.push('/clients/new')">
-          {{ $t('tasks.newClient') }}
-        </button>
+      <!-- nothing picked: a project is all it takes to track time, a client is optional -->
+      <div
+        v-if="!selectedClient && !looseProject"
+        class="card stack empty-start"
+        data-test="tasks-start"
+      >
+        <p class="muted">{{ $t('tasks.startHint') }}</p>
+        <div class="start-actions">
+          <button data-test="start-new-project" @click="openCreateProject">
+            {{ $t('tasks.newProject') }}
+          </button>
+          <button
+            class="secondary"
+            data-test="start-new-client"
+            @click="router.push('/clients/new')"
+          >
+            {{ $t('tasks.newClient') }}
+          </button>
+        </div>
       </div>
-    </div>
-    <!-- a client's tasks need no project: a task is the first thing offered -->
-    <div v-else-if="scopedProjects.length === 0" class="card stack empty-projects">
-      <p class="muted">{{ $t('tasks.clientEmpty') }}</p>
-      <div class="start-actions">
-        <button data-test="empty-add-task" @click="openCreateTask(clientNoProjectId)">
-          {{ $t('task.new') }}
-        </button>
-        <button class="secondary" data-test="empty-add-project" @click="openCreateProject">
-          {{ $t('tasks.newProject') }}
-        </button>
+      <!-- a client's tasks need no project: a task is the first thing offered -->
+      <div v-else-if="scopedProjects.length === 0" class="card stack empty-projects">
+        <p class="muted">{{ $t('tasks.clientEmpty') }}</p>
+        <div class="start-actions">
+          <button data-test="empty-add-task" @click="openCreateTask(clientNoProjectId)">
+            {{ $t('task.new') }}
+          </button>
+          <button class="secondary" data-test="empty-add-project" @click="openCreateProject">
+            {{ $t('tasks.newProject') }}
+          </button>
+        </div>
       </div>
-    </div>
-    <p
-      v-else-if="filtering && groups.length === 0"
-      class="card muted"
-      data-test="task-filter-empty"
-    >
-      {{ $t('tasks.filterNoMatches', { query: filterQuery.trim() }) }}
-    </p>
-    <p v-else-if="groups.length === 0" class="card muted">{{ $t('tasks.noTasksInView') }}</p>
+      <p
+        v-else-if="filtering && groups.length === 0"
+        class="card muted"
+        data-test="task-filter-empty"
+      >
+        {{ $t('tasks.filterNoMatches', { query: filterQuery.trim() }) }}
+      </p>
+      <p v-else-if="groups.length === 0" class="card muted">{{ $t('tasks.noTasksInView') }}</p>
 
-    <ProjectTaskGroup
-      v-for="g in groups"
-      :key="g.project.id"
-      :group="g"
-      :show-head="view.selectedProjectId === 'all'"
-      :filtering="filtering"
-      @add-task="openCreateTask"
-    />
+      <ProjectTaskGroup
+        v-for="g in groups"
+        :key="g.project.id"
+        :group="g"
+        :show-head="view.selectedProjectId === 'all'"
+        :filtering="filtering"
+        @add-task="openCreateTask"
+      />
+    </template>
 
     <ProjectModal
       v-if="showProjectModal"

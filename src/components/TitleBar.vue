@@ -25,6 +25,8 @@ import TaskModal from '@/components/TaskModal.vue'
 import NowPlaying from '@/components/NowPlaying.vue'
 import BreakButton from '@/components/BreakButton.vue'
 import TodayTotal from '@/components/TodayTotal.vue'
+import SkeletonArea from '@/components/skeleton/SkeletonArea.vue'
+import SkeletonBone from '@/components/skeleton/SkeletonBone.vue'
 import UserMenu from '@/components/UserMenu.vue'
 import ContextSwitcher from '@/components/ContextSwitcher.vue'
 import WindowControls from '@/components/WindowControls.vue'
@@ -88,15 +90,22 @@ async function createTask(payload: NewTaskPayload) {
   await tasks.loadAll()
 }
 
+// Until the timers and their tasks are read, the player's place holds a
+// skeleton: an empty set would say "no timer running" for a moment first.
+const firstLoadDone = ref(false)
 onMounted(async () => {
-  await Promise.all([
-    timer.init(),
-    tasks.loadAll(),
-    tasks.loadTotals(),
-    projects.load(),
-    clients.load(),
-    entries.load(todayRange()),
-  ])
+  try {
+    await Promise.all([
+      timer.init(),
+      tasks.loadAll(),
+      tasks.loadTotals(),
+      projects.load(),
+      clients.load(),
+      entries.load(todayRange()),
+    ])
+  } finally {
+    firstLoadDone.value = true
+  }
 })
 </script>
 
@@ -142,8 +151,14 @@ onMounted(async () => {
       :style="{ left: `${playerBox.left.value}px`, right: `${playerBox.right.value}px` }"
     >
       <div class="tb-running-inner">
-        <NowPlaying @changed="onTimerChanged" />
-        <TodayTotal :compact="fit === 'compact'" />
+        <template v-if="firstLoadDone">
+          <NowPlaying @changed="onTimerChanged" />
+          <TodayTotal :compact="fit === 'compact'" />
+        </template>
+        <SkeletonArea v-else class="tb-skeleton">
+          <SkeletonBone width="14rem" height="2rem" round />
+          <SkeletonBone width="5rem" height="0.9rem" />
+        </SkeletonArea>
       </div>
     </div>
 
@@ -275,6 +290,13 @@ onMounted(async () => {
 }
 .tb-running-inner > * {
   pointer-events: auto;
+}
+/* where the player and today's total will be, at either end */
+.tb-skeleton {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
 }
 
 /* ---- round icon actions: add task, settings (borderless, lean) ---- */

@@ -33,6 +33,8 @@ export function useAgentWork(scope: () => ReportScope) {
   const settings = useSettingsStore()
   const sync = useSyncStore()
   const rows = ref<AgentWork[]>([])
+  // true once the first read is in, failed or not
+  const loaded = ref(false)
 
   const days = computed(() => {
     const now = new Date(clockNow())
@@ -53,6 +55,8 @@ export function useAgentWork(scope: () => ReportScope) {
       if (mine === request) rows.value = found
     } catch (e) {
       log.error('could not read agent work', e)
+    } finally {
+      if (mine === request) loaded.value = true
     }
   }
 
@@ -78,5 +82,5 @@ export function useAgentWork(scope: () => ReportScope) {
   watch(() => sync.revision, reload)
   watch(() => settings.weekStart, reload)
 
-  return { today, week, month, agents, hasAny, reload }
+  return { today, week, month, agents, hasAny, loaded, reload }
 }

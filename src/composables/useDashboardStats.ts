@@ -51,6 +51,8 @@ export function useDashboardStats(scope: () => ReportScope) {
   const settings = useSettingsStore()
   const sync = useSyncStore()
   const entries = ref<TimeEntry[]>([])
+  // true once the first read is in, so a page can wait for its figures
+  const loaded = ref(false)
 
   const timer = useTimerStore()
   // rAF "now" that only advances while a timer runs (mirrors the pill); drives
@@ -223,18 +225,22 @@ export function useDashboardStats(scope: () => ReportScope) {
   }
 
   async function reload() {
-    const repo = await getRepository()
-    await Promise.all([
-      projects.loadAll(),
-      tasks.loadAll(),
-      clients.loadAll(),
-      workspaces.loadAll(),
-      taskLinks.loadAll(),
-    ])
-    entries.value = await repo.listEntries({
-      from: '1970-01-01T00:00:00.000Z',
-      to: '2999-12-31T00:00:00.000Z',
-    })
+    try {
+      const repo = await getRepository()
+      await Promise.all([
+        projects.loadAll(),
+        tasks.loadAll(),
+        clients.loadAll(),
+        workspaces.loadAll(),
+        taskLinks.loadAll(),
+      ])
+      entries.value = await repo.listEntries({
+        from: '1970-01-01T00:00:00.000Z',
+        to: '2999-12-31T00:00:00.000Z',
+      })
+    } finally {
+      loaded.value = true
+    }
   }
 
   onMounted(reload)
@@ -253,6 +259,7 @@ export function useDashboardStats(scope: () => ReportScope) {
     rangeSummary,
     weekMs,
     monthMs,
+    loaded,
     reload,
   }
 }

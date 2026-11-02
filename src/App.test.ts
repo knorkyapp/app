@@ -529,7 +529,7 @@ describe('App defers the default workspace to the sync gate', () => {
 
     const wrapper = await mountApp()
 
-    expect(wrapper.findAll('[data-test="loading-hint"]').length).toBeGreaterThan(0)
+    expect(wrapper.findAll('[data-test="skeleton"]').length).toBeGreaterThan(0)
     expect(wrapper.find('[data-test="sidebar-new-workspace"]').exists()).toBe(false)
 
     pendingSpy.mockResolvedValue(false)
@@ -537,7 +537,7 @@ describe('App defers the default workspace to the sync gate', () => {
     await flushPromises()
 
     // an empty account after all: now the hints are true
-    expect(wrapper.find('[data-test="loading-hint"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="skeleton"]').exists()).toBe(false)
     expect(wrapper.text()).toContain('No projects or clients here yet.')
   })
 
