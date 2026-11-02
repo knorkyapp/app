@@ -1,0 +1,40 @@
+// Where the focus goes as a dialog opens and closes. Reka's own handling
+// remembers what was focused when the dialog's content mounted — by then a
+// field inside may already have taken the focus — so the opener is noted here,
+// in the dialog's setup, before anything inside it exists.
+
+/** Anything that takes the focus: an element, or a component exposing focus(). */
+export interface Focusable {
+  focus: (options?: FocusOptions) => void
+}
+
+export type InitialFocus = () => Focusable | null | undefined
+
+function focusedElement(): HTMLElement | null {
+  if (typeof document === 'undefined') return null
+  const active = document.activeElement
+  return active instanceof HTMLElement && active !== document.body ? active : null
+}
+
+/** Handlers for Reka's open-auto-focus and close-auto-focus events.
+ *  `initialFocus` names what takes the focus on opening; without it, or when
+ *  it returns nothing, Reka focuses the first thing Tab would reach. */
+export function useDialogFocus(initialFocus: () => InitialFocus | undefined) {
+  const opener = focusedElement()
+
+  function onOpenAutoFocus(event: Event) {
+    const target = initialFocus()?.()
+    if (!target) return
+    event.preventDefault()
+    target.focus()
+  }
+
+  // Back to where the user was. An opener that has gone meanwhile (a menu item
+  // whose menu closed) leaves the focus where the browser puts it.
+  function onCloseAutoFocus(event: Event) {
+    event.preventDefault()
+    if (opener?.isConnected) opener.focus()
+  }
+
+  return { onOpenAutoFocus, onCloseAutoFocus }
+}

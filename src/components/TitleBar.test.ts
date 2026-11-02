@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
+import { flushPromises, type VueWrapper, enableAutoUnmount } from '@vue/test-utils'
+import { mountAttached } from '@/components/ui/dialogTesting'
 import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
@@ -13,6 +14,9 @@ import { useAccountStore } from '@/stores/account'
 import { __resetIsPhone, PHONE_MAX_WIDTH } from '@/composables/useIsPhone'
 import { LAST_SCOPE_KEY } from '@/composables/useScopeRestore'
 import TitleBar from './TitleBar.vue'
+
+// A dialog left mounted would still answer Escape and hold the focus.
+enableAutoUnmount(afterEach)
 
 const router: Router = createRouter({
   history: createMemoryHistory(),
@@ -29,7 +33,7 @@ let wrapper: VueWrapper | null = null
 function mountBar() {
   const pinia = createPinia()
   setActivePinia(pinia)
-  return mount(TitleBar, { global: { plugins: [pinia, router] } })
+  return mountAttached(TitleBar, { global: { plugins: [pinia, router] } })
 }
 
 describe('TitleBar', () => {
@@ -171,7 +175,7 @@ describe('TitleBar', () => {
       }
       const pinia = createPinia()
       setActivePinia(pinia)
-      wrapper = mount(TitleBar, {
+      wrapper = mountAttached(TitleBar, {
         global: { plugins: [pinia, router], provide: { [issueProvidersKey as symbol]: providers } },
       })
       await flushPromises()

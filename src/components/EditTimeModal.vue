@@ -8,6 +8,8 @@ import TaskHistory from '@/components/TaskHistory.vue'
 import DurationInput from '@/components/DurationInput.vue'
 import { toWholeMinutes } from '@/utils/durationInput'
 import { clockNow } from '@/utils/clock'
+import { DialogTitle } from 'reka-ui'
+import AppDialog from '@/components/ui/AppDialog.vue'
 
 // `showHistory`: false where the task's history is already on the page behind it.
 const props = withDefaults(defineProps<{ task: Task; showHistory?: boolean }>(), {
@@ -95,59 +97,42 @@ async function apply() {
 </script>
 
 <template>
-  <div class="overlay" @click.self="emit('close')">
-    <div class="dialog card stack" role="dialog" aria-modal="true" data-test="edit-time-modal">
-      <header class="head">
-        <h2 class="title">{{ $t('editTime.title') }} — {{ task.title }}</h2>
-        <button
-          class="icon"
-          :title="$t('common.close')"
-          data-test="edit-time-close"
-          @click="emit('close')"
-        >
-          <X :size="18" />
+  <AppDialog max-width="460px" data-test="edit-time-modal" @close="emit('close')">
+    <header class="head">
+      <DialogTitle as="h2" class="title">{{ $t('editTime.title') }} — {{ task.title }}</DialogTitle>
+      <button
+        class="icon"
+        :title="$t('common.close')"
+        data-test="edit-time-close"
+        @click="emit('close')"
+      >
+        <X :size="18" />
+      </button>
+    </header>
+
+    <form class="today" @submit.prevent="apply">
+      <div class="time-inputs">
+        <DurationInput v-model="target" :label="$t('editTime.today')" :disabled="running" />
+        <button type="submit" class="apply" data-test="edit-apply" :disabled="!canApply">
+          {{ $t('editTime.apply') }}
         </button>
-      </header>
+      </div>
+      <p v-if="running" class="muted hint" data-test="edit-running-hint">
+        {{ $t('editTime.runningHint') }}
+      </p>
+      <p v-else class="muted hint">{{ $t('editTime.todayHint') }}</p>
+    </form>
 
-      <form class="today" @submit.prevent="apply">
-        <div class="time-inputs">
-          <DurationInput v-model="target" :label="$t('editTime.today')" :disabled="running" />
-          <button type="submit" class="apply" data-test="edit-apply" :disabled="!canApply">
-            {{ $t('editTime.apply') }}
-          </button>
-        </div>
-        <p v-if="running" class="muted hint" data-test="edit-running-hint">
-          {{ $t('editTime.runningHint') }}
-        </p>
-        <p v-else class="muted hint">{{ $t('editTime.todayHint') }}</p>
-      </form>
-
-      <TaskHistory
-        v-if="showHistory"
-        :task-id="task.id"
-        :entries="history"
-        @changed="onHistoryChanged"
-      />
-    </div>
-  </div>
+    <TaskHistory
+      v-if="showHistory"
+      :task-id="task.id"
+      :entries="history"
+      @changed="onHistoryChanged"
+    />
+  </AppDialog>
 </template>
 
 <style scoped>
-.overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(20, 28, 44, 0.45);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 50;
-}
-.dialog {
-  max-width: 460px;
-  width: calc(100% - var(--space-8));
-  max-height: calc(100vh - var(--space-8));
-  overflow-y: auto;
-}
 .head {
   display: flex;
   align-items: center;

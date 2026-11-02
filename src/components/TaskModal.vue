@@ -14,6 +14,7 @@ import type { NewTaskPayload } from '@/composables/useCreateTask'
 import TaskIssueLookup from './task/TaskIssueLookup.vue'
 import TaskTitleInput from './task/TaskTitleInput.vue'
 import SelectPill from './SelectPill.vue'
+import AppDialog from './ui/AppDialog.vue'
 
 const props = defineProps<{
   clients: Client[]
@@ -82,8 +83,8 @@ const ghost = computed(() => {
   return `${gap}${issue.title}`
 })
 
-// Tab takes the ghosted title; Enter creates, Shift+Enter breaks the line;
-// Escape closes
+// Tab takes the ghosted title; Enter creates, Shift+Enter breaks the line.
+// (Escape closes: AppDialog.)
 function onTitleKeydown(e: KeyboardEvent) {
   if (e.key === 'Tab' && ghost.value) {
     e.preventDefault()
@@ -93,8 +94,6 @@ function onTitleKeydown(e: KeyboardEvent) {
   if (isCommitEnter(e)) {
     e.preventDefault()
     submit()
-  } else if (e.key === 'Escape') {
-    emit('close')
   }
 }
 
@@ -119,7 +118,6 @@ const finalTitle = computed(() => {
 const titleField = ref<InstanceType<typeof TaskTitleInput> | null>(null)
 onMounted(async () => {
   await nextTick()
-  titleField.value?.focus()
   titleField.value?.autosize()
 })
 
@@ -134,8 +132,15 @@ function submit() {
 </script>
 
 <template>
-  <div class="overlay" @click.self="emit('close')">
-    <div class="dialog" role="dialog" aria-modal="true" :aria-label="$t('task.new')">
+  <AppDialog
+    bare
+    placement="top"
+    :hidden-title="$t('task.new')"
+    :initial-focus="() => titleField"
+    data-test="task-modal"
+    @close="emit('close')"
+  >
+    <div class="dialog">
       <div class="head">
         <div class="meta">
           <SelectPill
@@ -161,7 +166,7 @@ function submit() {
             data-test="task-new-name"
             :placeholder="$t('task.newNamePlaceholder')"
             @keydown.enter.prevent="confirmCreateClient"
-            @keyup.escape="cancelCreating('client')"
+            @keydown.escape.stop.prevent="cancelCreating('client')"
             @blur="newName.trim() === '' && cancelCreating('client')"
           />
           <SelectPill
@@ -180,7 +185,7 @@ function submit() {
             data-test="task-new-name"
             :placeholder="$t('task.newNamePlaceholder')"
             @keydown.enter.prevent="confirmCreateProject"
-            @keyup.escape="cancelCreating('project')"
+            @keydown.escape.stop.prevent="cancelCreating('project')"
             @blur="newName.trim() === '' && cancelCreating('project')"
           />
         </div>
@@ -221,21 +226,10 @@ function submit() {
         </button>
       </div>
     </div>
-  </div>
+  </AppDialog>
 </template>
 
 <style scoped>
-.overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(15, 20, 35, 0.5);
-  backdrop-filter: blur(2px);
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding-top: 12vh;
-  z-index: 50;
-}
 .dialog {
   position: relative;
   width: min(92vw, 540px);

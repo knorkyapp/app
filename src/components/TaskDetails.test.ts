@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { flushPromises, enableAutoUnmount } from '@vue/test-utils'
+import { mountAttached } from '@/components/ui/dialogTesting'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
@@ -19,6 +20,9 @@ import {
 } from '@/integrations/issues/types'
 import TaskDetails from './TaskDetails.vue'
 import type { Task } from '@/domain/types'
+
+// A dialog left mounted would still answer Escape and hold the focus.
+enableAutoUnmount(afterEach)
 
 function makeTask(over: Partial<Task> = {}): Task {
   return {
@@ -81,7 +85,7 @@ async function storedTitle(taskId: string): Promise<string | undefined> {
 
 /** Mount, press Connect, and settle — the state every title test starts from. */
 async function connect(task: Task, found: ExternalIssue) {
-  const wrapper = mount(TaskDetails, {
+  const wrapper = mountAttached(TaskDetails, {
     props: { task },
     global: { provide: { [issueProvidersKey as symbol]: providers(found) } },
   })
@@ -96,7 +100,7 @@ describe('TaskDetails', () => {
   afterEach(() => __setRepository(null))
 
   it('shows the creation date and current description', () => {
-    const wrapper = mount(TaskDetails, { props: { task: makeTask() } })
+    const wrapper = mountAttached(TaskDetails, { props: { task: makeTask() } })
     expect(wrapper.find('[data-test="drawer-created"]').text()).toMatch(/\d{2}\/\d{2}\/\d{4}/)
     // the description is rendered markdown until it is clicked into
     expect(wrapper.find('[data-test="md-view"]').text()).toBe('hello')
@@ -104,14 +108,16 @@ describe('TaskDetails', () => {
   })
 
   it("shows the task's own hourly rate, to override the client's", async () => {
-    const wrapper = mount(TaskDetails, { props: { task: makeTask({ hourlyRateCents: 9500 }) } })
+    const wrapper = mountAttached(TaskDetails, {
+      props: { task: makeTask({ hourlyRateCents: 9500 }) },
+    })
     await wrapper.find('[data-test="task-fields-toggle"]').trigger('click')
     const input = wrapper.find<HTMLInputElement>('[data-test="task-rate-input"]')
     expect(input.element.value).toBe('95')
   })
 
   it('keeps the rate in a fields section below the description, closed at first', async () => {
-    const wrapper = mount(TaskDetails, { props: { task: makeTask() } })
+    const wrapper = mountAttached(TaskDetails, { props: { task: makeTask() } })
     const toggle = wrapper.find('[data-test="task-fields-toggle"]')
     expect(toggle.attributes('aria-expanded')).toBe('false')
     expect(wrapper.find('[data-test="task-rate"]').exists()).toBe(false)
@@ -126,7 +132,7 @@ describe('TaskDetails', () => {
   })
 
   it('shows an Open status and no completion info for an open task', () => {
-    const wrapper = mount(TaskDetails, { props: { task: makeTask({ done: false }) } })
+    const wrapper = mountAttached(TaskDetails, { props: { task: makeTask({ done: false }) } })
     expect(wrapper.find('[data-test="task-status"]').text()).toContain('Open')
     expect(wrapper.find('[data-test="task-completed"]').exists()).toBe(false)
     // the tracked total is not a completion detail: an open task is exactly the
@@ -139,7 +145,7 @@ describe('TaskDetails', () => {
     const repo = await getRepository()
     const p = await repo.createProject({ name: 'Website', color: '#00ff00', workspaceId: 'w1' })
     const task = await repo.createTask({ projectId: p.id, title: 'Build' })
-    const wrapper = mount(TaskDetails, { props: { task } })
+    const wrapper = mountAttached(TaskDetails, { props: { task } })
     await flushPromises()
 
     const control = wrapper.find('[data-test="task-total"]')
@@ -153,7 +159,7 @@ describe('TaskDetails', () => {
     const repo = await getRepository()
     const p = await repo.createProject({ name: 'Website', color: '#00ff00', workspaceId: 'w1' })
     const task = await repo.createTask({ projectId: p.id, title: 'Build' })
-    const wrapper = mount(TaskDetails, { props: { task } })
+    const wrapper = mountAttached(TaskDetails, { props: { task } })
     await flushPromises()
 
     expect(wrapper.find('[data-test="edit-time-modal"]').exists()).toBe(false)
@@ -170,7 +176,7 @@ describe('TaskDetails', () => {
     const repo = await getRepository()
     const p = await repo.createProject({ name: 'Website', color: '#00ff00', workspaceId: 'w1' })
     const task = await repo.createTask({ projectId: p.id, title: 'Build' })
-    const wrapper = mount(TaskDetails, { props: { task } })
+    const wrapper = mountAttached(TaskDetails, { props: { task } })
     await flushPromises()
     expect(wrapper.find('[data-test="task-total"]').text()).toBe('0m')
 
@@ -215,7 +221,7 @@ describe('TaskDetails', () => {
 
     // updatedAt is a different (earlier) date — completed must use last-worked, not updatedAt
     const done: Task = { ...task, done: true, updatedAt: '2026-06-10T12:00:00.000Z' }
-    const wrapper = mount(TaskDetails, { props: { task: done } })
+    const wrapper = mountAttached(TaskDetails, { props: { task: done } })
     await flushPromises()
 
     expect(wrapper.find('[data-test="task-status"]').text()).toContain('Done')
@@ -230,7 +236,7 @@ describe('TaskDetails', () => {
     const repo = await getRepository()
     const p = await repo.createProject({ name: 'Website', color: '#00ff00', workspaceId: 'w1' })
     const task = await repo.createTask({ projectId: p.id, title: 'Build', notes: 'hello' })
-    const wrapper = mount(TaskDetails, { props: { task } })
+    const wrapper = mountAttached(TaskDetails, { props: { task } })
     await flushPromises()
     await wrapper.find('[data-test="md-view"]').trigger('click')
     const ta = wrapper.find('[data-test="md-input"]')
@@ -247,7 +253,7 @@ describe('TaskDetails', () => {
     const task = await repo.createTask({ projectId: p.id, title: 'Build', notes: 'hello' })
     const store = useTasksStore()
     store.lookup.set(task.id, task) // seed store with original task
-    const wrapper = mount(TaskDetails, { props: { task } })
+    const wrapper = mountAttached(TaskDetails, { props: { task } })
     await flushPromises()
     await wrapper.find('[data-test="md-view"]').trigger('click')
     await wrapper.find('[data-test="md-input"]').trigger('blur')
@@ -260,7 +266,7 @@ describe('TaskDetails', () => {
     const repo = await getRepository()
     const p = await repo.createProject({ name: 'Website', color: '#00ff00', workspaceId: 'w1' })
     const task = await repo.createTask({ projectId: p.id, title: 'Build' })
-    const wrapper = mount(TaskDetails, { props: { task } })
+    const wrapper = mountAttached(TaskDetails, { props: { task } })
     await flushPromises()
     const label = wrapper.find('[data-test="drawer-title"]')
     expect(label.text()).toBe('Build')
@@ -277,7 +283,7 @@ describe('TaskDetails', () => {
     const repo = await getRepository()
     const p = await repo.createProject({ name: 'Website', color: '#00ff00', workspaceId: 'w1' })
     const task = await repo.createTask({ projectId: p.id, title: 'Build' })
-    const wrapper = mount(TaskDetails, { props: { task } })
+    const wrapper = mountAttached(TaskDetails, { props: { task } })
     await flushPromises()
     await wrapper.find('[data-test="drawer-title"]').trigger('click')
     await wrapper.find('[data-test="drawer-title"]').setValue('   ')
@@ -293,7 +299,7 @@ describe('TaskDetails', () => {
     const task = await repo.createTask({ projectId: p.id, title: 'Build' })
     const tag = await repo.createTag({ workspaceId: 'w1', name: 'urgent', color: '#ff0000' })
 
-    const wrapper = mount(TaskDetails, { props: { task } })
+    const wrapper = mountAttached(TaskDetails, { props: { task } })
     await flushPromises()
 
     await wrapper.find('[data-test="tag-add-open"]').trigger('click')
@@ -310,7 +316,7 @@ describe('TaskDetails', () => {
     const task = await repo.createTask({ projectId: p.id, title: 'Build' })
     const tag = await repo.createTag({ workspaceId: 'w1', name: 'urgent', color: '#ff0000' })
 
-    const wrapper = mount(TaskDetails, { props: { task } })
+    const wrapper = mountAttached(TaskDetails, { props: { task } })
     await flushPromises()
 
     vi.spyOn(repo, 'updateTask').mockRejectedValue(new Error('locked'))
@@ -327,7 +333,7 @@ describe('TaskDetails', () => {
 
   it('shows a history empty state when the task has no entries', async () => {
     __setRepository(createMemoryAdapter())
-    const wrapper = mount(TaskDetails, { props: { task: makeTask() } })
+    const wrapper = mountAttached(TaskDetails, { props: { task: makeTask() } })
     await flushPromises()
     expect(wrapper.find('[data-test="history-empty"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="history-list"]').exists()).toBe(false)
@@ -347,7 +353,7 @@ describe('TaskDetails', () => {
       },
     )
 
-    const wrapper = mount(TaskDetails, { props: { task } })
+    const wrapper = mountAttached(TaskDetails, { props: { task } })
     await flushPromises()
 
     const badge = wrapper.find('[data-test="task-link-badge"]')
@@ -357,7 +363,7 @@ describe('TaskDetails', () => {
 
   it('shows no badge for a task with no link', async () => {
     __setRepository(createMemoryAdapter())
-    const wrapper = mount(TaskDetails, { props: { task: makeTask() } })
+    const wrapper = mountAttached(TaskDetails, { props: { task: makeTask() } })
     await flushPromises()
     expect(wrapper.find('[data-test="task-link-badge"]').exists()).toBe(false)
   })
@@ -424,7 +430,7 @@ describe('TaskDetails', () => {
 
   it('offers to connect the issue an unlinked title names', async () => {
     __setRepository(createMemoryAdapter())
-    const wrapper = mount(TaskDetails, {
+    const wrapper = mountAttached(TaskDetails, {
       props: { task: makeTask({ title: 'Fix login #ENG-555' }) },
     })
     await flushPromises()
@@ -447,7 +453,7 @@ describe('TaskDetails', () => {
       },
     )
 
-    const wrapper = mount(TaskDetails, { props: { task } })
+    const wrapper = mountAttached(TaskDetails, { props: { task } })
     await flushPromises()
     expect(wrapper.find('[data-test="task-link-badge"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="issue-connect"]').exists()).toBe(false)
@@ -474,7 +480,7 @@ describe('TaskDetails', () => {
       url: 'https://github.com/acme/web/issues/42',
     })
 
-    const wrapper = mount(TaskDetails, { props: { task } })
+    const wrapper = mountAttached(TaskDetails, { props: { task } })
     await flushPromises()
     const badges = wrapper.findAll('[data-test="task-link-badge"]')
     expect(badges.map((b) => b.text())).toEqual(['ENG-214', 'web#42'])
@@ -484,7 +490,7 @@ describe('TaskDetails', () => {
   it('puts the link offer in the row of pills, beside the tags', async () => {
     __setRepository(createMemoryAdapter())
     const task = await seedTask('Login bug')
-    const wrapper = mount(TaskDetails, { props: { task } })
+    const wrapper = mountAttached(TaskDetails, { props: { task } })
     await flushPromises()
     expect(wrapper.find('[data-test="task-tags"] [data-test="issue-link-start"]').exists()).toBe(
       true,
@@ -497,7 +503,7 @@ describe('TaskDetails', () => {
     __setRepository(createMemoryAdapter())
     const task = await seedTask('Login bug')
     const found = issue('Fix login')
-    const wrapper = mount(TaskDetails, {
+    const wrapper = mountAttached(TaskDetails, {
       props: { task },
       global: { provide: { [issueProvidersKey as symbol]: providers(found) } },
     })
@@ -546,7 +552,7 @@ describe('TaskDetails change history currency', () => {
         appliedAt: '2026-09-28T10:00:00.000Z',
       },
     ])
-    const wrapper = mount(TaskDetails, { props: { task: makeTask() } })
+    const wrapper = mountAttached(TaskDetails, { props: { task: makeTask() } })
     await flushPromises()
     await wrapper.find('[data-test="change-history-toggle"]').trigger('click')
     await flushPromises()

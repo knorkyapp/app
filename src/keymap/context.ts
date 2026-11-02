@@ -40,6 +40,9 @@ export function readContext(doc: Document): KeymapContext {
     el?.isContentEditable === true
   return {
     editing: Boolean(editing),
-    modalOpen: doc.querySelector('[role="dialog"][aria-modal="true"]') !== null,
+    modalOpen:
+      doc.querySelector(
+        '[role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"]',
+      ) !== null,
   }
 }

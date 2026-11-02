@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
+import { flushPromises, type VueWrapper, enableAutoUnmount } from '@vue/test-utils'
+import { mountAttached } from '@/components/ui/dialogTesting'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
@@ -7,6 +8,9 @@ import { useSettingsStore } from '@/stores/settings'
 import { useDeviceStore } from '@/stores/device'
 import type { TimeEntry } from '@/domain/types'
 import TaskHistory from './TaskHistory.vue'
+
+// A dialog left mounted would still answer Escape and hold the focus.
+enableAutoUnmount(afterEach)
 
 /** Local wall-clock ISO, so the weekday under test never depends on the runner's tz. */
 function localIso(y: number, m: number, d: number, h: number, min: number, s = 0): string {
@@ -75,7 +79,7 @@ describe('TaskHistory', () => {
   afterEach(() => __setRepository(null))
 
   it('shows the weekday and the exact day total on a grouped row', () => {
-    const wrapper = mount(TaskHistory, { props: { taskId: 't1', entries: [entry()] } })
+    const wrapper = mountAttached(TaskHistory, { props: { taskId: 't1', entries: [entry()] } })
 
     const day = wrapper.find('[data-test="history-day"]')
     expect(day.find('[data-test="history-weekday"]').text()).toBe('Wed')
@@ -83,7 +87,7 @@ describe('TaskHistory', () => {
   })
 
   it('sums a day to the second across its entries', () => {
-    const wrapper = mount(TaskHistory, {
+    const wrapper = mountAttached(TaskHistory, {
       props: {
         taskId: 't1',
         entries: [
@@ -103,7 +107,7 @@ describe('TaskHistory', () => {
   })
 
   it('shows the weekday, an hour:minute range and an exact duration per entry', async () => {
-    const wrapper = mount(TaskHistory, { props: { taskId: 't1', entries: [entry()] } })
+    const wrapper = mountAttached(TaskHistory, { props: { taskId: 't1', entries: [entry()] } })
     await wrapper.find('[data-test="history-toggle"]').trigger('click') // grouped → flat
 
     const row = wrapper.find('[data-test="history-entry"]')
@@ -116,7 +120,7 @@ describe('TaskHistory', () => {
   })
 
   it('labels a running entry instead of giving it a duration', () => {
-    const wrapper = mount(TaskHistory, {
+    const wrapper = mountAttached(TaskHistory, {
       props: { taskId: 't1', entries: [entry({ endTime: null })] },
     })
     expect(wrapper.find('[data-test="history-day"] .entry-running').exists()).toBe(true)
@@ -124,7 +128,7 @@ describe('TaskHistory', () => {
 
   it('retimes a day from its total and reports the change', async () => {
     const { taskId, entries } = await seed(3_600_000, '2026-07-01T10:00:00.000Z')
-    const wrapper = mount(TaskHistory, { props: { taskId: 't1', entries } })
+    const wrapper = mountAttached(TaskHistory, { props: { taskId: 't1', entries } })
 
     await wrapper.find('[data-test="history-day"] [data-test="duration-edit"]').trigger('click')
     const input = wrapper.find('[data-test="duration-input"]')
@@ -140,7 +144,7 @@ describe('TaskHistory', () => {
 
   it('retimes a single entry without moving its start', async () => {
     const { taskId, entries } = await seed(3_600_000, '2026-07-01T10:00:00.000Z')
-    const wrapper = mount(TaskHistory, { props: { taskId: 't1', entries } })
+    const wrapper = mountAttached(TaskHistory, { props: { taskId: 't1', entries } })
     await wrapper.find('[data-test="history-toggle"]').trigger('click') // grouped → flat
 
     const input = await editDuration(wrapper, '[data-test="history-entry"]', '15m')
@@ -155,7 +159,7 @@ describe('TaskHistory', () => {
 
   it('deletes the entry when the time is set to zero', async () => {
     const { taskId, entries } = await seed(3_600_000, '2026-07-01T10:00:00.000Z')
-    const wrapper = mount(TaskHistory, { props: { taskId: 't1', entries } })
+    const wrapper = mountAttached(TaskHistory, { props: { taskId: 't1', entries } })
 
     await editDuration(wrapper, '[data-test="history-day"]', '0')
     await flushPromises()
@@ -166,7 +170,7 @@ describe('TaskHistory', () => {
 
   it('keeps unreadable text in the field and writes nothing', async () => {
     const { taskId, entries } = await seed(3_600_000, '2026-07-01T10:00:00.000Z')
-    const wrapper = mount(TaskHistory, { props: { taskId: 't1', entries } })
+    const wrapper = mountAttached(TaskHistory, { props: { taskId: 't1', entries } })
 
     await editDuration(wrapper, '[data-test="history-day"]', 'soon')
     await flushPromises()
@@ -178,11 +182,11 @@ describe('TaskHistory', () => {
 
   it('cancels on Escape', async () => {
     const { taskId, entries } = await seed(3_600_000, '2026-07-01T10:00:00.000Z')
-    const wrapper = mount(TaskHistory, { props: { taskId: 't1', entries } })
+    const wrapper = mountAttached(TaskHistory, { props: { taskId: 't1', entries } })
 
     await wrapper.find('[data-test="history-day"] [data-test="duration-edit"]').trigger('click')
     await wrapper.find('[data-test="duration-input"]').setValue('9h')
-    await wrapper.find('[data-test="duration-input"]').trigger('keyup.esc')
+    await wrapper.find('[data-test="duration-input"]').trigger('keydown.esc')
     await flushPromises()
 
     expect(wrapper.find('[data-test="duration-edit"]').exists()).toBe(true)
@@ -190,7 +194,7 @@ describe('TaskHistory', () => {
   })
 
   it('offers no editing while the row is still running', async () => {
-    const wrapper = mount(TaskHistory, {
+    const wrapper = mountAttached(TaskHistory, {
       props: { taskId: 't1', entries: [entry({ endTime: null })] },
     })
     expect(wrapper.find('[data-test="duration-edit"]').exists()).toBe(false)
@@ -205,7 +209,7 @@ describe('TaskHistory', () => {
     settings.timeFormat = '24h'
     settings.locale = 'en'
     const { entries } = await seed(3_630_000, localIso(2026, 7, 1, 10, 0, 30))
-    const wrapper = mount(TaskHistory, { props: { taskId: 't1', entries } })
+    const wrapper = mountAttached(TaskHistory, { props: { taskId: 't1', entries } })
     await flushPromises()
     await wrapper.find('[data-test="history-toggle"]').trigger('click') // grouped → flat, so
     // the entry range (a time-of-day) is on screen alongside the duration
@@ -216,7 +220,7 @@ describe('TaskHistory', () => {
 
   it('adds time for any day, and tells the host', async () => {
     const { taskId } = await seed(3_600_000, localIso(2026, 7, 1, 10, 0))
-    const wrapper = mount(TaskHistory, { props: { taskId, entries: [] } })
+    const wrapper = mountAttached(TaskHistory, { props: { taskId, entries: [] } })
 
     await wrapper.find('[data-test="history-add"]').trigger('click')
     await wrapper.find('[data-test="add-time-day"]').setValue('2026-06-15')
@@ -234,7 +238,7 @@ describe('TaskHistory', () => {
 
   it('says so when the duration cannot be read, and adds nothing', async () => {
     const { taskId } = await seed(3_600_000, localIso(2026, 7, 1, 10, 0))
-    const wrapper = mount(TaskHistory, { props: { taskId, entries: [] } })
+    const wrapper = mountAttached(TaskHistory, { props: { taskId, entries: [] } })
 
     await wrapper.find('[data-test="history-add"]').trigger('click')
     const field = wrapper.find('[data-test="duration-field"]')
@@ -250,7 +254,10 @@ describe('TaskHistory', () => {
 
   it('deletes an entry only once the user confirms', async () => {
     const { taskId, entries } = await seed(3_600_000, localIso(2026, 7, 1, 10, 0))
-    const wrapper = mount(TaskHistory, { props: { taskId, entries }, attachTo: document.body })
+    const wrapper = mountAttached(TaskHistory, {
+      props: { taskId, entries },
+      attachTo: document.body,
+    })
     await wrapper.find('[data-test="history-toggle"]').trigger('click') // grouped → flat
 
     await wrapper.find('[data-test="history-entry"] [data-test="history-delete"]').trigger('click')
@@ -276,7 +283,7 @@ describe('TaskHistory', () => {
       endTime: localIso(2026, 7, 1, 14, 30),
     })
     const entries = await repo.listEntriesByTask(taskId)
-    const wrapper = mount(TaskHistory, { props: { taskId, entries } })
+    const wrapper = mountAttached(TaskHistory, { props: { taskId, entries } })
 
     await wrapper.find('[data-test="history-day"] [data-test="history-delete"]').trigger('click')
     await wrapper.find('[data-test="confirm-ok"]').trigger('click')
@@ -286,7 +293,7 @@ describe('TaskHistory', () => {
   })
 
   it('offers no delete for a running entry', async () => {
-    const wrapper = mount(TaskHistory, {
+    const wrapper = mountAttached(TaskHistory, {
       props: { taskId: 't1', entries: [entry({ endTime: null })] },
     })
     expect(wrapper.find('[data-test="history-delete"]').exists()).toBe(false)
@@ -297,7 +304,7 @@ describe('TaskHistory', () => {
   it('shows what a shared entry credits, not its clock time, and says it is shared', async () => {
     // an hour on the clock beside another timer: 30 minutes credited
     const shared = entry({ durationMs: 1_800_000 })
-    const wrapper = mount(TaskHistory, { props: { taskId: 't1', entries: [shared] } })
+    const wrapper = mountAttached(TaskHistory, { props: { taskId: 't1', entries: [shared] } })
 
     expect(wrapper.find('[data-test="history-total"]').text()).toBe('30m 0s')
     expect(wrapper.find('[data-test="history-day"] .entry-dur').text()).toBe('30m 0s')
@@ -311,7 +318,7 @@ describe('TaskHistory', () => {
     const { taskId, entries } = await seed(3_600_000, localIso(2026, 7, 1, 10, 0))
     const repo = await getRepository()
     const shared = await repo.setEntryDuration(entries[0].id, 1_800_000, 'device-a')
-    const wrapper = mount(TaskHistory, { props: { taskId, entries: [shared] } })
+    const wrapper = mountAttached(TaskHistory, { props: { taskId, entries: [shared] } })
 
     await editDuration(wrapper, '[data-test="history-day"]', '1h')
     await flushPromises()

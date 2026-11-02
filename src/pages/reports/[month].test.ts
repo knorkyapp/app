@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { flushPromises, enableAutoUnmount } from '@vue/test-utils'
+import { mountAttached } from '@/components/ui/dialogTesting'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
@@ -7,6 +8,9 @@ import { __setRepository, getRepository } from '@/storage'
 import { localDateKey } from '@/utils/contributions'
 import Report from './[month].vue'
 import { useBreadcrumbsStore } from '@/stores/breadcrumbs'
+
+// A dialog left mounted would still answer Escape and hold the focus.
+enableAutoUnmount(afterEach)
 
 vi.mock('@/storage', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/storage')>()),
@@ -73,7 +77,7 @@ async function seedClient(
 async function mountReport(path: string, pinia: Pinia) {
   await router.push(path)
   await router.isReady()
-  const wrapper = mount(Report, { global: { plugins: [pinia, router] } })
+  const wrapper = mountAttached(Report, { global: { plugins: [pinia, router] } })
   await flushPromises()
   return wrapper
 }

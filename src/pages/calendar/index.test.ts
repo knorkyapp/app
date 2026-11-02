@@ -1,10 +1,14 @@
-import { describe, it, expect, beforeEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { flushPromises, enableAutoUnmount } from '@vue/test-utils'
+import { mountAttached } from '@/components/ui/dialogTesting'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
 import Calendar from './index.vue'
+
+// A dialog left mounted would still answer Escape and hold the focus.
+enableAutoUnmount(afterEach)
 
 let taskId = ''
 
@@ -41,7 +45,7 @@ async function mountPage(pinia: Pinia) {
   await router.push('/calendar')
   await router.isReady()
   // stub the calendar; a click emits select with the seeded task id
-  const wrapper = mount(Calendar, {
+  const wrapper = mountAttached(Calendar, {
     global: {
       plugins: [pinia, router],
       stubs: {

@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { X } from '@lucide/vue'
+import { DialogTitle } from 'reka-ui'
+import AppDialog from '@/components/ui/AppDialog.vue'
 import { useAccountStore } from '@/stores/account'
 import { useSettingsStore } from '@/stores/settings'
 import { useToastsStore } from '@/stores/toasts'
@@ -22,7 +24,6 @@ const anonymous = ref(false)
 const sending = ref(false)
 const failed = ref<'unreachable' | 'refused' | null>(null)
 const box = ref<HTMLTextAreaElement | null>(null)
-onMounted(() => box.value?.focus())
 
 const sender = computed(() => {
   const who = account.account
@@ -53,18 +54,15 @@ async function send() {
 </script>
 
 <template>
-  <div class="overlay" @click.self="emit('close')">
-    <form
-      class="dialog card stack"
-      role="dialog"
-      aria-modal="true"
-      :aria-label="$t('feedback.title')"
-      data-test="feedback-dialog"
-      @submit.prevent="send"
-      @keyup.escape="emit('close')"
-    >
+  <AppDialog
+    max-width="460px"
+    :initial-focus="() => box"
+    data-test="feedback-dialog"
+    @close="emit('close')"
+  >
+    <form class="stack" @submit.prevent="send">
       <header class="head">
-        <h2 class="title">{{ $t('feedback.title') }}</h2>
+        <DialogTitle as="h2" class="title">{{ $t('feedback.title') }}</DialogTitle>
         <button
           type="button"
           class="icon"
@@ -109,25 +107,10 @@ async function send() {
         </button>
       </div>
     </form>
-  </div>
+  </AppDialog>
 </template>
 
 <style scoped>
-.overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(20, 28, 44, 0.45);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 50;
-}
-.dialog {
-  max-width: 460px;
-  width: calc(100% - var(--space-8));
-  max-height: calc(100vh - var(--space-8));
-  overflow-y: auto;
-}
 .head {
   display: flex;
   align-items: center;

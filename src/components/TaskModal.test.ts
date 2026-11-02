@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { flushPromises, enableAutoUnmount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { setActivePinia, createPinia } from 'pinia'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
@@ -16,6 +16,10 @@ import {
 } from '@/integrations/issues/types'
 import { LOOKUP_DEBOUNCE_MS } from '@/integrations/issues/useIssueLookup'
 import TaskModal from './TaskModal.vue'
+import { pressEscape, pressTab, settle, mountAttached } from './ui/dialogTesting'
+
+// A dialog left mounted would still answer Escape and hold the focus.
+enableAutoUnmount(afterEach)
 import { defaultProjectId } from '@/domain/defaultProject'
 
 function workspace(id: string, name: string): Workspace {
@@ -85,7 +89,7 @@ describe('TaskModal', () => {
   })
 
   it('carries the full name on each pill’s tooltip, since a compact pill truncates', () => {
-    const wrapper = mount(TaskModal, {
+    const wrapper = mountAttached(TaskModal, {
       props: { clients, projects, workspaces, presetClientId: 'c1', presetProjectId: 'p2' },
     })
     expect(wrapper.find('[data-test="task-client"]').attributes('title')).toBe('Acme')
@@ -93,7 +97,7 @@ describe('TaskModal', () => {
   })
 
   it('keeps the three scope pills on one row as siblings', () => {
-    const wrapper = mount(TaskModal, {
+    const wrapper = mountAttached(TaskModal, {
       props: { clients, projects, workspaces, presetClientId: 'c1', presetProjectId: 'p2' },
     })
     const meta = wrapper.find('.meta')
@@ -103,7 +107,7 @@ describe('TaskModal', () => {
   })
 
   it('preselects the given client + project and emits create', async () => {
-    const wrapper = mount(TaskModal, {
+    const wrapper = mountAttached(TaskModal, {
       props: {
         clients,
         projects,
@@ -124,7 +128,7 @@ describe('TaskModal', () => {
 
   it('preselects a preset client even when it has zero projects yet', async () => {
     const projectless = client('c3', 'NoProj')
-    const wrapper = mount(TaskModal, {
+    const wrapper = mountAttached(TaskModal, {
       props: {
         clients: [...clients, projectless],
         projects,
@@ -140,7 +144,7 @@ describe('TaskModal', () => {
 
   it('puts a task of a client without projects under "No project"', async () => {
     const projectless = client('c3', 'NoProj')
-    const wrapper = mount(TaskModal, {
+    const wrapper = mountAttached(TaskModal, {
       props: {
         clients: [...clients, projectless],
         projects,
@@ -159,7 +163,7 @@ describe('TaskModal', () => {
   })
 
   it('offers "No project" first beside a client’s projects, keeping the first one picked', async () => {
-    const wrapper = mount(TaskModal, {
+    const wrapper = mountAttached(TaskModal, {
       props: { clients, projects, workspaces, presetWorkspaceId: 'w1', presetClientId: 'c1' },
     })
     expect(wrapper.find('[data-test="task-project"]').text()).toContain('Alpha')
@@ -170,7 +174,7 @@ describe('TaskModal', () => {
 
   it('lists an existing no-project project once, as "No project"', async () => {
     const own = { ...project(defaultProjectId('c1'), 'Ohne Projekt', 'c1') }
-    const wrapper = mount(TaskModal, {
+    const wrapper = mountAttached(TaskModal, {
       props: { clients, projects: [...projects, own], workspaces, presetClientId: 'c1' },
     })
     await wrapper.find('[data-test="task-project"]').trigger('click')
@@ -182,7 +186,7 @@ describe('TaskModal', () => {
   })
 
   it('finds the client from a "no project" preset alone', async () => {
-    const wrapper = mount(TaskModal, {
+    const wrapper = mountAttached(TaskModal, {
       props: { clients, projects, workspaces, presetProjectId: defaultProjectId('c2') },
     })
     expect(wrapper.find('[data-test="task-client"]').text()).toContain('Globex')
@@ -190,7 +194,7 @@ describe('TaskModal', () => {
   })
 
   it('still preselects a preset client that already has projects', async () => {
-    const wrapper = mount(TaskModal, {
+    const wrapper = mountAttached(TaskModal, {
       props: { clients, projects, workspaces, presetWorkspaceId: 'w1', presetClientId: 'c2' },
     })
     expect(wrapper.find('[data-test="task-client"]').text()).toContain('Globex')
@@ -198,7 +202,7 @@ describe('TaskModal', () => {
   })
 
   it('defaults to the first client and their first project', async () => {
-    const wrapper = mount(TaskModal, {
+    const wrapper = mountAttached(TaskModal, {
       props: { clients, projects, workspaces, presetWorkspaceId: 'w1' },
     })
     expect(wrapper.find('[data-test="task-client"]').text()).toContain('Acme')
@@ -206,7 +210,7 @@ describe('TaskModal', () => {
   })
 
   it('switching client jumps to that client’s first project', async () => {
-    const wrapper = mount(TaskModal, {
+    const wrapper = mountAttached(TaskModal, {
       props: { clients, projects, workspaces, presetWorkspaceId: 'w1', presetClientId: 'c1' },
     })
     expect(wrapper.find('[data-test="task-project"]').text()).toContain('Alpha')
@@ -221,7 +225,7 @@ describe('TaskModal', () => {
   })
 
   it('Shift+Enter breaks the line; Enter creates with the breaks kept', async () => {
-    const wrapper = mount(TaskModal, {
+    const wrapper = mountAttached(TaskModal, {
       props: { clients, projects, workspaces, presetClientId: 'c1', presetProjectId: 'p1' },
     })
     const input = wrapper.find('[data-test="task-title-input"]')
@@ -235,7 +239,7 @@ describe('TaskModal', () => {
   })
 
   it('does not emit create for a blank title', async () => {
-    const wrapper = mount(TaskModal, {
+    const wrapper = mountAttached(TaskModal, {
       props: { clients, projects, workspaces, presetWorkspaceId: 'w1' },
     })
     await wrapper.find('[data-test="task-create"]').trigger('click')
@@ -243,7 +247,7 @@ describe('TaskModal', () => {
   })
 
   it('emits close via the close button', async () => {
-    const wrapper = mount(TaskModal, {
+    const wrapper = mountAttached(TaskModal, {
       props: { clients, projects, workspaces, presetWorkspaceId: 'w1' },
     })
     await wrapper.find('[data-test="task-close"]').trigger('click')
@@ -252,7 +256,7 @@ describe('TaskModal', () => {
 
   it('hides the client pill in a project without a client, and creates there', async () => {
     const loose = project('p4', 'Freelance', null)
-    const wrapper = mount(TaskModal, {
+    const wrapper = mountAttached(TaskModal, {
       props: {
         clients,
         projects: [...projects, loose],
@@ -273,7 +277,7 @@ describe('TaskModal', () => {
   })
 
   it('always lists a "no client" bucket in the client picker (with or without loose projects)', async () => {
-    const noneWrapper = mount(TaskModal, {
+    const noneWrapper = mountAttached(TaskModal, {
       props: { clients, projects, workspaces, presetWorkspaceId: 'w1' },
     })
     await noneWrapper.find('[data-test="task-client"]').trigger('click')
@@ -284,7 +288,7 @@ describe('TaskModal', () => {
     ).toBe(true)
 
     const loose = project('p4', 'Freelance', null)
-    const withLoose = mount(TaskModal, {
+    const withLoose = mountAttached(TaskModal, {
       props: { clients, projects: [...projects, loose], workspaces, presetWorkspaceId: 'w1' },
     })
     await withLoose.find('[data-test="task-client"]').trigger('click')
@@ -300,7 +304,7 @@ describe('TaskModal', () => {
     const scopedWorkspaces = [workspace('w1', 'WS1'), workspace('w2', 'WS2')]
     const scopedClients = [...clients, client('c3', 'Zeta', 'w2')]
     const scopedProjects = [...projects, project('p5', 'Delta', 'c3', 'w2')]
-    const wrapper = mount(TaskModal, {
+    const wrapper = mountAttached(TaskModal, {
       props: {
         clients: scopedClients,
         projects: scopedProjects,
@@ -342,7 +346,7 @@ function mountWithStores(presets: {
         })
     },
   })
-  const wrapper = mount(Wrapper)
+  const wrapper = mountAttached(Wrapper)
   return { wrapper, created }
 }
 
@@ -491,7 +495,7 @@ describe('TaskModal inline create', () => {
     await wrapper.find('[data-test="task-project"]').trigger('click')
     const projectOpts = wrapper.findAll('[data-test="task-project-opt"]')
     await projectOpts.find((o) => o.text().includes('New project'))!.trigger('click')
-    await wrapper.find('[data-test="task-new-name"]').trigger('keyup.escape')
+    await wrapper.find('[data-test="task-new-name"]').trigger('keydown.escape')
 
     await wrapper.find('[data-test="task-title-input"]').setValue('Whatever')
     await wrapper.find('[data-test="task-create"]').trigger('click')
@@ -579,7 +583,7 @@ describe('TaskModal issue lookup', () => {
   afterEach(() => vi.useRealTimers())
 
   function mountWith(providers: Record<'linear' | 'github', IssueProvider>) {
-    return mount(TaskModal, {
+    return mountAttached(TaskModal, {
       props: { clients, projects, workspaces, presetClientId: 'c1', presetProjectId: 'p1' },
       global: { provide: { [issueProvidersKey as symbol]: providers } },
     })
@@ -719,5 +723,74 @@ describe('TaskModal issue lookup', () => {
     // still a valid plain task
     await missing.find('[data-test="task-create"]').trigger('click')
     expect(missing.emitted('create')).toHaveLength(1)
+  })
+})
+
+describe('TaskModal, keyboard', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    __setRepository(createMemoryAdapter())
+  })
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  async function openFrom(opener: HTMLElement) {
+    document.body.appendChild(opener)
+    opener.focus()
+    const wrapper = mountAttached(TaskModal, {
+      props: { clients, projects, workspaces, presetClientId: 'c1', presetProjectId: 'p2' },
+      attachTo: document.body,
+    })
+    await settle()
+    return wrapper
+  }
+
+  it('is a dialog named "New task", with the cursor in the title', async () => {
+    const wrapper = await openFrom(document.createElement('button'))
+    const dlg = wrapper.get('[data-test="task-modal"]').element
+    expect(dlg.getAttribute('role')).toBe('dialog')
+    expect(document.getElementById(dlg.getAttribute('aria-labelledby')!)?.textContent).toBe(
+      'New task',
+    )
+    expect(document.activeElement).toBe(wrapper.get('[data-test="task-title-input"]').element)
+    wrapper.unmount()
+  })
+
+  it('keeps Tab inside: back from the first pill it goes to the last control', async () => {
+    const wrapper = await openFrom(document.createElement('button'))
+    const first = wrapper.get('[data-test="task-workspace"]').element as HTMLElement
+    first.focus()
+    pressTab(first, { shift: true })
+    expect(document.activeElement).not.toBe(first)
+    expect(wrapper.get('[data-test="task-modal"]').element.contains(document.activeElement)).toBe(
+      true,
+    )
+    wrapper.unmount()
+  })
+
+  it('closes on Escape in the title and gives the focus back to what opened it', async () => {
+    const opener = document.createElement('button')
+    const wrapper = await openFrom(opener)
+    pressEscape(wrapper.get('[data-test="task-title-input"]').element)
+    await settle()
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    wrapper.unmount()
+    expect(document.activeElement).toBe(opener)
+  })
+
+  it('Escape in the new-client name cancels that, and leaves the dialog open', async () => {
+    const wrapper = await openFrom(document.createElement('button'))
+    await wrapper.find('[data-test="task-client"]').trigger('click')
+    const opts = wrapper.findAll('[data-test="task-client-opt"]')
+    await opts.find((o) => o.text().includes('New client'))!.trigger('click')
+    await flushPromises()
+    const input = wrapper.get('[data-test="task-new-name"]')
+    pressEscape(input.element)
+    await settle()
+    expect(wrapper.find('[data-test="task-new-name"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="task-client"]').exists()).toBe(true)
+    expect(wrapper.emitted('close')).toBeUndefined()
+    wrapper.unmount()
   })
 })
