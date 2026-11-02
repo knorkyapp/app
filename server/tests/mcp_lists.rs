@@ -115,7 +115,7 @@ async fn list_tasks_defaults_to_open_tasks() {
         json!({"id": c.open, "title": "Write invoice", "project_id": c.website,
                "project": "Website", "client": "Acme", "done": false,
                "parent_id": null, "running": false, "estimate_minutes": null,
-               "tracked_minutes": 0, "tracked_hm": "0:00", "links": []})
+               "tracked_minutes": 0, "tracked_seconds": 0, "tracked_hm": "0:00", "links": []})
     );
 }
 
@@ -186,6 +186,10 @@ async fn list_tasks_shows_the_estimate_and_all_time_tracked() {
         "a deleted entry does not count"
     );
     assert_eq!(row["tracked_hm"], "2:30");
+    assert_eq!(
+        row["tracked_seconds"], 9000,
+        "to the second, for a live total"
+    );
 }
 
 #[tokio::test]

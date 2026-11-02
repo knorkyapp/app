@@ -15,6 +15,9 @@ export type Project = { id: string; name: string }
 /** The task this session tracks: one Claude or /track started here. */
 export type SessionTask = { id: string; title: string }
 
+/** Everything tracked on a task, to the second. */
+export type TaskTotal = { taskId: string; seconds: number }
+
 /** How Claude starts a timer by itself: alone, or split with the running ones. */
 export type Mode = 'single' | 'split'
 
@@ -33,7 +36,8 @@ declare module 'claude-code' {
       nowMs: number
       /** When `running` was last read from the server. */
       refreshedAt: number
-      total: string | null
+      /** Σ of the task the band shows, when `refreshedAt` was read. */
+      taskTotal: TaskTotal | null
     }
   }
 }
