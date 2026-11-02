@@ -6,6 +6,11 @@ page.
 
 ## Unreleased
 
+- Pages no longer jump while they load. Grey placeholders hold the place
+  of the tasks, the timer in the title bar, the sidebar's clients and the
+  reports until everything is there, and the tasks page no longer flashes
+  "start your first task" when you have tasks.
+
 ## 0.5.0 — 2026-11-02
 
 - Reports has a new "Coding agents" card: how long coding agents such as

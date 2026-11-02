@@ -20,6 +20,7 @@ import AddDayTimeModal from '@/components/AddDayTimeModal.vue'
 import { refreshAfterTimeEdit } from '@/composables/refreshAfterTimeEdit'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
 import type { DayNode } from '@/utils/activityTree'
+import ReportsSkeleton from '@/components/reports/ReportsSkeleton.vue'
 
 // What to add up: a workspace, client and/or project, or everything.
 const props = defineProps<{ scope: ReportScope }>()
@@ -37,9 +38,12 @@ const client = computed(() =>
 // not add up, so it shows only while all of the client's projects are shown
 const showGoal = computed(() => !props.scope.projectId && (client.value?.goals.length ?? 0) > 0)
 
-const { stats, daily, tasksForDay, calendarEvents, weekMs, monthMs, reload } = useDashboardStats(
-  () => props.scope,
-)
+const { stats, daily, tasksForDay, calendarEvents, weekMs, monthMs, loaded, reload } =
+  useDashboardStats(() => props.scope)
+// The page shows once its figures and the coding agents' are read, all at
+// once; a skeleton holds its place until then.
+const agentsRead = ref(false)
+const ready = computed(() => loaded.value && agentsRead.value)
 
 // Activity view switch: contribution graph (default) or calendar
 const activityView = ref<'graph' | 'calendar'>('graph')
@@ -117,83 +121,87 @@ clients.loadAll()
 
 <template>
   <section class="page stack">
-    <header class="ov-head">
-      <h1>{{ $t('nav.reports') }}</h1>
-      <StatsBar :stats="stats" />
-    </header>
-    <ReportScopeBoxes :scope="scope" @pick="(box, id) => emit('pick', box, id)" />
+    <ReportsSkeleton v-if="!ready" />
+    <!-- rendered hidden while loading, so the agents' card reads its rows too -->
+    <div v-show="ready" class="stack" data-test="overview-body">
+      <header class="ov-head">
+        <h1>{{ $t('nav.reports') }}</h1>
+        <StatsBar :stats="stats" />
+      </header>
+      <ReportScopeBoxes :scope="scope" @pick="(box, id) => emit('pick', box, id)" />
 
-    <WorkGoalCard
-      v-if="client && showGoal"
-      data-test="work-goal-card"
-      :goals="client.goals"
-      :week-ms="weekMs"
-      :month-ms="monthMs"
-      :daily="daily"
-    />
+      <WorkGoalCard
+        v-if="client && showGoal"
+        data-test="work-goal-card"
+        :goals="client.goals"
+        :week-ms="weekMs"
+        :month-ms="monthMs"
+        :daily="daily"
+      />
 
-    <div class="card stack">
-      <div class="activity-head">
-        <h2 class="activity-title">{{ $t('dashboard.activity') }}</h2>
-        <div class="view-switch" role="tablist">
+      <div class="card stack">
+        <div class="activity-head">
+          <h2 class="activity-title">{{ $t('dashboard.activity') }}</h2>
+          <div class="view-switch" role="tablist">
+            <button
+              type="button"
+              class="seg"
+              :class="{ active: activityView === 'graph' }"
+              :aria-selected="activityView === 'graph'"
+              data-test="view-graph"
+              @click="activityView = 'graph'"
+            >
+              {{ $t('dashboard.viewGraph') }}
+            </button>
+            <button
+              type="button"
+              class="seg"
+              :class="{ active: activityView === 'calendar' }"
+              :aria-selected="activityView === 'calendar'"
+              data-test="view-calendar"
+              @click="activityView = 'calendar'"
+            >
+              {{ $t('dashboard.viewCalendar') }}
+            </button>
+          </div>
+        </div>
+        <ContributionGraph v-if="activityView === 'graph'" :daily="daily" />
+        <template v-else>
+          <CalendarView
+            :events="calendarEvents"
+            :clickable="false"
+            :task-label="taskCountLabel"
+            :addable="true"
+            :daily-ms="daily"
+            @add-time="openAddTime"
+          />
           <button
             type="button"
-            class="seg"
-            :class="{ active: activityView === 'graph' }"
-            :aria-selected="activityView === 'graph'"
-            data-test="view-graph"
-            @click="activityView = 'graph'"
+            class="text-link full-cal-link"
+            data-test="open-full-calendar"
+            @click="goFullCalendar"
           >
-            {{ $t('dashboard.viewGraph') }}
+            {{ $t('dashboard.fullCalendar') }}
           </button>
-          <button
-            type="button"
-            class="seg"
-            :class="{ active: activityView === 'calendar' }"
-            :aria-selected="activityView === 'calendar'"
-            data-test="view-calendar"
-            @click="activityView = 'calendar'"
-          >
-            {{ $t('dashboard.viewCalendar') }}
+        </template>
+      </div>
+
+      <!-- coding agents' time and tokens: beside the person's figures, never in them -->
+      <AgentWorkCard :scope="scope" @ready="agentsRead = true" />
+
+      <div class="card stack">
+        <div class="activity-head">
+          <h2 class="activity-title">{{ $t('dashboard.breakdown') }}</h2>
+          <button type="button" class="text-link" data-test="open-detailed" @click="openDetailed">
+            {{ $t('reports.detailed') }}
           </button>
         </div>
-      </div>
-      <ContributionGraph v-if="activityView === 'graph'" :daily="daily" />
-      <template v-else>
-        <CalendarView
-          :events="calendarEvents"
-          :clickable="false"
-          :task-label="taskCountLabel"
-          :addable="true"
-          :daily-ms="daily"
-          @add-time="openAddTime"
+        <ActivityBreakdown
+          :daily="daily"
+          :on-day-click="(day) => (openDay = day)"
+          :on-month-report="goMonthReport"
         />
-        <button
-          type="button"
-          class="text-link full-cal-link"
-          data-test="open-full-calendar"
-          @click="goFullCalendar"
-        >
-          {{ $t('dashboard.fullCalendar') }}
-        </button>
-      </template>
-    </div>
-
-    <!-- coding agents' time and tokens: beside the person's figures, never in them -->
-    <AgentWorkCard :scope="scope" />
-
-    <div class="card stack">
-      <div class="activity-head">
-        <h2 class="activity-title">{{ $t('dashboard.breakdown') }}</h2>
-        <button type="button" class="text-link" data-test="open-detailed" @click="openDetailed">
-          {{ $t('reports.detailed') }}
-        </button>
       </div>
-      <ActivityBreakdown
-        :daily="daily"
-        :on-day-click="(day) => (openDay = day)"
-        :on-month-report="goMonthReport"
-      />
     </div>
 
     <DayTasksModal
