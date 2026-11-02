@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { CaptureResult, PostHogConfig } from 'posthog-js'
 import { createTelemetry, type PostHogClient } from './telemetry'
+import type { PosthogConfig } from '@/config/hosted'
 
 const CONFIG = { key: 'phc_test', host: 'https://eu.i.posthog.com' }
 
@@ -28,9 +29,9 @@ function fakePostHog() {
 
 const settle = () => new Promise((resolve) => setTimeout(resolve))
 
-function setup() {
+function setup(config: PosthogConfig = CONFIG) {
   const fake = fakePostHog()
-  const telemetry = createTelemetry({ config: CONFIG, load: fake.load })
+  const telemetry = createTelemetry({ config, load: fake.load })
   return { ...fake, telemetry }
 }
 
@@ -88,6 +89,25 @@ describe('telemetry', () => {
     expect(ph.opt_out_capturing).toHaveBeenCalled()
     expect(ph.capture).not.toHaveBeenCalledWith('task_created', undefined)
     expect(ph.captureException).not.toHaveBeenCalled()
+  })
+
+  it("sends through a proxy with PostHog's own app named, when the config has one", async () => {
+    const proxied = setup({
+      ...CONFIG,
+      host: 'https://s.example.com',
+      uiHost: 'https://eu.posthog.com',
+    })
+    proxied.telemetry.setConsent({ usage: true, errors: false })
+    await settle()
+    expect(proxied.config()).toMatchObject({
+      api_host: 'https://s.example.com',
+      ui_host: 'https://eu.posthog.com',
+    })
+
+    const direct = setup()
+    direct.telemetry.setConsent({ usage: true, errors: false })
+    await settle()
+    expect(direct.config()).not.toHaveProperty('ui_host')
   })
 
   it('starts PostHog with nothing collected on its own and no outside scripts', async () => {
