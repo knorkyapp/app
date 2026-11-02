@@ -1,11 +1,15 @@
-import { describe, it, expect, beforeEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { flushPromises, enableAutoUnmount } from '@vue/test-utils'
+import { mountAttached } from '@/components/ui/dialogTesting'
 import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository } from '@/storage'
 import TaskDrawer from './TaskDrawer.vue'
 import type { Task } from '@/domain/types'
+
+// A dialog left mounted would still answer Escape and hold the focus.
+enableAutoUnmount(afterEach)
 
 function makeTask(over: Partial<Task> = {}): Task {
   return {
@@ -38,7 +42,7 @@ const router: Router = createRouter({
 function mountDrawer(task: Task) {
   const pinia = createPinia()
   setActivePinia(pinia)
-  return mount(TaskDrawer, { props: { task }, global: { plugins: [pinia, router] } })
+  return mountAttached(TaskDrawer, { props: { task }, global: { plugins: [pinia, router] } })
 }
 
 describe('TaskDrawer', () => {

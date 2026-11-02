@@ -1,11 +1,15 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { flushPromises, enableAutoUnmount } from '@vue/test-utils'
+import { mountAttached } from '@/components/ui/dialogTesting'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
 import { useBreadcrumbsStore } from '@/stores/breadcrumbs'
 import EditTask from './edit.vue'
+
+// A dialog left mounted would still answer Escape and hold the focus.
+enableAutoUnmount(afterEach)
 
 const router: Router = createRouter({
   history: createMemoryHistory(),
@@ -19,7 +23,7 @@ const router: Router = createRouter({
 async function mountAt(id: string, pinia: Pinia) {
   await router.push(`/task/${id}/edit`)
   await router.isReady()
-  const wrapper = mount(EditTask, { global: { plugins: [pinia, router] } })
+  const wrapper = mountAttached(EditTask, { global: { plugins: [pinia, router] } })
   await flushPromises()
   return wrapper
 }

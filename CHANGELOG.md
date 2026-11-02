@@ -10,6 +10,9 @@ page.
   of the tasks, the timer in the title bar, the sidebar's clients and the
   reports until everything is there, and the tasks page no longer flashes
   "start your first task" when you have tasks.
+- Dialogs behave better with the keyboard: Tab stays inside the open
+  dialog, Escape closes it, and when it closes you are back where you
+  were before it opened.
 
 ## 0.5.0 — 2026-11-02
 

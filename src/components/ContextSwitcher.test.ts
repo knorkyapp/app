@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { enableAutoUnmount } from '@vue/test-utils'
+import { mountAttached } from '@/components/ui/dialogTesting'
 import { createPinia, setActivePinia } from 'pinia'
 import { i18n } from '@/i18n'
 import { useClientsStore } from '@/stores/clients'
@@ -9,6 +10,9 @@ import { useSyncStore } from '@/stores/sync'
 import { useViewStore } from '@/stores/view'
 import type { Client, Project } from '@/domain/types'
 import ContextSwitcher from './ContextSwitcher.vue'
+
+// A dialog left mounted would still answer Escape and hold the focus.
+enableAutoUnmount(afterEach)
 
 const { push } = vi.hoisted(() => ({ push: vi.fn() }))
 vi.mock('vue-router', () => ({
@@ -68,7 +72,7 @@ afterEach(() => {
   i18n.global.locale.value = 'en'
 })
 
-const mountIt = () => mount(ContextSwitcher, { global: { plugins: [pinia] } })
+const mountIt = () => mountAttached(ContextSwitcher, { global: { plugins: [pinia] } })
 
 describe('ContextSwitcher', () => {
   it('asks to pick a project, in German too, before one is picked', () => {

@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, type MockInstance } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { describe, it, expect, vi, type MockInstance, afterEach } from 'vitest'
+import { flushPromises, enableAutoUnmount } from '@vue/test-utils'
+import { mountAttached } from '@/components/ui/dialogTesting'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
@@ -7,6 +8,9 @@ import { useTagsStore } from '@/stores/tags'
 import { useViewStore } from '@/stores/view'
 import { useToastsStore } from '@/stores/toasts'
 import TagsSettings from './tags.vue'
+
+// A dialog left mounted would still answer Escape and hold the focus.
+enableAutoUnmount(afterEach)
 
 type TagsStore = ReturnType<typeof useTagsStore>
 let createSpy: MockInstance<TagsStore['create']>
@@ -29,7 +33,7 @@ async function mountTagsSettings(opts: { seed?: boolean } = {}) {
   createSpy = vi.spyOn(store, 'create')
   deleteSpy = vi.spyOn(store, 'remove')
 
-  const wrapper = mount(TagsSettings)
+  const wrapper = mountAttached(TagsSettings)
   await flushPromises()
   return wrapper
 }

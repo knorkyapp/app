@@ -223,6 +223,12 @@ export const STATES = [
     reset: [{ target: 'index.vue', key: 'showProjectModal', value: false }],
   },
   {
+    name: 'new task',
+    route: '/',
+    set: [{ target: 'index.vue', key: 'showTaskModal', value: true }],
+    reset: [{ target: 'index.vue', key: 'showTaskModal', value: false }],
+  },
+  {
     name: 'day tasks',
     route: '/reports',
     set: [

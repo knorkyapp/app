@@ -44,7 +44,7 @@ async function add() {
     class="add-time"
     data-test="add-time-form"
     @submit.prevent="add"
-    @keyup.escape="emit('cancel')"
+    @keydown.escape.stop.prevent="emit('cancel')"
   >
     <label class="field">
       <span class="lbl">{{ $t('taskInfo.addTimeDay') }}</span>

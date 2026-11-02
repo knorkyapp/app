@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount, flushPromises, enableAutoUnmount, type DOMWrapper } from '@vue/test-utils'
+import { mountAttached } from '@/components/ui/dialogTesting'
 import { createPinia, setActivePinia } from 'pinia'
 import { nextTick } from 'vue'
 import { createRouter, createMemoryHistory } from 'vue-router'
@@ -64,7 +65,7 @@ describe('Tasks page (merged timer + tasks)', () => {
         { path: '/client/:id/edit', component: { template: '<div />' } },
       ],
     })
-    const wrapper = mount(Tasks, { global: { plugins: [pinia, router] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [pinia, router] } })
     await router.isReady()
     await flushPromises()
 
@@ -83,7 +84,7 @@ describe('Tasks page (merged timer + tasks)', () => {
         { path: '/reports', component: { template: '<div />' } },
       ],
     })
-    const wrapper = mount(Tasks, { global: { plugins: [pinia, router] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [pinia, router] } })
     await router.isReady()
     await flushPromises()
 
@@ -103,7 +104,7 @@ describe('Tasks page (merged timer + tasks)', () => {
 
     const pinia = createPinia()
     setActivePinia(pinia)
-    const wrapper = mount(Tasks, { global: { plugins: [pinia], stubs: routerLinkStub } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [pinia], stubs: routerLinkStub } })
     await flushPromises()
 
     const chips = wrapper.findAll('[data-test="task-tag"]')
@@ -114,7 +115,7 @@ describe('Tasks page (merged timer + tasks)', () => {
   it('badges the header with the client own colour and glyph', async () => {
     const pinia = createPinia()
     setActivePinia(pinia)
-    const wrapper = mount(Tasks, { global: { plugins: [pinia], stubs: routerLinkStub } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [pinia], stubs: routerLinkStub } })
     await flushPromises()
 
     const dot = wrapper.find('.scope-dot')
@@ -127,7 +128,7 @@ describe('Tasks page (merged timer + tasks)', () => {
   it('never offers a first project while it restores the client used last', async () => {
     const pinia = createPinia()
     setActivePinia(pinia)
-    const wrapper = mount(Tasks, { global: { plugins: [pinia], stubs: routerLinkStub } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [pinia], stubs: routerLinkStub } })
     // every render on the way in: the skeleton, then the client's page, nothing between
     const seen = new Set<string>()
     for (let i = 0; i < 40; i++) {
@@ -151,7 +152,7 @@ describe('Tasks page (merged timer + tasks)', () => {
       const pinia = createPinia()
       setActivePinia(pinia)
       useSyncStore().firstSyncWaiting = true // just signed in
-      const wrapper = mount(Tasks, { global: { plugins: [pinia], stubs: routerLinkStub } })
+      const wrapper = mountAttached(Tasks, { global: { plugins: [pinia], stubs: routerLinkStub } })
       await flushPromises()
 
       expect(wrapper.find('[data-test="skeleton"]').text()).toBe('Loading…')
@@ -161,7 +162,7 @@ describe('Tasks page (merged timer + tasks)', () => {
 
     it('says it is loading before the first read of the clients has finished', () => {
       setActivePinia(createPinia())
-      const wrapper = mount(Tasks, { global: { stubs: routerLinkStub } })
+      const wrapper = mountAttached(Tasks, { global: { stubs: routerLinkStub } })
       // no flushPromises: the page's own load has not come back yet
       expect(wrapper.find('[data-test="skeleton"]').exists()).toBe(true)
       expect(wrapper.find('[data-test="tasks-start"]').exists()).toBe(false)
@@ -170,7 +171,7 @@ describe('Tasks page (merged timer + tasks)', () => {
     it('invites a first project or client once it is known there are none', async () => {
       const pinia = createPinia()
       setActivePinia(pinia)
-      const wrapper = mount(Tasks, { global: { plugins: [pinia], stubs: routerLinkStub } })
+      const wrapper = mountAttached(Tasks, { global: { plugins: [pinia], stubs: routerLinkStub } })
       await flushPromises()
 
       expect(wrapper.find('[data-test="skeleton"]').exists()).toBe(false)
@@ -190,7 +191,7 @@ describe('Tasks page (merged timer + tasks)', () => {
         routes: [{ path: '/', component: Tasks }],
       })
       await router.push('/')
-      const wrapper = mount(Tasks, {
+      const wrapper = mountAttached(Tasks, {
         global: { plugins: [pinia, router], stubs: routerLinkStub },
       })
       await flushPromises()
@@ -216,7 +217,7 @@ describe('Tasks page (merged timer + tasks)', () => {
       })
       const pinia = createPinia()
       setActivePinia(pinia)
-      const wrapper = mount(Tasks, { global: { plugins: [pinia], stubs: routerLinkStub } })
+      const wrapper = mountAttached(Tasks, { global: { plugins: [pinia], stubs: routerLinkStub } })
       await flushPromises()
 
       expect(wrapper.find('[data-test="tasks-start"]').exists()).toBe(false)
@@ -228,7 +229,9 @@ describe('Tasks page (merged timer + tasks)', () => {
       try {
         const pinia = createPinia()
         setActivePinia(pinia)
-        const wrapper = mount(Tasks, { global: { plugins: [pinia], stubs: routerLinkStub } })
+        const wrapper = mountAttached(Tasks, {
+          global: { plugins: [pinia], stubs: routerLinkStub },
+        })
         await flushPromises()
         expect(wrapper.find('.scope').text()).toBe('Zeiterfassung starten')
         expect(wrapper.find('[data-test="start-new-client"]').text()).toBe('Neuer Kunde')
@@ -243,7 +246,9 @@ describe('Tasks page (merged timer + tasks)', () => {
         const pinia = createPinia()
         setActivePinia(pinia)
         useSyncStore().firstSyncWaiting = true
-        const wrapper = mount(Tasks, { global: { plugins: [pinia], stubs: routerLinkStub } })
+        const wrapper = mountAttached(Tasks, {
+          global: { plugins: [pinia], stubs: routerLinkStub },
+        })
         await flushPromises()
         expect(wrapper.find('[data-test="skeleton"]').text()).toBe('Lädt…')
       } finally {
@@ -255,7 +260,7 @@ describe('Tasks page (merged timer + tasks)', () => {
   it('offers adding a project at the end of the project pills, not in the header', async () => {
     const pinia = createPinia()
     setActivePinia(pinia)
-    const wrapper = mount(Tasks, { global: { plugins: [pinia], stubs: routerLinkStub } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [pinia], stubs: routerLinkStub } })
     await flushPromises()
 
     const add = wrapper.find('[data-test="add-project"]')
@@ -270,7 +275,7 @@ describe('Tasks page (merged timer + tasks)', () => {
   it('keeps the stats inside the header rather than as a card of their own', async () => {
     const pinia = createPinia()
     setActivePinia(pinia)
-    const wrapper = mount(Tasks, { global: { plugins: [pinia], stubs: routerLinkStub } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [pinia], stubs: routerLinkStub } })
     await flushPromises()
 
     const stats = wrapper.find('.stat-bar')
@@ -283,7 +288,7 @@ describe('Tasks page (merged timer + tasks)', () => {
   it('highlights the task flagged in the view store', async () => {
     const pinia = createPinia()
     setActivePinia(pinia)
-    const wrapper = mount(Tasks, { global: { plugins: [pinia] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [pinia] } })
     await flushPromises()
 
     const card = wrapper.find('[data-test="task-card"]')
@@ -296,7 +301,7 @@ describe('Tasks page (merged timer + tasks)', () => {
   })
 
   it('shows the days worked above the tasks, and no tracked total or earnings', async () => {
-    const wrapper = mount(Tasks, { global: { plugins: [createPinia()] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [createPinia()] } })
     await flushPromises()
     expect(wrapper.find('[data-test="days-month"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="total-time"]').exists()).toBe(false)
@@ -304,7 +309,7 @@ describe('Tasks page (merged timer + tasks)', () => {
   })
 
   it('keeps the client settings pencil in the DOM without needing hover', async () => {
-    const wrapper = mount(Tasks, { global: { plugins: [createPinia()] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [createPinia()] } })
     await flushPromises()
     const edit = wrapper.find('[data-test="client-settings"]')
     expect(edit.exists()).toBe(true)
@@ -313,7 +318,7 @@ describe('Tasks page (merged timer + tasks)', () => {
   })
 
   it('renders the scope header as a page title, not a card', async () => {
-    const wrapper = mount(Tasks, { global: { plugins: [createPinia()] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [createPinia()] } })
     await flushPromises()
     const head = wrapper.find('header.scopebar')
     expect(head.exists()).toBe(true)
@@ -322,7 +327,7 @@ describe('Tasks page (merged timer + tasks)', () => {
 
   it('shows the work-goal widget only when the selected client has a goal', async () => {
     // seeded client has no goal -> widget hidden
-    const noGoal = mount(Tasks, { global: { plugins: [createPinia()] } })
+    const noGoal = mountAttached(Tasks, { global: { plugins: [createPinia()] } })
     await flushPromises()
     expect(noGoal.find('[data-test="work-goal-card"]').exists()).toBe(false)
     noGoal.unmount()
@@ -331,7 +336,7 @@ describe('Tasks page (merged timer + tasks)', () => {
     const repo = await getRepository()
     const [c] = await repo.listAllClients()
     await repo.updateClient({ ...c, goals: [{ label: '', minutes: 3600 }] }, c)
-    const withGoal = mount(Tasks, { global: { plugins: [createPinia()] } })
+    const withGoal = mountAttached(Tasks, { global: { plugins: [createPinia()] } })
     await flushPromises()
     expect(withGoal.find('[data-test="work-goal-card"]').exists()).toBe(true)
 
@@ -344,7 +349,7 @@ describe('Tasks page (merged timer + tasks)', () => {
     const repo = await getRepository()
     const [c] = await repo.listAllClients()
     await repo.updateClient({ ...c, goals: [{ label: '', minutes: 3600 }] }, c)
-    const wrapper = mount(Tasks, { global: { plugins: [createPinia()] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [createPinia()] } })
     await flushPromises()
 
     expect(wrapper.find('[data-test="work-goal-card"]').exists()).toBe(true)
@@ -366,7 +371,7 @@ describe('Tasks page (merged timer + tasks)', () => {
   })
 
   it('opens the info drawer and saves a description', async () => {
-    const wrapper = mount(Tasks, { global: { plugins: [createPinia()] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [createPinia()] } })
     await flushPromises()
 
     await wrapper.find('[data-test="task-card"]').trigger('click')
@@ -384,7 +389,7 @@ describe('Tasks page (merged timer + tasks)', () => {
   })
 
   it('shows the task card and starts/stops its timer', async () => {
-    const wrapper = mount(Tasks, { global: { plugins: [createPinia()] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [createPinia()] } })
     await flushPromises()
     expect(wrapper.text()).toContain('Build')
 
@@ -399,7 +404,7 @@ describe('Tasks page (merged timer + tasks)', () => {
   })
 
   it('confirms before starting a completed task, then reactivates on confirm', async () => {
-    const wrapper = mount(Tasks, {
+    const wrapper = mountAttached(Tasks, {
       global: { plugins: [createPinia()], stubs: routerLinkStub },
     })
     await flushPromises()
@@ -425,7 +430,7 @@ describe('Tasks page (merged timer + tasks)', () => {
   })
 
   it('cancels the confirm and starts nothing', async () => {
-    const wrapper = mount(Tasks, {
+    const wrapper = mountAttached(Tasks, {
       global: { plugins: [createPinia()], stubs: routerLinkStub },
     })
     await flushPromises()
@@ -449,7 +454,7 @@ describe('Tasks page (merged timer + tasks)', () => {
       (t) => t.title === 'Build',
     )!.id
 
-    const wrapper = mount(Tasks, { global: { plugins: [pinia] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [pinia] } })
     await flushPromises()
     expect(wrapper.text()).toContain('Build')
 
@@ -465,7 +470,7 @@ describe('Tasks page (merged timer + tasks)', () => {
   it('keeps a ticked task in the open list for a beat before it moves', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     try {
-      const wrapper = mount(Tasks, {
+      const wrapper = mountAttached(Tasks, {
         global: { plugins: [createPinia()], stubs: routerLinkStub },
       })
       await flushPromises()
@@ -489,7 +494,7 @@ describe('Tasks page (merged timer + tasks)', () => {
   })
 
   it('marks a task done so it moves into the Done section', async () => {
-    const wrapper = mount(Tasks, {
+    const wrapper = mountAttached(Tasks, {
       global: { plugins: [createPinia()], stubs: routerLinkStub },
     })
     await flushPromises()
@@ -507,7 +512,7 @@ describe('Tasks page (merged timer + tasks)', () => {
   it('offers an undo toast when a task is marked done and reverts on undo', async () => {
     const pinia = createPinia()
     setActivePinia(pinia)
-    const wrapper = mount(Tasks, {
+    const wrapper = mountAttached(Tasks, {
       global: { plugins: [pinia], stubs: routerLinkStub },
     })
     await flushPromises()
@@ -529,7 +534,7 @@ describe('Tasks page (merged timer + tasks)', () => {
   it('stops the running timer when its task is marked done', async () => {
     const pinia = createPinia()
     setActivePinia(pinia)
-    const wrapper = mount(Tasks, {
+    const wrapper = mountAttached(Tasks, {
       global: { plugins: [pinia], stubs: routerLinkStub },
     })
     await flushPromises()
@@ -551,7 +556,7 @@ describe('Tasks page (merged timer + tasks)', () => {
     const t2 = await repo.createTask({ projectId: projId, title: 'Finished' })
     await repo.setTaskDone(t2.id, true)
 
-    const wrapper = mount(Tasks, {
+    const wrapper = mountAttached(Tasks, {
       global: { plugins: [createPinia()], stubs: routerLinkStub },
     })
     await flushPromises()
@@ -571,7 +576,7 @@ describe('Tasks page (merged timer + tasks)', () => {
     const t2 = await repo.createTask({ projectId: projId, title: 'Resume me' })
     await repo.setTaskDone(t2.id, true)
 
-    const wrapper = mount(Tasks, {
+    const wrapper = mountAttached(Tasks, {
       global: { plugins: [pinia], stubs: routerLinkStub },
     })
     await flushPromises()
@@ -614,7 +619,7 @@ describe('Tasks page (merged timer + tasks)', () => {
     await repo.createTask({ projectId: projId, title: 'Second' })
     const t1Id = (await repo.listTasks({ includeDone: true })).find((t) => t.title === 'Build')!.id
 
-    const wrapper = mount(Tasks, { global: { plugins: [pinia] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [pinia] } })
     await flushPromises()
 
     // nothing running → all "+" buttons are visibility:hidden (space preserved, not interactive)
@@ -651,7 +656,7 @@ describe('Tasks page (merged timer + tasks)', () => {
     expect(timer.runningEntries.length).toBe(2)
 
     // mark t1 done — should stop only t1's timer, not t2's
-    const wrapper = mount(Tasks, {
+    const wrapper = mountAttached(Tasks, {
       global: { plugins: [pinia], stubs: routerLinkStub },
     })
     await flushPromises()
@@ -675,7 +680,7 @@ describe('Tasks page (merged timer + tasks)', () => {
     const t1Id = (await repo.listTasks({ includeDone: true })).find((t) => t.title === 'Build')!.id
 
     const timer = useTimerStore()
-    const wrapper = mount(Tasks, { global: { plugins: [pinia] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [pinia] } })
     await flushPromises()
 
     // one timer -> live but not parallel (no italic)
@@ -724,7 +729,7 @@ describe('Tasks page (merged timer + tasks)', () => {
       { startTime: e.startTime, endTime: e.endTime, note: e.note, taskId: e.taskId },
     )
 
-    const wrapper = mount(Tasks, { global: { plugins: [createPinia()] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [createPinia()] } })
     await flushPromises()
 
     const cards = wrapper.findAll('[data-test="task-card"]')
@@ -764,13 +769,13 @@ describe('Tasks page (merged timer + tasks)', () => {
       { startTime: e.startTime, endTime: e.endTime, note: e.note, taskId: e.taskId },
     )
 
-    const wrapper = mount(Tasks, { global: { plugins: [createPinia()] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [createPinia()] } })
     await flushPromises()
     expect(wrapper.find('[data-test="task-total"]').text()).toContain('1h')
   })
 
   it('keeps the duration in its own element, so the hover tint hugs it', async () => {
-    const wrapper = mount(Tasks, { global: { plugins: [createPinia()] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [createPinia()] } })
     await flushPromises()
 
     // the button is a fixed-width column that also reserves room for the live
@@ -785,7 +790,7 @@ describe('Tasks page (merged timer + tasks)', () => {
   })
 
   it('shows the running task total in the same compact format, live', async () => {
-    const wrapper = mount(Tasks, { global: { plugins: [createPinia()] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [createPinia()] } })
     await flushPromises()
     await wrapper.find('[data-test="start"]').trigger('click')
     await flushPromises()
@@ -800,7 +805,7 @@ describe('Tasks page (merged timer + tasks)', () => {
   })
 
   it('disables editing the time while the task timer is running', async () => {
-    const wrapper = mount(Tasks, { global: { plugins: [createPinia()] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [createPinia()] } })
     await flushPromises()
 
     // not running -> time is an editable button
@@ -820,7 +825,7 @@ describe('Tasks page (merged timer + tasks)', () => {
     const projectId = all.find((t) => t.title === 'Build')!.projectId
     await repo.createTask({ projectId, title: 'Second' }) // new tasks land on top: Second, Build
 
-    const wrapper = mount(Tasks, { global: { plugins: [createPinia()] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [createPinia()] } })
     await flushPromises()
     let titles = wrapper.findAll('[data-test="task-title"]').map((w) => w.text())
     expect(titles).toEqual(['Second', 'Build'])
@@ -840,7 +845,7 @@ describe('Tasks page (merged timer + tasks)', () => {
     const projectId = all.find((t) => t.title === 'Build')!.projectId
     await repo.createTask({ projectId, title: 'Second' }) // new tasks land on top
 
-    const wrapper = mount(Tasks, { global: { plugins: [createPinia()] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [createPinia()] } })
     await flushPromises()
 
     const cards = wrapper.findAll('[data-test="task-card"]')
@@ -874,7 +879,7 @@ describe('Tasks page (merged timer + tasks)', () => {
     const build = all.find((t) => t.title === 'Build')!
     await repo.updateTask({ ...build, parentId: second.id }, build)
 
-    const wrapper = mount(Tasks, { global: { plugins: [createPinia()] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [createPinia()] } })
     await flushPromises()
 
     await wrapper.find('[data-test="ungroup"]').trigger('click')
@@ -895,7 +900,7 @@ describe('Tasks page (merged timer + tasks)', () => {
     const build = all.find((t) => t.title === 'Build')!
     await repo.updateTask({ ...build, parentId: second.id }, build)
 
-    const wrapper = mount(Tasks, { global: { plugins: [createPinia()] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [createPinia()] } })
     await flushPromises()
 
     // only the group head carries the chip, which counts its children
@@ -935,7 +940,7 @@ describe('Tasks page (merged timer + tasks)', () => {
     const beta = await repo.createTask({ projectId, title: 'Beta' })
     await repo.updateTask({ ...beta, parentId: alpha.id }, beta)
 
-    const wrapper = mount(Tasks, { global: { plugins: [createPinia()] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [createPinia()] } })
     await flushPromises()
 
     const lines = () =>
@@ -979,7 +984,7 @@ describe('Tasks page (merged timer + tasks)', () => {
     const build = all.find((t) => t.title === 'Build')!
     await repo.updateTask({ ...build, parentId: second.id }, build)
 
-    const wrapper = mount(Tasks, { global: { plugins: [createPinia()] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [createPinia()] } })
     await flushPromises()
 
     // only the group head has the lane; its own play stays beside it
@@ -1006,7 +1011,7 @@ describe('Tasks page (merged timer + tasks)', () => {
     await repo.updateTask({ ...build, parentId: second.id }, build)
     await repo.createTask({ projectId, title: 'Third' })
 
-    const wrapper = mount(Tasks, { global: { plugins: [createPinia()] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [createPinia()] } })
     await flushPromises()
     // rows: Third (top level), Second (group head), Build (nested)
     const cards = wrapper.findAll('[data-test="task-card"]')
@@ -1034,7 +1039,7 @@ describe('Tasks page (merged timer + tasks)', () => {
     await repo.updateTask({ ...build, parentId: second.id }, build) // Second's group: [Build]
     await repo.createTask({ projectId, title: 'Third' })
 
-    const wrapper = mount(Tasks, { global: { plugins: [createPinia()] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [createPinia()] } })
     await flushPromises()
     // rows: Third (top level), Second (group head with Build nested)
     const cards = wrapper.findAll('[data-test="task-card"]')
@@ -1064,7 +1069,7 @@ describe('Tasks page (merged timer + tasks)', () => {
     })
     await repo.createTask({ projectId: pb.id, title: 'Beta Task' })
 
-    const wrapper = mount(Tasks, { global: { plugins: [pinia] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [pinia] } })
     await flushPromises()
     // auto-selects the first client (Acme) -> shows Build, not Beta's task
     expect(wrapper.text()).toContain('Build')
@@ -1087,7 +1092,7 @@ describe('Tasks page (merged timer + tasks)', () => {
       workspaceId: 'w1',
     })
 
-    const wrapper = mount(Tasks, { global: { plugins: [createPinia()] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [createPinia()] } })
     await flushPromises()
 
     const btn = wrapper.find('[data-test="empty-add-task"]')
@@ -1105,7 +1110,7 @@ describe('Tasks page (merged timer + tasks)', () => {
     const repo = await getRepository()
     for (const p of await repo.listProjects()) await repo.archiveProject(p.id)
 
-    const wrapper = mount(Tasks, { global: { plugins: [createPinia()] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [createPinia()] } })
     await flushPromises()
 
     expect(wrapper.find('[data-test="empty-add-project"]').exists()).toBe(true)
@@ -1129,7 +1134,7 @@ describe('Tasks page (merged timer + tasks)', () => {
     })
     await repo.createTask({ projectId: own.id, title: 'Loose end' })
 
-    const wrapper = mount(Tasks, { global: { plugins: [createPinia()] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [createPinia()] } })
     await flushPromises()
 
     expect(wrapper.findAll('.tab').map((t) => t.text())).toEqual(['All', 'No project', 'Website'])
@@ -1149,7 +1154,7 @@ describe('Tasks page (merged timer + tasks)', () => {
     await repo.createTask({ projectId: own.id, title: 'Loose end' })
     const pinia = createPinia()
     setActivePinia(pinia)
-    const wrapper = mount(Tasks, { global: { plugins: [pinia] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [pinia] } })
     await flushPromises()
 
     useViewStore().selectProject(own.id)
@@ -1164,7 +1169,7 @@ describe('Tasks page (merged timer + tasks)', () => {
   it('creates a project via the Add Project button and selects it', async () => {
     const pinia = createPinia()
     setActivePinia(pinia)
-    const wrapper = mount(Tasks, { global: { plugins: [pinia] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [pinia] } })
     await flushPromises()
 
     await wrapper.find('[data-test="add-project"]').trigger('click')
@@ -1183,7 +1188,7 @@ describe('Tasks page (merged timer + tasks)', () => {
     const repo = await getRepository()
     const projId = (await repo.listProjects()).find((p) => p.name === 'Website')!.id
 
-    const wrapper = mount(Tasks, { global: { plugins: [pinia] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [pinia] } })
     await flushPromises()
 
     setActivePinia(pinia) // ensure pinia context is stable before calling store
@@ -1219,7 +1224,7 @@ describe('Tasks page (merged timer + tasks)', () => {
       { startTime: e.startTime, endTime: e.endTime, note: e.note, taskId: e.taskId },
     )
 
-    const wrapper = mount(Tasks, { global: { plugins: [createPinia()] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [createPinia()] } })
     await flushPromises()
 
     // the fresh task leads under "Not started yet"; the worked one follows under its date
@@ -1232,7 +1237,7 @@ describe('Tasks page (merged timer + tasks)', () => {
   })
 
   it('renders no heading when every open task falls under the same one', async () => {
-    const wrapper = mount(Tasks, { global: { plugins: [createPinia()] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [createPinia()] } })
     await flushPromises()
     expect(wrapper.findAll('[data-test="task-card"]')).toHaveLength(1)
     expect(wrapper.find('[data-test="open-date-sep"]').exists()).toBe(false)
@@ -1252,7 +1257,7 @@ describe('Tasks page (merged timer + tasks)', () => {
 
     // select the loose project before mounting, the way the sidebar does before routing here
     useViewStore().selectLooseProject(loose.id)
-    const wrapper = mount(Tasks, { global: { plugins: [pinia] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [pinia] } })
     await flushPromises()
 
     expect(wrapper.text()).toContain('Loose Task')
@@ -1281,7 +1286,7 @@ describe('Tasks page (merged timer + tasks)', () => {
       workspaceId: 'w1',
     })
     useViewStore().selectLooseProject(loose.id)
-    const wrapper = mount(Tasks, { global: { plugins: [pinia, router] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [pinia, router] } })
     await router.isReady()
     await flushPromises()
 
@@ -1299,7 +1304,7 @@ describe('Tasks page (merged timer + tasks)', () => {
     // `projectsStore.create()` refreshes.
     const pinia = createPinia()
     setActivePinia(pinia)
-    const wrapper = mount(Tasks, { global: { plugins: [pinia] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [pinia] } })
     await flushPromises()
 
     // create and select the loose project through the store, as App.vue's
@@ -1334,7 +1339,7 @@ describe('Tasks page (merged timer + tasks)', () => {
     })
 
     useViewStore().selectLooseProject(loose.id)
-    const wrapper = mount(Tasks, { global: { plugins: [pinia] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [pinia] } })
     await flushPromises()
 
     await wrapper.find('[data-test="empty-add-task"]').trigger('click')
@@ -1346,7 +1351,7 @@ describe('Tasks page (merged timer + tasks)', () => {
   })
 
   it('renames a task in place', async () => {
-    const wrapper = mount(Tasks, { global: { plugins: [createPinia()] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [createPinia()] } })
     await flushPromises()
 
     await wrapper.find('[data-test="rename-task"]').trigger('click')
@@ -1369,7 +1374,7 @@ describe('Tasks page (merged timer + tasks)', () => {
     const long = 'Rework the invoicing export so it survives a mid-month rate change'
     await repo.createTask({ projectId: p.id, title: long })
 
-    const wrapper = mount(Tasks, { global: { plugins: [createPinia()] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [createPinia()] } })
     await flushPromises()
 
     const title = wrapper.findAll('[data-test="task-title"]').find((w) => w.text() === long)!
@@ -1390,7 +1395,7 @@ describe('Tasks page (merged timer + tasks)', () => {
 
   // A title may span lines (Shift+Enter); the card, one row tall, shows the first
   it('keeps line breaks in a renamed title and shows the first line on the card', async () => {
-    const wrapper = mount(Tasks, { global: { plugins: [createPinia()] } })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [createPinia()] } })
     await flushPromises()
 
     await wrapper.find('[data-test="rename-task"]').trigger('click')
@@ -1433,7 +1438,7 @@ describe('Tasks page (merged timer + tasks)', () => {
     await seedOldDoneTask('Ancient', 6)
     await seedOldDoneTask('Recent', 1)
 
-    const wrapper = mount(Tasks, {
+    const wrapper = mountAttached(Tasks, {
       global: { plugins: [createPinia()], stubs: routerLinkStub },
     })
     await flushPromises()
@@ -1447,7 +1452,7 @@ describe('Tasks page (merged timer + tasks)', () => {
     await seedOldDoneTask('Ancient', 6)
     await seedOldDoneTask('Recent', 1)
 
-    const wrapper = mount(Tasks, {
+    const wrapper = mountAttached(Tasks, {
       global: { plugins: [createPinia()], stubs: routerLinkStub },
     })
     await flushPromises()
@@ -1466,7 +1471,7 @@ describe('Tasks page (merged timer + tasks)', () => {
   it('offers a plain link when nothing is hidden by the cutoff', async () => {
     await seedOldDoneTask('Recent', 1)
 
-    const wrapper = mount(Tasks, {
+    const wrapper = mountAttached(Tasks, {
       global: { plugins: [createPinia()], stubs: routerLinkStub },
     })
     await flushPromises()
@@ -1494,7 +1499,7 @@ describe('Tasks page (merged timer + tasks)', () => {
       })
       await router.push('/')
       await router.isReady()
-      const wrapper = mount(Tasks, { global: { plugins: [pinia, router] } })
+      const wrapper = mountAttached(Tasks, { global: { plugins: [pinia, router] } })
       await flushPromises()
       return { wrapper, router }
     }
@@ -1583,7 +1588,7 @@ describe('Tasks page (merged timer + tasks)', () => {
       await seedForFilter()
       const pinia = createPinia()
       setActivePinia(pinia)
-      const wrapper = mount(Tasks, { global: { plugins: [pinia], stubs: routerLinkStub } })
+      const wrapper = mountAttached(Tasks, { global: { plugins: [pinia], stubs: routerLinkStub } })
       await flushPromises()
       return wrapper
     }

@@ -1,10 +1,14 @@
 import { describe, it, expect, beforeEach, afterEach, onTestFinished, vi } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { flushPromises, enableAutoUnmount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
 import EditTimeModal from './EditTimeModal.vue'
 import type { Task } from '@/domain/types'
+import { pressEscape, pressTab, settle, mountAttached } from './ui/dialogTesting'
+
+// A dialog left mounted would still answer Escape and hold the focus.
+enableAutoUnmount(afterEach)
 
 function makeTask(id: string): Task {
   return {
@@ -52,7 +56,7 @@ describe('EditTimeModal', () => {
     const p = await repo.createProject({ name: 'Website', color: '#00ff00', workspaceId: 'w1' })
     const task = await repo.createTask({ projectId: p.id, title: 'Build' })
 
-    const wrapper = mount(EditTimeModal, { props: { task: makeTask(task.id) } })
+    const wrapper = mountAttached(EditTimeModal, { props: { task: makeTask(task.id) } })
     await flushPromises()
 
     await wrapper.find('[data-test="duration-field"]').setValue('2h30')
@@ -75,7 +79,7 @@ describe('EditTimeModal', () => {
       endTime: new Date(now).toISOString(),
     })
 
-    const wrapper = mount(EditTimeModal, { props: { task: makeTask(task.id) } })
+    const wrapper = mountAttached(EditTimeModal, { props: { task: makeTask(task.id) } })
     await flushPromises()
 
     await wrapper.find('[data-test="duration-field"]').setValue('3:00')
@@ -89,7 +93,7 @@ describe('EditTimeModal', () => {
     const repo = await getRepository()
     const p = await repo.createProject({ name: 'Website', color: '#00ff00', workspaceId: 'w1' })
     const task = await repo.createTask({ projectId: p.id, title: 'Build' })
-    const wrapper = mount(EditTimeModal, { props: { task: makeTask(task.id) } })
+    const wrapper = mountAttached(EditTimeModal, { props: { task: makeTask(task.id) } })
     await flushPromises()
 
     const field = wrapper.find('[data-test="duration-field"]')
@@ -108,8 +112,10 @@ describe('EditTimeModal', () => {
     const p = await repo.createProject({ name: 'Website', color: '#00ff00', workspaceId: 'w1' })
     const task = await repo.createTask({ projectId: p.id, title: 'Build' })
 
-    const shown = mount(EditTimeModal, { props: { task: makeTask(task.id) } })
-    const hidden = mount(EditTimeModal, { props: { task: makeTask(task.id), showHistory: false } })
+    const shown = mountAttached(EditTimeModal, { props: { task: makeTask(task.id) } })
+    const hidden = mountAttached(EditTimeModal, {
+      props: { task: makeTask(task.id), showHistory: false },
+    })
     await flushPromises()
 
     expect(shown.find('.history').exists()).toBe(true)
@@ -134,7 +140,7 @@ describe('EditTimeModal', () => {
     })
     await repo.setEntryDuration(e.id, 1_800_000, 'device-a') // shared: half the hour
 
-    const wrapper = mount(EditTimeModal, { props: { task: makeTask(task.id) } })
+    const wrapper = mountAttached(EditTimeModal, { props: { task: makeTask(task.id) } })
     await flushPromises()
 
     const field = wrapper.find('[data-test="duration-field"]').element as HTMLInputElement
@@ -147,7 +153,7 @@ describe('EditTimeModal', () => {
     const task = await repo.createTask({ projectId: p.id, title: 'Build' })
     const running = await repo.startTimer(task.id, '', 'test-device')
 
-    const wrapper = mount(EditTimeModal, { props: { task: makeTask(task.id) } })
+    const wrapper = mountAttached(EditTimeModal, { props: { task: makeTask(task.id) } })
     await flushPromises()
 
     // inputs + apply disabled, hint shown
@@ -161,5 +167,80 @@ describe('EditTimeModal', () => {
     expect((await repo.getRunningEntries())[0]?.id).toBe(running.id)
     expect(await todayTrackedSeconds(task.id)).toBe(0)
     expect(wrapper.emitted('saved')).toBeFalsy()
+  })
+})
+
+describe('EditTimeModal, keyboard', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    __setRepository(createMemoryAdapter())
+  })
+  afterEach(() => {
+    __setRepository(null)
+    document.body.innerHTML = ''
+  })
+
+  async function openFrom(opener: HTMLElement) {
+    const repo = await getRepository()
+    const p = await repo.createProject({ name: 'Website', color: '#00ff00', workspaceId: 'w1' })
+    const task = await repo.createTask({ projectId: p.id, title: 'Build' })
+    const yesterday = Date.now() - 24 * 3600_000
+    await repo.createEntry({
+      taskId: task.id,
+      startTime: new Date(yesterday - 3600_000).toISOString(),
+      endTime: new Date(yesterday).toISOString(),
+      note: '',
+    })
+    document.body.appendChild(opener)
+    opener.focus()
+    const wrapper = mountAttached(EditTimeModal, {
+      props: { task: makeTask(task.id) },
+      attachTo: document.body,
+    })
+    await settle()
+    return wrapper
+  }
+
+  it('is a dialog named by its title, with the focus inside', async () => {
+    const wrapper = await openFrom(document.createElement('button'))
+    const dlg = wrapper.get('[data-test="edit-time-modal"]').element
+    expect(dlg.getAttribute('role')).toBe('dialog')
+    expect(document.getElementById(dlg.getAttribute('aria-labelledby')!)?.textContent).toContain(
+      'Build',
+    )
+    expect(dlg.contains(document.activeElement)).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('keeps Tab inside: from the close button backwards it goes to the last control', async () => {
+    const wrapper = await openFrom(document.createElement('button'))
+    const dlg = wrapper.get('[data-test="edit-time-modal"]').element
+    const close = wrapper.get('[data-test="edit-time-close"]').element as HTMLElement
+    close.focus()
+    pressTab(close, { shift: true })
+    expect(document.activeElement).not.toBe(close)
+    expect(dlg.contains(document.activeElement)).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('closes on Escape and gives the focus back to what opened it', async () => {
+    const opener = document.createElement('button')
+    const wrapper = await openFrom(opener)
+    pressEscape(wrapper.get('[data-test="duration-field"]').element)
+    await settle()
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    wrapper.unmount()
+    expect(document.activeElement).toBe(opener)
+  })
+
+  it('Escape in a history row being retimed cancels that, and leaves the dialog open', async () => {
+    const wrapper = await openFrom(document.createElement('button'))
+    await wrapper.find('[data-test="duration-edit"]').trigger('click')
+    const field = wrapper.get('[data-test="duration-input"]')
+    pressEscape(field.element)
+    await settle()
+    expect(wrapper.find('[data-test="duration-input"]').exists()).toBe(false)
+    expect(wrapper.emitted('close')).toBeUndefined()
+    wrapper.unmount()
   })
 })

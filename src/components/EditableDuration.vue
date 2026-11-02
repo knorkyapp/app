@@ -59,7 +59,7 @@ function commit(fromBlur = false) {
     inputmode="text"
     :aria-label="title"
     @keyup.enter="commit()"
-    @keyup.esc="cancel"
+    @keydown.esc.stop.prevent="cancel"
     @blur="commit(true)"
   />
   <button

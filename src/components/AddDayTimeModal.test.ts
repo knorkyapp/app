@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { flushPromises, enableAutoUnmount } from '@vue/test-utils'
+import { mountAttached } from '@/components/ui/dialogTesting'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
@@ -8,6 +9,9 @@ import { useSettingsStore } from '@/stores/settings'
 import { useTasksStore } from '@/stores/tasks'
 import AddDayTimeModal from './AddDayTimeModal.vue'
 
+// A dialog left mounted would still answer Escape and hold the focus.
+enableAutoUnmount(afterEach)
+
 /** Local wall clock, so the tests never depend on the runner's time zone. */
 const local = (d: number, h: number, min = 0) => new Date(2026, 9, d, h, min).toISOString()
 
@@ -15,7 +19,7 @@ let taskId = ''
 let clientId = ''
 
 async function mountModal(startMinutes = 14 * 60, presetClientId: string | null = null) {
-  const wrapper = mount(AddDayTimeModal, {
+  const wrapper = mountAttached(AddDayTimeModal, {
     props: { dayKey: '2026-10-05', startMinutes, presetClientId },
   })
   await flushPromises()
@@ -75,7 +79,7 @@ describe('AddDayTimeModal', () => {
   })
 
   it('fills in the duration of a span dragged out in the calendar', async () => {
-    const wrapper = mount(AddDayTimeModal, {
+    const wrapper = mountAttached(AddDayTimeModal, {
       props: { dayKey: '2026-10-05', startMinutes: 9 * 60 + 15, durationMs: 105 * 60_000 },
     })
     await flushPromises()

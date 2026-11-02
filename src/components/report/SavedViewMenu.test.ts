@@ -1,5 +1,6 @@
-import { describe, it, expect, beforeEach, vi, type MockInstance } from 'vitest'
-import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
+import { describe, it, expect, beforeEach, vi, type MockInstance, afterEach } from 'vitest'
+import { flushPromises, type VueWrapper, enableAutoUnmount } from '@vue/test-utils'
+import { mountAttached } from '@/components/ui/dialogTesting'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
@@ -8,6 +9,9 @@ import { useViewStore } from '@/stores/view'
 import { useToastsStore } from '@/stores/toasts'
 import type { EntryQuery, ReportMode } from '@/domain/types'
 import SavedViewMenu from './SavedViewMenu.vue'
+
+// A dialog left mounted would still answer Escape and hold the focus.
+enableAutoUnmount(afterEach)
 
 const baseQuery: EntryQuery = {
   from: '2026-08-01T00:00:00.000Z',
@@ -60,7 +64,7 @@ async function mountSavedViewMenu(
   createSpy = vi.spyOn(store, 'create')
   removeSpy = vi.spyOn(store, 'remove')
 
-  const wrapper = mount(SavedViewMenu, {
+  const wrapper = mountAttached(SavedViewMenu, {
     props: {
       query: { ...baseQuery, ...overrides.query },
       dimensions: ['client'],
@@ -217,7 +221,7 @@ describe('SavedViewMenu', () => {
     await useSavedViewsStore().load()
     const toastSpy = vi.spyOn(useToastsStore(), 'show')
 
-    const wrapper = mount(SavedViewMenu, {
+    const wrapper = mountAttached(SavedViewMenu, {
       props: { query: baseQuery, dimensions: ['client'], mode: 'overview' },
     })
     await flushPromises()
@@ -252,7 +256,7 @@ describe('SavedViewMenu', () => {
     useViewStore().selectWorkspace('w1')
     await useSavedViewsStore().load()
 
-    const wrapper = mount(SavedViewMenu, {
+    const wrapper = mountAttached(SavedViewMenu, {
       props: { query: baseQuery, dimensions: ['client'], mode: 'overview' },
     })
     await flushPromises()
@@ -315,7 +319,7 @@ describe('SavedViewMenu', () => {
     __setRepository(createMemoryAdapter())
     useViewStore().selectWorkspace('w1')
     await useSavedViewsStore().load()
-    const wrapper = mount(SavedViewMenu, {
+    const wrapper = mountAttached(SavedViewMenu, {
       props: { query: baseQuery, dimensions: ['client'], mode: 'overview' },
     })
     await flushPromises()

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils'
+import { flushPromises, enableAutoUnmount } from '@vue/test-utils'
+import { mountAttached } from '@/components/ui/dialogTesting'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
@@ -22,7 +23,10 @@ async function mountNew(pinia: Pinia) {
   await router.isReady()
   // Through a RouterView, as in the app: the page's leave guard hooks into the
   // route record, and has none to hook into when mounted on its own.
-  const wrapper = mount({ template: '<RouterView />' }, { global: { plugins: [pinia, router] } })
+  const wrapper = mountAttached(
+    { template: '<RouterView />' },
+    { global: { plugins: [pinia, router] } },
+  )
   await flushPromises()
   return wrapper
 }

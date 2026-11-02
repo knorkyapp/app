@@ -1,7 +1,11 @@
 import { describe, it, expect, afterEach } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { enableAutoUnmount } from '@vue/test-utils'
 import { i18n } from '@/i18n'
 import ProjectModal from './ProjectModal.vue'
+import { pressEscape, pressTab, settle, mountAttached } from './ui/dialogTesting'
+
+// A dialog left mounted would still answer Escape and hold the focus.
+enableAutoUnmount(afterEach)
 
 const initialLocale = i18n.global.locale.value
 afterEach(() => {
@@ -10,7 +14,7 @@ afterEach(() => {
 
 describe('ProjectModal', () => {
   it('emits submit with the entered name and a color', async () => {
-    const wrapper = mount(ProjectModal)
+    const wrapper = mountAttached(ProjectModal)
     await wrapper.find('[data-test="project-name-input"]').setValue('Marketing')
     await wrapper.find('[data-test="project-create"]').trigger('click')
 
@@ -21,7 +25,7 @@ describe('ProjectModal', () => {
   })
 
   it('selects a color from the swatch palette', async () => {
-    const wrapper = mount(ProjectModal)
+    const wrapper = mountAttached(ProjectModal)
     await wrapper.find('[data-test="project-name-input"]').setValue('Ops')
     await wrapper.find('[data-test="color-#d23b3b"]').trigger('click')
     await wrapper.find('[data-test="project-create"]').trigger('click')
@@ -31,7 +35,7 @@ describe('ProjectModal', () => {
   })
 
   it('prefills name/color and title in edit mode', () => {
-    const wrapper = mount(ProjectModal, {
+    const wrapper = mountAttached(ProjectModal, {
       props: {
         initialName: 'Website',
         initialColor: '#1f9d57',
@@ -47,25 +51,69 @@ describe('ProjectModal', () => {
   })
 
   it('does not emit submit for a blank name', async () => {
-    const wrapper = mount(ProjectModal)
+    const wrapper = mountAttached(ProjectModal)
     await wrapper.find('[data-test="project-create"]').trigger('click')
     expect(wrapper.emitted('submit')).toBeUndefined()
   })
 
   it('emits close on Cancel', async () => {
-    const wrapper = mount(ProjectModal)
+    const wrapper = mountAttached(ProjectModal)
     await wrapper.find('button.secondary').trigger('click')
     expect(wrapper.emitted('close')).toHaveLength(1)
   })
 
   it('speaks the app language when the caller passes no title or button text', () => {
     i18n.global.locale.value = 'de'
-    const wrapper = mount(ProjectModal)
+    const wrapper = mountAttached(ProjectModal)
 
     expect(wrapper.find('h2').text()).toBe(i18n.global.t('tasks.newProject'))
     expect(wrapper.find('[data-test="project-create"]').text()).toBe('Erstellen')
     expect(wrapper.find('[data-test="color-#d23b3b"]').attributes('aria-label')).toBe(
       'Farbe #d23b3b',
     )
+  })
+})
+
+describe('ProjectModal, keyboard', () => {
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  async function openFrom(opener: HTMLElement) {
+    document.body.appendChild(opener)
+    opener.focus()
+    const wrapper = mountAttached(ProjectModal, { attachTo: document.body })
+    await settle()
+    return wrapper
+  }
+
+  it('is a dialog named by its title, with the cursor in the name field', async () => {
+    const wrapper = await openFrom(document.createElement('button'))
+    const dlg = wrapper.get('[data-test="project-modal"]').element
+    expect(dlg.getAttribute('role')).toBe('dialog')
+    expect(document.getElementById(dlg.getAttribute('aria-labelledby')!)?.textContent).toBe(
+      i18n.global.t('tasks.newProject'),
+    )
+    expect(document.activeElement).toBe(wrapper.get('[data-test="project-name-input"]').element)
+    wrapper.unmount()
+  })
+
+  it('keeps Tab inside: from Cancel it comes round to the name field', async () => {
+    const wrapper = await openFrom(document.createElement('button'))
+    const cancel = wrapper.get('button.secondary').element as HTMLElement
+    cancel.focus()
+    pressTab(cancel)
+    expect(document.activeElement).toBe(wrapper.get('[data-test="project-name-input"]').element)
+    wrapper.unmount()
+  })
+
+  it('closes on Escape and gives the focus back to what opened it', async () => {
+    const opener = document.createElement('button')
+    const wrapper = await openFrom(opener)
+    pressEscape(wrapper.get('[data-test="project-name-input"]').element)
+    await settle()
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    wrapper.unmount()
+    expect(document.activeElement).toBe(opener)
   })
 })

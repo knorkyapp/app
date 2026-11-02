@@ -1,10 +1,14 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { useAccountStore, type Account } from '@/stores/account'
 import { useToastsStore } from '@/stores/toasts'
 import type { FeedbackPayload } from '@/feedback/send'
 import FeedbackDialog from './FeedbackDialog.vue'
+import { pressEscape, pressTab, settle } from './ui/dialogTesting'
+
+// A dialog left mounted would still answer Escape and hold the focus.
+enableAutoUnmount(afterEach)
 
 const sent: FeedbackPayload[] = []
 let refuse: 'unreachable' | 'refused' | null = null
@@ -114,5 +118,45 @@ describe('FeedbackDialog', () => {
     const text = wrapper.find('[data-test="feedback-failed"]').text()
     expect(text).toContain('did not take it')
     expect(text).not.toContain('connection')
+  })
+})
+
+describe('FeedbackDialog, keyboard', () => {
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('is a dialog named by its title, with the cursor in the message box', async () => {
+    const wrapper = mountAs(null)
+    await settle()
+    const dlg = wrapper.get('[data-test="feedback-dialog"]').element
+    expect(dlg.getAttribute('role')).toBe('dialog')
+    expect(document.getElementById(dlg.getAttribute('aria-labelledby')!)?.textContent).toBe(
+      'Send feedback',
+    )
+    expect(document.activeElement).toBe(wrapper.get('[data-test="feedback-message"]').element)
+  })
+
+  it('keeps Tab inside: past the last button it comes round to the close button', async () => {
+    const wrapper = mountAs(null)
+    await write(wrapper, 'Hello')
+    await settle()
+    const sendBtn = wrapper.get('[data-test="feedback-send"]').element as HTMLElement
+    sendBtn.focus()
+    pressTab(sendBtn)
+    expect(document.activeElement).toBe(wrapper.get('[data-test="feedback-close"]').element)
+  })
+
+  it('closes on Escape and gives the focus back to what opened it', async () => {
+    const opener = document.createElement('button')
+    document.body.appendChild(opener)
+    opener.focus()
+    const wrapper = mountAs(null)
+    await settle()
+    pressEscape(wrapper.get('[data-test="feedback-message"]').element)
+    await settle()
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    wrapper.unmount()
+    expect(document.activeElement).toBe(opener)
   })
 })

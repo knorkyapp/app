@@ -62,6 +62,11 @@ describe('readContext', () => {
     expect(readContext(document).modalOpen).toBe(true)
   })
 
+  it('reports modalOpen for a confirmation (an aria-modal alert dialog)', () => {
+    document.body.innerHTML = '<div role="alertdialog" aria-modal="true"></div>'
+    expect(readContext(document).modalOpen).toBe(true)
+  })
+
   it('is not modalOpen with no dialog mounted', () => {
     expect(readContext(document).modalOpen).toBe(false)
   })
