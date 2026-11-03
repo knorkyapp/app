@@ -293,6 +293,29 @@ export const STATES = [
     reset: [{ target: 'ReportsOverview.vue', key: 'adding', value: null }],
   },
   {
+    name: 'add time: task picker',
+    route: '/reports',
+    set: [
+      {
+        target: 'ReportsOverview.vue',
+        key: 'adding',
+        value: { dayKey: '$today', startMinutes: 9 * 60, durationMs: 3600_000 },
+      },
+      { wait: 300 },
+      { target: 'AddDayTimeModal.vue', key: 'picking', value: true },
+    ],
+    reset: [
+      { target: 'AddDayTimeModal.vue', key: 'picking', value: false },
+      { target: 'ReportsOverview.vue', key: 'adding', value: null },
+    ],
+  },
+  {
+    name: 'report task picker',
+    route: '/reports/detailed',
+    set: [{ target: 'ReportFilterBar.vue', key: 'pickingTask', value: true }],
+    reset: [{ target: 'ReportFilterBar.vue', key: 'pickingTask', value: false }],
+  },
+  {
     name: 'search',
     route: '/',
     set: [{ target: 'store:ui', key: 'searchOpen', value: true }],

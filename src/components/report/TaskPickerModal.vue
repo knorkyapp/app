@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { Search } from '@lucide/vue'
+import { ListboxContent, ListboxFilter, ListboxItem, ListboxRoot } from 'reka-ui'
 import { useTasksStore } from '@/stores/tasks'
 import { useProjectsStore } from '@/stores/projects'
 import { useClientsStore } from '@/stores/clients'
@@ -16,6 +17,11 @@ import { PICKER_LAYER } from '@/components/ui/layers'
  * Not a dropdown: option width follows the longest task title, so one long
  * name would stretch the whole filter bar, and the report also renders in a
  * 380px side panel. A fixed-position modal is immune to how narrow its host is.
+ *
+ * The search field and its results are a Reka listbox with a filter: the
+ * arrow keys, Home and End move the highlight (stopping at the ends), Enter
+ * picks it, and a screen reader hears which task is highlighted. The list is
+ * always open, so Escape is the dialog's and closes the picker.
  */
 const props = defineProps<{
   /** already-filtered tasks, hidden from the results so you cannot pick twice */
@@ -28,8 +34,7 @@ const projects = useProjectsStore()
 const clients = useClientsStore()
 
 const query = ref('')
-const input = ref<HTMLInputElement | null>(null)
-const activeIndex = ref(0)
+const input = ref<InstanceType<typeof ListboxFilter> | null>(null)
 
 // Enough to fill the list without rendering thousands of rows; the search box
 // is how you reach anything past it.
@@ -85,22 +90,9 @@ function highlight(title: string): { text: string; hit: boolean }[] {
   return out
 }
 
-function onQueryInput(): void {
-  activeIndex.value = 0 // a new result set makes the old highlight meaningless
-}
-
-function move(delta: number): void {
-  if (results.value.length === 0) return
-  const next = activeIndex.value + delta
-  // clamp rather than wrap: wrapping from the top to the bottom of a long list
-  // loses your place more often than it helps
-  activeIndex.value = Math.min(results.value.length - 1, Math.max(0, next))
-}
-
-function choose(index: number): void {
-  const hit = results.value[index]
-  if (!hit) return
-  emit('select', hit.id)
+function choose(id: unknown): void {
+  if (typeof id !== 'string') return
+  emit('select', id)
   emit('close')
 }
 </script>
@@ -112,43 +104,41 @@ function choose(index: number): void {
     :z-index="PICKER_LAYER"
     :hidden-title="$t('report.taskPicker.title')"
     overlay-test="task-picker"
-    :initial-focus="() => input"
+    :initial-focus="() => input?.$el"
     @close="emit('close')"
   >
-    <div class="palette card">
+    <ListboxRoot class="palette card" highlight-on-hover @update:model-value="choose">
       <div class="field">
         <Search :size="18" class="field-icon" />
-        <input
+        <ListboxFilter
           ref="input"
           v-model="query"
           data-test="task-picker-input"
+          name="task-picker-search"
+          autocomplete="off"
+          :aria-label="$t('report.taskPicker.title')"
           :placeholder="$t('report.taskPicker.placeholder')"
-          @input="onQueryInput"
-          @keydown.down.prevent="move(1)"
-          @keydown.up.prevent="move(-1)"
-          @keydown.enter.prevent="choose(activeIndex)"
         />
       </div>
 
-      <ul v-if="results.length" class="results" data-test="task-picker-results">
-        <li v-for="(r, i) in results" :key="r.id">
-          <button
-            class="result"
-            :class="{ active: i === activeIndex }"
-            data-test="task-picker-result"
-            @click="choose(i)"
-            @mouseenter="activeIndex = i"
+      <ListboxContent v-if="results.length" as="ul" class="results" data-test="task-picker-results">
+        <ListboxItem
+          v-for="r in results"
+          :key="r.id"
+          as="li"
+          :value="r.id"
+          class="result"
+          data-test="task-picker-result"
+        >
+          <span class="r-title" :class="{ done: r.done }"
+            ><template v-for="(seg, s) in highlight(r.title)" :key="s"
+              ><mark v-if="seg.hit" class="hl">{{ seg.text }}</mark
+              ><template v-else>{{ seg.text }}</template></template
+            ></span
           >
-            <span class="r-title" :class="{ done: r.done }"
-              ><template v-for="(seg, s) in highlight(r.title)" :key="s"
-                ><mark v-if="seg.hit" class="hl">{{ seg.text }}</mark
-                ><template v-else>{{ seg.text }}</template></template
-              ></span
-            >
-            <span v-if="r.context" class="r-ctx">{{ r.context }}</span>
-          </button>
-        </li>
-      </ul>
+          <span v-if="r.context" class="r-ctx">{{ r.context }}</span>
+        </ListboxItem>
+      </ListboxContent>
       <p v-else class="empty" data-test="task-picker-empty">
         {{
           query.trim()
@@ -158,7 +148,7 @@ function choose(index: number): void {
               : $t('report.taskPicker.noTasks')
         }}
       </p>
-    </div>
+    </ListboxRoot>
   </AppDialog>
 </template>
 
@@ -216,8 +206,7 @@ function choose(index: number): void {
   text-align: left;
   cursor: pointer;
 }
-.result:hover,
-.result.active {
+.result[data-highlighted] {
   background: var(--surface-hover);
 }
 .r-title {

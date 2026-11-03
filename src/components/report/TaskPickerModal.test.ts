@@ -93,6 +93,15 @@ const titles = (w: Awaited<ReturnType<typeof mountPicker>>) =>
 describe('TaskPickerModal', () => {
   beforeEach(() => setActivePinia(createPinia()))
 
+  // The search field is named for what it holds, and the browser offers no
+  // earlier entries over the results.
+  it('names its search field and turns the browser autocomplete off', async () => {
+    await mountPicker()
+    const input = document.querySelector('[data-test="task-picker-input"]')
+    expect(input?.getAttribute('name')).toBe('task-picker-search')
+    expect(input?.getAttribute('autocomplete')).toBe('off')
+  })
+
   it('lists tasks before anything is typed, so it opens browsable', async () => {
     const wrapper = await mountPicker()
     expect(wrapper.findAll('[data-test="task-picker-result"]')).toHaveLength(3)
@@ -220,15 +229,63 @@ describe('TaskPickerModal, keyboard', () => {
     expect(document.activeElement).toBe(wrapper.get('[data-test="task-picker-input"]').element)
   })
 
-  it('keeps Tab inside: from the last result it comes round to the search field', async () => {
+  it('keeps Tab inside: the search field is its one stop, the results are reached by arrow', async () => {
     const wrapper = await openFrom(document.createElement('button'))
+    const input = wrapper.get('[data-test="task-picker-input"]').element
     const results = wrapper.findAll('[data-test="task-picker-result"]')
-    const last = results[results.length - 1].element as HTMLElement
-    last.focus()
-    pressTab(last)
-    expect(document.activeElement).toBe(wrapper.get('[data-test="task-picker-input"]').element)
-    pressTab(document.activeElement!, { shift: true })
-    expect(document.activeElement).toBe(last)
+    expect(results.map((r) => r.attributes('tabindex'))).toEqual(['-1', '-1', '-1'])
+    pressTab(input)
+    expect(document.activeElement).toBe(input)
+    pressTab(input, { shift: true })
+    expect(document.activeElement).toBe(input)
+  })
+
+  it('tells a screen reader which result is highlighted, and keeps the cursor typing', async () => {
+    const wrapper = await openFrom(document.createElement('button'))
+    const input = wrapper.get('[data-test="task-picker-input"]')
+    const results = wrapper.findAll('[data-test="task-picker-result"]')
+    expect(wrapper.get('[data-test="task-picker-results"]').attributes('role')).toBe('listbox')
+    expect(results.map((r) => r.attributes('role'))).toEqual(['option', 'option', 'option'])
+    expect(input.attributes('aria-activedescendant')).toBe(results[0].attributes('id'))
+
+    await input.trigger('keydown', { key: 'ArrowDown' })
+    expect(input.attributes('aria-activedescendant')).toBe(results[1].attributes('id'))
+    expect(results[1].attributes('data-highlighted')).toBe('')
+    expect(document.activeElement).toBe(input.element)
+  })
+
+  it('highlights what the pointer is over, so Enter then picks that', async () => {
+    const wrapper = await openFrom(document.createElement('button'))
+    const input = wrapper.get('[data-test="task-picker-input"]')
+    await wrapper.findAll('[data-test="task-picker-result"]')[2].trigger('pointermove')
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(wrapper.emitted('select')?.[0]).toEqual(['t3'])
+  })
+
+  it('jumps to the last result on End and back to the first on Home', async () => {
+    const wrapper = await openFrom(document.createElement('button'))
+    const input = wrapper.get('[data-test="task-picker-input"]')
+
+    await input.trigger('keydown', { key: 'End' })
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(wrapper.emitted('select')?.[0]).toEqual(['t3'])
+
+    await input.trigger('keydown', { key: 'Home' })
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(wrapper.emitted('select')?.[1]).toEqual(['t1'])
+  })
+
+  it('works from the keyboard alone: type part of a title, Enter picks the match', async () => {
+    const wrapper = await openFrom(document.createElement('button'))
+    const input = wrapper.get('[data-test="task-picker-input"]')
+
+    await input.setValue('DEP')
+    await flushPromises()
+    expect(titles(wrapper)).toEqual(['DeployAcme · Website'])
+    await input.trigger('keydown', { key: 'Enter' })
+
+    expect(wrapper.emitted('select')).toEqual([['t2']])
+    expect(wrapper.emitted('close')).toHaveLength(1)
   })
 
   it('gives the focus back to what opened it', async () => {
