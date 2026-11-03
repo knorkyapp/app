@@ -57,7 +57,7 @@ async function save() {
       @input="autoGrow($event.target as HTMLTextAreaElement)"
       @blur="save"
       @keydown="onKeydown"
-      @keyup.escape="editing = false"
+      @keydown.escape.stop.prevent="editing = false"
     ></textarea>
     <span
       v-else

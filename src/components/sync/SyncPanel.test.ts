@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
+import { describe, it, expect, beforeEach, afterEach, onTestFinished, vi } from 'vitest'
+import { enableAutoUnmount, flushPromises, RouterLinkStub } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { useAccountStore } from '@/stores/account'
@@ -8,11 +8,15 @@ import { useSyncStore, type SyncDiagnostics, type SyncStatusView } from '@/store
 import { offView } from '@/sync/status'
 import { clockReaderFor } from '@/sync/serverClock'
 import SyncPanel from './SyncPanel.vue'
+import { mountAttached, pressEscape, pressTab, settle } from '@/components/ui/dialogTesting'
 
 vi.mock('@/sync/serverClock', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/sync/serverClock')>()),
   clockReaderFor: vi.fn(),
 }))
+
+// The panel is a dialog: one left mounted would still answer Escape and hold the focus.
+enableAutoUnmount(afterEach)
 
 const ONLINE: SyncStatusView = { ...offView(), state: 'online', lastSyncedAt: null }
 
@@ -73,7 +77,7 @@ function setup(status: Partial<SyncStatusView> = {}) {
       { path: '/sync', component: { template: '<div />' } },
     ],
   })
-  const wrapper = mount(SyncPanel, {
+  const wrapper = mountAttached(SyncPanel, {
     global: { plugins: [router], stubs: { RouterLink: RouterLinkStub } },
   })
   return { wrapper, sync, router, settings: useSettingsStore() }
@@ -289,9 +293,54 @@ describe('SyncPanel', () => {
     })
   })
 
-  it('closes on Escape', async () => {
-    const { wrapper } = setup()
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
-    expect(wrapper.emitted('close')).toHaveLength(1)
+  describe('the keyboard', () => {
+    // the status bar's sync button, which opened the panel
+    async function openFromButton() {
+      const button = document.createElement('button')
+      document.body.appendChild(button)
+      onTestFinished(() => button.remove())
+      button.focus()
+      const s = setup()
+      await settle()
+      return { ...s, button, panel: s.wrapper.get('[data-test="sync-panel"]').element }
+    }
+
+    it('is a modal dialog named "Sync details"', async () => {
+      const { panel } = await openFromButton()
+      expect(panel.getAttribute('role')).toBe('dialog')
+      expect(panel.getAttribute('aria-modal')).toBe('true')
+      const title = document.getElementById(panel.getAttribute('aria-labelledby')!)
+      expect(title?.textContent).toBe('Sync details')
+    })
+
+    it('takes the focus and keeps Tab inside', async () => {
+      const { panel } = await openFromButton()
+      expect(panel.contains(document.activeElement)).toBe(true)
+      const first = document.activeElement as HTMLElement
+      pressTab(first, { shift: true })
+      expect(panel.contains(document.activeElement)).toBe(true)
+      expect(document.activeElement).not.toBe(first)
+      pressTab(document.activeElement!)
+      expect(document.activeElement).toBe(first)
+    })
+
+    it('closes on Escape and gives the focus back to the button', async () => {
+      const { wrapper, button } = await openFromButton()
+      pressEscape(document.activeElement!)
+      await settle()
+      expect(wrapper.emitted('close')).toHaveLength(1)
+      // the status bar removes it on close
+      wrapper.unmount()
+      await settle()
+      expect(document.activeElement).toBe(button)
+    })
+
+    it('closes on a click on the backdrop, not on one inside', async () => {
+      const { wrapper, panel } = await openFromButton()
+      await wrapper.get('[data-test="sync-version"]').trigger('click')
+      expect(wrapper.emitted('close')).toBeUndefined()
+      panel.parentElement!.click()
+      expect(wrapper.emitted('close')).toHaveLength(1)
+    })
   })
 })

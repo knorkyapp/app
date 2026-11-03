@@ -3,6 +3,7 @@ import { useRouter } from 'vue-router'
 import { SquareArrowOutUpRight, X } from '@lucide/vue'
 import type { Task } from '@/domain/types'
 import TaskDetails from '@/components/TaskDetails.vue'
+import AppSheet from '@/components/ui/AppSheet.vue'
 import { useBackCloses } from '@/composables/useBackCloses'
 
 const props = defineProps<{ task: Task }>()
@@ -24,62 +25,38 @@ function openFull() {
 </script>
 
 <template>
-  <div class="drawer-scrim" @click.self="emit('close')">
-    <aside class="drawer card" role="dialog" aria-modal="true" data-test="task-drawer">
-      <header class="drawer-head">
-        <button
-          class="icon"
-          :title="$t('taskInfo.openFull')"
-          :aria-label="$t('taskInfo.openFull')"
-          data-test="drawer-open-full"
-          @click="openFull"
-        >
-          <SquareArrowOutUpRight :size="16" />
-        </button>
-        <button
-          class="icon"
-          :title="$t('common.close')"
-          data-test="drawer-close"
-          @click="emit('close')"
-        >
-          <X :size="18" />
-        </button>
-      </header>
+  <!-- named by the task, whose title shows inside as a field, not a heading -->
+  <AppSheet
+    :hidden-title="task.title || $t('common.unnamedTask')"
+    data-test="task-drawer"
+    @close="emit('close')"
+  >
+    <header class="drawer-head">
+      <button
+        class="icon"
+        :title="$t('taskInfo.openFull')"
+        :aria-label="$t('taskInfo.openFull')"
+        data-test="drawer-open-full"
+        @click="openFull"
+      >
+        <SquareArrowOutUpRight :size="16" />
+      </button>
+      <button
+        class="icon"
+        :title="$t('common.close')"
+        :aria-label="$t('common.close')"
+        data-test="drawer-close"
+        @click="emit('close')"
+      >
+        <X :size="18" />
+      </button>
+    </header>
 
-      <TaskDetails :task="task" @deleted="emit('close')" @time-changed="emit('timeChanged')" />
-    </aside>
-  </div>
+    <TaskDetails :task="task" @deleted="emit('close')" @time-changed="emit('timeChanged')" />
+  </AppSheet>
 </template>
 
 <style scoped>
-.drawer-scrim {
-  position: fixed;
-  inset: 0;
-  background: rgba(20, 28, 44, 0.35);
-  display: flex;
-  justify-content: flex-end;
-  z-index: 60;
-}
-.drawer {
-  width: min(420px, 100%);
-  height: 100%;
-  border-radius: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  overflow-y: auto;
-  animation: drawer-in 0.18s ease-out;
-}
-@keyframes drawer-in {
-  from {
-    transform: translateX(20px);
-    opacity: 0.6;
-  }
-  to {
-    transform: translateX(0);
-    opacity: 1;
-  }
-}
 .drawer-head {
   display: flex;
   align-items: center;

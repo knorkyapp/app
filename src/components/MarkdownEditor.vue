@@ -143,6 +143,9 @@ function onKeydown(event: KeyboardEvent) {
   const modified = event.ctrlKey || event.metaKey
 
   if (event.key === 'Escape') {
+    // the edit's, not the dialog's or drawer's around the editor
+    event.preventDefault()
+    event.stopPropagation()
     cancel()
     return
   }

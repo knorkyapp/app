@@ -44,7 +44,7 @@ async function submitCreate() {
         :aria-label="$t('tags.namePlaceholder')"
         :placeholder="$t('tags.namePlaceholder')"
         @keyup.enter="submitCreate"
-        @keyup.escape.stop="emit('cancel')"
+        @keydown.escape.stop.prevent="emit('cancel')"
       />
       <!-- a tick and a cross rather than "Save" and "Cancel": the form sits in
            the narrow drawer, where the words pushed the name onto a line of

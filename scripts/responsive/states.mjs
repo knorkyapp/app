@@ -217,6 +217,13 @@ export const STATES = [
     reset: [{ target: 'index.vue', key: 'infoTaskId', value: null }],
   },
   {
+    // the phone's floating player: its sheet of running (or paused) timers
+    name: 'running timers sheet',
+    route: '/',
+    set: [{ target: 'FloatingPlayer.vue', key: 'sheetOpen', value: true }],
+    reset: [{ target: 'FloatingPlayer.vue', key: 'sheetOpen', value: false }],
+  },
+  {
     name: 'new project',
     route: '/',
     set: [{ target: 'index.vue', key: 'showProjectModal', value: true }],

@@ -15,3 +15,12 @@ export const PICKER_LAYER = 80
  *  the menu's dismiss backdrop instead of the button, so the action takes two
  *  clicks. Only toasts sit above this. */
 export const ALERT_LAYER = 95
+
+/** A drawer from the side (TaskDrawer, SyncPanel): over ordinary dialogs and
+ *  the floating player. A dialog opened from inside one is inside it, so it
+ *  shows over the drawer whatever its own layer. */
+export const DRAWER_LAYER = 60
+
+/** The phone's sheet of running timers: over the floating bar it slides up
+ *  from (45) and the sidebar panel (59). */
+export const SHEET_LAYER = 65
