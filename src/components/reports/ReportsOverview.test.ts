@@ -8,7 +8,8 @@ import { useClientsStore } from '@/stores/clients'
 import { localDateKey } from '@/utils/contributions'
 import ReportsOverview from './ReportsOverview.vue'
 import { clientScope } from '@/utils/reportScope'
-import { mountAttached } from '@/components/ui/dialogTesting'
+import { mountAttached, settle } from '@/components/ui/dialogTesting'
+import { press } from '@/components/ui/menuTesting'
 
 // A dialog left mounted would still answer Escape and hold the focus.
 enableAutoUnmount(afterEach)
@@ -73,7 +74,7 @@ describe('ReportsOverview', () => {
   it('aggregates all clients when clientId is null', async () => {
     const wrapper = mountAttached(ReportsOverview, {
       props: { scope: clientScope(null) },
-      global: { plugins: [createPinia()] },
+      global: { plugins: [createPinia(), router] },
     })
     await flushPromises()
 
@@ -89,7 +90,7 @@ describe('ReportsOverview', () => {
   it('holds a skeleton until its figures and the agents are read, then shows all at once', async () => {
     const wrapper = mountAttached(ReportsOverview, {
       props: { scope: clientScope(null) },
-      global: { plugins: [createPinia()] },
+      global: { plugins: [createPinia(), router] },
     })
     // nothing read yet: the skeleton, and none of the cards in sight
     expect(wrapper.find('[data-test="skeleton"]').exists()).toBe(true)
@@ -104,7 +105,7 @@ describe('ReportsOverview', () => {
   it('filters to a single client when given an id', async () => {
     const wrapper = mountAttached(ReportsOverview, {
       props: { scope: clientScope(acmeId) },
-      global: { plugins: [createPinia()] },
+      global: { plugins: [createPinia(), router] },
     })
     await flushPromises()
 
@@ -118,7 +119,7 @@ describe('ReportsOverview', () => {
     const wrapper = mountAttached(ReportsOverview, {
       props: { scope: clientScope(null) },
       global: {
-        plugins: [createPinia()],
+        plugins: [createPinia(), router],
         stubs: { CalendarView: { template: '<div data-test="calendar-stub" />' } },
       },
     })
@@ -129,16 +130,52 @@ describe('ReportsOverview', () => {
     expect(wrapper.find('[data-test="calendar-stub"]').exists()).toBe(false)
 
     // switch to calendar
-    await wrapper.find('[data-test="view-calendar"]').trigger('click')
+    await wrapper.find('[data-test="view-calendar"]').trigger('mousedown')
     expect(wrapper.find('[data-test="view-calendar"]').attributes('aria-selected')).toBe('true')
     expect(wrapper.find('[data-test="calendar-stub"]').exists()).toBe(true)
+  })
+
+  it('links each Activity view to its panel and moves between them with the arrow keys', async () => {
+    const wrapper = mountAttached(ReportsOverview, {
+      props: { scope: clientScope(null) },
+      global: {
+        plugins: [createPinia(), router],
+        stubs: { CalendarView: { template: '<div data-test="calendar-stub" />' } },
+      },
+    })
+    await flushPromises()
+    const graph = wrapper.get('[data-test="view-graph"]')
+    const calendar = wrapper.get('[data-test="view-calendar"]')
+    expect(wrapper.get('[role="tablist"]').attributes('aria-label')).toBeTruthy()
+    expect(graph.attributes('role')).toBe('tab')
+    const panel = wrapper.get('[role="tabpanel"]')
+    expect(panel.attributes('aria-labelledby')).toBe(graph.attributes('id'))
+    expect(graph.attributes('aria-controls')).toBe(panel.attributes('id'))
+
+    await settle() // Reka attaches its key listeners after the first render
+    ;(graph.element as HTMLElement).focus()
+    press('ArrowRight')
+    await settle()
+    expect(document.activeElement).toBe(calendar.element)
+    expect(calendar.attributes('aria-selected')).toBe('true')
+    expect(graph.attributes('aria-selected')).toBe('false')
+    // the panel being left is only hidden while it fades out
+    expect(wrapper.get('[role="tabpanel"]:not([hidden])').attributes('aria-labelledby')).toBe(
+      calendar.attributes('id'),
+    )
+    expect(wrapper.find('[data-test="calendar-stub"]').exists()).toBe(true)
+
+    press('ArrowLeft')
+    await settle()
+    expect(graph.attributes('aria-selected')).toBe('true')
+    expect(wrapper.find('[data-test="calendar-stub"]').exists()).toBe(false)
   })
 
   it('opens the add-time form from a day in its calendar', async () => {
     const wrapper = mountAttached(ReportsOverview, {
       props: { scope: clientScope(null) },
       global: {
-        plugins: [createPinia()],
+        plugins: [createPinia(), router],
         stubs: {
           CalendarView: {
             template: `<button data-test="fake-day" @click="$emit('add-time', '2026-07-14', 600)" />`,
@@ -148,7 +185,7 @@ describe('ReportsOverview', () => {
       },
     })
     await flushPromises()
-    await wrapper.find('[data-test="view-calendar"]').trigger('click')
+    await wrapper.find('[data-test="view-calendar"]').trigger('mousedown')
     expect(wrapper.find('[data-test="add-day-time"]').exists()).toBe(false)
 
     await wrapper.find('[data-test="fake-day"]').trigger('click')

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui'
 import { SOURCE_LOGOS } from '@/components/icons/sourceLogo'
 import { ISSUE_SOURCES, SOURCE_NAME, type IssueSource } from '@/integrations/issues/types'
 
@@ -8,26 +9,34 @@ import { ISSUE_SOURCES, SOURCE_NAME, type IssueSource } from '@/integrations/iss
 defineProps<{ configured: Record<IssueSource, boolean> }>()
 
 const source = defineModel<IssueSource>({ required: true })
+
+// Clicking the selected source would clear the group; one is always chosen.
+function pick(value: unknown) {
+  if (typeof value === 'string' && value) source.value = value as IssueSource
+}
 </script>
 
 <template>
-  <div class="switch" role="tablist" :aria-label="$t('issues.source')">
-    <button
+  <ToggleGroupRoot
+    type="single"
+    class="switch"
+    :model-value="source"
+    :aria-label="$t('issues.source')"
+    @update:model-value="pick"
+  >
+    <ToggleGroupItem
       v-for="s in ISSUE_SOURCES"
       :key="s"
-      type="button"
-      role="tab"
+      :value="s"
       class="tab"
       :class="{ active: s === source, off: !configured[s] }"
-      :aria-selected="s === source"
       :title="configured[s] ? undefined : $t('issues.notConnected')"
       :data-test="`issue-source-${s}`"
-      @click="source = s"
     >
       <component :is="SOURCE_LOGOS[s]" :size="13" />
       {{ SOURCE_NAME[s] }}
-    </button>
-  </div>
+    </ToggleGroupItem>
+  </ToggleGroupRoot>
 </template>
 
 <style scoped>

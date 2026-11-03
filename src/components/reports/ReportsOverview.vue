@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui'
 import { useI18n } from 'vue-i18n'
 import { useClientsStore } from '@/stores/clients'
 import { useTasksStore } from '@/stores/tasks'
@@ -139,34 +140,22 @@ clients.loadAll()
         :daily="daily"
       />
 
-      <div class="card stack">
+      <TabsRoot v-model="activityView" class="card stack">
         <div class="activity-head">
           <h2 class="activity-title">{{ $t('dashboard.activity') }}</h2>
-          <div class="view-switch" role="tablist">
-            <button
-              type="button"
-              class="seg"
-              :class="{ active: activityView === 'graph' }"
-              :aria-selected="activityView === 'graph'"
-              data-test="view-graph"
-              @click="activityView = 'graph'"
-            >
+          <TabsList class="view-switch" :aria-label="$t('dashboard.activity')">
+            <TabsTrigger value="graph" class="seg" data-test="view-graph">
               {{ $t('dashboard.viewGraph') }}
-            </button>
-            <button
-              type="button"
-              class="seg"
-              :class="{ active: activityView === 'calendar' }"
-              :aria-selected="activityView === 'calendar'"
-              data-test="view-calendar"
-              @click="activityView = 'calendar'"
-            >
+            </TabsTrigger>
+            <TabsTrigger value="calendar" class="seg" data-test="view-calendar">
               {{ $t('dashboard.viewCalendar') }}
-            </button>
-          </div>
+            </TabsTrigger>
+          </TabsList>
         </div>
-        <ContributionGraph v-if="activityView === 'graph'" :daily="daily" />
-        <template v-else>
+        <TabsContent value="graph">
+          <ContributionGraph :daily="daily" />
+        </TabsContent>
+        <TabsContent value="calendar" class="stack">
           <CalendarView
             :events="calendarEvents"
             :clickable="false"
@@ -183,8 +172,8 @@ clients.loadAll()
           >
             {{ $t('dashboard.fullCalendar') }}
           </button>
-        </template>
-      </div>
+        </TabsContent>
+      </TabsRoot>
 
       <!-- coding agents' time and tokens: beside the person's figures, never in them -->
       <AgentWorkCard :scope="scope" @ready="agentsRead = true" />
@@ -274,7 +263,7 @@ clients.loadAll()
 .seg:hover {
   color: var(--text);
 }
-.seg.active {
+.seg[data-state='active'] {
   background: var(--primary-soft);
   color: var(--primary);
   font-weight: 600;

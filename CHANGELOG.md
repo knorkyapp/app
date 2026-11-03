@@ -42,6 +42,10 @@ page.
   task, adding a task alongside and taking it out of a group, and the
   settings cog and close button of the sidebar.
   On a phone a tap just does its job, with no label in the way.
+- The switches between two or three options now work with the arrow keys:
+  Graph and Calendar on Reports, Linear and GitHub on Issues, and Overview
+  and Expert mode in the sync details. Tab goes to the switch, the arrow keys
+  move between its options.
 
 ## 0.5.0 — 2026-11-02
 
