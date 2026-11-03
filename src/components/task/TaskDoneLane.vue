@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Check, RotateCcw } from '@lucide/vue'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 // The done strip trailing a task card: the transport's mirror, a full-height
 // lane, so the whole strip is the target, not just the glyph. `leaving` is the
@@ -9,17 +10,19 @@ const emit = defineEmits<{ click: [] }>()
 </script>
 
 <template>
-  <button
-    type="button"
-    class="lane done-lane"
-    :class="{ leaving }"
-    data-test="done"
-    :title="done ? $t('tasks.markNotDone') : $t('tasks.markDone')"
-    :aria-pressed="leaving"
-    @click="emit('click')"
-  >
-    <component :is="done ? RotateCcw : Check" :size="16" />
-  </button>
+  <AppTooltip :label="done ? $t('tasks.markNotDone') : $t('tasks.markDone')">
+    <button
+      type="button"
+      class="lane done-lane"
+      :class="{ leaving }"
+      data-test="done"
+      :aria-label="done ? $t('tasks.markNotDone') : $t('tasks.markDone')"
+      :aria-pressed="leaving"
+      @click="emit('click')"
+    >
+      <component :is="done ? RotateCcw : Check" :size="16" />
+    </button>
+  </AppTooltip>
 </template>
 
 <style scoped src="./lane.css"></style>

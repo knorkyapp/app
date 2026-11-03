@@ -1,39 +1,45 @@
 <script setup lang="ts">
 import StopIcon from '@/components/icons/StopIcon.vue'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 // The play/stop strip leading a task card: softly-rounded neutral glyphs.
+defineOptions({ inheritAttrs: false }) // the button is inside the tooltip: attributes go to it
 defineProps<{ running: boolean }>()
 const emit = defineEmits<{ start: []; stop: [] }>()
 </script>
 
 <template>
-  <button
-    v-if="running"
-    type="button"
-    class="lane transport stop running"
-    data-test="stop"
-    :title="$t('top.stopTimer')"
-    @click="emit('stop')"
-  >
-    <StopIcon :size="24" />
-  </button>
-  <button
-    v-else
-    type="button"
-    class="lane transport start"
-    data-test="start"
-    :title="$t('tasks.startTimer')"
-    @click="emit('start')"
-  >
-    <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
-      <polygon
-        points="9,6.5 17.5,12 9,17.5"
-        stroke="currentColor"
-        stroke-width="2.4"
-        stroke-linejoin="round"
-      />
-    </svg>
-  </button>
+  <AppTooltip v-if="running" :label="$t('top.stopTimer')">
+    <button
+      type="button"
+      class="lane transport stop running"
+      data-test="stop"
+      v-bind="$attrs"
+      :aria-label="$t('top.stopTimer')"
+      @click="emit('stop')"
+    >
+      <StopIcon :size="24" />
+    </button>
+  </AppTooltip>
+  <AppTooltip v-else :label="$t('tasks.startTimer')">
+    <button
+      type="button"
+      class="lane transport start"
+      data-test="start"
+      v-bind="$attrs"
+      :aria-label="$t('tasks.startTimer')"
+      @click="emit('start')"
+    >
+      <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
+        <polygon
+          points="9,6.5 17.5,12 9,17.5"
+          stroke="currentColor"
+          stroke-width="2.4"
+          stroke-linejoin="round"
+        />
+      </svg>
+    </button>
+  </AppTooltip>
 </template>
 
 <style scoped src="./lane.css"></style>

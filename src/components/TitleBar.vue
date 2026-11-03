@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ListPlus, Menu, Settings } from '@lucide/vue'
 import { useTimerStore } from '@/stores/timer'
 import { useTasksStore } from '@/stores/tasks'
@@ -30,9 +31,11 @@ import SkeletonBone from '@/components/skeleton/SkeletonBone.vue'
 import UserMenu from '@/components/UserMenu.vue'
 import ContextSwitcher from '@/components/ContextSwitcher.vue'
 import WindowControls from '@/components/WindowControls.vue'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 import { useAccountStore } from '@/stores/account'
 import { isDefaultProject } from '@/domain/defaultProject'
 
+const { t } = useI18n()
 const timer = useTimerStore()
 const tasks = useTasksStore()
 const entries = useEntriesStore()
@@ -80,6 +83,10 @@ const modalPreselect = computed(() => {
 // anywhere to put a new task
 const { commands } = useCommandRegistry()
 const canAddTask = computed(() => commands.get('task.new')?.enabled?.() ?? true)
+// says why the button is off, when it is
+const addTaskLabel = computed(() =>
+  canAddTask.value ? t('top.addATask') : t('top.createProjectFirst'),
+)
 function openTaskModal() {
   runCommand(commands.get('task.new'), 'task.new')
 }
@@ -115,29 +122,30 @@ onMounted(async () => {
          none — the app menu there only repeats the settings icon), then the
          logo, which leads back to the client or project last worked in -->
     <div ref="leftEl" class="tb-left" data-tauri-drag-region>
-      <button
-        v-if="sidebarMode.isPhone.value"
-        class="tb-icon-btn"
-        data-test="open-sidebar"
-        :title="$t('nav.menu')"
-        :aria-label="$t('nav.menu')"
-        :aria-expanded="ui.drawerOpen"
-        @click="sidebarMode.toggle()"
-      >
-        <Menu :size="20" />
-      </button>
+      <AppTooltip v-if="sidebarMode.isPhone.value" :label="$t('nav.menu')">
+        <button
+          class="tb-icon-btn"
+          data-test="open-sidebar"
+          :aria-label="$t('nav.menu')"
+          :aria-expanded="ui.drawerOpen"
+          @click="sidebarMode.toggle()"
+        >
+          <Menu :size="20" />
+        </button>
+      </AppTooltip>
       <AppMenu v-else-if="desktop" />
-      <RouterLink
-        to="/"
-        class="tb-brand"
-        :class="{ wordmark: !sidebarMode.isPhone.value }"
-        data-test="titlebar-brand"
-        :title="$t('top.backToWork')"
-        :aria-label="$t('top.backToWork')"
-        @click="restoreScope()"
-      >
-        <AppBrand :compact="sidebarMode.isPhone.value" class="tb-brand-mark" />
-      </RouterLink>
+      <AppTooltip :label="$t('top.backToWork')">
+        <RouterLink
+          to="/"
+          class="tb-brand"
+          :class="{ wordmark: !sidebarMode.isPhone.value }"
+          data-test="titlebar-brand"
+          :aria-label="$t('top.backToWork')"
+          @click="restoreScope()"
+        >
+          <AppBrand :compact="sidebarMode.isPhone.value" class="tb-brand-mark" />
+        </RouterLink>
+      </AppTooltip>
       <ContextSwitcher v-if="sidebarMode.isPhone.value" />
     </div>
 
@@ -171,27 +179,29 @@ onMounted(async () => {
       <TaskSearch />
       <!-- with the player floating, the cup goes with it -->
       <BreakButton v-if="inBar" />
-      <button
-        class="tb-icon-btn"
-        data-test="open-add-task"
-        :disabled="!canAddTask"
-        :title="!canAddTask ? $t('top.createProjectFirst') : $t('top.addATask')"
-        @click="openTaskModal"
-      >
-        <ListPlus :size="20" />
-      </button>
+      <AppTooltip :label="addTaskLabel">
+        <button
+          class="tb-icon-btn"
+          data-test="open-add-task"
+          :disabled="!canAddTask"
+          :aria-label="addTaskLabel"
+          @click="openTaskModal"
+        >
+          <ListPlus :size="20" />
+        </button>
+      </AppTooltip>
 
       <UserMenu v-if="sidebarMode.isPhone.value && account.signedIn" />
-      <RouterLink
-        v-else
-        to="/settings"
-        class="tb-icon-btn"
-        data-test="titlebar-settings"
-        :title="$t('nav.settings')"
-        :aria-label="$t('nav.settings')"
-      >
-        <Settings :size="20" />
-      </RouterLink>
+      <AppTooltip v-else :label="$t('nav.settings')">
+        <RouterLink
+          to="/settings"
+          class="tb-icon-btn"
+          data-test="titlebar-settings"
+          :aria-label="$t('nav.settings')"
+        >
+          <Settings :size="20" />
+        </RouterLink>
+      </AppTooltip>
 
       <WindowControls v-if="desktop" />
     </div>

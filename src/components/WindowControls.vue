@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Minus, Square, X } from '@lucide/vue'
 import { useWindowControls } from '@/composables/useWindowControls'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 // The desktop app draws its own title bar (no system frame), so it draws the
 // window's minimize, maximize and close buttons too.
@@ -9,20 +10,36 @@ const { minimize, toggleMaximize, close } = useWindowControls()
 
 <template>
   <div class="wincontrols">
-    <button class="winbtn" :title="$t('window.minimize')" data-test="win-min" @click="minimize">
-      <Minus :size="16" />
-    </button>
-    <button
-      class="winbtn"
-      :title="$t('window.maximize')"
-      data-test="win-max"
-      @click="toggleMaximize"
-    >
-      <Square :size="13" />
-    </button>
-    <button class="winbtn close" :title="$t('window.close')" data-test="win-close" @click="close">
-      <X :size="16" />
-    </button>
+    <AppTooltip :label="$t('window.minimize')">
+      <button
+        class="winbtn"
+        :aria-label="$t('window.minimize')"
+        data-test="win-min"
+        @click="minimize"
+      >
+        <Minus :size="16" />
+      </button>
+    </AppTooltip>
+    <AppTooltip :label="$t('window.maximize')">
+      <button
+        class="winbtn"
+        :aria-label="$t('window.maximize')"
+        data-test="win-max"
+        @click="toggleMaximize"
+      >
+        <Square :size="13" />
+      </button>
+    </AppTooltip>
+    <AppTooltip :label="$t('window.close')">
+      <button
+        class="winbtn close"
+        :aria-label="$t('window.close')"
+        data-test="win-close"
+        @click="close"
+      >
+        <X :size="16" />
+      </button>
+    </AppTooltip>
   </div>
 </template>
 

@@ -14,6 +14,7 @@ import { useIsPhone } from '@/composables/useIsPhone'
 import { useSwipe } from '@/composables/useSwipe'
 import type { Tag, Task } from '@/domain/types'
 import type { TaskLink } from '@/storage/Repository'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 const props = defineProps<{
   task: Task
@@ -199,46 +200,49 @@ function onF2(e: KeyboardEvent) {
         :editable="!isPhone"
         @edit="emit('edit-time')"
       />
-      <button
-        class="icon track-alongside"
-        :class="{ unavailable: !canTrackAlongside }"
-        data-test="track-alongside"
-        :style="!canTrackAlongside ? { visibility: 'hidden' } : {}"
-        :tabindex="!canTrackAlongside ? -1 : undefined"
-        :title="$t('task.trackAlongside')"
-        @click.stop="emit('trackAlongside', task.id)"
-      >
-        <Plus :size="15" />
-      </button>
-      <button
-        v-if="task.parentId && !task.done"
-        type="button"
-        class="icon ungroup-btn"
-        data-test="ungroup"
-        :title="$t('tasks.removeFromGroup')"
-        @click.stop="emit('ungroup')"
-      >
-        <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
-          <rect
-            x="10"
-            y="5"
-            width="10"
-            height="14"
-            rx="2"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-          />
-          <path
-            d="M13 12H3m4-4l-4 4 4 4"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-        </svg>
-      </button>
+      <AppTooltip :label="$t('task.trackAlongside')">
+        <button
+          class="icon track-alongside"
+          :class="{ unavailable: !canTrackAlongside }"
+          data-test="track-alongside"
+          :style="!canTrackAlongside ? { visibility: 'hidden' } : {}"
+          :tabindex="!canTrackAlongside ? -1 : undefined"
+          :aria-label="$t('task.trackAlongside')"
+          @click.stop="emit('trackAlongside', task.id)"
+        >
+          <Plus :size="15" />
+        </button>
+      </AppTooltip>
+      <AppTooltip v-if="task.parentId && !task.done" :label="$t('tasks.removeFromGroup')">
+        <button
+          type="button"
+          class="icon ungroup-btn"
+          data-test="ungroup"
+          :aria-label="$t('tasks.removeFromGroup')"
+          @click.stop="emit('ungroup')"
+        >
+          <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
+            <rect
+              x="10"
+              y="5"
+              width="10"
+              height="14"
+              rx="2"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            />
+            <path
+              d="M13 12H3m4-4l-4 4 4 4"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+      </AppTooltip>
       <TaskDoneLane :done="task.done" :leaving="leaving" @click="onDoneClick" />
     </div>
     <TaskGroupFold

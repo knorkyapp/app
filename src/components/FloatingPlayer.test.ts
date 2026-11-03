@@ -80,6 +80,16 @@ describe('FloatingPlayer', () => {
     expect(w.find('[data-test="floating-player"]').classes()).toContain('running')
   })
 
+  it('names its icon buttons by aria-label, with no title', async () => {
+    useTimerStore().lastTaskId = alpha
+    const w = await mountIt()
+    for (const test of ['floating-player-expand', 'floating-player-toggle']) {
+      const b = w.get(`[data-test="${test}"]`)
+      expect(b.attributes('aria-label')).toBeTruthy()
+      expect(b.attributes('title')).toBeUndefined()
+    }
+  })
+
   it('carries the coffee cup while breaks are on, as the title bar does', async () => {
     useTimerStore().lastTaskId = alpha
     const w = await mountIt()

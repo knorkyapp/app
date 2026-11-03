@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 import { computed, onMounted, reactive } from 'vue'
 import { Plus, RotateCcw } from '@lucide/vue'
 import type { Task } from '@/domain/types'
@@ -96,17 +97,17 @@ async function onAlongside(): Promise<void> {
     <!-- The transport lane a task card leads with, so the same control looks
          the same in both places; the round button is NowPlaying's alone. A
          done task gets a reopen lane in its slot; ▶ returns once it is open. -->
-    <button
-      v-if="task.done"
-      type="button"
-      class="lane reopen"
-      data-test="player-reopen"
-      :title="$t('tasks.markNotDone')"
-      :aria-label="$t('tasks.markNotDone')"
-      @click="onReopen"
-    >
-      <RotateCcw :size="18" />
-    </button>
+    <AppTooltip v-if="task.done" :label="$t('tasks.markNotDone')">
+      <button
+        type="button"
+        class="lane reopen"
+        data-test="player-reopen"
+        :aria-label="$t('tasks.markNotDone')"
+        @click="onReopen"
+      >
+        <RotateCcw :size="18" />
+      </button>
+    </AppTooltip>
     <TaskTransportLane
       v-else
       :running="running"
@@ -122,16 +123,17 @@ async function onAlongside(): Promise<void> {
     </div>
 
     <div class="right">
-      <button
-        v-if="canTrackAlongside"
-        type="button"
-        class="alongside"
-        data-test="player-alongside"
-        :title="$t('task.trackAlongside')"
-        @click="onAlongside"
-      >
-        <Plus :size="16" />
-      </button>
+      <AppTooltip v-if="canTrackAlongside" :label="$t('task.trackAlongside')">
+        <button
+          type="button"
+          class="alongside"
+          data-test="player-alongside"
+          :aria-label="$t('task.trackAlongside')"
+          @click="onAlongside"
+        >
+          <Plus :size="16" />
+        </button>
+      </AppTooltip>
       <ElsewhereMark v-if="elsewhere && entry" :entry="entry" />
       <!-- only while there is a session to show: a stopped task's 0 says nothing
            the Σ total beside it does not -->

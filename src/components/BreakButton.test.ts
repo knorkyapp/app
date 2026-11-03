@@ -48,6 +48,7 @@ describe('BreakButton', () => {
     withBreaks()
     const b = button(mount(BreakButton))
     expect(b.attributes('aria-label')).toBe('Start break')
+    expect(b.attributes('title')).toBeUndefined()
     expect(b.attributes('aria-pressed')).toBe('false')
   })
 

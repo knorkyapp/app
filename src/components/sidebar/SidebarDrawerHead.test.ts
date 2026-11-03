@@ -39,5 +39,6 @@ describe('SidebarDrawerHead', () => {
     expect(wrapper.find('[data-test="sidebar-close"]').attributes('aria-label')).toBe(
       'Menü schließen',
     )
+    expect(wrapper.find('[data-test="sidebar-close"]').attributes('title')).toBeUndefined()
   })
 })

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { ChevronLeft } from '@lucide/vue'
 import { useTasksStore } from '@/stores/tasks'
@@ -88,45 +89,47 @@ watch(fold.folded, async (folded) => {
     }"
   >
     <div ref="root" class="bar">
-      <button
-        type="button"
-        class="expand"
-        data-test="floating-player-expand"
-        :title="$t('top.expandPlayer')"
-        :aria-label="$t('top.expandPlayer')"
-        :tabindex="fold.folded.value ? undefined : -1"
-        :aria-hidden="fold.folded.value ? undefined : 'true'"
-        @click="fold.unfold()"
-      >
-        <ChevronLeft :size="20" aria-hidden="true" />
-      </button>
-      <button
-        type="button"
-        class="toggle"
-        data-test="floating-player-toggle"
-        :title="$t(label)"
-        :aria-label="$t(label)"
-        @click="controls.toggle()"
-      >
-        <svg
-          v-if="controls.anyRunning"
-          class="glyph"
-          viewBox="0 0 24 24"
-          aria-hidden="true"
-          data-test="floating-player-pause"
+      <AppTooltip :label="$t('top.expandPlayer')">
+        <button
+          type="button"
+          class="expand"
+          data-test="floating-player-expand"
+          :aria-label="$t('top.expandPlayer')"
+          :tabindex="fold.folded.value ? undefined : -1"
+          :aria-hidden="fold.folded.value ? undefined : 'true'"
+          @click="fold.unfold()"
         >
-          <rect x="7" y="6.5" width="3.6" height="11" rx="1.4" />
-          <rect x="13.4" y="6.5" width="3.6" height="11" rx="1.4" />
-        </svg>
-        <svg v-else class="glyph" viewBox="0 0 24 24" aria-hidden="true">
-          <polygon
-            points="9,6.5 17.5,12 9,17.5"
-            stroke="currentColor"
-            stroke-width="2.4"
-            stroke-linejoin="round"
-          />
-        </svg>
-      </button>
+          <ChevronLeft :size="20" aria-hidden="true" />
+        </button>
+      </AppTooltip>
+      <AppTooltip :label="$t(label)">
+        <button
+          type="button"
+          class="toggle"
+          data-test="floating-player-toggle"
+          :aria-label="$t(label)"
+          @click="controls.toggle()"
+        >
+          <svg
+            v-if="controls.anyRunning"
+            class="glyph"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            data-test="floating-player-pause"
+          >
+            <rect x="7" y="6.5" width="3.6" height="11" rx="1.4" />
+            <rect x="13.4" y="6.5" width="3.6" height="11" rx="1.4" />
+          </svg>
+          <svg v-else class="glyph" viewBox="0 0 24 24" aria-hidden="true">
+            <polygon
+              points="9,6.5 17.5,12 9,17.5"
+              stroke="currentColor"
+              stroke-width="2.4"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+      </AppTooltip>
       <!-- folded away while the page scrolls; inert so it is not tabbed into -->
       <div ref="rest" class="rest" :inert="fold.folded.value || undefined">
         <button

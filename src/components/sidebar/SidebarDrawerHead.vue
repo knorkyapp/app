@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 import { X } from '@lucide/vue'
 import { useUiStore } from '@/stores/ui'
 import AppBrand from '@/components/AppBrand.vue'
@@ -11,16 +12,17 @@ const ui = useUiStore()
 <template>
   <div class="drawer-head" data-test="sidebar-drawer-head">
     <AppBrand class="brand" />
-    <button
-      type="button"
-      class="close"
-      data-test="sidebar-close"
-      :title="$t('nav.closeMenu')"
-      :aria-label="$t('nav.closeMenu')"
-      @click="ui.closeDrawer()"
-    >
-      <X :size="20" />
-    </button>
+    <AppTooltip :label="$t('nav.closeMenu')">
+      <button
+        type="button"
+        class="close"
+        data-test="sidebar-close"
+        :aria-label="$t('nav.closeMenu')"
+        @click="ui.closeDrawer()"
+      >
+        <X :size="20" />
+      </button>
+    </AppTooltip>
   </div>
 </template>
 

@@ -92,6 +92,17 @@ describe('TaskPlayer', () => {
     expect(wrapper.find('[data-test="player-alongside"]').exists()).toBe(false)
   })
 
+  it('names track-alongside and play by aria-label, with no title', async () => {
+    await useTimerStore().start(other.id, '')
+    const wrapper = await mountFor(task)
+    const alongside = wrapper.get('[data-test="player-alongside"]')
+    expect(alongside.attributes('aria-label')).toBe('Track alongside')
+    expect(alongside.attributes('title')).toBeUndefined()
+    const play = wrapper.get('[data-test="player-toggle"]')
+    expect(play.attributes('aria-label')).toBe('Start timer')
+    expect(play.attributes('title')).toBeUndefined()
+  })
+
   it('tracks alongside without stopping the other task', async () => {
     const timer = useTimerStore()
     await timer.start(other.id, '')
@@ -150,6 +161,9 @@ describe('TaskPlayer', () => {
     const wrapper = await mountFor(done)
 
     expect(wrapper.find('[data-test="player-reopen"]').exists()).toBe(true)
+    const reopen = wrapper.get('[data-test="player-reopen"]')
+    expect(reopen.attributes('aria-label')).toBe('Mark not done')
+    expect(reopen.attributes('title')).toBeUndefined()
     expect(wrapper.find('[data-test="player-toggle"]').exists()).toBe(false)
   })
 
