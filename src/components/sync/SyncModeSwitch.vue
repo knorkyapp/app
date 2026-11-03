@@ -1,33 +1,42 @@
 <script setup lang="ts">
+import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui'
 import { useSettingsStore } from '@/stores/settings'
 
 // Overview or expert mode, for the sync details' panel and page alike; the
 // choice is remembered. Offered once seven clicks on the app version
 // unlocked expert mode (SyncVersion.vue).
 const settings = useSettingsStore()
+
+// Clicking the selected mode would clear the group; one is always chosen.
+function pick(value: unknown) {
+  if (value === 'overview' || value === 'expert') settings.syncExpertMode = value === 'expert'
+}
 </script>
 
 <template>
-  <div v-if="settings.syncExpertUnlocked || settings.syncExpertMode" class="modes" role="tablist">
-    <button
-      role="tab"
-      :aria-selected="!settings.syncExpertMode"
+  <ToggleGroupRoot
+    v-if="settings.syncExpertUnlocked || settings.syncExpertMode"
+    type="single"
+    class="modes"
+    :model-value="settings.syncExpertMode ? 'expert' : 'overview'"
+    :aria-label="$t('syncPanel.mode')"
+    @update:model-value="pick"
+  >
+    <ToggleGroupItem
+      value="overview"
       :class="{ on: !settings.syncExpertMode }"
       data-test="sync-panel-overview"
-      @click="settings.syncExpertMode = false"
     >
       {{ $t('syncPanel.overview') }}
-    </button>
-    <button
-      role="tab"
-      :aria-selected="settings.syncExpertMode"
+    </ToggleGroupItem>
+    <ToggleGroupItem
+      value="expert"
       :class="{ on: settings.syncExpertMode }"
       data-test="sync-panel-expert"
-      @click="settings.syncExpertMode = true"
     >
       {{ $t('syncPanel.expert') }}
-    </button>
-  </div>
+    </ToggleGroupItem>
+  </ToggleGroupRoot>
 </template>
 
 <style scoped>
