@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 import { computed, nextTick, onUnmounted, reactive, ref, watch } from 'vue'
 import { PopoverAnchor, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { useTimerStore } from '@/stores/timer'
@@ -105,31 +106,33 @@ async function togglePrimary() {
         :class="{ running: controls.anyRunning }"
         data-tauri-drag-region
       >
-        <button
-          class="pp"
-          data-test="toggle-timer"
-          :style="{ background: settings.indicatorColor }"
-          :disabled="!controls.anyRunning && !controls.startId"
-          :title="controls.anyRunning ? $t('top.pauseTimer') : $t('top.startLast')"
-          @click="togglePrimary"
-        >
-          <!-- Pause, not stop: this toggle preserves the running set (see timer.stopAll),
+        <AppTooltip :label="controls.anyRunning ? $t('top.pauseTimer') : $t('top.startLast')">
+          <button
+            class="pp"
+            data-test="toggle-timer"
+            :style="{ background: settings.indicatorColor }"
+            :disabled="!controls.anyRunning && !controls.startId"
+            :aria-label="controls.anyRunning ? $t('top.pauseTimer') : $t('top.startLast')"
+            @click="togglePrimary"
+          >
+            <!-- Pause, not stop: this toggle preserves the running set (see timer.stopAll),
            so one Play brings the whole group back. The per-task transports below end
            their task and drop it from that set, so they keep the stop square. -->
-          <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
-            <template v-if="controls.anyRunning">
-              <rect x="8" y="6.5" width="3.2" height="11" rx="1.4" />
-              <rect x="12.8" y="6.5" width="3.2" height="11" rx="1.4" />
-            </template>
-            <polygon
-              v-else
-              points="9,6.5 17.5,12 9,17.5"
-              stroke="currentColor"
-              stroke-width="2.4"
-              stroke-linejoin="round"
-            />
-          </svg>
-        </button>
+            <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
+              <template v-if="controls.anyRunning">
+                <rect x="8" y="6.5" width="3.2" height="11" rx="1.4" />
+                <rect x="12.8" y="6.5" width="3.2" height="11" rx="1.4" />
+              </template>
+              <polygon
+                v-else
+                points="9,6.5 17.5,12 9,17.5"
+                stroke="currentColor"
+                stroke-width="2.4"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </button>
+        </AppTooltip>
 
         <PopoverTrigger as-child>
           <button ref="nameEl" class="name" data-test="active-task" :title="primaryTitle">

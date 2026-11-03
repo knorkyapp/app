@@ -38,6 +38,7 @@ import StatusBar from '@/components/StatusBar.vue'
 import SidePanel from '@/components/panel/SidePanel.vue'
 import RightBar from '@/components/RightBar.vue'
 import ToastHost from '@/components/ToastHost.vue'
+import { TooltipProvider } from 'reka-ui'
 import WindowResizeGrips from '@/components/WindowResizeGrips.vue'
 import AppSidebar from '@/components/sidebar/AppSidebar.vue'
 import FloatingPlayer from '@/components/FloatingPlayer.vue'
@@ -95,6 +96,9 @@ useScopeRestore()
 // Usage statistics and error reports, only with the switches in Settings on.
 useTelemetry()
 
+/** How long a button is pointed at or focused before its tooltip shows (ms). */
+const TOOLTIP_DELAY = 600
+
 onMounted(async () => {
   await settings.load()
   // Neither failing may stop the rest of the app from opening: sync sits on
@@ -133,52 +137,55 @@ onMounted(async () => {
 </script>
 
 <template>
-  <DbErrorScreen v-if="dbError" :message="dbError" :path="dbPath" :move-result="dbMoveResult" />
-  <!-- `dbError === undefined` is "not answered yet" and renders neither branch:
+  <!-- one provider for every tooltip: they share its delay (AppTooltip) -->
+  <TooltipProvider :delay-duration="TOOLTIP_DELAY">
+    <DbErrorScreen v-if="dbError" :message="dbError" :path="dbPath" :move-result="dbMoveResult" />
+    <!-- `dbError === undefined` is "not answered yet" and renders neither branch:
        mounting the shell before the answer arrives lets its children write. -->
-  <div
-    v-else-if="dbError !== undefined"
-    class="shell"
-    :class="{ 'player-floats': ui.playerFloats }"
-    data-test="app-shell"
-    :style="{ '--sidebar-w': `${sidebar.width.value}px` }"
-  >
-    <TitleBar />
-    <div class="app">
-      <AppSidebar :width="sidebar.width.value" :drag="sidebar.drag" />
-      <main class="content">
-        <DemoBanner v-if="demo" />
-        <!-- only while the sync server refuses this version; renders nothing otherwise -->
-        <SyncPausedBanner />
-        <div class="page-scroll">
-          <RouterView />
-        </div>
-      </main>
-      <SidePanel />
-      <!-- a phone has no room for the rail: the status bar carries its buttons -->
-      <RightBar v-if="!isPhone" />
-    </div>
-    <StatusBar />
-    <!-- with no room in the title bar (a phone, a narrow window) the running
+    <div
+      v-else-if="dbError !== undefined"
+      class="shell"
+      :class="{ 'player-floats': ui.playerFloats }"
+      data-test="app-shell"
+      :style="{ '--sidebar-w': `${sidebar.width.value}px` }"
+    >
+      <TitleBar />
+      <div class="app">
+        <AppSidebar :width="sidebar.width.value" :drag="sidebar.drag" />
+        <main class="content">
+          <DemoBanner v-if="demo" />
+          <!-- only while the sync server refuses this version; renders nothing otherwise -->
+          <SyncPausedBanner />
+          <div class="page-scroll">
+            <RouterView />
+          </div>
+        </main>
+        <SidePanel />
+        <!-- a phone has no room for the rail: the status bar carries its buttons -->
+        <RightBar v-if="!isPhone" />
+      </div>
+      <StatusBar />
+      <!-- with no room in the title bar (a phone, a narrow window) the running
          task floats at the foot instead -->
-    <FloatingPlayer v-if="ui.playerFloats" />
-    <IdleDialog
-      v-if="prompt"
-      :away-seconds="prompt.awaySeconds"
-      :idle-start-iso="prompt.idleStartIso"
-      :returned-iso="prompt.returnedIso"
-      :reason="prompt.reason"
-      :task-titles="prompt.taskTitles"
-      @worked="timePrompt.worked"
-      @away="timePrompt.wasAway"
-      @not-working="timePrompt.notWorking"
-    />
-    <DemoWelcomeDialog v-if="welcomeOpen" />
-    <!-- the web app's launch, held while its changes go up before a rebuild -->
-    <SchemaUpgradeDialog />
-    <ToastHost />
-    <WindowResizeGrips />
-  </div>
+      <FloatingPlayer v-if="ui.playerFloats" />
+      <IdleDialog
+        v-if="prompt"
+        :away-seconds="prompt.awaySeconds"
+        :idle-start-iso="prompt.idleStartIso"
+        :returned-iso="prompt.returnedIso"
+        :reason="prompt.reason"
+        :task-titles="prompt.taskTitles"
+        @worked="timePrompt.worked"
+        @away="timePrompt.wasAway"
+        @not-working="timePrompt.notWorking"
+      />
+      <DemoWelcomeDialog v-if="welcomeOpen" />
+      <!-- the web app's launch, held while its changes go up before a rebuild -->
+      <SchemaUpgradeDialog />
+      <ToastHost />
+      <WindowResizeGrips />
+    </div>
+  </TooltipProvider>
 </template>
 
 <style scoped>

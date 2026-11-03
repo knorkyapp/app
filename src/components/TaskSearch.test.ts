@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
@@ -8,6 +8,7 @@ import { useViewStore } from '@/stores/view'
 import { useUiStore } from '@/stores/ui'
 import TaskSearch from './TaskSearch.vue'
 import { mountAttached, pressEscape, pressTab, settle } from './ui/dialogTesting'
+import { tabTo } from './ui/tooltipTesting'
 
 // A dialog left mounted would still answer Escape and hold the focus.
 enableAutoUnmount(afterEach)
@@ -42,6 +43,17 @@ describe('TaskSearch', () => {
     await router.push('/')
   })
   afterEach(() => __setRepository(null))
+
+  it('names the search button by aria-label, and shows it as a tooltip on focus', async () => {
+    const wrapper = mountAttached(TaskSearch, { global: { plugins: [pinia, router] } })
+    const btn = wrapper.get<HTMLElement>('[data-test="open-search"]')
+    expect(btn.attributes('aria-label')).toBe('Search tasks')
+    expect(btn.attributes('title')).toBeUndefined()
+    tabTo(btn.element)
+    await vi.waitFor(() => {
+      expect(document.body.querySelector('.app-tooltip')?.textContent).toContain('Search tasks')
+    })
+  })
 
   it('opens the palette, finds a task by name, and opens its detail page on click', async () => {
     const wrapper = mount(TaskSearch, { global: { plugins: [pinia, router] } })

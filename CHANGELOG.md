@@ -34,6 +34,14 @@ page.
   closes it, and near the edge of a narrow window it stays on screen. The
   tags to add to a task now open in a popup under "Add tag", and in the
   choices the arrow keys move from one to the next.
+- Buttons that show only a picture now say what they do: point the mouse
+  at one and rest, or move to it with Tab, and its name appears beside it.
+  This covers the title bar (menu, search, break, add task, settings and
+  the window buttons), the play and pause button of the running task and
+  the floating player on a phone, the start, stop and done strips on a
+  task, adding a task alongside and taking it out of a group, and the
+  settings cog and close button of the sidebar.
+  On a phone a tap just does its job, with no label in the way.
 
 ## 0.5.0 — 2026-11-02
 

@@ -1,5 +1,9 @@
-import { describe, it, expect, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { describe, it, expect, afterEach, vi } from 'vitest'
+import { enableAutoUnmount } from '@vue/test-utils'
+import { mountAttached } from '@/components/ui/dialogTesting'
+import { tabTo } from '@/components/ui/tooltipTesting'
+
+enableAutoUnmount(afterEach)
 
 const controls = vi.hoisted(() => ({
   minimize: vi.fn(),
@@ -12,7 +16,7 @@ import WindowControls from './WindowControls.vue'
 
 describe('WindowControls', () => {
   it('minimizes, maximizes and closes the window', async () => {
-    const wrapper = mount(WindowControls)
+    const wrapper = mountAttached(WindowControls)
     await wrapper.get('[data-test="win-min"]').trigger('click')
     await wrapper.get('[data-test="win-max"]').trigger('click')
     await wrapper.get('[data-test="win-close"]').trigger('click')
@@ -22,10 +26,19 @@ describe('WindowControls', () => {
   })
 
   it('names each button in the app language', () => {
-    const titles = mount(WindowControls)
+    const names = mountAttached(WindowControls)
       .findAll('button')
-      .map((b) => b.attributes('title'))
-    expect(titles).toHaveLength(3)
-    for (const t of titles) expect(t).not.toMatch(/^window\./)
+      .map((b) => b.attributes('aria-label'))
+    expect(names).toEqual(['Minimize', 'Maximize', 'Close'])
+    // the buttons carry no title: the tooltip shows the name instead
+    expect(mountAttached(WindowControls).findAll('button[title]')).toHaveLength(0)
+  })
+
+  it('shows a button name as a tooltip when it is focused', async () => {
+    const wrapper = mountAttached(WindowControls)
+    tabTo(wrapper.get<HTMLElement>('[data-test="win-close"]').element)
+    await vi.waitFor(() => {
+      expect(document.body.querySelector('.app-tooltip')?.textContent).toContain('Close')
+    })
   })
 })

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import AppTooltip from '@/components/ui/AppTooltip.vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   DropdownMenuItem,
@@ -13,6 +15,12 @@ import AppDropdownContent from '@/components/ui/AppDropdownContent.vue'
 const router = useRouter()
 const desktop = isTauri()
 
+// The tooltip around the button places a popup of its own, and the button
+// registers with the nearest one: the tooltip's. The list is placed against
+// the button by name, so it hangs from it rather than the window's corner.
+const trigger = ref<{ $el?: HTMLElement } | null>(null)
+const triggerEl = computed(() => trigger.value?.$el ?? null)
+
 function goSettings() {
   void router.push('/settings')
 }
@@ -26,15 +34,17 @@ async function quit() {
 <template>
   <div class="menu">
     <DropdownMenuRoot>
-      <DropdownMenuTrigger
-        class="burger"
-        data-test="app-menu"
-        :title="$t('nav.menu')"
-        :aria-label="$t('nav.menu')"
-      >
-        <MenuIcon :size="18" />
-      </DropdownMenuTrigger>
-      <AppDropdownContent data-test="app-menu-list">
+      <AppTooltip :label="$t('nav.menu')">
+        <DropdownMenuTrigger
+          ref="trigger"
+          class="burger"
+          data-test="app-menu"
+          :aria-label="$t('nav.menu')"
+        >
+          <MenuIcon :size="18" />
+        </DropdownMenuTrigger>
+      </AppTooltip>
+      <AppDropdownContent :reference="triggerEl" data-test="app-menu-list">
         <DropdownMenuItem class="app-menu-item" data-test="menu-settings" @select="goSettings">
           {{ $t('nav.settings') }}
         </DropdownMenuItem>

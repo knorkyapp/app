@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Coffee } from '@lucide/vue'
@@ -44,23 +45,23 @@ async function toggle() {
 </script>
 
 <template>
-  <button
-    v-if="shown"
-    type="button"
-    class="break-btn"
-    :class="{ running }"
-    data-test="break-button"
-    :title="label"
-    :aria-label="label"
-    :aria-pressed="running ? 'true' : 'false'"
-    :disabled="busy"
-    @click="toggle"
-  >
-    <Coffee :size="20" aria-hidden="true" />
-    <span v-if="running" class="elapsed" data-test="break-elapsed">
-      {{ fmt.duration(elapsedMs) }}
-    </span>
-  </button>
+  <AppTooltip v-if="shown" :label="label">
+    <button
+      type="button"
+      class="break-btn"
+      :class="{ running }"
+      data-test="break-button"
+      :aria-label="label"
+      :aria-pressed="running ? 'true' : 'false'"
+      :disabled="busy"
+      @click="toggle"
+    >
+      <Coffee :size="20" aria-hidden="true" />
+      <span v-if="running" class="elapsed" data-test="break-elapsed">
+        {{ fmt.duration(elapsedMs) }}
+      </span>
+    </button>
+  </AppTooltip>
 </template>
 
 <style scoped>

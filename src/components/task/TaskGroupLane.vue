@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 // The play/stop strip leading a group head, before the head's own: the same
 // lane as TaskTransportLane, its glyph a list beside the play, for "the whole
 // group". Stop (the stop disc) once the whole group runs: those timers end, the
@@ -8,37 +9,38 @@ const emit = defineEmits<{ play: [] }>()
 </script>
 
 <template>
-  <button
-    type="button"
-    class="lane group-lane"
-    :class="{ running }"
-    :data-test="running ? 'stop-group' : 'start-group'"
-    :title="running ? $t('tasks.stopGroup') : $t('tasks.startGroup')"
-    :aria-label="running ? $t('tasks.stopGroup') : $t('tasks.startGroup')"
-    @click.stop="emit('play')"
-  >
-    <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
-      <path
-        d="M3 7h6M3 12h6M3 17h6"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-      />
-      <!-- the stop disc, as StopIcon draws it, beside the lines -->
-      <g v-if="running">
-        <circle class="disc" cx="16.5" cy="12" r="6.5" />
-        <rect class="mark" x="14.2" y="9.7" width="4.6" height="4.6" rx="1" />
-      </g>
-      <polygon
-        v-else
-        points="13,7 20.5,12 13,17"
-        stroke="currentColor"
-        stroke-width="2.2"
-        stroke-linejoin="round"
-      />
-    </svg>
-  </button>
+  <AppTooltip :label="running ? $t('tasks.stopGroup') : $t('tasks.startGroup')">
+    <button
+      type="button"
+      class="lane group-lane"
+      :class="{ running }"
+      :data-test="running ? 'stop-group' : 'start-group'"
+      :aria-label="running ? $t('tasks.stopGroup') : $t('tasks.startGroup')"
+      @click.stop="emit('play')"
+    >
+      <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
+        <path
+          d="M3 7h6M3 12h6M3 17h6"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+        />
+        <!-- the stop disc, as StopIcon draws it, beside the lines -->
+        <g v-if="running">
+          <circle class="disc" cx="16.5" cy="12" r="6.5" />
+          <rect class="mark" x="14.2" y="9.7" width="4.6" height="4.6" rx="1" />
+        </g>
+        <polygon
+          v-else
+          points="13,7 20.5,12 13,17"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linejoin="round"
+        />
+      </svg>
+    </button>
+  </AppTooltip>
 </template>
 
 <style scoped src="./lane.css"></style>

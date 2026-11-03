@@ -35,3 +35,7 @@ export const DRAWER_LAYER = 60
 /** The phone's sheet of running timers: over the floating bar it slides up
  *  from (45) and the sidebar panel (59). */
 export const SHEET_LAYER = 65
+
+/** A tooltip (AppTooltip): over everything that can hold the button it
+ *  names, confirmations included; under toasts. */
+export const TOOLTIP_LAYER = 96

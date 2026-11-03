@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Settings } from '@lucide/vue'
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 // One client or loose project in the sidebar: a row that selects it, and a
 // cog beside it that opens its settings. Only client rows can be dragged.
@@ -59,15 +60,16 @@ const dragHandlers = computed(() =>
       <span class="dot" :style="{ background: color }">{{ glyph }}</span>
       <span class="custname label">{{ name }}</span>
     </button>
-    <RouterLink
-      class="cog"
-      :to="settingsTo"
-      :title="settingsLabel"
-      :aria-label="settingsLabel"
-      :data-test="settingsTest"
-    >
-      <Settings :size="14" />
-    </RouterLink>
+    <AppTooltip :label="settingsLabel">
+      <RouterLink
+        class="cog"
+        :to="settingsTo"
+        :aria-label="settingsLabel"
+        :data-test="settingsTest"
+      >
+        <Settings :size="14" />
+      </RouterLink>
+    </AppTooltip>
   </div>
 </template>
 

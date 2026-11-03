@@ -537,7 +537,8 @@ describe('NowPlaying', () => {
     const toggle = () => wrapper!.find('[data-test="toggle-timer"]')
     expect(toggle().findAll('rect')).toHaveLength(2)
     expect(toggle().findAll('polygon')).toHaveLength(0)
-    expect(toggle().attributes('title')).toBe('Pause timer')
+    expect(toggle().attributes('aria-label')).toBe('Pause timer')
+    expect(toggle().attributes('title')).toBeUndefined()
 
     // the per-task transport in the popup ends its task, so it is a stop
     await wrapper.find('[data-test="active-task"]').trigger('click')
@@ -675,7 +676,8 @@ describe('NowPlaying', () => {
     expect(wrapper.find('[data-test="active-task"]').attributes('title')).toBe('Alpha')
     const toggle = wrapper.find('[data-test="toggle-timer"]')
     expect(toggle.findAll('rect')).toHaveLength(2)
-    expect(toggle.attributes('title')).toBe('Pause timer')
+    expect(toggle.attributes('aria-label')).toBe('Pause timer')
+    expect(toggle.attributes('title')).toBeUndefined()
     expect(wrapper.find('.player').classes()).toContain('running')
 
     await wrapper.find('[data-test="active-task"]').trigger('click')

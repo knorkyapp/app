@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppTooltip from '@/components/ui/AppTooltip.vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Search } from '@lucide/vue'
@@ -121,14 +122,16 @@ watch(
 
 <template>
   <div class="search">
-    <button
-      class="icon-btn"
-      data-test="open-search"
-      :title="$t('search.title')"
-      @click="ui.openSearch()"
-    >
-      <Search :size="18" />
-    </button>
+    <AppTooltip :label="$t('search.title')">
+      <button
+        class="icon-btn"
+        data-test="open-search"
+        :aria-label="$t('search.title')"
+        @click="ui.openSearch()"
+      >
+        <Search :size="18" />
+      </button>
+    </AppTooltip>
 
     <AppDialog
       v-if="ui.searchOpen"
