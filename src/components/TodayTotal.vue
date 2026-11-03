@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { useTimerStore } from '@/stores/timer'
 import { useTasksStore } from '@/stores/tasks'
 import { useTodayTotal } from '@/composables/useTodayTotal'
@@ -22,20 +23,16 @@ const { groups, refresh } = useTodayByClient(todayByTask, now)
 const goToTask = useGoToTask()
 
 const open = ref(false)
-const root = ref<HTMLElement | null>(null)
 const drawerTaskId = ref<string | null>(null)
 const drawerTask = computed(() =>
   drawerTaskId.value ? (tasks.lookup.get(drawerTaskId.value) ?? null) : null,
 )
 
-async function toggle() {
-  if (open.value) {
-    open.value = false
-    return
-  }
+// The popup (Reka Popover) closes itself on Escape and on a press outside it.
+async function setOpen(next: boolean) {
   // today's per-task totals, and the month the goal shares are measured on
-  await Promise.all([tasks.loadTotals(), refresh()])
-  open.value = true
+  if (next) await Promise.all([tasks.loadTotals(), refresh()])
+  open.value = next
 }
 
 // A timer that stops while the popup is open leaves the running set for the
@@ -55,29 +52,21 @@ function pick(row: TodayRow) {
   if (row.done) goToTask(row.taskId)
   else drawerTaskId.value = row.taskId
 }
-
-// close when clicking anywhere outside
-function onDocClick(e: MouseEvent) {
-  if (root.value && !root.value.contains(e.target as Node)) open.value = false
-}
-onMounted(() => document.addEventListener('click', onDocClick))
-onUnmounted(() => document.removeEventListener('click', onDocClick))
 </script>
 
 <template>
-  <div ref="root" class="today" :class="{ running: timer.runningEntries.length > 0, open }">
-    <button
-      class="total"
-      data-test="today-total"
-      :title="$t('top.today')"
-      :aria-expanded="open"
-      @click="toggle"
-    >
-      <span v-if="!compact" class="label" data-test="today-label">{{ $t('top.workToday') }}</span>
-      <LiveClock :ms="todayTotalMs" />
-    </button>
-
-    <TodayBreakdown v-if="open" :total-ms="todayTotalMs" :groups="groups" @pick="pick" />
+  <div class="today" :class="{ running: timer.runningEntries.length > 0, open }">
+    <PopoverRoot :open="open" @update:open="setOpen">
+      <PopoverTrigger as-child>
+        <button class="total" data-test="today-total" :title="$t('top.today')">
+          <span v-if="!compact" class="label" data-test="today-label">
+            {{ $t('top.workToday') }}
+          </span>
+          <LiveClock :ms="todayTotalMs" />
+        </button>
+      </PopoverTrigger>
+      <TodayBreakdown :total-ms="todayTotalMs" :groups="groups" @pick="pick" />
+    </PopoverRoot>
 
     <!-- in <body>: the title bar must not clip or stack the side panel -->
     <Teleport to="body">

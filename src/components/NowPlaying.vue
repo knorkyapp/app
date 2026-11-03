@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onUnmounted, reactive, ref, watch } from 'vue'
+import { PopoverAnchor, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { useTimerStore } from '@/stores/timer'
 import { useTasksStore } from '@/stores/tasks'
 import { useSettingsStore } from '@/stores/settings'
@@ -76,25 +77,12 @@ watch(displayName, () => {
   })
 })
 
-// close any popover when clicking anywhere outside the player
-function onDocClick(e: MouseEvent) {
-  if (root.value && !root.value.contains(e.target as Node)) {
-    popOpen.value = false
-  }
-}
-onMounted(() => document.addEventListener('click', onDocClick))
-onUnmounted(() => {
-  document.removeEventListener('click', onDocClick)
-  window.clearTimeout(widthClearTimer)
-})
+onUnmounted(() => window.clearTimeout(widthClearTimer))
 
-async function togglePop() {
-  if (popOpen.value) {
-    popOpen.value = false
-    return
-  }
-  await tasks.loadTotals() // refresh "recent" ordering
-  popOpen.value = true
+// The popup (Reka Popover) closes itself on Escape and on a press outside it.
+async function setPop(open: boolean) {
+  if (open) await tasks.loadTotals() // refresh "recent" ordering
+  popOpen.value = open
 }
 
 function openTask(taskId: string) {
@@ -108,59 +96,59 @@ async function togglePrimary() {
 </script>
 
 <template>
-  <div
-    v-if="primaryTitle"
-    ref="root"
-    class="player"
-    :class="{ running: controls.anyRunning }"
-    data-tauri-drag-region
-  >
-    <button
-      class="pp"
-      data-test="toggle-timer"
-      :style="{ background: settings.indicatorColor }"
-      :disabled="!controls.anyRunning && !controls.startId"
-      :title="controls.anyRunning ? $t('top.pauseTimer') : $t('top.startLast')"
-      @click="togglePrimary"
-    >
-      <!-- Pause, not stop: this toggle preserves the running set (see timer.stopAll),
+  <!-- the popup hangs from the pill's left edge (see pop.css), the name opens it -->
+  <PopoverRoot v-if="primaryTitle" :open="popOpen" @update:open="setPop">
+    <PopoverAnchor as-child>
+      <div
+        ref="root"
+        class="player"
+        :class="{ running: controls.anyRunning }"
+        data-tauri-drag-region
+      >
+        <button
+          class="pp"
+          data-test="toggle-timer"
+          :style="{ background: settings.indicatorColor }"
+          :disabled="!controls.anyRunning && !controls.startId"
+          :title="controls.anyRunning ? $t('top.pauseTimer') : $t('top.startLast')"
+          @click="togglePrimary"
+        >
+          <!-- Pause, not stop: this toggle preserves the running set (see timer.stopAll),
            so one Play brings the whole group back. The per-task transports below end
            their task and drop it from that set, so they keep the stop square. -->
-      <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
-        <template v-if="controls.anyRunning">
-          <rect x="8" y="6.5" width="3.2" height="11" rx="1.4" />
-          <rect x="12.8" y="6.5" width="3.2" height="11" rx="1.4" />
-        </template>
-        <polygon
-          v-else
-          points="9,6.5 17.5,12 9,17.5"
-          stroke="currentColor"
-          stroke-width="2.4"
-          stroke-linejoin="round"
-        />
-      </svg>
-    </button>
+          <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
+            <template v-if="controls.anyRunning">
+              <rect x="8" y="6.5" width="3.2" height="11" rx="1.4" />
+              <rect x="12.8" y="6.5" width="3.2" height="11" rx="1.4" />
+            </template>
+            <polygon
+              v-else
+              points="9,6.5 17.5,12 9,17.5"
+              stroke="currentColor"
+              stroke-width="2.4"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
 
-    <button
-      ref="nameEl"
-      class="name"
-      data-test="active-task"
-      :title="primaryTitle"
-      @click="togglePop"
-    >
-      {{ displayName }}
-    </button>
+        <PopoverTrigger as-child>
+          <button ref="nameEl" class="name" data-test="active-task" :title="primaryTitle">
+            {{ displayName }}
+          </button>
+        </PopoverTrigger>
 
-    <RunningDots :count="controls.extraCount" :paused="!controls.anyRunning" />
+        <RunningDots :count="controls.extraCount" :paused="!controls.anyRunning" />
+      </div>
+    </PopoverAnchor>
 
     <PlayerPop
-      v-if="popOpen"
       :now="now"
+      :pill="root"
       @changed="emit('changed')"
       @open="openTask"
       @close="popOpen = false"
     />
-  </div>
+  </PopoverRoot>
   <span v-else class="no-timer muted" data-tauri-drag-region>{{ $t('top.noTimer') }}</span>
 </template>
 

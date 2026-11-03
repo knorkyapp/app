@@ -27,6 +27,13 @@ page.
   on its button. This covers the title bar's menu, the workspace menu in
   the sidebar and the hidden steps of the path in the status bar. A menu
   near the edge of the window now stays fully on screen.
+- The popups behave the same way: the running and recent tasks under the
+  timer, today's total, a task's tags and the workspace, client and project
+  choices of a new task and of the reports. Escape closes the popup alone,
+  even inside a dialog, and puts you back on its button; a click outside
+  closes it, and near the edge of a narrow window it stays on screen. The
+  tags to add to a task now open in a popup under "Add tag", and in the
+  choices the arrow keys move from one to the next.
 
 ## 0.5.0 — 2026-11-02
 

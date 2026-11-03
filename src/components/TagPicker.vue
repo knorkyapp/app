@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { Plus, X } from '@lucide/vue'
+import { PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { useTagsStore } from '@/stores/tags'
 import TagCreateForm from '@/components/TagCreateForm.vue'
+import AppPopoverContent from '@/components/ui/AppPopoverContent.vue'
 
 // Controlled: this component never fetches on its own and never mutates the
 // prop it is given. It only reads whatever `tagsStore.allItems` already holds
@@ -29,7 +31,7 @@ const selectedTags = computed(() =>
 )
 
 // What could still be added: the workspace's live tags the task doesn't have.
-// They only show once "Add tag" is open.
+// They only show once "Add tag" is open, in a popup under it.
 const availableTags = computed(() =>
   workspaceTags.value.filter((tag) => !tag.archived && !props.modelValue.includes(tag.id)),
 )
@@ -37,24 +39,14 @@ const availableTags = computed(() =>
 const picking = ref(false)
 const creating = ref(false)
 
-function onKey(e: KeyboardEvent) {
-  // with the new-tag form open, Escape is the form's: it closes the form and
-  // keeps the tray, and with it whatever else was there to pick
-  if (e.key === 'Escape' && !creating.value) {
-    e.stopPropagation()
-    closePicker()
-  }
+// The popup (Reka Popover) closes on Escape and on a press outside it, and
+// opened in the task's drawer it closes alone. In the new-tag form's name
+// field, Escape is the form's (TagCreateForm): it closes the form and keeps
+// the popup, and with it whatever else was there to pick.
+function setPicking(open: boolean) {
+  picking.value = open
+  if (!open) creating.value = false
 }
-function openPicker() {
-  picking.value = true
-  document.addEventListener('keydown', onKey, true)
-}
-function closePicker() {
-  picking.value = false
-  creating.value = false
-  document.removeEventListener('keydown', onKey, true)
-}
-onBeforeUnmount(closePicker)
 
 function add(id: string) {
   emit('update:modelValue', [...props.modelValue, id])
@@ -72,7 +64,7 @@ function onCreated(id: string) {
 </script>
 
 <template>
-  <div class="tag-picker">
+  <PopoverRoot :open="picking" @update:open="setPicking">
     <div class="chips">
       <span
         v-for="tag in selectedTags"
@@ -95,62 +87,62 @@ function onCreated(id: string) {
           <X :size="12" />
         </button>
       </span>
-      <button
-        v-if="workspaceId"
-        type="button"
-        class="tag-chip add-chip"
-        :class="{ open: picking }"
-        data-test="tag-add-open"
-        :aria-expanded="picking"
-        @click="picking ? closePicker() : openPicker()"
-      >
-        <Plus :size="13" />
-        {{ $t('tags.add') }}
-      </button>
+      <PopoverTrigger v-if="workspaceId" as-child>
+        <button
+          type="button"
+          class="tag-chip add-chip"
+          :class="{ open: picking }"
+          data-test="tag-add-open"
+        >
+          <Plus :size="13" />
+          {{ $t('tags.add') }}
+        </button>
+      </PopoverTrigger>
     </div>
 
-    <div v-if="picking" class="tag-options" data-test="tag-options">
-      <button
-        v-for="tag in availableTags"
-        :key="tag.id"
-        type="button"
-        class="tag-chip option"
-        :style="{ '--c': tag.color }"
-        :data-test="`tag-option-${tag.id}`"
-        @click="add(tag.id)"
-      >
-        <span class="dot" />
-        {{ tag.name }}
-      </button>
-      <p v-if="!workspaceTags.length && !creating" class="muted empty" data-test="tag-picker-empty">
-        {{ $t('tags.empty') }}
-      </p>
-      <button
-        v-if="!creating"
-        type="button"
-        class="tag-chip add-chip"
-        data-test="tag-create-open"
-        @click="creating = true"
-      >
-        <Plus :size="13" />
-        {{ $t('tags.new') }}
-      </button>
-      <TagCreateForm
-        v-else
-        :workspace-id="workspaceId"
-        @created="onCreated"
-        @cancel="creating = false"
-      />
-    </div>
-  </div>
+    <AppPopoverContent :side-offset="6">
+      <div class="tag-options" data-test="tag-options">
+        <button
+          v-for="tag in availableTags"
+          :key="tag.id"
+          type="button"
+          class="tag-chip option"
+          :style="{ '--c': tag.color }"
+          :data-test="`tag-option-${tag.id}`"
+          @click="add(tag.id)"
+        >
+          <span class="dot" />
+          {{ tag.name }}
+        </button>
+        <p
+          v-if="!workspaceTags.length && !creating"
+          class="muted empty"
+          data-test="tag-picker-empty"
+        >
+          {{ $t('tags.empty') }}
+        </p>
+        <button
+          v-if="!creating"
+          type="button"
+          class="tag-chip add-chip"
+          data-test="tag-create-open"
+          @click="creating = true"
+        >
+          <Plus :size="13" />
+          {{ $t('tags.new') }}
+        </button>
+        <TagCreateForm
+          v-else
+          :workspace-id="workspaceId"
+          @created="onCreated"
+          @cancel="creating = false"
+        />
+      </div>
+    </AppPopoverContent>
+  </PopoverRoot>
 </template>
 
 <style scoped>
-.tag-picker {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
 .chips,
 .tag-options {
   display: flex;
@@ -159,12 +151,17 @@ function onCreated(id: string) {
   gap: var(--space-2);
 }
 /* The offered tags, set apart from the ones the task has: a tray under the
-   row, so nothing in it reads as already given */
+   row, so nothing in it reads as already given. It floats over what is
+   below, as wide as the drawer allows and never past the screen's edges. */
 .tag-options {
+  width: min(360px, calc(100vw - 16px));
+  max-height: var(--reka-popover-content-available-height);
+  overflow-y: auto;
   padding: var(--space-2);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface-hover);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
 }
 .tag-options > .tag-create {
   flex: 1 1 100%;

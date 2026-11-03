@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { ChevronDown, Check } from '@lucide/vue'
+import { PopoverRoot, PopoverTrigger } from 'reka-ui'
+import AppPopoverContent from '@/components/ui/AppPopoverContent.vue'
 
 export interface PillOption {
   id: string
@@ -16,85 +18,83 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ 'update:modelValue': [string] }>()
 
+// The list opens in a popup (Reka Popover): Escape and a press outside close
+// it, the focus goes back to the pill, and opened in a dialog it closes alone.
 const open = ref(false)
-const root = ref<HTMLElement | null>(null)
+const list = ref<HTMLElement | null>(null)
 
 const selected = computed(() => props.options.find((o) => o.id === props.modelValue) ?? null)
 
-function onDocMouse(e: MouseEvent) {
-  if (root.value && !root.value.contains(e.target as Node)) close()
-}
-function onKey(e: KeyboardEvent) {
-  if (e.key === 'Escape') {
-    e.stopPropagation()
-    close()
-  }
-}
-function openMenu() {
-  open.value = true
-  document.addEventListener('mousedown', onDocMouse)
-  document.addEventListener('keydown', onKey, true)
-}
-function close() {
-  if (!open.value) return
-  open.value = false
-  document.removeEventListener('mousedown', onDocMouse)
-  document.removeEventListener('keydown', onKey, true)
-}
-function toggle() {
-  open.value ? close() : openMenu()
-}
 function pick(id: string) {
   emit('update:modelValue', id)
-  close()
+  open.value = false
 }
-onBeforeUnmount(close)
+
+const optionEls = () => [...(list.value?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])]
+
+// Opening puts the focus on what is chosen, rather than on the first option,
+// so Enter keeps it.
+function focusChosen(event: Event) {
+  const chosen = optionEls().find((el) => el.getAttribute('aria-selected') === 'true')
+  if (!chosen) return
+  event.preventDefault()
+  chosen.focus()
+}
+
+// The arrow keys move through the options, round from the last to the first.
+function onListKey(event: KeyboardEvent) {
+  const step = { ArrowDown: 1, ArrowUp: -1 }[event.key]
+  if (!step) return
+  event.preventDefault()
+  const els = optionEls()
+  const at = els.indexOf(document.activeElement as HTMLElement)
+  els[(at + step + els.length) % els.length]?.focus()
+}
 </script>
 
 <template>
-  <div ref="root" class="pill-select">
-    <button
-      type="button"
-      class="trigger"
-      :class="{ open }"
-      :data-test="testid"
-      aria-haspopup="listbox"
-      :aria-expanded="open"
-      :title="selected?.label ?? placeholder"
-      @click="toggle"
-    >
-      <span v-if="selected?.color" class="dot" :style="{ background: selected.color }" />
-      <span class="label" :class="{ placeholder: !selected }">
-        {{ selected?.label ?? placeholder }}
-      </span>
-      <ChevronDown class="chev" :size="12" />
-    </button>
-
-    <Transition name="pop">
-      <ul v-if="open" class="menu" role="listbox">
-        <li
-          v-for="o in options"
-          :key="o.id"
-          class="item"
-          :class="{ sel: o.id === modelValue }"
-          role="option"
-          :aria-selected="o.id === modelValue"
-          :data-test="testid ? `${testid}-opt` : undefined"
-          @click="pick(o.id)"
+  <div class="pill-select">
+    <PopoverRoot v-model:open="open">
+      <PopoverTrigger as-child>
+        <button
+          type="button"
+          class="trigger"
+          :class="{ open }"
+          :data-test="testid"
+          :title="selected?.label ?? placeholder"
         >
-          <span v-if="o.color" class="dot" :style="{ background: o.color }" />
-          <span class="item-label">{{ o.label }}</span>
-          <Check v-if="o.id === modelValue" class="tick" :size="15" />
-        </li>
-      </ul>
-    </Transition>
+          <span v-if="selected?.color" class="dot" :style="{ background: selected.color }" />
+          <span class="label" :class="{ placeholder: !selected }">
+            {{ selected?.label ?? placeholder }}
+          </span>
+          <ChevronDown class="chev" :size="12" />
+        </button>
+      </PopoverTrigger>
+
+      <AppPopoverContent :side-offset="6" @open-auto-focus="focusChosen">
+        <div ref="list" class="menu" role="listbox" @keydown="onListKey">
+          <button
+            v-for="o in options"
+            :key="o.id"
+            type="button"
+            class="item"
+            :class="{ sel: o.id === modelValue }"
+            role="option"
+            :aria-selected="o.id === modelValue"
+            :data-test="testid ? `${testid}-opt` : undefined"
+            @click="pick(o.id)"
+          >
+            <span v-if="o.color" class="dot" :style="{ background: o.color }" />
+            <span class="item-label">{{ o.label }}</span>
+            <Check v-if="o.id === modelValue" class="tick" :size="15" />
+          </button>
+        </div>
+      </AppPopoverContent>
+    </PopoverRoot>
   </div>
 </template>
 
 <style scoped>
-.pill-select {
-  position: relative;
-}
 .trigger {
   display: inline-flex;
   align-items: center;
@@ -144,32 +144,39 @@ onBeforeUnmount(close)
 }
 
 .menu {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  z-index: 20;
-  min-width: max(100%, 180px);
-  max-height: 260px;
+  display: flex;
+  flex-direction: column;
+  min-width: max(var(--reka-popover-trigger-width), 180px);
+  max-width: calc(100vw - 16px);
+  max-height: min(260px, var(--reka-popover-content-available-height));
   overflow: auto;
-  margin: 0;
   padding: var(--space-1);
-  list-style: none;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: 0 12px 30px rgba(15, 20, 35, 0.24);
+  transform-origin: var(--reka-popover-content-transform-origin);
+  animation: pop-in 0.12s ease;
 }
 .item {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  width: 100%;
   padding: var(--space-2) var(--space-2);
+  border: none;
   border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
   font-size: 0.82rem;
+  text-align: left;
   cursor: pointer;
 }
-.item:hover {
+.item:hover,
+.item:focus-visible {
   background: var(--surface-hover);
+  outline: none;
 }
 .item.sel {
   color: var(--primary);
@@ -186,22 +193,20 @@ onBeforeUnmount(close)
   color: var(--primary);
 }
 
-.pop-enter-active,
-.pop-leave-active {
-  transition:
-    opacity 0.12s ease,
-    transform 0.12s ease;
-  transform-origin: top left;
-}
-.pop-enter-from,
-.pop-leave-to {
-  opacity: 0;
-  transform: scale(0.97) translateY(-4px);
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(-4px);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pop-enter-from,
-  .pop-leave-to {
-    transform: none;
+  .menu {
+    animation-name: fade-in;
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
   }
 }
 </style>

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
+import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
@@ -8,6 +8,8 @@ import { useTimerStore } from '@/stores/timer'
 import { useTasksStore } from '@/stores/tasks'
 import { useDeviceStore } from '@/stores/device'
 import NowPlaying from './NowPlaying.vue'
+import { mountAttached, pressEscape, settle } from './ui/dialogTesting'
+import { page } from './ui/menuTesting'
 
 const router = createRouter({
   history: createMemoryHistory(),
@@ -20,7 +22,7 @@ let taskId2: string
 let wrapper: VueWrapper | null = null
 
 function mountIt() {
-  return mount(NowPlaying, { global: { plugins: [activePinia, router] } })
+  return mountAttached(NowPlaying, { global: { plugins: [activePinia, router] } })
 }
 
 describe('NowPlaying', () => {
@@ -202,8 +204,8 @@ describe('NowPlaying', () => {
     await flushPromises()
 
     // running above, recent below — each task once
-    expect(wrapper.find('.running-list').text()).toContain('Alpha')
-    const rows = wrapper.findAll('.recent-list li')
+    expect(page().find('.running-list').text()).toContain('Alpha')
+    const rows = page().findAll('.recent-list li')
     expect(rows.some((r) => r.text().includes('Alpha'))).toBe(false)
 
     // the play button on Beta's row starts it (the name navigates)
@@ -239,8 +241,10 @@ describe('NowPlaying', () => {
     await wrapper.find('[data-test="active-task"]').trigger('click')
     await flushPromises()
 
-    expect(wrapper.find('.running-list').text()).toContain('Alpha') // running task shown
-    const names = wrapper.findAll('[data-test="recent-name"]').map((n) => n.text())
+    expect(page().find('.running-list').text()).toContain('Alpha') // running task shown
+    const names = page()
+      .findAll('[data-test="recent-name"]')
+      .map((n) => n.text())
     expect(names).not.toContain('Beta') // completed task filtered out
   })
 
@@ -282,7 +286,7 @@ describe('NowPlaying', () => {
     await wrapper.find('[data-test="active-task"]').trigger('click')
     await flushPromises()
 
-    const rows = wrapper.findAll('[data-test="recent-name"]')
+    const rows = page().findAll('[data-test="recent-name"]')
     const alphaRows = rows.filter((r) => r.text().includes('Alpha'))
     expect(alphaRows).toHaveLength(1) // both "Alpha" tasks collapse to one
   })
@@ -308,7 +312,9 @@ describe('NowPlaying', () => {
     await wrapper.find('[data-test="active-task"]').trigger('click') // open the popup
     await flushPromises()
 
-    const beta = wrapper.findAll('.recent-list li').find((li) => li.text().includes('Beta'))!
+    const beta = page()
+      .findAll('.recent-list li')
+      .find((li) => li.text().includes('Beta'))!
     expect(beta.find('[data-test="recent-total"]').text()).toContain('30') // 30 minutes
   })
 
@@ -324,12 +330,78 @@ describe('NowPlaying', () => {
 
     await wrapper.find('[data-test="active-task"]').trigger('click')
     await flushPromises()
-    expect(wrapper.find('[data-test="player-pop"]').exists()).toBe(true)
+    expect(page().find('[data-test="player-pop"]').exists()).toBe(true)
 
-    // a click anywhere outside the player closes it
-    document.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    // a press anywhere outside the popup closes it
+    await settle()
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }))
+    await settle()
+    expect(page().find('[data-test="player-pop"]').exists()).toBe(false)
+  })
+
+  // The pill's play and pause button sits beside the task name, outside the
+  // popup: pressing it pauses or resumes and leaves the popup open.
+  it('keeps the popup open when the pill play and pause button is pressed', async () => {
+    wrapper = mountIt()
     await flushPromises()
-    expect(wrapper.find('[data-test="player-pop"]').exists()).toBe(false)
+    await useTasksStore().loadAll()
+    const timer = useTimerStore()
+    await timer.start(taskId1, '')
+    await flushPromises()
+
+    await wrapper.get('[data-test="active-task"]').trigger('click')
+    await settle()
+    expect(page().find('[data-test="player-pop"]').exists()).toBe(true)
+
+    const pp = wrapper.get('[data-test="toggle-timer"]').element as HTMLButtonElement
+    pp.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }))
+    pp.focus()
+    pp.click()
+    await settle()
+    expect(timer.runningEntries).toHaveLength(0) // it did pause
+    expect(page().find('[data-test="player-pop"]').exists()).toBe(true)
+
+    // a press elsewhere still closes it
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }))
+    await settle()
+    expect(page().find('[data-test="player-pop"]').exists()).toBe(false)
+  })
+
+  it('closes the popup on Escape and gives the focus back to the task name', async () => {
+    wrapper = mountIt()
+    await flushPromises()
+    await useTasksStore().loadAll()
+    await useTimerStore().start(taskId1, '')
+    await flushPromises()
+
+    const name = wrapper.get('[data-test="active-task"]')
+    ;(name.element as HTMLElement).focus()
+    await name.trigger('click')
+    await settle()
+    expect(name.attributes('aria-expanded')).toBe('true')
+    // the focus is in the popup, on its first row
+    expect(page().get('[data-test="player-pop"]').element.contains(document.activeElement)).toBe(
+      true,
+    )
+
+    pressEscape(document.activeElement!)
+    await settle()
+    expect(page().find('[data-test="player-pop"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(name.element)
+  })
+
+  it('closes the popup from the task name it opened from', async () => {
+    wrapper = mountIt()
+    await flushPromises()
+    await useTasksStore().loadAll()
+    await useTimerStore().start(taskId1, '')
+    await flushPromises()
+
+    await wrapper.get('[data-test="active-task"]').trigger('click')
+    await settle()
+    await wrapper.get('[data-test="active-task"]').trigger('click')
+    await settle()
+    expect(page().find('[data-test="player-pop"]').exists()).toBe(false)
   })
 
   it('navigates to a task via the task name and closes the popup', async () => {
@@ -344,10 +416,10 @@ describe('NowPlaying', () => {
 
     await wrapper.find('[data-test="active-task"]').trigger('click')
     await flushPromises()
-    await wrapper.find('.running-list .pop-name').trigger('click')
+    await page().find('.running-list .pop-name').trigger('click')
     await flushPromises()
 
-    expect(wrapper.find('[data-test="player-pop"]').exists()).toBe(false) // popup closed
+    expect(page().find('[data-test="player-pop"]').exists()).toBe(false) // popup closed
   })
 
   it('starts a recent task alongside via the plus button', async () => {
@@ -373,7 +445,7 @@ describe('NowPlaying', () => {
     await wrapper.find('[data-test="active-task"]').trigger('click')
     await flushPromises()
 
-    const rows = wrapper.findAll('.recent-list li')
+    const rows = page().findAll('.recent-list li')
     const beta = rows.find((r) => r.text().includes('Beta'))!
     await beta.find('[data-test="recent-alongside"]').trigger('click')
     await flushPromises()
@@ -396,11 +468,11 @@ describe('NowPlaying', () => {
     await wrapper.find('[data-test="active-task"]').trigger('click')
     await flushPromises()
 
-    await wrapper.find('[data-test="running-stop"]').trigger('click')
+    await page().find('[data-test="running-stop"]').trigger('click')
     await flushPromises()
 
     expect(timer.isTaskRunning(taskId1)).toBe(false) // stopped in place
-    expect(wrapper.find('[data-test="player-pop"]').exists()).toBe(true)
+    expect(page().find('[data-test="player-pop"]').exists()).toBe(true)
   })
 
   it('keeps showing the first task name with a dot when running in parallel', async () => {
@@ -470,7 +542,7 @@ describe('NowPlaying', () => {
     // the per-task transport in the popup ends its task, so it is a stop
     await wrapper.find('[data-test="active-task"]').trigger('click')
     await flushPromises()
-    const runningRow = wrapper.find('[data-test="running-stop"]')
+    const runningRow = page().find('[data-test="running-stop"]')
     expect(runningRow.find('[data-test="stop-icon"]').exists()).toBe(true)
     expect(runningRow.attributes('title')).toBe('Stop timer')
 
@@ -496,7 +568,7 @@ describe('NowPlaying', () => {
     await flushPromises()
 
     // the hint has to be true of the clocks beside it: two timers => half speed each
-    expect(wrapper.find('[data-test="split-hint"]').text()).toBe(
+    expect(page().find('[data-test="split-hint"]').text()).toBe(
       'Elapsed time is split evenly between all running timers.',
     )
     const now = Date.now()
@@ -523,7 +595,9 @@ describe('NowPlaying', () => {
     await wrapper.find('[data-test="active-task"]').trigger('click')
     await flushPromises()
 
-    const foreignRow = wrapper.findAll('.running-list li').find((r) => r.text().includes('Beta'))!
+    const foreignRow = page()
+      .findAll('.running-list li')
+      .find((r) => r.text().includes('Beta'))!
     const marker = foreignRow.find('[data-test="running-elsewhere"]')
     expect(marker.exists()).toBe(true)
     expect(marker.attributes('aria-label')).toBe('Running on another device')
@@ -548,7 +622,9 @@ describe('NowPlaying', () => {
     await wrapper.find('[data-test="active-task"]').trigger('click')
     await flushPromises()
 
-    const aiRow = wrapper.findAll('.running-list li').find((r) => r.text().includes('Beta'))!
+    const aiRow = page()
+      .findAll('.running-list li')
+      .find((r) => r.text().includes('Beta'))!
     expect(aiRow.find('[data-test="running-elsewhere"]').attributes('aria-label')).toBe(
       'Started by your AI assistant',
     )
@@ -573,7 +649,9 @@ describe('NowPlaying', () => {
     await wrapper.find('[data-test="active-task"]').trigger('click')
     await flushPromises()
 
-    const ownRow = wrapper.findAll('.running-list li').find((r) => r.text().includes('Alpha'))!
+    const ownRow = page()
+      .findAll('.running-list li')
+      .find((r) => r.text().includes('Alpha'))!
     expect(ownRow.find('[data-test="running-elsewhere"]').exists()).toBe(false)
   })
 
@@ -602,8 +680,8 @@ describe('NowPlaying', () => {
 
     await wrapper.find('[data-test="active-task"]').trigger('click')
     await flushPromises()
-    expect(wrapper.findAll('.running-list li')).toHaveLength(2)
-    expect(wrapper.find('[data-test="stop-all"]').exists()).toBe(true)
+    expect(page().findAll('.running-list li')).toHaveLength(2)
+    expect(page().find('[data-test="stop-all"]').exists()).toBe(true)
   })
 
   it('offers no Stop all for a single running timer', async () => {
@@ -615,8 +693,8 @@ describe('NowPlaying', () => {
 
     await wrapper.find('[data-test="active-task"]').trigger('click')
     await flushPromises()
-    expect(wrapper.find('[data-test="running-stop"]').exists()).toBe(true)
-    expect(wrapper.find('[data-test="stop-all"]').exists()).toBe(false)
+    expect(page().find('[data-test="running-stop"]').exists()).toBe(true)
+    expect(page().find('[data-test="stop-all"]').exists()).toBe(false)
   })
 
   it('pauses a timer running on another device from here', async () => {
@@ -658,7 +736,7 @@ describe('NowPlaying', () => {
     await flushPromises()
 
     // Trigger stop-all
-    await wrapper.find('[data-test="stop-all"]').trigger('click')
+    await page().find('[data-test="stop-all"]').trigger('click')
     await flushPromises()
 
     expect(timer.runningEntries).toHaveLength(0)

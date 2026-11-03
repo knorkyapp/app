@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { flushPromises, type VueWrapper, enableAutoUnmount } from '@vue/test-utils'
 import { mountAttached } from '@/components/ui/dialogTesting'
+import { page } from '@/components/ui/menuTesting'
 import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
@@ -262,10 +263,10 @@ describe('TitleBar', () => {
     // clicking the widget's active task opens the popup rather than navigating
     await wrapper.find('[data-test="active-task"]').trigger('click')
     await flushPromises()
-    expect(wrapper.find('[data-test="player-pop"]').exists()).toBe(true)
+    expect(page().find('[data-test="player-pop"]').exists()).toBe(true)
 
     // clicking a task name in the popup navigates to that task
-    await wrapper.find('.running-list .pop-name').trigger('click')
+    await page().find('.running-list .pop-name').trigger('click')
     await flushPromises()
 
     const view = useViewStore()
@@ -320,13 +321,13 @@ describe('TitleBar', () => {
     wrapper = mountBar()
     await flushPromises()
 
-    expect(wrapper.find('[data-test="today-pop"]').exists()).toBe(false)
+    expect(page().find('[data-test="today-pop"]').exists()).toBe(false)
     await wrapper.find('[data-test="today-total"]').trigger('click')
     await flushPromises()
 
-    const pop = wrapper.find('[data-test="today-pop"]')
+    const pop = page().find('[data-test="today-pop"]')
     expect(pop.exists()).toBe(true)
-    const rows = wrapper.findAll('[data-test="today-task"]')
+    const rows = page().findAll('[data-test="today-task"]')
     expect(rows).toHaveLength(1)
     expect(rows[0].text()).toContain('Build')
     expect(rows[0].text()).toContain('1h 0m')
