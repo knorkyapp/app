@@ -25,7 +25,7 @@ pub async fn mcp_start(h: &McpHarness, user: &str, task: &str) -> String {
         .call(
             &h.token(user),
             "start_timer",
-            json!({"task_id": task, "keep_others_running": true}),
+            json!({"task_id": task, "mode": "split"}),
         )
         .await;
     assert!(!answer.is_error, "start_timer: {}", answer.text);

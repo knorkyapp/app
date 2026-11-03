@@ -94,7 +94,7 @@ pub async fn start_timer(
         CHANNEL,
         &args.task_id,
         args.note.as_deref(),
-        args.keep_others_running.unwrap_or(false),
+        args.keeps_others(),
     )
     .await?;
     Ok(Json(answer))

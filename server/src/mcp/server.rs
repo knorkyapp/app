@@ -169,7 +169,7 @@ impl Tools {
     }
 
     #[tool(
-        description = "Start tracking time on a task. By default this STOPS every other running timer on the account (in every app) — pass keep_others_running: true to track in parallel instead. Ends a running break and reopens the task if it was done. Returns what it started and what it stopped.",
+        description = "Start tracking time on a task. mode \"split\" (the default) keeps the other running timers and shares the time evenly between all running timers: two timers that run for one hour get 30 minutes each. mode \"only\" STOPS every other running timer on the account (in every app), so only this task gets the time. Use split unless the user asks for only: \"too\", \"also\", \"add\", \"in parallel\" and \"split\" all mean split; \"instead\", \"only this\" and \"stop the others\" mean only. If the user's words leave it unclear whether the other timers should stop, ask the user first. Ends a running break and reopens the task if it was done. Returns what it started and what it stopped.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,
@@ -194,7 +194,7 @@ impl Tools {
             Channel::Assistant,
             &args.task_id,
             args.note.as_deref(),
-            args.keep_others_running.unwrap_or(false),
+            args.keeps_others(),
         )
         .await;
         respond(outcome)

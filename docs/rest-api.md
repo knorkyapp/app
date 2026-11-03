@@ -49,7 +49,7 @@ there. The parameter names and rules are those of the MCP tools.
 | `POST /tasks`                   | a new task (`project_id`, `title`, `notes`, `link`)                                       |
 | `PATCH /tasks/{task_id}`        | rename (`title`), mark done or open (`done`), or both                                     |
 | `GET /timers`                   | what runs now, and the running break                                                      |
-| `POST /timers`                  | start a timer (`task_id`, `note`, `keep_others_running`)                                  |
+| `POST /timers`                  | start a timer (`task_id`, `note`, `mode`: `split`, the default, or `only`)                |
 | `POST /timers/{task_id}/stop`   | stop a task's timer (`note`)                                                              |
 | `POST /timers/stop`             | stop every timer                                                                          |
 | `POST /break` / `DELETE /break` | start a break (`note`; only while breaks are on) / end it (`?resume=false` to not resume) |
