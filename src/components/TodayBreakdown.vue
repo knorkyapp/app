@@ -1,44 +1,46 @@
 <script setup lang="ts">
 import TodayClientGroup from '@/components/TodayClientGroup.vue'
+import AppPopoverContent from '@/components/ui/AppPopoverContent.vue'
 import { useFormat } from '@/composables/useFormat'
 import type { TodayClientGroup as Group, TodayRow } from '@/composables/useTodayByClient'
 
 // Today's total broken down per client, then per task, under the title bar's
-// day total. What a click on a task does is the owner's (TodayTotal), since
-// the side panel it opens has to outlive this popup.
+// day total, inside its `PopoverRoot`. What a click on a task does is the
+// owner's (TodayTotal), since the side panel it opens has to outlive this popup.
 defineProps<{ totalMs: number; groups: Group[] }>()
 const emit = defineEmits<{ pick: [row: TodayRow] }>()
 const fmt = useFormat()
 </script>
 
 <template>
-  <div class="pop" data-test="today-pop" @click.stop>
-    <div class="today-head">
-      <span>{{ $t('top.workedToday') }}</span>
-      <strong>{{ fmt.duration(totalMs) }}</strong>
+  <AppPopoverContent align="end">
+    <div class="pop" data-test="today-pop">
+      <div class="today-head">
+        <span>{{ $t('top.workedToday') }}</span>
+        <strong>{{ fmt.duration(totalMs) }}</strong>
+      </div>
+      <div v-if="groups.length" class="groups">
+        <TodayClientGroup
+          v-for="g in groups"
+          :key="g.clientId ?? ''"
+          :group="g"
+          @pick="emit('pick', $event)"
+        />
+      </div>
+      <p v-else class="td-empty muted">{{ $t('top.todayEmpty') }}</p>
     </div>
-    <div v-if="groups.length" class="groups">
-      <TodayClientGroup
-        v-for="g in groups"
-        :key="g.clientId ?? ''"
-        :group="g"
-        @pick="emit('pick', $event)"
-      />
-    </div>
-    <p v-else class="td-empty muted">{{ $t('top.todayEmpty') }}</p>
-  </div>
+  </AppPopoverContent>
 </template>
 
 <style scoped>
-/* The breakdown, anchored to the right edge like the other title-bar popups.
+/* The breakdown, anchored to the right edge like the other title-bar popups,
+   scrolling when the window is too short for it.
    A raised card lit from above: a lighter top edge, a soft fall-off below. */
 .pop {
-  position: absolute;
-  top: calc(100% + 4px);
-  right: 0;
-  z-index: 50;
   min-width: 260px;
-  max-width: 380px;
+  max-width: min(380px, calc(100vw - 16px));
+  max-height: var(--reka-popover-content-available-height);
+  overflow-y: auto;
   padding: var(--space-2);
   background: linear-gradient(
     to bottom,
@@ -54,17 +56,14 @@ const fmt = useFormat()
     0 12px 28px color-mix(in srgb, black 28%, transparent);
 }
 /* on a phone the bar is too narrow to anchor to a button: the breakdown spans
-   the screen under the title bar, like the client switcher's list */
+   the screen under the title bar, 8px from either edge (the popup is moved
+   onto the screen), like the client switcher's list */
 @media (max-width: 640px) {
   .pop {
-    position: fixed;
-    top: calc(50px + var(--space-1));
-    left: var(--space-2);
-    right: var(--space-2);
+    width: calc(100vw - 16px);
     min-width: 0;
     max-width: none;
-    max-height: 70vh;
-    overflow-y: auto;
+    max-height: min(70vh, var(--reka-popover-content-available-height));
   }
 }
 .today-head {

@@ -216,6 +216,39 @@ export const STATES = [
     ],
     reset: [{ target: 'index.vue', key: 'infoTaskId', value: null }],
   },
+  // popups (Reka Popover): each must stay on the screen, 8px from its edges
+  {
+    name: 'task tags popup',
+    route: '/',
+    set: [
+      { target: 'index.vue', key: 'infoTaskId', value: '$task' },
+      { wait: 300 },
+      { target: 'TagPicker.vue', key: 'picking', value: true },
+    ],
+    reset: [
+      { target: 'TagPicker.vue', key: 'picking', value: false },
+      { target: 'index.vue', key: 'infoTaskId', value: null },
+    ],
+  },
+  {
+    name: 'new task: pill list',
+    route: '/',
+    set: [
+      { target: 'index.vue', key: 'showTaskModal', value: true },
+      { wait: 300 },
+      { target: 'SelectPill.vue', key: 'open', value: true },
+    ],
+    reset: [
+      { target: 'SelectPill.vue', key: 'open', value: false },
+      { target: 'index.vue', key: 'showTaskModal', value: false },
+    ],
+  },
+  {
+    name: 'today total popup',
+    route: '/',
+    set: [{ target: 'TodayTotal.vue', key: 'open', value: true }],
+    reset: [{ target: 'TodayTotal.vue', key: 'open', value: false }],
+  },
   {
     // the phone's floating player: its sheet of running (or paused) timers
     name: 'running timers sheet',

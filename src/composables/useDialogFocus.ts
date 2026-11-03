@@ -17,13 +17,18 @@ function focusedElement(): HTMLElement | null {
   return menuTrigger(active) ?? active
 }
 
-/** A dialog opened from a menu item: the item goes with its menu, so the
- *  focus goes back to the button that opened the menu. Reka names a menu's
- *  list by its trigger (aria-labelledby). */
+/** A dialog opened from a menu item or from a row of a popup: the item goes
+ *  with its menu or popup, so the focus goes back to the button that opened
+ *  that. Reka names a menu's list and a popup by their trigger
+ *  (aria-labelledby). A dialog is named by its title instead, so a dialog's
+ *  `aria-labelledby` counts only when it points at a popup's button. */
 function menuTrigger(el: HTMLElement): HTMLElement | null {
   const menu = el.closest('[role="menu"]')
-  const triggerId = menu?.getAttribute('aria-labelledby')
-  return triggerId ? document.getElementById(triggerId) : null
+  const menuTriggerId = menu?.getAttribute('aria-labelledby')
+  if (menuTriggerId) return document.getElementById(menuTriggerId)
+  const popupTriggerId = el.closest('[role="dialog"]')?.getAttribute('aria-labelledby')
+  const trigger = popupTriggerId ? document.getElementById(popupTriggerId) : null
+  return trigger?.getAttribute('aria-haspopup') === 'dialog' ? trigger : null
 }
 
 /** Handlers for Reka's open-auto-focus and close-auto-focus events.

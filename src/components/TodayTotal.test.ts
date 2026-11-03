@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
+import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
@@ -13,6 +13,8 @@ import { monthDays } from '@/utils/workGoal'
 import { i18n } from '@/i18n'
 import TodayTotal from './TodayTotal.vue'
 import TaskDrawer from './TaskDrawer.vue'
+import { mountAttached, pressEscape, settle } from './ui/dialogTesting'
+import { page } from './ui/menuTesting'
 
 let activePinia: ReturnType<typeof createPinia>
 let taskId1: string
@@ -21,19 +23,19 @@ let wrapper: VueWrapper | null = null
 
 let router: ReturnType<typeof createRouter>
 
-function mountIt(props: { compact?: boolean } = {}) {
+function mountIt(props: { compact?: boolean } = {}, { realDrawer = false } = {}) {
   router = createRouter({
     history: createMemoryHistory(),
     routes: [{ path: '/:any(.*)*', component: { template: '<div />' } }],
   })
-  return mount(TodayTotal, {
+  return mountAttached(TodayTotal, {
     props,
-    global: { plugins: [activePinia, router], stubs: { teleport: true, TaskDrawer: true } },
+    global: { plugins: [activePinia, router], stubs: realDrawer ? {} : { TaskDrawer: true } },
   })
 }
 
 /** Ten finished minutes on `taskId` today, the tasks loaded, and the popup open. */
-async function openWithTimeOn(taskId: string) {
+async function openWithTimeOn(taskId: string, { realDrawer = false } = {}) {
   const end = new Date()
   const repo = await getRepository()
   await repo.createEntry({
@@ -43,7 +45,7 @@ async function openWithTimeOn(taskId: string) {
     note: '',
   })
   await useTasksStore().loadAll()
-  wrapper = mountIt()
+  wrapper = mountIt({}, { realDrawer })
   await flushPromises()
   await wrapper.find('[data-test="today-total"]').trigger('click')
   await flushPromises()
@@ -180,15 +182,39 @@ describe('TodayTotal', () => {
     await tasks.loadTotals()
     await flushPromises()
 
-    expect(wrapper.find('[data-test="today-pop"]').exists()).toBe(false)
+    expect(page().find('[data-test="today-pop"]').exists()).toBe(false)
     await wrapper.find('[data-test="today-total"]').trigger('click')
     await flushPromises()
 
-    expect(wrapper.find('[data-test="today-pop"]').exists()).toBe(true)
-    const rows = wrapper.findAll('[data-test="today-task"]')
+    expect(page().find('[data-test="today-pop"]').exists()).toBe(true)
+    const rows = page().findAll('[data-test="today-task"]')
     expect(rows).toHaveLength(2)
     expect(rows[0].text()).toContain('Alpha')
     expect(rows[0].text()).toContain(formatHoursMinutes(end.getTime() - start1.getTime()))
+  })
+
+  it('closes the popup on Escape and gives the focus back to the total', async () => {
+    const w = await openWithTimeOn(taskId1)
+    const total = w.get('[data-test="today-total"]').element as HTMLElement
+    expect(total.getAttribute('aria-expanded')).toBe('true')
+    await settle()
+
+    pressEscape(page().get('[data-test="today-task"]').element)
+    await settle()
+
+    expect(page().find('[data-test="today-pop"]').exists()).toBe(false)
+    expect(total.getAttribute('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(total)
+  })
+
+  it('closes the popup on a press outside it', async () => {
+    await openWithTimeOn(taskId1)
+    await settle()
+
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }))
+    await settle()
+
+    expect(page().find('[data-test="today-pop"]').exists()).toBe(false)
   })
 
   /** A task that is gone still has time today; its row says so in the app's language. */
@@ -209,7 +235,7 @@ describe('TodayTotal', () => {
     await wrapper.find('[data-test="today-total"]').trigger('click')
     await flushPromises()
 
-    const row = wrapper.find('[data-test="today-task"]')
+    const row = page().find('[data-test="today-task"]')
     expect(row.text()).toContain('Aufgabe')
     // nothing to open: the row is inert
     expect(row.attributes('disabled')).toBeDefined()
@@ -219,12 +245,32 @@ describe('TodayTotal', () => {
     const w = await openWithTimeOn(taskId1)
 
     expect(w.findComponent(TaskDrawer).exists()).toBe(false)
-    await w.find('[data-test="today-task"]').trigger('click')
+    await page().find('[data-test="today-task"]').trigger('click')
     await flushPromises()
 
-    expect(w.find('[data-test="today-pop"]').exists()).toBe(false)
+    expect(page().find('[data-test="today-pop"]').exists()).toBe(false)
     expect(w.findComponent(TaskDrawer).props('task')).toMatchObject({ id: taskId1 })
     expect(useViewStore().highlightTaskId).toBeNull()
+  })
+
+  // The row that opened the side panel goes with its popup; closing the panel
+  // puts the focus back on the total the popup hung from.
+  it('gives the focus back to the total when the side panel opened from the popup closes', async () => {
+    const w = await openWithTimeOn(taskId1, { realDrawer: true })
+    const total = w.get('[data-test="today-total"]').element as HTMLElement
+    await settle()
+    const row = page().get('[data-test="today-task"]').element as HTMLElement
+    row.focus()
+    row.click()
+    await settle()
+    const drawer = page().find('[data-test="task-drawer"]')
+    expect(drawer.exists()).toBe(true)
+    expect(drawer.element.contains(document.activeElement)).toBe(true)
+
+    pressEscape(document.activeElement!)
+    await settle()
+    expect(page().find('[data-test="task-drawer"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(total)
   })
 
   it('jumps to a done task on the Tasks screen and flags it to flash', async () => {
@@ -233,12 +279,12 @@ describe('TodayTotal', () => {
     const w = await openWithTimeOn(taskId2)
     await router.push('/report/2026-10')
 
-    const row = w.find('[data-test="today-task"]')
+    const row = page().find('[data-test="today-task"]')
     expect(row.classes()).toContain('done')
     await row.trigger('click')
     await flushPromises()
 
-    expect(w.find('[data-test="today-pop"]').exists()).toBe(false)
+    expect(page().find('[data-test="today-pop"]').exists()).toBe(false)
     expect(w.findComponent(TaskDrawer).exists()).toBe(false)
     expect(router.currentRoute.value.path).toBe('/')
     expect(useViewStore().highlightTaskId).toBe(taskId2)
@@ -286,11 +332,13 @@ describe('TodayTotal', () => {
       await tenMinutesOn(null, 'Errand')
       await tenMinutesOn(beta.id, 'Audit')
 
-      const w = await open()
+      await open()
 
-      const names = w.findAll('[data-test="today-client-name"]').map((n) => n.text())
+      const names = page()
+        .findAll('[data-test="today-client-name"]')
+        .map((n) => n.text())
       expect(names).toEqual(['Beta', 'Without a client'])
-      const [betaGroup, loose] = w.findAll('[data-test="today-client"]')
+      const [betaGroup, loose] = page().findAll('[data-test="today-client"]')
       expect(betaGroup.find('[data-test="today-task"]').text()).toContain('Audit')
       expect(loose.findAll('[data-test="today-task"]')).toHaveLength(2)
       const time = (g: typeof betaGroup) => g.find('[data-test="today-client-time"]').text()
@@ -311,19 +359,19 @@ describe('TodayTotal', () => {
       })
       await tenMinutesOn(beta.id, 'Audit')
 
-      const w = await open()
+      await open()
 
-      const dots = w.findAll('[data-test="today-goal"]')
+      const dots = page().findAll('[data-test="today-goal"]')
       expect(dots.map((d) => d.classes().includes('reached'))).toEqual([true, false])
       expect(dots[0].attributes('title')).toMatch(/^Tiny: /)
-      expect(w.find('[data-test="today-goals"]').attributes('aria-label')).toBe(
+      expect(page().find('[data-test="today-goals"]').attributes('aria-label')).toBe(
         'Today’s share done for 1 of 2 goals',
       )
     })
 
     it('draws no circles for a client without goals', async () => {
       await openWithTimeOn(taskId1)
-      expect(wrapper!.find('[data-test="today-goals"]').exists()).toBe(false)
+      expect(page().find('[data-test="today-goals"]').exists()).toBe(false)
     })
   })
 })

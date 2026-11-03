@@ -17,6 +17,7 @@ import {
 import { LOOKUP_DEBOUNCE_MS } from '@/integrations/issues/useIssueLookup'
 import TaskModal from './TaskModal.vue'
 import { pressEscape, pressTab, settle, mountAttached } from './ui/dialogTesting'
+import { page } from './ui/menuTesting'
 
 // A dialog left mounted would still answer Escape and hold the focus.
 enableAutoUnmount(afterEach)
@@ -168,7 +169,9 @@ describe('TaskModal', () => {
     })
     expect(wrapper.find('[data-test="task-project"]').text()).toContain('Alpha')
     await wrapper.find('[data-test="task-project"]').trigger('click')
-    const opts = wrapper.findAll('[data-test="task-project-opt"]').map((o) => o.text())
+    const opts = page()
+      .findAll('[data-test="task-project-opt"]')
+      .map((o) => o.text())
     expect(opts.slice(0, 3)).toEqual(['No project', 'Alpha', 'Beta'])
   })
 
@@ -178,7 +181,9 @@ describe('TaskModal', () => {
       props: { clients, projects: [...projects, own], workspaces, presetClientId: 'c1' },
     })
     await wrapper.find('[data-test="task-project"]').trigger('click')
-    const opts = wrapper.findAll('[data-test="task-project-opt"]').map((o) => o.text())
+    const opts = page()
+      .findAll('[data-test="task-project-opt"]')
+      .map((o) => o.text())
     expect(opts.filter((o) => o.includes('project') || o.includes('Projekt'))).toEqual([
       'No project',
       '＋ New project',
@@ -216,7 +221,7 @@ describe('TaskModal', () => {
     expect(wrapper.find('[data-test="task-project"]').text()).toContain('Alpha')
 
     await wrapper.find('[data-test="task-client"]').trigger('click')
-    const opts = wrapper.findAll('[data-test="task-client-opt"]')
+    const opts = page().findAll('[data-test="task-client-opt"]')
     await opts.find((o) => o.text().includes('Globex'))!.trigger('click')
     await flushPromises()
 
@@ -282,17 +287,18 @@ describe('TaskModal', () => {
     })
     await noneWrapper.find('[data-test="task-client"]').trigger('click')
     expect(
-      noneWrapper
+      page()
         .findAll('[data-test="task-client-opt"]')
         .some((o) => o.text().includes('No client')),
     ).toBe(true)
+    noneWrapper.unmount() // its list would be on the page beside the next one's
 
     const loose = project('p4', 'Freelance', null)
     const withLoose = mountAttached(TaskModal, {
       props: { clients, projects: [...projects, loose], workspaces, presetWorkspaceId: 'w1' },
     })
     await withLoose.find('[data-test="task-client"]').trigger('click')
-    const opts = withLoose.findAll('[data-test="task-client-opt"]')
+    const opts = page().findAll('[data-test="task-client-opt"]')
     expect(opts.some((o) => o.text().includes('No client'))).toBe(true)
 
     await opts.find((o) => o.text().includes('No client'))!.trigger('click')
@@ -313,7 +319,9 @@ describe('TaskModal', () => {
       },
     })
     await wrapper.find('[data-test="task-client"]').trigger('click')
-    const clientOpts = wrapper.findAll('[data-test="task-client-opt"]').map((n) => n.text())
+    const clientOpts = page()
+      .findAll('[data-test="task-client-opt"]')
+      .map((n) => n.text())
     expect(clientOpts).toContain('Acme')
     expect(clientOpts).not.toContain('Zeta')
   })
@@ -361,7 +369,7 @@ describe('TaskModal inline create', () => {
     const { wrapper } = mountWithStores({ presetWorkspaceId: ws.id })
 
     await wrapper.find('[data-test="task-client"]').trigger('click')
-    const opts = wrapper.findAll('[data-test="task-client-opt"]')
+    const opts = page().findAll('[data-test="task-client-opt"]')
     await opts.find((o) => o.text().includes('New client'))!.trigger('click')
 
     const input = wrapper.find('[data-test="task-new-name"]')
@@ -386,7 +394,7 @@ describe('TaskModal inline create', () => {
     const focus = vi.spyOn(HTMLInputElement.prototype, 'focus')
 
     await wrapper.find('[data-test="task-client"]').trigger('click')
-    const opts = wrapper.findAll('[data-test="task-client-opt"]')
+    const opts = page().findAll('[data-test="task-client-opt"]')
     await opts.find((o) => o.text().includes('New client'))!.trigger('click')
     await flushPromises()
 
@@ -399,7 +407,7 @@ describe('TaskModal inline create', () => {
     const ws = await useWorkspacesStore().create({ name: 'WS', color: '#3257e8' })
     const { wrapper } = mountWithStores({ presetWorkspaceId: ws.id })
     await wrapper.find('[data-test="task-client"]').trigger('click')
-    const opts = wrapper.findAll('[data-test="task-client-opt"]')
+    const opts = page().findAll('[data-test="task-client-opt"]')
     await opts.find((o) => o.text().includes('New client'))!.trigger('click')
 
     const clientInput = wrapper.find('[data-test="task-new-name"]')
@@ -433,7 +441,7 @@ describe('TaskModal inline create', () => {
     expect(wrapper.find('[data-test="task-client"]').text()).toContain('Acme')
 
     await wrapper.find('[data-test="task-project"]').trigger('click')
-    const opts = wrapper.findAll('[data-test="task-project-opt"]')
+    const opts = page().findAll('[data-test="task-project-opt"]')
     await opts.find((o) => o.text().includes('New project'))!.trigger('click')
 
     const input = wrapper.find('[data-test="task-new-name"]')
@@ -460,13 +468,13 @@ describe('TaskModal inline create', () => {
     const { wrapper } = mountWithStores({ presetWorkspaceId: ws.id })
 
     await wrapper.find('[data-test="task-client"]').trigger('click')
-    const clientOpts = wrapper.findAll('[data-test="task-client-opt"]')
+    const clientOpts = page().findAll('[data-test="task-client-opt"]')
     await clientOpts.find((o) => o.text().includes('No client'))!.trigger('click')
     await flushPromises()
     expect(wrapper.find('[data-test="task-client"]').text()).toContain('No client')
 
     await wrapper.find('[data-test="task-project"]').trigger('click')
-    const projectOpts = wrapper.findAll('[data-test="task-project-opt"]')
+    const projectOpts = page().findAll('[data-test="task-project-opt"]')
     await projectOpts.find((o) => o.text().includes('New project'))!.trigger('click')
 
     const input = wrapper.find('[data-test="task-new-name"]')
@@ -488,12 +496,12 @@ describe('TaskModal inline create', () => {
     // pick "new project" but abandon it empty — Create must stay disabled and
     // no sentinel should ever reach the emitted payload.
     await wrapper.find('[data-test="task-client"]').trigger('click')
-    const clientOpts = wrapper.findAll('[data-test="task-client-opt"]')
+    const clientOpts = page().findAll('[data-test="task-client-opt"]')
     await clientOpts.find((o) => o.text().includes('No client'))!.trigger('click')
     await flushPromises()
 
     await wrapper.find('[data-test="task-project"]').trigger('click')
-    const projectOpts = wrapper.findAll('[data-test="task-project-opt"]')
+    const projectOpts = page().findAll('[data-test="task-project-opt"]')
     await projectOpts.find((o) => o.text().includes('New project'))!.trigger('click')
     await wrapper.find('[data-test="task-new-name"]').trigger('keydown.escape')
 
@@ -507,13 +515,13 @@ describe('TaskModal inline create', () => {
     const { wrapper } = mountWithStores({ presetWorkspaceId: ws.id })
 
     await wrapper.find('[data-test="task-client"]').trigger('click')
-    const clientOpts = wrapper.findAll('[data-test="task-client-opt"]')
+    const clientOpts = page().findAll('[data-test="task-client-opt"]')
     await clientOpts.find((o) => o.text().includes('New client'))!.trigger('click')
     await wrapper.find('[data-test="task-new-name"]').setValue('Draft client')
     expect(wrapper.findAll('[data-test="task-new-name"]')).toHaveLength(1)
 
     await wrapper.find('[data-test="task-project"]').trigger('click')
-    const projectOpts = wrapper.findAll('[data-test="task-project-opt"]')
+    const projectOpts = page().findAll('[data-test="task-project-opt"]')
     await projectOpts.find((o) => o.text().includes('New project'))!.trigger('click')
 
     // exactly one input exists — the client draft was abandoned, not left open
@@ -532,7 +540,7 @@ describe('TaskModal inline create', () => {
     vi.spyOn(useClientsStore(), 'create').mockRejectedValueOnce(new Error('boom'))
 
     await wrapper.find('[data-test="task-client"]').trigger('click')
-    const opts = wrapper.findAll('[data-test="task-client-opt"]')
+    const opts = page().findAll('[data-test="task-client-opt"]')
     await opts.find((o) => o.text().includes('New client'))!.trigger('click')
 
     const input = wrapper.find('[data-test="task-new-name"]')
@@ -782,7 +790,7 @@ describe('TaskModal, keyboard', () => {
   it('Escape in the new-client name cancels that, and leaves the dialog open', async () => {
     const wrapper = await openFrom(document.createElement('button'))
     await wrapper.find('[data-test="task-client"]').trigger('click')
-    const opts = wrapper.findAll('[data-test="task-client-opt"]')
+    const opts = page().findAll('[data-test="task-client-opt"]')
     await opts.find((o) => o.text().includes('New client'))!.trigger('click')
     await flushPromises()
     const input = wrapper.get('[data-test="task-new-name"]')
@@ -791,6 +799,23 @@ describe('TaskModal, keyboard', () => {
     expect(wrapper.find('[data-test="task-new-name"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="task-client"]').exists()).toBe(true)
     expect(wrapper.emitted('close')).toBeUndefined()
+    wrapper.unmount()
+  })
+
+  it('Escape in an open pill closes its list alone, the focus back on the pill', async () => {
+    const wrapper = await openFrom(document.createElement('button'))
+    const pill = wrapper.get('[data-test="task-client"]')
+    ;(pill.element as HTMLElement).focus()
+    await pill.trigger('click')
+    await settle()
+    expect(page().find('[data-test="task-client-opt"]').exists()).toBe(true)
+
+    pressEscape(document.activeElement!)
+    await settle()
+
+    expect(page().find('[data-test="task-client-opt"]').exists()).toBe(false)
+    expect(wrapper.emitted('close')).toBeUndefined()
+    expect(document.activeElement).toBe(pill.element)
     wrapper.unmount()
   })
 })

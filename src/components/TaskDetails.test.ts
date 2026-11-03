@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { flushPromises, enableAutoUnmount } from '@vue/test-utils'
 import { mountAttached } from '@/components/ui/dialogTesting'
+import { page } from '@/components/ui/menuTesting'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
@@ -303,7 +304,7 @@ describe('TaskDetails', () => {
     await flushPromises()
 
     await wrapper.find('[data-test="tag-add-open"]').trigger('click')
-    await wrapper.find(`[data-test="tag-option-${tag.id}"]`).trigger('click')
+    await page().find(`[data-test="tag-option-${tag.id}"]`).trigger('click')
     await flushPromises()
 
     expect(useTasksStore().lookup.get(task.id)?.tagIds).toEqual([tag.id])
@@ -323,7 +324,7 @@ describe('TaskDetails', () => {
     const toastSpy = vi.spyOn(useToastsStore(), 'show')
 
     await wrapper.find('[data-test="tag-add-open"]').trigger('click')
-    await wrapper.find(`[data-test="tag-option-${tag.id}"]`).trigger('click')
+    await page().find(`[data-test="tag-option-${tag.id}"]`).trigger('click')
     await flushPromises()
 
     expect(toastSpy).toHaveBeenCalledWith(

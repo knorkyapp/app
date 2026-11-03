@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
+import { enableAutoUnmount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
@@ -7,6 +7,12 @@ import { __setRepository, getRepository } from '@/storage'
 import { useViewStore } from '@/stores/view'
 import { localDateKey } from '@/utils/contributions'
 import Reports from './index.vue'
+import { mountAttached } from '@/components/ui/dialogTesting'
+import { page } from '@/components/ui/menuTesting'
+
+// A scope box's list opens at the end of the page; a page left mounted would
+// leave its boxes there for the next test to find.
+enableAutoUnmount(afterEach)
 
 const stub = { template: '<div />' }
 let router: Router
@@ -41,7 +47,7 @@ async function seed() {
 
 async function open(query: Record<string, string> = {}): Promise<VueWrapper> {
   await router.push({ path: '/reports', query })
-  const wrapper = mount(Reports, {
+  const wrapper = mountAttached(Reports, {
     global: {
       plugins: [router],
       stubs: { CalendarView: true, ContributionGraph: true, SelectPill: false },
@@ -55,7 +61,9 @@ async function open(query: Record<string, string> = {}): Promise<VueWrapper> {
 const shown = (w: VueWrapper, box: string) => w.find(`[data-test="report-${box}"]`).text()
 async function pick(w: VueWrapper, box: string, label: string) {
   await w.find(`[data-test="report-${box}"]`).trigger('click')
-  const option = w.findAll(`[data-test="report-${box}-opt"]`).find((o) => o.text() === label)
+  const option = page()
+    .findAll(`[data-test="report-${box}-opt"]`)
+    .find((o) => o.text() === label)
   await option!.trigger('click')
   await flushPromises()
 }

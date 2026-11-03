@@ -1,19 +1,18 @@
 /* The popup under the top-bar player, opened from the task name: the running
    timers (RunningTimersList), then recent tasks (RecentTasksList). */
 .pop {
-  position: absolute;
-  top: calc(100% + 6px);
-  z-index: 50;
-  /* Anchored to the pill's LEFT edge. The pill is a shrink-to-fit, left-aligned
-     flex item, so it grows/shrinks rightwards as the task name changes (and
-     animates while doing so): its right edge moves, its left edge never does.
-     Anchoring right would make the popup jump with every name change. The width
-     is pinned for the same reason: shrink-to-fit would size it to the longest
-     title inside, so it would resize as the list changes. Long titles ellipsis
-     within the fixed box instead (.pop-name truncates). */
-  left: 0;
-  right: auto;
-  width: 400px;
+  /* Hangs from the pill's LEFT edge (NowPlaying's PopoverAnchor, align start).
+     The pill is a shrink-to-fit, left-aligned flex item, so it grows/shrinks
+     rightwards as the task name changes (and animates while doing so): its
+     right edge moves, its left edge never does. Anchoring right would make the
+     popup jump with every name change. The width is pinned for the same
+     reason: shrink-to-fit would size it to the longest title inside, so it
+     would resize as the list changes. Long titles ellipsis within the fixed
+     box instead (.pop-name truncates). In a window narrower than that it
+     keeps 8px from either edge, and scrolls when the screen is too short. */
+  width: min(400px, calc(100vw - 16px));
+  max-height: var(--reka-popover-content-available-height);
+  overflow-y: auto;
   padding: var(--space-2);
   background: var(--surface);
   border: 1px solid var(--border);
