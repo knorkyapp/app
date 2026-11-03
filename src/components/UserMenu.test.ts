@@ -1,11 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { flushPromises, enableAutoUnmount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { i18n } from '@/i18n'
 import { useAccountStore } from '@/stores/account'
 import { useToastsStore } from '@/stores/toasts'
 import UserMenu from './UserMenu.vue'
+import { mountAttached } from '@/components/ui/dialogTesting'
 
 const opened: string[] = []
 vi.mock('@/utils/openExternal', () => ({
@@ -37,9 +38,12 @@ function setup() {
     name: null,
   }
   const router = makeRouter()
-  const wrapper = mount(UserMenu, { global: { plugins: [pinia, router] } })
+  const wrapper = mountAttached(UserMenu, { global: { plugins: [pinia, router] } })
   return { wrapper, account, router }
 }
+
+// A dialog left mounted would still answer Escape and hold the focus.
+enableAutoUnmount(afterEach)
 
 describe('UserMenu', () => {
   afterEach(() => {

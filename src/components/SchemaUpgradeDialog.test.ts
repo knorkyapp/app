@@ -1,8 +1,15 @@
-import { describe, it, expect, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { enableAutoUnmount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { useSchemaUpgradeStore, type UpgradeHold } from '@/stores/schemaUpgrade'
 import SchemaUpgradeDialog from './SchemaUpgradeDialog.vue'
+import { mountAttached, pressEscape, pressTab, settle } from './ui/dialogTesting'
+
+// A dialog left mounted would still answer Escape and hold the focus.
+enableAutoUnmount(afterEach)
+afterEach(() => {
+  document.body.innerHTML = ''
+})
 
 function setup(hold: UpgradeHold | null) {
   setActivePinia(createPinia())
@@ -10,7 +17,7 @@ function setup(hold: UpgradeHold | null) {
   store.hold = hold
   const answer = vi.fn()
   store.answer = answer
-  return { wrapper: mount(SchemaUpgradeDialog), answer }
+  return { wrapper: mountAttached(SchemaUpgradeDialog), answer }
 }
 
 describe('SchemaUpgradeDialog', () => {
@@ -47,5 +54,52 @@ describe('SchemaUpgradeDialog', () => {
     await wrapper.get('[data-test="upgrade-keep"]').trigger('click')
 
     expect(answer.mock.calls).toEqual([['retry'], ['keep']])
+  })
+})
+
+describe('SchemaUpgradeDialog, keyboard', () => {
+  const failed = { pending: 319, remaining: 200, uploading: false, error: 'Failed to fetch' }
+
+  it('is a dialog named by its title', async () => {
+    setup({ pending: 3, remaining: 3, uploading: true, error: null })
+    await settle()
+    const dlg = document.querySelector('[role="dialog"]')!
+    expect(document.getElementById(dlg.getAttribute('aria-labelledby')!)?.textContent).toBe(
+      'Uploading your changes before the update',
+    )
+  })
+
+  it('keeps Tab inside, in both directions', async () => {
+    const { wrapper } = setup(failed)
+    await settle()
+    const first = wrapper.get('[data-test="upgrade-keep"]').element as HTMLElement
+    const last = wrapper.get('[data-test="upgrade-retry"]').element as HTMLElement
+    last.focus()
+    pressTab(last)
+    expect(document.activeElement).toBe(first)
+    pressTab(first, { shift: true })
+    expect(document.activeElement).toBe(last)
+  })
+
+  it('holds the focus in the box while there is nothing to click', async () => {
+    setup({ pending: 3, remaining: 3, uploading: true, error: null })
+    await settle()
+    const box = document.querySelector('[data-test="upgrade-dialog"]')!
+    expect(box.contains(document.activeElement)).toBe(true)
+    pressTab(document.activeElement!)
+    expect(box.contains(document.activeElement)).toBe(true)
+  })
+
+  it('cannot be dismissed: Escape and a click outside leave it up and answer nothing', async () => {
+    const { wrapper, answer } = setup(failed)
+    await settle()
+    pressEscape(wrapper.get('[data-test="upgrade-retry"]').element)
+    await settle()
+    document
+      .querySelector('[data-test="upgrade-overlay"]')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await settle()
+    expect(answer).not.toHaveBeenCalled()
+    expect(document.querySelector('[data-test="upgrade-dialog"]')).not.toBeNull()
   })
 })

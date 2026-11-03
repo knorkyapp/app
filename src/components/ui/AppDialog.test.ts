@@ -141,6 +141,16 @@ describe('AppDialog', () => {
     expect((w.vm as unknown as { closes: number }).closes).toBe(1)
   })
 
+  it('ignores the backdrop when it must not close the dialog, but still closes on Escape', async () => {
+    const { w } = await openFrom({ overlayTest: 'backdrop', backdropCloses: false })
+    await w.get('[data-test="backdrop"]').trigger('click')
+    expect((w.vm as unknown as { closes: number }).closes).toBe(0)
+    expect(dialog()).not.toBeNull()
+    pressEscape(document.querySelector<HTMLElement>('[data-test="first"]')!)
+    await settle()
+    expect((w.vm as unknown as { closes: number }).closes).toBe(1)
+  })
+
   it('stays open when something else outside is pressed', async () => {
     const { w } = await openFrom()
     const outside = document.createElement('button')

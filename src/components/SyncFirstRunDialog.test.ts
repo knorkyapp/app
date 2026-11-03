@@ -1,9 +1,16 @@
-import { describe, it, expect } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { describe, it, expect, afterEach } from 'vitest'
+import { enableAutoUnmount } from '@vue/test-utils'
 import SyncFirstRunDialog from './SyncFirstRunDialog.vue'
+import { mountAttached, pressEscape, pressTab, settle } from './ui/dialogTesting'
+
+// A dialog left mounted would still answer Escape and hold the focus.
+enableAutoUnmount(afterEach)
+afterEach(() => {
+  document.body.innerHTML = ''
+})
 
 function mountDialog(switchedFrom: string | null = null) {
-  return mount(SyncFirstRunDialog, { props: { switchedFrom } })
+  return mountAttached(SyncFirstRunDialog, { props: { switchedFrom } })
 }
 
 describe('SyncFirstRunDialog', () => {
@@ -87,10 +94,60 @@ describe('SyncFirstRunDialog', () => {
   })
 
   it('disables every choice while busy', () => {
-    const w = mount(SyncFirstRunDialog, { props: { switchedFrom: null, busy: true } })
+    const w = mountAttached(SyncFirstRunDialog, { props: { switchedFrom: null, busy: true } })
 
     for (const id of ['firstrun-upload', 'firstrun-discard', 'firstrun-cancel']) {
       expect(w.get(`[data-test="${id}"]`).attributes('disabled')).toBeDefined()
     }
+  })
+})
+
+describe('SyncFirstRunDialog, keyboard', () => {
+  const box = () => document.querySelector('[data-test="firstrun-dialog"]')!
+
+  it('is a dialog named by its title, with the cursor on the first answer', async () => {
+    const w = mountDialog()
+    await settle()
+    const dlg = document.querySelector('[role="dialog"]')!
+    expect(document.getElementById(dlg.getAttribute('aria-labelledby')!)?.textContent).toBe(
+      'This device and your account both have data',
+    )
+    expect(document.activeElement).toBe(w.get('[data-test="firstrun-upload"]').element)
+  })
+
+  it('is still named after the second question replaces the first', async () => {
+    const w = mountDialog()
+    await w.get('[data-test="firstrun-discard"]').trigger('click')
+    await settle()
+    const dlg = document.querySelector('[role="dialog"]')!
+    expect(document.getElementById(dlg.getAttribute('aria-labelledby')!)?.textContent).toBe(
+      'Delete this device’s data?',
+    )
+    expect(box().contains(document.activeElement)).toBe(true)
+  })
+
+  it('keeps Tab inside, in both directions', async () => {
+    const w = mountDialog()
+    await settle()
+    const first = w.get('[data-test="firstrun-upload"]').element as HTMLElement
+    const last = w.get('[data-test="firstrun-cancel"]').element as HTMLElement
+    last.focus()
+    pressTab(last)
+    expect(document.activeElement).toBe(first)
+    pressTab(first, { shift: true })
+    expect(document.activeElement).toBe(last)
+  })
+
+  it('has to be answered: Escape and a click outside choose nothing', async () => {
+    const w = mountDialog()
+    await settle()
+    pressEscape(w.get('[data-test="firstrun-upload"]').element)
+    await settle()
+    document
+      .querySelector('.app-dialog-overlay')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await settle()
+    expect(w.emitted('choose')).toBeUndefined()
+    expect(w.find('[data-test="firstrun-dialog"]').exists()).toBe(true)
   })
 })

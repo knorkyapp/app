@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { ChevronRight, Search, X } from '@lucide/vue'
+import { DialogTitle } from 'reka-ui'
+import AppDialog from '@/components/ui/AppDialog.vue'
 import { InvoiceApiError } from '@/integrations/invoicing/types'
 import type { ContactMatch, InvoiceProvider } from '@/integrations/invoicing/types'
 
@@ -27,7 +29,7 @@ const busy = ref(false)
 const tooShort = ref(false)
 const errorKey = ref<string | null>(null)
 
-const vFocus = { mounted: (el: HTMLInputElement) => el.focus() }
+const search = ref<HTMLInputElement | null>(null)
 
 async function run() {
   const trimmed = term.value.trim()
@@ -53,20 +55,18 @@ async function run() {
 </script>
 
 <template>
-  <div
-    class="overlay"
-    :data-test="`${provider.id}-search-overlay`"
-    @click.self="emit('close')"
-    @keyup.escape="emit('close')"
+  <AppDialog
+    bare
+    :overlay-test="`${provider.id}-search-overlay`"
+    :data-test="`${provider.id}-search-modal`"
+    :initial-focus="() => search"
+    @close="emit('close')"
   >
-    <div
-      class="dialog card stack"
-      role="dialog"
-      aria-modal="true"
-      :data-test="`${provider.id}-search-modal`"
-    >
+    <div class="dialog card stack">
       <header class="head">
-        <h2>{{ $t('invoice.contactConnectTitle', { provider: provider.name }) }}</h2>
+        <DialogTitle as="h2">{{
+          $t('invoice.contactConnectTitle', { provider: provider.name })
+        }}</DialogTitle>
         <button
           type="button"
           class="icon"
@@ -85,8 +85,8 @@ async function run() {
              Enter into implicit form submission — saving the client and
              leaving the page mid-search. Enter here means "search". -->
         <input
+          ref="search"
           v-model="term"
-          v-focus
           type="search"
           autocomplete="off"
           :data-test="`${provider.id}-search`"
@@ -136,22 +136,12 @@ async function run() {
         </li>
       </ul>
     </div>
-  </div>
+  </AppDialog>
 </template>
 
 <style scoped>
-.overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(20, 28, 44, 0.45);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 50;
-}
 .dialog {
-  width: calc(100% - var(--space-8));
-  max-width: 460px;
+  width: min(460px, calc(100vw - var(--space-8)));
   /* the list scrolls inside; the dialog itself never outgrows the window */
   max-height: min(70vh, 560px);
 }

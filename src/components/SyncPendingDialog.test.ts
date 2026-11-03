@@ -1,8 +1,15 @@
-import { describe, it, expect, beforeEach } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { enableAutoUnmount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { useSyncStore, type SyncStatusView } from '@/stores/sync'
 import SyncPendingDialog from './SyncPendingDialog.vue'
+import { mountAttached, pressEscape, pressTab, settle } from './ui/dialogTesting'
+
+// A dialog left mounted would still answer Escape and hold the focus.
+enableAutoUnmount(afterEach)
+afterEach(() => {
+  document.body.innerHTML = ''
+})
 
 const ONLINE: SyncStatusView = {
   state: 'online',
@@ -15,7 +22,7 @@ const ONLINE: SyncStatusView = {
 }
 
 function mountDialog(action: 'signOut' | 'resync' | 'rebuild' = 'signOut', pending = 3) {
-  return mount(SyncPendingDialog, { props: { action, pending } })
+  return mountAttached(SyncPendingDialog, { props: { action, pending } })
 }
 
 describe('SyncPendingDialog', () => {
@@ -117,5 +124,59 @@ describe('SyncPendingDialog', () => {
     await w.get('[data-test="pending-force"]').trigger('click')
 
     expect(w.emitted('force')).toHaveLength(1)
+  })
+})
+
+describe('SyncPendingDialog, keyboard', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    useSyncStore().status = { ...ONLINE }
+  })
+
+  async function openFrom(opener: HTMLElement) {
+    document.body.appendChild(opener)
+    opener.focus()
+    const w = mountDialog()
+    await settle()
+    return w
+  }
+
+  it('is a dialog named by its title', async () => {
+    await openFrom(document.createElement('button'))
+    const dlg = document.querySelector('[role="dialog"]')!
+    expect(document.getElementById(dlg.getAttribute('aria-labelledby')!)?.textContent).toBe(
+      'Changes not uploaded yet',
+    )
+  })
+
+  it('keeps Tab inside, in both directions', async () => {
+    const w = await openFrom(document.createElement('button'))
+    const first = w.get('[data-test="pending-cancel"]').element as HTMLElement
+    const last = w.get('[data-test="pending-upload-first"]').element as HTMLElement
+    last.focus()
+    pressTab(last)
+    expect(document.activeElement).toBe(first)
+    pressTab(first, { shift: true })
+    expect(document.activeElement).toBe(last)
+  })
+
+  it('cancels on Escape and gives the focus back to what opened it', async () => {
+    const opener = document.createElement('button')
+    const w = await openFrom(opener)
+    pressEscape(w.get('[data-test="pending-force"]').element)
+    await settle()
+    expect(w.emitted('cancel')).toHaveLength(1)
+    expect(w.emitted('force')).toBeUndefined()
+    w.unmount()
+    expect(document.activeElement).toBe(opener)
+  })
+
+  it('does not cancel on a click on the backdrop, as before', async () => {
+    const w = await openFrom(document.createElement('button'))
+    document
+      .querySelector('[data-test="pending-overlay"]')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await settle()
+    expect(w.emitted('cancel')).toBeUndefined()
   })
 })

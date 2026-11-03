@@ -1,10 +1,11 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { mount, flushPromises, RouterLinkStub } from '@vue/test-utils'
+import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
+import { flushPromises, RouterLinkStub, enableAutoUnmount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { useSyncStore, type SyncStatusView } from '@/stores/sync'
 import { settingKey } from '@/config/app'
 import { __setSyncBackend } from '@/platform'
 import { createDesktopSyncBackend } from '@/platform/desktopSyncBackend'
+import { mountAttached } from '@/components/ui/dialogTesting'
 
 // These tests drive the stores against the desktop's Rust commands (`invoke`
 // is mocked below), so they use the desktop's sync backend rather than the
@@ -94,7 +95,7 @@ async function mountPage({
   const AccountSettings = (await pages[page]()).default
   // No router is installed for a settings page mounted on its own, and an
   // unresolved RouterLink warns on every mount.
-  const wrapper = mount(AccountSettings, {
+  const wrapper = mountAttached(AccountSettings, {
     global: {
       stubs: {
         RouterLink: RouterLinkStub,
@@ -105,6 +106,9 @@ async function mountPage({
   await flushPromises()
   return wrapper
 }
+
+// A dialog left mounted would still answer Escape and hold the focus.
+enableAutoUnmount(afterEach)
 
 describe('Settings › Account', () => {
   beforeEach(() => {

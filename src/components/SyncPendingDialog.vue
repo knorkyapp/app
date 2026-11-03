@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { DialogTitle } from 'reka-ui'
+import AppDialog from '@/components/ui/AppDialog.vue'
+import { ALERT_LAYER } from '@/components/ui/layers'
 import { useSyncStore } from '@/stores/sync'
 
 /**
@@ -11,6 +14,8 @@ import { useSyncStore } from '@/stores/sync'
  *   action once nothing is waiting (`proceed`, which retries it unforced);
  * - *… anyway*: `force`, which keeps the waiting changes in the not-saved
  *   list on this device rather than dropping them.
+ *
+ * Escape cancels; a click on the backdrop does not, as before.
  */
 const props = defineProps<{
   action: 'signOut' | 'resync' | 'rebuild'
@@ -37,76 +42,68 @@ const forceKey = computed(() => `sync.pending.${props.action}Force`)
 </script>
 
 <template>
-  <div class="overlay" data-test="pending-overlay" @keyup.escape="emit('cancel')">
-    <div class="dialog card stack" role="dialog" aria-modal="true" data-test="pending-dialog">
-      <h2>{{ $t('sync.pending.title') }}</h2>
-      <p>{{ $t('sync.pending.message', pending) }}</p>
-      <p class="muted">{{ $t('sync.pending.forceDesc', { force: $t(forceKey) }) }}</p>
+  <AppDialog
+    max-width="440px"
+    :z-index="ALERT_LAYER"
+    :backdrop-closes="false"
+    overlay-test="pending-overlay"
+    data-test="pending-dialog"
+    @close="emit('cancel')"
+  >
+    <DialogTitle as="h2">{{ $t('sync.pending.title') }}</DialogTitle>
+    <p>{{ $t('sync.pending.message', pending) }}</p>
+    <p class="muted">{{ $t('sync.pending.forceDesc', { force: $t(forceKey) }) }}</p>
 
-      <p
-        v-if="waiting"
-        class="progress"
-        role="status"
-        aria-live="polite"
-        data-test="pending-progress"
+    <p
+      v-if="waiting"
+      class="progress"
+      role="status"
+      aria-live="polite"
+      data-test="pending-progress"
+    >
+      <template v-if="live === 0">{{ $t('sync.pending.uploaded') }}</template>
+      <template v-else-if="uploading">{{ $t('sync.pending.uploading', live) }}</template>
+      <template v-else>{{ $t('sync.pending.waitingNote') }}</template>
+    </p>
+
+    <div class="actions">
+      <button type="button" class="secondary" data-test="pending-cancel" @click="emit('cancel')">
+        {{ $t('common.cancel') }}
+      </button>
+      <button
+        type="button"
+        class="outline"
+        data-test="pending-force"
+        :disabled="busy"
+        @click="emit('force')"
       >
-        <template v-if="live === 0">{{ $t('sync.pending.uploaded') }}</template>
-        <template v-else-if="uploading">{{ $t('sync.pending.uploading', live) }}</template>
-        <template v-else>{{ $t('sync.pending.waitingNote') }}</template>
-      </p>
-
-      <div class="actions">
-        <button type="button" class="secondary" data-test="pending-cancel" @click="emit('cancel')">
-          {{ $t('common.cancel') }}
-        </button>
-        <button
-          type="button"
-          class="outline"
-          data-test="pending-force"
-          :disabled="busy"
-          @click="emit('force')"
-        >
-          {{ $t(forceKey) }}
-        </button>
-        <button
-          v-if="!waiting"
-          type="button"
-          data-test="pending-upload-first"
-          :disabled="busy"
-          @click="waiting = true"
-        >
-          {{ $t('sync.pending.uploadFirst') }}
-        </button>
-        <button
-          v-else
-          type="button"
-          data-test="pending-proceed"
-          :disabled="busy || live > 0"
-          @click="emit('proceed')"
-        >
-          {{ $t(proceedKey) }}
-        </button>
-      </div>
+        {{ $t(forceKey) }}
+      </button>
+      <button
+        v-if="!waiting"
+        type="button"
+        data-test="pending-upload-first"
+        :disabled="busy"
+        @click="waiting = true"
+      >
+        {{ $t('sync.pending.uploadFirst') }}
+      </button>
+      <button
+        v-else
+        type="button"
+        data-test="pending-proceed"
+        :disabled="busy || live > 0"
+        @click="emit('proceed')"
+      >
+        {{ $t(proceedKey) }}
+      </button>
     </div>
-  </div>
+  </AppDialog>
 </template>
 
 <style scoped>
-/* The same overlay as ConfirmDialog: above menus, below toasts. */
-.overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(20, 28, 44, 0.45);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 95;
-}
-.dialog {
-  max-width: 440px;
-  width: calc(100% - var(--space-8));
-}
-.dialog p {
+h2,
+p {
   margin: 0;
 }
 .progress {

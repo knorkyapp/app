@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { Check, Plus, X } from '@lucide/vue'
+import { DialogTitle } from 'reka-ui'
+import AppDialog from '@/components/ui/AppDialog.vue'
 import { parseRepos } from '@/integrations/issues/githubRepos'
 import type { GithubRepoSummary } from '@/integrations/issues/githubProvider'
 
@@ -28,7 +30,7 @@ const emit = defineEmits<{
 
 const term = ref('')
 
-const vFocus = { mounted: (el: HTMLInputElement) => el.focus() }
+const search = ref<HTMLInputElement | null>(null)
 
 /**
  * Ranked, not merely filtered: with a few hundred repositories, "web" should put
@@ -84,15 +86,16 @@ function addTyped(): void {
 </script>
 
 <template>
-  <div
-    class="overlay"
-    data-test="repo-picker-overlay"
-    @click.self="emit('close')"
-    @keyup.escape="emit('close')"
+  <AppDialog
+    bare
+    overlay-test="repo-picker-overlay"
+    data-test="repo-picker"
+    :initial-focus="() => search"
+    @close="emit('close')"
   >
-    <div class="dialog card stack" role="dialog" aria-modal="true" data-test="repo-picker">
+    <div class="dialog card stack">
       <header class="head">
-        <h2>{{ $t('integrations.repositoriesChoose') }}</h2>
+        <DialogTitle as="h2">{{ $t('integrations.repositoriesChoose') }}</DialogTitle>
         <button
           type="button"
           class="icon"
@@ -106,8 +109,8 @@ function addTyped(): void {
       </header>
 
       <input
+        ref="search"
         v-model="term"
-        v-focus
         type="search"
         autocomplete="off"
         spellcheck="false"
@@ -184,22 +187,12 @@ function addTyped(): void {
         </button>
       </footer>
     </div>
-  </div>
+  </AppDialog>
 </template>
 
 <style scoped>
-.overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(20, 28, 44, 0.45);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 50;
-}
 .dialog {
-  width: calc(100% - var(--space-8));
-  max-width: 460px;
+  width: min(460px, calc(100vw - var(--space-8)));
   /* the list scrolls inside; the dialog itself never outgrows the window */
   max-height: min(70vh, 560px);
 }

@@ -1,6 +1,7 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
+import { flushPromises, enableAutoUnmount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import { mountAttached } from '@/components/ui/dialogTesting'
 
 const secrets = { token: null as string | null }
 vi.mock('@/integrations/secrets', () => ({
@@ -32,7 +33,7 @@ function repo(fullName: string, over: Record<string, unknown> = {}) {
 }
 
 async function mountRow() {
-  const wrapper = mount(GithubRepos)
+  const wrapper = mountAttached(GithubRepos)
   await flushPromises()
   return wrapper
 }
@@ -46,6 +47,9 @@ async function open(wrapper: Awaited<ReturnType<typeof mountRow>>) {
 
 const chips = (w: Awaited<ReturnType<typeof mountRow>>) =>
   w.findAll('[data-test="github-repo-chip"]').map((c) => c.text())
+
+// A dialog left mounted would still answer Escape and hold the focus.
+enableAutoUnmount(afterEach)
 
 describe('GithubRepos', () => {
   beforeEach(() => {

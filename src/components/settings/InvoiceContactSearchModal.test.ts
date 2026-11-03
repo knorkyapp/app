@@ -1,7 +1,14 @@
-import { describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import InvoiceContactSearchModal from './InvoiceContactSearchModal.vue'
+import { mountAttached, pressEscape, pressTab, settle } from '@/components/ui/dialogTesting'
 import { lexwareProvider } from '@/integrations/lexware/provider'
+
+// A dialog left mounted would still answer Escape and hold the focus.
+enableAutoUnmount(afterEach)
+afterEach(() => {
+  document.body.innerHTML = ''
+})
 
 const searchContacts = vi.fn()
 vi.mock('@/integrations/lexware/contacts', () => ({
@@ -12,7 +19,7 @@ vi.mock('@/integrations/lexware/contacts', () => ({
 // a stub here would only make the assertions disagree with the running app.
 
 async function search(term: string) {
-  const wrapper = mount(InvoiceContactSearchModal, { props: { provider: lexwareProvider } })
+  const wrapper = mountAttached(InvoiceContactSearchModal, { props: { provider: lexwareProvider } })
   await wrapper.find('[data-test="lexware-search"]').setValue(term)
   await wrapper.find('[data-test="lexware-search-go"]').trigger('click')
   await flushPromises()
@@ -49,7 +56,9 @@ describe('InvoiceContactSearchModal', () => {
     // submit button: an unprevented Enter is implicit form submission, so a
     // search would save the client and leave the page.
     searchContacts.mockResolvedValue([])
-    const wrapper = mount(InvoiceContactSearchModal, { props: { provider: lexwareProvider } })
+    const wrapper = mountAttached(InvoiceContactSearchModal, {
+      props: { provider: lexwareProvider },
+    })
     const input = wrapper.find('[data-test="lexware-search"]')
     await input.setValue('Acme')
 
@@ -75,17 +84,64 @@ describe('InvoiceContactSearchModal', () => {
   })
 
   it('closes from the close button and from Escape', async () => {
-    const wrapper = mount(InvoiceContactSearchModal, { props: { provider: lexwareProvider } })
+    const wrapper = mountAttached(InvoiceContactSearchModal, {
+      props: { provider: lexwareProvider },
+    })
     await wrapper.find('[data-test="lexware-search-close"]').trigger('click')
-    await wrapper.find('[data-test="lexware-search-overlay"]').trigger('keyup', { key: 'Escape' })
+    await settle()
+    pressEscape(wrapper.get('[data-test="lexware-search"]').element)
+    await settle()
     expect(wrapper.emitted('close')).toHaveLength(2)
+  })
+
+  it('is a dialog named by its title, with the cursor in the search box', async () => {
+    const wrapper = mountAttached(InvoiceContactSearchModal, {
+      props: { provider: lexwareProvider },
+    })
+    await settle()
+    const dlg = document.querySelector('[role="dialog"]')!
+    expect(document.getElementById(dlg.getAttribute('aria-labelledby')!)?.textContent).toBe(
+      'Connect a Lexware Office customer',
+    )
+    expect(document.activeElement).toBe(wrapper.get('[data-test="lexware-search"]').element)
+  })
+
+  it('keeps Tab inside, in both directions, and gives the focus back on closing', async () => {
+    const opener = document.createElement('button')
+    document.body.appendChild(opener)
+    opener.focus()
+    const wrapper = mountAttached(InvoiceContactSearchModal, {
+      props: { provider: lexwareProvider },
+    })
+    await settle()
+    const first = wrapper.get('[data-test="lexware-search-close"]').element as HTMLElement
+    const last = wrapper.get('[data-test="lexware-search-go"]').element as HTMLElement
+    last.focus()
+    pressTab(last)
+    expect(document.activeElement).toBe(first)
+    pressTab(first, { shift: true })
+    expect(document.activeElement).toBe(last)
+    pressEscape(last)
+    await settle()
+    wrapper.unmount()
+    expect(document.activeElement).toBe(opener)
+  })
+
+  it('closes when the backdrop is clicked', async () => {
+    const wrapper = mountAttached(InvoiceContactSearchModal, {
+      props: { provider: lexwareProvider },
+    })
+    await wrapper.get('[data-test="lexware-search-overlay"]').trigger('click')
+    expect(wrapper.emitted('close')).toHaveLength(1)
   })
 })
 
 describe('InvoiceContactSearchModal, another tool', () => {
   it('names easybill in its title and its hints, never Lexware', async () => {
     const { easybillProvider } = await import('@/integrations/easybill/provider')
-    const wrapper = mount(InvoiceContactSearchModal, { props: { provider: easybillProvider } })
+    const wrapper = mountAttached(InvoiceContactSearchModal, {
+      props: { provider: easybillProvider },
+    })
     await wrapper.find('[data-test="easybill-search"]').setValue('ab')
     await wrapper.find('[data-test="easybill-search-go"]').trigger('click')
     await flushPromises()

@@ -1,11 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { mount, RouterLinkStub } from '@vue/test-utils'
+import { RouterLinkStub, enableAutoUnmount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { useAccountStore } from '@/stores/account'
 import { useSyncStore, type SyncStatusView } from '@/stores/sync'
 import SyncIndicator from './SyncIndicator.vue'
 import { APP_NAME } from '@/config/app'
 import { __resetIsPhone, PHONE_MAX_WIDTH } from '@/composables/useIsPhone'
+import { mountAttached } from '@/components/ui/dialogTesting'
 
 const NOW = new Date('2026-09-29T12:00:00.000Z')
 
@@ -31,7 +32,7 @@ function setup(status: Partial<SyncStatusView> | null, signedIn = true) {
   sync.resync = resync
   const cancelResync = vi.fn()
   sync.cancelResync = cancelResync
-  const wrapper = mount(SyncIndicator, {
+  const wrapper = mountAttached(SyncIndicator, {
     global: { stubs: { RouterLink: RouterLinkStub, teleport: true } },
   })
   return { wrapper, sync, resync, cancelResync }
@@ -40,6 +41,9 @@ function setup(status: Partial<SyncStatusView> | null, signedIn = true) {
 function label(wrapper: ReturnType<typeof setup>['wrapper']) {
   return wrapper.get('[data-test="sync-label"]').attributes('aria-label')
 }
+
+// A dialog left mounted would still answer Escape and hold the focus.
+enableAutoUnmount(afterEach)
 
 describe('SyncIndicator', () => {
   beforeEach(() => {

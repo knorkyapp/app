@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { DialogTitle } from 'reka-ui'
+import AppDialog from '@/components/ui/AppDialog.vue'
+import { ALERT_LAYER } from '@/components/ui/layers'
 
 /**
  * The first-sync question: this device and the account both hold data.
@@ -9,6 +12,9 @@ import { ref } from 'vue'
  * previous account) merging is not offered: the server refuses rows that
  * belong to somebody else. Keeping the server's copy deletes this device's
  * data, so it asks a second time before it emits.
+ *
+ * It has to be answered: neither Escape nor a click outside closes it (no
+ * `close` is wired), while Tab stays inside.
  */
 defineProps<{
   switchedFrom: string | null
@@ -20,96 +26,81 @@ const confirming = ref(false)
 </script>
 
 <template>
-  <div class="overlay">
-    <div class="dialog card stack" role="dialog" aria-modal="true" data-test="firstrun-dialog">
-      <template v-if="!confirming">
-        <h2>
-          {{ switchedFrom ? $t('sync.firstRun.switchedTitle') : $t('sync.firstRun.title') }}
-        </h2>
-        <p v-if="switchedFrom">
-          {{ $t('sync.firstRun.switchedIntro', { previous: switchedFrom }) }}
-        </p>
-        <p v-else class="muted">{{ $t('sync.firstRun.intro') }}</p>
+  <AppDialog max-width="480px" :z-index="ALERT_LAYER" data-test="firstrun-dialog">
+    <template v-if="!confirming">
+      <DialogTitle as="h2">
+        {{ switchedFrom ? $t('sync.firstRun.switchedTitle') : $t('sync.firstRun.title') }}
+      </DialogTitle>
+      <p v-if="switchedFrom">
+        {{ $t('sync.firstRun.switchedIntro', { previous: switchedFrom }) }}
+      </p>
+      <p v-else class="muted">{{ $t('sync.firstRun.intro') }}</p>
 
-        <div class="choices">
-          <button
-            v-if="!switchedFrom"
-            type="button"
-            class="secondary choice"
-            data-test="firstrun-upload"
-            :disabled="busy"
-            @click="emit('choose', 'upload')"
-          >
-            <span class="choice-label">{{ $t('sync.firstRun.upload') }}</span>
-            <span class="choice-desc">{{ $t('sync.firstRun.uploadDesc') }}</span>
-          </button>
-          <button
-            type="button"
-            class="secondary choice"
-            data-test="firstrun-discard"
-            :disabled="busy"
-            @click="confirming = true"
-          >
-            <span class="choice-label">{{ $t('sync.firstRun.discard') }}</span>
-            <span class="choice-desc">{{ $t('sync.firstRun.discardDesc') }}</span>
-          </button>
-          <button
-            type="button"
-            class="secondary choice"
-            data-test="firstrun-cancel"
-            :disabled="busy"
-            @click="emit('choose', null)"
-          >
-            <span class="choice-label">{{ $t('sync.firstRun.cancel') }}</span>
-            <span class="choice-desc">{{ $t('sync.firstRun.cancelDesc') }}</span>
-          </button>
-        </div>
-      </template>
+      <div class="choices">
+        <button
+          v-if="!switchedFrom"
+          type="button"
+          class="secondary choice"
+          data-test="firstrun-upload"
+          :disabled="busy"
+          @click="emit('choose', 'upload')"
+        >
+          <span class="choice-label">{{ $t('sync.firstRun.upload') }}</span>
+          <span class="choice-desc">{{ $t('sync.firstRun.uploadDesc') }}</span>
+        </button>
+        <button
+          type="button"
+          class="secondary choice"
+          data-test="firstrun-discard"
+          :disabled="busy"
+          @click="confirming = true"
+        >
+          <span class="choice-label">{{ $t('sync.firstRun.discard') }}</span>
+          <span class="choice-desc">{{ $t('sync.firstRun.discardDesc') }}</span>
+        </button>
+        <button
+          type="button"
+          class="secondary choice"
+          data-test="firstrun-cancel"
+          :disabled="busy"
+          @click="emit('choose', null)"
+        >
+          <span class="choice-label">{{ $t('sync.firstRun.cancel') }}</span>
+          <span class="choice-desc">{{ $t('sync.firstRun.cancelDesc') }}</span>
+        </button>
+      </div>
+    </template>
 
-      <template v-else>
-        <h2>{{ $t('sync.firstRun.confirmTitle') }}</h2>
-        <p class="muted">{{ $t('sync.firstRun.confirmMessage') }}</p>
-        <div class="actions">
-          <button
-            type="button"
-            class="secondary"
-            data-test="firstrun-back"
-            :disabled="busy"
-            @click="confirming = false"
-          >
-            {{ $t('sync.firstRun.back') }}
-          </button>
-          <button
-            type="button"
-            class="danger"
-            data-test="firstrun-confirm"
-            :disabled="busy"
-            @click="emit('choose', 'discard')"
-          >
-            {{ $t('sync.firstRun.confirmDiscard') }}
-          </button>
-        </div>
-      </template>
-    </div>
-  </div>
+    <template v-else>
+      <DialogTitle as="h2">{{ $t('sync.firstRun.confirmTitle') }}</DialogTitle>
+      <p class="muted">{{ $t('sync.firstRun.confirmMessage') }}</p>
+      <div class="actions">
+        <button
+          type="button"
+          class="secondary"
+          data-test="firstrun-back"
+          :disabled="busy"
+          @click="confirming = false"
+        >
+          {{ $t('sync.firstRun.back') }}
+        </button>
+        <button
+          type="button"
+          class="danger"
+          data-test="firstrun-confirm"
+          :disabled="busy"
+          @click="emit('choose', 'discard')"
+        >
+          {{ $t('sync.firstRun.confirmDiscard') }}
+        </button>
+      </div>
+    </template>
+  </AppDialog>
 </template>
 
 <style scoped>
-/* The same overlay as ConfirmDialog: above menus, below toasts. */
-.overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(20, 28, 44, 0.45);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 95;
-}
-.dialog {
-  max-width: 480px;
-  width: calc(100% - var(--space-8));
-}
-.dialog p {
+h2,
+p {
   margin: 0;
 }
 .choices {

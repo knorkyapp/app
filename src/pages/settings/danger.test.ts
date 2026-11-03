@@ -1,11 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { flushPromises, enableAutoUnmount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
 import { useAccountStore } from '@/stores/account'
 import { WaitingChangesError } from '@/composables/useAccountDataWipe'
 import Danger from './danger.vue'
+import { mountAttached } from '@/components/ui/dialogTesting'
 
 const wipeAccount = vi.hoisted(() => ({ run: vi.fn() }))
 vi.mock('@/composables/useAccountDataWipe', async (importOriginal) => ({
@@ -16,8 +17,11 @@ vi.mock('@/composables/useAccountDataWipe', async (importOriginal) => ({
 function mountDanger() {
   const pinia = createPinia()
   setActivePinia(pinia)
-  return mount(Danger, { global: { plugins: [pinia] } })
+  return mountAttached(Danger, { global: { plugins: [pinia] } })
 }
+
+// A dialog left mounted would still answer Escape and hold the focus.
+enableAutoUnmount(afterEach)
 
 describe('Settings › Danger Zone', () => {
   beforeEach(() => {
