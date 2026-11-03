@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { enableAutoUnmount } from '@vue/test-utils'
-import { mountAttached } from '@/components/ui/dialogTesting'
 import { createPinia, setActivePinia } from 'pinia'
 import { i18n } from '@/i18n'
 import { useClientsStore } from '@/stores/clients'
@@ -10,6 +9,8 @@ import { useSyncStore } from '@/stores/sync'
 import { useViewStore } from '@/stores/view'
 import type { Client, Project } from '@/domain/types'
 import ContextSwitcher from './ContextSwitcher.vue'
+import { mountAttached, pressEscape, settle } from '@/components/ui/dialogTesting'
+import { focusedText, openWithKeyboard, page, press } from '@/components/ui/menuTesting'
 
 // A dialog left mounted would still answer Escape and hold the focus.
 enableAutoUnmount(afterEach)
@@ -89,8 +90,9 @@ describe('ContextSwitcher', () => {
     expect(button.text()).toBe('Erstellen')
 
     await button.trigger('click')
-    expect(wrapper.find('[data-test="context-new-project"]').exists()).toBe(true)
-    expect(wrapper.find('[data-test="context-new-client"]').exists()).toBe(true)
+    await settle()
+    expect(page().find('[data-test="context-new-project"]').exists()).toBe(true)
+    expect(page().find('[data-test="context-new-client"]').exists()).toBe(true)
   })
 
   it('says it is loading, not "pick a client", while the clients are on their way', async () => {
@@ -103,7 +105,8 @@ describe('ContextSwitcher', () => {
     expect(button.text()).not.toContain('Create')
 
     await button.trigger('click')
-    const list = wrapper.find('[data-test="context-list"]')
+    await settle()
+    const list = page().find('[data-test="context-list"]')
     expect(list.find('[data-test="loading-hint"]').exists()).toBe(true)
   })
 
@@ -122,8 +125,9 @@ describe('ContextSwitcher', () => {
     useViewStore().selectClient('c1')
     const wrapper = mountIt()
     await wrapper.find('[data-test="context-toggle"]').trigger('click')
+    await settle()
 
-    const rows = wrapper.findAll(
+    const rows = page().findAll(
       '[data-test="context-list"] :is([data-test="context-client"], [data-test="context-project"])',
     )
     expect(rows.map((r) => r.text())).toEqual(['Acme'])
@@ -136,14 +140,20 @@ describe('ContextSwitcher', () => {
     useProjectsStore().lookup = new Map([[loose.id, loose]])
     const wrapper = mountIt()
     await wrapper.find('[data-test="context-toggle"]').trigger('click')
+    await settle()
 
-    expect(wrapper.findAll('.heading').map((h) => h.text())).toEqual(['Clients', 'Projects'])
-    const project = wrapper.find('[data-test="context-project"]')
+    expect(
+      page()
+        .findAll('[data-test="context-list"] .heading')
+        .map((h) => h.text()),
+    ).toEqual(['Clients', 'Projects'])
+    const project = page().get('[data-test="context-project"]')
     expect(project.text()).toBe('Internal')
     await project.trigger('click')
+    await settle()
 
     expect(useViewStore().selectedLooseProjectId).toBe('p4')
-    expect(wrapper.find('[data-test="context-list"]').exists()).toBe(false)
+    expect(page().find('[data-test="context-list"]').exists()).toBe(false)
   })
 
   it("opens the client's reports from the name, without opening the list", async () => {
@@ -157,7 +167,7 @@ describe('ContextSwitcher', () => {
     await label.trigger('click')
 
     expect(push).toHaveBeenCalledWith({ path: '/reports', query: { client: 'c1', project: 'p1' } })
-    expect(wrapper.find('[data-test="context-list"]').exists()).toBe(false)
+    expect(page().find('[data-test="context-list"]').exists()).toBe(false)
   })
 
   it('opens the reports of a project without a client from the name', async () => {
@@ -176,8 +186,9 @@ describe('ContextSwitcher', () => {
     const toggle = wrapper.find('[data-test="context-toggle"]')
     expect(toggle.attributes('aria-expanded')).toBe('false')
     await toggle.trigger('click')
+    await settle()
 
-    expect(wrapper.find('[data-test="context-list"]').exists()).toBe(true)
+    expect(page().find('[data-test="context-list"]').exists()).toBe(true)
     expect(toggle.attributes('aria-expanded')).toBe('true')
     expect(push).not.toHaveBeenCalled()
   })
@@ -186,15 +197,54 @@ describe('ContextSwitcher', () => {
     push.mockReset()
     const wrapper = mountIt()
     await wrapper.find('[data-test="context-label"]').trigger('click')
-    expect(wrapper.find('[data-test="context-list"]').exists()).toBe(true)
+    await settle()
+    expect(page().find('[data-test="context-list"]').exists()).toBe(true)
     expect(push).not.toHaveBeenCalled()
   })
 
-  it('closes on Escape', async () => {
+  it('closes on Escape, back on its arrow', async () => {
     const wrapper = mountIt()
-    await wrapper.find('[data-test="context-toggle"]').trigger('click')
-    await wrapper.find('[data-test="context-list"]').trigger('keydown', { key: 'Escape' })
-    expect(wrapper.find('[data-test="context-list"]').exists()).toBe(false)
+    const toggle = wrapper.get('[data-test="context-toggle"]').element
+    await openWithKeyboard(toggle)
+    pressEscape(document.activeElement!)
+    await settle()
+    expect(page().find('[data-test="context-list"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(toggle)
+  })
+
+  it('walks clients, projects and the two adds with the arrow keys, past the headings', async () => {
+    const loose = { ...SITE, id: 'p4', name: 'Internal', clientId: null }
+    useProjectsStore().items = [SITE, loose]
+    const wrapper = mountIt()
+    await openWithKeyboard(wrapper.get('[data-test="context-toggle"]').element)
+
+    expect(focusedText()).toBe('Acme')
+    press('ArrowDown')
+    expect(focusedText()).toBe('Internal')
+    press('ArrowDown')
+    expect(focusedText()).toBe('New project')
+    press('ArrowDown')
+    expect(focusedText()).toBe('New client')
+  })
+
+  it('gives the new project dialog the focus, and the arrow back after it', async () => {
+    const wrapper = mountIt()
+    const toggle = wrapper.get('[data-test="context-toggle"]').element
+    await openWithKeyboard(toggle)
+    press('End')
+    press('ArrowUp')
+    expect(focusedText()).toBe('New project')
+    press('Enter')
+    await settle()
+
+    const name = wrapper.get('[data-test="project-name-input"]').element
+    expect(page().find('[data-test="context-list"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(name)
+
+    pressEscape(name)
+    await settle()
+    expect(wrapper.find('[data-test="project-name-input"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(toggle)
   })
 
   it('offers a new project and a new client, even with nothing to list yet', async () => {
@@ -203,11 +253,13 @@ describe('ContextSwitcher', () => {
     useProjectsStore().items = []
     const wrapper = mountIt()
     await wrapper.find('[data-test="context-toggle"]').trigger('click')
-    expect(wrapper.find('[data-test="context-new-project"]').text()).toBe('New project')
-    await wrapper.find('[data-test="context-new-client"]').trigger('click')
+    await settle()
+    expect(page().get('[data-test="context-new-project"]').text()).toBe('New project')
+    await page().get('[data-test="context-new-client"]').trigger('click')
+    await settle()
 
     expect(push).toHaveBeenCalledWith('/clients/new')
-    expect(wrapper.find('[data-test="context-list"]').exists()).toBe(false)
+    expect(page().find('[data-test="context-list"]').exists()).toBe(false)
   })
 
   it('creates a project without a client and opens it', async () => {
@@ -219,7 +271,9 @@ describe('ContextSwitcher', () => {
     })
     const wrapper = mountIt()
     await wrapper.find('[data-test="context-toggle"]').trigger('click')
-    await wrapper.find('[data-test="context-new-project"]').trigger('click')
+    await settle()
+    await page().get('[data-test="context-new-project"]').trigger('click')
+    await settle()
     await wrapper.find('[data-test="project-name-input"]').setValue('Garden')
     await wrapper.find('[data-test="project-create"]').trigger('click')
     await new Promise((r) => setTimeout(r))

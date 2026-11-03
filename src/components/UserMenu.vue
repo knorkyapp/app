@@ -2,12 +2,20 @@
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import {
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRoot,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from 'reka-ui'
 import { CircleUser } from '@lucide/vue'
 import { useAccountStore } from '@/stores/account'
 import { useToastsStore } from '@/stores/toasts'
 import { openExternalWindow } from '@/utils/openExternal'
 import { ACCOUNT_CENTER_WINDOW, accountCenterUrl } from '@/auth/accountCenter'
 import SyncPendingDialog from '@/components/SyncPendingDialog.vue'
+import AppDropdownContent from '@/components/ui/AppDropdownContent.vue'
 
 // The phone's title bar, signed in: a user icon in place of the settings one,
 // opening the profile page (on the login server), Settings and Sign out. Signing out can be refused while changes wait
@@ -20,19 +28,13 @@ const open = ref(false)
 /** Password, username and email are changed on the login server's own page. */
 const profileUrl = computed(() => accountCenterUrl(account.effective.loginUrl))
 
-function close() {
-  open.value = false
-}
 function goProfile(url: string) {
-  close()
   void openExternalWindow(url, ACCOUNT_CENTER_WINDOW)
 }
 function goSettings() {
-  close()
-  router.push('/settings')
+  void router.push('/settings')
 }
 async function signOut(force = false) {
-  close()
   await account.signOut(force)
   if (!account.error) return
   // Settings → Account shows the error inline; out here, a toast says it.
@@ -42,50 +44,43 @@ async function signOut(force = false) {
 </script>
 
 <template>
-  <div class="user-menu" @keydown.escape="close">
-    <button
-      class="tb-icon-btn"
-      data-test="user-menu"
-      :title="$t('nav.accountMenu')"
-      :aria-label="$t('nav.accountMenu')"
-      aria-haspopup="menu"
-      :aria-expanded="open"
-      @click="open = !open"
-    >
-      <CircleUser :size="20" />
-    </button>
-
-    <div v-if="open" class="backdrop" @click="close" />
-    <ul v-if="open" class="dropdown" role="menu" data-test="user-menu-list">
-      <li class="who" data-test="user-menu-who">{{ account.label }}</li>
-      <li class="sep" role="separator" />
-      <li v-if="profileUrl">
-        <button
-          class="item"
-          role="menuitem"
+  <div class="user-menu">
+    <DropdownMenuRoot v-model:open="open">
+      <DropdownMenuTrigger
+        class="tb-icon-btn"
+        data-test="user-menu"
+        :title="$t('nav.accountMenu')"
+        :aria-label="$t('nav.accountMenu')"
+      >
+        <CircleUser :size="20" />
+      </DropdownMenuTrigger>
+      <!-- hangs from the bar's right edge, so it never runs off a narrow screen -->
+      <AppDropdownContent align="end" class="user-menu-list" data-test="user-menu-list">
+        <DropdownMenuLabel class="who" data-test="user-menu-who">{{
+          account.label
+        }}</DropdownMenuLabel>
+        <DropdownMenuSeparator class="app-menu-sep" />
+        <DropdownMenuItem
+          v-if="profileUrl"
+          class="app-menu-item"
           data-test="user-menu-profile"
-          @click="goProfile(profileUrl)"
+          @select="goProfile(profileUrl)"
         >
           {{ $t('settings.accountProfile') }}
-        </button>
-      </li>
-      <li>
-        <button class="item" role="menuitem" data-test="user-menu-settings" @click="goSettings">
+        </DropdownMenuItem>
+        <DropdownMenuItem class="app-menu-item" data-test="user-menu-settings" @select="goSettings">
           {{ $t('nav.settings') }}
-        </button>
-      </li>
-      <li>
-        <button
-          class="item danger"
-          role="menuitem"
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          class="app-menu-item danger"
           data-test="user-menu-sign-out"
           :disabled="account.busy"
-          @click="signOut()"
+          @select="signOut()"
         >
           {{ $t('settings.accountSignOut') }}
-        </button>
-      </li>
-    </ul>
+        </DropdownMenuItem>
+      </AppDropdownContent>
+    </DropdownMenuRoot>
 
     <SyncPendingDialog
       v-if="account.signOutPending !== null"
@@ -121,63 +116,18 @@ async function signOut(force = false) {
   background: var(--surface-hover);
   color: var(--text);
 }
-.backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 90;
-}
-/* hangs from the bar's right edge, so it never runs off a narrow screen */
-.dropdown {
-  position: absolute;
-  top: calc(100% + var(--space-1));
-  right: 0;
-  z-index: 91;
+</style>
+
+<style>
+.app-menu.user-menu-list {
   min-width: 200px;
-  max-width: calc(100vw - 2 * var(--space-2));
-  margin: 0;
-  padding: var(--space-1);
-  list-style: none;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  box-shadow: 0 8px 24px rgba(20, 30, 50, 0.18);
 }
-.who {
+.user-menu-list .who {
   padding: var(--space-2) var(--space-3);
   font-size: 0.8rem;
   color: var(--text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.item {
-  display: block;
-  width: 100%;
-  padding: var(--space-2) var(--space-3);
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.item:hover:not(:disabled) {
-  background: var(--surface-hover);
-}
-.item:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.item.danger {
-  color: var(--danger);
-}
-.item.danger:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--danger) 14%, transparent);
-}
-.sep {
-  height: 1px;
-  margin: var(--space-1) 0;
-  background: var(--border);
 }
 </style>

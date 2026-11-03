@@ -1,9 +1,14 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { __resetIsPhone } from '@/composables/useIsPhone'
 import type { Crumb } from '@/stores/breadcrumbs'
 import Breadcrumbs from './Breadcrumbs.vue'
+import { mountAttached, pressEscape, settle } from '@/components/ui/dialogTesting'
+import { focusedText, openWithKeyboard, page, press } from '@/components/ui/menuTesting'
+
+// A menu left mounted would still hold the page's pointer events and focus.
+enableAutoUnmount(afterEach)
 
 const router = createRouter({
   history: createMemoryHistory(),
@@ -42,7 +47,7 @@ function phone(on: boolean) {
 }
 
 async function mountTrail(items = TRAIL) {
-  const wrapper = mount(Breadcrumbs, { props: { items }, global: { plugins: [router] } })
+  const wrapper = mountAttached(Breadcrumbs, { props: { items }, global: { plugins: [router] } })
   await flushPromises()
   return wrapper
 }
@@ -73,22 +78,47 @@ describe('Breadcrumbs', () => {
     expect(shown(w)).toEqual(['…', 'October'])
 
     await w.find('[data-test="crumbs-more"]').trigger('click')
-    const menu = w.find('[data-test="crumbs-hidden"]')
+    await settle()
+    const menu = page().get('[data-test="crumbs-hidden"]')
     expect(menu.findAll('a').map((a) => [a.text(), a.attributes('href')])).toEqual([
       ['Clients', '/clients'],
       ['Acme', '/'],
       ['Dashboard', '/client'],
     ])
     await menu.find('a').trigger('click')
-    expect(w.find('[data-test="crumbs-hidden"]').exists()).toBe(false)
+    await settle()
+    expect(page().find('[data-test="crumbs-hidden"]').exists()).toBe(false)
   })
 
-  it('closes the "…" menu on Escape', async () => {
+  it('walks the hidden crumbs with the arrow keys, and closes on Escape back on the "…"', async () => {
     room(100)
     const w = await mountTrail()
-    await w.find('[data-test="crumbs-more"]').trigger('click')
-    await w.find('[data-test="breadcrumbs"]').trigger('keydown', { key: 'Escape' })
-    expect(w.find('[data-test="crumbs-hidden"]').exists()).toBe(false)
+    const more = w.get('[data-test="crumbs-more"]').element
+    await openWithKeyboard(more)
+    expect(focusedText()).toBe('Clients')
+    press('ArrowDown')
+    expect(focusedText()).toBe('Acme')
+
+    pressEscape(document.activeElement!)
+    await settle()
+    expect(page().find('[data-test="crumbs-hidden"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(more)
+  })
+
+  it('lists a hidden crumb without a page as a name, not a way to go', async () => {
+    room(100)
+    const w = await mountTrail([
+      { label: 'Workspaces' },
+      { label: 'Home', to: '/' },
+      { label: 'Edit' },
+    ])
+    await openWithKeyboard(w.get('[data-test="crumbs-more"]').element)
+    const items = page().findAll('[data-test="crumbs-hidden"] [role="menuitem"]')
+    expect(items.map((i) => [i.text(), i.attributes('aria-disabled') ?? null])).toEqual([
+      ['Workspaces', 'true'],
+      ['Home', null],
+    ])
+    expect(focusedText()).toBe('Home') // the arrow keys pass over it
   })
 
   it('marks only the page as current, not a crumb before it without a link', async () => {

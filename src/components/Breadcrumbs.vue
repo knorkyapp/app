@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { DropdownMenuItem, DropdownMenuRoot, DropdownMenuTrigger } from 'reka-ui'
 import { ChevronRight } from '@lucide/vue'
 import type { Crumb } from '@/stores/breadcrumbs'
 import { useIsPhone } from '@/composables/useIsPhone'
 import { trailAt, useBreadcrumbFit, withoutTitleBar } from '@/composables/useBreadcrumbFit'
+import AppDropdownContent from '@/components/ui/AppDropdownContent.vue'
 
 // Presentation only. What the trail says is decided by each page and carried by
 // the breadcrumbs store; the status bar is the one place this is rendered.
@@ -23,26 +25,34 @@ const pieces = computed<(Crumb | 'more')[]>(() => [
   ...(drawn.value.hidden.length ? (['more'] as const) : []),
   ...drawn.value.after,
 ])
-const open = ref(false)
 </script>
 
 <template>
-  <div class="trail" @keydown.escape="open = false">
+  <div class="trail">
     <nav ref="nav" class="breadcrumbs" :aria-label="$t('nav.breadcrumb')" data-test="breadcrumbs">
       <template v-for="(it, i) in pieces" :key="it === 'more' ? '…' : `${i}-${it.label}`">
-        <button
-          v-if="it === 'more'"
-          type="button"
-          class="crumb more"
-          data-test="crumbs-more"
-          aria-haspopup="menu"
-          :aria-expanded="open"
-          :aria-label="$t('nav.hiddenCrumbs')"
-          :title="$t('nav.hiddenCrumbs')"
-          @click="open = !open"
-        >
-          …
-        </button>
+        <!-- the list hangs above the bar, outside the trail that clips -->
+        <DropdownMenuRoot v-if="it === 'more'">
+          <DropdownMenuTrigger
+            class="crumb more"
+            data-test="crumbs-more"
+            :aria-label="$t('nav.hiddenCrumbs')"
+            :title="$t('nav.hiddenCrumbs')"
+          >
+            …
+          </DropdownMenuTrigger>
+          <AppDropdownContent side="top" class="hidden-list" data-test="crumbs-hidden">
+            <template v-for="crumb in drawn.hidden" :key="crumb.label">
+              <DropdownMenuItem v-if="crumb.to" as-child>
+                <RouterLink :to="crumb.to" class="app-menu-item">{{ crumb.label }}</RouterLink>
+              </DropdownMenuItem>
+              <!-- a step without a page of its own: named, not a way to go -->
+              <DropdownMenuItem v-else class="app-menu-item" disabled>
+                {{ crumb.label }}
+              </DropdownMenuItem>
+            </template>
+          </AppDropdownContent>
+        </DropdownMenuRoot>
         <RouterLink v-else-if="it.to && i < pieces.length - 1" :to="it.to" class="crumb">
           {{ it.label }}
         </RouterLink>
@@ -51,17 +61,6 @@ const open = ref(false)
         <ChevronRight v-if="i < pieces.length - 1" :size="12" class="sep" aria-hidden="true" />
       </template>
     </nav>
-    <template v-if="open">
-      <div class="backdrop" @click="open = false" />
-      <ul class="hidden-list" role="menu" data-test="crumbs-hidden">
-        <li v-for="it in drawn.hidden" :key="it.label" role="none">
-          <RouterLink v-if="it.to" :to="it.to" role="menuitem" @click="open = false">
-            {{ it.label }}
-          </RouterLink>
-          <span v-else role="menuitem">{{ it.label }}</span>
-        </li>
-      </ul>
-    </template>
   </div>
 </template>
 
@@ -119,40 +118,22 @@ const open = ref(false)
   color: var(--text-muted);
   flex: none;
 }
-.backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 90;
-}
-/* opens upwards: the trail sits in the bar at the bottom of the window */
-.hidden-list {
-  position: absolute;
-  bottom: calc(100% + var(--space-1));
-  left: 0;
-  z-index: 91;
+</style>
+
+<style>
+.app-menu.hidden-list {
   min-width: 10rem;
   max-width: min(20rem, calc(100vw - 2 * var(--space-4)));
-  margin: 0;
-  padding: var(--space-1);
-  list-style: none;
-  background: var(--surface);
-  border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: 0 6px 24px rgba(20, 30, 50, 0.18);
 }
-.hidden-list a,
-.hidden-list span {
-  display: block;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-sm);
-  color: var(--text);
+.hidden-list .app-menu-item {
   font-size: 0.85rem;
-  text-decoration: none;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.hidden-list a:hover {
-  background: var(--surface-hover);
+/* named like the others, only not a link */
+.hidden-list .app-menu-item[data-disabled] {
+  opacity: 1;
 }
 </style>

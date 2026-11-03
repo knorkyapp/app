@@ -6,7 +6,8 @@ import { i18n } from '@/i18n'
 import { useAccountStore } from '@/stores/account'
 import { useToastsStore } from '@/stores/toasts'
 import UserMenu from './UserMenu.vue'
-import { mountAttached } from '@/components/ui/dialogTesting'
+import { mountAttached, pressEscape, settle } from '@/components/ui/dialogTesting'
+import { focusedText, openWithKeyboard, page, press } from '@/components/ui/menuTesting'
 
 const opened: string[] = []
 vi.mock('@/utils/openExternal', () => ({
@@ -42,6 +43,12 @@ function setup() {
   return { wrapper, account, router }
 }
 
+async function openMenu(wrapper: ReturnType<typeof setup>['wrapper']) {
+  await wrapper.get('[data-test="user-menu"]').trigger('click')
+  await settle()
+}
+const list = () => page().find('[data-test="user-menu-list"]')
+
 // A dialog left mounted would still answer Escape and hold the focus.
 enableAutoUnmount(afterEach)
 
@@ -57,26 +64,26 @@ describe('UserMenu', () => {
 
   it('is closed until the user icon is clicked', async () => {
     const { wrapper } = setup()
-    expect(wrapper.find('[data-test="user-menu-list"]').exists()).toBe(false)
+    expect(list().exists()).toBe(false)
 
-    await wrapper.find('[data-test="user-menu"]').trigger('click')
+    await openMenu(wrapper)
 
-    const list = wrapper.find('[data-test="user-menu-list"]')
-    expect(list.exists()).toBe(true)
-    expect(list.text()).toContain('ada@example.com')
-    expect(wrapper.find('[data-test="user-menu-settings"]').text()).toBe('Settings')
-    expect(wrapper.find('[data-test="user-menu-sign-out"]').text()).toBe('Sign out')
+    const menu = list()
+    expect(menu.exists()).toBe(true)
+    expect(menu.text()).toContain('ada@example.com')
+    expect(page().get('[data-test="user-menu-settings"]').text()).toBe('Settings')
+    expect(page().get('[data-test="user-menu-sign-out"]').text()).toBe('Sign out')
   })
 
   it('goes to Settings and closes', async () => {
     const { wrapper, router } = setup()
-    await wrapper.find('[data-test="user-menu"]').trigger('click')
+    await openMenu(wrapper)
 
-    await wrapper.find('[data-test="user-menu-settings"]').trigger('click')
+    await page().get('[data-test="user-menu-settings"]').trigger('click')
     await flushPromises()
 
     expect(router.currentRoute.value.path).toBe('/settings')
-    expect(wrapper.find('[data-test="user-menu-list"]').exists()).toBe(false)
+    expect(list().exists()).toBe(false)
   })
 
   it("opens the login server's profile page and closes", async () => {
@@ -84,26 +91,27 @@ describe('UserMenu', () => {
     account.self = { loginUrl: 'http://localhost:3001/oidc', clientId: 'web', apiUrl: '' }
     account.mode = 'self'
     opened.length = 0
-    await wrapper.find('[data-test="user-menu"]').trigger('click')
+    await openMenu(wrapper)
 
-    const item = wrapper.find('[data-test="user-menu-profile"]')
+    const item = page().get('[data-test="user-menu-profile"]')
     expect(item.text()).toBe('Profile')
     await item.trigger('click')
+    await settle()
 
     expect(opened).toEqual(['account-center http://localhost:3001/account'])
-    expect(wrapper.find('[data-test="user-menu-list"]').exists()).toBe(false)
+    expect(list().exists()).toBe(false)
   })
 
   it('signs out and closes', async () => {
     const { wrapper, account } = setup()
     const signOut = vi.spyOn(account, 'signOut').mockResolvedValue()
-    await wrapper.find('[data-test="user-menu"]').trigger('click')
+    await openMenu(wrapper)
 
-    await wrapper.find('[data-test="user-menu-sign-out"]').trigger('click')
+    await page().get('[data-test="user-menu-sign-out"]').trigger('click')
     await flushPromises()
 
     expect(signOut).toHaveBeenCalledWith(false) // not forced: a refusal opens the upload guard
-    expect(wrapper.find('[data-test="user-menu-list"]').exists()).toBe(false)
+    expect(list().exists()).toBe(false)
   })
 
   it('shows the upload guard when changes still wait to upload', async () => {
@@ -111,12 +119,12 @@ describe('UserMenu', () => {
     vi.spyOn(account, 'signOut').mockImplementation(async () => {
       account.signOutPending = 3
     })
-    await wrapper.find('[data-test="user-menu"]').trigger('click')
+    await openMenu(wrapper)
 
-    await wrapper.find('[data-test="user-menu-sign-out"]').trigger('click')
+    await page().get('[data-test="user-menu-sign-out"]').trigger('click')
     await flushPromises()
 
-    expect(wrapper.find('[data-test="pending-overlay"]').exists()).toBe(true)
+    expect(page().find('[data-test="pending-overlay"]').exists()).toBe(true)
   })
 
   it('says so in a toast, in German, when signing out fails', async () => {
@@ -125,9 +133,9 @@ describe('UserMenu', () => {
     vi.spyOn(account, 'signOut').mockImplementation(async () => {
       account.error = 'network down'
     })
-    await wrapper.find('[data-test="user-menu"]').trigger('click')
+    await openMenu(wrapper)
 
-    await wrapper.find('[data-test="user-menu-sign-out"]').trigger('click')
+    await page().get('[data-test="user-menu-sign-out"]').trigger('click')
     await flushPromises()
 
     const messages = useToastsStore().items.map((t) => t.message)
@@ -137,10 +145,45 @@ describe('UserMenu', () => {
 
   it('closes on Escape', async () => {
     const { wrapper } = setup()
-    await wrapper.find('[data-test="user-menu"]').trigger('click')
+    await openMenu(wrapper)
 
-    await wrapper.find('[data-test="user-menu-list"]').trigger('keydown', { key: 'Escape' })
+    pressEscape(list().element)
+    await settle()
 
-    expect(wrapper.find('[data-test="user-menu-list"]').exists()).toBe(false)
+    expect(list().exists()).toBe(false)
+    expect(document.activeElement).toBe(wrapper.get('[data-test="user-menu"]').element)
+  })
+
+  it('walks its items with the arrow keys, from the keyboard', async () => {
+    const { wrapper } = setup()
+    await openWithKeyboard(wrapper.get('[data-test="user-menu"]').element)
+
+    expect(focusedText()).toBe('Profile') // the address above is a label, not an item
+    press('ArrowDown')
+    expect(focusedText()).toBe('Settings')
+    press('ArrowDown')
+    expect(focusedText()).toBe('Sign out')
+    press('ArrowDown')
+    expect(focusedText()).toBe('Profile') // round again
+  })
+
+  it('gives the focus to the upload guard, and back to the user icon after it', async () => {
+    const { wrapper, account } = setup()
+    vi.spyOn(account, 'signOut').mockImplementation(async () => {
+      account.signOutPending = 3
+    })
+    const trigger = wrapper.get('[data-test="user-menu"]').element
+    await openWithKeyboard(trigger)
+    press('End')
+    press('Enter')
+    await settle()
+
+    const guard = page().get('[data-test="pending-overlay"]').element
+    expect(guard.contains(document.activeElement)).toBe(true)
+
+    pressEscape(document.activeElement!)
+    await settle()
+    expect(account.signOutPending).toBeNull()
+    expect(document.activeElement).toBe(trigger)
   })
 })

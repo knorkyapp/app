@@ -1,123 +1,67 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import {
+  DropdownMenuItem,
+  DropdownMenuRoot,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from 'reka-ui'
 import { Ellipsis } from '@lucide/vue'
+import AppDropdownContent from '@/components/ui/AppDropdownContent.vue'
 
 const props = defineProps<{ workspaceId: string }>()
 const emit = defineEmits<{ 'add-project': []; 'add-client': [] }>()
-
-const open = ref(false)
-const triggerEl = ref<HTMLButtonElement | null>(null)
-const menuStyle = ref<{ top: string; left: string }>({ top: '0px', left: '0px' })
-
-const ESTIMATED_MENU_HEIGHT = 165
-const ESTIMATED_MENU_WIDTH = 220
-
-function positionMenu() {
-  if (!triggerEl.value) return
-  const r = triggerEl.value.getBoundingClientRect()
-  const openUpward = r.bottom + ESTIMATED_MENU_HEIGHT > window.innerHeight
-  // Left-align the menu to the trigger (opens rightward), clamped to the viewport.
-  // The trigger lives in the left sidebar, so right-aligning a menu wider than the
-  // trigger's x-offset would run it off the left edge of the screen.
-  const left = Math.max(8, Math.min(r.left, window.innerWidth - ESTIMATED_MENU_WIDTH - 8))
-  menuStyle.value = {
-    top: openUpward ? `${Math.max(4, r.top - ESTIMATED_MENU_HEIGHT - 4)}px` : `${r.bottom + 4}px`,
-    left: `${left}px`,
-  }
-}
-
-function onWindowChange() {
-  close()
-}
-
-function toggle() {
-  if (open.value) {
-    close()
-    return
-  }
-  positionMenu()
-  open.value = true
-  window.addEventListener('scroll', onWindowChange, true)
-  window.addEventListener('resize', onWindowChange)
-}
-function close() {
-  open.value = false
-  window.removeEventListener('scroll', onWindowChange, true)
-  window.removeEventListener('resize', onWindowChange)
-}
-function onAddProject() {
-  emit('add-project')
-  close()
-}
-function onAddClient() {
-  emit('add-client')
-  close()
-}
 </script>
 
 <template>
-  <div class="ws-menu" @keyup.escape="close">
-    <button
-      ref="triggerEl"
-      type="button"
-      class="trigger"
-      :data-test="`workspace-menu-${props.workspaceId}`"
-      :title="$t('workspace.menu')"
-      aria-haspopup="menu"
-      :aria-expanded="open"
-      @click.stop="toggle"
-    >
-      <Ellipsis :size="15" />
-    </button>
-
-    <Teleport to="body">
-      <div v-if="open" class="backdrop" @click.stop="close" />
-      <ul v-if="open" class="dropdown" role="menu" :style="menuStyle">
-        <li>
-          <button
-            type="button"
-            class="item"
-            data-test="ws-menu-add-project"
-            @click.stop="onAddProject"
-          >
-            {{ $t('workspace.addProject') }}
-          </button>
-        </li>
-        <li>
-          <button
-            type="button"
-            class="item"
-            data-test="ws-menu-add-client"
-            @click.stop="onAddClient"
-          >
-            {{ $t('client.add') }}
-          </button>
-        </li>
-        <li class="sep" role="separator" />
-        <li>
+  <div class="ws-menu">
+    <DropdownMenuRoot>
+      <!-- .stop: the trigger sits in the workspace's row, which a click, Enter or
+           Space would also pick and fold -->
+      <DropdownMenuTrigger
+        class="trigger"
+        :data-test="`workspace-menu-${props.workspaceId}`"
+        :title="$t('workspace.menu')"
+        :aria-label="$t('workspace.menu')"
+        @click.stop
+        @keydown.enter.stop
+        @keydown.space.stop
+      >
+        <Ellipsis :size="15" />
+      </DropdownMenuTrigger>
+      <AppDropdownContent class="ws-menu-list" data-test="ws-menu-list">
+        <DropdownMenuItem
+          class="app-menu-item"
+          data-test="ws-menu-add-project"
+          @select="emit('add-project')"
+        >
+          {{ $t('workspace.addProject') }}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          class="app-menu-item"
+          data-test="ws-menu-add-client"
+          @select="emit('add-client')"
+        >
+          {{ $t('client.add') }}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator class="app-menu-sep" />
+        <DropdownMenuItem as-child>
           <RouterLink
             :to="`/workspace/${props.workspaceId}/edit`"
-            class="item"
+            class="app-menu-item"
             data-test="ws-menu-settings"
-            @click="close"
           >
             {{ $t('workspace.settings') }}
           </RouterLink>
-        </li>
+        </DropdownMenuItem>
         <!-- most people have one workspace, so making another lives here and in
              Settings → Workspaces, not as a button of its own in the sidebar -->
-        <li>
-          <RouterLink
-            to="/workspaces/new"
-            class="item"
-            data-test="ws-menu-new-workspace"
-            @click="close"
-          >
+        <DropdownMenuItem as-child>
+          <RouterLink to="/workspaces/new" class="app-menu-item" data-test="ws-menu-new-workspace">
             {{ $t('workspace.new') }}
           </RouterLink>
-        </li>
-      </ul>
-    </Teleport>
+        </DropdownMenuItem>
+      </AppDropdownContent>
+    </DropdownMenuRoot>
   </div>
 </template>
 
@@ -143,43 +87,16 @@ function onAddClient() {
   background: var(--surface-hover);
   color: var(--text);
 }
-.backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 90;
-}
-.dropdown {
-  position: fixed;
-  z-index: 91;
-  min-width: 170px;
-  margin: 0;
-  padding: var(--space-1);
-  list-style: none;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  box-shadow: 0 8px 24px rgba(20, 30, 50, 0.18);
-}
-.item {
-  display: block;
-  width: 100%;
-  padding: var(--space-2) var(--space-3);
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  font-size: 0.82rem;
-  text-align: left;
-  text-decoration: none;
-  cursor: pointer;
-}
-.item:hover {
+.trigger[aria-expanded='true'] {
   background: var(--surface-hover);
+  color: var(--text);
 }
-.sep {
-  height: 1px;
-  margin: var(--space-1) 0;
-  background: var(--border);
+</style>
+
+<style>
+/* the sidebar's smaller type */
+.app-menu.ws-menu-list {
+  min-width: 170px;
+  font-size: 0.82rem;
 }
 </style>
