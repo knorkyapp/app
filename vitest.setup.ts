@@ -16,3 +16,7 @@ beforeEach(() => __setSyncBackend(signedOutBackend()))
 // jsdom has no pointer capture, which VueUse's swipe asks for on every press.
 // (Node-environment tests have no Element at all.)
 if (typeof Element !== 'undefined') Element.prototype.setPointerCapture ??= () => {}
+
+// jsdom does no layout, so it has no scrollIntoView either; Reka's listboxes
+// scroll the highlighted option into view on every arrow key.
+if (typeof Element !== 'undefined') Element.prototype.scrollIntoView ??= () => {}

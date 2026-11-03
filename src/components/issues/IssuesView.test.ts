@@ -1123,8 +1123,9 @@ describe('IssuesView', () => {
 
     const wrapper = await mountPage(provider(), pinia)
 
-    const select = wrapper.find<HTMLSelectElement>('[data-test="issue-project"]')
-    expect(select.element.value).toBe(second.id)
+    // the field shows the chosen project by name
+    const field = wrapper.find<HTMLInputElement>('[data-test="issue-project"]')
+    expect(field.element.value).toBe(second.name)
   })
 
   it('renders an error state instead of throwing when setup fails', async () => {
@@ -1144,7 +1145,7 @@ describe('IssuesView', () => {
 
     const wrapper = await mountPage(provider(), pinia)
 
-    const select = wrapper.find<HTMLSelectElement>('[data-test="issue-project"]')
-    expect(select.element.value).toBe(web.id)
+    const field = wrapper.find<HTMLInputElement>('[data-test="issue-project"]')
+    expect(field.element.value).toBe(web.name)
   })
 })

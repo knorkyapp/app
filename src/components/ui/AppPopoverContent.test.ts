@@ -7,6 +7,7 @@ import AppDialog from './AppDialog.vue'
 import { POPOVER_LAYER } from './layers'
 import { mountAttached, pressEscape, settle } from './dialogTesting'
 import { page } from './menuTesting'
+import { fakeLayout, popupLeft } from './layoutTesting'
 
 // A popup left mounted would still answer Escape and hold the focus.
 enableAutoUnmount(afterEach)
@@ -17,54 +18,6 @@ afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
-
-/** A phone of `width` px, where jsdom lays nothing out: the screen, the
- *  trigger's place on it and the popup's size, as a browser would give them. */
-function fakeLayout(width: number, triggerLeft: number, popWidth: number) {
-  // the popup follows its trigger as the page moves; nothing moves here
-  vi.stubGlobal(
-    'IntersectionObserver',
-    class {
-      observe() {}
-      disconnect() {}
-    },
-  )
-  const html = document.documentElement
-  Object.defineProperty(html, 'clientWidth', { configurable: true, get: () => width })
-  Object.defineProperty(html, 'clientHeight', { configurable: true, get: () => 640 })
-  undoLayout = () => {
-    // back to the prototype's
-    delete (html as { clientWidth?: number }).clientWidth
-    delete (html as { clientHeight?: number }).clientHeight
-  }
-  const size = (el: HTMLElement, w: number) =>
-    el.hasAttribute('data-reka-popper-content-wrapper') ? w : 0
-  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
-    this: HTMLElement,
-  ) {
-    return size(this, popWidth)
-  })
-  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
-    this: HTMLElement,
-  ) {
-    return size(this, 120)
-  })
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
-    this: HTMLElement,
-  ) {
-    const r = this.dataset.test === 'trigger' ? { x: triggerLeft, y: 10, w: 30, h: 30 } : null
-    return r
-      ? DOMRect.fromRect({ x: r.x, y: r.y, width: r.w, height: r.h })
-      : DOMRect.fromRect({ x: 0, y: 0, width: 0, height: 0 })
-  })
-}
-
-/** Where the popup's left edge ended up. */
-function popLeft() {
-  const wrapper = pop().element.parentElement as HTMLElement
-  const m = /translate\((-?[\d.]+)px/.exec(wrapper.style.transform)
-  return m ? Number(m[1]) : NaN
-}
 
 /** A popup with two things to reach in it, alone or inside a dialog. */
 function harness(inDialog: boolean) {
@@ -153,10 +106,15 @@ describe('AppPopoverContent', () => {
   })
 
   it('stays on a narrow screen, 8 px from its edge, when its trigger is at the edge', async () => {
-    fakeLayout(360, 320, 300)
+    undoLayout = fakeLayout({
+      width: 360,
+      anchorLeft: 320,
+      popWidth: 300,
+      isAnchor: (el) => el.dataset.test === 'trigger',
+    })
     const { wrapper } = await openPopup()
     // started at the trigger's left edge it would end at 620 px
-    expect(popLeft()).toBe(360 - 8 - 300)
+    expect(popupLeft(pop().element)).toBe(360 - 8 - 300)
     wrapper.unmount() // while the faked layout is still there for it to let go of
   })
 

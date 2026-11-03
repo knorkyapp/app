@@ -17,16 +17,19 @@ page.
   were away" question, which Escape never answers for you. It also covers
   the new API key, where the token is kept, the repository and customer
   pickers, the sync questions and the welcome screen, and the panels that
-  slide in from the side: a task's details, which Escape now closes too,
-  and the sync details. The update-in-progress notice and the "which data
-  to keep" question cannot be closed with Escape.
-  A click outside never closes the new API key, so you cannot lose it by accident.
+  slide in: a task's details, which Escape now closes too, the sync
+  details and, on a phone, the running timers. The update-in-progress
+  notice and the "which data to keep" question cannot be closed with
+  Escape. A click outside never closes the new API key, so you cannot lose
+  it by accident.
 - Menus work with the keyboard: the arrow keys move through their items,
   Home and End jump to the first and last, typing a letter goes to the
   item that starts with it, and Escape closes the menu and puts you back
-  on its button. This covers the title bar's menu, the workspace menu in
-  the sidebar and the hidden steps of the path in the status bar. A menu
-  near the edge of the window now stays fully on screen.
+  on its button. This covers the title bar's menu, the account menu, the
+  workspace menu in the sidebar, the client and project switcher in the
+  title bar on a phone, and the hidden steps of the path and the "more"
+  menu in the status bar. A menu near the edge of the window now stays
+  fully on screen.
 - The popups behave the same way: the running and recent tasks under the
   timer, today's total, a task's tags and the workspace, client and project
   choices of a new task and of the reports. Escape closes the popup alone,
@@ -40,12 +43,18 @@ page.
   the window buttons), the play and pause button of the running task and
   the floating player on a phone, the start, stop and done strips on a
   task, adding a task alongside and taking it out of a group, and the
-  settings cog and close button of the sidebar.
-  On a phone a tap just does its job, with no label in the way.
+  settings cog and close button of the sidebar. On a phone a tap just
+  does its job, with no label in the way, and a click or tap that opens
+  a dialog or menu leaves no label behind when it closes.
 - The switches between two or three options now work with the arrow keys:
   Graph and Calendar on Reports, Linear and GitHub on Issues, and Overview
   and Expert mode in the sync details. Tab goes to the switch, the arrow keys
   move between its options.
+- On Issues, the project a new task goes to is now a field you can type
+  in: type part of a project's name to narrow the list, pick with the
+  arrow keys and Enter, or press Escape to keep the one you had. In the
+  task picker of the reports and of adding time to a day, a screen reader
+  now hears which task is highlighted as you move through the results.
 
 ## 0.5.0 — 2026-11-02
 
