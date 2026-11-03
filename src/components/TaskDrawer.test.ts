@@ -1,6 +1,6 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, onTestFinished } from 'vitest'
 import { flushPromises, enableAutoUnmount } from '@vue/test-utils'
-import { mountAttached } from '@/components/ui/dialogTesting'
+import { mountAttached, pressEscape, pressTab, settle } from '@/components/ui/dialogTesting'
 import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
@@ -85,6 +85,96 @@ describe('TaskDrawer', () => {
     await flushPromises()
     expect(wrapper.emitted('close')).toHaveLength(1)
     expect(router.currentRoute.value.path).toBe('/task/t42/edit')
+  })
+})
+
+describe('TaskDrawer, the keyboard', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+
+  // the task's row, which opened the drawer
+  async function openFromRow(task = makeTask()) {
+    const row = document.createElement('button')
+    document.body.appendChild(row)
+    onTestFinished(() => row.remove())
+    row.focus()
+    const wrapper = mountDrawer(task)
+    await settle()
+    return { wrapper, row, drawer: wrapper.get('[data-test="task-drawer"]').element }
+  }
+
+  it('is a modal dialog named by its task', async () => {
+    const { drawer } = await openFromRow(makeTask({ title: 'Write the report' }))
+    expect(drawer.getAttribute('role')).toBe('dialog')
+    expect(drawer.getAttribute('aria-modal')).toBe('true')
+    const title = document.getElementById(drawer.getAttribute('aria-labelledby')!)
+    expect(title?.textContent).toBe('Write the report')
+  })
+
+  it('takes the focus and keeps Tab inside', async () => {
+    const { wrapper, drawer } = await openFromRow()
+    const first = wrapper.get<HTMLElement>('[data-test="drawer-open-full"]').element
+    expect(document.activeElement).toBe(first)
+    pressTab(first, { shift: true })
+    expect(drawer.contains(document.activeElement)).toBe(true)
+    expect(document.activeElement).not.toBe(first)
+    pressTab(document.activeElement!)
+    expect(document.activeElement).toBe(first)
+  })
+
+  it('closes on Escape and gives the focus back to the row', async () => {
+    const { wrapper, row } = await openFromRow()
+    pressEscape(document.activeElement!)
+    await settle()
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    // the parent removes it on close
+    wrapper.unmount()
+    await settle()
+    expect(document.activeElement).toBe(row)
+  })
+
+  it('closes on a click on the backdrop, not on one inside', async () => {
+    const { wrapper, drawer } = await openFromRow()
+    await wrapper.get('[data-test="drawer-title"]').trigger('click')
+    expect(wrapper.emitted('close')).toBeUndefined()
+    drawer.parentElement!.click()
+    expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+
+  it('closes only the time dialog opened from it on Escape', async () => {
+    __setRepository(createMemoryAdapter())
+    const { wrapper } = await openFromRow()
+    await wrapper.get('[data-test="task-total"]').trigger('click')
+    await settle()
+    expect(wrapper.find('[data-test="edit-time-modal"]').exists()).toBe(true)
+    pressEscape(document.activeElement!)
+    await settle()
+    expect(wrapper.find('[data-test="edit-time-modal"]').exists()).toBe(false)
+    expect(wrapper.emitted('close')).toBeUndefined()
+    __setRepository(null)
+  })
+
+  it('leaves Escape to the name being edited: it keeps the old name, the drawer stays', async () => {
+    const { wrapper } = await openFromRow()
+    await wrapper.get('[data-test="drawer-title"]').trigger('click')
+    const input = wrapper.get<HTMLTextAreaElement>('textarea[data-test="drawer-title"]')
+    await input.setValue('Renamed')
+    pressEscape(input.element)
+    await settle()
+    expect(wrapper.find('textarea[data-test="drawer-title"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="drawer-title"]').text()).toBe('Build')
+    expect(wrapper.emitted('close')).toBeUndefined()
+  })
+
+  it('leaves Escape to the description being edited: it puts the text back, the drawer stays', async () => {
+    const { wrapper } = await openFromRow()
+    await wrapper.get('[data-test="md-view"]').trigger('click')
+    const input = wrapper.get<HTMLTextAreaElement>('[data-test="md-input"]')
+    await input.setValue('scribbled over')
+    pressEscape(input.element)
+    await settle()
+    expect(wrapper.find('[data-test="md-input"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="md-view"]').text()).toBe('hello')
+    expect(wrapper.emitted('close')).toBeUndefined()
   })
 })
 

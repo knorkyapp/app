@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
+import { flushPromises, enableAutoUnmount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
@@ -10,6 +10,10 @@ import { useDeviceStore } from '@/stores/device'
 import { useProjectsStore } from '@/stores/projects'
 import { useSettingsStore } from '@/stores/settings'
 import FloatingPlayer from './FloatingPlayer.vue'
+import { mountAttached, pressEscape, pressTab, settle } from '@/components/ui/dialogTesting'
+
+// The sheet is a dialog: one left mounted would still answer Escape and hold the focus.
+enableAutoUnmount(afterEach)
 
 const router = createRouter({
   history: createMemoryHistory(),
@@ -22,14 +26,18 @@ const router = createRouter({
 let pinia: ReturnType<typeof createPinia>
 let alpha: string
 let clientId: string
-let wrapper: VueWrapper | null = null
 
 async function mountIt() {
-  wrapper = mount(FloatingPlayer, { global: { plugins: [pinia, router] } })
+  const wrapper = mountAttached(FloatingPlayer, { global: { plugins: [pinia, router] } })
   // what the app has loaded before this bar ever shows
   await Promise.all([useTasksStore().loadAll(), useProjectsStore().load(), useDeviceStore().load()])
   await flushPromises()
   return wrapper
+}
+
+/** The name a screen reader announces for a dialog: its title's text. */
+function nameOf(el: Element): string | undefined {
+  return document.getElementById(el.getAttribute('aria-labelledby') ?? '')?.textContent?.trim()
 }
 
 describe('FloatingPlayer', () => {
@@ -53,8 +61,6 @@ describe('FloatingPlayer', () => {
     setActivePinia(pinia)
     const timer = useTimerStore()
     if (timer.runningEntries.length > 0) await timer.stopAll()
-    wrapper?.unmount()
-    wrapper = null
   })
 
   it('shows nothing while there is no task to play', async () => {
@@ -188,10 +194,7 @@ describe('FloatingPlayer', () => {
     it("does not fold while the sheet's own list scrolls", async () => {
       await useDeviceStore().load()
       await useTimerStore().start(alpha, '')
-      wrapper = mount(FloatingPlayer, {
-        global: { plugins: [pinia, router] },
-        attachTo: document.body,
-      })
+      const wrapper = mountAttached(FloatingPlayer, { global: { plugins: [pinia, router] } })
       await Promise.all([useTasksStore().loadAll(), useProjectsStore().load()])
       await flushPromises()
       await wrapper.find('[data-test="floating-player-name"]').trigger('click')
@@ -231,7 +234,7 @@ describe('FloatingPlayer', () => {
 
       const rows = w.findAll('[data-test="running-row"]')
       expect(rows.map((r) => r.find('.row-name').text())).toEqual(['Alpha', 'Beta'])
-      expect(w.find('[data-test="running-sheet"]').attributes('aria-label')).toBe('Running timers')
+      expect(nameOf(w.find('[data-test="running-sheet"]').element)).toBe('Running timers')
     })
 
     it('does not open on a short drag, nor on a swipe down', async () => {
@@ -279,7 +282,7 @@ describe('FloatingPlayer', () => {
       await flushPromises()
 
       const sheet = w.find('[data-test="running-sheet"]')
-      expect(sheet.attributes('aria-label')).toBe('Paused timers')
+      expect(nameOf(sheet.element)).toBe('Paused timers')
       const rows = w.findAll('[data-test="paused-row"]')
       expect(rows.map((r) => r.find('.row-name').text())).toEqual(['Alpha', 'Beta'])
       expect(sheet.text()).not.toContain('No timer running')
@@ -362,6 +365,57 @@ describe('FloatingPlayer', () => {
       window.history.back()
       // another test's clean-up may pop first: wait for this pop, not any pop
       await vi.waitFor(() => expect(w.find('[data-test="running-sheet"]').exists()).toBe(false))
+    })
+
+    it('is a modal dialog that keeps Tab inside', async () => {
+      const w = await mountIt()
+      await w.get('[data-test="floating-player-name"]').trigger('click')
+      await settle()
+      const sheet = w.get('[data-test="running-sheet"]').element
+      expect(sheet.getAttribute('role')).toBe('dialog')
+      expect(sheet.getAttribute('aria-modal')).toBe('true')
+      const first = w.findAll<HTMLElement>('.row-name')[0].element
+      expect(document.activeElement).toBe(first)
+      // past "Stop all", the last control, Tab comes round to the first row
+      const last = w.get<HTMLElement>('[data-test="running-stop-all"]').element
+      last.focus()
+      pressTab(last)
+      expect(document.activeElement).toBe(first)
+      pressTab(first, { shift: true })
+      expect(document.activeElement).toBe(last)
+    })
+
+    it('closes on Escape and gives the focus back to the bar', async () => {
+      const w = await mountIt()
+      const name = w.get<HTMLElement>('[data-test="floating-player-name"]')
+      name.element.focus()
+      await name.trigger('click')
+      await settle()
+      pressEscape(document.activeElement!)
+      await settle()
+      expect(w.find('[data-test="running-sheet"]').exists()).toBe(false)
+      expect(document.activeElement).toBe(name.element)
+
+      // opened again by a swipe while the play button had the focus: back there
+      const toggle = w.get<HTMLElement>('[data-test="floating-player-toggle"]').element
+      toggle.focus()
+      await swipe(w.find('[data-test="floating-player"]'), 700, 600)
+      await settle()
+      expect(w.find('[data-test="running-sheet"]').exists()).toBe(true)
+      pressEscape(document.activeElement!)
+      await settle()
+      expect(document.activeElement).toBe(toggle)
+    })
+
+    it('closes on a tap on the backdrop, not on one inside', async () => {
+      const w = await mountIt()
+      await w.get('[data-test="floating-player-name"]').trigger('click')
+      await settle()
+      await w.get('.hint').trigger('click')
+      expect(w.find('[data-test="running-sheet"]').exists()).toBe(true)
+      await w.get('[data-test="running-sheet-scrim"]').trigger('click')
+      await settle()
+      expect(w.find('[data-test="running-sheet"]').exists()).toBe(false)
     })
   })
 })

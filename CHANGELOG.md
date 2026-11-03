@@ -16,8 +16,10 @@ page.
   list, a day's own time in the month plan, the task search and the "you
   were away" question, which Escape never answers for you. It also covers
   the new API key, where the token is kept, the repository and customer
-  pickers, the sync questions and the welcome screen. The update-in-progress
-  notice and the "which data to keep" question cannot be closed with Escape.
+  pickers, the sync questions and the welcome screen, and the panels that
+  slide in from the side: a task's details, which Escape now closes too,
+  and the sync details. The update-in-progress notice and the "which data
+  to keep" question cannot be closed with Escape.
   A click outside never closes the new API key, so you cannot lose it by accident.
 
 ## 0.5.0 — 2026-11-02

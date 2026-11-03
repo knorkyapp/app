@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { DialogTitle } from 'reka-ui'
 import { runsElsewhere, useTimerStore } from '@/stores/timer'
 import { useTasksStore } from '@/stores/tasks'
 import { useProjectsStore } from '@/stores/projects'
@@ -13,14 +14,16 @@ import { useSwipe } from '@/composables/useSwipe'
 import ElsewhereMark from './ElsewhereMark.vue'
 import LiveClock from '@/components/LiveClock.vue'
 import StopIcon from '@/components/icons/StopIcon.vue'
+import AppSheet from '@/components/ui/AppSheet.vue'
+import { SHEET_LAYER } from '@/components/ui/layers'
 import { clockNow } from '@/utils/clock'
 
 // The phone's running timers, in a sheet the floating bar opens: the task it
 // shows and every one tracked alongside it (the cards' plus button), each with
 // its live share and its own stop. While the group is paused, the tasks the
 // bar's play would resume instead, each with its own play and its total, and
-// Resume all. Slides up from the bar; swipe down, the backdrop or Back puts it
-// away.
+// Resume all. Slides up from the bar; swipe down, the backdrop, Escape or Back
+// puts it away.
 defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 
@@ -81,132 +84,100 @@ const swipe = useSwipe(head, { down: () => emit('close') })
 </script>
 
 <template>
-  <Transition name="sheet">
-    <div
-      v-if="open"
-      class="sheet-scrim"
-      data-test="running-sheet-scrim"
-      @click.self="emit('close')"
+  <AppSheet
+    side="bottom"
+    :open="open"
+    :z-index="SHEET_LAYER"
+    overlay-test="running-sheet-scrim"
+    data-test="running-sheet"
+    :style="{ transform: swipe.offset.value.y ? `translateY(${swipe.offset.value.y}px)` : '' }"
+    @close="emit('close')"
+  >
+    <!-- the swipe down lives on the head, so a long list still scrolls -->
+    <header ref="head" class="sheet-head">
+      <span class="grabber" aria-hidden="true" />
+      <DialogTitle as="h2" class="sheet-title">
+        {{ $t(paused ? 'top.pausedTitle' : 'top.runningTitle') }}
+      </DialogTitle>
+    </header>
+    <p v-if="timer.runningEntries.length > 1" class="hint">{{ $t('top.splitHint') }}</p>
+    <ul v-if="timer.runningEntries.length" class="rows">
+      <li v-for="e in timer.runningEntries" :key="e.id" class="row" data-test="running-row">
+        <span class="dot" :style="{ background: colorFor(e.taskId) }" />
+        <button
+          type="button"
+          class="row-name"
+          :title="$t('top.openTask')"
+          @click="openTask(e.taskId)"
+        >
+          {{ titleFor(e.taskId) }}
+          <ElsewhereMark v-if="runsElsewhere(e)" :entry="e" />
+        </button>
+        <LiveClock class="row-clock" :ms="timer.liveCreditedFor(e.id, now)" />
+        <button
+          type="button"
+          class="row-stop"
+          data-test="running-stop"
+          :title="$t('top.stopTimer')"
+          :aria-label="$t('top.stopTimer')"
+          @click="stopOne(e.id)"
+        >
+          <StopIcon :size="24" />
+        </button>
+      </li>
+    </ul>
+    <ul v-else-if="paused" class="rows">
+      <li v-for="id in controls.resumeIds" :key="id" class="row" data-test="paused-row">
+        <span class="dot hollow" :style="{ borderColor: colorFor(id) }" />
+        <button type="button" class="row-name" :title="$t('top.openTask')" @click="openTask(id)">
+          {{ titleFor(id) }}
+        </button>
+        <span class="row-total" :title="$t('tasks.totalTracked')">
+          <span class="sigma">Σ</span>{{ fmt.duration(taskTotalMs(id, now)) }}
+        </span>
+        <button
+          type="button"
+          class="row-play"
+          data-test="paused-play"
+          :title="$t('tasks.startTimer')"
+          :aria-label="$t('tasks.startTimer')"
+          @click="playOne(id)"
+        >
+          <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
+            <polygon
+              points="9,6.5 17.5,12 9,17.5"
+              stroke="currentColor"
+              stroke-width="2.4"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+      </li>
+    </ul>
+    <p v-else class="hint">{{ $t('top.noTimer') }}</p>
+    <button
+      v-if="controls.anyRunning && timer.runningEntries.length > 1"
+      type="button"
+      class="stop-all"
+      data-test="running-stop-all"
+      @click="stopAll"
     >
-      <section
-        class="sheet"
-        role="dialog"
-        aria-modal="true"
-        :aria-label="$t(paused ? 'top.pausedTitle' : 'top.runningTitle')"
-        data-test="running-sheet"
-        :style="{ transform: swipe.offset.value.y ? `translateY(${swipe.offset.value.y}px)` : '' }"
-      >
-        <!-- the swipe down lives on the head, so a long list still scrolls -->
-        <header ref="head" class="sheet-head">
-          <span class="grabber" aria-hidden="true" />
-          <h2 class="sheet-title">
-            {{ $t(paused ? 'top.pausedTitle' : 'top.runningTitle') }}
-          </h2>
-        </header>
-        <p v-if="timer.runningEntries.length > 1" class="hint">{{ $t('top.splitHint') }}</p>
-        <ul v-if="timer.runningEntries.length" class="rows">
-          <li v-for="e in timer.runningEntries" :key="e.id" class="row" data-test="running-row">
-            <span class="dot" :style="{ background: colorFor(e.taskId) }" />
-            <button
-              type="button"
-              class="row-name"
-              :title="$t('top.openTask')"
-              @click="openTask(e.taskId)"
-            >
-              {{ titleFor(e.taskId) }}
-              <ElsewhereMark v-if="runsElsewhere(e)" :entry="e" />
-            </button>
-            <LiveClock class="row-clock" :ms="timer.liveCreditedFor(e.id, now)" />
-            <button
-              type="button"
-              class="row-stop"
-              data-test="running-stop"
-              :title="$t('top.stopTimer')"
-              :aria-label="$t('top.stopTimer')"
-              @click="stopOne(e.id)"
-            >
-              <StopIcon :size="24" />
-            </button>
-          </li>
-        </ul>
-        <ul v-else-if="paused" class="rows">
-          <li v-for="id in controls.resumeIds" :key="id" class="row" data-test="paused-row">
-            <span class="dot hollow" :style="{ borderColor: colorFor(id) }" />
-            <button
-              type="button"
-              class="row-name"
-              :title="$t('top.openTask')"
-              @click="openTask(id)"
-            >
-              {{ titleFor(id) }}
-            </button>
-            <span class="row-total" :title="$t('tasks.totalTracked')">
-              <span class="sigma">Σ</span>{{ fmt.duration(taskTotalMs(id, now)) }}
-            </span>
-            <button
-              type="button"
-              class="row-play"
-              data-test="paused-play"
-              :title="$t('tasks.startTimer')"
-              :aria-label="$t('tasks.startTimer')"
-              @click="playOne(id)"
-            >
-              <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
-                <polygon
-                  points="9,6.5 17.5,12 9,17.5"
-                  stroke="currentColor"
-                  stroke-width="2.4"
-                  stroke-linejoin="round"
-                />
-              </svg>
-            </button>
-          </li>
-        </ul>
-        <p v-else class="hint">{{ $t('top.noTimer') }}</p>
-        <button
-          v-if="controls.anyRunning && timer.runningEntries.length > 1"
-          type="button"
-          class="stop-all"
-          data-test="running-stop-all"
-          @click="stopAll"
-        >
-          {{ $t('top.stopAll') }}
-        </button>
-        <button
-          v-if="paused && controls.resumeIds.length > 1"
-          type="button"
-          class="stop-all"
-          data-test="paused-resume-all"
-          @click="resumeAll"
-        >
-          {{ $t('top.resumeAll') }}
-        </button>
-      </section>
-    </div>
-  </Transition>
+      {{ $t('top.stopAll') }}
+    </button>
+    <button
+      v-if="paused && controls.resumeIds.length > 1"
+      type="button"
+      class="stop-all"
+      data-test="paused-resume-all"
+      @click="resumeAll"
+    >
+      {{ $t('top.resumeAll') }}
+    </button>
+  </AppSheet>
 </template>
 
 <style scoped src="./sheet.css"></style>
 <style scoped>
-.sheet-scrim {
-  position: fixed;
-  inset: 0;
-  z-index: 65; /* over the floating bar (45) and the sidebar panel (59) */
-  display: flex;
-  align-items: flex-end;
-  background: rgba(20, 28, 44, 0.35);
-}
-.sheet {
-  width: 100%;
-  max-height: 75vh;
-  overflow-y: auto;
-  padding: var(--space-2) var(--space-4) calc(var(--space-4) + var(--gutter));
-  background: var(--surface);
-  border-top: 1px solid var(--border);
-  border-radius: 16px 16px 0 0;
-  box-shadow: 0 -8px 24px rgba(20, 30, 50, 0.18);
-  transition: transform 0.12s ease;
-}
 .sheet-head {
   padding-top: var(--space-1);
   touch-action: none; /* the swipe down is ours, not the page's scroll */
@@ -232,30 +203,5 @@ const swipe = useSwipe(head, { down: () => emit('close') })
   width: 100%;
   margin-top: var(--space-3);
   min-height: 44px;
-}
-/* slides up from the bar, over a backdrop that fades in */
-.sheet-enter-active,
-.sheet-leave-active {
-  transition: background 0.28s ease;
-}
-.sheet-enter-active .sheet,
-.sheet-leave-active .sheet {
-  transition: transform 0.28s cubic-bezier(0.32, 0.72, 0, 1);
-}
-.sheet-enter-from,
-.sheet-leave-to {
-  background: transparent;
-}
-.sheet-enter-from .sheet,
-.sheet-leave-to .sheet {
-  transform: translateY(100%);
-}
-@media (prefers-reduced-motion: reduce) {
-  .sheet-enter-active,
-  .sheet-leave-active,
-  .sheet-enter-active .sheet,
-  .sheet-leave-active .sheet {
-    transition: none;
-  }
 }
 </style>

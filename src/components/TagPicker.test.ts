@@ -88,11 +88,13 @@ describe('TagPicker', () => {
     await wrapper.find('[data-test="tag-add-open"]').trigger('click')
     await wrapper.find('[data-test="tag-create-open"]').trigger('click')
     const name = wrapper.find('[data-test="tag-create-name"]')
-    name.element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-    await name.trigger('keyup', { key: 'Escape' })
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    name.element.dispatchEvent(escape)
     await flushPromises()
     expect(wrapper.find('[data-test="tag-create-row"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="tag-options"]').exists()).toBe(true)
+    // taken: the drawer around the picker does not close on it too
+    expect(escape.defaultPrevented).toBe(true)
     wrapper.unmount()
   })
 

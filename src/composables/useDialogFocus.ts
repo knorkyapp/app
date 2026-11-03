@@ -20,7 +20,13 @@ function focusedElement(): HTMLElement | null {
  *  `initialFocus` names what takes the focus on opening; without it, or when
  *  it returns nothing, Reka focuses the first thing Tab would reach. */
 export function useDialogFocus(initialFocus: () => InitialFocus | undefined) {
-  const opener = focusedElement()
+  let opener = focusedElement()
+
+  /** For a dialog that stays mounted while shut (AppSheet's `open`): notes the
+   *  opener again as it opens, before anything inside takes the focus. */
+  function noteOpener() {
+    opener = focusedElement()
+  }
 
   function onOpenAutoFocus(event: Event) {
     const target = initialFocus()?.()
@@ -36,5 +42,5 @@ export function useDialogFocus(initialFocus: () => InitialFocus | undefined) {
     if (opener?.isConnected) opener.focus()
   }
 
-  return { onOpenAutoFocus, onCloseAutoFocus }
+  return { onOpenAutoFocus, onCloseAutoFocus, noteOpener }
 }
