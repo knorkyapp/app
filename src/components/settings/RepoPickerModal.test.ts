@@ -1,6 +1,13 @@
-import { describe, it, expect } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { describe, it, expect, afterEach } from 'vitest'
+import { enableAutoUnmount } from '@vue/test-utils'
 import RepoPickerModal from './RepoPickerModal.vue'
+import { mountAttached, pressEscape, pressTab, settle } from '@/components/ui/dialogTesting'
+
+// A dialog left mounted would still answer Escape and hold the focus.
+enableAutoUnmount(afterEach)
+afterEach(() => {
+  document.body.innerHTML = ''
+})
 
 function repo(fullName: string, over: Record<string, unknown> = {}) {
   return { fullName, updatedAt: '2026-08-01T00:00:00.000Z', private: false, ...over }
@@ -14,7 +21,7 @@ const REPOS = [
 ]
 
 function picker(props: Partial<InstanceType<typeof RepoPickerModal>['$props']> = {}) {
-  return mount(RepoPickerModal, {
+  return mountAttached(RepoPickerModal, {
     props: {
       repos: REPOS,
       selected: [],
@@ -176,7 +183,9 @@ describe('RepoPickerModal', () => {
 
     it('closes on escape', async () => {
       const wrapper = picker()
-      await wrapper.find('[data-test="repo-picker-overlay"]').trigger('keyup.escape')
+      await settle()
+      pressEscape(wrapper.get('[data-test="repo-search"]').element)
+      await settle()
       expect(wrapper.emitted('close')).toHaveLength(1)
     })
 
@@ -212,6 +221,37 @@ describe('RepoPickerModal', () => {
     it('says when the token can reach nothing at all', () => {
       const wrapper = picker({ repos: [] })
       expect(wrapper.find('[data-test="repo-empty"]').text()).toContain('no repositories')
+    })
+  })
+
+  describe('keyboard', () => {
+    it('is a dialog named by its title, with the cursor in the search box', async () => {
+      const wrapper = picker()
+      await settle()
+      const dlg = document.querySelector('[role="dialog"]')!
+      expect(document.getElementById(dlg.getAttribute('aria-labelledby')!)?.textContent).toBe(
+        'Choose repositories',
+      )
+      expect(document.activeElement).toBe(wrapper.get('[data-test="repo-search"]').element)
+    })
+
+    it('keeps Tab inside, in both directions, and gives the focus back on closing', async () => {
+      const opener = document.createElement('button')
+      document.body.appendChild(opener)
+      opener.focus()
+      const wrapper = picker()
+      await settle()
+      const first = wrapper.get('[data-test="repo-picker-close"]').element as HTMLElement
+      const last = wrapper.get('[data-test="repo-picker-done"]').element as HTMLElement
+      last.focus()
+      pressTab(last)
+      expect(document.activeElement).toBe(first)
+      pressTab(first, { shift: true })
+      expect(document.activeElement).toBe(last)
+      pressEscape(last)
+      await settle()
+      wrapper.unmount()
+      expect(document.activeElement).toBe(opener)
     })
   })
 })

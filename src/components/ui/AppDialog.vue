@@ -31,6 +31,9 @@ const props = withDefaults(
     initialFocus?: InitialFocus
     /** `data-test` of the backdrop. */
     overlayTest?: string
+    /** A click on the backdrop closes the dialog (Escape always does). Off for
+     *  a dialog an accidental click would cost something: a key shown once. */
+    backdropCloses?: boolean
   }>(),
   {
     hiddenTitle: undefined,
@@ -39,6 +42,7 @@ const props = withDefaults(
     placement: 'center',
     initialFocus: undefined,
     overlayTest: undefined,
+    backdropCloses: true,
   },
 )
 const emit = defineEmits<{ close: [] }>()
@@ -63,7 +67,7 @@ function keepOpen(event: Event) {
       :class="`place-${placement}`"
       :style="{ zIndex }"
       :data-test="overlayTest"
-      @click.self="emit('close')"
+      @click.self="backdropCloses && emit('close')"
     >
       <!-- Reka points aria-describedby at a DialogDescription; without one, at nothing -->
       <DialogContent

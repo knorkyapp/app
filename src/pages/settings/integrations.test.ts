@@ -1,6 +1,7 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
+import { flushPromises, enableAutoUnmount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import { mountAttached } from '@/components/ui/dialogTesting'
 
 // keyed by account: the page holds one credential per provider, and a single
 // shared slot would let a test pass while the blocks wrote over each other
@@ -101,8 +102,11 @@ import { saveRepos } from '@/integrations/issues/githubRepos'
 import { APP_NAME, settingKey } from '@/config/app'
 import { i18n } from '@/i18n'
 
-const statusOf = (wrapper: ReturnType<typeof mount>, provider: string) =>
+const statusOf = (wrapper: ReturnType<typeof mountAttached>, provider: string) =>
   wrapper.find(`[data-source="${provider}"] [data-test="provider-status"]`)
+
+// A dialog left mounted would still answer Escape and hold the focus.
+enableAutoUnmount(afterEach)
 
 describe('Integrations settings', () => {
   beforeEach(() => {
@@ -123,7 +127,7 @@ describe('Integrations settings', () => {
 
   it('stores the token only after Linear accepts it', async () => {
     verify.mockResolvedValue({ ok: true, name: 'Dana' })
-    const wrapper = mount(Integrations)
+    const wrapper = mountAttached(Integrations)
     await flushPromises()
 
     await wrapper.find('[data-test="linear-token"]').setValue('lin_api_good')
@@ -136,7 +140,7 @@ describe('Integrations settings', () => {
 
   it('does not store a token Linear rejects', async () => {
     verify.mockResolvedValue({ ok: false, message: 'Authentication failed' })
-    const wrapper = mount(Integrations)
+    const wrapper = mountAttached(Integrations)
     await flushPromises()
 
     await wrapper.find('[data-test="linear-token"]').setValue('lin_api_bad')
@@ -156,7 +160,7 @@ describe('Integrations settings', () => {
   describe('once a token is stored', () => {
     it('states that one is stored instead of offering the field again', async () => {
       secrets.store.linear = 'lin_api_old'
-      const wrapper = mount(Integrations)
+      const wrapper = mountAttached(Integrations)
       await flushPromises()
 
       expect(wrapper.find('[data-test="linear-token"]').exists()).toBe(false)
@@ -167,7 +171,7 @@ describe('Integrations settings', () => {
     // width of the wider label, whatever the locale makes that
     it('puts both buttons in one row of their own', async () => {
       secrets.store.linear = 'lin_api_old'
-      const wrapper = mount(Integrations)
+      const wrapper = mountAttached(Integrations)
       await flushPromises()
 
       const actions = wrapper.find('[data-test="linear-actions"]')
@@ -180,7 +184,7 @@ describe('Integrations settings', () => {
     // there is nothing left to save: the credential is already there
     it('offers to test the integration rather than save it', async () => {
       secrets.store.linear = 'lin_api_old'
-      const wrapper = mount(Integrations)
+      const wrapper = mountAttached(Integrations)
       await flushPromises()
 
       const action = wrapper.find('[data-test="linear-save"]')
@@ -192,7 +196,7 @@ describe('Integrations settings', () => {
     it('tests the stored credential, not an empty field', async () => {
       secrets.store.linear = 'lin_api_old'
       verify.mockResolvedValue({ ok: true, name: 'Dana' })
-      const wrapper = mount(Integrations)
+      const wrapper = mountAttached(Integrations)
       await flushPromises()
 
       await wrapper.find('[data-test="linear-save"]').trigger('click')
@@ -208,7 +212,7 @@ describe('Integrations settings', () => {
     it('reports a stored token the provider now rejects', async () => {
       secrets.store.linear = 'lin_api_stale'
       verify.mockResolvedValue({ ok: false, message: 'Authentication failed' })
-      const wrapper = mount(Integrations)
+      const wrapper = mountAttached(Integrations)
       await flushPromises()
 
       await wrapper.find('[data-test="linear-save"]').trigger('click')
@@ -222,7 +226,7 @@ describe('Integrations settings', () => {
 
     it('offers the field again once the token is removed', async () => {
       secrets.store.linear = 'lin_api_old'
-      const wrapper = mount(Integrations)
+      const wrapper = mountAttached(Integrations)
       await flushPromises()
 
       await wrapper.find('[data-test="linear-remove"]').trigger('click')
@@ -237,7 +241,7 @@ describe('Integrations settings', () => {
     // credential that is not there would fail for a reason no one could act on
     it('falls back to the entry field when the credential has gone missing', async () => {
       secrets.store.linear = 'lin_api_old'
-      const wrapper = mount(Integrations)
+      const wrapper = mountAttached(Integrations)
       await flushPromises()
 
       secrets.store.linear = null
@@ -251,7 +255,7 @@ describe('Integrations settings', () => {
 
   it('removes a stored token', async () => {
     secrets.store.linear = 'lin_api_old'
-    const wrapper = mount(Integrations)
+    const wrapper = mountAttached(Integrations)
     await flushPromises()
 
     await wrapper.find('[data-test="linear-remove"]').trigger('click')
@@ -262,7 +266,7 @@ describe('Integrations settings', () => {
 
   it('shows the unavailable message instead of crashing when opening the page with no credential store', async () => {
     vi.mocked(getSecret).mockRejectedValueOnce(new SecretUnavailableError('no store'))
-    const wrapper = mount(Integrations)
+    const wrapper = mountAttached(Integrations)
     await flushPromises()
 
     expect(wrapper.find('[data-test="linear-unavailable"]').exists()).toBe(true)
@@ -275,7 +279,7 @@ describe('Integrations settings', () => {
   it('shows the unavailable message rather than throwing when removal fails because the store is unavailable', async () => {
     secrets.store.linear = 'lin_api_old'
     vi.mocked(deleteSecret).mockRejectedValueOnce(new SecretUnavailableError('no store'))
-    const wrapper = mount(Integrations)
+    const wrapper = mountAttached(Integrations)
     await flushPromises()
 
     await wrapper.find('[data-test="linear-remove"]').trigger('click')
@@ -287,7 +291,7 @@ describe('Integrations settings', () => {
 
   it('renders a rejected token and an unavailable credential store as distinct elements', async () => {
     verify.mockResolvedValue({ ok: false, message: 'Authentication failed' })
-    const rejected = mount(Integrations)
+    const rejected = mountAttached(Integrations)
     await flushPromises()
     await rejected.find('[data-test="linear-token"]').setValue('lin_api_bad')
     await rejected.find('[data-test="linear-save"]').trigger('click')
@@ -297,7 +301,7 @@ describe('Integrations settings', () => {
 
     verify.mockResolvedValue({ ok: true, name: 'Dana' })
     vi.mocked(setSecret).mockRejectedValueOnce(new SecretUnavailableError('no store'))
-    const unavailable = mount(Integrations)
+    const unavailable = mountAttached(Integrations)
     await flushPromises()
     await unavailable.find('[data-test="linear-token"]').setValue('lin_api_good')
     await unavailable.find('[data-test="linear-save"]').trigger('click')
@@ -313,14 +317,14 @@ describe('Integrations settings', () => {
   // service actually works, the one thing worth knowing without reading on.
   describe('the provider cards', () => {
     it('gives each provider its own card', async () => {
-      const wrapper = mount(Integrations)
+      const wrapper = mountAttached(Integrations)
       await flushPromises()
       expect(wrapper.findAll('[data-test="provider-card"]')).toHaveLength(5) // Linear, GitHub, Lexware Office, sevDesk, easybill
     })
 
     it('says which providers are connected, before any field is read', async () => {
       secrets.store.linear = 'lin_api_old'
-      const wrapper = mount(Integrations)
+      const wrapper = mountAttached(Integrations)
       await flushPromises()
 
       expect(statusOf(wrapper, 'linear').text()).toBe('Connected')
@@ -331,7 +335,7 @@ describe('Integrations settings', () => {
     // than left to be discovered by the search coming back empty.
     it('distinguishes a GitHub token with no repositories from no token at all', async () => {
       secrets.store.github = 'ghp_old'
-      const wrapper = mount(Integrations)
+      const wrapper = mountAttached(Integrations)
       await flushPromises()
 
       expect(statusOf(wrapper, 'github').text()).toBe('No repositories')
@@ -345,7 +349,7 @@ describe('Integrations settings', () => {
     // colour alone would leave the state unreadable to anyone who cannot tell
     // the tints apart
     it('carries the state in words, not only in colour', async () => {
-      const wrapper = mount(Integrations)
+      const wrapper = mountAttached(Integrations)
       await flushPromises()
       expect(statusOf(wrapper, 'linear').text()).toBeTruthy()
       expect(wrapper.find('[data-source="linear"]').attributes('data-state')).toBe('noToken')
@@ -353,7 +357,7 @@ describe('Integrations settings', () => {
 
     it('follows a token saved on this very page', async () => {
       verify.mockResolvedValue({ ok: true, name: 'Dana' })
-      const wrapper = mount(Integrations)
+      const wrapper = mountAttached(Integrations)
       await flushPromises()
       expect(statusOf(wrapper, 'linear').text()).toBe('Not connected')
 
@@ -368,7 +372,7 @@ describe('Integrations settings', () => {
   // What connecting an issue does to the task's title is one preference for
   // both providers, so it sits below the two cards rather than inside either.
   it('toggles the title cleanup, and stores it', async () => {
-    const wrapper = mount(Integrations)
+    const wrapper = mountAttached(Integrations)
     await useSettingsStore().load()
     await flushPromises()
 
@@ -382,7 +386,7 @@ describe('Integrations settings', () => {
   })
 
   it('reads the issue states of each tracker by default, and stores turning one off', async () => {
-    const wrapper = mount(Integrations)
+    const wrapper = mountAttached(Integrations)
     await useSettingsStore().load()
     await flushPromises()
 
@@ -401,7 +405,7 @@ describe('Integrations settings', () => {
   })
 
   it('adds the GitHub links from Linear by default, only while Linear’s states are read', async () => {
-    const wrapper = mount(Integrations)
+    const wrapper = mountAttached(Integrations)
     await useSettingsStore().load()
     await flushPromises()
 
@@ -421,7 +425,7 @@ describe('Integrations settings', () => {
 
   // The descriptions name a settings path; these are that path, one click away.
   it('links out to the page that issues each token', async () => {
-    const wrapper = mount(Integrations)
+    const wrapper = mountAttached(Integrations)
     await flushPromises()
 
     // Above the buttons and outside their row: getting the token is the step
@@ -457,7 +461,7 @@ describe('Integrations settings', () => {
     it('stores the GitHub token under its own account, leaving Linear alone', async () => {
       secrets.store.linear = 'lin_api_old'
       verifyGh.mockResolvedValue({ ok: true, name: 'dana' })
-      const wrapper = mount(Integrations)
+      const wrapper = mountAttached(Integrations)
       await flushPromises()
 
       await wrapper.find('[data-test="github-token"]').setValue('ghp_good')
@@ -471,7 +475,7 @@ describe('Integrations settings', () => {
 
     it('does not store a token GitHub rejects', async () => {
       verifyGh.mockResolvedValue({ ok: false, message: 'Authentication failed' })
-      const wrapper = mount(Integrations)
+      const wrapper = mountAttached(Integrations)
       await flushPromises()
 
       await wrapper.find('[data-test="github-token"]').setValue('ghp_bad')
@@ -485,7 +489,7 @@ describe('Integrations settings', () => {
     it('removes only the credential it was asked to remove', async () => {
       secrets.store.linear = 'lin_api_old'
       secrets.store.github = 'ghp_old'
-      const wrapper = mount(Integrations)
+      const wrapper = mountAttached(Integrations)
       await flushPromises()
 
       await wrapper.find('[data-test="github-remove"]').trigger('click')
@@ -499,7 +503,7 @@ describe('Integrations settings', () => {
     // search), so the page carries the repository picker next to the token,
     // and it follows the token that was just saved without a reload.
     it('offers the repository picker once a token is stored', async () => {
-      const wrapper = mount(Integrations)
+      const wrapper = mountAttached(Integrations)
       await flushPromises()
       expect(wrapper.find('[data-test="github-repos-notoken"]').exists()).toBe(true)
 
@@ -515,7 +519,7 @@ describe('Integrations settings', () => {
 
   describe('Lexware', () => {
     it('offers a Lexware card with its own token field', async () => {
-      const wrapper = mount(Integrations)
+      const wrapper = mountAttached(Integrations)
       await flushPromises()
 
       expect(wrapper.find('[data-source="lexware"]').exists()).toBe(true)
@@ -523,7 +527,7 @@ describe('Integrations settings', () => {
     })
 
     it('links to the Lexware key page above the save button', async () => {
-      const wrapper = mount(Integrations)
+      const wrapper = mountAttached(Integrations)
       await flushPromises()
 
       const html = wrapper.html()
@@ -537,7 +541,7 @@ describe('Integrations settings', () => {
   describe('sevDesk and easybill', () => {
     it('are not offered while their feature switch is off', async () => {
       vi.stubEnv('VITE_FEATURES', '')
-      const wrapper = mount(Integrations)
+      const wrapper = mountAttached(Integrations)
       await flushPromises()
       expect(wrapper.find('[data-source="sevdesk"]').exists()).toBe(false)
       expect(wrapper.find('[data-source="easybill"]').exists()).toBe(false)
@@ -545,7 +549,7 @@ describe('Integrations settings', () => {
     })
 
     it('offers a token card for each on the desktop', async () => {
-      const wrapper = mount(Integrations)
+      const wrapper = mountAttached(Integrations)
       await flushPromises()
 
       for (const id of ['sevdesk', 'easybill']) {
@@ -560,7 +564,7 @@ describe('Integrations settings', () => {
 
   it('disables Test and save once the credential store is known unavailable, but not for a rejected token', async () => {
     verify.mockResolvedValue({ ok: false, message: 'Authentication failed' })
-    const rejected = mount(Integrations)
+    const rejected = mountAttached(Integrations)
     await flushPromises()
     await rejected.find('[data-test="linear-token"]').setValue('lin_api_bad')
     await rejected.find('[data-test="linear-save"]').trigger('click')
@@ -568,7 +572,7 @@ describe('Integrations settings', () => {
     expect(rejected.find('[data-test="linear-save"]').attributes('disabled')).toBeUndefined()
 
     vi.mocked(getSecret).mockRejectedValueOnce(new SecretUnavailableError('no store'))
-    const unavailable = mount(Integrations)
+    const unavailable = mountAttached(Integrations)
     await flushPromises()
     await unavailable.find('[data-test="linear-token"]').setValue('lin_api_anything')
     expect(unavailable.find('[data-test="linear-save"]').attributes('disabled')).toBeDefined()
@@ -581,14 +585,14 @@ describe('Integrations settings', () => {
       verify.mockResolvedValue({ ok: true, name: 'Dana' })
     })
 
-    async function enter(wrapper: ReturnType<typeof mount>, token: string): Promise<void> {
+    async function enter(wrapper: ReturnType<typeof mountAttached>, token: string): Promise<void> {
       await wrapper.find('[data-test="linear-token"]').setValue(token)
       await wrapper.find('[data-test="linear-save"]').trigger('click')
       await flushPromises()
     }
 
     it('asks before storing, and keeps it in the keychain for "only this device"', async () => {
-      const wrapper = mount(Integrations, { attachTo: document.body })
+      const wrapper = mountAttached(Integrations, { attachTo: document.body })
       await flushPromises()
       await enter(wrapper, 'lin_api_good')
 
@@ -605,7 +609,7 @@ describe('Integrations settings', () => {
     })
 
     it('stores it in the account, sealed by the server, never in the keychain', async () => {
-      const wrapper = mount(Integrations)
+      const wrapper = mountAttached(Integrations)
       await flushPromises()
       await enter(wrapper, 'lin_api_good')
       await wrapper.find('[data-test="token-place-account"]').trigger('click')
@@ -619,7 +623,7 @@ describe('Integrations settings', () => {
     })
 
     it('stores nothing when the question is cancelled', async () => {
-      const wrapper = mount(Integrations)
+      const wrapper = mountAttached(Integrations)
       await flushPromises()
       await enter(wrapper, 'lin_api_good')
       await wrapper.find('[data-test="token-place-cancel"]').trigger('click')
@@ -634,7 +638,7 @@ describe('Integrations settings', () => {
     it('asks in German, too', async () => {
       i18n.global.locale.value = 'de'
       try {
-        const wrapper = mount(Integrations)
+        const wrapper = mountAttached(Integrations)
         await flushPromises()
         await enter(wrapper, 'lin_api_good')
 
@@ -649,7 +653,7 @@ describe('Integrations settings', () => {
 
     it('does not ask when the server cannot store tokens', async () => {
       server.available = false
-      const wrapper = mount(Integrations)
+      const wrapper = mountAttached(Integrations)
       await flushPromises()
       await enter(wrapper, 'lin_api_good')
 
@@ -659,7 +663,7 @@ describe('Integrations settings', () => {
 
     it('uses a token kept in the account by another device, and removes it there', async () => {
       server.keys.github = 'ghp_good'
-      const wrapper = mount(Integrations)
+      const wrapper = mountAttached(Integrations)
       await flushPromises()
 
       expect(wrapper.find('[data-test="github-stored"]').exists()).toBe(true)
@@ -683,7 +687,7 @@ describe('Integrations settings', () => {
     })
 
     it('leaves out Lexware, which needs the desktop', async () => {
-      const wrapper = mount(Integrations)
+      const wrapper = mountAttached(Integrations)
       await flushPromises()
 
       expect(wrapper.find('[data-source="lexware"]').exists()).toBe(false)
@@ -693,7 +697,7 @@ describe('Integrations settings', () => {
     })
 
     it('says the key is kept on the server', async () => {
-      const wrapper = mount(Integrations)
+      const wrapper = mountAttached(Integrations)
       await flushPromises()
 
       expect(wrapper.text()).toContain('stored encrypted on the server')
@@ -701,7 +705,7 @@ describe('Integrations settings', () => {
     })
 
     it('stores the key on the server without asking where, never in the keychain', async () => {
-      const wrapper = mount(Integrations)
+      const wrapper = mountAttached(Integrations)
       await flushPromises()
 
       await wrapper.find('[data-test="linear-token"]').setValue('  lin_api_good ')
@@ -716,7 +720,7 @@ describe('Integrations settings', () => {
     })
 
     it('stores a GitHub token on the server, too', async () => {
-      const wrapper = mount(Integrations)
+      const wrapper = mountAttached(Integrations)
       await flushPromises()
 
       await wrapper.find('[data-test="github-token"]').setValue('ghp_good')
@@ -729,7 +733,7 @@ describe('Integrations settings', () => {
     })
 
     it('says, in words of its own, when the service rejects the key', async () => {
-      const wrapper = mount(Integrations)
+      const wrapper = mountAttached(Integrations)
       await flushPromises()
 
       await wrapper.find('[data-test="linear-token"]').setValue('lin_api_bad')
@@ -744,7 +748,7 @@ describe('Integrations settings', () => {
 
     it('asks to sign in first while signed out', async () => {
       server.signedIn = false
-      const wrapper = mount(Integrations)
+      const wrapper = mountAttached(Integrations)
       await flushPromises()
 
       await wrapper.find('[data-test="linear-token"]').setValue('lin_api_good')
@@ -758,7 +762,7 @@ describe('Integrations settings', () => {
 
     it('removes the key from the server', async () => {
       server.keys.linear = 'lin_api_good'
-      const wrapper = mount(Integrations)
+      const wrapper = mountAttached(Integrations)
       await flushPromises()
 
       await wrapper.find('[data-test="linear-remove"]').trigger('click')

@@ -394,6 +394,16 @@ export const STATES = [
     ],
   },
   {
+    name: 'first sync: keep which data',
+    route: '/settings/account',
+    signsIn: true,
+    set: [SIGNED_IN, { target: 'store:account', key: 'firstRun', value: { switchedFrom: null } }],
+    reset: [
+      { target: 'store:account', key: 'firstRun', value: null },
+      { ...SIGNED_IN, value: null },
+    ],
+  },
+  {
     name: 'own sounds, one refused',
     route: '/settings/sounds',
     set: [
