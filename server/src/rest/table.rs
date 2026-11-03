@@ -110,7 +110,7 @@ pub fn routes() -> Vec<Route> {
             method: "POST",
             path: "/timers",
             tools: &["start_timer"],
-            summary: "Start tracking time on a task. Stops every other running timer unless keep_others_running is true; ends a running break; reopens a done task.",
+            summary: "Start tracking time on a task. mode \"split\" (the default) keeps the other timers and shares the time evenly between them; \"only\" stops every other running timer. Ends a running break; reopens a done task.",
             answer: "What it started and what it stopped.",
             input: Input::Body(schema::<StartTimer>),
             example: || json!({"started": {"task_id": "t1", "task": "Write invoice", "started_at": "2026-10-27T08:00:00.000Z"}, "stopped": [], "break_ended": null}),

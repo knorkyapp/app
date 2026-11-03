@@ -173,7 +173,7 @@ async fn start_timer_opens_an_entry_owned_by_the_assistant() {
 }
 
 #[tokio::test]
-async fn start_timer_stops_every_other_timer_with_its_shared_credit() {
+async fn only_stops_every_other_timer_with_its_shared_credit() {
     let h = McpHarness::start().await;
     let user = unique_user_id("mcp");
     let c = seed_catalog(&h, &user).await;
@@ -198,7 +198,11 @@ async fn start_timer_stops_every_other_timer_with_its_shared_credit() {
     let before = Utc::now();
     let seeded_hi = before - Duration::seconds(60);
     let answer = h
-        .call(&h.token(&user), "start_timer", json!({"task_id": target}))
+        .call(
+            &h.token(&user),
+            "start_timer",
+            json!({"task_id": target, "mode": "only"}),
+        )
         .await;
     let after = Utc::now();
 
@@ -226,7 +230,7 @@ async fn start_timer_stops_every_other_timer_with_its_shared_credit() {
 }
 
 #[tokio::test]
-async fn keep_others_running_starts_alongside() {
+async fn split_starts_alongside() {
     let h = McpHarness::start().await;
     let user = unique_user_id("mcp");
     let c = seed_catalog(&h, &user).await;
@@ -244,7 +248,7 @@ async fn keep_others_running_starts_alongside() {
         .call(
             &h.token(&user),
             "start_timer",
-            json!({"task_id": c.open, "keep_others_running": true}),
+            json!({"task_id": c.open, "mode": "split"}),
         )
         .await;
 
@@ -253,6 +257,102 @@ async fn keep_others_running_starts_alongside() {
     assert_eq!(open_entries_of(&h, &c.open).await.len(), 1);
     assert_eq!(answer.json["stopped"], json!([]));
     assert_eq!(open_count(&h, &user).await, 2);
+}
+
+/// Starts `c.open` with `args` while Task A runs on the desktop; how many
+/// timers run afterwards.
+async fn timers_after_start(args: Value) -> (ToolAnswer, i64) {
+    let h = McpHarness::start().await;
+    let user = unique_user_id("mcp");
+    let c = seed_catalog(&h, &user).await;
+    let a = add_task(&h, &c, "Task A").await;
+    h.inner
+        .upload_ok(
+            &c.device,
+            json!([running(1, &c.device, &new_id("entry"), &a, 10_000, 60)]),
+        )
+        .await;
+    let mut args = args;
+    args["task_id"] = json!(c.open);
+    let answer = h.call(&h.token(&user), "start_timer", args).await;
+    assert!(!answer.is_error, "{}", answer.text);
+    let open = open_count(&h, &user).await;
+    (answer, open)
+}
+
+#[tokio::test]
+async fn without_a_mode_the_other_timers_keep_running() {
+    let (answer, open) = timers_after_start(json!({})).await;
+    assert_eq!(answer.json["stopped"], json!([]));
+    assert_eq!(open, 2);
+}
+
+#[tokio::test]
+async fn the_old_keep_others_running_flag_still_works() {
+    let (stopping, open) = timers_after_start(json!({"keep_others_running": false})).await;
+    assert_eq!(stopping.json["stopped"].as_array().unwrap().len(), 1);
+    assert_eq!(open, 1);
+    let (_, open) = timers_after_start(json!({"keep_others_running": true})).await;
+    assert_eq!(open, 2);
+}
+
+#[tokio::test]
+async fn mode_wins_over_the_old_flag() {
+    let (_, open) = timers_after_start(json!({"mode": "only", "keep_others_running": true})).await;
+    assert_eq!(open, 1);
+}
+
+#[tokio::test]
+async fn an_unknown_mode_is_refused() {
+    let h = McpHarness::start().await;
+    let user = unique_user_id("mcp");
+    let c = seed_catalog(&h, &user).await;
+    let answer = h
+        .call(
+            &h.token(&user),
+            "start_timer",
+            json!({"task_id": c.open, "mode": "parallel"}),
+        )
+        .await;
+    assert!(answer.is_error, "{}", answer.text);
+    assert_eq!(open_count(&h, &user).await, 0);
+}
+
+#[tokio::test]
+async fn the_tool_offers_split_and_only_and_says_how_time_is_shared() {
+    let h = McpHarness::start().await;
+    let token = h.token(&unique_user_id("mcp"));
+    let list: Value = h
+        .rpc(
+            Some(&token),
+            json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    let tool = list["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["name"] == "start_timer")
+        .expect("start_timer is listed")
+        .clone();
+    let props = &tool["inputSchema"]["properties"];
+    assert!(props.get("keep_others_running").is_none(), "{props}");
+    let schema = tool["inputSchema"]["$defs"]["StartMode"].to_string();
+    for value in ["\"split\"", "\"only\""] {
+        assert!(schema.contains(value), "{value} missing: {schema}");
+    }
+    let says = tool["description"].as_str().unwrap();
+    for words in [
+        "30 minutes each",
+        "\"add\"",
+        "\"instead\"",
+        "ask the user first",
+    ] {
+        assert!(says.contains(words), "{words} missing: {says}");
+    }
 }
 
 #[tokio::test]
@@ -278,7 +378,7 @@ async fn starting_a_running_task_alongside_others_changes_nothing() {
         .call(
             &h.token(&user),
             "start_timer",
-            json!({"task_id": c.open, "keep_others_running": true}),
+            json!({"task_id": c.open, "mode": "split"}),
         )
         .await;
 
@@ -321,7 +421,11 @@ async fn starting_a_running_task_opens_no_second_entry_but_stops_the_others() {
     let before = Utc::now();
     let seeded_hi = before - Duration::seconds(60);
     let answer = h
-        .call(&h.token(&user), "start_timer", json!({"task_id": c.open}))
+        .call(
+            &h.token(&user),
+            "start_timer",
+            json!({"task_id": c.open, "mode": "only"}),
+        )
         .await;
     let after = Utc::now();
 
@@ -442,7 +546,7 @@ async fn the_assistants_own_running_entries_are_banked_at_the_old_share_before_a
         .call(
             &token,
             "start_timer",
-            json!({"task_id": b, "keep_others_running": true}),
+            json!({"task_id": b, "mode": "split"}),
         )
         .await;
     let after = Utc::now();
@@ -617,7 +721,7 @@ async fn stop_all_timers_stops_everything() {
         .call(
             &token,
             "start_timer",
-            json!({"task_id": c.open, "keep_others_running": true}),
+            json!({"task_id": c.open, "mode": "split"}),
         )
         .await;
     assert!(!mine.is_error, "{}", mine.text);
@@ -655,7 +759,7 @@ async fn get_running_timers_reports_credit_and_who_started_it() {
         .call(
             &token,
             "start_timer",
-            json!({"task_id": c.open, "keep_others_running": true}),
+            json!({"task_id": c.open, "mode": "split"}),
         )
         .await;
     assert!(!mine.is_error, "{}", mine.text);
@@ -787,7 +891,13 @@ async fn timer_tools_refuse_another_users_task() {
 /// Fires six `start_timer` calls at once, alternating `a` and `b`, and
 /// returns every answer.
 async fn six_starts_at_once(h: &McpHarness, token: &str, a: &str, b: &str) -> Vec<ToolAnswer> {
-    let start = |task: &str| h.call(token, "start_timer", json!({"task_id": task}));
+    let start = |task: &str| {
+        h.call(
+            token,
+            "start_timer",
+            json!({"task_id": task, "mode": "only"}),
+        )
+    };
     let (r1, r2, r3, r4, r5, r6) =
         tokio::join!(start(a), start(b), start(a), start(b), start(a), start(b));
     vec![r1, r2, r3, r4, r5, r6]

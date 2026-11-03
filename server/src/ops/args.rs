@@ -65,9 +65,37 @@ pub struct StartTimer {
     pub task_id: String,
     /// A note on the new time entry; default none.
     pub note: Option<String>,
-    /// Keep every other running timer running and track in parallel;
-    /// default false, which stops them.
+    /// What happens to the time of the other running timers; default
+    /// "split".
+    pub mode: Option<StartMode>,
+    /// The flag `mode` replaced, still read for clients that send it:
+    /// true is "split", false is "only". Left out of the schema.
+    #[schemars(skip)]
     pub keep_others_running: Option<bool>,
+}
+
+/// How `start_timer` treats the timers already running.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum StartMode {
+    /// Keep the other timers running and share the time evenly between all
+    /// running timers: two timers that run for one hour get 30 minutes each.
+    Split,
+    /// Only this task gets the time from now on: every other running
+    /// timer stops, in every app.
+    Only,
+}
+
+impl StartTimer {
+    /// Whether the other running timers keep running. Without a `mode`
+    /// (or the old flag) they do: nothing is stopped unless asked for.
+    pub fn keeps_others(&self) -> bool {
+        match (self.mode, self.keep_others_running) {
+            (Some(mode), _) => mode == StartMode::Split,
+            (None, Some(keep)) => keep,
+            (None, None) => true,
+        }
+    }
 }
 
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
