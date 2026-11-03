@@ -13,7 +13,17 @@ export type InitialFocus = () => Focusable | null | undefined
 function focusedElement(): HTMLElement | null {
   if (typeof document === 'undefined') return null
   const active = document.activeElement
-  return active instanceof HTMLElement && active !== document.body ? active : null
+  if (!(active instanceof HTMLElement) || active === document.body) return null
+  return menuTrigger(active) ?? active
+}
+
+/** A dialog opened from a menu item: the item goes with its menu, so the
+ *  focus goes back to the button that opened the menu. Reka names a menu's
+ *  list by its trigger (aria-labelledby). */
+function menuTrigger(el: HTMLElement): HTMLElement | null {
+  const menu = el.closest('[role="menu"]')
+  const triggerId = menu?.getAttribute('aria-labelledby')
+  return triggerId ? document.getElementById(triggerId) : null
 }
 
 /** Handlers for Reka's open-auto-focus and close-auto-focus events.

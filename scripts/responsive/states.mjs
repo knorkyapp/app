@@ -281,6 +281,31 @@ export const STATES = [
       { ...SIGNED_IN, value: null },
     ],
   },
+  // the dropdown menus of the phone's title and status bars: each must stay on
+  // the screen, its last item included
+  {
+    name: 'context switcher',
+    route: '/',
+    set: [{ target: 'ContextSwitcher.vue', key: 'open', value: true }],
+    reset: [{ target: 'ContextSwitcher.vue', key: 'open', value: false }],
+  },
+  {
+    name: 'status bar more menu',
+    route: '/',
+    set: [{ target: 'StatusBarMore.vue', key: 'open', value: true }],
+    reset: [{ target: 'StatusBarMore.vue', key: 'open', value: false }],
+  },
+  {
+    name: 'user menu',
+    route: '/',
+    signsIn: true,
+    // the menu is in the title bar only once signed in
+    set: [SIGNED_IN, { wait: 300 }, { target: 'UserMenu.vue', key: 'open', value: true }],
+    reset: [
+      { target: 'UserMenu.vue', key: 'open', value: false },
+      { ...SIGNED_IN, value: null },
+    ],
+  },
   {
     name: 'sync stuck: status bar',
     route: '/',

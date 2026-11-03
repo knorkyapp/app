@@ -2,12 +2,14 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
+import { DropdownMenuItem, DropdownMenuLabel, DropdownMenuRoot, DropdownMenuTrigger } from 'reka-ui'
 import { Check, ChevronDown, Plus } from '@lucide/vue'
 import { useContextSwitcher } from '@/composables/useContextSwitcher'
 import { useDataLoading } from '@/composables/useDataLoading'
 import { useNewLooseProject } from '@/composables/useNewLooseProject'
 import LoadingHint from '@/components/LoadingHint.vue'
 import ProjectModal from '@/components/ProjectModal.vue'
+import AppDropdownContent from '@/components/ui/AppDropdownContent.vue'
 import type { Project } from '@/domain/types'
 
 // The phone title bar, next to the menu button: the client being worked on (or
@@ -16,6 +18,8 @@ import type { Project } from '@/domain/types'
 // is enough to track time.
 const switcher = useContextSwitcher()
 const open = ref(false)
+/** The list hangs from the whole name-and-arrow, not from the arrow alone. */
+const anchor = ref<HTMLElement | null>(null)
 const loading = useDataLoading()
 const { t } = useI18n()
 const router = useRouter()
@@ -26,15 +30,12 @@ function close() {
   open.value = false
 }
 function pickClient(id: string) {
-  close()
   switcher.pickClient(id)
 }
 function pickProject(project: Project) {
-  close()
   switcher.pickProject(project)
 }
 function newProject() {
-  close()
   creatingProject.value = true
 }
 async function onNewProject(payload: { name: string; color: string }) {
@@ -42,7 +43,6 @@ async function onNewProject(payload: { name: string; color: string }) {
   await newLoose.create(payload)
 }
 function newClient() {
-  close()
   void router.push('/clients/new')
 }
 function onLabel() {
@@ -70,102 +70,90 @@ const labelTitle = computed(() => {
 </script>
 
 <template>
-  <div class="context" @keydown.escape="close">
-    <!-- two buttons, like GitHub: the name opens what is picked, the arrow the
-         list; with nothing picked the name has nowhere to go, so it opens the list -->
-    <div class="current">
-      <button
-        type="button"
-        class="label"
-        data-test="context-label"
-        :title="labelTitle"
-        @click="onLabel"
-      >
-        <span v-if="switcher.label.value" class="name">{{ switcher.label.value }}</span>
-        <span v-else class="placeholder">{{ placeholder }}</span>
-      </button>
-      <button
-        type="button"
-        class="toggle"
-        data-test="context-toggle"
-        aria-haspopup="menu"
-        :aria-expanded="open"
-        :aria-label="$t('nav.switchContext')"
-        :title="$t('nav.switchContext')"
-        @click="open = !open"
-      >
-        <ChevronDown :size="16" aria-hidden="true" />
-      </button>
-    </div>
+  <div class="context">
+    <DropdownMenuRoot v-model:open="open">
+      <!-- two buttons, like GitHub: the name opens what is picked, the arrow the
+           list; with nothing picked the name has nowhere to go, so it opens the list -->
+      <div ref="anchor" class="current">
+        <button
+          type="button"
+          class="label"
+          data-test="context-label"
+          :title="labelTitle"
+          @click="onLabel"
+        >
+          <span v-if="switcher.label.value" class="name">{{ switcher.label.value }}</span>
+          <span v-else class="placeholder">{{ placeholder }}</span>
+        </button>
+        <DropdownMenuTrigger
+          class="toggle"
+          data-test="context-toggle"
+          :aria-label="$t('nav.switchContext')"
+          :title="$t('nav.switchContext')"
+        >
+          <ChevronDown :size="16" aria-hidden="true" />
+        </DropdownMenuTrigger>
+      </div>
 
-    <div v-if="open" class="backdrop" @click="close" />
-    <ul v-if="open" class="list" role="menu" data-test="context-list">
-      <!-- what the sidebar lists: clients, then the projects without one -->
-      <li v-if="switcher.clients.value.length > 0" class="heading">{{ $t('nav.clients') }}</li>
-      <li v-for="client in switcher.clients.value" :key="client.id">
-        <button
-          type="button"
-          class="row"
-          role="menuitem"
-          data-test="context-client"
-          :aria-current="switcher.isCurrentClient(client.id)"
-          @click="pickClient(client.id)"
-        >
-          <span class="dot" :style="{ background: client.color }" />
-          <span class="text">{{ client.name }}</span>
-          <Check v-if="switcher.isCurrentClient(client.id)" :size="16" class="check" />
-        </button>
-      </li>
-      <li v-if="switcher.looseProjects.value.length > 0">
-        <p class="heading">{{ $t('nav.projects') }}</p>
-        <button
-          v-for="project in switcher.looseProjects.value"
-          :key="project.id"
-          type="button"
-          class="row"
-          role="menuitem"
-          data-test="context-project"
-          :aria-current="switcher.isCurrentProject(project)"
-          @click="pickProject(project)"
-        >
-          <span class="dot" :style="{ background: project.color }" />
-          <span class="text">{{ project.name }}</span>
-          <Check v-if="switcher.isCurrentProject(project)" :size="16" class="check" />
-        </button>
-      </li>
-      <li
-        v-if="
-          switcher.clients.value.length === 0 &&
-          switcher.looseProjects.value.length === 0 &&
-          (loading.workspaces.value || loading.clients.value)
-        "
-        class="loading-row"
+      <AppDropdownContent
+        :reference="anchor"
+        :side-offset="10"
+        class="context-list"
+        data-test="context-list"
       >
-        <LoadingHint />
-      </li>
-      <li class="adds">
-        <button
-          type="button"
-          class="row add"
-          role="menuitem"
-          data-test="context-new-project"
-          @click="newProject"
+        <!-- what the sidebar lists: clients, then the projects without one -->
+        <template v-if="switcher.clients.value.length > 0">
+          <DropdownMenuLabel class="heading">{{ $t('nav.clients') }}</DropdownMenuLabel>
+          <DropdownMenuItem
+            v-for="client in switcher.clients.value"
+            :key="client.id"
+            class="row"
+            data-test="context-client"
+            :aria-current="switcher.isCurrentClient(client.id)"
+            @select="pickClient(client.id)"
+          >
+            <span class="dot" :style="{ background: client.color }" />
+            <span class="text">{{ client.name }}</span>
+            <Check v-if="switcher.isCurrentClient(client.id)" :size="16" class="check" />
+          </DropdownMenuItem>
+        </template>
+        <template v-if="switcher.looseProjects.value.length > 0">
+          <DropdownMenuLabel class="heading">{{ $t('nav.projects') }}</DropdownMenuLabel>
+          <DropdownMenuItem
+            v-for="project in switcher.looseProjects.value"
+            :key="project.id"
+            class="row"
+            data-test="context-project"
+            :aria-current="switcher.isCurrentProject(project)"
+            @select="pickProject(project)"
+          >
+            <span class="dot" :style="{ background: project.color }" />
+            <span class="text">{{ project.name }}</span>
+            <Check v-if="switcher.isCurrentProject(project)" :size="16" class="check" />
+          </DropdownMenuItem>
+        </template>
+        <div
+          v-if="
+            switcher.clients.value.length === 0 &&
+            switcher.looseProjects.value.length === 0 &&
+            (loading.workspaces.value || loading.clients.value)
+          "
+          class="loading-row"
         >
-          <Plus :size="16" aria-hidden="true" />
-          <span class="text">{{ $t('nav.newProject') }}</span>
-        </button>
-        <button
-          type="button"
-          class="row add"
-          role="menuitem"
-          data-test="context-new-client"
-          @click="newClient"
-        >
-          <Plus :size="16" aria-hidden="true" />
-          <span class="text">{{ $t('nav.newClient') }}</span>
-        </button>
-      </li>
-    </ul>
+          <LoadingHint />
+        </div>
+        <div class="adds">
+          <DropdownMenuItem class="row add" data-test="context-new-project" @select="newProject">
+            <Plus :size="16" aria-hidden="true" />
+            <span class="text">{{ $t('nav.newProject') }}</span>
+          </DropdownMenuItem>
+          <DropdownMenuItem class="row add" data-test="context-new-client" @select="newClient">
+            <Plus :size="16" aria-hidden="true" />
+            <span class="text">{{ $t('nav.newClient') }}</span>
+          </DropdownMenuItem>
+        </div>
+      </AppDropdownContent>
+    </DropdownMenuRoot>
     <ProjectModal
       v-if="creatingProject"
       :title="$t('nav.newProject')"
@@ -232,30 +220,9 @@ const labelTitle = computed(() => {
   color: var(--text-muted);
   font-weight: 500;
 }
-.backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 90;
-}
-/* hangs under the title bar, phone-wide less a margin, and scrolls when long */
-.list {
-  position: fixed;
-  top: calc(50px + var(--space-1));
-  left: var(--space-2);
-  right: var(--space-2);
-  z-index: 91;
-  max-height: 70vh;
-  overflow-y: auto;
-  margin: 0;
-  padding: var(--space-1);
-  list-style: none;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: 0 8px 24px rgba(20, 30, 50, 0.18);
-}
 .row {
   display: flex;
+  outline: none;
   align-items: center;
   gap: var(--space-2);
   width: 100%;
@@ -269,7 +236,7 @@ const labelTitle = computed(() => {
   text-align: left;
   cursor: pointer;
 }
-.row:hover {
+.row[data-highlighted] {
   background: var(--surface-hover);
 }
 .row[aria-current='true'] {
@@ -322,5 +289,14 @@ const labelTitle = computed(() => {
 }
 .loading-row {
   padding: var(--space-2) var(--space-3);
+}
+</style>
+
+<style>
+/* phone-wide less a margin under the title bar, and scrolls when long */
+.app-menu.context-list {
+  width: calc(100vw - 2 * var(--space-2));
+  max-height: min(70vh, var(--reka-dropdown-menu-content-available-height));
+  border-radius: var(--radius);
 }
 </style>

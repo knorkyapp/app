@@ -21,6 +21,12 @@ page.
   and the sync details. The update-in-progress notice and the "which data
   to keep" question cannot be closed with Escape.
   A click outside never closes the new API key, so you cannot lose it by accident.
+- Menus work with the keyboard: the arrow keys move through their items,
+  Home and End jump to the first and last, typing a letter goes to the
+  item that starts with it, and Escape closes the menu and puts you back
+  on its button. This covers the title bar's menu, the workspace menu in
+  the sidebar and the hidden steps of the path in the status bar. A menu
+  near the edge of the window now stays fully on screen.
 
 ## 0.5.0 — 2026-11-02
 

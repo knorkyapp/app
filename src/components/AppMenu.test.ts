@@ -1,7 +1,13 @@
-import { describe, it, expect } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { describe, it, expect, afterEach } from 'vitest'
+import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
+import { i18n } from '@/i18n'
 import AppMenu from './AppMenu.vue'
+import { mountAttached, pressEscape, settle } from '@/components/ui/dialogTesting'
+import { openWithKeyboard, page } from '@/components/ui/menuTesting'
+
+// A menu left mounted would still hold the page's pointer events and focus.
+enableAutoUnmount(afterEach)
 
 const router: Router = createRouter({
   history: createMemoryHistory(),
@@ -11,20 +17,45 @@ const router: Router = createRouter({
   ],
 })
 
+const list = () => page().find('[data-test="app-menu-list"]')
+
 describe('AppMenu', () => {
-  it('toggles the menu and navigates to settings', async () => {
-    const wrapper = mount(AppMenu, { global: { plugins: [router] } })
+  afterEach(() => {
+    i18n.global.locale.value = 'en'
+  })
+
+  it('opens the menu and navigates to settings', async () => {
+    const wrapper = mountAttached(AppMenu, { global: { plugins: [router] } })
     await router.isReady()
 
-    expect(wrapper.find('[data-test="app-menu-list"]').exists()).toBe(false)
+    expect(list().exists()).toBe(false)
     await wrapper.find('[data-test="app-menu"]').trigger('click')
-    expect(wrapper.find('[data-test="app-menu-list"]').exists()).toBe(true)
+    await settle()
+    expect(list().exists()).toBe(true)
     // Quit is desktop-only — hidden on web
-    expect(wrapper.find('[data-test="menu-quit"]').exists()).toBe(false)
+    expect(page().find('[data-test="menu-quit"]').exists()).toBe(false)
 
-    await wrapper.find('[data-test="menu-settings"]').trigger('click')
+    await page().get('[data-test="menu-settings"]').trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.path).toBe('/settings')
-    expect(wrapper.find('[data-test="app-menu-list"]').exists()).toBe(false) // closes after
+    expect(list().exists()).toBe(false) // closes after
+  })
+
+  it('names its icon button, in German too', () => {
+    i18n.global.locale.value = 'de'
+    const wrapper = mountAttached(AppMenu, { global: { plugins: [router] } })
+    expect(wrapper.get('[data-test="app-menu"]').attributes('aria-label')).toBe('Menü')
+  })
+
+  it('closes on Escape, back on its button', async () => {
+    const wrapper = mountAttached(AppMenu, { global: { plugins: [router] } })
+    const trigger = wrapper.get('[data-test="app-menu"]').element
+    await openWithKeyboard(trigger)
+    expect(document.activeElement).toBe(page().get('[data-test="menu-settings"]').element)
+
+    pressEscape(document.activeElement!)
+    await settle()
+    expect(list().exists()).toBe(false)
+    expect(document.activeElement).toBe(trigger)
   })
 })
