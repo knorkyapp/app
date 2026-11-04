@@ -56,6 +56,10 @@ pub const PROFILE_ENV: &str = concat!(env!("APP_IDENTITY_SLUG_UPPER"), "_PROFILE
 /// of opening the system browser, so a test harness can drive the sign-in.
 pub const AUTH_URL_FILE_ENV: &str = concat!(env!("APP_IDENTITY_SLUG_UPPER"), "_AUTH_URL_FILE");
 
+/// Debug builds only: makes this build a single instance too, as a release
+/// build always is, e.g. `KNORKY_SINGLE_INSTANCE=1`, to try that rule out.
+pub const SINGLE_INSTANCE_ENV: &str = concat!(env!("APP_IDENTITY_SLUG_UPPER"), "_SINGLE_INSTANCE");
+
 /// The value of a debug-only variable. Always `None` in a release build, so a
 /// variable left in someone's environment can never change a shipped app.
 pub fn debug_env(name: &str) -> Option<String> {
@@ -63,6 +67,17 @@ pub fn debug_env(name: &str) -> Option<String> {
         return None;
     }
     std::env::var(name).ok().filter(|v| !v.trim().is_empty())
+}
+
+/// Whether a second launch hands over to the running app and exits. A debug
+/// build leaves this off: it must start next to the installed app, and next
+/// to another debug build on a scratch database (`DB_PATH_OVERRIDE_ENV`).
+pub fn enforces_single_instance() -> bool {
+    single_instance_rule(cfg!(debug_assertions), debug_env(SINGLE_INSTANCE_ENV))
+}
+
+fn single_instance_rule(debug_build: bool, switch: Option<String>) -> bool {
+    !debug_build || switch.is_some()
 }
 
 /// The credential-store service: the bundle identifier, or under a test
@@ -147,6 +162,13 @@ mod tests {
         assert_eq!(setting_key!("dbPath"), format!("{APP_SLUG}.dbPath"));
         assert_eq!(SYNC_STATUS_EVENT, format!("{APP_SLUG}://sync-status"));
         assert_eq!(PROFILE_ENV, format!("{}_PROFILE", APP_SLUG.to_uppercase()));
+    }
+
+    #[test]
+    fn only_a_release_build_is_a_single_instance_unless_switched_on() {
+        assert!(single_instance_rule(false, None));
+        assert!(!single_instance_rule(true, None));
+        assert!(single_instance_rule(true, Some("1".into())));
     }
 
     #[test]

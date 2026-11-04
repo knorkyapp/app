@@ -55,6 +55,9 @@ page.
   arrow keys and Enter, or press Escape to keep the one you had. In the
   task picker of the reports and of adding time to a day, a screen reader
   now hears which task is highlighted as you move through the results.
+- The app runs only once. Starting it again while it runs, even when it is
+  closed to the tray, opens the window you already have instead of a second
+  copy.
 
 ## 0.5.0 — 2026-11-02
 

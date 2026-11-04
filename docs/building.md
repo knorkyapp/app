@@ -66,6 +66,14 @@ signed in as the same account. The first `pnpm tauri dev` after a clean
 checkout can show a blank window for a minute while Vite transforms the app
 for the first time.
 
+### One running copy
+
+A release build runs only once: a second launch brings the running window to
+the front and exits. A debug build skips this rule, so it can start next to the
+installed app and next to another debug build. To try the rule in a debug
+build, set `KNORKY_SINGLE_INSTANCE=1`. Set `KNORKY_DB_PATH` and `KNORKY_PROFILE`
+as well, so the run does not touch your real data or sign-in.
+
 ### Sample data
 
 On the dev server, open it with `?seed` in the address
