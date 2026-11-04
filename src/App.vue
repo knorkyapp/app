@@ -23,6 +23,7 @@ import { useIsPhone } from '@/composables/useIsPhone'
 import { useTrayIndicator } from '@/composables/useTrayIndicator'
 import { useTabIndicator } from '@/composables/useTabIndicator'
 import { useTrayLabels } from '@/composables/useTrayLabels'
+import { useLongTimerNotice } from '@/composables/useLongTimerNotice'
 import { useKeymap } from '@/composables/useKeymap'
 import { useBackupScheduler } from '@/composables/useBackupScheduler'
 import { usePendingLinkFill } from '@/composables/usePendingLinkFill'
@@ -81,6 +82,8 @@ const { demo, welcomeOpen } = useDemoMode()
 useTrayIndicator()
 useTabIndicator()
 useTrayLabels()
+// One Windows message for a timer that has run for a very long time.
+useLongTimerNotice()
 // The keybinding dispatcher, the user keymap, OS-global shortcuts and the
 // keymap.json watcher — installed exactly once, here.
 useKeymap()

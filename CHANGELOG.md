@@ -6,6 +6,9 @@ page.
 
 ## Unreleased
 
+- If you forget a timer, Windows now tells you: one message per timer once
+  it has run for 9 hours, also while the app waits in the tray. You can
+  change the hours or turn the message off in Settings under Tracking.
 - Pages no longer jump while they load. Grey placeholders hold the place
   of the tasks, the timer in the title bar, the sidebar's clients and the
   reports until everything is there, and the tasks page no longer flashes

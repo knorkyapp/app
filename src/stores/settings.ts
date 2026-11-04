@@ -17,6 +17,7 @@ import { isAccent, isBaseMode, isTheme, type Accent, type Theme } from '@/styles
 import { isFont, fontStack, DEFAULT_FONT, type FontChoice } from '@/styles/fonts'
 import { isDownloadable, loadFont } from '@/styles/fontLoader'
 import { createLogger } from '@/utils/log'
+import { isLongTimerHours } from '@/utils/longTimerNotice'
 import { isClockStyle, DEFAULT_CLOCK_STYLE, type ClockStyle } from '@/styles/clock'
 import { settingKey } from '@/config/app'
 import { isSoundChoice, SOUND_OFF, type SoundChoice } from '@/sound/catalog'
@@ -26,6 +27,8 @@ import { getRepository } from '@/storage'
 const log = createLogger('settings')
 
 const IDLE_KEY = settingKey('idleThresholdMinutes')
+const LONG_TIMER_NOTICE_KEY = settingKey('longTimerNoticeEnabled')
+const LONG_TIMER_HOURS_KEY = settingKey('longTimerNoticeHours')
 const DATE_KEY = settingKey('dateFormat')
 const TIME_FORMAT_KEY = settingKey('timeFormat')
 const DURATION_FORMAT_KEY = settingKey('durationFormat')
@@ -82,6 +85,9 @@ export type WorkGoalBar = 'catchUp' | 'week'
 
 export const useSettingsStore = defineStore('settings', () => {
   const idleThresholdMinutes = ref(5)
+  // Desktop: a Windows message once a timer has run this many hours
+  const longTimerNoticeEnabled = ref(true)
+  const longTimerNoticeHours = ref(9)
   const dateFormat = ref<DateFormat>('auto') // dates: app language's own, or a fixed format
   const timeFormat = ref<TimeFormat>('auto') // clock times: locale default, 24 h or 12 h
   const durationFormat = ref<DurationFormat>('hm') // totals: "1h 30m", "1:30" or "1.50"
@@ -204,6 +210,12 @@ export const useSettingsStore = defineStore('settings', () => {
   // write-through on change — only after the initial load so defaults don't overwrite stored values
   watch(idleThresholdMinutes, (v) => {
     if (isLoaded.value && Number.isFinite(v) && v > 0) void settingsPersistence.set(IDLE_KEY, v)
+  })
+  watch(longTimerNoticeEnabled, (v) => {
+    if (isLoaded.value) void settingsPersistence.set(LONG_TIMER_NOTICE_KEY, v)
+  })
+  watch(longTimerNoticeHours, (v) => {
+    if (isLoaded.value && isLongTimerHours(v)) void settingsPersistence.set(LONG_TIMER_HOURS_KEY, v)
   })
   watch(dateFormat, (v) => {
     if (isLoaded.value) void settingsPersistence.set(DATE_KEY, v)
@@ -351,6 +363,10 @@ export const useSettingsStore = defineStore('settings', () => {
     if (isLoaded.value) return
     const idle = await settingsPersistence.get<number>(IDLE_KEY)
     if (typeof idle === 'number' && idle > 0) idleThresholdMinutes.value = idle
+    const ltn = await settingsPersistence.get<boolean>(LONG_TIMER_NOTICE_KEY)
+    if (typeof ltn === 'boolean') longTimerNoticeEnabled.value = ltn
+    const lth = await settingsPersistence.get<number>(LONG_TIMER_HOURS_KEY)
+    if (isLongTimerHours(lth)) longTimerNoticeHours.value = lth
     const df = await settingsPersistence.get<DateFormat>(DATE_KEY)
     if (df && DATE_FORMATS.includes(df)) dateFormat.value = df
     const tf = await settingsPersistence.get<string>(TIME_FORMAT_KEY)
@@ -444,6 +460,8 @@ export const useSettingsStore = defineStore('settings', () => {
 
   return {
     idleThresholdMinutes,
+    longTimerNoticeEnabled,
+    longTimerNoticeHours,
     dateFormat,
     timeFormat,
     durationFormat,
