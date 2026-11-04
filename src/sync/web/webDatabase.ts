@@ -1,5 +1,5 @@
 import { PowerSyncDatabase, Schema, WASQLiteVFS } from '@powersync/web'
-import { APP_SLUG } from '@/config/app'
+import { DATABASE_FILE } from './databaseFile'
 import { syncSchema } from '../schema'
 import { schemaStatements } from '../schemaSql'
 import { counts } from '../queue'
@@ -42,7 +42,7 @@ export async function openWebDatabase(options: OpenOptions = {}): Promise<WebDat
     // empty, create the tables, then hand PowerSync the raw tables.
     schema: new Schema({}),
     database: {
-      dbFilename: `${APP_SLUG}.db`,
+      dbFilename: DATABASE_FILE,
       // Works in every major browser, Safari included, and across tabs.
       vfs: WASQLiteVFS.OPFSCoopSyncVFS,
     },
