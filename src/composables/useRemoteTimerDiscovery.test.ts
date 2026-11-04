@@ -39,6 +39,22 @@ describe('useRemoteTimerDiscovery', () => {
     w.unmount()
   })
 
+  it('leaves the database alone while a phone tab is hidden, and reads again once it is back', async () => {
+    vi.useFakeTimers()
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Linux; Android 14)')
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    const discover = vi.fn().mockResolvedValue(undefined)
+    const w = host(() => false, discover)
+    await vi.advanceTimersByTimeAsync(DISCOVERY_INTERVAL_MS * 2)
+    expect(discover).not.toHaveBeenCalled()
+
+    visibility.mockReturnValue('visible')
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(discover).toHaveBeenCalledTimes(1)
+    w.unmount()
+    vi.restoreAllMocks()
+  })
+
   it('discovers when the window becomes visible again', async () => {
     vi.useFakeTimers()
     const discover = vi.fn().mockResolvedValue(undefined)

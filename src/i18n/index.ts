@@ -1429,6 +1429,7 @@ const en = {
       rebuild: 'Rebuild',
       rebuildForce: 'Rebuild anyway',
     },
+    otherTabAsleep: `${APP_NAME} is open in another tab that is asleep. Switch to that tab or close it, and this one will continue.`,
     pausedBanner: {
       title: 'Sync is paused.',
       text: `This version of ${APP_NAME} and the sync server don’t match. Changes made now stay on this device until ${APP_NAME} is updated.`,
@@ -3129,6 +3130,7 @@ const de: typeof en = {
       rebuild: 'Neu aufbauen',
       rebuildForce: 'Trotzdem neu aufbauen',
     },
+    otherTabAsleep: `${APP_NAME} ist in einem anderen Tab geöffnet, der gerade schläft. Wechsle zu diesem Tab oder schließe ihn, dann geht es hier weiter.`,
     pausedBanner: {
       title: 'Die Synchronisierung ist pausiert.',
       text: `Diese Version von ${APP_NAME} und der Sync-Server passen nicht zusammen. Was du jetzt änderst, bleibt auf diesem Gerät, bis ${APP_NAME} aktualisiert ist.`,

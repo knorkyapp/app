@@ -34,6 +34,7 @@ import DbErrorScreen from '@/components/DbErrorScreen.vue'
 import IdleDialog from '@/components/IdleDialog.vue'
 import SchemaUpgradeDialog from '@/components/SchemaUpgradeDialog.vue'
 import SyncPausedBanner from '@/components/SyncPausedBanner.vue'
+import OtherTabNotice from '@/components/OtherTabNotice.vue'
 import TitleBar from '@/components/TitleBar.vue'
 import StatusBar from '@/components/StatusBar.vue'
 import SidePanel from '@/components/panel/SidePanel.vue'
@@ -159,6 +160,8 @@ onMounted(async () => {
           <DemoBanner v-if="demo" />
           <!-- only while the sync server refuses this version; renders nothing otherwise -->
           <SyncPausedBanner />
+          <!-- only while a tab the phone has stopped holds the database file -->
+          <OtherTabNotice />
           <div class="page-scroll">
             <RouterView />
           </div>

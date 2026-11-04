@@ -1,5 +1,6 @@
 import { onUnmounted } from 'vue'
 import { createLogger } from '@/utils/log'
+import { restingInBackground } from '@/sync/web/tabHandover'
 
 const log = createLogger('timer')
 
@@ -23,7 +24,7 @@ export function useRemoteTimerDiscovery(
   discover: () => Promise<void>,
 ): void {
   function beat(): void {
-    if (isRunning()) return
+    if (isRunning() || restingInBackground()) return
     discover().catch((e) => log.error('remote timer discovery failed', e))
   }
   function onVisible(): void {
