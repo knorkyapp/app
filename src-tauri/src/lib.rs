@@ -905,7 +905,8 @@ pub fn run() {
     let builder = builder
         .plugin(startup::window_state())
         .plugin(startup::autostart())
-        .plugin(startup::prevent_default());
+        .plugin(startup::prevent_default())
+        .plugin(tauri_plugin_notification::init());
     builder
         .plugin(
             tauri_plugin_log::Builder::default()

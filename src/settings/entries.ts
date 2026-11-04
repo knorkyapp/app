@@ -177,6 +177,21 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     desktopOnly: true,
   },
   {
+    id: 'long-timer-notice',
+    sectionId: 'tracking',
+    labelKey: 'settings.longTimerNotice',
+    descKey: 'settings.longTimerNoticeDesc',
+    keywords: ['notification', 'Benachrichtigung', 'Windows'],
+    desktopOnly: true,
+  },
+  {
+    id: 'long-timer-hours',
+    sectionId: 'tracking',
+    labelKey: 'settings.longTimerHours',
+    keywords: ['notification', 'Benachrichtigung', 'Windows'],
+    desktopOnly: true,
+  },
+  {
     id: 'breaks-enabled',
     sectionId: 'tracking',
     labelKey: 'settings.breaksEnabled',

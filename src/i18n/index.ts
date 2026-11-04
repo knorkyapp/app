@@ -497,6 +497,11 @@ const en = {
     /** the tray icon's tooltip while a timer runs: "<app> — tracking" */
     tracking: 'tracking',
   },
+  notifications: {
+    longTimerTitle: 'Timer still running',
+    longTimerBody:
+      '"{task}" has been running for more than {hours} hour. Did you forget to stop it? | "{task}" has been running for more than {hours} hours. Did you forget to stop it?',
+  },
   privacy: {
     usage: 'Share usage statistics',
     usageDesc:
@@ -728,6 +733,11 @@ const en = {
     idle: 'Idle detection',
     idleDesc: `While a timer is running, if you step away from your computer for longer than this, ${APP_NAME} will ask what to do with the away time when you return. (Desktop only.)`,
     remindAfter: 'Remind me after',
+    longTimerNotice: 'Message about a long timer',
+    longTimerNoticeDesc:
+      'Windows shows one message for each timer that runs this long, in case you forgot to stop it. (Desktop only.)',
+    longTimerHours: 'Show the message after',
+    hours: 'hours',
     breaksEnabled: 'Breaks',
     breaksEnabledDesc:
       'Keeps track of your breaks: a coffee cup beside the timer starts and ends one, "Stepped away" after time away becomes "Took a break", and the report shows your breaks. It applies on all your devices, and your AI assistant can start a break only while it is on.',
@@ -2172,6 +2182,11 @@ const de: typeof en = {
     quit: 'Beenden',
     tracking: 'läuft',
   },
+  notifications: {
+    longTimerTitle: 'Timer läuft noch',
+    longTimerBody:
+      '„{task}“ läuft seit über {hours} Stunde. Hast du vergessen, den Timer zu stoppen? | „{task}“ läuft seit über {hours} Stunden. Hast du vergessen, den Timer zu stoppen?',
+  },
   privacy: {
     usage: 'Nutzungsstatistiken teilen',
     usageDesc:
@@ -2400,6 +2415,11 @@ const de: typeof en = {
     idle: 'Abwesenheitserkennung',
     idleDesc: `Wenn ein Timer läuft und du dich länger als hier eingestellt vom Rechner entfernst, fragt ${APP_NAME} bei deiner Rückkehr, was mit der Zeit passieren soll. (Nur Desktop.)`,
     remindAfter: 'Erinnern nach',
+    longTimerNotice: 'Nachricht bei langem Timer',
+    longTimerNoticeDesc:
+      'Windows zeigt für jeden Timer, der so lange läuft, eine Nachricht, falls du ihn vergessen hast. (Nur Desktop.)',
+    longTimerHours: 'Nachricht zeigen nach',
+    hours: 'Stunden',
     breaksEnabled: 'Pausen',
     breaksEnabledDesc:
       'Zeichnet deine Pausen auf: Eine Kaffeetasse beim Timer startet und beendet eine Pause, aus „Kurz weg“ nach einer Abwesenheit wird „Pause gemacht“, und der Bericht zeigt deine Pausen. Gilt auf all deinen Geräten, und dein KI-Assistent kann nur dann eine Pause starten.',
