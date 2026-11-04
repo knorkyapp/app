@@ -6,6 +6,8 @@ page.
 
 ## Unreleased
 
+- Settings under Account now link to the privacy policy, the terms of use
+  and the legal notice.
 - If you forget a timer, Windows now tells you: one message per timer once
   it has run for 9 hours, also while the app waits in the tray. You can
   change the hours or turn the message off in Settings under Tracking.
