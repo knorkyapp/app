@@ -119,8 +119,11 @@ winapi = { version = "0.3", features = [
 ] }
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-autostart = "2.7.0"
 tauri-plugin-global-shortcut = "2"
+tauri-plugin-prevent-default = "6.0.1"
 tauri-plugin-single-instance = "2"
+tauri-plugin-window-state = "2.5.0"
 
 # Dev builds keep full debug info for this project's own code, and none for
 # the few hundred libraries it depends on: they are never stepped through, and

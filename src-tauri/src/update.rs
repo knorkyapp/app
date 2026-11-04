@@ -307,6 +307,8 @@ fn install(app: &AppHandle, relaunch: bool) -> Result<(), String> {
             false
         }
     };
+    #[cfg(desktop)]
+    crate::startup::remember_window(app);
     // only has an effect on Windows; elsewhere the app is restarted or exited below
     if let Err(e) = update.restart_after_install(relaunch).install(bytes) {
         if wrote_marker {

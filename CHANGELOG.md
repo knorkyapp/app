@@ -58,6 +58,14 @@ page.
 - The app runs only once. Starting it again while it runs, even when it is
   closed to the tray, opens the window you already have instead of a second
   copy.
+- The window opens where you left it: same place, same size, maximized if it
+  was.
+- New setting "Start with Windows", off at first: the app starts when you sign
+  in and waits in the tray.
+- Browser habits are gone from the app: F5 no longer reloads the page, Ctrl+P
+  no longer opens printing and Ctrl+F no longer opens a search bar. The
+  right-click menu stays only for copy and paste, in text fields and on
+  selected text.
 
 ## 0.5.0 — 2026-11-02
 

@@ -8,6 +8,14 @@ vi.mock('@/storage', () => ({ isTauri: () => desktop }))
 const telemetry = vi.hoisted(() => ({ offered: true }))
 vi.mock('@/telemetry/telemetry', () => ({ telemetry }))
 
+const autostart = vi.hoisted(() => ({
+  isEnabled: vi.fn(async () => false),
+  enable: vi.fn(async () => {}),
+  disable: vi.fn(async () => {}),
+}))
+vi.mock('@tauri-apps/plugin-autostart', () => autostart)
+
+import { flushPromises } from '@vue/test-utils'
 import General from './general.vue'
 
 describe('settings: general', () => {
@@ -15,6 +23,40 @@ describe('settings: general', () => {
     setActivePinia(createPinia())
     desktop = true
     telemetry.offered = true
+    autostart.isEnabled.mockReset().mockResolvedValue(false)
+    autostart.enable.mockReset().mockResolvedValue(undefined)
+    autostart.disable.mockReset().mockResolvedValue(undefined)
+  })
+
+  it('starting with Windows shows what Windows holds and changes it there', async () => {
+    autostart.isEnabled.mockResolvedValue(true)
+    const wrapper = mount(General)
+    await flushPromises()
+    const box = wrapper.get<HTMLInputElement>('[data-test="autostart"]')
+    expect(box.element.checked).toBe(true)
+    await box.setValue(false)
+    await flushPromises()
+    expect(autostart.disable).toHaveBeenCalledOnce()
+    await box.setValue(true)
+    await flushPromises()
+    expect(autostart.enable).toHaveBeenCalledOnce()
+  })
+
+  it('a refused change puts the box back and says so', async () => {
+    autostart.enable.mockRejectedValue(new Error('denied'))
+    const wrapper = mount(General)
+    await flushPromises()
+    const box = wrapper.get<HTMLInputElement>('[data-test="autostart"]')
+    await box.setValue(true)
+    await flushPromises()
+    expect(box.element.checked).toBe(false)
+    expect(wrapper.find('[data-test="autostart-failed"]').exists()).toBe(true)
+  })
+
+  it('shows no start-with-Windows setting in the web app', () => {
+    desktop = false
+    const wrapper = mount(General)
+    expect(wrapper.find('[data-test="autostart"]').exists()).toBe(false)
   })
 
   it('switches automatic update downloads on and off', async () => {

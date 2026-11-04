@@ -3,6 +3,7 @@ import { isTauri } from '@/storage'
 import { useSettingsStore } from '@/stores/settings'
 import SettingRow from '@/components/settings/SettingRow.vue'
 import AppUpdateRow from '@/components/settings/AppUpdateRow.vue'
+import AutostartRow from '@/components/settings/AutostartRow.vue'
 import { telemetry } from '@/telemetry/telemetry'
 
 const settings = useSettingsStore()
@@ -21,6 +22,8 @@ const telemetryOffered = telemetry.offered
         <option value="de">{{ $t('settings.german') }}</option>
       </select>
     </SettingRow>
+
+    <AutostartRow v-if="desktop" />
 
     <AppUpdateRow v-if="desktop" />
 

@@ -762,6 +762,9 @@ const en = {
     dbMoveStuck: `The database was moved to {path} but could not be opened there, and could not be moved back. ${APP_NAME} now uses it at {path}.`,
     language: 'Language',
     languageDesc: 'App language.',
+    autostart: 'Start with Windows',
+    autostartDesc: 'The app starts when you sign in to Windows and waits in the tray.',
+    autostartFailed: 'Windows did not accept this setting. Please try again.',
     english: 'English',
     german: 'German',
     clients: 'Clients',
@@ -2433,6 +2436,11 @@ const de: typeof en = {
     dbMoveStuck: `Die Datenbank wurde nach {path} verschoben, konnte dort aber nicht geöffnet und auch nicht zurückverschoben werden. ${APP_NAME} verwendet sie jetzt unter {path}.`,
     language: 'Sprache',
     languageDesc: 'App-Sprache.',
+    autostart: 'Mit Windows starten',
+    autostartDesc:
+      'Die App startet, wenn du dich bei Windows anmeldest, und wartet im Infobereich.',
+    autostartFailed:
+      'Windows hat diese Einstellung nicht übernommen. Bitte versuche es noch einmal.',
     english: 'Englisch',
     german: 'Deutsch',
     clients: 'Kunden',
