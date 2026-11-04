@@ -1,8 +1,9 @@
 import type { TaskFieldType, TaxType } from '@/domain/types'
 
 /**
- * The sample data `seedDemo` writes (`src/dev/demoSeed.ts`). Long, real-looking
- * names on purpose: they are what tests a layout. Development only.
+ * The sample data `seedDemo` writes (`src/demo/demoSeed.ts`). Long, real-looking
+ * names on purpose: they are what tests a layout. The signed-out web app offers
+ * it as "Try with demo data"; the dev server as `__seedDemo()` and `?seed`.
  */
 
 export interface DemoTask {

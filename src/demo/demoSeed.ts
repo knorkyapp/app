@@ -6,9 +6,9 @@ import { DEMO, type DemoAgentWork } from './demoData'
 
 /**
  * Sample data for looking at the app with something in it — layout work,
- * screenshots, trying a screen on a phone. Development only: `main.ts` offers
- * it as `window.__seedDemo()` and `?seed` on the dev server. The data itself
- * is in `demoData.ts`.
+ * screenshots, trying a screen on a phone, and a first look at the web app
+ * ("Try with demo data", `loadDemoData.ts`). The dev server also offers it as
+ * `window.__seedDemo()` and `?seed`. The data itself is in `demoData.ts`.
  */
 
 const MINUTE = 60_000

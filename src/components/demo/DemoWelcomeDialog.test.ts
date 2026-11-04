@@ -5,8 +5,11 @@ import DemoWelcomeDialog from './DemoWelcomeDialog.vue'
 import { mountAttached, pressEscape, pressTab, settle } from '@/components/ui/dialogTesting'
 
 const tryOut = vi.fn()
+const tryWithDemo = vi.fn()
 const signIn = vi.fn()
-vi.mock('@/composables/useDemoMode', () => ({ useDemoMode: () => ({ tryOut, signIn }) }))
+vi.mock('@/composables/useDemoMode', () => ({
+  useDemoMode: () => ({ tryOut, tryWithDemo, signIn }),
+}))
 
 // A dialog left mounted would still answer Escape and hold the focus.
 enableAutoUnmount(afterEach)
@@ -16,6 +19,7 @@ afterEach(() => {
 beforeEach(() => {
   setActivePinia(createPinia())
   tryOut.mockReset()
+  tryWithDemo.mockReset()
   signIn.mockReset()
 })
 
@@ -69,5 +73,12 @@ describe('DemoWelcomeDialog', () => {
     await wrapper.get('[data-test="demo-welcome-register"]').trigger('click')
     await wrapper.get('[data-test="demo-welcome-sign-in"]').trigger('click')
     expect(signIn.mock.calls).toEqual([['register'], ['sign-in']])
+  })
+
+  it('tries it out with demo data from its own button, and only that', async () => {
+    const wrapper = await open()
+    await wrapper.get('[data-test="demo-welcome-try-demo"]').trigger('click')
+    expect(tryWithDemo).toHaveBeenCalledTimes(1)
+    expect(tryOut).not.toHaveBeenCalled()
   })
 })
