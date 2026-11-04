@@ -888,7 +888,18 @@ mod deferred_move_tests {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // A second launch exits before it opens anything, and the running app
+    // comes to the front, also from the tray. The plugin has to come first.
+    #[cfg(desktop)]
+    let builder = if crate::identity::enforces_single_instance() {
+        builder.plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            tray::show_main(app);
+        }))
+    } else {
+        builder
+    };
+    builder
         .plugin(
             tauri_plugin_log::Builder::default()
                 // powersync traces every sync line it downloads, binary data
