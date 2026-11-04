@@ -503,6 +503,10 @@ const en = {
       '"{task}" has been running for more than {hours} hour. Did you forget to stop it? | "{task}" has been running for more than {hours} hours. Did you forget to stop it?',
   },
   privacy: {
+    legal: 'Legal',
+    policy: 'Privacy policy',
+    terms: 'Terms of use',
+    imprint: 'Legal notice',
     usage: 'Share usage statistics',
     usageDesc:
       'Send which pages you open and which features you use, to PostHog in the EU. Never names, texts or tracked times. Helps us see what to improve.',
@@ -2189,6 +2193,10 @@ const de: typeof en = {
       '„{task}“ läuft seit über {hours} Stunde. Hast du vergessen, den Timer zu stoppen? | „{task}“ läuft seit über {hours} Stunden. Hast du vergessen, den Timer zu stoppen?',
   },
   privacy: {
+    legal: 'Rechtliches',
+    policy: 'Datenschutzerklärung',
+    terms: 'AGB',
+    imprint: 'Impressum',
     usage: 'Nutzungsstatistiken teilen',
     usageDesc:
       'Sendet an PostHog in der EU, welche Seiten du öffnest und welche Funktionen du nutzt. Nie Namen, Texte oder erfasste Zeiten. So sehen wir, was wir verbessern sollten.',
