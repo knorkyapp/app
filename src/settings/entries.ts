@@ -103,6 +103,13 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     desktopOnly: true,
   },
   {
+    id: 'autostart',
+    sectionId: 'general',
+    labelKey: 'settings.autostart',
+    descKey: 'settings.autostartDesc',
+    desktopOnly: true,
+  },
+  {
     id: 'update-auto-download',
     sectionId: 'general',
     labelKey: 'update.autoDownload',

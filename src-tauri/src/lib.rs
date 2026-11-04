@@ -12,6 +12,8 @@ mod idle;
 mod migrations;
 mod server_clock;
 mod sql_bridge;
+#[cfg(desktop)]
+mod startup;
 pub mod sync;
 #[cfg(test)]
 mod test_rows;
@@ -899,6 +901,11 @@ pub fn run() {
     } else {
         builder
     };
+    #[cfg(desktop)]
+    let builder = builder
+        .plugin(startup::window_state())
+        .plugin(startup::autostart())
+        .plugin(startup::prevent_default());
     builder
         .plugin(
             tauri_plugin_log::Builder::default()
@@ -1022,11 +1029,24 @@ pub fn run() {
             if let Some(win) = app.get_webview_window("main") {
                 thumbbar::setup(&win);
             }
+            #[cfg(desktop)]
+            if let Some(win) = app.get_webview_window("main") {
+                startup::restore_window(&win);
+            }
+            // The window starts hidden (tauri.conf.json), so it never shows
+            // at its default place first, and stays in the tray when Windows
+            // started the app.
+            #[cfg(desktop)]
+            if !startup::started_by_windows(std::env::args()) {
+                tray::show_main(app.handle());
+            }
             Ok(())
         })
         .on_window_event(|window, event| {
             // close-to-tray: hide the window instead of quitting (use the tray's Quit to exit)
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                #[cfg(desktop)]
+                startup::remember_window(window.app_handle());
                 let _ = window.hide();
                 api.prevent_close();
             }

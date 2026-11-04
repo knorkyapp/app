@@ -10,6 +10,7 @@ import { REDIRECTS } from './router/redirects'
 import App from './App.vue'
 import { isTauri } from './storage'
 import { reportUncaughtErrors, reportVueErrors } from './telemetry/errorReports'
+import { installContextMenuRule } from './utils/contextMenu'
 import './styles/iosevka.css'
 import './styles/tokens.css'
 import './styles/phone.css'
@@ -49,6 +50,8 @@ async function start(): Promise<void> {
       installWebUpdate(router)
     }
   }
+  // A dev build keeps the menu: it holds the developer tools' Inspect.
+  if (isTauri() && import.meta.env.PROD) installContextMenuRule()
   const app = createApp(App).use(createPinia()).use(router).use(i18n)
   reportVueErrors(app)
   app.mount('#app')
