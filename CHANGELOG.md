@@ -76,6 +76,9 @@ page.
 - Clicking the running task in the title bar opens it again when it
   belongs to a project without a client and a client's page was open.
   Before, the page stayed on that client and showed no tasks.
+- The calendar's week and day show 06:00 to 22:00 again, every week the
+  same, so you can click any of those hours to add time. Only work that
+  starts earlier or ends later adds an hour before or after it.
 
 ## 0.4.0 — 2026-10-30
 

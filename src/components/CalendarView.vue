@@ -122,8 +122,8 @@ function onBlockTask(taskId: string) {
   emit('select', taskId)
 }
 
-// The day's clock runs from an hour before the shown week's first work to an
-// hour after its last, so there is no empty night to scroll past.
+// The day's clock shows the same hours every week; only work before or after
+// them stretches the shown week's clock to an hour beyond it.
 const shownRange = ref<{ from: Date; to: Date } | null>(null)
 const hours = computed(() =>
   shownRange.value
