@@ -6,6 +6,9 @@ import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository } from '@/storage'
 import { __resetDemoMode } from '@/composables/useDemoMode'
 import { useAccountStore } from '@/stores/account'
+import { useClientsStore } from '@/stores/clients'
+import { useViewStore } from '@/stores/view'
+import { DEMO } from '@/demo/demoData'
 import { i18n } from '@/i18n'
 import App from './App.vue'
 
@@ -25,7 +28,8 @@ const router = createRouter({
   ],
 })
 
-async function open(demo: boolean) {
+async function open(demo: boolean, address = '/') {
+  await router.replace(address)
   __setRepository(createMemoryAdapter(), { demo })
   const wrapper = mount(App, { global: { plugins: [router] }, attachTo: document.body })
   await flushPromises()
@@ -57,6 +61,33 @@ describe('App demo mode (the signed-out web app)', () => {
     const banner = wrapper.find('[data-test="demo-banner"]')
     expect(banner.text()).toContain('nothing is saved')
     expect(banner.find('[data-test="demo-banner-register"]').text()).toBe('Create a free account')
+    wrapper.unmount()
+  })
+
+  it('fills the demo with the sample data from "Try with demo data" and opens a client', async () => {
+    const wrapper = await open(true)
+    await wrapper.find('[data-test="demo-welcome-try-demo"]').trigger('click')
+    await vi.waitFor(() => expect(useClientsStore().items).toHaveLength(DEMO.clients.length))
+    expect(wrapper.find('[data-test="demo-welcome"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="demo-banner"]').exists()).toBe(true)
+    expect(useViewStore().selectedClientId).toBe(useClientsStore().items[0].id)
+    wrapper.unmount()
+  })
+
+  it('loads the sample data at once from ?demo, skips the welcome and drops ?demo', async () => {
+    const wrapper = await open(true, '/?demo&lang=de')
+    await vi.waitFor(() => expect(useClientsStore().items).toHaveLength(DEMO.clients.length))
+    expect(wrapper.find('[data-test="demo-welcome"]').exists()).toBe(false)
+    expect(router.currentRoute.value.query).toEqual({ lang: 'de' })
+    wrapper.unmount()
+  })
+
+  /** Signed in, the sample data would sync into the account. */
+  it('adds nothing from ?demo where the data is stored, and drops it', async () => {
+    const wrapper = await open(false, '/?demo')
+    await flushPromises()
+    expect(useClientsStore().items).toHaveLength(0)
+    expect(router.currentRoute.value.query).toEqual({})
     wrapper.unmount()
   })
 
@@ -93,6 +124,9 @@ describe('App demo mode (the signed-out web app)', () => {
     i18n.global.locale.value = 'de'
     const wrapper = await open(true)
     expect(wrapper.find('[data-test="demo-welcome-try"]').text()).toBe('Ausprobieren')
+    expect(wrapper.find('[data-test="demo-welcome-try-demo"]').text()).toBe(
+      'Mit Demodaten ausprobieren',
+    )
     expect(wrapper.find('[data-test="demo-banner"]').text()).toContain('Nichts wird gespeichert')
     wrapper.unmount()
   })

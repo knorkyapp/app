@@ -256,6 +256,45 @@ describe('preparing a restore', () => {
     expect(b2[2]).toBe('2026-03-01T12:10:00.001Z')
   })
 
+  it('takes the address and identifier off an issue link that is not https', () => {
+    const columns = ['id', 'task_id', 'source', 'external_id', 'identifier', 'url', 'linked_at']
+    const backup = buildCompleteBackup(
+      {
+        ...emptyDump(),
+        task_links: {
+          columns,
+          rows: [
+            ['l1', 't1', 'github', '1', 'acme/app#1', 'javascript:alert(1)', NOW.toISOString()],
+            [
+              'l2',
+              't1',
+              'github',
+              '2',
+              'acme/app#2',
+              'https://github.com/acme/app/issues/2',
+              NOW.toISOString(),
+            ],
+            ['l3', 't1', 'linear', '3', null, null, NOW.toISOString()],
+          ],
+        },
+      },
+      NOW,
+    )
+    expect(prepareForRestore(backup).task_links.rows).toEqual([
+      ['l1', 't1', 'github', '1', null, null, NOW.toISOString()],
+      [
+        'l2',
+        't1',
+        'github',
+        '2',
+        'acme/app#2',
+        'https://github.com/acme/app/issues/2',
+        NOW.toISOString(),
+      ],
+      ['l3', 't1', 'linear', '3', null, null, NOW.toISOString()],
+    ])
+  })
+
   it('does not change the backup it was given', () => {
     const backup = backupWith([['e1', 't1', '2026-03-01T09:00:00.000Z', null, 0, null, null, null]])
     prepareForRestore(backup)

@@ -7,9 +7,10 @@ import { useAccountStore } from '@/stores/account'
 import AppWordmark from '@/components/AppWordmark.vue'
 
 // The first thing the signed-out web app shows: sign in or create an account to
-// keep your data, or try it out knowing that nothing is kept. Escape chooses
-// trying it out; a click outside does nothing, so a stray click cannot choose.
-const { tryOut, signIn } = useDemoMode()
+// keep your data, or try it out — empty or with demo data — knowing that
+// nothing is kept. Escape chooses trying it out empty; a click outside does
+// nothing, so a stray click cannot choose.
+const { tryOut, tryWithDemo, signIn } = useDemoMode()
 const account = useAccountStore()
 
 const registerBtn = ref<HTMLButtonElement | null>(null)
@@ -48,9 +49,19 @@ const registerBtn = ref<HTMLButtonElement | null>(null)
     </div>
     <div class="try">
       <p class="muted">{{ $t('demo.welcomeTryText') }}</p>
-      <button type="button" class="outline" data-test="demo-welcome-try" @click="tryOut()">
-        {{ $t('demo.tryOut') }}
-      </button>
+      <div class="try-actions">
+        <button
+          type="button"
+          class="outline"
+          data-test="demo-welcome-try-demo"
+          @click="tryWithDemo()"
+        >
+          {{ $t('demo.tryWithDemo') }}
+        </button>
+        <button type="button" class="outline" data-test="demo-welcome-try" @click="tryOut()">
+          {{ $t('demo.tryOut') }}
+        </button>
+      </div>
     </div>
   </AppDialog>
 </template>
@@ -80,6 +91,15 @@ p {
   gap: var(--space-2);
   padding-top: var(--space-3);
   border-top: 1px solid var(--border);
+}
+.try-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-self: stretch;
+}
+.try-actions button {
+  flex: 1 1 auto;
 }
 .try p {
   margin: 0;

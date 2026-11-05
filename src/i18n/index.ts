@@ -1702,6 +1702,8 @@ const en = {
     signIn: 'Sign in',
     register: 'Create a free account',
     tryOut: 'Try it out',
+    tryWithDemo: 'Try with demo data',
+    loadFailed: 'The demo data could not be loaded. Reload the page to try again.',
     banner:
       'Demo mode: nothing is saved. Reloading or closing this tab deletes everything you entered.',
     bannerRegister: 'Create a free account',
@@ -3412,6 +3414,9 @@ const de: typeof en = {
     signIn: 'Anmelden',
     register: 'Kostenloses Konto erstellen',
     tryOut: 'Ausprobieren',
+    tryWithDemo: 'Mit Demodaten ausprobieren',
+    loadFailed:
+      'Die Demodaten konnten nicht geladen werden. Lade die Seite neu, um es noch einmal zu versuchen.',
     banner:
       'Demo-Modus: Nichts wird gespeichert. Wenn du diesen Tab neu lädst oder schließt, ist alles weg, was du eingegeben hast.',
     bannerRegister: 'Kostenloses Konto erstellen',

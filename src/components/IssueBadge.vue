@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { SOURCE_LOGOS } from '@/components/icons/sourceLogo'
 import { issueLocation } from '@/panels/issueLocation'
 import { isMiddleClick, openExternalFromEvent } from '@/utils/openExternal'
+import { isHttpsUrl } from '@/utils/httpsUrl'
 import type { TaskLink } from '@/storage/Repository'
 import IssueStatusIcon from '@/components/IssueStatusIcon.vue'
 import { useIssueStateLabel } from '@/composables/useIssueStateLabel'
@@ -29,13 +30,16 @@ const route = useRoute()
 
 // Only the tracker's own id is known yet (a link imported from a backup):
 // nothing to open or show but the provider, until it is connected.
-const pending = computed(() => props.link.url === null || props.link.identifier === null)
+// A stored address that is not https (only a damaged or crafted backup holds
+// one) counts as unknown too: it never becomes an href or gets opened.
+const url = computed(() => (isHttpsUrl(props.link.url) ? props.link.url : null))
+const pending = computed(() => url.value === null || props.link.identifier === null)
 
 // A plain click opens the issue in the Issues panel; the href stays real so
 // ctrl/cmd/middle-click and "copy link address" still reach the provider itself.
 function open(event: MouseEvent): void {
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-    if (props.link.url) openExternalFromEvent(event, props.link.url)
+    if (url.value) openExternalFromEvent(event, url.value)
     return
   }
   event.preventDefault()
@@ -48,8 +52,8 @@ function open(event: MouseEvent): void {
 // reaches `click` at all — so it needs its own handler rather than a branch in
 // the one above. The right button is left alone: that is the context menu.
 function openAux(event: MouseEvent): void {
-  if (!isMiddleClick(event) || !props.link.url) return
-  openExternalFromEvent(event, props.link.url)
+  if (!isMiddleClick(event) || !url.value) return
+  openExternalFromEvent(event, url.value)
 }
 
 const logo = SOURCE_LOGOS[props.link.source]
@@ -71,7 +75,7 @@ const statusText = computed(() =>
     class="chip issue-badge"
     :class="{ pending }"
     data-test="task-link-badge"
-    :href="static || pending ? undefined : link.url"
+    :href="static || pending ? undefined : (url ?? undefined)"
     :target="static || pending ? undefined : '_blank'"
     :rel="static || pending ? undefined : 'noreferrer'"
     :title="
