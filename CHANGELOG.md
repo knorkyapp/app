@@ -5,6 +5,13 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+- The popup behind "Work today" now shows the client and project each task
+  belongs to.
+- A workspace can stay out of today's total at the top, for a private workspace
+  say. Turn off the switch beside its name in that popup, or "Include in daily
+  total" in its settings. The popup still lists that work, dimmed, and reports
+  and invoices still count it.
+
 ## 0.6.0 — 2026-11-05
 
 - The desktop app now runs on Linux too. The releases page has an AppImage,

@@ -71,7 +71,6 @@ async function save(payload: ProjectFormPayload) {
   if (!baseline.value) return
   const next = { ...baseline.value, ...payload }
   await projects.update(next, baseline.value)
-  await projects.loadAll() // keep the archived-inclusive lookup in step
   // Re-arm from what the form holds (`payload`), not the persisted row alone;
   // see `save()` in `client/[id]/edit.vue` for why.
   const persisted = projects.lookup.get(id.value)
@@ -82,7 +81,6 @@ async function archive() {
   const target = project.value
   if (!target) return
   await projects.archive(target.id)
-  await projects.loadAll()
   // an archived project must not stay selected, or the sidebar would keep a
   // highlighted row for something it no longer lists
   if (view.selectedLooseProjectId === target.id) view.selectLooseProject(null)

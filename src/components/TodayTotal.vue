@@ -4,7 +4,11 @@ import { PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { useTimerStore } from '@/stores/timer'
 import { useTasksStore } from '@/stores/tasks'
 import { useTodayTotal } from '@/composables/useTodayTotal'
-import { useTodayByClient, type TodayRow } from '@/composables/useTodayByClient'
+import {
+  useTodayByClient,
+  type TodayRow,
+  type TodayWorkspaceSection,
+} from '@/composables/useTodayByClient'
 import { useGoToTask } from '@/composables/useGoToTask'
 import LiveClock from '@/components/LiveClock.vue'
 import TodayBreakdown from '@/components/TodayBreakdown.vue'
@@ -18,11 +22,16 @@ defineProps<{ compact?: boolean }>()
 
 const timer = useTimerStore()
 const tasks = useTasksStore()
-const { todayTotalMs, todayByTask, now } = useTodayTotal()
-const { groups, refresh } = useTodayByClient(todayByTask, now)
+const { todayByTask, now } = useTodayTotal()
+const { sections, countedMs, refresh } = useTodayByClient(todayByTask, now)
 const goToTask = useGoToTask()
 
 const open = ref(false)
+// The clock ticks every frame while a timer runs. Only an open popup rebuilds the
+// breakdown each time; a closing one keeps showing what it had.
+const shownSections = computed<TodayWorkspaceSection[]>((last) =>
+  open.value ? sections.value : (last ?? []),
+)
 const drawerTaskId = ref<string | null>(null)
 const drawerTask = computed(() =>
   drawerTaskId.value ? (tasks.lookup.get(drawerTaskId.value) ?? null) : null,
@@ -62,10 +71,10 @@ function pick(row: TodayRow) {
           <span v-if="!compact" class="label" data-test="today-label">
             {{ $t('top.workToday') }}
           </span>
-          <LiveClock :ms="todayTotalMs" />
+          <LiveClock :ms="countedMs" />
         </button>
       </PopoverTrigger>
-      <TodayBreakdown :total-ms="todayTotalMs" :groups="groups" @pick="pick" />
+      <TodayBreakdown :total-ms="countedMs" :sections="shownSections" @pick="pick" />
     </PopoverRoot>
 
     <!-- in <body>: the title bar must not clip or stack the side panel -->

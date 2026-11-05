@@ -1,9 +1,35 @@
 import { describe, it, expect, beforeEach } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
 import { setActivePinia, createPinia } from 'pinia'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository } from '@/storage'
 import { i18n } from '@/i18n'
 import { useWorkspacesStore } from './workspaces'
+
+describe('useWorkspacesStore loadAll', () => {
+  it('never lets an older read overwrite a newer one', async () => {
+    setActivePinia(createPinia())
+    const memory = createMemoryAdapter()
+    __setRepository(memory)
+    const first = await memory.createWorkspace({ name: 'Private', color: '#3257e8' })
+    const store = useWorkspacesStore()
+    const real = memory.listAllWorkspaces.bind(memory)
+    const stale = await real()
+    let finishOlder: (rows: typeof stale) => void = () => {}
+    memory.listAllWorkspaces = () => new Promise((resolve) => (finishOlder = resolve))
+    const older = store.loadAll()
+    await flushPromises()
+
+    memory.listAllWorkspaces = real
+    await memory.updateWorkspace({ ...first, inDailyTotal: false }, first)
+    await store.loadAll()
+    expect(store.lookup.get(first.id)?.inDailyTotal).toBe(false)
+
+    finishOlder(stale)
+    await older
+    expect(store.lookup.get(first.id)?.inDailyTotal).toBe(false)
+  })
+})
 
 describe('workspacesStore', () => {
   beforeEach(() => {
