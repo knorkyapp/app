@@ -1,5 +1,6 @@
 import { getRepository } from '@/storage'
 import { useClientsStore } from '@/stores/clients'
+import { useSyncStore } from '@/stores/sync'
 import { useViewStore } from '@/stores/view'
 import { reloadSynced } from '@/stores/reloadSynced'
 import { seedDemo } from './demoSeed'
@@ -13,6 +14,9 @@ import { seedDemo } from './demoSeed'
 export async function loadDemoData(): Promise<void> {
   await seedDemo(await getRepository())
   await reloadSynced()
+  // A page already open reads straight from the repository, as the month
+  // overview does, and only reads again on this.
+  useSyncStore().revision++
   const first = useClientsStore().items[0]
   if (first) useViewStore().selectClient(first.id)
 }
