@@ -69,6 +69,18 @@ describe('IssueBadge', () => {
     expect(opened).not.toHaveBeenCalled()
   })
 
+  it('never turns an address that is not https into a link or opens it', async () => {
+    for (const url of ['javascript:alert(1)', 'data:text/html,x', 'http://example.com']) {
+      const wrapper = mount(IssueBadge, { props: { link: { ...link, url } } })
+      const badge = wrapper.find('[data-test="task-link-badge"]')
+      expect(badge.element.tagName, url).toBe('SPAN')
+      expect(badge.attributes('href'), url).toBeUndefined()
+      await badge.trigger('click', { ctrlKey: true })
+      await badge.trigger('auxclick', { button: 1 })
+    }
+    expect(opened).not.toHaveBeenCalled()
+  })
+
   it('shows no state before a status sync has read one', () => {
     const wrapper = mount(IssueBadge, { props: { link } })
     expect(wrapper.find('[data-test="issue-status-icon"]').exists()).toBe(false)
