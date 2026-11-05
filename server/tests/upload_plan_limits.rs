@@ -325,6 +325,36 @@ async fn read_only_rows_can_be_tidied_up() {
     assert!(h.row("clients", &read_only).await.is_none());
 }
 
+/// It only changes what the app's day total shows, so a downgraded account can
+/// still leave a workspace out of it, though the workspace itself is read-only.
+#[tokio::test]
+async fn a_read_only_workspace_can_still_leave_the_daily_total() {
+    let h = Harness::start().await;
+    let device = free_device(&h, "daily-total").await;
+    let read_only = seed_newer_workspace(&h, &device).await;
+
+    let results = h
+        .upload_ok(
+            &device,
+            json!([
+                rename(1, "workspaces", &read_only),
+                patch(
+                    2,
+                    "workspaces",
+                    &read_only,
+                    json!({ "in_daily_total": 0, "updated_at": LATER })
+                ),
+            ]),
+        )
+        .await;
+
+    assert_eq!(results, vec![paid(), applied()]);
+    assert_eq!(
+        h.row("workspaces", &read_only).await.unwrap()["in_daily_total"],
+        0
+    );
+}
+
 #[tokio::test]
 async fn deleting_the_editable_client_frees_the_next_oldest_in_the_same_batch() {
     let h = Harness::start().await;

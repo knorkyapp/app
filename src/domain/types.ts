@@ -9,6 +9,8 @@ export interface Workspace {
   hourlyRateCents: number | null
   currency: string
   sortOrder: number
+  /** Whether its work counts in the title bar's day total. */
+  inDailyTotal: boolean
   archived: boolean
   createdAt: string
   updatedAt: string
@@ -204,6 +206,7 @@ export interface NewWorkspace {
   hourlyRateCents?: number | null
   currency?: string
   sortOrder?: number
+  inDailyTotal?: boolean
 }
 
 export interface NewClient {

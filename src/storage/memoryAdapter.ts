@@ -116,6 +116,7 @@ const WORKSPACE_DIFF_FIELDS = [
   'hourlyRateCents',
   'currency',
   'sortOrder',
+  'inDailyTotal',
   'archived',
 ] as const satisfies ReadonlyArray<keyof Workspace>
 
@@ -448,6 +449,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
         hourlyRateCents: v.hourlyRateCents,
         currency: v.currency,
         sortOrder: v.sortOrder,
+        inDailyTotal: v.inDailyTotal,
         archived: false,
         createdAt: now,
         updatedAt: now,

@@ -7,10 +7,9 @@ import { clockNow } from '@/utils/clock'
 import type { TodayRow } from '@/composables/useTodayByClient'
 
 /**
- * Today's worked time across every task — finished entries plus the live,
- * credited share of whatever is running — and the same broken down per task,
- * longest first. Lifted out of the player so the title bar can show the day
- * total whether or not there is a task to play.
+ * Today's worked time per task, longest first: finished entries plus the live,
+ * credited share of whatever is running. Lifted out of the player so the title
+ * bar can show the day total whether or not there is a task to play.
  */
 export function useTodayTotal() {
   const tasks = useTasksStore()
@@ -22,12 +21,6 @@ export function useTodayTotal() {
   const now = computed(() => {
     void elapsedMs.value // depend on the rAF tick
     return clockNow()
-  })
-
-  const todayTotalMs = computed(() => {
-    let ms = 0
-    for (const secs of tasks.todayTotals.values()) ms += secs * 1000
-    return ms + timer.totalLiveCreditedMs(now.value)
   })
 
   const todayByTask = computed<TodayRow[]>(() => {
@@ -53,5 +46,5 @@ export function useTodayTotal() {
       .sort((a, b) => b.ms - a.ms)
   })
 
-  return { todayTotalMs, todayByTask, now }
+  return { todayByTask, now }
 }
