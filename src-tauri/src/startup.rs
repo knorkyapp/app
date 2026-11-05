@@ -1,13 +1,13 @@
-//! How the desktop window starts: where it reopens, whether Windows started
-//! the app, and which browser shortcuts the page ignores.
+//! How the desktop window starts: where it reopens, whether the system started
+//! the app at sign-in, and which browser shortcuts the page ignores.
 
 use tauri::plugin::TauriPlugin;
 use tauri::{AppHandle, Runtime, WebviewWindow};
 use tauri_plugin_prevent_default::Flags;
 use tauri_plugin_window_state::{AppHandleExt, StateFlags, WindowExt};
 
-/// Windows starts the app with this when "Start with Windows" is on. The app
-/// then waits in the tray instead of opening its window at every sign-in.
+/// The system starts the app with this when "Start when you sign in" is on. The
+/// app then waits in the tray instead of opening its window at every sign-in.
 const AUTOSTART_ARG: &str = "--autostart";
 
 const MAIN_WINDOW: &str = "main";
@@ -68,7 +68,7 @@ pub fn remember_window(app: &AppHandle) {
     }
 }
 
-pub fn started_by_windows(mut args: impl Iterator<Item = String>) -> bool {
+pub fn started_at_sign_in(mut args: impl Iterator<Item = String>) -> bool {
     args.any(|arg| arg == AUTOSTART_ARG)
 }
 
@@ -102,10 +102,10 @@ mod tests {
     }
 
     #[test]
-    fn only_the_autostart_argument_means_windows_started_the_app() {
-        assert!(!started_by_windows(args(&["app.exe"])));
-        assert!(started_by_windows(args(&["app.exe", "--autostart"])));
-        assert!(!started_by_windows(args(&["app.exe", "--other"])));
+    fn only_the_autostart_argument_means_the_app_started_at_sign_in() {
+        assert!(!started_at_sign_in(args(&["app.exe"])));
+        assert!(started_at_sign_in(args(&["app.exe", "--autostart"])));
+        assert!(!started_at_sign_in(args(&["app.exe", "--other"])));
     }
 
     #[test]

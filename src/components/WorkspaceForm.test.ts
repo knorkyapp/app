@@ -1,8 +1,18 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import WorkspaceForm from './WorkspaceForm.vue'
 
+const platform = vi.hoisted(() => ({ windows: false }))
+vi.mock('@/utils/desktopPlatform', () => ({ isWindowsDesktop: () => platform.windows }))
+
 describe('WorkspaceForm', () => {
+  it('offers the emoji button only where a system panel can open', () => {
+    expect(mount(WorkspaceForm).find('[data-test="emoji-pick"]').exists()).toBe(false)
+    platform.windows = true
+    expect(mount(WorkspaceForm).find('[data-test="emoji-pick"]').exists()).toBe(true)
+    platform.windows = false
+  })
+
   it('blocks saving until a name is entered', async () => {
     const wrapper = mount(WorkspaceForm)
     expect(wrapper.emitted('can-save')?.at(-1)?.[0]).toBe(false)

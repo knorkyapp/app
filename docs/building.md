@@ -35,6 +35,20 @@ LIBCLANG_PATH=<unzipped>/libclang-18.1.1.data/platlib/clang/native
 On macOS the Xcode command line tools bring libclang; on Linux install your
 distribution's `libclang-dev` (or `clang`) package.
 
+### System libraries on Linux
+
+On Debian and Ubuntu:
+
+```sh
+sudo apt-get install build-essential pkg-config file patchelf libclang-dev \
+  libwebkit2gtk-4.1-dev libayatana-appindicator3-dev libdbus-1-dev \
+  librsvg2-dev libxdo-dev libssl-dev
+```
+
+Saved sign-ins need a Secret Service (GNOME Keyring or KWallet, what most
+desktops already run). Without one the app says so instead of keeping tokens
+in a plain file.
+
 ## Run it
 
 ```sh
@@ -158,7 +172,8 @@ name is drawn as shapes, not text, so a rename needs a new wordmark too.
 
 ## Releasing the desktop app
 
-Windows only. Releases are published to the public repo named in
+Each release has a Windows installer and, for Linux, an AppImage and a `.deb`
+package. Releases are published to the public repo named in
 `releases` in `src/config/app-identity.json`; installed apps check its
 newest published release at launch, every hour and when the window comes
 back (at most every ten minutes). A new version is offered at the bottom of
@@ -172,10 +187,11 @@ automatically" in Settings → General.
    refuses a dirty tree, a version that is not newer, and an empty
    "Unreleased" section.
 2. `git push origin main v0.2.0` — the tag starts
-   `.github/workflows/release.yml` on a GitHub-hosted Windows runner: lint,
-   tests, the NSIS installer, its update signature, and a **draft** release
-   with `latest.json` in the public repo. The version's section of
-   `CHANGELOG.md` becomes the release's text.
+   `.github/workflows/release.yml` on GitHub-hosted runners. Windows first:
+   lint, tests, the NSIS installer, its update signature, and a **draft**
+   release with `latest.json` in the public repo. Then Ubuntu 22.04 adds the
+   AppImage, the `.deb` and their signatures to that draft. The version's
+   section of `CHANGELOG.md` becomes the release's text.
 3. Publish the draft on GitHub. Only then do installed apps see it.
 
 A local `pnpm tauri build` does not sign updates and needs no key: the
