@@ -61,7 +61,7 @@ export interface TodayWorkspaceSection {
   /** Set when the workspace can be named and switched. */
   workspaceId: string | null
   name: string | null
-  marked: boolean
+  inDailyTotal: boolean
   groups: TodayClientGroup[]
 }
 
@@ -98,18 +98,18 @@ export function useTodayByClient(rows: Ref<TodayRow[]>, now: Ref<number>) {
   const isUnplaced = (project: Project | undefined): boolean =>
     !project || (isDefaultProject(project) && !clientOfProject(project))
 
-  /** In a workspace marked "not in daily total": the workspace the popup lists it under. */
+  /** In a workspace switched out of the day's total: the one the popup lists it under. */
   const isLeftOut = (taskId: string): boolean => {
     const project = projectOf(taskId)
     if (!project || isUnplaced(project)) return false
     const workspaceId = clientOfProject(project)?.workspaceId ?? project.workspaceId
-    return workspaces.lookup.get(workspaceId)?.notInDailyTotal ?? false
+    return !(workspaces.lookup.get(workspaceId)?.inDailyTotal ?? true)
   }
 
   /** Until these are read, any task might be in a workspace that is left out. */
   const marksKnown = computed(() => tasks.allLoaded && projects.allLoaded && workspaces.allLoaded)
 
-  /** Today's time without what is marked to be left out. */
+  /** Today's time without what is left out. */
   const countedMs = computed(() =>
     marksKnown.value
       ? rows.value.reduce((sum, r) => (isLeftOut(r.taskId) ? sum : sum + r.ms), 0)
@@ -264,7 +264,7 @@ export function useTodayByClient(rows: Ref<TodayRow[]>, now: Ref<number>) {
           key: id ?? 'unplaced',
           workspaceId: workspace?.id ?? null,
           name: workspace?.name ?? null,
-          marked: workspace?.notInDailyTotal ?? false,
+          inDailyTotal: workspace?.inDailyTotal ?? true,
           groups: sectionGroups,
         }
       })

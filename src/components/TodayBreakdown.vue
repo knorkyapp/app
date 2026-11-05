@@ -30,16 +30,16 @@ const { markWorkspace, isSaving } = useDailyTotalMark()
             <DailyTotalSwitch
               :id="s.workspaceId"
               :name="s.name"
-              :checked="!s.marked"
+              :checked="s.inDailyTotal"
               :saving="isSaving(s.workspaceId)"
-              @change="markWorkspace(s.workspaceId!, !$event)"
+              @change="markWorkspace(s.workspaceId!, $event)"
             />
           </header>
           <TodayClientGroup
             v-for="g in s.groups"
             :key="g.key"
             :group="g"
-            :left-out="s.marked"
+            :left-out="!s.inDailyTotal"
             @pick="emit('pick', $event)"
           />
         </section>

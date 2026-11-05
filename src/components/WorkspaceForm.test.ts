@@ -15,7 +15,7 @@ const BOX_WORKSPACE: Workspace = {
   hourlyRateCents: null,
   currency: 'EUR',
   sortOrder: 0,
-  notInDailyTotal: false,
+  inDailyTotal: true,
   archived: false,
   createdAt: '',
   updatedAt: '',
@@ -28,20 +28,19 @@ describe('WorkspaceForm', () => {
     expect(wrapper.emitted('can-save')?.at(-1)).toEqual([false])
 
     const box = wrapper.find('[data-test="in-daily-total"]')
-    expect((box.element as HTMLInputElement).checked).toBe(true)
-    await box.setValue(false)
+    expect(box.attributes('aria-checked')).toBe('true')
+    await box.trigger('click')
     expect(wrapper.emitted('can-save')?.at(-1)).toEqual([true])
 
     await wrapper.find('form').trigger('submit')
-    expect(wrapper.emitted('submit')?.[0]?.[0]).toMatchObject({ notInDailyTotal: true })
+    expect(wrapper.emitted('submit')?.[0]?.[0]).toMatchObject({ inDailyTotal: false })
   })
 
   it('shows a workspace already left out as not ticked', () => {
     const wrapper = mount(WorkspaceForm, {
-      props: { initial: { ...BOX_WORKSPACE, notInDailyTotal: true } },
+      props: { initial: { ...BOX_WORKSPACE, inDailyTotal: false } },
     })
-    const box = wrapper.find('[data-test="in-daily-total"]').element as HTMLInputElement
-    expect(box.checked).toBe(false)
+    expect(wrapper.find('[data-test="in-daily-total"]').attributes('aria-checked')).toBe('false')
   })
 
   it('offers the emoji button only where a system panel can open', () => {
@@ -72,7 +71,7 @@ describe('WorkspaceForm', () => {
       icon: '🏢',
       hourlyRateCents: 4500,
       currency: 'USD',
-      notInDailyTotal: false,
+      inDailyTotal: true,
     })
   })
 
@@ -107,7 +106,7 @@ describe('WorkspaceForm', () => {
           hourlyRateCents: null,
           currency: 'EUR',
           sortOrder: 0,
-          notInDailyTotal: false,
+          inDailyTotal: true,
           archived: false,
           createdAt: '',
           updatedAt: '',

@@ -14,7 +14,7 @@ export interface WorkspaceFormPayload {
   icon: string
   hourlyRateCents: number | null
   currency: string
-  notInDailyTotal: boolean
+  inDailyTotal: boolean
 }
 
 const props = defineProps<{ initial?: Workspace | null }>()
@@ -31,7 +31,7 @@ const rate = ref<number | null>(
   props.initial?.hourlyRateCents != null ? props.initial.hourlyRateCents / 100 : null,
 )
 const currency = ref(props.initial?.currency ?? 'EUR')
-const notInDailyTotal = ref(props.initial?.notInDailyTotal ?? false)
+const inDailyTotal = ref(props.initial?.inDailyTotal ?? true)
 
 const vFocus = { mounted: (el: HTMLInputElement) => el.focus() }
 const emojiPanel = isWindowsDesktop()
@@ -64,7 +64,7 @@ const canSave = computed(() => {
     normIcon.value !== init.icon ||
     normCents.value !== init.hourlyRateCents ||
     normCurrency.value !== init.currency ||
-    notInDailyTotal.value !== init.notInDailyTotal
+    inDailyTotal.value !== init.inDailyTotal
   )
 })
 watch(canSave, (v) => emit('can-save', v), { immediate: true })
@@ -84,7 +84,7 @@ function submit() {
     icon: normIcon.value,
     hourlyRateCents: normCents.value,
     currency: normCurrency.value,
-    notInDailyTotal: notInDailyTotal.value,
+    inDailyTotal: inDailyTotal.value,
   })
 }
 
@@ -158,7 +158,7 @@ defineExpose({ submit })
       </label>
     </div>
 
-    <InDailyTotalField v-model="notInDailyTotal" />
+    <InDailyTotalField v-model="inDailyTotal" />
 
     <!-- enables Enter-to-submit; visible actions live in the parent -->
     <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true" />

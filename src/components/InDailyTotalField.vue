@@ -1,26 +1,24 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { CheckboxIndicator, CheckboxRoot } from 'reka-ui'
+import { Check } from '@lucide/vue'
 
 // The box on a workspace: ticked, its work counts in the title bar's day total.
-const notInDailyTotal = defineModel<boolean>({ required: true })
-const included = computed({
-  get: () => !notInDailyTotal.value,
-  set: (value) => {
-    notInDailyTotal.value = !value
-  },
-})
+const inDailyTotal = defineModel<boolean>({ required: true })
 </script>
 
 <template>
-  <div class="not-in-total">
+  <div class="in-total">
     <label class="box">
-      <input
-        v-model="included"
-        type="checkbox"
+      <CheckboxRoot
+        v-model="inDailyTotal"
+        class="check"
         name="in-daily-total"
-        autocomplete="off"
         data-test="in-daily-total"
-      />
+      >
+        <CheckboxIndicator class="mark">
+          <Check :size="12" :stroke-width="3" />
+        </CheckboxIndicator>
+      </CheckboxRoot>
       {{ $t('top.inDailyTotal') }}
     </label>
     <span class="hint">{{ $t('top.inDailyTotalHint') }}</span>
@@ -28,7 +26,7 @@ const included = computed({
 </template>
 
 <style scoped>
-.not-in-total {
+.in-total {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -39,8 +37,30 @@ const included = computed({
   gap: var(--space-2);
   cursor: pointer;
 }
-.box input {
-  margin: 0;
+.check {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid var(--text-muted);
+  border-radius: 4px;
+  background: var(--surface);
+  cursor: pointer;
+}
+.check[data-state='checked'] {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+.check:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.mark {
+  display: flex;
+  color: var(--surface);
 }
 .hint {
   font-size: 0.8rem;

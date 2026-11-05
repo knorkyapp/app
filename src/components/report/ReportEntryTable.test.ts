@@ -15,7 +15,7 @@ function workspace(): Workspace {
     hourlyRateCents: null,
     currency: 'EUR',
     sortOrder: 0,
-    notInDailyTotal: false,
+    inDailyTotal: true,
     archived: false,
     createdAt: '',
     updatedAt: '',

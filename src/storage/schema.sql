@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS workspaces (
   -- the app; see the sync spec, Version skew.
   _extra            TEXT,
   -- after `_extra`: migration 12 adds it to an existing table (see there)
-  not_in_daily_total INTEGER NOT NULL DEFAULT 0
+  in_daily_total INTEGER NOT NULL DEFAULT 1
 );
 
 CREATE TABLE IF NOT EXISTS clients (

@@ -33,7 +33,7 @@ function workspace(id: string, name: string): Workspace {
     hourlyRateCents: null,
     currency: 'EUR',
     sortOrder: 0,
-    notInDailyTotal: false,
+    inDailyTotal: true,
     archived: false,
     createdAt: '',
     updatedAt: '',

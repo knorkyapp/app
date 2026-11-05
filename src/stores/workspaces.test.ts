@@ -21,13 +21,13 @@ describe('useWorkspacesStore loadAll', () => {
     await flushPromises()
 
     memory.listAllWorkspaces = real
-    await memory.updateWorkspace({ ...first, notInDailyTotal: true }, first)
+    await memory.updateWorkspace({ ...first, inDailyTotal: false }, first)
     await store.loadAll()
-    expect(store.lookup.get(first.id)?.notInDailyTotal).toBe(true)
+    expect(store.lookup.get(first.id)?.inDailyTotal).toBe(false)
 
     finishOlder(stale)
     await older
-    expect(store.lookup.get(first.id)?.notInDailyTotal).toBe(true)
+    expect(store.lookup.get(first.id)?.inDailyTotal).toBe(false)
   })
 })
 

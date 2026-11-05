@@ -210,7 +210,7 @@ async fn an_app_on_protocol_5_keeps_the_invoice_contacts_it_does_not_know() {
     );
 }
 
-/// What protocol 8 lacks is "not in daily total". An app speaking it sends only
+/// What protocol 8 lacks is "in daily total". An app speaking it sends only
 /// the columns it changed, so renaming a workspace keeps the box a newer app
 /// ticked.
 #[tokio::test]
@@ -227,7 +227,7 @@ async fn an_app_on_protocol_8_keeps_the_daily_total_box_it_does_not_know() {
                 "workspaces",
                 &ws,
                 json!({ "name": "Private", "color": "#000000", "icon": "",
-                "sort_order": 0, "archived": 0, "not_in_daily_total": 1,
+                "sort_order": 0, "archived": 0, "in_daily_total": 0,
                 "created_at": stamp, "updated_at": stamp, "deleted_at": null })
             )]),
         )
@@ -251,8 +251,8 @@ async fn an_app_on_protocol_8_keeps_the_daily_total_box_it_does_not_know() {
 
     let kept = h.row("workspaces", &ws).await.expect("the row");
     assert_eq!(
-        (kept["name"].clone(), kept["not_in_daily_total"].clone()),
-        (json!("Own"), json!(1))
+        (kept["name"].clone(), kept["in_daily_total"].clone()),
+        (json!("Own"), json!(0))
     );
 }
 

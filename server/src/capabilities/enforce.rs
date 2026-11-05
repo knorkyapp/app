@@ -46,7 +46,7 @@ const LIMITED_TABLES: [&str; 10] = [
 const AGED_TABLES: [&str; 3] = ["workspaces", "clients", "projects"];
 
 /// A PATCH naming only these tidies a row up and is never read-only.
-const TIDY_COLUMNS: [&str; 4] = ["deleted_at", "archived", "not_in_daily_total", "updated_at"];
+const TIDY_COLUMNS: [&str; 4] = ["deleted_at", "archived", "in_daily_total", "updated_at"];
 
 /// A PATCH naming only these on a running entry stops, banks or claims it.
 /// A note may come with the stop, as the assistant's `stop_timer` sends it.

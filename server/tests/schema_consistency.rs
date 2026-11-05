@@ -235,7 +235,7 @@ const CLIENT_SOURCE: &str = include_str!(concat!(
 /// removing a synced column does.
 const EXPECTED_PROTOCOL: &str = "9";
 const EXPECTED_COLUMN_FINGERPRINT: &str =
-    "815261c483ebef0f7a8f31634f55600843d6b0534a4e0aa0b5830d8ee9e061c0";
+    "d9b5683f1e7c33e7e8774cfdce1e659a26207fb9b10f9e88994a0868739ccd93";
 
 /// The sorted `table:column` pairs across the seventeen synced tables, hashed —
 /// changes whenever a synced column is added, renamed or removed, and only

@@ -342,7 +342,7 @@ async fn a_read_only_workspace_can_still_leave_the_daily_total() {
                     2,
                     "workspaces",
                     &read_only,
-                    json!({ "not_in_daily_total": 1, "updated_at": LATER })
+                    json!({ "in_daily_total": 0, "updated_at": LATER })
                 ),
             ]),
         )
@@ -350,8 +350,8 @@ async fn a_read_only_workspace_can_still_leave_the_daily_total() {
 
     assert_eq!(results, vec![paid(), applied()]);
     assert_eq!(
-        h.row("workspaces", &read_only).await.unwrap()["not_in_daily_total"],
-        1
+        h.row("workspaces", &read_only).await.unwrap()["in_daily_total"],
+        0
     );
 }
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { SwitchRoot, SwitchThumb } from 'reka-ui'
 
 // The small switch beside a workspace in the day's breakdown. On: its work counts
 // in the day's total. It moves at once and goes back to what is saved when the
@@ -17,71 +18,64 @@ watch(
   },
 )
 
-function onChange(event: Event) {
-  const box = event.target as HTMLInputElement
-  if (props.saving) {
-    box.checked = shown.value
-    return
-  }
-  shown.value = box.checked
-  emit('change', box.checked)
+function onChange(next: boolean) {
+  if (props.saving) return
+  shown.value = next
+  emit('change', next)
 }
 </script>
 
 <template>
-  <label class="switch" :title="t('top.inDailyTotal')">
-    <input
-      type="checkbox"
-      role="switch"
-      :name="`in-daily-total-${id}`"
-      autocomplete="off"
-      data-test="today-total-switch"
-      :checked="shown"
-      :aria-busy="saving"
-      :aria-label="`${t('top.inDailyTotal')}: ${name}`"
-      @change="onChange"
-    />
-  </label>
+  <SwitchRoot
+    class="switch"
+    :model-value="shown"
+    :name="`in-daily-total-${id}`"
+    :title="t('top.inDailyTotal')"
+    :aria-label="`${t('top.inDailyTotal')}: ${name}`"
+    :aria-busy="saving"
+    data-test="today-total-switch"
+    @update:model-value="onChange"
+  >
+    <SwitchThumb class="thumb" />
+  </SwitchRoot>
 </template>
 
 <style scoped>
-/* the padding makes a bigger target than the small track it surrounds */
 .switch {
-  flex: 0 0 auto;
-  display: inline-flex;
-  padding: var(--space-1);
-  cursor: pointer;
-}
-input {
-  appearance: none;
   position: relative;
+  flex: 0 0 auto;
   width: 24px;
   height: 14px;
-  margin: 0;
+  padding: 0;
+  border: none;
   border-radius: 999px;
   background: color-mix(in srgb, var(--text-muted) 45%, transparent);
   cursor: pointer;
   transition: background 0.12s ease;
 }
-input::before {
+/* a bigger target than the small track it surrounds */
+.switch::after {
   content: '';
   position: absolute;
-  top: 2px;
-  left: 2px;
+  inset: calc(-1 * var(--space-1));
+}
+.switch[data-state='checked'] {
+  background: var(--primary);
+}
+.switch:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.thumb {
+  display: block;
   width: 10px;
   height: 10px;
+  margin-left: 2px;
   border-radius: 50%;
   background: var(--surface);
   transition: transform 0.12s ease;
 }
-input:checked {
-  background: var(--primary);
-}
-input:checked::before {
+.thumb[data-state='checked'] {
   transform: translateX(10px);
-}
-input:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
 }
 </style>

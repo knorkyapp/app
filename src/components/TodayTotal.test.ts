@@ -409,9 +409,9 @@ describe('TodayTotal', () => {
           note: '',
         })
       }
-      async function aWorkspace(notInDailyTotal: boolean) {
+      async function aWorkspace(inDailyTotal: boolean) {
         const repo = await getRepository()
-        const w = await repo.createWorkspace({ name: 'W', color: '#000000', notInDailyTotal })
+        const w = await repo.createWorkspace({ name: 'W', color: '#000000', inDailyTotal })
         return w.id
       }
 
@@ -446,18 +446,18 @@ describe('TodayTotal', () => {
         expect(page().get('[data-test="today-task"]').text()).toContain('Loose task')
       })
 
-      it('counts everything when no workspace is marked', async () => {
-        await tenMinutesIn(await aWorkspace(false), 'One')
-        await tenMinutesIn(await aWorkspace(false), 'Two')
+      it('counts everything when no workspace is switched off', async () => {
+        await tenMinutesIn(await aWorkspace(true), 'One')
+        await tenMinutesIn(await aWorkspace(true), 'Two')
         await open()
 
         expect(clock()).toMatch(clockOf(20))
         expect(page().find('.left-out').exists()).toBe(false)
       })
 
-      it('leaves a marked workspace out of the total and lists it dimmed', async () => {
-        await tenMinutesIn(await aWorkspace(false), 'Counted')
-        await tenMinutesIn(await aWorkspace(true), 'Private')
+      it('leaves a switched-off workspace out of the total and lists it dimmed', async () => {
+        await tenMinutesIn(await aWorkspace(true), 'Counted')
+        await tenMinutesIn(await aWorkspace(false), 'Private')
         await open()
 
         expect(clock()).toMatch(clockOf(10))
@@ -470,16 +470,16 @@ describe('TodayTotal', () => {
         expect(headTime()).toBe(counted.get('[data-test="today-client-time"]').text())
       })
 
-      it('leaves out a marked workspace’s clients too', async () => {
+      it('leaves out a switched-off workspace’s clients too', async () => {
         const repo = await getRepository()
-        const marked = await aWorkspace(true)
+        const off = await aWorkspace(false)
         const client = await repo.createClient({
           name: 'Own',
           color: '#000000',
-          workspaceId: marked,
+          workspaceId: off,
         })
-        await tenMinutesIn(marked, 'With a client', client.id)
-        await tenMinutesIn(await aWorkspace(false), 'Counted')
+        await tenMinutesIn(off, 'With a client', client.id)
+        await tenMinutesIn(await aWorkspace(true), 'Counted')
         await open()
 
         expect(clock()).toMatch(clockOf(10))
@@ -489,9 +489,9 @@ describe('TodayTotal', () => {
         expect(own.classes()).toContain('left-out')
       })
 
-      it('leaves a marked workspace out of the bar before the popup was ever opened', async () => {
-        await tenMinutesIn(await aWorkspace(false), 'Counted')
-        await tenMinutesIn(await aWorkspace(true), 'Private')
+      it('leaves a switched-off workspace out of the bar before the popup was ever opened', async () => {
+        await tenMinutesIn(await aWorkspace(true), 'Counted')
+        await tenMinutesIn(await aWorkspace(false), 'Private')
         await Promise.all([
           useTasksStore().loadAll(),
           useProjectsStore().loadAll(),
@@ -509,15 +509,15 @@ describe('TodayTotal', () => {
           page().get(
             `[data-test="today-total-switch"][aria-label="Include in daily total: ${name}"]`,
           )
-        async function namedWorkspace(name: string, notInDailyTotal = false) {
+        async function namedWorkspace(name: string, inDailyTotal = true) {
           const repo = await getRepository()
-          const w = await repo.createWorkspace({ name, color: '#000000', notInDailyTotal })
+          const w = await repo.createWorkspace({ name, color: '#000000', inDailyTotal })
           return w.id
         }
 
         it('shows beside each workspace with work today, once', async () => {
           await tenMinutesIn(await namedWorkspace('Work'), 'One')
-          const own = await namedWorkspace('Private', true)
+          const own = await namedWorkspace('Private', false)
           await tenMinutesIn(own, 'Two')
           await tenMinutesIn(own, 'Three')
           await open()
@@ -527,8 +527,8 @@ describe('TodayTotal', () => {
             .map((n) => n.text())
           expect(names.sort()).toEqual(['Private', 'Work'])
           expect(page().findAll('[data-test="today-total-switch"]')).toHaveLength(2)
-          expect((switchOf('Private').element as HTMLInputElement).checked).toBe(false)
-          expect((switchOf('Work').element as HTMLInputElement).checked).toBe(true)
+          expect(switchOf('Private').attributes('aria-checked')).toBe('false')
+          expect(switchOf('Work').attributes('aria-checked')).toBe('true')
         })
 
         it('takes the workspace out of the total and saves it, and puts it back', async () => {
@@ -538,18 +538,18 @@ describe('TodayTotal', () => {
           await open()
           expect(clock()).toMatch(clockOf(20))
 
-          await switchOf('Private').setValue(false)
+          await switchOf('Private').trigger('click')
           await flushPromises()
 
           expect(clock()).toMatch(clockOf(10))
           const repo = await getRepository()
           const saved = (await repo.listWorkspaces()).find((w) => w.id === own)
-          expect(saved?.notInDailyTotal).toBe(true)
+          expect(saved?.inDailyTotal).toBe(false)
           // still there, and the switch stays usable
           expect(page().get('[data-test="today-pop"]').text()).toContain('Own work')
-          expect((switchOf('Private').element as HTMLInputElement).checked).toBe(false)
+          expect(switchOf('Private').attributes('aria-checked')).toBe('false')
 
-          await switchOf('Private').setValue(true)
+          await switchOf('Private').trigger('click')
           await flushPromises()
           expect(clock()).toMatch(clockOf(20))
         })
@@ -566,20 +566,20 @@ describe('TodayTotal', () => {
             await new Promise<void>((resolve) => (finish = resolve))
             return write(w, baseline)
           }
-          const box = () => switchOf('Private').element as HTMLInputElement
+          const state = () => switchOf('Private').attributes('aria-checked')
 
-          await switchOf('Private').setValue(false)
+          await switchOf('Private').trigger('click')
           await flushPromises()
-          expect(box().checked).toBe(false) // no snap back during the save
+          expect(state()).toBe('false') // no snap back during the save
 
-          await switchOf('Private').setValue(true) // changes their mind too early
+          await switchOf('Private').trigger('click') // changes their mind too early
           await flushPromises()
-          expect(box().checked).toBe(false)
+          expect(state()).toBe('false')
           expect(writes).toBe(1)
 
           finish()
           await flushPromises()
-          expect(box().checked).toBe(false)
+          expect(state()).toBe('false')
           expect(clock()).toMatch(/0s$/)
         })
 
@@ -589,10 +589,10 @@ describe('TodayTotal', () => {
           const repo = await getRepository()
           repo.updateWorkspace = () => Promise.reject(new Error('disk full'))
 
-          await switchOf('Private').setValue(false)
+          await switchOf('Private').trigger('click')
           await flushPromises()
 
-          expect((switchOf('Private').element as HTMLInputElement).checked).toBe(true)
+          expect(switchOf('Private').attributes('aria-checked')).toBe('true')
           expect(clock()).toMatch(clockOf(10))
           expect(useToastsStore().items.map((x) => x.message)).toEqual([
             'Could not save "Include in daily total": disk full',
@@ -601,7 +601,7 @@ describe('TodayTotal', () => {
       })
 
       it('holds the clock until it can tell what is left out, so private time never shows', async () => {
-        await tenMinutesIn(await aWorkspace(true), 'Private')
+        await tenMinutesIn(await aWorkspace(false), 'Private')
         await Promise.all([useTasksStore().loadAll(), useTasksStore().loadTotals()])
         wrapper = mountIt()
         await flushPromises()
@@ -617,7 +617,7 @@ describe('TodayTotal', () => {
       })
 
       it('shows the time once it can tell that nothing is left out', async () => {
-        await tenMinutesIn(await aWorkspace(false), 'Counted')
+        await tenMinutesIn(await aWorkspace(true), 'Counted')
         await Promise.all([useTasksStore().loadAll(), useTasksStore().loadTotals()])
         wrapper = mountIt()
         await flushPromises()
@@ -630,13 +630,13 @@ describe('TodayTotal', () => {
 
       it('goes by the workspace the popup lists a client under, for the clock too', async () => {
         const repo = await getRepository()
-        const marked = await aWorkspace(true)
+        const off = await aWorkspace(false)
         const client = await repo.createClient({
           name: 'Own',
           color: '#000000',
-          workspaceId: marked,
+          workspaceId: off,
         })
-        await tenMinutesIn(marked, 'Odd', client.id)
+        await tenMinutesIn(off, 'Odd', client.id)
         await open()
         // a synced row could disagree with its client, which local writes refuse
         const projects = useProjectsStore()

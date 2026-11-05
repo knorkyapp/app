@@ -325,20 +325,20 @@ export function repositoryContract(name: string, createRepo: RepositoryFactory):
       expect([read.sevdeskContactId, read.easybillCustomerId]).toEqual([null, null])
     })
 
-    it('round-trips "not in daily total" on a workspace', async () => {
+    it('round-trips "in daily total" on a workspace', async () => {
       const repo = createRepo()
       const plain = await repo.createWorkspace({ name: 'Plain', color: '#3257e8' })
-      expect(plain.notInDailyTotal).toBe(false)
+      expect(plain.inDailyTotal).toBe(true)
       const own = await repo.createWorkspace({
         name: 'Private',
         color: '#3257e8',
-        notInDailyTotal: true,
+        inDailyTotal: false,
       })
-      expect(own.notInDailyTotal).toBe(true)
-      const updated = await repo.updateWorkspace({ ...own, notInDailyTotal: false }, own)
-      expect(updated.notInDailyTotal).toBe(false)
+      expect(own.inDailyTotal).toBe(false)
+      const updated = await repo.updateWorkspace({ ...own, inDailyTotal: true }, own)
+      expect(updated.inDailyTotal).toBe(true)
       const [read] = (await repo.listWorkspaces()).filter((w) => w.id === own.id)
-      expect(read.notInDailyTotal).toBe(false)
+      expect(read.inDailyTotal).toBe(true)
     })
 
     it('round-trips the Lexware contact and tax treatment', async () => {

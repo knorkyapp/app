@@ -161,9 +161,9 @@ pub static MIGRATIONS: &[Migration] = &[
     },
     Migration {
         version: 12,
-        name: "not_in_daily_total",
+        name: "in_daily_total",
         steps: &[Step::Sql(include_str!(
-            "../migrations/0012_not_in_daily_total.sql"
+            "../migrations/0012_in_daily_total.sql"
         ))],
     },
 ];
@@ -904,7 +904,7 @@ mod tests {
                VALUES ('w1', 'Plain', '#000000', 't', 't');
              INSERT INTO workspaces (id, name, color, created_at, updated_at, _extra)
                VALUES ('w2', 'Synced', '#000000', 't', 't',
-                 '{\"not_in_daily_total\":1,\"later\":1}');",
+                 '{\"in_daily_total\":0,\"later\":1}');",
         )
         .unwrap();
 
@@ -912,14 +912,14 @@ mod tests {
 
         let row = |id: &str| -> (i64, Option<String>) {
             c.query_row(
-                "SELECT not_in_daily_total, _extra FROM workspaces WHERE id = ?1",
+                "SELECT in_daily_total, _extra FROM workspaces WHERE id = ?1",
                 [id],
                 |r| Ok((r.get(0)?, r.get(1)?)),
             )
             .unwrap()
         };
-        assert_eq!(row("w1"), (0, None));
-        assert_eq!(row("w2"), (1, Some("{\"later\":1}".into())));
+        assert_eq!(row("w1"), (1, None));
+        assert_eq!(row("w2"), (0, Some("{\"later\":1}".into())));
     }
 
     #[test]

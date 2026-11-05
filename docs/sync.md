@@ -396,7 +396,7 @@ it was set again. A removed field is soft-deleted; its values stay and are
 not shown.
 
 Since server migration 0019, desktop migration 12 and protocol 9, a workspace
-holds `not_in_daily_total` (0 or 1, default 0): the title bar's day total leaves
+holds `in_daily_total` (0 or 1, default 1): at 0 the title bar's day total leaves
 its work out, and nothing else reads it. On the desktop the column follows
 `_extra`, for the reason given for the invoice contacts above.
 

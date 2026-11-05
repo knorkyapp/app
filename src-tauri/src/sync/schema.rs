@@ -219,7 +219,7 @@ mod tests {
     /// keys are on (see migration 8), so `ALTER TABLE` puts them after.
     const ADDED_AFTER_EXTRA: &[(&str, &[&str])] = &[
         ("clients", &["sevdesk_contact_id", "easybill_customer_id"]),
-        ("workspaces", &["not_in_daily_total"]),
+        ("workspaces", &["in_daily_total"]),
     ];
 
     #[test]

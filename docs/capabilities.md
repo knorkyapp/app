@@ -183,7 +183,7 @@ account.
 Some changes stay possible on read-only rows, so the account can tidy up:
 
 - a delete,
-- a `PATCH` that names only `deleted_at`, `archived`, `not_in_daily_total`
+- a `PATCH` that names only `deleted_at`, `archived`, `in_daily_total`
   (it only changes what the app's day total shows) and `updated_at`,
 - a `PUT` of a row the server does not have yet that is stored deleted (made
   and deleted while offline); any other `PUT` is never exempt,
