@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { defineComponent, h } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createMemoryHistory } from 'vue-router'
@@ -7,6 +8,8 @@ import { __setRepository } from '@/storage'
 import { __resetDemoMode } from '@/composables/useDemoMode'
 import { useAccountStore } from '@/stores/account'
 import { useClientsStore } from '@/stores/clients'
+import { useDashboardStats } from '@/composables/useDashboardStats'
+import { ALL_SCOPE } from '@/utils/reportScope'
 import { useViewStore } from '@/stores/view'
 import { DEMO } from '@/demo/demoData'
 import { i18n } from '@/i18n'
@@ -71,6 +74,25 @@ describe('App demo mode (the signed-out web app)', () => {
     expect(wrapper.find('[data-test="demo-welcome"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="demo-banner"]').exists()).toBe(true)
     expect(useViewStore().selectedClientId).toBe(useClientsStore().items[0].id)
+    wrapper.unmount()
+  })
+
+  /** The month overview reads its entries when its page opens, before the data is there. */
+  it('shows the sample time on a page that was already open when the data came', async () => {
+    const wrapper = await open(true)
+    const figures = mount(
+      defineComponent(() => {
+        const { stats } = useDashboardStats(() => ALL_SCOPE)
+        return () => h('span', String(stats.value.totalMs))
+      }),
+    )
+    await flushPromises()
+    expect(figures.text()).toBe('0')
+
+    await wrapper.find('[data-test="demo-welcome-try-demo"]').trigger('click')
+
+    await vi.waitFor(() => expect(Number(figures.text())).toBeGreaterThan(0))
+    figures.unmount()
     wrapper.unmount()
   })
 
