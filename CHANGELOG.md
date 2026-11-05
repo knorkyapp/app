@@ -5,6 +5,8 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+## 0.6.0 — 2026-11-05
+
 - The desktop app now runs on Linux too. The releases page has an AppImage,
   which runs on most systems, and a .deb package for Debian and Ubuntu. Both
   update themselves. Two things work only on Windows for now: the question
