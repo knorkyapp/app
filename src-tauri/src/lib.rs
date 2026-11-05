@@ -925,6 +925,16 @@ pub fn run() {
         .setup(|app| {
             let dir = app.path().app_data_dir().expect("resolve app data dir");
             std::fs::create_dir_all(&dir).ok();
+            // keymap.json lives here. On Windows this is the folder above; on
+            // Linux it is another one, which nothing else creates.
+            match app.path().app_config_dir() {
+                Ok(config) => {
+                    if let Err(e) = std::fs::create_dir_all(&config) {
+                        log::warn!("could not create the config folder: {e}");
+                    }
+                }
+                Err(e) => log::warn!("could not find the config folder: {e}"),
+            }
             let (stored_db_path, db_overridden) = choose_db_path(
                 cfg!(debug_assertions),
                 std::env::var(DB_PATH_OVERRIDE_ENV).ok(),
@@ -1035,10 +1045,10 @@ pub fn run() {
                 startup::restore_window(&win);
             }
             // The window starts hidden (tauri.conf.json), so it never shows
-            // at its default place first, and stays in the tray when Windows
-            // started the app.
+            // at its default place first, and stays in the tray when the app
+            // started at sign-in.
             #[cfg(desktop)]
-            if !startup::started_by_windows(std::env::args()) {
+            if !startup::started_at_sign_in(std::env::args()) {
                 tray::show_main(app.handle());
             }
             Ok(())
