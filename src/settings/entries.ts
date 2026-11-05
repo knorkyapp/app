@@ -103,6 +103,13 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     desktopOnly: true,
   },
   {
+    id: 'autostart',
+    sectionId: 'general',
+    labelKey: 'settings.autostart',
+    descKey: 'settings.autostartDesc',
+    desktopOnly: true,
+  },
+  {
     id: 'update-auto-download',
     sectionId: 'general',
     labelKey: 'update.autoDownload',
@@ -167,6 +174,21 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     sectionId: 'tracking',
     labelKey: 'settings.remindAfter',
     descKey: 'settings.idleDesc',
+    desktopOnly: true,
+  },
+  {
+    id: 'long-timer-notice',
+    sectionId: 'tracking',
+    labelKey: 'settings.longTimerNotice',
+    descKey: 'settings.longTimerNoticeDesc',
+    keywords: ['notification', 'Benachrichtigung', 'Windows'],
+    desktopOnly: true,
+  },
+  {
+    id: 'long-timer-hours',
+    sectionId: 'tracking',
+    labelKey: 'settings.longTimerHours',
+    keywords: ['notification', 'Benachrichtigung', 'Windows'],
     desktopOnly: true,
   },
   {

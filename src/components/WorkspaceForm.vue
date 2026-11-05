@@ -2,10 +2,11 @@
 import { computed, ref, watch } from 'vue'
 import { Smile } from '@lucide/vue'
 import type { Workspace } from '@/domain/types'
-import { isTauri } from '@/storage'
+import { isWindowsDesktop } from '@/utils/desktopPlatform'
 import { DEFAULT_COLOR } from '@/config/colors'
 import ColorSwatches from '@/components/ColorSwatches.vue'
 import IdentityPreview from '@/components/IdentityPreview.vue'
+import InDailyTotalField from '@/components/InDailyTotalField.vue'
 
 export interface WorkspaceFormPayload {
   name: string
@@ -13,6 +14,7 @@ export interface WorkspaceFormPayload {
   icon: string
   hourlyRateCents: number | null
   currency: string
+  inDailyTotal: boolean
 }
 
 const props = defineProps<{ initial?: Workspace | null }>()
@@ -29,9 +31,10 @@ const rate = ref<number | null>(
   props.initial?.hourlyRateCents != null ? props.initial.hourlyRateCents / 100 : null,
 )
 const currency = ref(props.initial?.currency ?? 'EUR')
+const inDailyTotal = ref(props.initial?.inDailyTotal ?? true)
 
 const vFocus = { mounted: (el: HTMLInputElement) => el.focus() }
-const desktop = isTauri()
+const emojiPanel = isWindowsDesktop()
 const iconInput = ref<HTMLInputElement | null>(null)
 
 // normalized field values (what actually gets persisted)
@@ -60,14 +63,15 @@ const canSave = computed(() => {
     color.value !== init.color ||
     normIcon.value !== init.icon ||
     normCents.value !== init.hourlyRateCents ||
-    normCurrency.value !== init.currency
+    normCurrency.value !== init.currency ||
+    inDailyTotal.value !== init.inDailyTotal
   )
 })
 watch(canSave, (v) => emit('can-save', v), { immediate: true })
 
 async function openEmojiPicker() {
   iconInput.value?.focus()
-  if (!desktop) return
+  if (!emojiPanel) return
   const { invoke } = await import('@tauri-apps/api/core')
   invoke('open_emoji_picker').catch(() => {})
 }
@@ -80,6 +84,7 @@ function submit() {
     icon: normIcon.value,
     hourlyRateCents: normCents.value,
     currency: normCurrency.value,
+    inDailyTotal: inDailyTotal.value,
   })
 }
 
@@ -109,7 +114,7 @@ defineExpose({ submit })
           :aria-label="$t('workspace.icon')"
         />
         <button
-          v-if="desktop"
+          v-if="emojiPanel"
           type="button"
           class="emoji-btn"
           data-test="emoji-pick"
@@ -152,6 +157,8 @@ defineExpose({ submit })
         <input v-model="currency" data-test="workspace-currency-input" maxlength="3" />
       </label>
     </div>
+
+    <InDailyTotalField v-model="inDailyTotal" />
 
     <!-- enables Enter-to-submit; visible actions live in the parent -->
     <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true" />

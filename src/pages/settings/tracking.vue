@@ -10,7 +10,7 @@ const desktop = isTauri()
 
 <template>
   <section class="section stack">
-    <h2>{{ $t(desktop ? 'settings.idle' : 'settings.nav.tracking') }}</h2>
+    <h2>{{ $t('settings.nav.tracking') }}</h2>
 
     <SettingRow
       v-if="desktop"
@@ -27,6 +27,34 @@ const desktop = isTauri()
         step="1"
       />
       {{ $t('settings.minutes') }}
+    </SettingRow>
+
+    <SettingRow
+      v-if="desktop"
+      id="long-timer-notice"
+      label-key="settings.longTimerNotice"
+      desc-key="settings.longTimerNoticeDesc"
+    >
+      <input
+        v-model="settings.longTimerNoticeEnabled"
+        data-test="long-timer-notice"
+        type="checkbox"
+      />
+    </SettingRow>
+
+    <SettingRow v-if="desktop" id="long-timer-hours" label-key="settings.longTimerHours">
+      <input
+        v-model.number="settings.longTimerNoticeHours"
+        class="num"
+        name="long-timer-hours"
+        autocomplete="off"
+        data-test="long-timer-hours"
+        type="number"
+        min="1"
+        step="1"
+        :disabled="!settings.longTimerNoticeEnabled"
+      />
+      {{ $t('settings.hours') }}
     </SettingRow>
 
     <SettingRow

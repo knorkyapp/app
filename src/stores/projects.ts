@@ -7,6 +7,8 @@ import type { Project, NewProject } from '@/domain/types'
 export const useProjectsStore = defineStore('projects', () => {
   const items = ref<Project[]>([])
   const lookup = ref<Map<string, Project>>(new Map())
+  /** Set once `lookup` has been read: before that, a project missing from it says nothing. */
+  const allLoaded = ref(false)
   const loading = ref(false)
   /** Set once the first load has finished: before that, an empty list means
    *  "not read yet", not "there are none". */
@@ -34,6 +36,8 @@ export const useProjectsStore = defineStore('projects', () => {
       lookup.value = new Map(all.map((p) => [p.id, p]))
     } catch (e) {
       error.value = (e as Error).message
+    } finally {
+      allLoaded.value = true
     }
   }
 
@@ -42,7 +46,7 @@ export const useProjectsStore = defineStore('projects', () => {
     try {
       const repo = await getRepository()
       const created = await repo.createProject(input)
-      await load()
+      await Promise.all([load(), loadAll()])
       return created
     } catch (e) {
       error.value = (e as Error).message
@@ -72,7 +76,7 @@ export const useProjectsStore = defineStore('projects', () => {
         project,
         baseline, // what the caller loaded - never `project`, or nothing is written
       )
-      await load()
+      await Promise.all([load(), loadAll()])
     } catch (e) {
       error.value = (e as Error).message
       throw e
@@ -97,6 +101,7 @@ export const useProjectsStore = defineStore('projects', () => {
   return {
     items,
     lookup,
+    allLoaded,
     loading,
     loaded,
     error,

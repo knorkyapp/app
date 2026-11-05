@@ -1,10 +1,10 @@
 name: Release
 
 # A pushed version tag (`pnpm release 0.2.0`, then `git push origin main v0.2.0`)
-# builds the Windows installer, signs the update, and publishes a draft release
-# with `latest.json` to the public releases repo (`releases` in
-# src/config/app-identity.json). Installed apps see it once the draft is
-# published by hand.
+# builds the Windows installer and the Linux packages, signs the updates, and
+# publishes a draft release with `latest.json` to the public releases repo
+# (`releases` in src/config/app-identity.json). Installed apps see it once the
+# draft is published by hand.
 
 on:
   push:
@@ -74,5 +74,65 @@ jobs:
           # projectPath is the repo root (default), so --config resolves from there
           args: --bundles nsis --config src-tauri/tauri.release.conf.json
       # a warning on the run's page when the download grew too big; never stops the release
+      - name: Download size
+        run: node scripts/release/check-sizes.mjs
+
+  # After Windows, not beside it: the two would each create a draft. This job
+  # adds its files and its entries in `latest.json` to the one Windows made.
+  linux:
+    needs: windows
+    # The oldest supported Ubuntu: a build runs on systems as new as or newer
+    # than the one it was built on, so this reaches the most people.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config file \
+            libwebkit2gtk-4.1-dev libayatana-appindicator3-dev libdbus-1-dev \
+            librsvg2-dev patchelf libclang-dev libxdo-dev libssl-dev
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v6
+      - run: pnpm install --frozen-lockfile
+      - name: Where the release goes
+        id: target
+        run: |
+          repo=$(node -p "require('./src/config/app-identity.json').releases")
+          echo "owner=${repo%%/*}" >> "$GITHUB_OUTPUT"
+          echo "repo=${repo##*/}" >> "$GITHUB_OUTPUT"
+      - name: Release notes
+        id: notes
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          {
+            echo 'body<<NOTES_END'
+            node scripts/release/notes.mjs "$TAG"
+            echo 'NOTES_END'
+          } >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          # the tool that makes the AppImage is an AppImage itself; the runner has no FUSE for it
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+        with:
+          owner: ${{ steps.target.outputs.owner }}
+          repo: ${{ steps.target.outputs.repo }}
+          tagName: ${{ github.ref_name }}
+          releaseName: ${{ github.ref_name }}
+          releaseBody: ${{ steps.notes.outputs.body }}
+          releaseDraft: true
+          releaseCommitish: main
+          uploadUpdaterJson: true
+          args: --bundles appimage,deb --config src-tauri/tauri.release.conf.json
       - name: Download size
         run: node scripts/release/check-sizes.mjs

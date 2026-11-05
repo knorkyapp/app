@@ -180,7 +180,6 @@ const en = {
     newClient: 'New client',
     openClient: "Open the client's reports",
     openProject: "Open the project's reports",
-    noClient: 'Without a client',
     signOutFailed: 'Could not sign out: {error}',
     addClientHint: 'Use + to add a client',
     collapse: 'Collapse sidebar',
@@ -497,7 +496,16 @@ const en = {
     /** the tray icon's tooltip while a timer runs: "<app> — tracking" */
     tracking: 'tracking',
   },
+  notifications: {
+    longTimerTitle: 'Timer still running',
+    longTimerBody:
+      '"{task}" has been running for more than {hours} hour. Did you forget to stop it? | "{task}" has been running for more than {hours} hours. Did you forget to stop it?',
+  },
   privacy: {
+    legal: 'Legal',
+    policy: 'Privacy policy',
+    terms: 'Terms of use',
+    imprint: 'Legal notice',
     usage: 'Share usage statistics',
     usageDesc:
       'Send which pages you open and which features you use, to PostHog in the EU. Never names, texts or tracked times. Helps us see what to improve.',
@@ -561,6 +569,11 @@ const en = {
     resumeAll: 'Resume all',
     openTask: 'Open task',
     todayEmpty: 'No tasks tracked today yet.',
+    todayUnplaced: 'Other',
+    inDailyTotal: 'Include in daily total',
+    inDailyTotalHint:
+      'Turned off, work in this workspace no longer counts in "Work today". Reports and invoices always count it.',
+    inDailyTotalFailed: 'Could not save "Include in daily total": {message}',
     todayOpenTask: 'Open details',
     todayShowDone: 'Show in the task list',
     workedToday: 'Worked today',
@@ -726,8 +739,13 @@ const en = {
     indicatorColorDesc:
       'Color of the badge shown on the tray and taskbar, or on the browser tab, while a timer runs.',
     idle: 'Idle detection',
-    idleDesc: `While a timer is running, if you step away from your computer for longer than this, ${APP_NAME} will ask what to do with the away time when you return. (Desktop only.)`,
+    idleDesc: `While a timer is running, if you step away from your computer for longer than this, ${APP_NAME} will ask what to do with the away time when you return. (Only in the desktop app on Windows.)`,
     remindAfter: 'Remind me after',
+    longTimerNotice: 'Message about a long timer',
+    longTimerNoticeDesc:
+      'Your computer shows one message for each timer that runs this long, in case you forgot to stop it. (Desktop only.)',
+    longTimerHours: 'Show the message after',
+    hours: 'hours',
     breaksEnabled: 'Breaks',
     breaksEnabledDesc:
       'Keeps track of your breaks: a coffee cup beside the timer starts and ends one, "Stepped away" after time away becomes "Took a break", and the report shows your breaks. It applies on all your devices, and your AI assistant can start a break only while it is on.',
@@ -762,6 +780,9 @@ const en = {
     dbMoveStuck: `The database was moved to {path} but could not be opened there, and could not be moved back. ${APP_NAME} now uses it at {path}.`,
     language: 'Language',
     languageDesc: 'App language.',
+    autostart: 'Start when you sign in',
+    autostartDesc: 'The app starts when you sign in to your computer and waits in the tray.',
+    autostartFailed: 'Your computer did not accept this setting. Please try again.',
     english: 'English',
     german: 'German',
     clients: 'Clients',
@@ -1416,6 +1437,7 @@ const en = {
       rebuild: 'Rebuild',
       rebuildForce: 'Rebuild anyway',
     },
+    otherTabAsleep: `${APP_NAME} is open in another tab that is asleep. Switch to that tab or close it, and this one will continue.`,
     pausedBanner: {
       title: 'Sync is paused.',
       text: `This version of ${APP_NAME} and the sync server don’t match. Changes made now stay on this device until ${APP_NAME} is updated.`,
@@ -1859,7 +1881,6 @@ const de: typeof en = {
     newClient: 'Neuer Kunde',
     openClient: 'Berichte des Kunden öffnen',
     openProject: 'Berichte des Projekts öffnen',
-    noClient: 'Ohne Kunde',
     signOutFailed: 'Abmelden fehlgeschlagen: {error}',
     addClientHint: 'Mit + einen Kunden hinzufügen',
     collapse: 'Seitenleiste einklappen',
@@ -2171,7 +2192,16 @@ const de: typeof en = {
     quit: 'Beenden',
     tracking: 'läuft',
   },
+  notifications: {
+    longTimerTitle: 'Timer läuft noch',
+    longTimerBody:
+      '„{task}“ läuft seit über {hours} Stunde. Hast du vergessen, den Timer zu stoppen? | „{task}“ läuft seit über {hours} Stunden. Hast du vergessen, den Timer zu stoppen?',
+  },
   privacy: {
+    legal: 'Rechtliches',
+    policy: 'Datenschutzerklärung',
+    terms: 'AGB',
+    imprint: 'Impressum',
     usage: 'Nutzungsstatistiken teilen',
     usageDesc:
       'Sendet an PostHog in der EU, welche Seiten du öffnest und welche Funktionen du nutzt. Nie Namen, Texte oder erfasste Zeiten. So sehen wir, was wir verbessern sollten.',
@@ -2233,6 +2263,11 @@ const de: typeof en = {
     resumeAll: 'Alle fortsetzen',
     openTask: 'Aufgabe öffnen',
     todayEmpty: 'Heute noch keine Aufgaben erfasst.',
+    todayUnplaced: 'Sonstiges',
+    inDailyTotal: 'In die Tagessumme aufnehmen',
+    inDailyTotalHint:
+      'Ausgeschaltet zählt die Arbeit in diesem Arbeitsbereich nicht mehr zu „Arbeit heute“. Berichte und Rechnungen zählen sie immer.',
+    inDailyTotalFailed: '„In die Tagessumme aufnehmen“ konnte nicht gespeichert werden: {message}',
     todayOpenTask: 'Details öffnen',
     todayShowDone: 'In der Aufgabenliste zeigen',
     workedToday: 'Heute gearbeitet',
@@ -2397,8 +2432,13 @@ const de: typeof en = {
     indicatorColorDesc:
       'Farbe des Symbols, das im Tray, in der Taskleiste oder im Browser-Tab angezeigt wird, während ein Timer läuft.',
     idle: 'Abwesenheitserkennung',
-    idleDesc: `Wenn ein Timer läuft und du dich länger als hier eingestellt vom Rechner entfernst, fragt ${APP_NAME} bei deiner Rückkehr, was mit der Zeit passieren soll. (Nur Desktop.)`,
+    idleDesc: `Wenn ein Timer läuft und du dich länger als hier eingestellt vom Rechner entfernst, fragt ${APP_NAME} bei deiner Rückkehr, was mit der Zeit passieren soll. (Nur in der Desktop-App unter Windows.)`,
     remindAfter: 'Erinnern nach',
+    longTimerNotice: 'Nachricht bei langem Timer',
+    longTimerNoticeDesc:
+      'Dein Computer zeigt für jeden Timer, der so lange läuft, eine Nachricht, falls du ihn vergessen hast. (Nur Desktop.)',
+    longTimerHours: 'Nachricht zeigen nach',
+    hours: 'Stunden',
     breaksEnabled: 'Pausen',
     breaksEnabledDesc:
       'Zeichnet deine Pausen auf: Eine Kaffeetasse beim Timer startet und beendet eine Pause, aus „Kurz weg“ nach einer Abwesenheit wird „Pause gemacht“, und der Bericht zeigt deine Pausen. Gilt auf all deinen Geräten, und dein KI-Assistent kann nur dann eine Pause starten.',
@@ -2435,6 +2475,11 @@ const de: typeof en = {
     dbMoveStuck: `Die Datenbank wurde nach {path} verschoben, konnte dort aber nicht geöffnet und auch nicht zurückverschoben werden. ${APP_NAME} verwendet sie jetzt unter {path}.`,
     language: 'Sprache',
     languageDesc: 'App-Sprache.',
+    autostart: 'Beim Anmelden starten',
+    autostartDesc:
+      'Die App startet, wenn du dich an deinem Computer anmeldest, und wartet im Infobereich.',
+    autostartFailed:
+      'Dein Computer hat diese Einstellung nicht übernommen. Bitte versuche es noch einmal.',
     english: 'Englisch',
     german: 'Deutsch',
     clients: 'Kunden',
@@ -3103,6 +3148,7 @@ const de: typeof en = {
       rebuild: 'Neu aufbauen',
       rebuildForce: 'Trotzdem neu aufbauen',
     },
+    otherTabAsleep: `${APP_NAME} ist in einem anderen Tab geöffnet, der gerade schläft. Wechsle zu diesem Tab oder schließe ihn, dann geht es hier weiter.`,
     pausedBanner: {
       title: 'Die Synchronisierung ist pausiert.',
       text: `Diese Version von ${APP_NAME} und der Sync-Server passen nicht zusammen. Was du jetzt änderst, bleibt auf diesem Gerät, bis ${APP_NAME} aktualisiert ist.`,

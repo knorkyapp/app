@@ -1,11 +1,28 @@
 # Changelog
 
-What changed in each release of the Windows desktop app, written for the
-people who use it. Each release's notes are also its text on the releases
-page.
+What changed in each release of the desktop app, written for the people who
+use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+- The popup behind "Work today" now shows the client and project each task
+  belongs to.
+- A workspace can stay out of today's total at the top, for a private workspace
+  say. Turn off the switch beside its name in that popup, or "Include in daily
+  total" in its settings. The popup still lists that work, dimmed, and reports
+  and invoices still count it.
+
+## 0.6.0 — 2026-11-05
+
+- The desktop app now runs on Linux too. The releases page has an AppImage,
+  which runs on most systems, and a .deb package for Debian and Ubuntu. Both
+  update themselves. Two things work only on Windows for now: the question
+  about time you were away, and the button that opens the emoji panel.
+- Settings under Account now link to the privacy policy, the terms of use
+  and the legal notice.
+- If you forget a timer, your computer now tells you: one message per timer once
+  it has run for 9 hours, also while the app waits in the tray. You can
+  change the hours or turn the message off in Settings under Tracking.
 - Pages no longer jump while they load. Grey placeholders hold the place
   of the tasks, the timer in the title bar, the sidebar's clients and the
   reports until everything is there, and the tasks page no longer flashes
@@ -55,6 +72,17 @@ page.
   arrow keys and Enter, or press Escape to keep the one you had. In the
   task picker of the reports and of adding time to a day, a screen reader
   now hears which task is highlighted as you move through the results.
+- The app runs only once. Starting it again while it runs, even when it is
+  closed to the tray, opens the window you already have instead of a second
+  copy.
+- The window opens where you left it: same place, same size, maximized if it
+  was.
+- New setting "Start when you sign in", off at first: the app starts when you sign
+  in and waits in the tray.
+- Browser habits are gone from the app: F5 no longer reloads the page, Ctrl+P
+  no longer opens printing and Ctrl+F no longer opens a search bar. The
+  right-click menu stays only for copy and paste, in text fields and on
+  selected text.
 
 ## 0.5.0 — 2026-11-02
 
@@ -76,6 +104,9 @@ page.
 - Clicking the running task in the title bar opens it again when it
   belongs to a project without a client and a client's page was open.
   Before, the page stayed on that client and showed no tasks.
+- The calendar's week and day show 06:00 to 22:00 again, every week the
+  same, so you can click any of those hours to add time. Only work that
+  starts earlier or ends later adds an hour before or after it.
 
 ## 0.4.0 — 2026-10-30
 

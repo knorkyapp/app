@@ -46,9 +46,12 @@
         {
           "Column": "deleted_at"
         },
+        {
+          "Column": "in_daily_total"
+        },
         "Rest"
       ],
-      "sql": "INSERT INTO workspaces (id, name, color, icon, organization_id, hourly_rate_cents, currency, sort_order, archived, created_at, updated_at, deleted_at, _extra) VALUES (?, ?, ?, COALESCE(?, ''), ?, ?, COALESCE(?, 'EUR'), COALESCE(?, 0), COALESCE(?, 0), ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, color = excluded.color, icon = excluded.icon, organization_id = excluded.organization_id, hourly_rate_cents = excluded.hourly_rate_cents, currency = excluded.currency, sort_order = excluded.sort_order, archived = excluded.archived, created_at = excluded.created_at, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at, _extra = excluded._extra"
+      "sql": "INSERT INTO workspaces (id, name, color, icon, organization_id, hourly_rate_cents, currency, sort_order, archived, created_at, updated_at, deleted_at, in_daily_total, _extra) VALUES (?, ?, ?, COALESCE(?, ''), ?, ?, COALESCE(?, 'EUR'), COALESCE(?, 0), COALESCE(?, 0), ?, ?, ?, COALESCE(?, 1), ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, color = excluded.color, icon = excluded.icon, organization_id = excluded.organization_id, hourly_rate_cents = excluded.hourly_rate_cents, currency = excluded.currency, sort_order = excluded.sort_order, archived = excluded.archived, created_at = excluded.created_at, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at, in_daily_total = excluded.in_daily_total, _extra = excluded._extra"
     },
     "synced_columns": [
       "name",
@@ -61,7 +64,8 @@
       "archived",
       "created_at",
       "updated_at",
-      "deleted_at"
+      "deleted_at",
+      "in_daily_total"
     ],
     "table_name": "workspaces"
   },

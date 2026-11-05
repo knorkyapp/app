@@ -12,6 +12,8 @@ mod idle;
 mod migrations;
 mod server_clock;
 mod sql_bridge;
+#[cfg(desktop)]
+mod startup;
 pub mod sync;
 #[cfg(test)]
 mod test_rows;
@@ -888,7 +890,24 @@ mod deferred_move_tests {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // A second launch exits before it opens anything, and the running app
+    // comes to the front, also from the tray. The plugin has to come first.
+    #[cfg(desktop)]
+    let builder = if crate::identity::enforces_single_instance() {
+        builder.plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            tray::show_main(app);
+        }))
+    } else {
+        builder
+    };
+    #[cfg(desktop)]
+    let builder = builder
+        .plugin(startup::window_state())
+        .plugin(startup::autostart())
+        .plugin(startup::prevent_default())
+        .plugin(tauri_plugin_notification::init());
+    builder
         .plugin(
             tauri_plugin_log::Builder::default()
                 // powersync traces every sync line it downloads, binary data
@@ -906,6 +925,16 @@ pub fn run() {
         .setup(|app| {
             let dir = app.path().app_data_dir().expect("resolve app data dir");
             std::fs::create_dir_all(&dir).ok();
+            // keymap.json lives here. On Windows this is the folder above; on
+            // Linux it is another one, which nothing else creates.
+            match app.path().app_config_dir() {
+                Ok(config) => {
+                    if let Err(e) = std::fs::create_dir_all(&config) {
+                        log::warn!("could not create the config folder: {e}");
+                    }
+                }
+                Err(e) => log::warn!("could not find the config folder: {e}"),
+            }
             let (stored_db_path, db_overridden) = choose_db_path(
                 cfg!(debug_assertions),
                 std::env::var(DB_PATH_OVERRIDE_ENV).ok(),
@@ -1011,11 +1040,24 @@ pub fn run() {
             if let Some(win) = app.get_webview_window("main") {
                 thumbbar::setup(&win);
             }
+            #[cfg(desktop)]
+            if let Some(win) = app.get_webview_window("main") {
+                startup::restore_window(&win);
+            }
+            // The window starts hidden (tauri.conf.json), so it never shows
+            // at its default place first, and stays in the tray when the app
+            // started at sign-in.
+            #[cfg(desktop)]
+            if !startup::started_at_sign_in(std::env::args()) {
+                tray::show_main(app.handle());
+            }
             Ok(())
         })
         .on_window_event(|window, event| {
             // close-to-tray: hide the window instead of quitting (use the tray's Quit to exit)
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                #[cfg(desktop)]
+                startup::remember_window(window.app_handle());
                 let _ = window.hide();
                 api.prevent_close();
             }

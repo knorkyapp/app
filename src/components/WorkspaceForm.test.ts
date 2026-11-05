@@ -1,8 +1,55 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import WorkspaceForm from './WorkspaceForm.vue'
+import type { Workspace } from '@/domain/types'
+
+const platform = vi.hoisted(() => ({ windows: false }))
+vi.mock('@/utils/desktopPlatform', () => ({ isWindowsDesktop: () => platform.windows }))
+
+const BOX_WORKSPACE: Workspace = {
+  id: 'w1',
+  name: 'Private',
+  color: '#3257e8',
+  icon: '',
+  organizationId: null,
+  hourlyRateCents: null,
+  currency: 'EUR',
+  sortOrder: 0,
+  inDailyTotal: true,
+  archived: false,
+  createdAt: '',
+  updatedAt: '',
+  deletedAt: null,
+}
 
 describe('WorkspaceForm', () => {
+  it('saves turning "include in daily total" off, which alone is a change worth saving', async () => {
+    const wrapper = mount(WorkspaceForm, { props: { initial: BOX_WORKSPACE } })
+    expect(wrapper.emitted('can-save')?.at(-1)).toEqual([false])
+
+    const box = wrapper.find('[data-test="in-daily-total"]')
+    expect(box.attributes('aria-checked')).toBe('true')
+    await box.trigger('click')
+    expect(wrapper.emitted('can-save')?.at(-1)).toEqual([true])
+
+    await wrapper.find('form').trigger('submit')
+    expect(wrapper.emitted('submit')?.[0]?.[0]).toMatchObject({ inDailyTotal: false })
+  })
+
+  it('shows a workspace already left out as not ticked', () => {
+    const wrapper = mount(WorkspaceForm, {
+      props: { initial: { ...BOX_WORKSPACE, inDailyTotal: false } },
+    })
+    expect(wrapper.find('[data-test="in-daily-total"]').attributes('aria-checked')).toBe('false')
+  })
+
+  it('offers the emoji button only where a system panel can open', () => {
+    expect(mount(WorkspaceForm).find('[data-test="emoji-pick"]').exists()).toBe(false)
+    platform.windows = true
+    expect(mount(WorkspaceForm).find('[data-test="emoji-pick"]').exists()).toBe(true)
+    platform.windows = false
+  })
+
   it('blocks saving until a name is entered', async () => {
     const wrapper = mount(WorkspaceForm)
     expect(wrapper.emitted('can-save')?.at(-1)?.[0]).toBe(false)
@@ -24,6 +71,7 @@ describe('WorkspaceForm', () => {
       icon: '🏢',
       hourlyRateCents: 4500,
       currency: 'USD',
+      inDailyTotal: true,
     })
   })
 
@@ -58,6 +106,7 @@ describe('WorkspaceForm', () => {
           hourlyRateCents: null,
           currency: 'EUR',
           sortOrder: 0,
+          inDailyTotal: true,
           archived: false,
           createdAt: '',
           updatedAt: '',

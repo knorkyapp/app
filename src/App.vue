@@ -23,6 +23,7 @@ import { useIsPhone } from '@/composables/useIsPhone'
 import { useTrayIndicator } from '@/composables/useTrayIndicator'
 import { useTabIndicator } from '@/composables/useTabIndicator'
 import { useTrayLabels } from '@/composables/useTrayLabels'
+import { useLongTimerNotice } from '@/composables/useLongTimerNotice'
 import { useKeymap } from '@/composables/useKeymap'
 import { useBackupScheduler } from '@/composables/useBackupScheduler'
 import { usePendingLinkFill } from '@/composables/usePendingLinkFill'
@@ -33,6 +34,7 @@ import DbErrorScreen from '@/components/DbErrorScreen.vue'
 import IdleDialog from '@/components/IdleDialog.vue'
 import SchemaUpgradeDialog from '@/components/SchemaUpgradeDialog.vue'
 import SyncPausedBanner from '@/components/SyncPausedBanner.vue'
+import OtherTabNotice from '@/components/OtherTabNotice.vue'
 import TitleBar from '@/components/TitleBar.vue'
 import StatusBar from '@/components/StatusBar.vue'
 import SidePanel from '@/components/panel/SidePanel.vue'
@@ -81,6 +83,8 @@ const { demo, welcomeOpen } = useDemoMode()
 useTrayIndicator()
 useTabIndicator()
 useTrayLabels()
+// One system message for a timer that has run for a very long time.
+useLongTimerNotice()
 // The keybinding dispatcher, the user keymap, OS-global shortcuts and the
 // keymap.json watcher — installed exactly once, here.
 useKeymap()
@@ -156,6 +160,8 @@ onMounted(async () => {
           <DemoBanner v-if="demo" />
           <!-- only while the sync server refuses this version; renders nothing otherwise -->
           <SyncPausedBanner />
+          <!-- only while a tab the phone has stopped holds the database file -->
+          <OtherTabNotice />
           <div class="page-scroll">
             <RouterView />
           </div>

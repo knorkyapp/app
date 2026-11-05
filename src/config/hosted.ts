@@ -1,4 +1,5 @@
 import { buildEnvName } from '@/config/app'
+import type { Locale } from '@/i18n'
 /**
  * The hosted service's own addresses, built into the app.
  *
@@ -148,6 +149,34 @@ export function posthogConfig(): PosthogConfig | null {
   if (key) return { key, host: read(buildEnvName('POSTHOG_HOST')) || HOSTED_POSTHOG.host }
   if (import.meta.env.DEV) return null
   return hostedConfig()?.apiUrl === HOSTED.apiUrl ? HOSTED_POSTHOG : null
+}
+
+export interface LegalPages {
+  privacy: string
+  terms: string
+  imprint: string
+}
+
+/** The hosted service's legal pages. The legal notice exists only in German. */
+const LEGAL_PAGES: Record<Locale, LegalPages> = {
+  de: {
+    privacy: 'https://knorky.com/datenschutz/',
+    terms: 'https://knorky.com/agb/',
+    imprint: 'https://knorky.com/impressum/',
+  },
+  en: {
+    privacy: 'https://knorky.com/privacy/',
+    terms: 'https://knorky.com/terms/',
+    imprint: 'https://knorky.com/impressum/',
+  },
+}
+
+/**
+ * The legal pages for the person's language. `null` for a build for another
+ * server: the hosted service's terms do not cover what someone else runs.
+ */
+export function legalPages(locale: Locale): LegalPages | null {
+  return hostedConfig()?.apiUrl === HOSTED.apiUrl ? LEGAL_PAGES[locale] : null
 }
 
 function read(name: string): string {

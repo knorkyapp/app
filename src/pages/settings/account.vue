@@ -4,6 +4,7 @@ import { useAccountStore } from '@/stores/account'
 import AccountDialogs from '@/components/settings/AccountDialogs.vue'
 import AccountOwnServer from '@/components/settings/AccountOwnServer.vue'
 import AccountSignedIn from '@/components/settings/AccountSignedIn.vue'
+import LegalLinks from '@/components/settings/LegalLinks.vue'
 
 // Settings → Account: who is signed in, signing in and out, and the dialogs
 // those can raise. Sync and AI & API are pages of their own under this one.
@@ -114,6 +115,8 @@ function openAdvanced() {
            something to scroll past every visit. The hint under the button
            points anyone who still needs to fill it in. -->
     <AccountOwnServer v-if="!account.signedIn" ref="ownServer" />
+
+    <LegalLinks />
 
     <AccountDialogs />
   </section>

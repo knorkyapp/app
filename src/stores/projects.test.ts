@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
-import { __setRepository } from '@/storage'
+import { __setRepository, getRepository } from '@/storage'
 import { useProjectsStore } from './projects'
 
 describe('projectsStore', () => {
@@ -15,6 +15,18 @@ describe('projectsStore', () => {
     await store.create({ workspaceId: 'w1', name: 'Website', color: '#00ff00' })
     expect(store.items).toHaveLength(1)
     expect(store.items[0].clientId).toBeNull()
+  })
+
+  // the title bar's total reads it to find the workspace of a task's project
+  it('keeps the lookup current when a project is created or moves to a client', async () => {
+    const store = useProjectsStore()
+    const created = await store.create({ workspaceId: 'w1', name: 'New', color: '#00ff00' })
+    expect(store.lookup.get(created.id)?.clientId).toBeNull()
+
+    const repo = await getRepository()
+    const client = await repo.createClient({ workspaceId: 'w1', name: 'Acme', color: '#ff0000' })
+    await store.update({ ...created, clientId: client.id }, created)
+    expect(store.lookup.get(created.id)?.clientId).toBe(client.id)
   })
 
   it('archives a project', async () => {

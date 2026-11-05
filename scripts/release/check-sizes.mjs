@@ -3,20 +3,28 @@
 //   node scripts/release/check-sizes.mjs
 import fs from 'node:fs'
 import path from 'node:path'
-import { sizeWarnings } from './sizes.mjs'
+import { LIMITS, LINUX_LIMITS, sizeWarnings } from './sizes.mjs'
 
 const RELEASE = 'src-tauri/target/release'
-const NSIS = path.join(RELEASE, 'bundle/nsis')
+const onLinux = process.platform === 'linux'
+const binary = onLinux
+  ? JSON.parse(fs.readFileSync('src-tauri/tauri.linux.conf.json', 'utf8')).mainBinaryName
+  : 'app.exe'
+const BUNDLE = path.join(RELEASE, onLinux ? 'bundle/appimage' : 'bundle/nsis')
+const SUFFIX = onLinux ? '.AppImage' : '-setup.exe'
 
 const sizeOf = (file) => (file && fs.existsSync(file) ? fs.statSync(file).size : null)
-const installer = fs.existsSync(NSIS)
-  ? fs.readdirSync(NSIS).find((f) => f.endsWith('-setup.exe'))
+const installer = fs.existsSync(BUNDLE)
+  ? fs.readdirSync(BUNDLE).find((f) => f.endsWith(SUFFIX))
   : undefined
 
-const warnings = sizeWarnings({
-  installer: sizeOf(installer && path.join(NSIS, installer)),
-  app: sizeOf(path.join(RELEASE, 'app.exe')),
-})
+const warnings = sizeWarnings(
+  {
+    installer: sizeOf(installer && path.join(BUNDLE, installer)),
+    app: sizeOf(path.join(RELEASE, binary)),
+  },
+  onLinux ? LINUX_LIMITS : LIMITS,
+)
 // in GitHub Actions, a warning shows on the run's summary page
 const prefix = process.env.GITHUB_ACTIONS ? '::warning title=Download size::' : 'Warning: '
 for (const w of warnings) console.log(prefix + w)
