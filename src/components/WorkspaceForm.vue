@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { Smile } from '@lucide/vue'
 import type { Workspace } from '@/domain/types'
-import { isTauri } from '@/storage'
+import { isWindowsDesktop } from '@/utils/desktopPlatform'
 import { DEFAULT_COLOR } from '@/config/colors'
 import ColorSwatches from '@/components/ColorSwatches.vue'
 import IdentityPreview from '@/components/IdentityPreview.vue'
@@ -31,7 +31,7 @@ const rate = ref<number | null>(
 const currency = ref(props.initial?.currency ?? 'EUR')
 
 const vFocus = { mounted: (el: HTMLInputElement) => el.focus() }
-const desktop = isTauri()
+const emojiPanel = isWindowsDesktop()
 const iconInput = ref<HTMLInputElement | null>(null)
 
 // normalized field values (what actually gets persisted)
@@ -67,7 +67,7 @@ watch(canSave, (v) => emit('can-save', v), { immediate: true })
 
 async function openEmojiPicker() {
   iconInput.value?.focus()
-  if (!desktop) return
+  if (!emojiPanel) return
   const { invoke } = await import('@tauri-apps/api/core')
   invoke('open_emoji_picker').catch(() => {})
 }
@@ -109,7 +109,7 @@ defineExpose({ submit })
           :aria-label="$t('workspace.icon')"
         />
         <button
-          v-if="desktop"
+          v-if="emojiPanel"
           type="button"
           class="emoji-btn"
           data-test="emoji-pick"

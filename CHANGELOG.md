@@ -1,14 +1,17 @@
 # Changelog
 
-What changed in each release of the Windows desktop app, written for the
-people who use it. Each release's notes are also its text on the releases
-page.
+What changed in each release of the desktop app, written for the people who
+use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+- The desktop app now runs on Linux too. The releases page has an AppImage,
+  which runs on most systems, and a .deb package for Debian and Ubuntu. Both
+  update themselves. Two things work only on Windows for now: the question
+  about time you were away, and the button that opens the emoji panel.
 - Settings under Account now link to the privacy policy, the terms of use
   and the legal notice.
-- If you forget a timer, Windows now tells you: one message per timer once
+- If you forget a timer, your computer now tells you: one message per timer once
   it has run for 9 hours, also while the app waits in the tray. You can
   change the hours or turn the message off in Settings under Tracking.
 - Pages no longer jump while they load. Grey placeholders hold the place
@@ -65,7 +68,7 @@ page.
   copy.
 - The window opens where you left it: same place, same size, maximized if it
   was.
-- New setting "Start with Windows", off at first: the app starts when you sign
+- New setting "Start when you sign in", off at first: the app starts when you sign
   in and waits in the tray.
 - Browser habits are gone from the app: F5 no longer reloads the page, Ctrl+P
   no longer opens printing and Ctrl+F no longer opens a search bar. The

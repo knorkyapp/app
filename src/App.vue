@@ -83,7 +83,7 @@ const { demo, welcomeOpen } = useDemoMode()
 useTrayIndicator()
 useTabIndicator()
 useTrayLabels()
-// One Windows message for a timer that has run for a very long time.
+// One system message for a timer that has run for a very long time.
 useLongTimerNotice()
 // The keybinding dispatcher, the user keymap, OS-global shortcuts and the
 // keymap.json watcher — installed exactly once, here.

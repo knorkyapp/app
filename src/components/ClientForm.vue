@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { Smile, Plus, Trash2 } from '@lucide/vue'
 import type { Client, NewClientGoal, TaxType } from '@/domain/types'
-import { isTauri } from '@/storage'
+import { isWindowsDesktop } from '@/utils/desktopPlatform'
 import { MAX_GOALS, useClientGoalRows } from '@/composables/useClientGoalRows'
 import IdentityPreview from '@/components/IdentityPreview.vue'
 import ColorSwatches from '@/components/ColorSwatches.vue'
@@ -49,7 +49,7 @@ const DEFAULT_TAX_RATE = 19
 const taxRatePercentage = ref<number | string>(props.initial?.taxRatePercentage ?? DEFAULT_TAX_RATE)
 
 const vFocus = { mounted: (el: HTMLInputElement) => el.focus() }
-const desktop = isTauri()
+const emojiPanel = isWindowsDesktop()
 const iconInput = ref<HTMLInputElement | null>(null)
 
 // normalized field values (what actually gets persisted)
@@ -163,7 +163,7 @@ watch(dirty, (v) => emit('dirty', v), { immediate: true })
 
 async function openEmojiPicker() {
   iconInput.value?.focus()
-  if (!desktop) return
+  if (!emojiPanel) return
   const { invoke } = await import('@tauri-apps/api/core')
   invoke('open_emoji_picker').catch(() => {})
 }
@@ -210,7 +210,7 @@ defineExpose({ submit })
           :aria-label="$t('client.icon')"
         />
         <button
-          v-if="desktop"
+          v-if="emojiPanel"
           type="button"
           class="emoji-btn"
           data-test="emoji-pick"
