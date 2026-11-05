@@ -22,6 +22,7 @@ import {
   type TableData,
   type TableDump,
 } from '@/storage/sql/tableDump'
+import { isHttpsUrl } from '@/utils/httpsUrl'
 
 /** What the `format` field holds. Stored names need no brand. */
 export const BACKUP_FORMAT = 'complete-backup'
@@ -212,14 +213,32 @@ function column(table: TableData, name: string): number {
  * The backup's tables ready to restore. A timer or break that was running when
  * the backup was taken comes back stopped, so it does not count the time since:
  * a timer at its last saved beat (or start plus its banked time), a break at
- * the moment of the backup. Nothing else changes.
+ * the moment of the backup. An issue link whose address is not `https://`
+ * (the app never stores one) loses its address and identifier: it then waits
+ * for its tracker to fill both in again, as a link imported without them
+ * does (`fillPendingLinks`). Nothing else changes.
  */
 export function prepareForRestore(backup: CompleteBackup): TableDump {
   return {
     ...backup.tables,
     time_entries: stopRunningEntries(backup.tables.time_entries),
     breaks: stopRunningBreaks(backup.tables.breaks, backup.createdAt),
+    task_links: dropUnsafeLinkUrls(backup.tables.task_links),
   }
+}
+
+function dropUnsafeLinkUrls(table: TableData): TableData {
+  const url = column(table, 'url')
+  if (url < 0) return table
+  const identifier = column(table, 'identifier')
+  const rows = table.rows.map((row) => {
+    if (row[url] === null || isHttpsUrl(String(row[url]))) return row
+    const next: DumpValue[] = [...row]
+    next[url] = null
+    if (identifier >= 0) next[identifier] = null
+    return next
+  })
+  return { ...table, rows }
 }
 
 function stopRunningEntries(table: TableData): TableData {

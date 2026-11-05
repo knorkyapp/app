@@ -1,0 +1,18 @@
+import { getRepository } from '@/storage'
+import { useClientsStore } from '@/stores/clients'
+import { useViewStore } from '@/stores/view'
+import { reloadSynced } from '@/stores/reloadSynced'
+import { seedDemo } from './demoSeed'
+
+/**
+ * Writes the demo data into the open repository, re-reads the stores and opens
+ * the first client. Imported only when asked for, so the data stays out of the
+ * code every visit loads. The caller decides whether this repository may take
+ * it: the signed-out web demo always may, a signed-in one would sync it.
+ */
+export async function loadDemoData(): Promise<void> {
+  await seedDemo(await getRepository())
+  await reloadSynced()
+  const first = useClientsStore().items[0]
+  if (first) useViewStore().selectClient(first.id)
+}

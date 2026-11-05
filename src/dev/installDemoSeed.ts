@@ -1,16 +1,12 @@
-import { getRepository } from '@/storage'
 import { useAccountStore } from '@/stores/account'
-import { useClientsStore } from '@/stores/clients'
-import { useViewStore } from '@/stores/view'
-import { reloadSynced } from '@/stores/reloadSynced'
-import { seedDemo } from './demoSeed'
+import { loadDemoData } from '@/demo/loadDemoData'
 import { createLogger } from '@/utils/log'
 
 const log = createLogger('demo')
 
 declare global {
   interface Window {
-    /** Dev server only: fills the app with the demo data (`src/dev/demoSeed.ts`). */
+    /** Dev server only: fills the app with the demo data (`src/demo/demoSeed.ts`). */
     __seedDemo?: (options?: { force?: boolean }) => Promise<string>
   }
 }
@@ -26,10 +22,7 @@ export function installDemoSeed(): void {
     if (useAccountStore().signedIn && !force) {
       return 'Signed in: the demo data would sync into this account. Call __seedDemo({ force: true }) to do it anyway.'
     }
-    await seedDemo(await getRepository())
-    await reloadSynced()
-    const first = useClientsStore().items[0]
-    if (first) useViewStore().selectClient(first.id)
+    await loadDemoData()
     return 'Demo data added.'
   }
 }
