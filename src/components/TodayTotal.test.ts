@@ -8,6 +8,10 @@ import { useWorkingDaysStore } from '@/stores/workingDays'
 import { useTimerStore } from '@/stores/timer'
 import { useTasksStore } from '@/stores/tasks'
 import { useViewStore } from '@/stores/view'
+import { useProjectsStore } from '@/stores/projects'
+import { useClientsStore } from '@/stores/clients'
+import { useWorkspacesStore } from '@/stores/workspaces'
+import { useToastsStore } from '@/stores/toasts'
 import { formatHoursMinutes } from '@/utils/duration'
 import { monthDays } from '@/utils/workGoal'
 import { i18n } from '@/i18n'
@@ -129,7 +133,11 @@ describe('TodayTotal', () => {
 
     const timer = useTimerStore()
     const tasks = useTasksStore()
-    await tasks.loadAll()
+    await Promise.all([
+      tasks.loadAll(),
+      useProjectsStore().loadAll(),
+      useWorkspacesStore().loadAll(),
+    ])
 
     // a past, finished session today on task1 (clamped so it can't spill into
     // yesterday when this runs between 00:00 and 01:00 local time)
@@ -324,7 +332,7 @@ describe('TodayTotal', () => {
       return wrapper
     }
 
-    it('groups the tasks by client, with each client’s time and the ones without a client last', async () => {
+    it('lists clients first, then each project without a client under its own name', async () => {
       const repo = await getRepository()
       const beta = await repo.createClient({ name: 'Beta', color: '#0000ff', workspaceId: 'w1' })
       // more time without a client than with Beta: last all the same
@@ -337,12 +345,14 @@ describe('TodayTotal', () => {
       const names = page()
         .findAll('[data-test="today-client-name"]')
         .map((n) => n.text())
-      expect(names).toEqual(['Beta', 'Without a client'])
+      expect(names[0]).toBe('Beta')
+      expect(names.slice(1).sort()).toEqual(['Errand', 'Loose'])
       const [betaGroup, loose] = page().findAll('[data-test="today-client"]')
+      expect(betaGroup.find('[data-test="today-project-name"]').text()).toBe('Audit')
       expect(betaGroup.find('[data-test="today-task"]').text()).toContain('Audit')
-      expect(loose.findAll('[data-test="today-task"]')).toHaveLength(2)
-      const time = (g: typeof betaGroup) => g.find('[data-test="today-client-time"]').text()
-      expect(time(loose)).not.toBe(time(betaGroup)) // 20 minutes against 10
+      // a project without a client is the heading itself, with no line of its own
+      expect(loose.find('[data-test="today-project"]').exists()).toBe(false)
+      expect(loose.findAll('[data-test="today-task"]')).toHaveLength(1)
     })
 
     it('draws one circle per goal, filled once today covers that goal’s share', async () => {
@@ -372,6 +382,305 @@ describe('TodayTotal', () => {
     it('draws no circles for a client without goals', async () => {
       await openWithTimeOn(taskId1)
       expect(page().find('[data-test="today-goals"]').exists()).toBe(false)
+    })
+
+    describe('where tasks belong, and a workspace left out', () => {
+      const headTime = () => page().get('[data-test="today-pop"] .today-head strong').text()
+      const clock = () => wrapper!.get('[data-test="today-total"]').text()
+      /** What a span of `minutes` ago to now shows on the clock, midnight clamped. */
+      function clockOf(minutes: number): RegExp {
+        const end = new Date()
+        const start = clampedStart(minutes * 60_000, end)
+        return hmRegex(new Date(0), new Date(end.getTime() - start.getTime()))
+      }
+      async function tenMinutesIn(
+        workspaceId: string,
+        title: string,
+        clientId: string | null = null,
+      ) {
+        const repo = await getRepository()
+        const p = await repo.createProject({ name: title, color: '#000000', clientId, workspaceId })
+        const task = await repo.createTask({ projectId: p.id, title })
+        const end = new Date()
+        await repo.createEntry({
+          taskId: task.id,
+          startTime: clampedStart(600_000, end).toISOString(),
+          endTime: end.toISOString(),
+          note: '',
+        })
+      }
+      async function aWorkspace(notInDailyTotal: boolean) {
+        const repo = await getRepository()
+        const w = await repo.createWorkspace({ name: 'W', color: '#000000', notInDailyTotal })
+        return w.id
+      }
+
+      it('names the client and the project of a task', async () => {
+        const repo = await getRepository()
+        const beta = await repo.createClient({ name: 'Beta', color: '#0000ff', workspaceId: 'w1' })
+        await tenMinutesOn(beta.id, 'Audit')
+        await open()
+
+        expect(page().get('[data-test="today-client-name"]').text()).toBe('Beta')
+        expect(page().get('[data-test="today-project-name"]').text()).toBe('Audit')
+        expect(page().get('[data-test="today-project"] [data-test="today-task"]').text()).toContain(
+          'Audit',
+        )
+      })
+
+      it('gives a client’s tasks without a project no project line', async () => {
+        const repo = await getRepository()
+        const beta = await repo.createClient({ name: 'Beta', color: '#0000ff', workspaceId: 'w1' })
+        const project = await repo.ensureDefaultProject({ clientId: beta.id, name: 'No project' })
+        const task = await repo.createTask({ projectId: project.id, title: 'Loose task' })
+        const end = new Date()
+        await repo.createEntry({
+          taskId: task.id,
+          startTime: clampedStart(600_000, end).toISOString(),
+          endTime: end.toISOString(),
+          note: '',
+        })
+        await open()
+
+        expect(page().find('[data-test="today-project"]').exists()).toBe(false)
+        expect(page().get('[data-test="today-task"]').text()).toContain('Loose task')
+      })
+
+      it('counts everything when no workspace is marked', async () => {
+        await tenMinutesIn(await aWorkspace(false), 'One')
+        await tenMinutesIn(await aWorkspace(false), 'Two')
+        await open()
+
+        expect(clock()).toMatch(clockOf(20))
+        expect(page().find('.left-out').exists()).toBe(false)
+      })
+
+      it('leaves a marked workspace out of the total and lists it dimmed', async () => {
+        await tenMinutesIn(await aWorkspace(false), 'Counted')
+        await tenMinutesIn(await aWorkspace(true), 'Private')
+        await open()
+
+        expect(clock()).toMatch(clockOf(10))
+        const groups = page().findAll('[data-test="today-client"]')
+        expect(groups).toHaveLength(2)
+        const left = groups.find((g) => g.text().includes('Private'))!
+        const counted = groups.find((g) => g.text().includes('Counted'))!
+        expect(left.classes()).toContain('left-out')
+        expect(counted.classes()).not.toContain('left-out')
+        expect(headTime()).toBe(counted.get('[data-test="today-client-time"]').text())
+      })
+
+      it('leaves out a marked workspace’s clients too', async () => {
+        const repo = await getRepository()
+        const marked = await aWorkspace(true)
+        const client = await repo.createClient({
+          name: 'Own',
+          color: '#000000',
+          workspaceId: marked,
+        })
+        await tenMinutesIn(marked, 'With a client', client.id)
+        await tenMinutesIn(await aWorkspace(false), 'Counted')
+        await open()
+
+        expect(clock()).toMatch(clockOf(10))
+        const own = page()
+          .findAll('[data-test="today-client"]')
+          .find((g) => g.text().includes('With a client'))!
+        expect(own.classes()).toContain('left-out')
+      })
+
+      it('leaves a marked workspace out of the bar before the popup was ever opened', async () => {
+        await tenMinutesIn(await aWorkspace(false), 'Counted')
+        await tenMinutesIn(await aWorkspace(true), 'Private')
+        await Promise.all([
+          useTasksStore().loadAll(),
+          useProjectsStore().loadAll(),
+          useWorkspacesStore().loadAll(),
+          useTasksStore().loadTotals(), // as the title bar does at launch
+        ])
+        wrapper = mountIt()
+        await flushPromises()
+
+        expect(clock()).toMatch(clockOf(10))
+      })
+
+      describe('the switch beside a workspace', () => {
+        const switchOf = (name: string) =>
+          page().get(
+            `[data-test="today-total-switch"][aria-label="Include in daily total: ${name}"]`,
+          )
+        async function namedWorkspace(name: string, notInDailyTotal = false) {
+          const repo = await getRepository()
+          const w = await repo.createWorkspace({ name, color: '#000000', notInDailyTotal })
+          return w.id
+        }
+
+        it('shows beside each workspace with work today, once', async () => {
+          await tenMinutesIn(await namedWorkspace('Work'), 'One')
+          const own = await namedWorkspace('Private', true)
+          await tenMinutesIn(own, 'Two')
+          await tenMinutesIn(own, 'Three')
+          await open()
+
+          const names = page()
+            .findAll('[data-test="today-workspace-name"]')
+            .map((n) => n.text())
+          expect(names.sort()).toEqual(['Private', 'Work'])
+          expect(page().findAll('[data-test="today-total-switch"]')).toHaveLength(2)
+          expect((switchOf('Private').element as HTMLInputElement).checked).toBe(false)
+          expect((switchOf('Work').element as HTMLInputElement).checked).toBe(true)
+        })
+
+        it('takes the workspace out of the total and saves it, and puts it back', async () => {
+          await tenMinutesIn(await namedWorkspace('Work'), 'Counted')
+          const own = await namedWorkspace('Private')
+          await tenMinutesIn(own, 'Own work')
+          await open()
+          expect(clock()).toMatch(clockOf(20))
+
+          await switchOf('Private').setValue(false)
+          await flushPromises()
+
+          expect(clock()).toMatch(clockOf(10))
+          const repo = await getRepository()
+          const saved = (await repo.listWorkspaces()).find((w) => w.id === own)
+          expect(saved?.notInDailyTotal).toBe(true)
+          // still there, and the switch stays usable
+          expect(page().get('[data-test="today-pop"]').text()).toContain('Own work')
+          expect((switchOf('Private').element as HTMLInputElement).checked).toBe(false)
+
+          await switchOf('Private').setValue(true)
+          await flushPromises()
+          expect(clock()).toMatch(clockOf(20))
+        })
+
+        it('moves at once and ignores a click while it saves', async () => {
+          await tenMinutesIn(await namedWorkspace('Private'), 'Own work')
+          await open()
+          const repo = await getRepository()
+          const write = repo.updateWorkspace.bind(repo)
+          let finish = () => {}
+          let writes = 0
+          repo.updateWorkspace = async (w, baseline) => {
+            writes++
+            await new Promise<void>((resolve) => (finish = resolve))
+            return write(w, baseline)
+          }
+          const box = () => switchOf('Private').element as HTMLInputElement
+
+          await switchOf('Private').setValue(false)
+          await flushPromises()
+          expect(box().checked).toBe(false) // no snap back during the save
+
+          await switchOf('Private').setValue(true) // changes their mind too early
+          await flushPromises()
+          expect(box().checked).toBe(false)
+          expect(writes).toBe(1)
+
+          finish()
+          await flushPromises()
+          expect(box().checked).toBe(false)
+          expect(clock()).toMatch(/0s$/)
+        })
+
+        it('says so and shows what is saved when the save fails', async () => {
+          await tenMinutesIn(await namedWorkspace('Private'), 'Own work')
+          await open()
+          const repo = await getRepository()
+          repo.updateWorkspace = () => Promise.reject(new Error('disk full'))
+
+          await switchOf('Private').setValue(false)
+          await flushPromises()
+
+          expect((switchOf('Private').element as HTMLInputElement).checked).toBe(true)
+          expect(clock()).toMatch(clockOf(10))
+          expect(useToastsStore().items.map((x) => x.message)).toEqual([
+            'Could not save "Include in daily total": disk full',
+          ])
+        })
+      })
+
+      it('holds the clock until it can tell what is left out, so private time never shows', async () => {
+        await tenMinutesIn(await aWorkspace(true), 'Private')
+        await Promise.all([useTasksStore().loadAll(), useTasksStore().loadTotals()])
+        wrapper = mountIt()
+        await flushPromises()
+        expect(clock()).toMatch(/0s$/)
+
+        await useProjectsStore().loadAll()
+        await flushPromises()
+        expect(clock()).toMatch(/0s$/) // the workspaces are still unknown
+
+        await useWorkspacesStore().loadAll()
+        await flushPromises()
+        expect(clock()).toMatch(/0s$/) // now known: it stays out for good
+      })
+
+      it('shows the time once it can tell that nothing is left out', async () => {
+        await tenMinutesIn(await aWorkspace(false), 'Counted')
+        await Promise.all([useTasksStore().loadAll(), useTasksStore().loadTotals()])
+        wrapper = mountIt()
+        await flushPromises()
+        expect(clock()).toMatch(/0s$/)
+
+        await Promise.all([useProjectsStore().loadAll(), useWorkspacesStore().loadAll()])
+        await flushPromises()
+        expect(clock()).toMatch(clockOf(10))
+      })
+
+      it('goes by the workspace the popup lists a client under, for the clock too', async () => {
+        const repo = await getRepository()
+        const marked = await aWorkspace(true)
+        const client = await repo.createClient({
+          name: 'Own',
+          color: '#000000',
+          workspaceId: marked,
+        })
+        await tenMinutesIn(marked, 'Odd', client.id)
+        await open()
+        // a synced row could disagree with its client, which local writes refuse
+        const projects = useProjectsStore()
+        projects.lookup = new Map(
+          [...projects.lookup].map(([id, p]) => [id, { ...p, workspaceId: 'elsewhere' }]),
+        )
+        await flushPromises()
+
+        expect(page().get('[data-test="today-client"]').classes()).toContain('left-out')
+        expect(clock()).toMatch(/0s$/)
+      })
+
+      it('puts a client’s no-project tasks under Other when it cannot see the client', async () => {
+        const repo = await getRepository()
+        const client = await repo.createClient({
+          name: 'Beta',
+          color: '#0000ff',
+          workspaceId: 'w1',
+        })
+        const project = await repo.ensureDefaultProject({ clientId: client.id, name: 'No project' })
+        const task = await repo.createTask({ projectId: project.id, title: 'Loose task' })
+        const end = new Date()
+        await repo.createEntry({
+          taskId: task.id,
+          startTime: clampedStart(600_000, end).toISOString(),
+          endTime: end.toISOString(),
+          note: '',
+        })
+        await open()
+        useClientsStore().lookup = new Map()
+        await flushPromises()
+
+        expect(page().get('[data-test="today-client-name"]').text()).toBe('Other')
+        expect(page().get('[data-test="today-pop"]').text()).not.toContain('No project')
+      })
+
+      it('puts tasks it cannot place under their own heading', async () => {
+        await tenMinutesOn(null, 'Own work')
+        await open()
+        useProjectsStore().lookup = new Map()
+        await flushPromises()
+
+        expect(page().get('[data-test="today-client-name"]').text()).toBe('Other')
+      })
     })
   })
 })

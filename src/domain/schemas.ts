@@ -19,6 +19,7 @@ export const newWorkspaceSchema = z.object({
   hourlyRateCents: z.number().int().nonnegative().nullable().default(null),
   currency: z.string().trim().length(3).default('EUR'),
   sortOrder: z.number().int().nonnegative().default(0),
+  notInDailyTotal: z.boolean().default(false),
 })
 
 export const newClientGoalSchema = z.object({

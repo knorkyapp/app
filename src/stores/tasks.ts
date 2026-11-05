@@ -42,6 +42,8 @@ function clampToGroupRoot(tasks: Map<string, Task>, parentId: string | null): st
 export const useTasksStore = defineStore('tasks', () => {
   const items = ref<Task[]>([])
   const lookup = ref<Map<string, Task>>(new Map())
+  /** Set once `lookup` has been read: before that, a task missing from it says nothing. */
+  const allLoaded = ref(false)
   const totals = ref<Map<string, number>>(new Map()) // taskId -> total tracked seconds (finished entries)
   const todayTotals = ref<Map<string, number>>(new Map()) // taskId -> tracked seconds today (finished)
   const lastWorked = ref<Map<string, string>>(new Map()) // taskId -> ISO start of most recent session
@@ -74,6 +76,8 @@ export const useTasksStore = defineStore('tasks', () => {
       lookup.value = new Map(all.map((t) => [t.id, t]))
     } catch (e) {
       error.value = (e as Error).message
+    } finally {
+      allLoaded.value = true
     }
   }
 
@@ -331,6 +335,7 @@ export const useTasksStore = defineStore('tasks', () => {
   return {
     items,
     lookup,
+    allLoaded,
     totals,
     todayTotals,
     lastWorked,

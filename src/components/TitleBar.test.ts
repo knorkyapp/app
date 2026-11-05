@@ -7,6 +7,8 @@ import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
 import { useSettingsStore } from '@/stores/settings'
+import { useProjectsStore } from '@/stores/projects'
+import { useWorkspacesStore } from '@/stores/workspaces'
 import { useTimerStore } from '@/stores/timer'
 import { useViewStore } from '@/stores/view'
 import { issueProvidersKey, type IssueProvider } from '@/integrations/issues/types'
@@ -356,6 +358,8 @@ describe('TitleBar', () => {
     await repo.createEntry({ taskId, startTime, endTime })
 
     wrapper = mountBar()
+    // what App loads at launch: the clock waits to know what is left out
+    await Promise.all([useProjectsStore().loadAll(), useWorkspacesStore().loadAll()])
     await flushPromises()
 
     // The today total ([data-test="today-total"]) should reflect the 1h finished entry.

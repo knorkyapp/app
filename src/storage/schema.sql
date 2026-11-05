@@ -20,7 +20,9 @@ CREATE TABLE IF NOT EXISTS workspaces (
   deleted_at        TEXT,
   -- Server columns this app version does not know, as JSON. Never read by
   -- the app; see the sync spec, Version skew.
-  _extra            TEXT
+  _extra            TEXT,
+  -- after `_extra`: migration 12 adds it to an existing table (see there)
+  not_in_daily_total INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS clients (

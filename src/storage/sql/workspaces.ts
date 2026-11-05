@@ -15,6 +15,7 @@ function mapWorkspace(row: SqlRow): Workspace {
     hourlyRateCents: optNum(row, 'hourly_rate_cents'),
     currency: str(row, 'currency'),
     sortOrder: num(row, 'sort_order'),
+    notInDailyTotal: bool(row, 'not_in_daily_total'),
     archived: bool(row, 'archived'),
     createdAt: str(row, 'created_at'),
     updatedAt: str(row, 'updated_at'),
@@ -48,8 +49,8 @@ export async function createWorkspace(ctx: SqlContext, input: NewWorkspace): Pro
     const id = ctx.ids.next()
     const now = ctx.clock.nowIso()
     await tx.run(
-      `INSERT INTO workspaces (id, name, color, icon, organization_id, hourly_rate_cents, currency, sort_order, archived, created_at, updated_at, deleted_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, NULL)`,
+      `INSERT INTO workspaces (id, name, color, icon, organization_id, hourly_rate_cents, currency, sort_order, not_in_daily_total, archived, created_at, updated_at, deleted_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, NULL)`,
       [
         id,
         w.name,
@@ -59,6 +60,7 @@ export async function createWorkspace(ctx: SqlContext, input: NewWorkspace): Pro
         w.hourlyRateCents,
         w.currency,
         w.sortOrder,
+        w.notInDailyTotal ? 1 : 0,
         now,
         now,
       ],
@@ -88,6 +90,7 @@ export async function updateWorkspace(
     set.set('hourly_rate_cents', w.hourlyRateCents, baseline.hourlyRateCents)
     set.set('currency', w.currency, baseline.currency)
     set.set('sort_order', w.sortOrder, baseline.sortOrder)
+    set.set('not_in_daily_total', w.notInDailyTotal, baseline.notInDailyTotal)
     set.set('archived', w.archived, baseline.archived)
     if (!set.isEmpty() && (await set.apply(tx, 'workspaces', w.id, now)) === 0) {
       throw new Error(`workspace ${w.id} not found`)

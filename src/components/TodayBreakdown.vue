@@ -1,15 +1,19 @@
 <script setup lang="ts">
+import DailyTotalSwitch from '@/components/DailyTotalSwitch.vue'
 import TodayClientGroup from '@/components/TodayClientGroup.vue'
 import AppPopoverContent from '@/components/ui/AppPopoverContent.vue'
 import { useFormat } from '@/composables/useFormat'
-import type { TodayClientGroup as Group, TodayRow } from '@/composables/useTodayByClient'
+import { useDailyTotalMark } from '@/composables/useDailyTotalMark'
+import type { TodayRow, TodayWorkspaceSection } from '@/composables/useTodayByClient'
 
-// Today's total broken down per client, then per task, under the title bar's
+// Today's total broken down per workspace, each with its switch, then per client
+// and project, then per task, under the title bar's
 // day total, inside its `PopoverRoot`. What a click on a task does is the
 // owner's (TodayTotal), since the side panel it opens has to outlive this popup.
-defineProps<{ totalMs: number; groups: Group[] }>()
+defineProps<{ totalMs: number; sections: TodayWorkspaceSection[] }>()
 const emit = defineEmits<{ pick: [row: TodayRow] }>()
 const fmt = useFormat()
+const { markWorkspace, isSaving } = useDailyTotalMark()
 </script>
 
 <template>
@@ -19,13 +23,26 @@ const fmt = useFormat()
         <span>{{ $t('top.workedToday') }}</span>
         <strong>{{ fmt.duration(totalMs) }}</strong>
       </div>
-      <div v-if="groups.length" class="groups">
-        <TodayClientGroup
-          v-for="g in groups"
-          :key="g.clientId ?? ''"
-          :group="g"
-          @pick="emit('pick', $event)"
-        />
+      <div v-if="sections.length" class="sections">
+        <section v-for="s in sections" :key="s.key" class="groups" data-test="today-workspace">
+          <header v-if="s.workspaceId && s.name" class="workspace">
+            <span class="workspace-name" data-test="today-workspace-name">{{ s.name }}</span>
+            <DailyTotalSwitch
+              :id="s.workspaceId"
+              :name="s.name"
+              :checked="!s.marked"
+              :saving="isSaving(s.workspaceId)"
+              @change="markWorkspace(s.workspaceId!, !$event)"
+            />
+          </header>
+          <TodayClientGroup
+            v-for="g in s.groups"
+            :key="g.key"
+            :group="g"
+            :left-out="s.marked"
+            @pick="emit('pick', $event)"
+          />
+        </section>
       </div>
       <p v-else class="td-empty muted">{{ $t('top.todayEmpty') }}</p>
     </div>
@@ -84,6 +101,28 @@ const fmt = useFormat()
 }
 .today-head strong {
   font-variant-numeric: tabular-nums;
+}
+.sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.workspace {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+}
+.workspace-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
 }
 .groups {
   display: flex;

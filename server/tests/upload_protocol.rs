@@ -60,7 +60,7 @@ async fn a_protocol_outside_the_range_is_426_with_the_range() {
         ("3", "unsupported sync protocol; update the app"),
         ("four", "unsupported sync protocol; update the app"),
         (
-            "9",
+            "10",
             "the sync server is older than the app; update the server",
         ),
     ] {
@@ -69,7 +69,7 @@ async fn a_protocol_outside_the_range_is_426_with_the_range() {
         let body: Value = response.json().await.expect("a JSON body");
         assert_eq!(
             body,
-            json!({ "error": error, "minProtocol": 4, "protocol": 8 }),
+            json!({ "error": error, "minProtocol": 4, "protocol": 9 }),
             "{version}"
         );
     }
@@ -207,6 +207,52 @@ async fn an_app_on_protocol_5_keeps_the_invoice_contacts_it_does_not_know() {
             kept["easybill_customer_id"].clone()
         ),
         (json!("Acme GmbH"), json!("123"), json!("456"))
+    );
+}
+
+/// What protocol 8 lacks is "not in daily total". An app speaking it sends only
+/// the columns it changed, so renaming a workspace keeps the box a newer app
+/// ticked.
+#[tokio::test]
+async fn an_app_on_protocol_8_keeps_the_daily_total_box_it_does_not_know() {
+    let h = Harness::start().await;
+    let device = h.device(&unique_user_id("proto-8"), "desktop");
+    let ws = new_id("ws");
+    let stamp = "2026-11-02T08:00:00.000Z";
+    let (status, body) = h
+        .upload(
+            &device,
+            json!([put(
+                1,
+                "workspaces",
+                &ws,
+                json!({ "name": "Private", "color": "#000000", "icon": "",
+                "sort_order": 0, "archived": 0, "not_in_daily_total": 1,
+                "created_at": stamp, "updated_at": stamp, "deleted_at": null })
+            )]),
+        )
+        .await;
+    assert_eq!(
+        (status, body),
+        (StatusCode::OK, json!({ "results": [applied()] }))
+    );
+
+    let rename = patch(
+        2,
+        "workspaces",
+        &ws,
+        json!({ "name": "Own", "updated_at": "2026-11-02T09:00:00.000Z" }),
+    );
+    let (status, body) = h.upload_as(&device, "8", json!([rename])).await;
+    assert_eq!(
+        (status, body),
+        (StatusCode::OK, json!({ "results": [applied()] }))
+    );
+
+    let kept = h.row("workspaces", &ws).await.expect("the row");
+    assert_eq!(
+        (kept["name"].clone(), kept["not_in_daily_total"].clone()),
+        (json!("Own"), json!(1))
     );
 }
 

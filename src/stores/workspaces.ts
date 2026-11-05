@@ -8,6 +8,9 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
   const items = ref<Workspace[]>([]) // active only
   const allItems = ref<Workspace[]>([]) // active + archived, active first
   const lookup = ref<Map<string, Workspace>>(new Map())
+  /** Set once `lookup` has been read: before that, a workspace missing from it says nothing. */
+  const allLoaded = ref(false)
+  let latestLoadAll = 0
   const loading = ref(false)
   /** Set once the first load has finished: before that, an empty list means
    *  "not read yet", not "there are none". */
@@ -29,14 +32,20 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
   }
 
   async function loadAll() {
+    // Reads can finish out of order: one begun before a save must not overwrite
+    // what a read after it found, or the saved value looks lost until the next load.
+    const thisLoad = ++latestLoadAll
     try {
       const repo = await getRepository()
       const all = await repo.listAllWorkspaces()
+      if (thisLoad !== latestLoadAll) return
       lookup.value = new Map(all.map((w) => [w.id, w]))
       // active first, archived last (stable within each group)
       allItems.value = all.slice().sort((a, b) => Number(a.archived) - Number(b.archived))
     } catch (e) {
       error.value = (e as Error).message
+    } finally {
+      if (thisLoad === latestLoadAll) allLoaded.value = true
     }
   }
 
@@ -104,6 +113,7 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
     items,
     allItems,
     lookup,
+    allLoaded,
     loading,
     loaded,
     error,

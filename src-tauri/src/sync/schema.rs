@@ -217,8 +217,10 @@ mod tests {
     /// Columns a migration had to add to a table other tables point at:
     /// rebuilding it to put them before `_extra` would drop it while foreign
     /// keys are on (see migration 8), so `ALTER TABLE` puts them after.
-    const ADDED_AFTER_EXTRA: &[(&str, &[&str])] =
-        &[("clients", &["sevdesk_contact_id", "easybill_customer_id"])];
+    const ADDED_AFTER_EXTRA: &[(&str, &[&str])] = &[
+        ("clients", &["sevdesk_contact_id", "easybill_customer_id"]),
+        ("workspaces", &["not_in_daily_total"]),
+    ];
 
     #[test]
     fn table_columns_follow_schema_sql_from_id_to_extra() {

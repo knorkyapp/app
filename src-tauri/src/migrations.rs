@@ -159,6 +159,13 @@ pub static MIGRATIONS: &[Migration] = &[
             "../migrations/0011_account_settings.sql"
         ))],
     },
+    Migration {
+        version: 12,
+        name: "not_in_daily_total",
+        steps: &[Step::Sql(include_str!(
+            "../migrations/0012_not_in_daily_total.sql"
+        ))],
+    },
 ];
 
 /// The highest version in a list. Written once and shared with `run`, so the
@@ -884,6 +891,35 @@ mod tests {
                 Some("{\"later\":1}".into())
             )
         );
+    }
+
+    #[test]
+    fn migration_twelve_adds_the_daily_total_box_and_moves_it_out_of_extra() {
+        // A file at migration 11: a workspace as every desktop has it, and one
+        // whose box arrived from sync before this build knew the column.
+        let c = Connection::open_in_memory().unwrap();
+        run(&c, &MIGRATIONS[..11]).unwrap();
+        c.execute_batch(
+            "INSERT INTO workspaces (id, name, color, created_at, updated_at)
+               VALUES ('w1', 'Plain', '#000000', 't', 't');
+             INSERT INTO workspaces (id, name, color, created_at, updated_at, _extra)
+               VALUES ('w2', 'Synced', '#000000', 't', 't',
+                 '{\"not_in_daily_total\":1,\"later\":1}');",
+        )
+        .unwrap();
+
+        assert_eq!(run(&c, &MIGRATIONS[..12]).unwrap(), 12);
+
+        let row = |id: &str| -> (i64, Option<String>) {
+            c.query_row(
+                "SELECT not_in_daily_total, _extra FROM workspaces WHERE id = ?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap()
+        };
+        assert_eq!(row("w1"), (0, None));
+        assert_eq!(row("w2"), (1, Some("{\"later\":1}".into())));
     }
 
     #[test]

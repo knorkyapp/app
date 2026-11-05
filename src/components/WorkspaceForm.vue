@@ -6,6 +6,7 @@ import { isWindowsDesktop } from '@/utils/desktopPlatform'
 import { DEFAULT_COLOR } from '@/config/colors'
 import ColorSwatches from '@/components/ColorSwatches.vue'
 import IdentityPreview from '@/components/IdentityPreview.vue'
+import InDailyTotalField from '@/components/InDailyTotalField.vue'
 
 export interface WorkspaceFormPayload {
   name: string
@@ -13,6 +14,7 @@ export interface WorkspaceFormPayload {
   icon: string
   hourlyRateCents: number | null
   currency: string
+  notInDailyTotal: boolean
 }
 
 const props = defineProps<{ initial?: Workspace | null }>()
@@ -29,6 +31,7 @@ const rate = ref<number | null>(
   props.initial?.hourlyRateCents != null ? props.initial.hourlyRateCents / 100 : null,
 )
 const currency = ref(props.initial?.currency ?? 'EUR')
+const notInDailyTotal = ref(props.initial?.notInDailyTotal ?? false)
 
 const vFocus = { mounted: (el: HTMLInputElement) => el.focus() }
 const emojiPanel = isWindowsDesktop()
@@ -60,7 +63,8 @@ const canSave = computed(() => {
     color.value !== init.color ||
     normIcon.value !== init.icon ||
     normCents.value !== init.hourlyRateCents ||
-    normCurrency.value !== init.currency
+    normCurrency.value !== init.currency ||
+    notInDailyTotal.value !== init.notInDailyTotal
   )
 })
 watch(canSave, (v) => emit('can-save', v), { immediate: true })
@@ -80,6 +84,7 @@ function submit() {
     icon: normIcon.value,
     hourlyRateCents: normCents.value,
     currency: normCurrency.value,
+    notInDailyTotal: notInDailyTotal.value,
   })
 }
 
@@ -152,6 +157,8 @@ defineExpose({ submit })
         <input v-model="currency" data-test="workspace-currency-input" maxlength="3" />
       </label>
     </div>
+
+    <InDailyTotalField v-model="notInDailyTotal" />
 
     <!-- enables Enter-to-submit; visible actions live in the parent -->
     <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true" />
