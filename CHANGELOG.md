@@ -5,6 +5,11 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+- Share a read-only page with a client: on a client's settings page, create a
+  link that shows them what you are working on and their month report, without
+  an account. You choose whether it shows amounts and goals, and from which
+  month. You can turn the link off at any time. Needs an account on the Pro
+  plan.
 - The popup behind "Work today" now shows the client and project each task
   belongs to.
 - A workspace can stay out of today's total at the top, for a private workspace

@@ -40,6 +40,14 @@
 		file_server
 	}
 
+	# The page a client opens from a share link: its own small page, without
+	# the app's sign-in and sync. Its token follows the `#`, which no browser
+	# sends, so it never reaches this server or its log.
+	handle /share {
+		rewrite * /share.html
+		file_server
+	}
+
 	# A single-page app: every other path that is not a file — /settings,
 	# the sign-in return at /auth/callback — is the app itself.
 	handle {

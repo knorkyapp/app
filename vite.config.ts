@@ -92,6 +92,16 @@ export default defineConfig({
       transformIndexHtml: (html) => html.replaceAll('%APP_NAME%', APP_NAME),
     },
     downloadableFonts(),
+    // A client's page has its address without `.html`, as Caddy serves it.
+    {
+      name: 'share-page',
+      configureServer(server) {
+        server.middlewares.use((req, _res, next) => {
+          if (req.url === '/share') req.url = '/share.html'
+          next()
+        })
+      },
+    },
     {
       name: 'build-id',
       config: () => ({
@@ -120,6 +130,15 @@ export default defineConfig({
     // Sounds stay files of their own: inlined, every one would be in the
     // bundle each user downloads, whether they ever turn a sound on or not.
     assetsInlineLimit: (file) => (file.endsWith('.webm') ? false : undefined),
+    // The page a client opens from a share link lives on the web app's address only.
+    rollupOptions: isDesktopBuild
+      ? undefined
+      : {
+          input: {
+            main: fileURLToPath(new URL('./index.html', import.meta.url)),
+            share: fileURLToPath(new URL('./share.html', import.meta.url)),
+          },
+        },
   },
   server: {
     port: 1420,
