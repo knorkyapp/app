@@ -332,10 +332,11 @@ impl Api {
         }
     }
 
-    /// One request to `/integrations/*` or `/account/api-keys`, for the
-    /// frontend: storing, checking and removing a Linear or GitHub token kept
-    /// in the account, the service's answers through the server, and the
-    /// account's API keys. `path` must be one of those (`account_path`),
+    /// One request to `/integrations/*`, `/account/api-keys` or
+    /// `/account/share-links`, for the frontend: storing, checking and
+    /// removing a Linear or GitHub token kept in the account, the service's
+    /// answers through the server, and the account's API keys and share
+    /// links. `path` must be one of those (`account_path`),
     /// `method` one those routes take; a `body` goes as JSON. The answer's
     /// body as it came.
     pub async fn integrations(
@@ -461,9 +462,9 @@ fn parse<T: for<'de> Deserialize<'de>>(body: &str) -> Result<T, ApiError> {
     })
 }
 
-/// True for a path under `/integrations/`, for `/account/api-keys` and for
-/// one key below it: the only routes the frontend may reach through
-/// `integrations`.
+/// True for a path under `/integrations/`, for `/account/api-keys` and
+/// `/account/share-links`, and for one item below either: the only routes the
+/// frontend may reach through `integrations`.
 fn account_path(path: &str) -> bool {
     if path.contains("..") || !path.chars().all(|c| c.is_ascii_graphic()) {
         return false;
@@ -471,13 +472,15 @@ fn account_path(path: &str) -> bool {
     if let Some(under) = path.strip_prefix("/integrations/") {
         return !under.is_empty();
     }
-    match path.strip_prefix("/account/api-keys") {
-        Some("") => true,
-        Some(rest) => rest
-            .strip_prefix('/')
-            .is_some_and(|id| !id.is_empty() && !id.contains('/')),
-        None => false,
-    }
+    ["/account/api-keys", "/account/share-links"]
+        .iter()
+        .any(|list| match path.strip_prefix(list) {
+            Some("") => true,
+            Some(rest) => rest
+                .strip_prefix('/')
+                .is_some_and(|id| !id.is_empty() && !id.contains('/')),
+            None => false,
+        })
 }
 
 #[cfg(test)]
@@ -944,6 +947,23 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn the_share_links_paths_are_allowed() {
+        let replies = (0..3).map(|_| Reply::json(200, json!({}))).collect();
+        let mock = MockApi::start(replies);
+        let api = api(&mock, Arc::new(FakeTokens::new()));
+        for (method, path) in [
+            ("GET", "/account/share-links"),
+            ("PUT", "/account/share-links/client-1"),
+            ("DELETE", "/account/share-links/client-1"),
+        ] {
+            api.integrations(method, path, None)
+                .await
+                .unwrap_or_else(|err| panic!("{method} {path}: {err:?}"));
+        }
+        assert_eq!(mock.requests().len(), 3);
+    }
+
+    #[tokio::test]
     async fn other_account_paths_are_not() {
         let mock = MockApi::start(vec![]);
         let api = api(&mock, Arc::new(FakeTokens::new()));
@@ -955,6 +975,11 @@ mod tests {
             "/account/api-keys/a/b",
             "/account/api-keys/..",
             "/account/api-keys/../../sync/data",
+            "/account/share-linksX",
+            "/account/share-links/",
+            "/account/share-links/a/b",
+            "/account/share-links/../../sync/data",
+            "/share",
         ] {
             let err = api.integrations("GET", path, None).await.unwrap_err();
             assert!(matches!(err, ApiError::Refused(400, _)), "{path}: {err:?}");

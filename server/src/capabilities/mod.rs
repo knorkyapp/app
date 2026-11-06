@@ -15,10 +15,13 @@ pub const FORMAT_VERSION: u32 = 1;
 
 /// The feature names a document may list. Anything else is refused, so a
 /// typo cannot silently switch nothing on.
-pub const KNOWN_FEATURES: [&str; 2] = ["client-share", API_FEATURE];
+pub const KNOWN_FEATURES: [&str; 2] = [CLIENT_SHARE_FEATURE, API_FEATURE];
 
 /// The feature that opens the REST API and the MCP tools.
 pub const API_FEATURE: &str = "api";
+
+/// The feature that lets a user send clients a link to their page.
+pub const CLIENT_SHARE_FEATURE: &str = "client-share";
 
 /// Longest label, in characters.
 const MAX_LABEL_CHARS: usize = 40;

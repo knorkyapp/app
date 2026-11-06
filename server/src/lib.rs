@@ -17,6 +17,7 @@ pub mod rest;
 pub mod routes;
 pub mod schema;
 pub mod sealed;
+pub mod share_links;
 pub mod token;
 
 #[cfg(feature = "test-support")]
