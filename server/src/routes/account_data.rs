@@ -10,6 +10,7 @@
 //!
 //! The request must carry `{"confirm": "delete all my data"}` — a request that
 //! deletes an account's data is never one a stray or replayed call can make.
+//! Share links (`share_links`) go too: they would show the deleted data.
 //! Integration keys (`integration_keys`) and the account's capabilities
 //! (`account_capabilities`) are not synced data and stay.
 //!
@@ -84,6 +85,11 @@ async fn delete_rows(pool: &PgPool, user_id: &str) -> Result<u64, sqlx::Error> {
             .rows_affected();
     }
     sqlx::query("DELETE FROM sync_change_log WHERE user_id = $1")
+        .bind(user_id)
+        .execute(&mut *tx)
+        .await?;
+    // A link shows this data; it goes with it, and is not counted as synced.
+    sqlx::query("DELETE FROM share_links WHERE user_id = $1")
         .bind(user_id)
         .execute(&mut *tx)
         .await?;

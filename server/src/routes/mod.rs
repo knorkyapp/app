@@ -6,6 +6,8 @@ pub mod health;
 pub mod history;
 pub mod integrations;
 pub mod internal;
+pub mod share_links;
+pub mod share_view;
 pub mod status;
 pub mod sync_token;
 pub mod upload;

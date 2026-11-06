@@ -188,7 +188,7 @@ pub fn net_and_gross(amount_cents: i64, tax_type: &str, rate_percentage: f64) ->
 }
 
 /// The first day of a month written `YYYY-MM`, or a sentence naming `field`.
-fn month_start(field: &str, s: &str) -> Result<NaiveDate, OpError> {
+pub fn month_start(field: &str, s: &str) -> Result<NaiveDate, OpError> {
     let shaped = s.len() == 7 && s.as_bytes()[4] == b'-';
     shaped
         .then(|| NaiveDate::parse_from_str(&format!("{s}-01"), "%Y-%m-%d").ok())
@@ -245,6 +245,26 @@ async fn billed(
             duration_ms: r.duration_ms,
         })
         .collect())
+}
+
+/// One client's report for the month starting on `month`, in `tz`; `None`
+/// when no finished time falls in it.
+pub async fn client_month(
+    pool: &PgPool,
+    user: &str,
+    client_id: &str,
+    month: NaiveDate,
+    tz: Tz,
+) -> Result<Option<ClientMonth>, sqlx::Error> {
+    let last = (month + Months::new(1))
+        .pred_opt()
+        .expect("a month has a last day");
+    let (start, end) = day_range(month, last, tz);
+    let entries = billed(pool, user, (&start, &end), Some(client_id)).await?;
+    let key = month.format("%Y-%m").to_string();
+    Ok(build(&entries, tz)
+        .remove(&key)
+        .and_then(|mut clients| clients.pop()))
 }
 
 /// `ms` as whole minutes, `h:mm` and the decimal hours an invoice bills.

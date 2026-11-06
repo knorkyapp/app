@@ -28,8 +28,13 @@ const UNBIASED_BELOW: u8 = 248;
 
 /// A new key from the operating system's random source.
 pub fn generate() -> Result<String, getrandom::Error> {
-    let mut key = String::with_capacity(KEY_PREFIX.len() + KEY_CHARS);
-    key.push_str(KEY_PREFIX);
+    random_token(KEY_PREFIX)
+}
+
+/// `prefix` and [`KEY_CHARS`] random letters and digits.
+pub fn random_token(prefix: &str) -> Result<String, getrandom::Error> {
+    let mut key = String::with_capacity(prefix.len() + KEY_CHARS);
+    key.push_str(prefix);
     let mut drawn = 0;
     let mut bytes = [0u8; 64];
     while drawn < KEY_CHARS {
@@ -58,7 +63,12 @@ pub fn prefix_of(key: &str) -> &str {
 /// True for `kny_` followed by exactly 40 ASCII letters and digits: the
 /// only tokens looked up as keys.
 pub fn looks_like_key(token: &str) -> bool {
-    token.strip_prefix(KEY_PREFIX).is_some_and(|rest| {
+    has_token_shape(token, KEY_PREFIX)
+}
+
+/// True for `prefix` followed by exactly [`KEY_CHARS`] ASCII letters and digits.
+pub fn has_token_shape(token: &str, prefix: &str) -> bool {
+    token.strip_prefix(prefix).is_some_and(|rest| {
         rest.len() == KEY_CHARS && rest.bytes().all(|b| b.is_ascii_alphanumeric())
     })
 }
