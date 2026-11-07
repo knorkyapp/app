@@ -766,6 +766,14 @@ describe('TaskModal, keyboard', () => {
     wrapper.unmount()
   })
 
+  it('blurs the page behind it', async () => {
+    const wrapper = await openFrom(document.createElement('button'))
+    const overlay = wrapper.get('[data-test="task-modal"]').element.parentElement
+    expect(overlay?.classList.contains('app-dialog-overlay')).toBe(true)
+    expect(overlay?.classList.contains('blurred')).toBe(true)
+    wrapper.unmount()
+  })
+
   it('keeps Tab inside: back from the first pill it goes to the last control', async () => {
     const wrapper = await openFrom(document.createElement('button'))
     const first = wrapper.get('[data-test="task-workspace"]').element as HTMLElement
