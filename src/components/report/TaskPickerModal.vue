@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { Search } from '@lucide/vue'
 import { ListboxContent, ListboxFilter, ListboxItem, ListboxRoot } from 'reka-ui'
 import { useTasksStore } from '@/stores/tasks'
@@ -19,9 +19,12 @@ import { PICKER_LAYER } from '@/components/ui/layers'
  * 380px side panel. A fixed-position modal is immune to how narrow its host is.
  *
  * The search field and its results are a Reka listbox with a filter: the
- * arrow keys, Home and End move the highlight (stopping at the ends), Enter
- * picks it, and a screen reader hears which task is highlighted. The list is
- * always open, so Escape is the dialog's and closes the picker.
+ * arrow keys move the highlight (stopping at the ends), Enter picks it, and a
+ * screen reader hears which task is highlighted. Home and End stay the
+ * field's, moving the cursor in what was typed. The pointer highlights what it
+ * is over, and the highlight stays when it leaves the list, so Enter still
+ * picks. The list is always open, so Escape is the dialog's and closes the
+ * picker.
  */
 const props = defineProps<{
   /** already-filtered tasks, hidden from the results so you cannot pick twice */
@@ -35,6 +38,26 @@ const clients = useClientsStore()
 
 const query = ref('')
 const input = ref<InstanceType<typeof ListboxFilter> | null>(null)
+const root = ref<InstanceType<typeof ListboxRoot> | null>(null)
+
+// What was highlighted last. Reka drops the highlight when the pointer leaves
+// the list; it comes back at once, so Enter never picks nothing.
+let lastHighlighted: string | null = null
+
+function noteHighlight(item: { value: unknown } | undefined): void {
+  if (item && typeof item.value === 'string') lastHighlighted = item.value
+}
+
+async function keepHighlight(): Promise<void> {
+  const value = lastHighlighted
+  await nextTick()
+  if (value && results.value.some((r) => r.id === value)) root.value?.highlightItem(value)
+}
+
+/** Home and End move the cursor in the field, not the highlight. */
+function keepCaretKeys(event: KeyboardEvent): void {
+  if (event.key === 'Home' || event.key === 'End') event.stopPropagation()
+}
 
 // Enough to fill the list without rendering thousands of rows; the search box
 // is how you reach anything past it.
@@ -107,8 +130,15 @@ function choose(id: unknown): void {
     :initial-focus="() => input?.$el"
     @close="emit('close')"
   >
-    <ListboxRoot class="palette card" highlight-on-hover @update:model-value="choose">
-      <div class="field">
+    <ListboxRoot
+      ref="root"
+      class="palette card"
+      highlight-on-hover
+      @update:model-value="choose"
+      @highlight="noteHighlight"
+      @leave="keepHighlight"
+    >
+      <div class="field" @keydown.capture="keepCaretKeys">
         <Search :size="18" class="field-icon" />
         <ListboxFilter
           ref="input"

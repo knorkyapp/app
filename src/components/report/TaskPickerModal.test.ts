@@ -262,17 +262,28 @@ describe('TaskPickerModal, keyboard', () => {
     expect(wrapper.emitted('select')?.[0]).toEqual(['t3'])
   })
 
-  it('jumps to the last result on End and back to the first on Home', async () => {
+  it('keeps the highlight when the pointer leaves the list, so Enter still picks', async () => {
     const wrapper = await openFrom(document.createElement('button'))
     const input = wrapper.get('[data-test="task-picker-input"]')
-
-    await input.trigger('keydown', { key: 'End' })
+    await wrapper.findAll('[data-test="task-picker-result"]')[1].trigger('pointermove')
+    await wrapper.get('.palette').trigger('pointerleave')
+    await flushPromises()
     await input.trigger('keydown', { key: 'Enter' })
-    expect(wrapper.emitted('select')?.[0]).toEqual(['t3'])
+    expect(wrapper.emitted('select')?.[0]).toEqual(['t2'])
+  })
 
-    await input.trigger('keydown', { key: 'Home' })
+  it('leaves Home and End to the search field, not the highlight', async () => {
+    const wrapper = await openFrom(document.createElement('button'))
+    const input = wrapper.get('[data-test="task-picker-input"]')
+    await input.trigger('keydown', { key: 'ArrowDown' })
+    for (const key of ['End', 'Home']) {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+      input.element.dispatchEvent(event)
+      // the browser moves the cursor: nothing may prevent it
+      expect(event.defaultPrevented).toBe(false)
+    }
     await input.trigger('keydown', { key: 'Enter' })
-    expect(wrapper.emitted('select')?.[1]).toEqual(['t1'])
+    expect(wrapper.emitted('select')?.[0]).toEqual(['t2'])
   })
 
   it('works from the keyboard alone: type part of a title, Enter picks the match', async () => {
