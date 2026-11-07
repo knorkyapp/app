@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { Plus, X } from '@lucide/vue'
 import { PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { useTagsStore } from '@/stores/tags'
@@ -57,9 +57,17 @@ function remove(id: string) {
     props.modelValue.filter((existing) => existing !== id),
   )
 }
+// The form goes when it is done or cancelled, and the focus with it: it comes
+// back to the "New tag" button that opened the form, not to the page.
+const createOpen = ref<HTMLButtonElement | null>(null)
+async function closeForm(): Promise<void> {
+  creating.value = false
+  await nextTick()
+  createOpen.value?.focus()
+}
 function onCreated(id: string) {
   add(id)
-  creating.value = false
+  void closeForm()
 }
 </script>
 
@@ -123,6 +131,7 @@ function onCreated(id: string) {
         </p>
         <button
           v-if="!creating"
+          ref="createOpen"
           type="button"
           class="tag-chip add-chip"
           data-test="tag-create-open"
@@ -135,7 +144,7 @@ function onCreated(id: string) {
           v-else
           :workspace-id="workspaceId"
           @created="onCreated"
-          @cancel="creating = false"
+          @cancel="closeForm"
         />
       </div>
     </AppPopoverContent>
