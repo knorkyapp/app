@@ -212,6 +212,30 @@ describe('EditTimeModal, keyboard', () => {
     wrapper.unmount()
   })
 
+  it('opens with the cursor in the time field, the reason it was opened', async () => {
+    const wrapper = await openFrom(document.createElement('button'))
+    expect(document.activeElement).toBe(wrapper.get('[data-test="duration-field"]').element)
+    wrapper.unmount()
+  })
+
+  it('with the timer running, leaves the shut field and keeps the focus inside', async () => {
+    const repo = await getRepository()
+    const p = await repo.createProject({ name: 'Website', color: '#00ff00', workspaceId: 'w1' })
+    const task = await repo.createTask({ projectId: p.id, title: 'Build' })
+    await repo.startTimer(task.id, '', 'test-device')
+    const opener = document.createElement('button')
+    document.body.appendChild(opener)
+    opener.focus()
+    const wrapper = mountAttached(EditTimeModal, {
+      props: { task: makeTask(task.id) },
+      attachTo: document.body,
+    })
+    await settle()
+    await flushPromises()
+    expect(document.activeElement).toBe(wrapper.get('[data-test="edit-time-close"]').element)
+    wrapper.unmount()
+  })
+
   it('keeps Tab inside: from the close button backwards it goes to the last control', async () => {
     const wrapper = await openFrom(document.createElement('button'))
     const dlg = wrapper.get('[data-test="edit-time-modal"]').element

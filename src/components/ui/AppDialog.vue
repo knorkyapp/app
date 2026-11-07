@@ -27,6 +27,8 @@ const props = withDefaults(
     placement?: 'center' | 'top'
     /** No box: the slot draws its own. */
     bare?: boolean
+    /** The page behind is blurred too, not only darkened. */
+    blur?: boolean
     /** What takes the focus on opening; by default the first thing Tab reaches. */
     initialFocus?: InitialFocus
     /** `data-test` of the backdrop. */
@@ -64,7 +66,7 @@ function keepOpen(event: Event) {
   <DialogRoot :open="true" @update:open="onOpenChange">
     <DialogOverlay
       class="app-dialog-overlay"
-      :class="`place-${placement}`"
+      :class="[`place-${placement}`, { blurred: blur }]"
       :style="{ zIndex }"
       :data-test="overlayTest"
       @click.self="backdropCloses && emit('close')"
@@ -96,6 +98,9 @@ function keepOpen(event: Event) {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+.app-dialog-overlay.blurred {
+  backdrop-filter: blur(2px);
 }
 .app-dialog-overlay.place-top {
   align-items: flex-start;

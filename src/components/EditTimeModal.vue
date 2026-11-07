@@ -22,6 +22,15 @@ const history = ref<TimeEntry[]>([])
 const target = ref<number | null>(0)
 const saving = ref(false)
 
+// The dialog is opened to change today's time, so the cursor starts in that
+// field. While the timer runs the field is shut, and the focus starts where
+// Tab would.
+const todayForm = ref<HTMLFormElement | null>(null)
+function durationField(): HTMLInputElement | null {
+  const field = todayForm.value?.querySelector('input')
+  return field && !field.disabled ? field : null
+}
+
 function isToday(iso: string): boolean {
   return localDateKey(new Date(iso)) === localDateKey(new Date(clockNow()))
 }
@@ -34,6 +43,14 @@ const todayFinished = computed(() =>
 const todayFinishedMs = computed(() => todayFinished.value.reduce((s, e) => s + e.durationMs, 0))
 // this task's timer is running — time can't be edited while it ticks
 const running = computed(() => history.value.some((e) => e.endTime === null))
+// The history, and with it whether the timer runs, comes in after opening: a
+// field shut while it holds the cursor would drop the focus out of the
+// dialog, so it moves to the close button.
+const closeButton = ref<HTMLButtonElement | null>(null)
+watch(running, (now) => {
+  const field = todayForm.value?.querySelector('input')
+  if (now && field && document.activeElement === field) closeButton.value?.focus()
+})
 
 const changed = computed(
   () => target.value !== null && target.value !== toWholeMinutes(todayFinishedMs.value),
@@ -97,10 +114,16 @@ async function apply() {
 </script>
 
 <template>
-  <AppDialog max-width="460px" data-test="edit-time-modal" @close="emit('close')">
+  <AppDialog
+    max-width="460px"
+    data-test="edit-time-modal"
+    :initial-focus="durationField"
+    @close="emit('close')"
+  >
     <header class="head">
       <DialogTitle as="h2" class="title">{{ $t('editTime.title') }} — {{ task.title }}</DialogTitle>
       <button
+        ref="closeButton"
         class="icon"
         :title="$t('common.close')"
         :aria-label="$t('common.close')"
@@ -111,7 +134,7 @@ async function apply() {
       </button>
     </header>
 
-    <form class="today" @submit.prevent="apply">
+    <form ref="todayForm" class="today" @submit.prevent="apply">
       <div class="time-inputs">
         <DurationInput v-model="target" :label="$t('editTime.today')" :disabled="running" />
         <button type="submit" class="apply" data-test="edit-apply" :disabled="!canApply">

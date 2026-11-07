@@ -134,6 +134,7 @@ function submit() {
 <template>
   <AppDialog
     bare
+    blur
     placement="top"
     :hidden-title="$t('task.new')"
     :initial-focus="() => titleField"
