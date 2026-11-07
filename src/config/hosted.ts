@@ -179,6 +179,17 @@ export function legalPages(locale: Locale): LegalPages | null {
   return hostedConfig()?.apiUrl === HOSTED.apiUrl ? LEGAL_PAGES[locale] : null
 }
 
+/** The hosted service's website. */
+const HOMEPAGE = 'https://knorky.com/'
+
+/**
+ * The website a page's logo links to. `null` for a build for another server:
+ * its share pages are not the hosted service's.
+ */
+export function homepage(): string | null {
+  return hostedConfig()?.apiUrl === HOSTED.apiUrl ? HOMEPAGE : null
+}
+
 function read(name: string): string {
   const value = (import.meta.env as Record<string, string | undefined>)[name]
   return typeof value === 'string' ? value.trim() : ''

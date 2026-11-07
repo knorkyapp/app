@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { ChevronLeft, ChevronRight } from '@lucide/vue'
 import { APP_NAME } from '@/config/app'
 import { formatClockHM } from '@/utils/duration'
+import ShareBrand from './ShareBrand.vue'
 import { stepMonth, useSharePage } from './useSharePage'
 
 // What a client sees: who is being worked on for them now, the month's tasks
@@ -47,6 +48,7 @@ function go(by: number): void {
 
 <template>
   <main class="share-page">
+    <ShareBrand />
     <p v-if="state === 'loading'" class="muted">{{ $t('common.loading') }}</p>
     <div v-else-if="state === 'gone'" class="card notice" data-test="share-gone">
       <h1>{{ $t('share.goneTitle') }}</h1>
