@@ -10,6 +10,7 @@ import {
   type TodayWorkspaceSection,
 } from '@/composables/useTodayByClient'
 import { useGoToTask } from '@/composables/useGoToTask'
+import { useLoadedOpen } from '@/composables/useLoadedOpen'
 import LiveClock from '@/components/LiveClock.vue'
 import TodayBreakdown from '@/components/TodayBreakdown.vue'
 import TaskDrawer from '@/components/TaskDrawer.vue'
@@ -26,7 +27,9 @@ const { todayByTask, now } = useTodayTotal()
 const { sections, countedMs, refresh } = useTodayByClient(todayByTask, now)
 const goToTask = useGoToTask()
 
-const open = ref(false)
+// today's per-task totals, and the month the goal shares are measured on,
+// before it opens; only the latest click counts
+const { open, setOpen } = useLoadedOpen(() => Promise.all([tasks.loadTotals(), refresh()]))
 // The clock ticks every frame while a timer runs. Only an open popup rebuilds the
 // breakdown each time; a closing one keeps showing what it had.
 const shownSections = computed<TodayWorkspaceSection[]>((last) =>
@@ -38,11 +41,6 @@ const drawerTask = computed(() =>
 )
 
 // The popup (Reka Popover) closes itself on Escape and on a press outside it.
-async function setOpen(next: boolean) {
-  // today's per-task totals, and the month the goal shares are measured on
-  if (next) await Promise.all([tasks.loadTotals(), refresh()])
-  open.value = next
-}
 
 // A timer that stops while the popup is open leaves the running set for the
 // month's finished entries, which were read before it finished.
@@ -57,7 +55,7 @@ watch(
 // one is no longer in the open list, so the Tasks screen shows it in its
 // project's Done section, scrolled to and flashing.
 function pick(row: TodayRow) {
-  open.value = false
+  void setOpen(false)
   if (row.done) goToTask(row.taskId)
   else drawerTaskId.value = row.taskId
 }
