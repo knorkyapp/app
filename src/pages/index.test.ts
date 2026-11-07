@@ -1,6 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { mount, flushPromises, enableAutoUnmount, type DOMWrapper } from '@vue/test-utils'
-import { mountAttached } from '@/components/ui/dialogTesting'
+import {
+  mount as baseMount,
+  flushPromises,
+  enableAutoUnmount,
+  type DOMWrapper,
+} from '@vue/test-utils'
+import { mountAttached as baseMountAttached } from '@/components/ui/dialogTesting'
 import { createPinia, setActivePinia } from 'pinia'
 import { nextTick } from 'vue'
 import { createRouter, createMemoryHistory } from 'vue-router'
@@ -14,6 +19,11 @@ import { useSyncStore } from '@/stores/sync'
 import { i18n } from '@/i18n'
 import { DONE_FOLD_MS, DONE_HOLD_MS } from '@/utils/doneTransition'
 import Tasks from './index.vue'
+import { withTestRouter } from '@/components/ui/routerTesting'
+
+// what it renders asks for a router; a test that needs routes brings its own
+const mount = withTestRouter(baseMount)
+const mountAttached = withTestRouter(baseMountAttached)
 
 /**
  * Click a card's done lane and let its hold-then-fold play out. The card only

@@ -1,16 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { createI18n } from 'vue-i18n'
+import { i18n } from '@/i18n'
 import ActivityBreakdown from './ActivityBreakdown.vue'
 
 const H = 3_600_000
-
-const i18n = createI18n({
-  legacy: false,
-  locale: 'en',
-  messages: { en: { dashboard: { weekNumber: 'Week {n}', monthReport: 'Report' } } },
-})
 
 function mountBreakdown(
   daily: Map<string, number>,
@@ -21,13 +15,14 @@ function mountBreakdown(
 ) {
   return mount(ActivityBreakdown, {
     props: { daily, onDayClick: () => {}, onMonthReport: () => {}, ...handlers },
-    global: { plugins: [i18n] },
   })
 }
 
 describe('ActivityBreakdown', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
+    // the app's own messages, installed for every test (vitest.setup.ts)
+    i18n.global.locale.value = 'en'
     vi.useFakeTimers()
     vi.setSystemTime(new Date(2026, 6, 15, 12, 0, 0)) // 2026-07-15, current month = July
   })

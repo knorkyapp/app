@@ -6,7 +6,11 @@ import { useSyncStore, type SyncStatusView } from '@/stores/sync'
 import SyncIndicator from './SyncIndicator.vue'
 import { APP_NAME } from '@/config/app'
 import { __resetIsPhone, PHONE_MAX_WIDTH } from '@/composables/useIsPhone'
-import { mountAttached } from '@/components/ui/dialogTesting'
+import { mountAttached as baseMountAttached } from '@/components/ui/dialogTesting'
+import { withTestRouter } from '@/components/ui/routerTesting'
+
+// what it renders asks for a router; a test that needs routes brings its own
+const mountAttached = withTestRouter(baseMountAttached)
 
 const NOW = new Date('2026-09-29T12:00:00.000Z')
 

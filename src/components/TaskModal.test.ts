@@ -16,11 +16,21 @@ import {
 } from '@/integrations/issues/types'
 import { LOOKUP_DEBOUNCE_MS } from '@/integrations/issues/useIssueLookup'
 import TaskModal from './TaskModal.vue'
-import { cleanUpAfterEach, mountAttached, pressEscape, pressTab, settle } from './ui/dialogTesting'
+import {
+  cleanUpAfterEach,
+  mountAttached as baseMountAttached,
+  pressEscape,
+  pressTab,
+  settle,
+} from './ui/dialogTesting'
 import { page } from './ui/menuTesting'
 
 cleanUpAfterEach()
 import { defaultProjectId } from '@/domain/defaultProject'
+import { withTestRouter } from '@/components/ui/routerTesting'
+
+// what it renders asks for a router; a test that needs routes brings its own
+const mountAttached = withTestRouter(baseMountAttached)
 
 function workspace(id: string, name: string): Workspace {
   return {
