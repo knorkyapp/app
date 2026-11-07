@@ -1,0 +1,9 @@
+/* The app locks the document to the window and scrolls inside its shell
+   (tokens.css). The share page has no shell: the document itself scrolls. */
+html,
+body,
+#app {
+  height: auto;
+  min-height: 100%;
+  overflow: visible;
+}
