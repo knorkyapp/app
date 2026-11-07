@@ -215,6 +215,7 @@ const en = {
     noWork: 'No finished work in this month.',
     goal: 'Goal',
     footer: 'Read-only view, made with {app}.',
+    homepage: '{app} website',
   },
   client: {
     share: {
@@ -1954,6 +1955,7 @@ const de: typeof en = {
     noWork: 'In diesem Monat gibt es keine abgeschlossene Arbeit.',
     goal: 'Ziel',
     footer: 'Nur zum Ansehen, erstellt mit {app}.',
+    homepage: 'Website von {app}',
   },
   client: {
     share: {
