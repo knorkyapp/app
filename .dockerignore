@@ -10,6 +10,7 @@
 !src/
 !public/
 !index.html
+!share.html
 !package.json
 !pnpm-lock.yaml
 !pnpm-workspace.yaml
