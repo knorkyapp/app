@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { createPinia, setActivePinia } from 'pinia'
@@ -385,6 +385,15 @@ describe('TodayTotal', () => {
     })
 
     describe('where tasks belong, and a workspace left out', () => {
+      // These add ten-minute spans and expect their sum, which needs ten
+      // minutes of today behind the clock: just after midnight there are not.
+      // Only Date is faked; timers and promises run as usual.
+      beforeEach(() => {
+        const noon = new Date()
+        noon.setHours(12, 0, 0, 0)
+        vi.useFakeTimers({ toFake: ['Date'], now: noon })
+      })
+      afterEach(() => vi.useRealTimers())
       const headTime = () => page().get('[data-test="today-pop"] .today-head strong').text()
       const clock = () => wrapper!.get('[data-test="today-total"]').text()
       /** What a span of `minutes` ago to now shows on the clock, midnight clamped. */

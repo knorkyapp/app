@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import { Check, Pencil, Trash2, X } from '@lucide/vue'
 import type { SavedView } from '@/domain/types'
 
@@ -16,18 +16,21 @@ const emit = defineEmits<{
 }>()
 
 const draft = ref('')
+const field = ref<HTMLInputElement | null>(null)
+
+// The field opens with the current name selected, ready to type over: once,
+// as it opens. Selected again on every keystroke, each one would replace
+// everything typed before it.
 watch(
   () => props.renaming,
-  (now) => {
-    if (now) draft.value = props.view.name
+  async (now) => {
+    if (!now) return
+    draft.value = props.view.name
+    await nextTick()
+    field.value?.select()
   },
   { immediate: true },
 )
-
-/** The field opens with the current name selected, ready to type over. */
-function selectAll(el: Element | { $el?: unknown } | null) {
-  if (el instanceof HTMLInputElement) el.select()
-}
 
 function confirm() {
   const name = draft.value.trim()
@@ -37,10 +40,10 @@ function confirm() {
 </script>
 
 <template>
-  <li>
+  <li :data-view-id="view.id">
     <div v-if="renaming" class="row renaming">
       <input
-        :ref="selectAll"
+        ref="field"
         v-model="draft"
         type="text"
         name="saved-view-rename"

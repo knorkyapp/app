@@ -62,13 +62,17 @@ describe('SelectPill', () => {
     expect(focusedText()).toBe('Acme')
   })
 
-  it('is one Tab stop: the chosen option, else the first', async () => {
+  it('is one Tab stop: the chosen option at first, then wherever the arrows went', async () => {
     await openPill('b')
     const stops = () =>
       page()
         .findAll('[data-test="pill-opt"]')
         .map((o) => o.attributes('tabindex'))
     expect(stops()).toEqual(['-1', '0', '-1'])
+    // the stop follows the arrow keys, so Shift+Tab leaves from there
+    press('ArrowDown')
+    await settle()
+    expect(stops()).toEqual(['-1', '-1', '0'])
   })
 
   it('names its list and says the pill opens a list', async () => {
