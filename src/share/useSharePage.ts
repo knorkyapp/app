@@ -7,18 +7,15 @@ const log = createLogger('share-page')
 /** How often the open page asks again, for "working now". */
 export const REFRESH_MS = 60_000
 
-/** What `GET /share` answers. Amounts and goals only when the owner shows them. */
-export interface ShareView {
-  client: string
-  color: string
+/** One month of the client's time. Tasks, amounts and goals only when the link shows them. */
+export interface ShareReport {
   month: string
   first_month: string
   last_month: string
-  working_now: { task: string; project: string }[]
   tracked_ms: number
   amount_cents?: number
   currency?: string
-  tasks: {
+  tasks?: {
     task: string
     project: string
     identifier: string | null
@@ -26,6 +23,14 @@ export interface ShareView {
     amount_cents?: number
   }[]
   goals?: { label: string; minutes: number }[]
+}
+
+/** What `GET /share` answers: only the sections the link shows. */
+export interface ShareView {
+  client: string
+  color: string
+  working_now?: { task: string; project: string }[]
+  report?: ShareReport
 }
 
 export type SharePageState = 'loading' | 'ready' | 'gone' | 'failed'
@@ -91,7 +96,7 @@ export function useSharePage(fetchImpl: typeof fetch = (...args) => fetch(...arg
   onMounted(() => {
     void load()
     timer = setInterval(() => {
-      if (!document.hidden) void load(view.value?.month)
+      if (!document.hidden) void load(view.value?.report?.month)
     }, REFRESH_MS)
   })
   onBeforeUnmount(stop)

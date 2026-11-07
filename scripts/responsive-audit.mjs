@@ -139,6 +139,8 @@ async function auditPages(page, width, resize) {
 /** Opens each state (responsive/states.mjs), then undoes it. */
 async function auditStates(context, page, width, states) {
   let blocking = false
+  // `$client` in a state's route: the first client's id
+  const ids = await page.evaluate(readIds)
   for (const state of states) {
     if (state.signsIn && !blocking) {
       // the faked sign-in must never reach a real server
@@ -148,7 +150,7 @@ async function auditStates(context, page, width, states) {
       )
       blocking = true
     }
-    await page.evaluate(go, state.route)
+    await page.evaluate(go, state.route.replace('$client', ids.client))
     await page.waitForTimeout(SETTLE_MS)
     const refused = []
     for (const s of state.set) {

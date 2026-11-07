@@ -2,12 +2,17 @@
 //! a sign-in token reaches these routes (`AuthUser`), never an API key or a
 //! share token. See `crate::share_links`.
 //!
+//! A link's choices are `{"label", "sections", "show_amounts", "start_month",
+//! "timezone"}`: `sections` is a list of `"working"`, `"month"` and `"goals"`,
+//! at least one.
+//!
 //! - `GET` lists the links; `402` without the `client-share` feature.
-//! - `PUT /{client_id}` with `{"show_amounts", "show_goals", "start_month",
-//!   "timezone"}` makes the client's link or changes its choices, keeping its
-//!   token; `400` for a bad value, `402` without the feature, `404` for a
-//!   client the user does not have.
-//! - `DELETE /{client_id}` revokes; `404` when there is no link. Allowed
+//! - `POST` with the choices and `"client_id"` makes a new link; `400` for a
+//!   bad value, `402` without the feature, `404` for a client the user does
+//!   not have, `409` when the client has `MAX_PER_CLIENT` links.
+//! - `PUT /{id}` with the choices changes a link, keeping its token and its
+//!   client; `400`, `402`, and `404` for a link the user does not have.
+//! - `DELETE /{id}` revokes; `404` when there is no such link. Allowed
 //!   without the feature, so a user who stops paying can still clean up.
 //!
 //! `503` where the server cannot make links: without `INTEGRATION_KEY_SECRET`
@@ -29,7 +34,7 @@ use crate::ops::earnings::month_start;
 use crate::ops::reads;
 use crate::ops::totals::timezone;
 use crate::sealed::KeySealer;
-use crate::share_links::{self, Choices, SaveError};
+use crate::share_links::{self, Choices, SaveError, Section, LABEL_MAX, MAX_PER_CLIENT};
 use crate::AppState;
 
 fn error(status: StatusCode, message: &str) -> Response {
@@ -66,22 +71,59 @@ fn not_set_up() -> Response {
     )
 }
 
+/// The body as a JSON object.
+fn object(body: &[u8]) -> Result<Value, String> {
+    serde_json::from_slice::<Value>(body)
+        .ok()
+        .filter(Value::is_object)
+        .ok_or("the body must be a JSON object".to_string())
+}
+
+fn text<'a>(body: &'a Value, name: &str) -> Result<&'a str, String> {
+    body.get(name)
+        .and_then(Value::as_str)
+        .ok_or(format!("{name} is required"))
+}
+
+fn label(body: &Value) -> Result<String, String> {
+    let label = text(body, "label")?.trim();
+    if label.is_empty() {
+        return Err("label must not be empty".to_string());
+    }
+    if label.chars().count() > LABEL_MAX {
+        return Err(format!("label must be at most {LABEL_MAX} characters"));
+    }
+    Ok(label.to_string())
+}
+
+fn sections(body: &Value) -> Result<Vec<Section>, String> {
+    let names = body
+        .get("sections")
+        .and_then(Value::as_array)
+        .ok_or("sections must be a list".to_string())?;
+    let mut sections = Vec::new();
+    for name in names {
+        let section = name
+            .as_str()
+            .and_then(Section::parse)
+            .ok_or(format!("{name} is not a section"))?;
+        if !sections.contains(&section) {
+            sections.push(section);
+        }
+    }
+    if sections.is_empty() {
+        return Err("sections must name at least one section".to_string());
+    }
+    Ok(sections)
+}
+
 /// The choices in a request's body as of `now`, or what is wrong with them.
-fn choices(body: &[u8], now: DateTime<Utc>) -> Result<Choices, String> {
-    let body: Value =
-        serde_json::from_slice(body).map_err(|_| "the body must be a JSON object".to_string())?;
-    let flag = |name: &str| {
-        body.get(name)
-            .and_then(Value::as_bool)
-            .ok_or(format!("{name} must be true or false"))
-    };
-    let text = |name: &str| {
-        body.get(name)
-            .and_then(Value::as_str)
-            .ok_or(format!("{name} is required"))
-    };
-    let (show_amounts, show_goals) = (flag("show_amounts")?, flag("show_goals")?);
-    let (start_month, zone) = (text("start_month")?, text("timezone")?);
+fn choices(body: &Value, now: DateTime<Utc>) -> Result<Choices, String> {
+    let show_amounts = body
+        .get("show_amounts")
+        .and_then(Value::as_bool)
+        .ok_or("show_amounts must be true or false".to_string())?;
+    let (start_month, zone) = (text(body, "start_month")?, text(body, "timezone")?);
     let tz = timezone(zone).map_err(|err| err.sentence())?;
     let start = month_start("start_month", start_month).map_err(|err| err.sentence())?;
     let this_month = now
@@ -93,8 +135,9 @@ fn choices(body: &[u8], now: DateTime<Utc>) -> Result<Choices, String> {
         return Err("start_month must not be in the future".to_string());
     }
     Ok(Choices {
+        label: label(body)?,
+        sections: sections(body)?,
         show_amounts,
-        show_goals,
         start_month: start_month.to_string(),
         timezone: zone.to_string(),
     })
@@ -113,14 +156,17 @@ pub async fn list(State(state): State<AppState>, AuthUser(sub): AuthUser) -> Res
     }
 }
 
-pub async fn save(
+pub async fn create(
     State(state): State<AppState>,
     AuthUser(sub): AuthUser,
-    Path(client_id): Path<String>,
     body: Bytes,
 ) -> Response {
-    let choices = match choices(&body, Utc::now()) {
-        Ok(choices) => choices,
+    let asked = object(&body).and_then(|body| {
+        let client_id = text(&body, "client_id")?.to_string();
+        Ok((client_id, choices(&body, Utc::now())?))
+    });
+    let (client_id, choices) = match asked {
+        Ok(asked) => asked,
         Err(message) => return error(StatusCode::BAD_REQUEST, &message),
     };
     if let Some(refused) = paid_check(&state, &sub).await {
@@ -134,21 +180,48 @@ pub async fn save(
         Ok(None) => return error(StatusCode::NOT_FOUND, "no client with that id"),
         Err(err) => return internal("reading the client failed", &err),
     }
-    match share_links::save(&state.pool, setup, &sub, &client_id, &choices).await {
+    match share_links::create(&state.pool, setup, &sub, &client_id, &choices).await {
         Ok(link) => Json(link).into_response(),
+        Err(SaveError::Full) => error(
+            StatusCode::CONFLICT,
+            &format!("a client can have at most {MAX_PER_CLIENT} links"),
+        ),
         Err(SaveError::Random(err)) => internal("no random bytes for a token", &err),
         Err(SaveError::Database(err)) => internal("storing the link failed", &err),
+    }
+}
+
+pub async fn update(
+    State(state): State<AppState>,
+    AuthUser(sub): AuthUser,
+    Path(id): Path<String>,
+    body: Bytes,
+) -> Response {
+    let choices = match object(&body).and_then(|body| choices(&body, Utc::now())) {
+        Ok(choices) => choices,
+        Err(message) => return error(StatusCode::BAD_REQUEST, &message),
+    };
+    if let Some(refused) = paid_check(&state, &sub).await {
+        return refused;
+    }
+    let Some(setup) = set_up(&state) else {
+        return not_set_up();
+    };
+    match share_links::update(&state.pool, setup, &sub, &id, &choices).await {
+        Ok(Some(link)) => Json(link).into_response(),
+        Ok(None) => error(StatusCode::NOT_FOUND, "no link with that id"),
+        Err(err) => internal("storing the link failed", &err),
     }
 }
 
 pub async fn revoke(
     State(state): State<AppState>,
     AuthUser(sub): AuthUser,
-    Path(client_id): Path<String>,
+    Path(id): Path<String>,
 ) -> Response {
-    match share_links::revoke(&state.pool, &sub, &client_id).await {
+    match share_links::revoke(&state.pool, &sub, &id).await {
         Ok(true) => StatusCode::NO_CONTENT.into_response(),
-        Ok(false) => error(StatusCode::NOT_FOUND, "no link for that client"),
+        Ok(false) => error(StatusCode::NOT_FOUND, "no link with that id"),
         Err(err) => internal("revoking the link failed", &err),
     }
 }

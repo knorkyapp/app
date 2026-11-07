@@ -1,29 +1,34 @@
-//! Share links: a signed-in user makes a link for one client, and whoever has
-//! the link sees that client's page, and nothing else, without an account.
+//! Share links: a signed-in user makes links for one client, each showing the
+//! sections it was made with, and whoever has a link sees that page, and
+//! nothing else, without an account.
 
 mod common;
 
 use common::upload::{new_id, patch, put, Device, Harness};
 use common::{free, set_capabilities, test_config, unique_user_id, MockIssuer, AUDIENCE};
-use reqwest::StatusCode;
+use reqwest::{Method, StatusCode};
 use serde_json::{json, Value};
 use sync_api::routes::account_data::CONFIRM;
 use sync_api::sealed::generate_secret_base64;
+use sync_api::share_links::MAX_PER_CLIENT;
 
 const T: &str = "2020-01-01T08:00:00.000Z";
 const H: i64 = 3_600_000;
 const WEB_APP: &str = "https://app.example.test";
 /// Far enough back to be behind any clock the tests run on.
 const MONTH: &str = "2020-03";
+const LABEL: &str = "LINK-LABEL-FOR-OWNER";
+const ALL: [&str; 3] = ["working", "month", "goals"];
 
 /// Words that must never reach the page.
-const PRIVATE: [&str; 6] = [
+const PRIVATE: [&str; 7] = [
     "SECRET-TASK-NOTE",
     "SECRET-ENTRY-NOTE",
     "Other Corp",
     "Other work",
     "Other live",
     "task_id",
+    LABEL,
 ];
 
 struct Share {
@@ -34,13 +39,26 @@ struct Share {
     other_client: String,
 }
 
-fn choices(show_amounts: bool, show_goals: bool) -> Value {
+/// A link made: its id and its token.
+struct Link {
+    id: String,
+    token: String,
+}
+
+fn choices(sections: &[&str], show_amounts: bool) -> Value {
     json!({
+        "label": LABEL,
+        "sections": sections,
         "show_amounts": show_amounts,
-        "show_goals": show_goals,
         "start_month": "2020-02",
         "timezone": "Europe/Berlin",
     })
+}
+
+fn for_client(body: &Value, client: &str) -> Value {
+    let mut body = body.clone();
+    body["client_id"] = json!(client);
+    body
 }
 
 fn finished(op: i64, task: &str, start: &str, ms: i64, note: &str) -> Value {
@@ -73,6 +91,13 @@ async fn harness(secret: bool, cors: bool) -> Harness {
         config.cors_allowed_origins = vec![WEB_APP.to_string()];
     }
     Harness::from_parts(mock, config).await
+}
+
+fn token_of(row: &Value) -> String {
+    let url = row["url"].as_str().expect("a link's address");
+    let (page, token) = url.split_once('#').expect("the token follows the #");
+    assert_eq!(page, format!("{WEB_APP}/share"));
+    token.to_string()
 }
 
 impl Share {
@@ -128,28 +153,52 @@ impl Share {
         self.device.token.clone()
     }
 
-    async fn put_link_as(&self, token: &str, client: &str, body: &Value) -> (StatusCode, Value) {
-        let response = self
+    async fn send(
+        &self,
+        method: Method,
+        path: &str,
+        token: &str,
+        body: Option<&Value>,
+    ) -> (StatusCode, Value) {
+        let mut request = self
             .h
             .client
-            .put(self.url(&format!("/account/share-links/{client}")))
-            .bearer_auth(token)
-            .json(body)
-            .send()
-            .await
-            .unwrap();
+            .request(method, self.url(path))
+            .bearer_auth(token);
+        if let Some(body) = body {
+            request = request.json(body);
+        }
+        let response = request.send().await.unwrap();
         let status = response.status();
         (status, response.json().await.unwrap_or(Value::Null))
     }
 
-    /// Makes or changes the client's link; its token.
-    async fn link(&self, body: &Value) -> String {
-        let (status, row) = self.put_link_as(&self.owner(), &self.client, body).await;
+    async fn create_as(&self, token: &str, client: &str, body: &Value) -> (StatusCode, Value) {
+        let body = for_client(body, client);
+        self.send(Method::POST, "/account/share-links", token, Some(&body))
+            .await
+    }
+
+    async fn change_as(&self, token: &str, id: &str, body: &Value) -> (StatusCode, Value) {
+        let path = format!("/account/share-links/{id}");
+        self.send(Method::PUT, &path, token, Some(body)).await
+    }
+
+    /// Makes a new link to the client.
+    async fn link(&self, body: &Value) -> Link {
+        let (status, row) = self.create_as(&self.owner(), &self.client, body).await;
         assert_eq!(status, StatusCode::OK, "{row}");
-        let url = row["url"].as_str().expect("a link's address");
-        let (page, token) = url.split_once('#').expect("the token follows the #");
-        assert_eq!(page, format!("{WEB_APP}/share"));
-        token.to_string()
+        Link {
+            id: row["id"].as_str().expect("an id").to_string(),
+            token: token_of(&row),
+        }
+    }
+
+    /// Changes link `id`; its token.
+    async fn change(&self, id: &str, body: &Value) -> String {
+        let (status, row) = self.change_as(&self.owner(), id, body).await;
+        assert_eq!(status, StatusCode::OK, "{row}");
+        token_of(&row)
     }
 
     async fn page(&self, token: &str, month: Option<&str>) -> (StatusCode, String) {
@@ -172,99 +221,130 @@ impl Share {
         serde_json::from_str(&text).unwrap()
     }
 
-    async fn revoke(&self, client: &str) -> StatusCode {
-        self.h
-            .client
-            .delete(self.url(&format!("/account/share-links/{client}")))
-            .bearer_auth(self.owner())
-            .send()
-            .await
-            .unwrap()
-            .status()
+    async fn revoke_as(&self, token: &str, id: &str) -> StatusCode {
+        let path = format!("/account/share-links/{id}");
+        self.send(Method::DELETE, &path, token, None).await.0
+    }
+
+    async fn revoke(&self, id: &str) -> StatusCode {
+        self.revoke_as(&self.owner(), id).await
     }
 
     async fn list(&self) -> (StatusCode, Value) {
-        let response = self
-            .h
-            .client
-            .get(self.url("/account/share-links"))
-            .bearer_auth(self.owner())
-            .send()
+        self.send(Method::GET, "/account/share-links", &self.owner(), None)
             .await
-            .unwrap();
-        let status = response.status();
-        (status, response.json().await.unwrap_or(Value::Null))
     }
 }
 
 #[tokio::test]
 async fn the_page_shows_that_clients_work_and_nothing_private() {
     let s = Share::start("share-page").await;
-    let token = s.link(&choices(false, false)).await;
+    let link = s.link(&choices(&ALL, false)).await;
 
-    let (status, text) = s.page(&token, Some(MONTH)).await;
+    let (status, text) = s.page(&link.token, Some(MONTH)).await;
     assert_eq!(status, StatusCode::OK, "{text}");
     for word in PRIVATE {
         assert!(!text.contains(word), "{word} leaked: {text}");
     }
     assert!(!text.contains(&s.user), "the owner's id leaked: {text}");
     assert!(!text.contains(&s.client), "an id leaked: {text}");
+    assert!(!text.contains(&link.id), "the link's id leaked: {text}");
 
     let page: Value = serde_json::from_str(&text).unwrap();
     assert_eq!(page["client"], "Acme");
     assert_eq!(page["color"], "#123456");
-    assert_eq!(page["month"], MONTH);
-    assert_eq!(page["first_month"], "2020-02");
-    assert_eq!(page["tracked_ms"], 2 * H);
-    assert_eq!(page["tasks"].as_array().unwrap().len(), 1);
-    assert_eq!(page["tasks"][0]["task"], "Build page");
-    assert_eq!(page["tasks"][0]["project"], "Website");
-    assert_eq!(page["tasks"][0]["tracked_ms"], 2 * H);
     assert_eq!(
         page["working_now"],
         json!([{"task": "Acme live", "project": "Website"}])
     );
+    let report = &page["report"];
+    assert_eq!(report["month"], MONTH);
+    assert_eq!(report["first_month"], "2020-02");
+    assert_eq!(report["tracked_ms"], 2 * H);
+    assert_eq!(report["tasks"].as_array().unwrap().len(), 1);
+    assert_eq!(report["tasks"][0]["task"], "Build page");
+    assert_eq!(report["tasks"][0]["project"], "Website");
+    assert_eq!(report["tasks"][0]["tracked_ms"], 2 * H);
+    assert_eq!(
+        report["goals"],
+        json!([{"label": "Minimum", "minutes": 600}])
+    );
 }
 
 #[tokio::test]
-async fn amounts_and_goals_appear_only_when_chosen() {
-    let s = Share::start("share-choices").await;
-    let token = s.link(&choices(false, false)).await;
-
-    let hidden = s.page_ok(&token, Some(MONTH)).await;
-    for field in ["amount_cents", "currency", "goals"] {
-        assert!(hidden.get(field).is_none(), "{field}: {hidden}");
-    }
-    assert!(hidden["tasks"][0].get("amount_cents").is_none(), "{hidden}");
-
-    s.link(&choices(true, true)).await;
-    let shown = s.page_ok(&token, Some(MONTH)).await;
-    assert_eq!(shown["amount_cents"], 16_000);
-    assert_eq!(shown["currency"], "EUR");
-    assert_eq!(shown["tasks"][0]["amount_cents"], 16_000);
+async fn a_working_only_link_sends_no_month() {
+    let s = Share::start("share-working").await;
+    let link = s.link(&choices(&["working"], true)).await;
+    // a month asked for is ignored: this link shows none
+    let page = s.page_ok(&link.token, Some("nonsense")).await;
     assert_eq!(
-        shown["goals"],
+        page["working_now"],
+        json!([{"task": "Acme live", "project": "Website"}])
+    );
+    assert!(page.get("report").is_none(), "{page}");
+    assert!(!page.to_string().contains("Build page"), "{page}");
+}
+
+#[tokio::test]
+async fn a_month_only_link_sends_no_live_work_and_no_goals() {
+    let s = Share::start("share-month").await;
+    let link = s.link(&choices(&["month"], false)).await;
+    let page = s.page_ok(&link.token, Some(MONTH)).await;
+    assert!(page.get("working_now").is_none(), "{page}");
+    let report = &page["report"];
+    assert_eq!(report["tasks"][0]["task"], "Build page");
+    for field in ["amount_cents", "currency", "goals"] {
+        assert!(report.get(field).is_none(), "{field}: {page}");
+    }
+    assert!(report["tasks"][0].get("amount_cents").is_none(), "{page}");
+}
+
+#[tokio::test]
+async fn a_goals_only_link_sends_the_months_time_but_no_tasks_or_amounts() {
+    let s = Share::start("share-goals").await;
+    // amounts belong to the month section: on their own they show nothing
+    let link = s.link(&choices(&["goals"], true)).await;
+    let page = s.page_ok(&link.token, Some(MONTH)).await;
+    assert!(page.get("working_now").is_none(), "{page}");
+    let report = &page["report"];
+    assert_eq!(report["tracked_ms"], 2 * H);
+    assert_eq!(
+        report["goals"],
         json!([{"label": "Minimum", "minutes": 600}])
     );
+    for field in ["tasks", "amount_cents", "currency"] {
+        assert!(report.get(field).is_none(), "{field}: {page}");
+    }
+    assert!(!page.to_string().contains("Build page"), "{page}");
+}
+
+#[tokio::test]
+async fn amounts_appear_only_when_chosen() {
+    let s = Share::start("share-amounts").await;
+    let link = s.link(&choices(&["month"], true)).await;
+    let report = s.page_ok(&link.token, Some(MONTH)).await["report"].clone();
+    assert_eq!(report["amount_cents"], 16_000);
+    assert_eq!(report["currency"], "EUR");
+    assert_eq!(report["tasks"][0]["amount_cents"], 16_000);
     assert!(
-        !shown.to_string().contains("8000"),
-        "the rate leaked: {shown}"
+        !report.to_string().contains("8000"),
+        "the rate leaked: {report}"
     );
 }
 
 #[tokio::test]
 async fn a_link_shows_only_months_from_its_start() {
     let s = Share::start("share-months").await;
-    let token = s.link(&choices(false, false)).await;
+    let link = s.link(&choices(&["month"], false)).await;
 
-    let april = s.page_ok(&token, Some("2020-04")).await;
-    assert_eq!(april["tracked_ms"], H);
-    let february = s.page_ok(&token, Some("2020-02")).await;
-    assert_eq!(february["tracked_ms"], 0);
-    assert_eq!(february["tasks"], json!([]));
+    let april = s.page_ok(&link.token, Some("2020-04")).await;
+    assert_eq!(april["report"]["tracked_ms"], H);
+    let february = s.page_ok(&link.token, Some("2020-02")).await;
+    assert_eq!(february["report"]["tracked_ms"], 0);
+    assert_eq!(february["report"]["tasks"], json!([]));
 
     for month in ["2020-01", "2999-01", "nonsense"] {
-        let (status, text) = s.page(&token, Some(month)).await;
+        let (status, text) = s.page(&link.token, Some(month)).await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "{month}: {text}");
     }
 }
@@ -272,33 +352,73 @@ async fn a_link_shows_only_months_from_its_start() {
 #[tokio::test]
 async fn changing_a_link_keeps_its_token_and_revoking_ends_it() {
     let s = Share::start("share-revoke").await;
-    let token = s.link(&choices(false, false)).await;
-    assert_eq!(s.link(&choices(true, false)).await, token, "same link");
+    let link = s.link(&choices(&["working"], false)).await;
+    let mut changed = choices(&["month", "goals"], true);
+    changed["label"] = json!("  Accounting  ");
+    assert_eq!(s.change(&link.id, &changed).await, link.token, "same link");
+    let page = s.page_ok(&link.token, Some(MONTH)).await;
+    assert!(page.get("working_now").is_none(), "{page}");
+    assert_eq!(page["report"]["amount_cents"], 16_000);
 
     let (status, list) = s.list().await;
     assert_eq!(status, StatusCode::OK);
     let links = list["links"].as_array().unwrap();
     assert_eq!(links.len(), 1, "{list}");
+    assert_eq!(links[0]["id"], link.id.as_str());
     assert_eq!(links[0]["client_id"], s.client.as_str());
+    assert_eq!(links[0]["label"], "Accounting", "trimmed");
+    assert_eq!(links[0]["sections"], json!(["month", "goals"]));
     assert_eq!(links[0]["show_amounts"], true);
     assert_eq!(
         links[0]["url"],
-        format!("{WEB_APP}/share#{token}"),
+        format!("{WEB_APP}/share#{}", link.token),
         "the owner can copy it again"
     );
 
-    assert_eq!(s.revoke(&s.client).await, StatusCode::NO_CONTENT);
-    assert_eq!(s.page(&token, None).await.0, StatusCode::NOT_FOUND);
-    assert_eq!(s.revoke(&s.client).await, StatusCode::NOT_FOUND);
+    assert_eq!(s.revoke(&link.id).await, StatusCode::NO_CONTENT);
+    assert_eq!(s.page(&link.token, None).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(s.revoke(&link.id).await, StatusCode::NOT_FOUND);
+    let (status, _) = s.change_as(&s.owner(), &link.id, &changed).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
 
-    let fresh = s.link(&choices(false, false)).await;
-    assert_ne!(fresh, token, "a new link has a new token");
+#[tokio::test]
+async fn a_client_has_several_links_and_turning_one_off_keeps_the_others() {
+    let s = Share::start("share-several").await;
+    let live = s.link(&choices(&["working"], false)).await;
+    let month = s.link(&choices(&["month"], false)).await;
+    assert_ne!(live.token, month.token);
+    assert!(s.page_ok(&live.token, None).await.get("report").is_none());
+    assert!(s.page_ok(&month.token, None).await.get("report").is_some());
+
+    assert_eq!(s.revoke(&live.id).await, StatusCode::NO_CONTENT);
+    assert_eq!(s.page(&live.token, None).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(s.page(&month.token, None).await.0, StatusCode::OK);
+    let (_, list) = s.list().await;
+    assert_eq!(list["links"].as_array().unwrap().len(), 1, "{list}");
+}
+
+#[tokio::test]
+async fn a_client_has_at_most_ten_links() {
+    let s = Share::start("share-full").await;
+    for _ in 0..MAX_PER_CLIENT {
+        s.link(&choices(&["working"], false)).await;
+    }
+    let (status, answer) = s
+        .create_as(&s.owner(), &s.client, &choices(&["working"], false))
+        .await;
+    assert_eq!(status, StatusCode::CONFLICT, "{answer}");
+    // the limit is per client
+    let (status, answer) = s
+        .create_as(&s.owner(), &s.other_client, &choices(&["working"], false))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
 }
 
 #[tokio::test]
 async fn only_a_links_own_token_opens_the_page() {
     let s = Share::start("share-tokens").await;
-    let token = s.link(&choices(false, false)).await;
+    let link = s.link(&choices(&ALL, false)).await;
     let api_key = sync_api::api_keys::create(&s.h.pool, &s.user, "test", None)
         .await
         .unwrap()
@@ -311,44 +431,23 @@ async fn only_a_links_own_token_opens_the_page() {
     assert_eq!(without.status(), StatusCode::NOT_FOUND);
 
     // and the link's token opens nothing else
-    let elsewhere =
-        s.h.client
-            .get(s.url("/account/share-links"))
-            .bearer_auth(&token)
-            .send()
-            .await
-            .unwrap();
-    assert_eq!(elsewhere.status(), StatusCode::UNAUTHORIZED);
-    let api =
-        s.h.client
-            .get(s.url("/account/api-keys"))
-            .bearer_auth(&token)
-            .send()
-            .await
-            .unwrap();
-    assert_eq!(api.status(), StatusCode::UNAUTHORIZED);
+    for path in ["/account/share-links", "/account/api-keys"] {
+        let (status, _) = s.send(Method::GET, path, &link.token, None).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "{path}");
+    }
 }
 
 #[tokio::test]
 async fn the_answer_is_neither_cached_nor_indexed() {
     let s = Share::start("share-headers").await;
-    let token = s.link(&choices(false, false)).await;
-    let response =
-        s.h.client
-            .get(s.url("/share"))
-            .bearer_auth(&token)
-            .send()
-            .await
-            .unwrap();
-    assert_eq!(response.headers()["cache-control"], "no-store");
-    assert_eq!(response.headers()["x-robots-tag"], "noindex");
-
-    // refusals too
+    let link = s.link(&choices(&ALL, false)).await;
     let wrong = format!("kns_{}", "a".repeat(40));
+    // refusals too
     for (token, path, status) in [
+        (link.token.as_str(), "/share", StatusCode::OK),
         (wrong.as_str(), "/share", StatusCode::NOT_FOUND),
         (
-            token.as_str(),
+            link.token.as_str(),
             "/share?month=1999-01",
             StatusCode::BAD_REQUEST,
         ),
@@ -369,23 +468,23 @@ async fn the_answer_is_neither_cached_nor_indexed() {
 #[tokio::test]
 async fn every_link_that_does_not_work_answers_the_same() {
     let s = Share::start("share-same").await;
-    let revoked = s.link(&choices(false, false)).await;
-    assert_eq!(s.revoke(&s.client).await, StatusCode::NO_CONTENT);
+    let revoked = s.link(&choices(&ALL, false)).await;
+    assert_eq!(s.revoke(&revoked.id).await, StatusCode::NO_CONTENT);
     let wrong = format!("kns_{}", "a".repeat(40));
     let unknown = s.page(&wrong, None).await;
     assert_eq!(unknown.0, StatusCode::NOT_FOUND);
-    assert_eq!(s.page(&revoked, None).await, unknown);
+    assert_eq!(s.page(&revoked.token, None).await, unknown);
     assert_eq!(s.page("not-a-token", None).await, unknown);
 }
 
 #[tokio::test]
 async fn an_address_guessing_past_its_limit_is_refused_even_a_right_token() {
     let s = Share::start("share-limit").await;
-    let token = s.link(&choices(false, false)).await;
+    let link = s.link(&choices(&ALL, false)).await;
     // a working link is not counted against the address (kept under the
     // global per-address limit, which would answer 429 on its own)
     for _ in 0..10 {
-        assert_eq!(s.page(&token, None).await.0, StatusCode::OK);
+        assert_eq!(s.page(&link.token, None).await.0, StatusCode::OK);
     }
     let wrong = format!("kns_{}", "b".repeat(40));
     let mut refused = None;
@@ -402,15 +501,16 @@ async fn an_address_guessing_past_its_limit_is_refused_even_a_right_token() {
         refused.contains("slow down"),
         "the share limit, not the global one: {refused}"
     );
-    let (status, text) = s.page(&token, None).await;
+    let (status, text) = s.page(&link.token, None).await;
     assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{text}");
     assert!(text.contains("slow down"), "{text}");
 }
 
 #[tokio::test]
-async fn a_deleted_clients_link_stops_working() {
+async fn a_deleted_clients_links_stop_working() {
     let s = Share::start("share-deleted").await;
-    let token = s.link(&choices(false, false)).await;
+    let first = s.link(&choices(&ALL, false)).await;
+    let second = s.link(&choices(&["working"], false)).await;
     s.h.upload_ok(
         &s.device,
         json!([patch(
@@ -421,16 +521,18 @@ async fn a_deleted_clients_link_stops_working() {
         )]),
     )
     .await;
-    assert_eq!(s.page(&token, None).await.0, StatusCode::NOT_FOUND);
+    for link in [&first, &second] {
+        assert_eq!(s.page(&link.token, None).await.0, StatusCode::NOT_FOUND);
+    }
     let (_, list) = s.list().await;
     assert_eq!(list["links"], json!([]));
-    assert_eq!(links_of(&s).await, 0, "the link is gone, not only hidden");
+    assert_eq!(links_of(&s).await, 0, "the links are gone, not only hidden");
 }
 
 #[tokio::test]
 async fn deleting_a_workspace_deletes_its_clients_links() {
     let s = Share::start("share-workspace").await;
-    let token = s.link(&choices(false, false)).await;
+    let link = s.link(&choices(&ALL, false)).await;
     s.h.upload_ok(
         &s.device,
         json!([patch(
@@ -441,14 +543,14 @@ async fn deleting_a_workspace_deletes_its_clients_links() {
         )]),
     )
     .await;
-    assert_eq!(s.page(&token, None).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(s.page(&link.token, None).await.0, StatusCode::NOT_FOUND);
     assert_eq!(links_of(&s).await, 0);
 }
 
 #[tokio::test]
 async fn deleting_another_client_keeps_this_link() {
     let s = Share::start("share-other-deleted").await;
-    let token = s.link(&choices(false, false)).await;
+    let link = s.link(&choices(&ALL, false)).await;
     s.h.upload_ok(
         &s.device,
         json!([patch(
@@ -459,7 +561,7 @@ async fn deleting_another_client_keeps_this_link() {
         )]),
     )
     .await;
-    assert_eq!(s.page(&token, None).await.0, StatusCode::OK);
+    assert_eq!(s.page(&link.token, None).await.0, StatusCode::OK);
     assert_eq!(links_of(&s).await, 1);
 }
 
@@ -475,29 +577,40 @@ async fn links_of(s: &Share) -> i64 {
 #[tokio::test]
 async fn a_plan_without_the_feature_stops_the_link_and_can_still_revoke() {
     let s = Share::start("share-plan").await;
-    let token = s.link(&choices(false, false)).await;
+    let link = s.link(&choices(&ALL, false)).await;
     set_capabilities(&s.h.pool, &s.user, free()).await;
 
-    assert_eq!(s.page(&token, None).await.0, StatusCode::NOT_FOUND);
-    let (status, _) = s
-        .put_link_as(&s.owner(), &s.other_client, &choices(false, false))
-        .await;
+    assert_eq!(s.page(&link.token, None).await.0, StatusCode::NOT_FOUND);
+    let body = choices(&ALL, false);
+    let (status, _) = s.create_as(&s.owner(), &s.other_client, &body).await;
+    assert_eq!(status, StatusCode::PAYMENT_REQUIRED);
+    let (status, _) = s.change_as(&s.owner(), &link.id, &body).await;
     assert_eq!(status, StatusCode::PAYMENT_REQUIRED);
     assert_eq!(s.list().await.0, StatusCode::PAYMENT_REQUIRED);
-    assert_eq!(s.revoke(&s.client).await, StatusCode::NO_CONTENT);
+    assert_eq!(s.revoke(&link.id).await, StatusCode::NO_CONTENT);
 }
 
 #[tokio::test]
-async fn nobody_links_another_accounts_client() {
+async fn nobody_touches_another_accounts_client_or_link() {
     let s = Share::start("share-owner").await;
+    let link = s.link(&choices(&ALL, false)).await;
     let stranger = s.h.mock.token(&unique_user_id("stranger"), AUDIENCE, 300);
-    let (status, _) = s
-        .put_link_as(&stranger, &s.client, &choices(false, false))
-        .await;
+    let body = choices(&ALL, true);
+
+    let (status, _) = s.create_as(&stranger, &s.client, &body).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, _) = s.change_as(&stranger, &link.id, &body).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert_eq!(
+        s.revoke_as(&stranger, &link.id).await,
+        StatusCode::NOT_FOUND
+    );
+    // the owner's link is as it was
+    let page = s.page_ok(&link.token, Some(MONTH)).await;
+    assert!(page["report"].get("amount_cents").is_none(), "{page}");
 
     let (status, _) = s
-        .put_link_as(&s.owner(), "no-such-client", &choices(false, false))
+        .create_as(&s.owner(), "no-such-client", &choices(&ALL, false))
         .await;
     assert_eq!(status, StatusCode::NOT_FOUND);
 }
@@ -506,22 +619,51 @@ async fn nobody_links_another_accounts_client() {
 async fn bad_choices_are_refused() {
     let s = Share::start("share-bad").await;
     let token = s.owner();
+    let good = choices(&ALL, false);
+    let with = |name: &str, value: Value| {
+        let mut body = good.clone();
+        body[name] = value;
+        body
+    };
+    let mut without_label = good.clone();
+    without_label.as_object_mut().unwrap().remove("label");
     for body in [
-        json!({"show_amounts": "yes", "show_goals": false, "start_month": "2020-02", "timezone": "Europe/Berlin"}),
-        json!({"show_amounts": false, "show_goals": false, "start_month": "February", "timezone": "Europe/Berlin"}),
-        json!({"show_amounts": false, "show_goals": false, "start_month": "2999-01", "timezone": "Europe/Berlin"}),
-        json!({"show_amounts": false, "show_goals": false, "start_month": "2020-02", "timezone": "Mars/Base"}),
+        with("show_amounts", json!("yes")),
+        with("start_month", json!("February")),
+        with("start_month", json!("2999-01")),
+        with("timezone", json!("Mars/Base")),
+        with("label", json!("   ")),
+        with("label", json!("x".repeat(81))),
+        without_label,
+        with("sections", json!([])),
+        with("sections", json!(["working", "calendar"])),
+        with("sections", json!("working")),
         json!({"show_amounts": false}),
     ] {
-        let (status, answer) = s.put_link_as(&token, &s.client, &body).await;
+        let (status, answer) = s.create_as(&token, &s.client, &body).await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "{body}: {answer}");
     }
+    let (status, answer) = s
+        .send(Method::POST, "/account/share-links", &token, Some(&good))
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "no client: {answer}");
+    assert_eq!(links_of(&s).await, 0);
+}
+
+#[tokio::test]
+async fn a_label_of_eighty_characters_is_kept() {
+    let s = Share::start("share-long-label").await;
+    let mut body = choices(&ALL, false);
+    body["label"] = json!("ä".repeat(80));
+    let (status, row) = s.create_as(&s.owner(), &s.client, &body).await;
+    assert_eq!(status, StatusCode::OK, "{row}");
+    assert_eq!(row["label"], "ä".repeat(80));
 }
 
 #[tokio::test]
 async fn deleting_all_data_deletes_the_links() {
     let s = Share::start("share-wipe").await;
-    let token = s.link(&choices(false, false)).await;
+    let link = s.link(&choices(&ALL, false)).await;
     let response =
         s.h.client
             .delete(s.url("/sync/data"))
@@ -531,13 +673,8 @@ async fn deleting_all_data_deletes_the_links() {
             .await
             .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
-    assert_eq!(s.page(&token, None).await.0, StatusCode::NOT_FOUND);
-    let rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM share_links WHERE user_id = $1")
-        .bind(&s.user)
-        .fetch_one(&s.h.pool)
-        .await
-        .unwrap();
-    assert_eq!(rows, 0);
+    assert_eq!(s.page(&link.token, None).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(links_of(&s).await, 0);
 }
 
 #[tokio::test]
@@ -548,9 +685,9 @@ async fn a_server_without_the_setup_makes_no_links() {
         let device = h.device(&user, "desk");
         let response = h
             .client
-            .put(format!("http://{}/account/share-links/some-client", h.addr))
+            .post(format!("http://{}/account/share-links", h.addr))
             .bearer_auth(&device.token)
-            .json(&choices(false, false))
+            .json(&for_client(&choices(&ALL, false), "some-client"))
             .send()
             .await
             .unwrap();
@@ -565,7 +702,7 @@ async fn a_server_without_the_setup_makes_no_links() {
 #[tokio::test]
 async fn a_link_whose_seal_no_longer_opens_is_listed_without_an_address() {
     let s = Share::start("share-seal").await;
-    let token = s.link(&choices(false, false)).await;
+    let link = s.link(&choices(&ALL, false)).await;
     sqlx::query("UPDATE share_links SET token_sealed = '\\x00' WHERE user_id = $1")
         .bind(&s.user)
         .execute(&s.h.pool)
@@ -574,5 +711,5 @@ async fn a_link_whose_seal_no_longer_opens_is_listed_without_an_address() {
     let (_, list) = s.list().await;
     assert_eq!(list["links"][0]["url"], Value::Null, "{list}");
     // the token itself still works: the hash answers requests
-    assert_eq!(s.page(&token, None).await.0, StatusCode::OK);
+    assert_eq!(s.page(&link.token, None).await.0, StatusCode::OK);
 }

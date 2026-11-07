@@ -52,6 +52,40 @@ const API_KEYS_RESET = [
   { ...SIGNED_IN, value: null },
 ]
 
+const SHARE = 'ClientShareCard.vue'
+const SHARE_ROUTE = '/client/$client/edit'
+const shareLink = (over) => ({
+  id: 's1',
+  clientId: 'c1',
+  label: 'Monatsbericht für die Buchhaltung der Muster GmbH & Co. KG',
+  url: 'https://app.example.com/share#kns_' + 'Ab3dEf6hIj9lMn2pQr5tUv8xYz1bCd4fGh7jKl0n',
+  sections: ['working', 'month', 'goals'],
+  showAmounts: true,
+  startMonth: '2026-01',
+  timezone: 'Europe/Berlin',
+  createdAt: minutesAgo(60 * 24 * 30),
+  lastViewedAt: minutesAgo(60),
+  ...over,
+})
+/** The card's own load (blocked offline here) ends before its state is set. */
+const SHARE_READY = [
+  { wait: 800 },
+  { target: SHARE, key: 'state', value: 'ready' },
+  {
+    target: SHARE,
+    key: 'links',
+    value: [
+      shareLink(),
+      shareLink({ id: 's2', label: 'Team', sections: ['working'], lastViewedAt: null }),
+      shareLink({ id: 's3', label: 'Alt', url: null }),
+    ],
+  },
+]
+const SHARE_RESET = [
+  { target: SHARE, key: 'links', value: [] },
+  { ...SIGNED_IN, value: null },
+]
+
 const SYNC_STUCK = {
   target: 'store:sync',
   key: 'status',
@@ -554,5 +588,42 @@ export const STATES = [
     route: '/',
     set: [{ target: 'store:update', key: 'view', value: { state: 'ready', version: '0.2.0' } }],
     reset: [{ target: 'store:update', key: 'view', value: { state: 'idle' } }],
+  },
+  {
+    name: 'share links: list',
+    route: SHARE_ROUTE,
+    signsIn: true,
+    set: [SIGNED_IN, ...SHARE_READY],
+    reset: SHARE_RESET,
+  },
+  {
+    name: 'share links: new link',
+    route: SHARE_ROUTE,
+    signsIn: true,
+    set: [
+      SIGNED_IN,
+      ...SHARE_READY,
+      { target: SHARE, key: 'adding', value: true },
+      { target: SHARE, key: 'problem', value: 'Das konnte nicht gespeichert werden.' },
+    ],
+    reset: [
+      { target: SHARE, key: 'adding', value: false },
+      { target: SHARE, key: 'problem', value: null },
+      ...SHARE_RESET,
+    ],
+  },
+  {
+    name: 'share links: editing',
+    route: SHARE_ROUTE,
+    signsIn: true,
+    set: [SIGNED_IN, ...SHARE_READY, { target: SHARE, key: 'editing', value: 's1' }],
+    reset: [{ target: SHARE, key: 'editing', value: null }, ...SHARE_RESET],
+  },
+  {
+    name: 'share links: turn off',
+    route: SHARE_ROUTE,
+    signsIn: true,
+    set: [SIGNED_IN, ...SHARE_READY, { target: SHARE, key: 'revoking', value: shareLink() }],
+    reset: [{ target: SHARE, key: 'revoking', value: null }, ...SHARE_RESET],
   },
 ]

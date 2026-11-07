@@ -114,10 +114,13 @@ pub fn router(state: AppState) -> Router {
             get(api_keys::list).post(api_keys::create),
         )
         .route("/account/api-keys/{id}", delete(api_keys::revoke))
-        .route("/account/share-links", get(share_links::list))
         .route(
-            "/account/share-links/{client_id}",
-            put(share_links::save).delete(share_links::revoke),
+            "/account/share-links",
+            get(share_links::list).post(share_links::create),
+        )
+        .route(
+            "/account/share-links/{id}",
+            put(share_links::update).delete(share_links::revoke),
         )
         .route("/share", get(share_view::view))
         .route("/sync/status", get(status::status))
