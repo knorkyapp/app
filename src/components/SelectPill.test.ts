@@ -54,6 +54,43 @@ describe('SelectPill', () => {
     expect(focusedText()).toBe('Corp')
   })
 
+  it('goes to the first and the last option with Home and End', async () => {
+    await openPill('b')
+    press('End')
+    expect(focusedText()).toBe('Corp')
+    press('Home')
+    expect(focusedText()).toBe('Acme')
+  })
+
+  it('is one Tab stop: the chosen option, else the first', async () => {
+    await openPill('b')
+    const stops = () =>
+      page()
+        .findAll('[data-test="pill-opt"]')
+        .map((o) => o.attributes('tabindex'))
+    expect(stops()).toEqual(['-1', '0', '-1'])
+  })
+
+  it('names its list and says the pill opens a list', async () => {
+    const wrapper = mountAttached(SelectPill, {
+      props: { modelValue: 'b', options, testid: 'pill', label: 'Client' },
+    })
+    const trigger = wrapper.get('[data-test="pill"]')
+    expect(trigger.attributes('aria-haspopup')).toBe('listbox')
+    await trigger.trigger('click')
+    await settle()
+    expect(list().attributes('aria-label')).toBe('Client')
+  })
+
+  it('names its list after the placeholder when it has no label', async () => {
+    const wrapper = mountAttached(SelectPill, {
+      props: { modelValue: '', options, testid: 'pill', placeholder: 'Project' },
+    })
+    await wrapper.get('[data-test="pill"]').trigger('click')
+    await settle()
+    expect(list().attributes('aria-label')).toBe('Project')
+  })
+
   it('picks an option, closes, and gives the focus back to the pill', async () => {
     const { wrapper, trigger } = await openPill('b')
 
