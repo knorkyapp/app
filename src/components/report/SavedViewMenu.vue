@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Bookmark, ChevronDown } from '@lucide/vue'
 import { PopoverRoot, PopoverTrigger } from 'reka-ui'
@@ -38,6 +38,7 @@ const { t } = useI18n()
 
 const open = ref(false)
 const saveForm = ref<InstanceType<typeof SavedViewSave> | null>(null)
+const menu = ref<HTMLElement | null>(null)
 
 // The report page isn't scoped to a single workspace (its filters can span
 // several), but a saved view needs exactly one, so this falls back to the
@@ -63,6 +64,13 @@ const activeView = useActiveSavedView(
   views,
 )
 const triggerLabel = computed(() => activeView.value?.name ?? t('report.views.title'))
+// Reka names the popup after its trigger: the trigger's name says what it is,
+// not only which view is applied ("Saved views: August retainer").
+const triggerName = computed(() =>
+  activeView.value
+    ? t('report.views.namedTrigger', { name: activeView.value.name })
+    : t('report.views.title'),
+)
 
 function setOpen(next: boolean) {
   open.value = next
@@ -124,11 +132,30 @@ function rename(savedView: SavedView, name: string) {
 // the question does not count as one outside the menu.
 const pendingDelete = ref<SavedView | null>(null)
 
-function confirmDelete() {
-  const doomed = pendingDelete.value
+/** Closes the question and puts the focus back in the menu: on the delete
+ *  button that asked, or, its row gone, on the new view's name. The question
+ *  would give it to the menu's trigger, outside the menu that stays open. */
+async function answered(deleted: boolean): Promise<void> {
+  const asked = pendingDelete.value
   pendingDelete.value = null
-  if (!doomed) return
-  savedViews.remove(doomed.id).catch((e) => reportFailure('report.views.deleteFailed', e))
+  if (asked && deleted) {
+    savedViews.remove(asked.id).catch((e) => reportFailure('report.views.deleteFailed', e))
+  }
+  await nextTick()
+  // after the question's own focus return, which waits a tick
+  setTimeout(() => {
+    const button = asked && !deleted ? deleteButtonOf(asked.id) : null
+    if (button) button.focus()
+    else saveForm.value?.focus()
+  }, 0)
+}
+
+function deleteButtonOf(id: string): HTMLElement | null {
+  return (
+    menu.value?.querySelector<HTMLElement>(
+      `[data-view-id="${CSS.escape(id)}"] [data-test="view-delete"]`,
+    ) ?? null
+  )
 }
 
 function keepOpenWhileAsking(event: Event) {
@@ -144,6 +171,7 @@ function keepOpenWhileAsking(event: Event) {
         class="trigger"
         :class="{ applied: activeView, open }"
         data-test="views-toggle"
+        :aria-label="triggerName"
         :title="$t('report.views.title')"
       >
         <Bookmark :size="14" class="trigger-icon" aria-hidden="true" />
@@ -153,13 +181,12 @@ function keepOpenWhileAsking(event: Event) {
     </PopoverTrigger>
 
     <AppPopoverContent
-      :aria-label="$t('report.views.title')"
       data-test="views-dropdown"
       @open-auto-focus="focusName"
       @interact-outside="keepOpenWhileAsking"
       @focus-outside="keepOpenWhileAsking"
     >
-      <div class="menu">
+      <div ref="menu" class="menu">
         <p class="menu-label">{{ $t('report.views.title') }}</p>
         <ul v-if="views.length" class="view-list">
           <SavedViewRow
@@ -185,8 +212,8 @@ function keepOpenWhileAsking(event: Event) {
       :title="$t('report.views.delete')"
       :message="$t('report.views.deleteConfirm')"
       :confirm-label="$t('report.views.delete')"
-      @confirm="confirmDelete"
-      @cancel="pendingDelete = null"
+      @confirm="answered(true)"
+      @cancel="answered(false)"
     />
   </PopoverRoot>
 </template>

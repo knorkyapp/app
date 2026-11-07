@@ -498,6 +498,7 @@ const en = {
     },
     views: {
       title: 'Saved views',
+      namedTrigger: 'Saved views: {name}',
       // the sidebar group's fold label — 220px wide, so "Saved views" would clip
       short: 'Views',
       save: 'Save view',
@@ -2254,6 +2255,7 @@ const de: typeof en = {
     },
     views: {
       title: 'Gespeicherte Ansichten',
+      namedTrigger: 'Gespeicherte Ansichten: {name}',
       short: 'Ansichten',
       save: 'Ansicht speichern',
       saveAs: 'Als neu speichern',

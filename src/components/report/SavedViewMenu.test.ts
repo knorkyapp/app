@@ -164,6 +164,60 @@ describe('SavedViewMenu', () => {
     expect(page().find('[data-test="confirm-dialog"]').exists()).toBe(false)
   })
 
+  it('selects the name once as the rename opens, not again on every keystroke', async () => {
+    await mountSavedViewMenu()
+    await page().find('[data-test="view-rename-start"]').trigger('click')
+    await settle()
+    const field = page().get('[data-test="view-rename-input"]')
+    const input = field.element as HTMLInputElement
+    // opened: the whole name selected, ready to type over
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, input.value.length])
+    // a keystroke: the cursor after it, nothing selected
+    await field.setValue('R')
+    await settle()
+    await field.setValue('Re')
+    await settle()
+    expect(input.value).toBe('Re')
+    expect([input.selectionStart, input.selectionEnd]).toEqual([2, 2])
+  })
+
+  it('Escape answers the delete question first, and leaves the menu open', async () => {
+    await mountSavedViewMenu()
+    await page().find('[data-test="view-delete"]').trigger('click')
+    await settle()
+    pressEscape(document.activeElement!)
+    await settle()
+    expect(page().find('[data-test="confirm-dialog"]').exists()).toBe(false)
+    expect(page().find('[data-test="views-dropdown"]').exists()).toBe(true)
+    expect(removeSpy).not.toHaveBeenCalled()
+  })
+
+  it('puts the focus back in the menu once the delete question is answered', async () => {
+    await mountSavedViewMenu()
+    await page().findAll('[data-test="view-delete"]')[1].trigger('click')
+    await settle()
+    await page().get('[data-test="confirm-cancel"]').trigger('click')
+    await settle()
+    // cancelled: back on the delete button that asked
+    expect(document.activeElement).toBe(page().findAll('[data-test="view-delete"]')[1].element)
+
+    await page().findAll('[data-test="view-delete"]')[1].trigger('click')
+    await settle()
+    await page().get('[data-test="confirm-ok"]').trigger('click')
+    await settle()
+    // deleted: that row is gone, so the new view's name field
+    expect(document.activeElement).toBe(page().get('[data-test="view-name"]').element)
+  })
+
+  it('is named for what it is, not only for the view applied', async () => {
+    await mountSavedViewMenu()
+    // Reka names the popup after its trigger, whose own name a reader uses
+    const popup = page().get('[data-test="views-dropdown"]').element
+    const trigger = document.getElementById(popup.getAttribute('aria-labelledby') ?? '')
+    expect(trigger?.getAttribute('data-test')).toBe('views-toggle')
+    expect(trigger?.getAttribute('aria-label')).toBe('Saved views: August retainer')
+  })
+
   it('renames a view', async () => {
     await mountSavedViewMenu()
     const updateSpy = vi.spyOn(useSavedViewsStore(), 'update')

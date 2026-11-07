@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { ChevronDown, Check } from '@lucide/vue'
 import { PopoverRoot, PopoverTrigger } from 'reka-ui'
 import AppPopoverContent from '@/components/ui/AppPopoverContent.vue'
@@ -27,9 +27,14 @@ const list = ref<HTMLElement | null>(null)
 
 const selected = computed(() => props.options.find((o) => o.id === props.modelValue) ?? null)
 
-// One Tab stop in the list: the chosen option, else the first. The arrow keys
-// move between the others.
-const tabStop = computed(() => selected.value?.id ?? props.options[0]?.id)
+// One Tab stop in the list, and it moves with the focus: the option last
+// focused, at first the chosen one, else the first. Shift+Tab then leaves the
+// list from wherever the arrow keys went.
+const focusedId = ref<string | null>(null)
+const tabStop = computed(() => focusedId.value ?? selected.value?.id ?? props.options[0]?.id)
+watch(open, (now) => {
+  if (!now) focusedId.value = null
+})
 
 function pick(id: string) {
   emit('update:modelValue', id)
@@ -102,6 +107,7 @@ function onListKey(event: KeyboardEvent) {
             :aria-selected="o.id === modelValue"
             :tabindex="o.id === tabStop ? 0 : -1"
             :data-test="testid ? `${testid}-opt` : undefined"
+            @focus="focusedId = o.id"
             @click="pick(o.id)"
           >
             <span v-if="o.color" class="dot" :style="{ background: o.color }" />
