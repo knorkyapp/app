@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi, type MockInstance, afterEach } from 'vitest'
 import { flushPromises, type VueWrapper, enableAutoUnmount } from '@vue/test-utils'
-import { mountAttached } from '@/components/ui/dialogTesting'
+import { mountAttached, pressEscape, settle } from '@/components/ui/dialogTesting'
+import { page } from '@/components/ui/menuTesting'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
@@ -42,6 +43,7 @@ async function seedTwoViews() {
  */
 async function openMenu(wrapper: VueWrapper) {
   await wrapper.find('[data-test="views-toggle"]').trigger('click')
+  await settle()
   return wrapper
 }
 
@@ -82,20 +84,20 @@ describe('SavedViewMenu', () => {
   })
 
   it('lists the stored views', async () => {
-    const wrapper = await mountSavedViewMenu()
-    expect(wrapper.findAll('[data-test="saved-view"]')).toHaveLength(2)
+    await mountSavedViewMenu()
+    expect(page().findAll('[data-test="saved-view"]')).toHaveLength(2)
   })
 
   it('emits apply with the whole view so the page can write it into the URL', async () => {
     const wrapper = await mountSavedViewMenu()
-    await wrapper.find('[data-test="saved-view"]').trigger('click')
+    await page().find('[data-test="saved-view"]').trigger('click')
     expect(wrapper.emitted('apply')?.[0]?.[0]).toMatchObject({ name: 'August retainer' })
   })
 
   it('saves the current query under a new name', async () => {
-    const wrapper = await mountSavedViewMenu({ query: { clientIds: ['c1'] } })
-    await wrapper.find('[data-test="view-name"]').setValue('Acme only')
-    await wrapper.find('[data-test="view-save"]').trigger('click')
+    await mountSavedViewMenu({ query: { clientIds: ['c1'] } })
+    await page().find('[data-test="view-name"]').setValue('Acme only')
+    await page().find('[data-test="view-save"]').trigger('click')
     expect(createSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         name: 'Acme only',
@@ -107,61 +109,67 @@ describe('SavedViewMenu', () => {
   // Disabled rather than silently ignored: a button that looks live and does
   // nothing is the worse of the two failures.
   it('refuses to save an empty name, and says so by disabling the button', async () => {
-    const wrapper = await mountSavedViewMenu()
-    expect(wrapper.find('[data-test="view-save"]').attributes('disabled')).toBeDefined()
+    await mountSavedViewMenu()
+    expect(page().find('[data-test="view-save"]').attributes('disabled')).toBeDefined()
 
-    await wrapper.find('[data-test="view-name"]').setValue('   ')
-    await wrapper.find('[data-test="view-save"]').trigger('click')
+    await page().find('[data-test="view-name"]').setValue('   ')
+    await page().find('[data-test="view-save"]').trigger('click')
     expect(createSpy).not.toHaveBeenCalled()
-    expect(wrapper.find('[data-test="view-save"]').attributes('disabled')).toBeDefined()
+    expect(page().find('[data-test="view-save"]').attributes('disabled')).toBeDefined()
 
-    await wrapper.find('[data-test="view-name"]').setValue('Real name')
-    expect(wrapper.find('[data-test="view-save"]').attributes('disabled')).toBeUndefined()
+    await page().find('[data-test="view-name"]').setValue('Real name')
+    expect(page().find('[data-test="view-save"]').attributes('disabled')).toBeUndefined()
   })
 
   it('confirms before deleting a view', async () => {
-    const wrapper = await mountSavedViewMenu()
-    await wrapper.find('[data-test="view-delete"]').trigger('click')
-    expect(wrapper.find('[data-test="confirm-dialog"]').exists()).toBe(true)
+    await mountSavedViewMenu()
+    await page().find('[data-test="view-delete"]').trigger('click')
+    expect(page().find('[data-test="confirm-dialog"]').exists()).toBe(true)
     expect(removeSpy).not.toHaveBeenCalled()
   })
 
   it('deletes only after the confirm dialog is accepted', async () => {
-    const wrapper = await mountSavedViewMenu()
-    await wrapper.find('[data-test="view-delete"]').trigger('click')
-    await wrapper.find('[data-test="confirm-ok"]').trigger('click')
+    await mountSavedViewMenu()
+    await page().find('[data-test="view-delete"]').trigger('click')
+    await page().find('[data-test="confirm-ok"]').trigger('click')
     expect(removeSpy).toHaveBeenCalled()
   })
 
   // The menu's dismiss backdrop covers the whole viewport. Left up under the
   // confirmation it catches the click meant for "Delete", closing the menu and
   // swallowing the press — the action then needs a second click to land.
-  it('drops its dismiss backdrop while the confirmation is up', async () => {
+  it('stays open behind the delete question, and a press in it does not close the menu', async () => {
     const wrapper = await mountSavedViewMenu()
-    expect(wrapper.find('[data-test="views-backdrop"]').exists()).toBe(true)
+    await page().find('[data-test="view-delete"]').trigger('click')
+    await settle()
+    const ok = page().get('[data-test="confirm-cancel"]')
+    ok.element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }))
+    await ok.trigger('click')
+    await settle()
+    expect(page().find('[data-test="confirm-dialog"]').exists()).toBe(false)
+    expect(page().find('[data-test="views-dropdown"]').exists()).toBe(true)
+    expect(wrapper.exists()).toBe(true)
+  })
 
-    await wrapper.find('[data-test="view-delete"]').trigger('click')
-    expect(wrapper.find('[data-test="confirm-dialog"]').exists()).toBe(true)
-    expect(wrapper.find('[data-test="views-backdrop"]').exists()).toBe(false)
-
-    await wrapper.find('[data-test="confirm-cancel"]').trigger('click')
-    expect(wrapper.find('[data-test="views-backdrop"]').exists()).toBe(true)
+  it('puts the cursor in the new view’s name as it opens', async () => {
+    await mountSavedViewMenu()
+    expect(document.activeElement).toBe(page().get('[data-test="view-name"]').element)
   })
 
   it('cancelling the delete confirmation leaves the view in place', async () => {
-    const wrapper = await mountSavedViewMenu()
-    await wrapper.find('[data-test="view-delete"]').trigger('click')
-    await wrapper.find('[data-test="confirm-cancel"]').trigger('click')
+    await mountSavedViewMenu()
+    await page().find('[data-test="view-delete"]').trigger('click')
+    await page().find('[data-test="confirm-cancel"]').trigger('click')
     expect(removeSpy).not.toHaveBeenCalled()
-    expect(wrapper.find('[data-test="confirm-dialog"]').exists()).toBe(false)
+    expect(page().find('[data-test="confirm-dialog"]').exists()).toBe(false)
   })
 
   it('renames a view', async () => {
-    const wrapper = await mountSavedViewMenu()
+    await mountSavedViewMenu()
     const updateSpy = vi.spyOn(useSavedViewsStore(), 'update')
-    await wrapper.find('[data-test="view-rename-start"]').trigger('click')
-    await wrapper.find('[data-test="view-rename-input"]').setValue('Renamed')
-    await wrapper.find('[data-test="view-rename-save"]').trigger('click')
+    await page().find('[data-test="view-rename-start"]').trigger('click')
+    await page().find('[data-test="view-rename-input"]').setValue('Renamed')
+    await page().find('[data-test="view-rename-save"]').trigger('click')
     expect(updateSpy).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'Renamed' }),
       expect.objectContaining({ name: 'August retainer' }),
@@ -169,13 +177,13 @@ describe('SavedViewMenu', () => {
   })
 
   it('toasts when saving a view fails, instead of failing silently', async () => {
-    const wrapper = await mountSavedViewMenu()
+    await mountSavedViewMenu()
     const repo = await getRepository()
     vi.spyOn(repo, 'createSavedView').mockRejectedValue(new Error('disk full'))
     const toastSpy = vi.spyOn(useToastsStore(), 'show')
 
-    await wrapper.find('[data-test="view-name"]').setValue('Acme only')
-    await wrapper.find('[data-test="view-save"]').trigger('click')
+    await page().find('[data-test="view-name"]').setValue('Acme only')
+    await page().find('[data-test="view-save"]').trigger('click')
     await flushPromises()
 
     expect(toastSpy).toHaveBeenCalledWith(
@@ -184,13 +192,13 @@ describe('SavedViewMenu', () => {
   })
 
   it('toasts when deleting a view fails, instead of failing silently', async () => {
-    const wrapper = await mountSavedViewMenu()
+    await mountSavedViewMenu()
     const repo = await getRepository()
     vi.spyOn(repo, 'deleteSavedView').mockRejectedValue(new Error('locked'))
     const toastSpy = vi.spyOn(useToastsStore(), 'show')
 
-    await wrapper.find('[data-test="view-delete"]').trigger('click')
-    await wrapper.find('[data-test="confirm-ok"]').trigger('click')
+    await page().find('[data-test="view-delete"]').trigger('click')
+    await page().find('[data-test="confirm-ok"]').trigger('click')
     await flushPromises()
 
     expect(toastSpy).toHaveBeenCalledWith(
@@ -199,14 +207,14 @@ describe('SavedViewMenu', () => {
   })
 
   it('toasts when renaming a view fails, instead of failing silently', async () => {
-    const wrapper = await mountSavedViewMenu()
+    await mountSavedViewMenu()
     const repo = await getRepository()
     vi.spyOn(repo, 'updateSavedView').mockRejectedValue(new Error('read only'))
     const toastSpy = vi.spyOn(useToastsStore(), 'show')
 
-    await wrapper.find('[data-test="view-rename-start"]').trigger('click')
-    await wrapper.find('[data-test="view-rename-input"]').setValue('Renamed')
-    await wrapper.find('[data-test="view-rename-save"]').trigger('click')
+    await page().find('[data-test="view-rename-start"]').trigger('click')
+    await page().find('[data-test="view-rename-input"]').setValue('Renamed')
+    await page().find('[data-test="view-rename-save"]').trigger('click')
     await flushPromises()
 
     expect(toastSpy).toHaveBeenCalledWith(
@@ -226,16 +234,16 @@ describe('SavedViewMenu', () => {
     })
     await flushPromises()
     await openMenu(wrapper)
-    await wrapper.find('[data-test="view-name"]').setValue('Acme only')
-    await wrapper.find('[data-test="view-save"]').trigger('click')
+    await page().find('[data-test="view-name"]').setValue('Acme only')
+    await page().find('[data-test="view-save"]').trigger('click')
 
     expect(toastSpy).toHaveBeenCalled()
   })
 
   it('saves the mode alongside the query, so the view opens the way it was saved', async () => {
-    const wrapper = await mountSavedViewMenu({ mode: 'detailed' })
-    await wrapper.find('[data-test="view-name"]').setValue('Detailed August')
-    await wrapper.find('[data-test="view-save"]').trigger('click')
+    await mountSavedViewMenu({ mode: 'detailed' })
+    await page().find('[data-test="view-name"]').setValue('Detailed August')
+    await page().find('[data-test="view-save"]').trigger('click')
     expect(createSpy).toHaveBeenCalledWith(expect.objectContaining({ mode: 'detailed' }))
   })
 
@@ -262,7 +270,7 @@ describe('SavedViewMenu', () => {
     await flushPromises()
     await openMenu(wrapper)
 
-    expect(wrapper.findAll('[data-test="saved-view"]')).toHaveLength(2)
+    expect(page().findAll('[data-test="saved-view"]')).toHaveLength(2)
     expect(wrapper.text()).not.toContain('Other workspace')
   })
 
@@ -281,37 +289,40 @@ describe('SavedViewMenu', () => {
   })
 
   it('closes after applying a view, so the report is visible again', async () => {
-    const wrapper = await mountSavedViewMenu()
-    await wrapper.find('[data-test="saved-view"]').trigger('click')
-    expect(wrapper.find('[data-test="views-dropdown"]').exists()).toBe(false)
+    await mountSavedViewMenu()
+    await page().find('[data-test="saved-view"]').trigger('click')
+    expect(page().find('[data-test="views-dropdown"]').exists()).toBe(false)
   })
 
-  it('closes on Escape', async () => {
+  it('closes on Escape, the focus back on its trigger', async () => {
     const wrapper = await mountSavedViewMenu()
-    await wrapper.trigger('keydown', { key: 'Escape' })
-    expect(wrapper.find('[data-test="views-dropdown"]').exists()).toBe(false)
+    pressEscape(document.activeElement!)
+    await settle()
+    expect(page().find('[data-test="views-dropdown"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(wrapper.get('[data-test="views-toggle"]').element)
   })
 
   // One keypress, one layer: Escape while renaming must not also dismiss the
   // menu the rename is happening inside.
   it('Escape leaves a rename before it leaves the menu', async () => {
-    const wrapper = await mountSavedViewMenu()
-    await wrapper.find('[data-test="view-rename-start"]').trigger('click')
-    await wrapper.trigger('keydown', { key: 'Escape' })
+    await mountSavedViewMenu()
+    await page().find('[data-test="view-rename-start"]').trigger('click')
+    pressEscape(page().get('[data-test="view-rename-input"]').element)
+    await settle()
 
-    expect(wrapper.find('[data-test="view-rename-input"]').exists()).toBe(false)
-    expect(wrapper.find('[data-test="views-dropdown"]').exists()).toBe(true)
+    expect(page().find('[data-test="view-rename-input"]').exists()).toBe(false)
+    expect(page().find('[data-test="views-dropdown"]').exists()).toBe(true)
   })
 
   it('abandons a rename without writing it', async () => {
-    const wrapper = await mountSavedViewMenu()
+    await mountSavedViewMenu()
     const updateSpy = vi.spyOn(useSavedViewsStore(), 'update')
-    await wrapper.find('[data-test="view-rename-start"]').trigger('click')
-    await wrapper.find('[data-test="view-rename-input"]').setValue('Never saved')
-    await wrapper.find('[data-test="view-rename-cancel"]').trigger('click')
+    await page().find('[data-test="view-rename-start"]').trigger('click')
+    await page().find('[data-test="view-rename-input"]').setValue('Never saved')
+    await page().find('[data-test="view-rename-cancel"]').trigger('click')
 
     expect(updateSpy).not.toHaveBeenCalled()
-    expect(wrapper.find('[data-test="saved-view"]').text()).toBe('August retainer')
+    expect(page().find('[data-test="saved-view"]').text()).toBe('August retainer')
   })
 
   it('shows the empty state when there are no saved views', async () => {
@@ -324,7 +335,7 @@ describe('SavedViewMenu', () => {
     })
     await flushPromises()
     await openMenu(wrapper)
-    expect(wrapper.text()).toContain('No saved views yet.')
-    expect(wrapper.findAll('[data-test="saved-view"]')).toHaveLength(0)
+    expect(page().text()).toContain('No saved views yet.')
+    expect(page().findAll('[data-test="saved-view"]')).toHaveLength(0)
   })
 })

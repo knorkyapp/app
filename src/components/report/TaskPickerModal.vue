@@ -38,7 +38,8 @@ const clients = useClientsStore()
 
 const query = ref('')
 const input = ref<InstanceType<typeof ListboxFilter> | null>(null)
-const root = ref<InstanceType<typeof ListboxRoot> | null>(null)
+// what the listbox exposes that is used here (its own type is generic)
+const root = ref<{ highlightItem: (value: string) => void } | null>(null)
 
 // What was highlighted last. Reka drops the highlight when the pointer leaves
 // the list; it comes back at once, so Enter never picks nothing.

@@ -28,18 +28,6 @@ module.exports = {
   },
   overrides: [
     {
-      // Over the limits from before the rule existed. Only a warning, so they
-      // do not block unrelated work — but a change to one of these files splits
-      // it first and takes it off this list (see AGENTS.md).
-      files: ['src/components/report/SavedViewMenu.vue'],
-      rules: {
-        'vue/max-lines-per-block': [
-          'warn',
-          { template: 150, script: 200, style: 150, skipBlankLines: true },
-        ],
-      },
-    },
-    {
       // unplugin-vue-router derives routes from file paths, so page components
       // are named by their URL segment — settings.vue, index.vue, [month].vue.
       // Multi-word names are not an option here.
