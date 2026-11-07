@@ -1,13 +1,9 @@
-import { describe, it, expect, afterEach } from 'vitest'
-import { enableAutoUnmount } from '@vue/test-utils'
+import { describe, it, expect } from 'vitest'
 import SyncFirstRunDialog from './SyncFirstRunDialog.vue'
-import { mountAttached, pressEscape, pressTab, settle } from './ui/dialogTesting'
+import { cleanUpAfterEach, mountAttached, pressEscape, pressTab, settle } from './ui/dialogTesting'
+import AppDialog from './ui/AppDialog.vue'
 
-// A dialog left mounted would still answer Escape and hold the focus.
-enableAutoUnmount(afterEach)
-afterEach(() => {
-  document.body.innerHTML = ''
-})
+cleanUpAfterEach()
 
 function mountDialog(switchedFrom: string | null = null) {
   return mountAttached(SyncFirstRunDialog, { props: { switchedFrom } })
@@ -147,6 +143,9 @@ describe('SyncFirstRunDialog, keyboard', () => {
       .querySelector('.app-dialog-overlay')!
       .dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await settle()
+    // both reached the dialog as a request to close, and it stayed: without
+    // this the test would pass on a key or click that never arrived
+    expect(w.findComponent(AppDialog).emitted('close')).toHaveLength(2)
     expect(w.emitted('choose')).toBeUndefined()
     expect(w.find('[data-test="firstrun-dialog"]').exists()).toBe(true)
   })

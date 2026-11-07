@@ -1,11 +1,10 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { enableAutoUnmount } from '@vue/test-utils'
+import { describe, it, expect, beforeEach } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import IdleDialog from './IdleDialog.vue'
-import { mountAttached, pressEscape, pressTab, settle } from './ui/dialogTesting'
+import { cleanUpAfterEach, mountAttached, pressEscape, pressTab, settle } from './ui/dialogTesting'
+import AppDialog from './ui/AppDialog.vue'
 
-// A dialog left mounted would still answer Escape and hold the focus.
-enableAutoUnmount(afterEach)
+cleanUpAfterEach()
 const mount = mountAttached
 import { APP_NAME } from '@/config/app'
 import { useSettingsStore } from '@/stores/settings'
@@ -134,10 +133,6 @@ describe('IdleDialog', () => {
 })
 
 describe('IdleDialog, keyboard', () => {
-  afterEach(() => {
-    document.body.innerHTML = ''
-  })
-
   async function openFrom(opener: HTMLElement) {
     document.body.appendChild(opener)
     opener.focus()
@@ -174,6 +169,9 @@ describe('IdleDialog, keyboard', () => {
       .querySelector('.app-dialog-overlay')!
       .dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await settle()
+    // both reached the dialog as a request to close, and it stayed: without
+    // this the test would pass on a key or click that never arrived
+    expect(wrapper.findComponent(AppDialog).emitted('close')).toHaveLength(2)
     for (const answer of ['worked', 'away', 'notWorking']) {
       expect(wrapper.emitted(answer)).toBeUndefined()
     }

@@ -1,14 +1,13 @@
 import { describe, it, expect, beforeEach, afterEach, onTestFinished, vi } from 'vitest'
-import { flushPromises, enableAutoUnmount } from '@vue/test-utils'
+import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
 import EditTimeModal from './EditTimeModal.vue'
 import type { Task } from '@/domain/types'
-import { pressEscape, pressTab, settle, mountAttached } from './ui/dialogTesting'
+import { cleanUpAfterEach, mountAttached, pressEscape, pressTab, settle } from './ui/dialogTesting'
 
-// A dialog left mounted would still answer Escape and hold the focus.
-enableAutoUnmount(afterEach)
+cleanUpAfterEach()
 
 function makeTask(id: string): Task {
   return {
@@ -177,7 +176,6 @@ describe('EditTimeModal, keyboard', () => {
   })
   afterEach(() => {
     __setRepository(null)
-    document.body.innerHTML = ''
   })
 
   async function openFrom(opener: HTMLElement) {

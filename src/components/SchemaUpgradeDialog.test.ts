@@ -1,15 +1,11 @@
-import { describe, it, expect, vi, afterEach } from 'vitest'
-import { enableAutoUnmount } from '@vue/test-utils'
+import { describe, it, expect, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useSchemaUpgradeStore, type UpgradeHold } from '@/stores/schemaUpgrade'
 import SchemaUpgradeDialog from './SchemaUpgradeDialog.vue'
-import { mountAttached, pressEscape, pressTab, settle } from './ui/dialogTesting'
+import { cleanUpAfterEach, mountAttached, pressEscape, pressTab, settle } from './ui/dialogTesting'
+import AppDialog from './ui/AppDialog.vue'
 
-// A dialog left mounted would still answer Escape and hold the focus.
-enableAutoUnmount(afterEach)
-afterEach(() => {
-  document.body.innerHTML = ''
-})
+cleanUpAfterEach()
 
 function setup(hold: UpgradeHold | null) {
   setActivePinia(createPinia())
@@ -99,6 +95,9 @@ describe('SchemaUpgradeDialog, keyboard', () => {
       .querySelector('[data-test="upgrade-overlay"]')!
       .dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await settle()
+    // both reached the dialog as a request to close, and it stayed: without
+    // this the test would pass on a key or click that never arrived
+    expect(wrapper.findComponent(AppDialog).emitted('close')).toHaveLength(2)
     expect(answer).not.toHaveBeenCalled()
     expect(document.querySelector('[data-test="upgrade-dialog"]')).not.toBeNull()
   })

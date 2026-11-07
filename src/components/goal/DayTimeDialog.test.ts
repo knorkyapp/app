@@ -1,16 +1,17 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { enableAutoUnmount } from '@vue/test-utils'
+import { describe, it, expect, beforeEach } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import DayTimeDialog from './DayTimeDialog.vue'
-import { mountAttached, pressEscape, pressTab, settle } from '@/components/ui/dialogTesting'
+import {
+  cleanUpAfterEach,
+  mountAttached,
+  pressEscape,
+  pressTab,
+  settle,
+} from '@/components/ui/dialogTesting'
 
-// A dialog left mounted would still answer Escape and hold the focus.
-enableAutoUnmount(afterEach)
+cleanUpAfterEach()
 
 beforeEach(() => setActivePinia(createPinia()))
-afterEach(() => {
-  document.body.innerHTML = ''
-})
 
 async function openFrom(opener: HTMLElement, ownMinutes: number | null = 90) {
   document.body.appendChild(opener)

@@ -1,6 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { flushPromises, enableAutoUnmount } from '@vue/test-utils'
-import { mountAttached, pressEscape, pressTab, settle } from '@/components/ui/dialogTesting'
+import { flushPromises } from '@vue/test-utils'
+import {
+  cleanUpAfterEach,
+  mountAttached,
+  pressEscape,
+  pressTab,
+  settle,
+} from '@/components/ui/dialogTesting'
 import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
@@ -10,8 +16,7 @@ import { useSettingsStore } from '@/stores/settings'
 import { useTasksStore } from '@/stores/tasks'
 import AddDayTimeModal from './AddDayTimeModal.vue'
 
-// A dialog left mounted would still answer Escape and hold the focus.
-enableAutoUnmount(afterEach)
+cleanUpAfterEach()
 
 /** Local wall clock, so the tests never depend on the runner's time zone. */
 const local = (d: number, h: number, min = 0) => new Date(2026, 9, d, h, min).toISOString()
@@ -236,9 +241,6 @@ describe('AddDayTimeModal, keyboard', () => {
     setActivePinia(createPinia())
     __setRepository(createMemoryAdapter())
     useSettingsStore().locale = 'en'
-  })
-  afterEach(() => {
-    document.body.innerHTML = ''
   })
 
   async function openFrom(opener: HTMLElement) {
