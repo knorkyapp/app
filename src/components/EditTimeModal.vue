@@ -103,6 +103,7 @@ async function apply() {
       <button
         class="icon"
         :title="$t('common.close')"
+        :aria-label="$t('common.close')"
         data-test="edit-time-close"
         @click="emit('close')"
       >

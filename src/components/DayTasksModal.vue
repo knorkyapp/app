@@ -32,6 +32,7 @@ const dateLabel = computed(() =>
       <button
         class="icon"
         :title="$t('common.close')"
+        :aria-label="$t('common.close')"
         data-test="day-tasks-close"
         @click="emit('close')"
       >

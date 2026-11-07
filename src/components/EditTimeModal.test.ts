@@ -216,6 +216,7 @@ describe('EditTimeModal, keyboard', () => {
     const wrapper = await openFrom(document.createElement('button'))
     const dlg = wrapper.get('[data-test="edit-time-modal"]').element
     const close = wrapper.get('[data-test="edit-time-close"]').element as HTMLElement
+    expect(close.getAttribute('aria-label')).toBe('Close')
     close.focus()
     pressTab(close, { shift: true })
     expect(document.activeElement).not.toBe(close)

@@ -22,6 +22,7 @@ const crumbs = useBreadcrumbsStore()
       class="sb-item"
       data-test="toggle-sidebar"
       :title="sidebarShut() ? $t('nav.expand') : $t('nav.collapse')"
+      :aria-label="sidebarShut() ? $t('nav.expand') : $t('nav.collapse')"
       @click="mode.toggle()"
     >
       <component :is="sidebarShut() ? PanelLeftOpen : PanelLeftClose" :size="14" />
