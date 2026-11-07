@@ -9,6 +9,7 @@ import { useElapsed } from '@/composables/useElapsed'
 import { useMiddleEllipsis } from '@/composables/useMiddleEllipsis'
 import { useTimerControls } from '@/composables/useTimerControls'
 import { useGoToTask } from '@/composables/useGoToTask'
+import { useLoadedOpen } from '@/composables/useLoadedOpen'
 import PlayerPop from '@/components/player/PlayerPop.vue'
 import RunningDots from '@/components/player/RunningDots.vue'
 import { clockNow } from '@/utils/clock'
@@ -39,7 +40,8 @@ const primaryTitle = computed(() =>
   controls.displayId ? (tasks.lookup.get(controls.displayId)?.title ?? null) : null,
 )
 // one dot per task alongside the shown one; hollow while the group is paused
-const popOpen = ref(false)
+// opens once "recent" ordering is fresh; only the latest click counts
+const { open: popOpen, setOpen: setPop } = useLoadedOpen(() => tasks.loadTotals())
 const root = ref<HTMLElement | null>(null)
 
 // middle-ellipsis the task name so both the start and end stay visible
@@ -81,13 +83,9 @@ watch(displayName, () => {
 onUnmounted(() => window.clearTimeout(widthClearTimer))
 
 // The popup (Reka Popover) closes itself on Escape and on a press outside it.
-async function setPop(open: boolean) {
-  if (open) await tasks.loadTotals() // refresh "recent" ordering
-  popOpen.value = open
-}
 
 function openTask(taskId: string) {
-  popOpen.value = false
+  void setPop(false)
   goTo(taskId)
 }
 
@@ -149,7 +147,7 @@ async function togglePrimary() {
       :pill="root"
       @changed="emit('changed')"
       @open="openTask"
-      @close="popOpen = false"
+      @close="setPop(false)"
     />
   </PopoverRoot>
   <span v-else class="no-timer muted" data-tauri-drag-region>{{ $t('top.noTimer') }}</span>
