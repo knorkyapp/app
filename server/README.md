@@ -99,10 +99,12 @@ is out of date.
 
 ## Client share links
 
-`/account/share-links` makes one public, read-only link per client; `GET
-/share` answers the page it opens. The token follows `#` in the link, so it
-never reaches a server log; the page sends it as a bearer token. Deleting a
-client deletes its link.
+`/account/share-links` makes public, read-only links to a client: up to ten
+each, every one with a label and the sections its page shows (live work, the
+month's tasks, monthly goals). `GET /share` answers the page a link opens,
+with only those sections. The token follows `#` in the link, so it never
+reaches a server log; the page sends it as a bearer token. Deleting a client
+deletes its links.
 
 The page is the web app's `/share`, and it asks the API address that web app
 was built with (`VITE_KNORKY_API_URL`). So a server's links only work on a web app

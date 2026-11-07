@@ -1,9 +1,10 @@
 import { ref } from 'vue'
 import { accountApi, type AccountApi } from '@/integrations/accountApi'
 import {
+  createShareLink,
   listShareLinks,
   revokeShareLink,
-  saveShareLink,
+  updateShareLink,
   type ShareChoices,
   type ShareLink,
 } from '@/integrations/shareLinks'
@@ -13,19 +14,20 @@ import { createLogger } from '@/utils/log'
 const log = createLogger('share-links')
 
 /** What the share block shows. */
-export type ShareLinkState =
+export type ShareLinksState =
   'loading' | 'ready' | 'paid-plan' | 'unavailable' | 'error' | 'signed-out'
 
 /**
- * One client's share link: reading it, making or changing it, and revoking it.
- * Signed out, it never reaches the server. `client` is injectable for tests.
+ * One client's share links: reading them, making, changing and revoking one.
+ * Each change replaces the list with a new one. Signed out, it never reaches
+ * the server. `client` is injectable for tests.
  */
-export function useClientShareLink(
+export function useClientShareLinks(
   clientId: () => string,
   client: () => Promise<AccountApi | null> = accountApi,
 ) {
-  const state = ref<ShareLinkState>('loading')
-  const link = ref<ShareLink | null>(null)
+  const state = ref<ShareLinksState>('loading')
+  const links = ref<ShareLink[]>([])
   const busy = ref(false)
 
   async function signedIn(): Promise<AccountApi | null> {
@@ -34,19 +36,19 @@ export function useClientShareLink(
     return api
   }
 
-  /** Reads the link; never throws. */
+  /** Reads the links; never throws. */
   async function load(): Promise<void> {
     const api = await signedIn()
     if (!api) return
     try {
-      const links = await listShareLinks(api)
-      link.value = links.find((l) => l.clientId === clientId()) ?? null
+      const all = await listShareLinks(api)
+      links.value = all.filter((l) => l.clientId === clientId())
       state.value = 'ready'
     } catch (err) {
       if (err instanceof ApiError && err.status === 402) state.value = 'paid-plan'
       else if (err instanceof ApiError && err.status === 503) state.value = 'unavailable'
       else {
-        log.warn('could not load the share link', String(err))
+        log.warn('could not load the share links', String(err))
         state.value = 'error'
       }
     }
@@ -64,18 +66,26 @@ export function useClientShareLink(
     }
   }
 
-  async function save(choices: ShareChoices): Promise<void> {
+  async function create(choices: ShareChoices): Promise<void> {
     await withBusy(async (api) => {
-      link.value = await saveShareLink(api, clientId(), choices)
+      const made = await createShareLink(api, clientId(), choices)
+      links.value = [...links.value, made]
     })
   }
 
-  async function revoke(): Promise<void> {
+  async function update(id: string, choices: ShareChoices): Promise<void> {
     await withBusy(async (api) => {
-      await revokeShareLink(api, clientId())
-      link.value = null
+      const changed = await updateShareLink(api, id, choices)
+      links.value = links.value.map((l) => (l.id === id ? changed : l))
     })
   }
 
-  return { state, link, busy, load, save, revoke }
+  async function revoke(id: string): Promise<void> {
+    await withBusy(async (api) => {
+      await revokeShareLink(api, id)
+      links.value = links.value.filter((l) => l.id !== id)
+    })
+  }
+
+  return { state, links, busy, load, create, update, revoke }
 }

@@ -2,19 +2,28 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { i18n } from '@/i18n'
 import SharePage from './SharePage.vue'
-import { REFRESH_MS, stepMonth, type ShareView } from './useSharePage'
+import { REFRESH_MS, stepMonth, type ShareReport, type ShareView } from './useSharePage'
 
-const VIEW: ShareView = {
-  client: 'Acme',
-  color: '#123456',
+const REPORT: ShareReport = {
   month: '2026-09',
   first_month: '2026-08',
   last_month: '2026-10',
-  working_now: [{ task: 'Fix the page', project: 'Website' }],
   tracked_ms: 2 * 3_600_000,
   tasks: [
     { task: 'Build page', project: 'Website', identifier: 'ENG-1', tracked_ms: 2 * 3_600_000 },
   ],
+}
+
+const VIEW: ShareView = {
+  client: 'Acme',
+  color: '#123456',
+  working_now: [{ task: 'Fix the page', project: 'Website' }],
+  report: REPORT,
+}
+
+/** VIEW with its report changed by `over`. */
+function withReport(over: Partial<ShareReport>): ShareView {
+  return { ...VIEW, report: { ...REPORT, ...over } }
 }
 
 const fetchMock = vi.fn()
@@ -79,13 +88,15 @@ describe('SharePage', () => {
 
   it('shows amounts and goals when the answer has them', async () => {
     fetchMock.mockResolvedValue(
-      answer(200, {
-        ...VIEW,
-        amount_cents: 16_000,
-        currency: 'EUR',
-        tasks: [{ ...VIEW.tasks[0], amount_cents: 16_000 }],
-        goals: [{ label: 'Minimum', minutes: 240 }],
-      }),
+      answer(
+        200,
+        withReport({
+          amount_cents: 16_000,
+          currency: 'EUR',
+          tasks: [{ ...REPORT.tasks![0], amount_cents: 16_000 }],
+          goals: [{ label: 'Minimum', minutes: 240 }],
+        }),
+      ),
     )
     const wrapper = await mountPage()
     expect(wrapper.get('[data-test="share-amount"]').text()).toContain('160')
@@ -94,10 +105,51 @@ describe('SharePage', () => {
     expect(goal.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('50')
   })
 
+  it('shows only the working card for a link that shows only that', async () => {
+    fetchMock.mockResolvedValue(answer(200, { client: 'Acme', color: '#123456', working_now: [] }))
+    const wrapper = await mountPage()
+    expect(wrapper.find('[data-test="share-idle"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="share-month"]').exists()).toBe(false)
+  })
+
+  it('shows no working card for a link without it', async () => {
+    fetchMock.mockResolvedValue(answer(200, { ...VIEW, working_now: undefined }))
+    const wrapper = await mountPage()
+    expect(wrapper.find('[data-test="share-working"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="share-row"]').text()).toContain('Build page')
+  })
+
+  it('shows goals without a task table for a goals-only link', async () => {
+    const goals = [{ label: 'Minimum', minutes: 240 }]
+    fetchMock.mockResolvedValue(
+      answer(200, {
+        client: 'Acme',
+        color: '#123456',
+        report: { ...REPORT, tasks: undefined, goals },
+      }),
+    )
+    const wrapper = await mountPage()
+    expect(wrapper.find('table').exists()).toBe(false)
+    expect(wrapper.find('[data-test="share-empty"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="share-goal"]').text()).toContain('2:00 / 4:00')
+  })
+
+  it('says so when a goals-only link has no goals', async () => {
+    fetchMock.mockResolvedValue(
+      answer(200, {
+        client: 'Acme',
+        color: '#123456',
+        report: { ...REPORT, tasks: undefined, goals: [] },
+      }),
+    )
+    const wrapper = await mountPage()
+    expect(wrapper.find('[data-test="share-no-goals"]').exists()).toBe(true)
+  })
+
   it('goes between months within what the link shows', async () => {
     fetchMock.mockResolvedValue(answer(200, VIEW))
     const wrapper = await mountPage()
-    fetchMock.mockResolvedValue(answer(200, { ...VIEW, month: '2026-08', tasks: [] }))
+    fetchMock.mockResolvedValue(answer(200, withReport({ month: '2026-08', tasks: [] })))
     await wrapper.get('[data-test="share-previous"]').trigger('click')
     await flushPromises()
     expect(fetchMock.mock.calls[1][0]).toMatch(/\/share\?month=2026-08$/)
@@ -112,7 +164,7 @@ describe('SharePage', () => {
     const wrapper = await mountPage()
     let answerOld!: (r: Response) => void
     fetchMock.mockReturnValueOnce(new Promise<Response>((resolve) => (answerOld = resolve)))
-    fetchMock.mockResolvedValueOnce(answer(200, { ...VIEW, month: '2026-08', tasks: [] }))
+    fetchMock.mockResolvedValueOnce(answer(200, withReport({ month: '2026-08', tasks: [] })))
     // a refresh of September sets out, then the reader pages back to August
     await vi.advanceTimersByTimeAsync(REFRESH_MS)
     await wrapper.get('[data-test="share-previous"]').trigger('click')
@@ -131,12 +183,12 @@ describe('SharePage', () => {
     const twice = { label: '', minutes: 600 }
     const twins = [twin, { ...twin, tracked_ms: 2 * 3_600_000 }]
     fetchMock.mockResolvedValue(
-      answer(200, { ...VIEW, tasks: [other('Build'), ...twins], goals: [twice, twice] }),
+      answer(200, withReport({ tasks: [other('Build'), ...twins], goals: [twice, twice] })),
     )
     const wrapper = await mountPage()
     // a refresh brings them in another order
     fetchMock.mockResolvedValue(
-      answer(200, { ...VIEW, tasks: [...twins, other('Deploy')], goals: [twice, twice] }),
+      answer(200, withReport({ tasks: [...twins, other('Deploy')], goals: [twice, twice] })),
     )
     await vi.advanceTimersByTimeAsync(REFRESH_MS)
     const rows = wrapper.findAll('[data-test="share-row"]')

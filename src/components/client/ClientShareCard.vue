@@ -1,65 +1,73 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
-import CopyButton from '@/components/CopyButton.vue'
-import { useClientShareLink } from '@/composables/useClientShareLink'
-import type { ShareChoices } from '@/integrations/shareLinks'
+import { useClientShareLinks } from '@/composables/useClientShareLinks'
+import { MAX_LINKS_PER_CLIENT, type ShareChoices, type ShareLink } from '@/integrations/shareLinks'
+import { ApiError } from '@/sync/apiClient'
+import ShareLinkForm from './ShareLinkForm.vue'
+import ShareLinkItem from './ShareLinkItem.vue'
 
-// A client's page in the app: the link that shows them their work without an
-// account. Signed out there is nothing here: only a synced account's data is
-// on the server. Each change of a choice is saved at once; the link stays the
-// same, so one already sent keeps working.
+// A client's page in the app: the links that show them parts of their work
+// without an account, each with its own name and sections. Signed out there
+// is nothing here: only a synced account's data is on the server.
 const props = defineProps<{ clientId: string }>()
 const { t } = useI18n()
-const share = useClientShareLink(() => props.clientId)
-const { state, link, busy } = share
+const share = useClientShareLinks(() => props.clientId)
+const { state, links, busy } = share
 
-function thisMonth(): string {
-  const now = new Date()
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+const adding = ref(false)
+const editing = ref<string | null>(null)
+const revoking = ref<ShareLink | null>(null)
+const problem = ref<string | null>(null)
+
+const full = computed(() => links.value.length >= MAX_LINKS_PER_CLIENT)
+
+function startAdding(): void {
+  editing.value = null
+  problem.value = null
+  adding.value = true
 }
 
-const showAmounts = ref(false)
-const showGoals = ref(false)
-const startMonth = ref(thisMonth())
-const problem = ref<string | null>(null)
-const revoking = ref(false)
+function startEditing(id: string): void {
+  adding.value = false
+  problem.value = null
+  editing.value = id
+}
 
-// What the server holds wins over what this form started with.
-watch(link, (saved) => {
-  if (!saved) return
-  showAmounts.value = saved.showAmounts
-  showGoals.value = saved.showGoals
-  startMonth.value = saved.startMonth
-})
+function saveFailed(err: unknown): string {
+  return err instanceof ApiError && err.status === 409
+    ? t('client.share.full', { max: MAX_LINKS_PER_CLIENT })
+    : t('client.share.saveFailed')
+}
 
-const choices = computed<ShareChoices>(() => ({
-  showAmounts: showAmounts.value,
-  showGoals: showGoals.value,
-  startMonth: startMonth.value,
-  timezone: link.value?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
-}))
-
-async function save(): Promise<void> {
+async function create(choices: ShareChoices): Promise<void> {
   problem.value = null
   try {
-    await share.save(choices.value)
-  } catch {
-    problem.value = t('client.share.saveFailed')
+    await share.create(choices)
+    adding.value = false
+  } catch (err) {
+    problem.value = saveFailed(err)
   }
 }
 
-/** A saved link follows each change; before there is a link, the button saves. */
-function changed(): void {
-  if (link.value && startMonth.value) void save()
+async function update(id: string, choices: ShareChoices): Promise<void> {
+  problem.value = null
+  try {
+    await share.update(id, choices)
+    editing.value = null
+  } catch (err) {
+    problem.value = saveFailed(err)
+  }
 }
 
 async function revoke(): Promise<void> {
-  revoking.value = false
+  const link = revoking.value
+  revoking.value = null
+  if (!link) return
   problem.value = null
   try {
-    await share.revoke()
+    await share.revoke(link.id)
   } catch {
     problem.value = t('client.share.revokeFailed')
   }
@@ -88,79 +96,45 @@ onMounted(share.load)
     </p>
 
     <template v-else>
-      <div v-if="link?.url" class="address">
-        <code data-test="client-share-url">{{ link.url }}</code>
-        <CopyButton :text="link.url" :label="$t('client.share.copy')" />
-        <a :href="link.url" target="_blank" rel="noopener" data-test="client-share-preview">
-          {{ $t('client.share.preview') }}
-        </a>
-      </div>
-      <p v-else-if="link" class="hint" data-test="client-share-unreadable">
-        {{ $t('client.share.unreadable') }}
+      <p v-if="!links.length && !adding" class="muted hint" data-test="client-share-empty">
+        {{ $t('client.share.empty') }}
       </p>
+      <ul v-if="links.length" class="links">
+        <ShareLinkItem
+          v-for="link in links"
+          :key="link.id"
+          :link="link"
+          :busy="busy"
+          :editing="editing === link.id"
+          @edit="startEditing(link.id)"
+          @cancel="editing = null"
+          @update="update(link.id, $event)"
+          @revoke="revoking = link"
+        />
+      </ul>
 
-      <label class="choice">
-        <input
-          v-model="showAmounts"
-          type="checkbox"
-          name="share-show-amounts"
-          autocomplete="off"
-          data-test="client-share-amounts"
-          :disabled="busy"
-          @change="changed"
-        />
-        {{ $t('client.share.showAmounts') }}
-      </label>
-      <label class="choice">
-        <input
-          v-model="showGoals"
-          type="checkbox"
-          name="share-show-goals"
-          autocomplete="off"
-          data-test="client-share-goals"
-          :disabled="busy"
-          @change="changed"
-        />
-        {{ $t('client.share.showGoals') }}
-      </label>
-      <label class="month">
-        {{ $t('client.share.startMonth') }}
-        <input
-          v-model="startMonth"
-          type="month"
-          name="share-start-month"
-          autocomplete="off"
-          data-test="client-share-start"
-          required
-          :max="thisMonth()"
-          :disabled="busy"
-          @change="changed"
-        />
-      </label>
+      <ShareLinkForm
+        v-if="adding"
+        :busy="busy"
+        :submit-label="$t('client.share.create')"
+        @save="create"
+        @cancel="adding = false"
+      />
+      <p v-else-if="full" class="muted hint" data-test="client-share-full">
+        {{ $t('client.share.full', { max: MAX_LINKS_PER_CLIENT }) }}
+      </p>
+      <button
+        v-else
+        type="button"
+        class="cta"
+        data-test="client-share-new"
+        :disabled="busy"
+        @click="startAdding"
+      >
+        {{ $t('client.share.newLink') }}
+      </button>
+
       <p class="muted hint">{{ $t('client.share.private') }}</p>
-
-      <div class="actions">
-        <button
-          v-if="!link"
-          type="button"
-          class="cta"
-          data-test="client-share-create"
-          :disabled="busy || !startMonth"
-          @click="save"
-        >
-          {{ $t('client.share.create') }}
-        </button>
-        <button
-          v-else
-          type="button"
-          class="secondary"
-          data-test="client-share-revoke"
-          :disabled="busy"
-          @click="revoking = true"
-        >
-          {{ $t('client.share.revoke') }}
-        </button>
-      </div>
       <p v-if="problem" class="error hint" role="alert" data-test="client-share-problem">
         {{ problem }}
       </p>
@@ -170,10 +144,10 @@ onMounted(share.load)
       v-if="revoking"
       danger
       :title="$t('client.share.revokeTitle')"
-      :message="$t('client.share.revokeMessage')"
+      :message="$t('client.share.revokeMessage', { name: revoking.label })"
       :confirm-label="$t('client.share.revoke')"
       @confirm="revoke"
-      @cancel="revoking = false"
+      @cancel="revoking = null"
     />
   </div>
 </template>
@@ -194,33 +168,11 @@ h2 {
   margin: 0;
   font-size: 0.85rem;
 }
-.address {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  max-width: 100%;
-}
-code {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  padding: 0 var(--space-1);
-  border-radius: var(--radius-sm);
-  background: var(--surface-hover);
-}
-.choice,
-.month {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-.choice input {
-  flex: none;
-  width: auto;
-}
-.month input {
-  width: auto;
+.links {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .error {
   color: var(--danger);

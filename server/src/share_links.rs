@@ -1,8 +1,9 @@
 //! The `share_links` table: what a user sends a client, so that the client
-//! sees a read-only page of their own work without an account. A token is
-//! `kns_` and 40 random letters and digits. It is a different thing from an
-//! API key (`crate::api_keys`): an API key opens the whole account, a token
-//! opens one client's page and can change nothing.
+//! sees a read-only page of their own work without an account. A client can
+//! have several links, each with a label and the sections its page shows. A
+//! token is `kns_` and 40 random letters and digits. It is a different thing
+//! from an API key (`crate::api_keys`): an API key opens the whole account, a
+//! token opens one link's page and can change nothing.
 //!
 //! Requests are matched by the token's SHA-256. The token is also sealed
 //! (`crate::sealed`), so that its owner can copy the link again later.
@@ -17,15 +18,68 @@ use crate::sealed::{KeySealer, Sealed};
 /// What every token starts with.
 pub const TOKEN_PREFIX: &str = "kns_";
 
-/// What the owner chose to show.
+/// The most links one client can have.
+pub const MAX_PER_CLIENT: i64 = 10;
+
+/// The longest label, in characters.
+pub const LABEL_MAX: usize = 80;
+
+/// A part of the page a link can show.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Section {
+    /// The tasks with a running timer.
+    Working,
+    /// The month's tasks and time, with amounts when the link shows them.
+    Month,
+    /// The client's monthly goals, against the month's time.
+    Goals,
+}
+
+impl Section {
+    pub const ALL: [Section; 3] = [Section::Working, Section::Month, Section::Goals];
+
+    /// The name stored and sent.
+    pub fn name(self) -> &'static str {
+        match self {
+            Section::Working => "working",
+            Section::Month => "month",
+            Section::Goals => "goals",
+        }
+    }
+
+    pub fn parse(name: &str) -> Option<Section> {
+        Section::ALL.into_iter().find(|s| s.name() == name)
+    }
+}
+
+/// What the owner chose for a link.
 #[derive(Debug, Clone)]
 pub struct Choices {
+    /// What the owner calls the link; never on the page.
+    pub label: String,
+    /// At least one, each once.
+    pub sections: Vec<Section>,
+    /// Amounts in the month section.
     pub show_amounts: bool,
-    pub show_goals: bool,
     /// The earliest month the page shows, YYYY-MM.
     pub start_month: String,
     /// The IANA zone months are counted in.
     pub timezone: String,
+}
+
+impl Choices {
+    pub fn shows(&self, section: Section) -> bool {
+        self.sections.contains(&section)
+    }
+
+    fn section_names(&self) -> Vec<String> {
+        self.sections.iter().map(|s| s.name().to_string()).collect()
+    }
+}
+
+/// The sections stored as `names`; a name this server does not know is left out.
+fn sections_of(names: &[String]) -> Vec<Section> {
+    names.iter().filter_map(|n| Section::parse(n)).collect()
 }
 
 /// A link as its owner's list shows it. `url` is `None` when the token no
@@ -33,10 +87,12 @@ pub struct Choices {
 /// the link and makes a new one.
 #[derive(Debug, Serialize)]
 pub struct LinkRow {
+    pub id: String,
     pub client_id: String,
+    pub label: String,
     pub url: Option<String>,
+    pub sections: Vec<String>,
     pub show_amounts: bool,
-    pub show_goals: bool,
     pub start_month: String,
     pub timezone: String,
     pub created_at: String,
@@ -72,8 +128,8 @@ pub fn link_url(web_app_origin: &str, token: &str) -> String {
 }
 
 /// What the token's seal is bound to: moved to another row, it does not open.
-fn sealed_as(client_id: &str) -> String {
-    format!("share:{client_id}")
+fn sealed_as(link_id: &str) -> String {
+    format!("share:{link_id}")
 }
 
 fn stamp(at: DateTime<Utc>) -> String {
@@ -82,11 +138,13 @@ fn stamp(at: DateTime<Utc>) -> String {
 
 /// The stored fields of a row, before its token is opened.
 struct Stored {
+    id: String,
     client_id: String,
+    label: String,
     token_nonce: Vec<u8>,
     token_sealed: Vec<u8>,
+    sections: Vec<String>,
     show_amounts: bool,
-    show_goals: bool,
     start_month: String,
     timezone: String,
     created_at: DateTime<Utc>,
@@ -99,14 +157,16 @@ fn row(stored: Stored, user: &str, sealer: &KeySealer, web_app_origin: &str) -> 
         ciphertext: stored.token_sealed,
     };
     let url = sealer
-        .open(user, &sealed_as(&stored.client_id), &sealed)
+        .open(user, &sealed_as(&stored.id), &sealed)
         .ok()
         .map(|token| link_url(web_app_origin, &token));
     LinkRow {
+        id: stored.id,
         client_id: stored.client_id,
+        label: stored.label,
         url,
+        sections: stored.sections,
         show_amounts: stored.show_amounts,
-        show_goals: stored.show_goals,
         start_month: stored.start_month,
         timezone: stored.timezone,
         created_at: stamp(stored.created_at),
@@ -114,9 +174,9 @@ fn row(stored: Stored, user: &str, sealer: &KeySealer, web_app_origin: &str) -> 
     }
 }
 
-/// `user`'s link to `client_id` with `choices`: a new one, or the existing
-/// one with its token unchanged, so a link already sent keeps working.
-pub async fn save(
+/// A new link of `user` to `client_id`, with a new token. The caller checks
+/// that the client is the user's.
+pub async fn create(
     pool: &PgPool,
     (sealer, web_app_origin): (&KeySealer, &str),
     user: &str,
@@ -124,46 +184,78 @@ pub async fn save(
     choices: &Choices,
 ) -> Result<LinkRow, SaveError> {
     let token = random_token(TOKEN_PREFIX).map_err(SaveError::Random)?;
-    let sealed = sealer.seal(user, &sealed_as(client_id), &token);
     let id = uuid::Uuid::new_v4().to_string();
+    let sealed = sealer.seal(user, &sealed_as(&id), &token);
+    // counted in the insert itself; two requests at the very same moment may
+    // still pass the limit by one, which is harmless
     let stored = sqlx::query_as!(
         Stored,
-        "INSERT INTO share_links (id, user_id, client_id, token_hash, token_nonce, token_sealed,
-                                  show_amounts, show_goals, start_month, timezone)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-         ON CONFLICT (user_id, client_id) DO UPDATE SET
-           show_amounts = EXCLUDED.show_amounts,
-           show_goals = EXCLUDED.show_goals,
-           start_month = EXCLUDED.start_month,
-           timezone = EXCLUDED.timezone
-         RETURNING client_id, token_nonce, token_sealed, show_amounts, show_goals,
+        "INSERT INTO share_links (id, user_id, client_id, label, token_hash, token_nonce,
+                                  token_sealed, sections, show_amounts, start_month, timezone)
+         SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
+         WHERE (SELECT count(*) FROM share_links WHERE user_id = $2 AND client_id = $3) < $12
+         RETURNING id, client_id, label, token_nonce, token_sealed, sections, show_amounts,
                    start_month, timezone, created_at, last_viewed_at",
         id,
         user,
         client_id,
+        choices.label,
         &hash(&token)[..],
         sealed.nonce,
         sealed.ciphertext,
+        &choices.section_names()[..],
         choices.show_amounts,
-        choices.show_goals,
         choices.start_month,
         choices.timezone,
+        MAX_PER_CLIENT,
     )
-    .fetch_one(pool)
+    .fetch_optional(pool)
     .await
     .map_err(SaveError::Database)?;
+    let stored = stored.ok_or(SaveError::Full)?;
     Ok(row(stored, user, sealer, web_app_origin))
 }
 
-/// Why no link was saved.
+/// Why no link was made.
 #[derive(Debug)]
 pub enum SaveError {
+    /// The client has `MAX_PER_CLIENT` links already.
+    Full,
     /// No random bytes to make a token from.
     Random(getrandom::Error),
     Database(sqlx::Error),
 }
 
-/// `user`'s links to clients that still exist.
+/// `user`'s link `id` with new `choices`; its token stays, so a link already
+/// sent keeps working. `None` when the user has no such link.
+pub async fn update(
+    pool: &PgPool,
+    (sealer, web_app_origin): (&KeySealer, &str),
+    user: &str,
+    id: &str,
+    choices: &Choices,
+) -> Result<Option<LinkRow>, sqlx::Error> {
+    let stored = sqlx::query_as!(
+        Stored,
+        "UPDATE share_links SET label = $3, sections = $4, show_amounts = $5,
+                                start_month = $6, timezone = $7
+         WHERE user_id = $1 AND id = $2
+         RETURNING id, client_id, label, token_nonce, token_sealed, sections, show_amounts,
+                   start_month, timezone, created_at, last_viewed_at",
+        user,
+        id,
+        choices.label,
+        &choices.section_names()[..],
+        choices.show_amounts,
+        choices.start_month,
+        choices.timezone,
+    )
+    .fetch_optional(pool)
+    .await?;
+    Ok(stored.map(|s| row(s, user, sealer, web_app_origin)))
+}
+
+/// `user`'s links to clients that still exist, oldest first.
 pub async fn list(
     pool: &PgPool,
     (sealer, web_app_origin): (&KeySealer, &str),
@@ -171,8 +263,8 @@ pub async fn list(
 ) -> Result<Vec<LinkRow>, sqlx::Error> {
     let stored = sqlx::query_as!(
         Stored,
-        "SELECT s.client_id, s.token_nonce, s.token_sealed, s.show_amounts, s.show_goals,
-                s.start_month, s.timezone, s.created_at, s.last_viewed_at
+        "SELECT s.id, s.client_id, s.label, s.token_nonce, s.token_sealed, s.sections,
+                s.show_amounts, s.start_month, s.timezone, s.created_at, s.last_viewed_at
          FROM share_links s
          JOIN clients c ON c.id = s.client_id AND c.user_id = s.user_id AND c.deleted_at IS NULL
          WHERE s.user_id = $1
@@ -187,13 +279,13 @@ pub async fn list(
         .collect())
 }
 
-/// Deletes `user`'s link to `client_id`; false when there is none. The token
-/// stops working at once.
-pub async fn revoke(pool: &PgPool, user: &str, client_id: &str) -> Result<bool, sqlx::Error> {
+/// Deletes `user`'s link `id`; false when there is none. Its token stops
+/// working at once; the client's other links keep working.
+pub async fn revoke(pool: &PgPool, user: &str, id: &str) -> Result<bool, sqlx::Error> {
     let done = sqlx::query!(
-        "DELETE FROM share_links WHERE user_id = $1 AND client_id = $2",
+        "DELETE FROM share_links WHERE user_id = $1 AND id = $2",
         user,
-        client_id,
+        id,
     )
     .execute(pool)
     .await?;
@@ -219,7 +311,7 @@ pub async fn forget_deleted_clients(
 /// The link `token` opens, if any.
 pub async fn lookup(pool: &PgPool, token: &str) -> Result<Option<Found>, sqlx::Error> {
     let found = sqlx::query!(
-        "SELECT id, user_id, client_id, show_amounts, show_goals, start_month, timezone
+        "SELECT id, user_id, client_id, label, sections, show_amounts, start_month, timezone
          FROM share_links WHERE token_hash = $1",
         &hash(token)[..],
     )
@@ -230,8 +322,9 @@ pub async fn lookup(pool: &PgPool, token: &str) -> Result<Option<Found>, sqlx::E
         user_id: r.user_id,
         client_id: r.client_id,
         choices: Choices {
+            label: r.label,
+            sections: sections_of(&r.sections),
             show_amounts: r.show_amounts,
-            show_goals: r.show_goals,
             start_month: r.start_month,
             timezone: r.timezone,
         },
@@ -285,6 +378,15 @@ mod tests {
         assert!(!crate::api_keys::looks_like_key(&token), "{token}");
         let key = crate::api_keys::generate().unwrap();
         assert!(!looks_like_token(&key), "{key}");
+    }
+
+    #[test]
+    fn sections_read_back_by_name_and_unknown_names_are_left_out() {
+        for section in Section::ALL {
+            assert_eq!(Section::parse(section.name()), Some(section));
+        }
+        let names = ["goals", "calendar", "working"].map(String::from);
+        assert_eq!(sections_of(&names), vec![Section::Goals, Section::Working]);
     }
 
     #[test]

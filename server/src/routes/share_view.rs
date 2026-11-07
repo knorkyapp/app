@@ -3,8 +3,12 @@
 //! path, so it reaches no log.
 //!
 //! The answer is built from the fixed structs below, never from raw rows, so
-//! a new column cannot leak by accident. Notes, tags, rates and ids are not in
-//! them. Amounts and goals are left out unless the owner chose to show them.
+//! a new column cannot leak by accident. Notes, tags, rates, ids and the
+//! link's label are not in them. Only the link's sections are read and sent:
+//! `working_now` for "working", and `report` for "month" or "goals", with its
+//! tasks only for "month", amounts only when the link shows them too, and
+//! goals only for "goals". A link with neither "month" nor "goals" ignores
+//! `month`.
 //!
 //! Every link that does not work answers the same `404`: unknown, revoked, for
 //! a deleted client, or of an account whose plan has no `client-share`. A
@@ -29,7 +33,7 @@ use crate::ops::limits::client_ip;
 use crate::ops::reads;
 use crate::ops::totals::timezone;
 use crate::rest::auth::bearer;
-use crate::share_links::{self, Found, Working};
+use crate::share_links::{self, Choices, Found, Section, Working};
 use crate::AppState;
 
 const GONE: &str = "this link does not work";
@@ -45,19 +49,31 @@ pub struct ViewQuery {
 struct View {
     client: String,
     color: String,
+    /// Only for the "working" section.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    working_now: Option<Vec<Working>>,
+    /// Only for the "month" or "goals" section.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    report: Option<Report>,
+}
+
+/// One month of the client's time.
+#[derive(Debug, Serialize)]
+struct Report {
     /// The month shown, and the first and last the page can go to.
     month: String,
     first_month: String,
     last_month: String,
-    working_now: Vec<Working>,
     tracked_ms: i64,
-    /// Only when the owner shows amounts.
+    /// Only when the link shows the month with amounts.
     #[serde(skip_serializing_if = "Option::is_none")]
     amount_cents: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     currency: Option<String>,
-    tasks: Vec<ViewTask>,
-    /// Only when the owner shows goals.
+    /// Only for the "month" section.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    tasks: Option<Vec<ViewTask>>,
+    /// Only for the "goals" section.
     #[serde(skip_serializing_if = "Option::is_none")]
     goals: Option<Vec<ViewGoal>>,
 }
@@ -134,39 +150,38 @@ fn months(
     (start <= month && month <= last).then_some((month, last))
 }
 
-fn view_of(
-    (client, color): (String, String),
-    report: Option<ClientMonth>,
-    working_now: Vec<Working>,
+/// The report of `month`, with only what `choices` shows.
+fn report_of(
+    month_report: Option<ClientMonth>,
     goals: Option<Vec<ViewGoal>>,
-    show_amounts: bool,
+    choices: &Choices,
     (month, first, last): (NaiveDate, NaiveDate, NaiveDate),
-) -> View {
+) -> Report {
     let key = |m: NaiveDate| m.format("%Y-%m").to_string();
-    let (tracked_ms, amount, currency, tasks) = match report {
+    let show_tasks = choices.shows(Section::Month);
+    let show_amounts = show_tasks && choices.show_amounts;
+    let (tracked_ms, amount, currency, tasks) = match month_report {
         Some(r) => (r.ms, r.earned_cents, Some(r.currency), r.tasks),
         None => (0, 0, None, Vec::new()),
     };
-    View {
-        client,
-        color,
+    let tasks = tasks
+        .into_iter()
+        .map(|t| ViewTask {
+            task: t.task,
+            project: t.project,
+            identifier: t.identifier,
+            tracked_ms: t.ms,
+            amount_cents: show_amounts.then_some(t.earned_cents),
+        })
+        .collect();
+    Report {
         month: key(month),
         first_month: key(first),
         last_month: key(last),
-        working_now,
         tracked_ms,
         amount_cents: show_amounts.then_some(amount),
         currency: currency.filter(|_| show_amounts),
-        tasks: tasks
-            .into_iter()
-            .map(|t| ViewTask {
-                task: t.task,
-                project: t.project,
-                identifier: t.identifier,
-                tracked_ms: t.ms,
-                amount_cents: show_amounts.then_some(t.earned_cents),
-            })
-            .collect(),
+        tasks: show_tasks.then_some(tasks),
         goals,
     }
 }
@@ -241,22 +256,52 @@ enum Loaded {
 async fn load(state: &AppState, link: &Found, asked: Option<&str>) -> Result<Loaded, sqlx::Error> {
     let pool = &state.pool;
     let (user, client_id) = (link.user_id.as_str(), link.client_id.as_str());
-    let Some(client) = client_label(pool, user, client_id).await? else {
+    let choices = &link.choices;
+    let Some((client, color)) = client_label(pool, user, client_id).await? else {
         return Ok(Loaded::Gone);
     };
+    let working_now = if choices.shows(Section::Working) {
+        Some(share_links::working_now(pool, user, client_id).await?)
+    } else {
+        None
+    };
+    let report = if choices.shows(Section::Month) || choices.shows(Section::Goals) {
+        match load_report(pool, user, client_id, choices, asked).await? {
+            Some(report) => Some(report),
+            None => return Ok(Loaded::BadMonth),
+        }
+    } else {
+        None
+    };
+    Ok(Loaded::View(Box::new(View {
+        client,
+        color,
+        working_now,
+        report,
+    })))
+}
+
+/// The report of the month `asked` for; `None` when the link does not show
+/// that month.
+async fn load_report(
+    pool: &sqlx::PgPool,
+    user: &str,
+    client_id: &str,
+    choices: &Choices,
+    asked: Option<&str>,
+) -> Result<Option<Report>, sqlx::Error> {
     // both were checked when the link was saved
     let (Ok(tz), Ok(start)) = (
-        timezone(&link.choices.timezone),
-        month_start("start_month", &link.choices.start_month),
+        timezone(&choices.timezone),
+        month_start("start_month", &choices.start_month),
     ) else {
-        return Ok(Loaded::Gone);
+        return Ok(None);
     };
     let Some((month, last)) = months(asked, start, Utc::now(), tz) else {
-        return Ok(Loaded::BadMonth);
+        return Ok(None);
     };
-    let report = earnings::client_month(pool, user, client_id, month, tz).await?;
-    let working = share_links::working_now(pool, user, client_id).await?;
-    let goals = if link.choices.show_goals {
+    let month_report = earnings::client_month(pool, user, client_id, month, tz).await?;
+    let goals = if choices.shows(Section::Goals) {
         let rows = reads::goals_by_client(pool, user, Some(client_id)).await?;
         Some(
             rows.into_iter()
@@ -269,14 +314,12 @@ async fn load(state: &AppState, link: &Found, asked: Option<&str>) -> Result<Loa
     } else {
         None
     };
-    Ok(Loaded::View(Box::new(view_of(
-        client,
-        report,
-        working,
+    Ok(Some(report_of(
+        month_report,
         goals,
-        link.choices.show_amounts,
+        choices,
         (month, start, last),
-    ))))
+    )))
 }
 
 /// A live client's name and colour.
