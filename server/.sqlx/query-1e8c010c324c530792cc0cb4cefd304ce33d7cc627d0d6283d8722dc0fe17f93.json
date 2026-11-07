@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM share_links s WHERE s.user_id = $1 AND NOT EXISTS (            SELECT 1 FROM clients c            WHERE c.user_id = s.user_id AND c.id = s.client_id AND c.deleted_at IS NULL)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1e8c010c324c530792cc0cb4cefd304ce33d7cc627d0d6283d8722dc0fe17f93"
+}

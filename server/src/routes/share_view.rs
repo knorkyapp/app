@@ -9,7 +9,9 @@
 //! Every link that does not work answers the same `404`: unknown, revoked, for
 //! a deleted client, or of an account whose plan has no `client-share`. A
 //! stranger learns nothing about which it is. Bad tokens are limited per
-//! address; `400` for a month outside what the link shows.
+//! address, and an address over its limit gets `429` for a minute whatever
+//! token it sends; `400` for a month outside what the link shows. Every
+//! answer says `Cache-Control: no-store` and `X-Robots-Tag: noindex`.
 
 use std::net::SocketAddr;
 
@@ -169,29 +171,55 @@ fn view_of(
     }
 }
 
+/// `answer` marked as not for caches or search engines: every answer of this
+/// route, refusals too.
+fn private(answer: Response) -> Response {
+    (
+        [
+            (header::CACHE_CONTROL, "no-store"),
+            (NOT_INDEXED, "noindex"),
+        ],
+        answer,
+    )
+        .into_response()
+}
+
+fn too_many() -> Response {
+    (
+        StatusCode::TOO_MANY_REQUESTS,
+        Json(json!({ "error": "too many requests; slow down" })),
+    )
+        .into_response()
+}
+
 pub async fn view(
     State(state): State<AppState>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     Query(query): Query<ViewQuery>,
 ) -> Response {
-    let link = match working_link(&state, &headers).await {
+    private(answer(&state, peer, &headers, query.month.as_deref()).await)
+}
+
+async fn answer(
+    state: &AppState,
+    peer: SocketAddr,
+    headers: &HeaderMap,
+    month: Option<&str>,
+) -> Response {
+    // an address over its limit is refused before its token is looked at,
+    // so guessing on past the limit finds nothing
+    let ip = client_ip(headers, peer, state.trust_proxy_header);
+    if state.limits.address_blocked(ip) {
+        return too_many();
+    }
+    let link = match working_link(state, headers).await {
         Ok(Some(link)) => link,
-        Ok(None) => {
-            let ip = client_ip(&headers, peer, state.trust_proxy_header);
-            if !state.limits.address_allowed(ip) {
-                return (
-                    StatusCode::TOO_MANY_REQUESTS,
-                    Json(json!({ "error": "too many requests; slow down" })),
-                )
-                    .into_response();
-            }
-            return gone();
-        }
+        Ok(None) if state.limits.address_allowed(ip) => return gone(),
+        Ok(None) => return too_many(),
         Err(err) => return internal(&err),
     };
-    let found = load(&state, &link, query.month.as_deref()).await;
-    let answer = match found {
+    let answer = match load(state, &link, month).await {
         Ok(Loaded::View(view)) => view,
         Ok(Loaded::Gone) => return gone(),
         Ok(Loaded::BadMonth) => return bad_month(),
@@ -201,14 +229,7 @@ pub async fn view(
         // the page may still show; only the "last viewed" date lags
         tracing::warn!(error = %err, "share page: could not note the view");
     }
-    (
-        [
-            (header::CACHE_CONTROL, "no-store"),
-            (NOT_INDEXED, "noindex"),
-        ],
-        Json(answer),
-    )
-        .into_response()
+    Json(answer).into_response()
 }
 
 enum Loaded {

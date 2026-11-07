@@ -465,8 +465,15 @@ fn parse<T: for<'de> Deserialize<'de>>(body: &str) -> Result<T, ApiError> {
 /// True for a path under `/integrations/`, for `/account/api-keys` and
 /// `/account/share-links`, and for one item below either: the only routes the
 /// frontend may reach through `integrations`.
+///
+/// Only letters, digits, `-`, `_`, `.` and `/`, and no `.` or `..` segment:
+/// the URL parser would turn `%2e%2e` or a `\` into a step up, past these
+/// routes to the sync ones.
 fn account_path(path: &str) -> bool {
-    if path.contains("..") || !path.chars().all(|c| c.is_ascii_graphic()) {
+    let plain = path
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '/'));
+    if !plain || path.split('/').any(|segment| matches!(segment, "." | "..")) {
         return false;
     }
     if let Some(under) = path.strip_prefix("/integrations/") {
@@ -909,6 +916,14 @@ mod tests {
             "/integrations/",
             "/integrations/../sync/data",
             "/integrations/linear key",
+            "/integrations/%2e%2e/sync/token",
+            "/integrations/%2E%2E/sync/upload",
+            "/integrations/.%2e/sync/data",
+            "/integrations/linear/..",
+            "/integrations/./linear",
+            "/integrations/..\\sync\\data",
+            "/integrations/linear?x=1",
+            "/integrations/linear#x",
         ] {
             let err = api.integrations("GET", path, None).await.unwrap_err();
             assert!(matches!(err, ApiError::Refused(400, _)), "{path}: {err:?}");
@@ -979,6 +994,8 @@ mod tests {
             "/account/share-links/",
             "/account/share-links/a/b",
             "/account/share-links/../../sync/data",
+            "/account/share-links/%2e%2e",
+            "/account/api-keys/%2F",
             "/share",
         ] {
             let err = api.integrations("GET", path, None).await.unwrap_err();

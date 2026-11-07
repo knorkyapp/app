@@ -179,6 +179,10 @@ async fn run(
                 .and_then(Value::as_str);
             let after = rules::deleted_at_after(&adjusted, current.as_ref());
             cascade::after_write(conn, ctx, &trigger, before, after.as_deref()).await?;
+            if matches!(adjusted.table, "clients" | "workspaces") {
+                // a deleted client's link stops working with it
+                crate::share_links::forget_deleted_clients(conn, ctx.user_id).await?;
+            }
             if deletes_task {
                 let parent = current
                     .as_ref()

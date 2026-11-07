@@ -234,6 +234,11 @@ whose addresses are built in (`src/config/hosted.ts`). A build with only some
 of them offers only "use my own server", because a half-configured build
 fails later and much less clearly.
 
+Client share links need such a build. A link opens the `/share` page of the
+web app your server lists first in `CORS_ALLOWED_ORIGINS`, and that page asks
+the API address the web app was built with. The hosted web app asks the
+hosted server, so it cannot show your server's links.
+
 A build for your own server sends no usage statistics or error reports, and
 Settings → General does not offer them. To collect them in a PostHog project
 of your own, add its project token, and its address outside the EU:

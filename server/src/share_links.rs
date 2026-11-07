@@ -9,7 +9,7 @@
 
 use chrono::{DateTime, SecondsFormat, Utc};
 use serde::Serialize;
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 
 use crate::api_keys::{has_token_shape, hash, random_token};
 use crate::sealed::{KeySealer, Sealed};
@@ -198,6 +198,22 @@ pub async fn revoke(pool: &PgPool, user: &str, client_id: &str) -> Result<bool, 
     .execute(pool)
     .await?;
     Ok(done.rows_affected() == 1)
+}
+
+/// Deletes `user`'s links to clients that are deleted or gone, inside the
+/// upload that deleted them. A client brought back later gets no working
+/// link with it: its owner makes a new one.
+pub async fn forget_deleted_clients(
+    conn: &mut PgConnection,
+    user: &str,
+) -> Result<u64, sqlx::Error> {
+    let done = sqlx::query!(
+        "DELETE FROM share_links s WHERE s.user_id = $1 AND NOT EXISTS (            SELECT 1 FROM clients c            WHERE c.user_id = s.user_id AND c.id = s.client_id AND c.deleted_at IS NULL)",
+        user,
+    )
+    .execute(conn)
+    .await?;
+    Ok(done.rows_affected())
 }
 
 /// The link `token` opens, if any.
