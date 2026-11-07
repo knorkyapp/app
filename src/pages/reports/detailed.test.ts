@@ -462,14 +462,22 @@ describe('Report entry fetching', () => {
   })
 })
 
+/** Opens the views menu and applies its first view. The menu is a popup at
+ *  the end of the page, not inside the report's own element. */
+async function pickSavedView(wrapper: Awaited<ReturnType<typeof mountReport>>) {
+  await wrapper.find('[data-test="views-toggle"]').trigger('click')
+  await flushPromises()
+  const views = document.querySelectorAll<HTMLElement>('[data-test="saved-view"]')
+  views[views.length - 1]?.click()
+}
+
 describe('Saved views on the report page', () => {
   it('applies a saved view by writing it into the URL rather than local state', async () => {
     const wrapper = await mountReport({
       route: { from: '2026-08-01T00:00:00.000Z', to: '2026-09-01T00:00:00.000Z', group: 'client' },
       withSavedView: true,
     })
-    await wrapper.find('[data-test="views-toggle"]').trigger('click')
-    await wrapper.find('[data-test="saved-view"]').trigger('click')
+    await pickSavedView(wrapper)
     await flushPromises()
 
     expect(router.currentRoute.value.query.from).toBe('2020-01-01T00:00:00.000Z')
@@ -491,8 +499,7 @@ describe('Saved views on the report page', () => {
     expect(crumbs.items.map((c) => c.label)).toEqual(['Reports', 'Detailed report'])
     expect(crumbs.items[0].to).toBe('/reports')
 
-    await wrapper.find('[data-test="views-toggle"]').trigger('click')
-    await wrapper.find('[data-test="saved-view"]').trigger('click')
+    await pickSavedView(wrapper)
     await flushPromises()
 
     expect(crumbs.items.map((c) => c.label)).toEqual([
@@ -506,8 +513,7 @@ describe('Saved views on the report page', () => {
 
   it('drops the view crumb once the report no longer matches any saved view', async () => {
     const wrapper = await mountReport({ route: { group: 'client' }, withSavedView: true })
-    await wrapper.find('[data-test="views-toggle"]').trigger('click')
-    await wrapper.find('[data-test="saved-view"]').trigger('click')
+    await pickSavedView(wrapper)
     await flushPromises()
 
     // any change to the report is a change away from the saved view; the view

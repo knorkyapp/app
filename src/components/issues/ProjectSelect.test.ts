@@ -173,7 +173,7 @@ describe('ProjectSelect', () => {
     })
     const wrapper = mountAttached(Empty)
     await settle()
-    await field(wrapper).trigger('click')
+    await wrapper.get('[data-test="issue-project"]').trigger('click')
     await settle()
     const text = list()?.textContent ?? ''
     expect(text).toContain(i18n.global.t('issues.noProjects'))

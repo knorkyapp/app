@@ -12,9 +12,7 @@ template 150, script 200, style 150 lines, blank lines not counted. A
 component that would grow past one is split first: child components for parts
 of the template and their styles, composables (`src/composables/`) for logic.
 
-Files that were over the limits before the rule are listed in `.eslintrc.cjs`,
-where they only warn. When a change touches one of them, split it in the same
-piece of work and remove it from that list. Never add a file to it.
+No file is exempt: never add a warn-only exception for one.
 
 ## Every word the app shows is translated
 
