@@ -1,15 +1,10 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { enableAutoUnmount } from '@vue/test-utils'
+import { describe, it, expect, beforeEach } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useSyncStore, type SyncStatusView } from '@/stores/sync'
 import SyncPendingDialog from './SyncPendingDialog.vue'
-import { mountAttached, pressEscape, pressTab, settle } from './ui/dialogTesting'
+import { cleanUpAfterEach, mountAttached, pressEscape, pressTab, settle } from './ui/dialogTesting'
 
-// A dialog left mounted would still answer Escape and hold the focus.
-enableAutoUnmount(afterEach)
-afterEach(() => {
-  document.body.innerHTML = ''
-})
+cleanUpAfterEach()
 
 const ONLINE: SyncStatusView = {
   state: 'online',

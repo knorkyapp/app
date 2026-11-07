@@ -1,14 +1,16 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
+import { describe, expect, it, vi } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
 import InvoiceContactSearchModal from './InvoiceContactSearchModal.vue'
-import { mountAttached, pressEscape, pressTab, settle } from '@/components/ui/dialogTesting'
+import {
+  cleanUpAfterEach,
+  mountAttached,
+  pressEscape,
+  pressTab,
+  settle,
+} from '@/components/ui/dialogTesting'
 import { lexwareProvider } from '@/integrations/lexware/provider'
 
-// A dialog left mounted would still answer Escape and hold the focus.
-enableAutoUnmount(afterEach)
-afterEach(() => {
-  document.body.innerHTML = ''
-})
+cleanUpAfterEach()
 
 const searchContacts = vi.fn()
 vi.mock('@/integrations/lexware/contacts', () => ({

@@ -1,15 +1,20 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
+import { describe, it, expect, beforeEach } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { useTasksStore } from '@/stores/tasks'
 import { useProjectsStore } from '@/stores/projects'
 import { useClientsStore } from '@/stores/clients'
 import { i18n } from '@/i18n'
 import TaskPickerModal from './TaskPickerModal.vue'
-import { mountAttached, pressEscape, pressTab, settle } from '@/components/ui/dialogTesting'
+import {
+  cleanUpAfterEach,
+  mountAttached,
+  pressEscape,
+  pressTab,
+  settle,
+} from '@/components/ui/dialogTesting'
 
-// A dialog left mounted would still answer Escape and hold the focus.
-enableAutoUnmount(afterEach)
+cleanUpAfterEach()
 import type { Client, Project, Task } from '@/domain/types'
 
 function task(id: string, title: string, done = false): Task {
@@ -208,10 +213,6 @@ describe('TaskPickerModal', () => {
 })
 
 describe('TaskPickerModal, keyboard', () => {
-  afterEach(() => {
-    document.body.innerHTML = ''
-  })
-
   async function openFrom(opener: HTMLElement) {
     document.body.appendChild(opener)
     opener.focus()

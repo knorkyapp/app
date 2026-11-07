@@ -1,14 +1,13 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { useAccountStore, type Account } from '@/stores/account'
 import { useToastsStore } from '@/stores/toasts'
 import type { FeedbackPayload } from '@/feedback/send'
 import FeedbackDialog from './FeedbackDialog.vue'
-import { pressEscape, pressTab, settle } from './ui/dialogTesting'
+import { cleanUpAfterEach, pressEscape, pressTab, settle } from './ui/dialogTesting'
 
-// A dialog left mounted would still answer Escape and hold the focus.
-enableAutoUnmount(afterEach)
+cleanUpAfterEach()
 
 const sent: FeedbackPayload[] = []
 let refuse: 'unreachable' | 'refused' | null = null
@@ -122,10 +121,6 @@ describe('FeedbackDialog', () => {
 })
 
 describe('FeedbackDialog, keyboard', () => {
-  afterEach(() => {
-    document.body.innerHTML = ''
-  })
-
   it('is a dialog named by its title, with the cursor in the message box', async () => {
     const wrapper = mountAs(null)
     await settle()

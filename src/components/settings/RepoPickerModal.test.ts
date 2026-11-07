@@ -1,13 +1,14 @@
-import { describe, it, expect, afterEach } from 'vitest'
-import { enableAutoUnmount } from '@vue/test-utils'
+import { describe, it, expect } from 'vitest'
 import RepoPickerModal from './RepoPickerModal.vue'
-import { mountAttached, pressEscape, pressTab, settle } from '@/components/ui/dialogTesting'
+import {
+  cleanUpAfterEach,
+  mountAttached,
+  pressEscape,
+  pressTab,
+  settle,
+} from '@/components/ui/dialogTesting'
 
-// A dialog left mounted would still answer Escape and hold the focus.
-enableAutoUnmount(afterEach)
-afterEach(() => {
-  document.body.innerHTML = ''
-})
+cleanUpAfterEach()
 
 function repo(fullName: string, over: Record<string, unknown> = {}) {
   return { fullName, updatedAt: '2026-08-01T00:00:00.000Z', private: false, ...over }

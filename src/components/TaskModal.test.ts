@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { flushPromises, enableAutoUnmount } from '@vue/test-utils'
+import { flushPromises } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { setActivePinia, createPinia } from 'pinia'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
@@ -16,11 +16,10 @@ import {
 } from '@/integrations/issues/types'
 import { LOOKUP_DEBOUNCE_MS } from '@/integrations/issues/useIssueLookup'
 import TaskModal from './TaskModal.vue'
-import { pressEscape, pressTab, settle, mountAttached } from './ui/dialogTesting'
+import { cleanUpAfterEach, mountAttached, pressEscape, pressTab, settle } from './ui/dialogTesting'
 import { page } from './ui/menuTesting'
 
-// A dialog left mounted would still answer Escape and hold the focus.
-enableAutoUnmount(afterEach)
+cleanUpAfterEach()
 import { defaultProjectId } from '@/domain/defaultProject'
 
 function workspace(id: string, name: string): Workspace {
@@ -739,9 +738,6 @@ describe('TaskModal, keyboard', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     __setRepository(createMemoryAdapter())
-  })
-  afterEach(() => {
-    document.body.innerHTML = ''
   })
 
   async function openFrom(opener: HTMLElement) {

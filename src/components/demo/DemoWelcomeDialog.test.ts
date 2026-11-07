@@ -1,8 +1,13 @@
-import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
-import { enableAutoUnmount } from '@vue/test-utils'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import DemoWelcomeDialog from './DemoWelcomeDialog.vue'
-import { mountAttached, pressEscape, pressTab, settle } from '@/components/ui/dialogTesting'
+import {
+  cleanUpAfterEach,
+  mountAttached,
+  pressEscape,
+  pressTab,
+  settle,
+} from '@/components/ui/dialogTesting'
 
 const tryOut = vi.fn()
 const tryWithDemo = vi.fn()
@@ -11,11 +16,7 @@ vi.mock('@/composables/useDemoMode', () => ({
   useDemoMode: () => ({ tryOut, tryWithDemo, signIn }),
 }))
 
-// A dialog left mounted would still answer Escape and hold the focus.
-enableAutoUnmount(afterEach)
-afterEach(() => {
-  document.body.innerHTML = ''
-})
+cleanUpAfterEach()
 beforeEach(() => {
   setActivePinia(createPinia())
   tryOut.mockReset()

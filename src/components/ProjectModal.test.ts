@@ -1,11 +1,9 @@
 import { describe, it, expect, afterEach } from 'vitest'
-import { enableAutoUnmount } from '@vue/test-utils'
 import { i18n } from '@/i18n'
 import ProjectModal from './ProjectModal.vue'
-import { pressEscape, pressTab, settle, mountAttached } from './ui/dialogTesting'
+import { cleanUpAfterEach, mountAttached, pressEscape, pressTab, settle } from './ui/dialogTesting'
 
-// A dialog left mounted would still answer Escape and hold the focus.
-enableAutoUnmount(afterEach)
+cleanUpAfterEach()
 
 const initialLocale = i18n.global.locale.value
 afterEach(() => {
@@ -75,10 +73,6 @@ describe('ProjectModal', () => {
 })
 
 describe('ProjectModal, keyboard', () => {
-  afterEach(() => {
-    document.body.innerHTML = ''
-  })
-
   async function openFrom(opener: HTMLElement) {
     document.body.appendChild(opener)
     opener.focus()
