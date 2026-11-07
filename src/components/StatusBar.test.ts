@@ -49,9 +49,13 @@ describe('StatusBar', () => {
 
     const btn = wrapper.find('[data-test="toggle-sidebar"]')
     expect(btn.exists()).toBe(true)
+    // an icon alone: a screen reader needs its name, and it follows the state
+    const name = btn.attributes('aria-label')
+    expect(name).toBeTruthy()
 
     await btn.trigger('click')
     expect(settings.sidebarCollapsed).toBe(true)
+    expect(btn.attributes('aria-label')).not.toBe(name)
 
     await btn.trigger('click')
     expect(settings.sidebarCollapsed).toBe(false)

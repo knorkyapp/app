@@ -267,6 +267,7 @@ describe('AddDayTimeModal, keyboard', () => {
     cancel.focus()
     pressTab(cancel)
     expect(document.activeElement).toBe(wrapper.get('[data-test="add-day-time-close"]').element)
+    expect(wrapper.get('[data-test="add-day-time-close"]').attributes('aria-label')).toBe('Close')
     pressTab(wrapper.get('[data-test="add-day-time-close"]').element, { shift: true })
     expect(document.activeElement).toBe(cancel)
   })

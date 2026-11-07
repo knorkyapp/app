@@ -131,6 +131,7 @@ async function add() {
           type="button"
           class="icon"
           :title="$t('common.close')"
+          :aria-label="$t('common.close')"
           data-test="add-day-time-close"
           @click="emit('close')"
         >

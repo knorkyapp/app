@@ -39,6 +39,8 @@ describe('DayTasksModal', () => {
 
   it('emits close from the close button', async () => {
     const wrapper = mountModal([{ taskId: 't1', title: 'Build', ms: 2 * H }])
+    // an icon alone: a screen reader needs its name
+    expect(wrapper.get('[data-test="day-tasks-close"]').attributes('aria-label')).toBe('Close')
     await wrapper.find('[data-test="day-tasks-close"]').trigger('click')
     expect(wrapper.emitted('close')).toHaveLength(1)
   })
