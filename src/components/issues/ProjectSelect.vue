@@ -68,7 +68,9 @@ function nameOf(id: unknown): string {
         data-test="issue-project-list"
       >
         <ComboboxViewport>
-          <ComboboxEmpty class="project-empty">{{ $t('issues.noProjectMatch') }}</ComboboxEmpty>
+          <ComboboxEmpty class="project-empty" data-test="issue-project-empty">
+            {{ projects.length ? $t('issues.noProjectMatch') : $t('issues.noProjects') }}
+          </ComboboxEmpty>
           <ComboboxItem
             v-for="p in projects"
             :key="p.id"

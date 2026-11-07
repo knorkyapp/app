@@ -165,6 +165,21 @@ describe('ProjectSelect', () => {
     expect(document.activeElement).toBe(field(wrapper).element)
   })
 
+  it('says to create a project first when there is none at all', async () => {
+    const Empty = defineComponent({
+      components: { ProjectSelect },
+      setup: () => ({ projectId: ref('') }),
+      template: `<ProjectSelect v-model="projectId" :projects="[]" />`,
+    })
+    const wrapper = mountAttached(Empty)
+    await settle()
+    await field(wrapper).trigger('click')
+    await settle()
+    const text = list()?.textContent ?? ''
+    expect(text).toContain(i18n.global.t('issues.noProjects'))
+    expect(text).not.toContain(i18n.global.t('issues.noProjectMatch'))
+  })
+
   it('opens the whole list from the toggle and from a press on the field', async () => {
     const wrapper = await mountSelect()
     await wrapper.get('[data-test="issue-project-toggle"]').trigger('click')
