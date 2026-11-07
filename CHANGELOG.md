@@ -13,6 +13,12 @@ use it. Each release's notes are also its text on the releases page.
   account on the Pro plan.
 - The popup behind "Work today" now shows the client and project each task
   belongs to.
+- Smoother keyboard use in small places. Home and End work in the
+  workspace, client and project pickers. In the task picker they move the
+  cursor in what you typed, and the highlighted task stays when the pointer
+  leaves the list. Changing a task's time starts in the time field. Escape
+  in the new-tag field and in the saved views menu goes back one step, not
+  out of everything.
 - A workspace can stay out of today's total at the top, for a private workspace
   say. Turn off the switch beside its name in that popup, or "Include in daily
   total" in its settings. The popup still lists that work, dimmed, and reports
