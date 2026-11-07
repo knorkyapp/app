@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { mount as baseMount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { i18n } from '@/i18n'
 import { createMemoryAdapter, type MemoryRepository } from '@/storage/memoryAdapter'
@@ -9,6 +9,10 @@ import { useTaskFieldsStore } from '@/stores/taskFields'
 import { useToastsStore } from '@/stores/toasts'
 import type { Task } from '@/domain/types'
 import TaskFieldsSection from './TaskFieldsSection.vue'
+import { withTestRouter } from '@/components/ui/routerTesting'
+
+// what it renders asks for a router; a test that needs routes brings its own
+const mount = withTestRouter(baseMount)
 
 let repo: MemoryRepository
 

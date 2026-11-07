@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { flushPromises, enableAutoUnmount } from '@vue/test-utils'
-import { mountAttached } from '@/components/ui/dialogTesting'
+import { mountAttached as baseMountAttached } from '@/components/ui/dialogTesting'
 import { page } from '@/components/ui/menuTesting'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
@@ -21,6 +21,10 @@ import {
 } from '@/integrations/issues/types'
 import TaskDetails from './TaskDetails.vue'
 import type { Task } from '@/domain/types'
+import { withTestRouter } from '@/components/ui/routerTesting'
+
+// what it renders asks for a router; a test that needs routes brings its own
+const mountAttached = withTestRouter(baseMountAttached)
 
 // A dialog left mounted would still answer Escape and hold the focus.
 enableAutoUnmount(afterEach)

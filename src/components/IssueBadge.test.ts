@@ -1,9 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { mount as baseMount, flushPromises } from '@vue/test-utils'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import IssueBadge from './IssueBadge.vue'
 import type { TaskLink } from '@/storage/Repository'
 import { i18n } from '@/i18n'
+import { withTestRouter } from '@/components/ui/routerTesting'
+
+// what it renders asks for a router; a test that needs routes brings its own
+const mount = withTestRouter(baseMount)
 
 // Whether the gesture is taken over at all belongs to openExternalFromEvent and
 // is tested there; here we only care which gestures are routed to it.
