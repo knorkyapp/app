@@ -120,7 +120,9 @@ const open = ref(false)
 .app-menu.more-menu {
   min-width: 190px;
 }
-.more-item {
+/* Both classes, so it wins over the plain .app-menu-item whatever order the
+   two stylesheets load in. */
+.app-menu-item.more-item {
   display: flex;
   align-items: center;
   gap: var(--space-3);
