@@ -14,6 +14,8 @@ const props = defineProps<{
   modelValue: string
   options: PillOption[]
   placeholder?: string
+  /** What is picked, for screen readers; the placeholder when not given. */
+  label?: string
   testid?: string
 }>()
 const emit = defineEmits<{ 'update:modelValue': [string] }>()
@@ -24,6 +26,10 @@ const open = ref(false)
 const list = ref<HTMLElement | null>(null)
 
 const selected = computed(() => props.options.find((o) => o.id === props.modelValue) ?? null)
+
+// One Tab stop in the list: the chosen option, else the first. The arrow keys
+// move between the others.
+const tabStop = computed(() => selected.value?.id ?? props.options[0]?.id)
 
 function pick(id: string) {
   emit('update:modelValue', id)
@@ -41,14 +47,20 @@ function focusChosen(event: Event) {
   chosen.focus()
 }
 
-// The arrow keys move through the options, round from the last to the first.
+// The arrow keys move through the options, round from the last to the first;
+// Home and End go to the first and the last.
 function onListKey(event: KeyboardEvent) {
-  const step = { ArrowDown: 1, ArrowUp: -1 }[event.key]
-  if (!step) return
-  event.preventDefault()
   const els = optionEls()
   const at = els.indexOf(document.activeElement as HTMLElement)
-  els[(at + step + els.length) % els.length]?.focus()
+  const to = {
+    ArrowDown: (at + 1) % els.length,
+    ArrowUp: (at - 1 + els.length) % els.length,
+    Home: 0,
+    End: els.length - 1,
+  }[event.key]
+  if (to === undefined) return
+  event.preventDefault()
+  els[to]?.focus()
 }
 </script>
 
@@ -62,6 +74,7 @@ function onListKey(event: KeyboardEvent) {
           :class="{ open }"
           :data-test="testid"
           :title="selected?.label ?? placeholder"
+          aria-haspopup="listbox"
         >
           <span v-if="selected?.color" class="dot" :style="{ background: selected.color }" />
           <span class="label" :class="{ placeholder: !selected }">
@@ -71,8 +84,14 @@ function onListKey(event: KeyboardEvent) {
         </button>
       </PopoverTrigger>
 
-      <AppPopoverContent :side-offset="6" @open-auto-focus="focusChosen">
-        <div ref="list" class="menu" role="listbox" @keydown="onListKey">
+      <AppPopoverContent class="pill-popover" :side-offset="6" @open-auto-focus="focusChosen">
+        <div
+          ref="list"
+          class="menu"
+          role="listbox"
+          :aria-label="label ?? placeholder"
+          @keydown="onListKey"
+        >
           <button
             v-for="o in options"
             :key="o.id"
@@ -81,6 +100,7 @@ function onListKey(event: KeyboardEvent) {
             :class="{ sel: o.id === modelValue }"
             role="option"
             :aria-selected="o.id === modelValue"
+            :tabindex="o.id === tabStop ? 0 : -1"
             :data-test="testid ? `${testid}-opt` : undefined"
             @click="pick(o.id)"
           >
@@ -155,8 +175,6 @@ function onListKey(event: KeyboardEvent) {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: 0 12px 30px rgba(15, 20, 35, 0.24);
-  transform-origin: var(--reka-popover-content-transform-origin);
-  animation: pop-in 0.12s ease;
 }
 .item {
   display: flex;
@@ -193,20 +211,45 @@ function onListKey(event: KeyboardEvent) {
   color: var(--primary);
 }
 
-@keyframes pop-in {
+/* The popup itself opens and closes with the motion, not the box inside it:
+   Reka keeps a closing popup on the page until its own animation ends. */
+:global(.pill-popover) {
+  transform-origin: var(--reka-popover-content-transform-origin);
+}
+:global(.pill-popover[data-state='open']) {
+  animation: pill-in 0.12s ease;
+}
+:global(.pill-popover[data-state='closed']) {
+  animation: pill-out 0.1s ease forwards;
+}
+@keyframes pill-in {
   from {
     opacity: 0;
     transform: scale(0.97) translateY(-4px);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .menu {
-    animation-name: fade-in;
+@keyframes pill-out {
+  to {
+    opacity: 0;
+    transform: scale(0.97) translateY(-4px);
   }
-  @keyframes fade-in {
-    from {
-      opacity: 0;
-    }
+}
+@media (prefers-reduced-motion: reduce) {
+  :global(.pill-popover[data-state='open']) {
+    animation-name: pill-fade-in;
+  }
+  :global(.pill-popover[data-state='closed']) {
+    animation-name: pill-fade-out;
+  }
+}
+@keyframes pill-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pill-fade-out {
+  to {
+    opacity: 0;
   }
 }
 </style>

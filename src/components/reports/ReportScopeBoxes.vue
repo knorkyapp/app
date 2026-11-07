@@ -20,18 +20,21 @@ const { workspaceOptions, clientOptions, projectOptions, showWorkspace } = useRe
       v-if="showWorkspace"
       :model-value="scope.workspaceId ?? ALL_ID"
       :options="workspaceOptions"
+      :label="$t('task.workspace')"
       testid="report-workspace"
       @update:model-value="emit('pick', 'workspace', $event)"
     />
     <SelectPill
       :model-value="scope.clientId ?? ALL_ID"
       :options="clientOptions"
+      :label="$t('task.client')"
       testid="report-client"
       @update:model-value="emit('pick', 'client', $event)"
     />
     <SelectPill
       :model-value="scope.projectId ?? ALL_ID"
       :options="projectOptions"
+      :label="$t('task.project')"
       testid="report-project"
       @update:model-value="emit('pick', 'project', $event)"
     />
