@@ -48,6 +48,9 @@ export function useSharePage(fetchImpl: typeof fetch = (...args) => fetch(...arg
   const token = window.location.hash.slice(1)
   const base = hostedConfig()?.apiUrl
   let timer: ReturnType<typeof setInterval> | undefined
+  // only the latest call's answer is shown: a refresh that set out before the
+  // reader paged to another month must not bring the old month back
+  let latest = 0
 
   function stop(): void {
     clearInterval(timer)
@@ -60,10 +63,12 @@ export function useSharePage(fetchImpl: typeof fetch = (...args) => fetch(...arg
       return
     }
     const query = month ? `?month=${encodeURIComponent(month)}` : ''
+    const call = ++latest
     try {
       const answer = await fetchImpl(`${base}/share${query}`, {
         headers: { Authorization: `Bearer ${token}` },
       })
+      if (call !== latest) return
       if (answer.status === 404) {
         state.value = 'gone'
         view.value = null
@@ -71,9 +76,12 @@ export function useSharePage(fetchImpl: typeof fetch = (...args) => fetch(...arg
         return
       }
       if (!answer.ok) throw new Error(`status ${answer.status}`)
-      view.value = (await answer.json()) as ShareView
+      const shown = (await answer.json()) as ShareView
+      if (call !== latest) return
+      view.value = shown
       state.value = 'ready'
     } catch (err) {
+      if (call !== latest) return
       log.warn('could not load the page', String(err))
       // what the page already shows stays; a refresh tries again
       if (!view.value) state.value = 'failed'

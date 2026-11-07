@@ -342,6 +342,69 @@ async fn the_answer_is_neither_cached_nor_indexed() {
             .unwrap();
     assert_eq!(response.headers()["cache-control"], "no-store");
     assert_eq!(response.headers()["x-robots-tag"], "noindex");
+
+    // refusals too
+    let wrong = format!("kns_{}", "a".repeat(40));
+    for (token, path, status) in [
+        (wrong.as_str(), "/share", StatusCode::NOT_FOUND),
+        (
+            token.as_str(),
+            "/share?month=1999-01",
+            StatusCode::BAD_REQUEST,
+        ),
+    ] {
+        let response =
+            s.h.client
+                .get(s.url(path))
+                .bearer_auth(token)
+                .send()
+                .await
+                .unwrap();
+        assert_eq!(response.status(), status, "{path}");
+        assert_eq!(response.headers()["cache-control"], "no-store", "{path}");
+        assert_eq!(response.headers()["x-robots-tag"], "noindex", "{path}");
+    }
+}
+
+#[tokio::test]
+async fn every_link_that_does_not_work_answers_the_same() {
+    let s = Share::start("share-same").await;
+    let revoked = s.link(&choices(false, false)).await;
+    assert_eq!(s.revoke(&s.client).await, StatusCode::NO_CONTENT);
+    let wrong = format!("kns_{}", "a".repeat(40));
+    let unknown = s.page(&wrong, None).await;
+    assert_eq!(unknown.0, StatusCode::NOT_FOUND);
+    assert_eq!(s.page(&revoked, None).await, unknown);
+    assert_eq!(s.page("not-a-token", None).await, unknown);
+}
+
+#[tokio::test]
+async fn an_address_guessing_past_its_limit_is_refused_even_a_right_token() {
+    let s = Share::start("share-limit").await;
+    let token = s.link(&choices(false, false)).await;
+    // a working link is not counted against the address (kept under the
+    // global per-address limit, which would answer 429 on its own)
+    for _ in 0..10 {
+        assert_eq!(s.page(&token, None).await.0, StatusCode::OK);
+    }
+    let wrong = format!("kns_{}", "b".repeat(40));
+    let mut refused = None;
+    for _ in 0..300 {
+        let (status, text) = s.page(&wrong, None).await;
+        if status == StatusCode::TOO_MANY_REQUESTS {
+            refused = Some(text);
+            break;
+        }
+        assert_eq!(status, StatusCode::NOT_FOUND, "{text}");
+    }
+    let refused = refused.expect("bad tokens are limited");
+    assert!(
+        refused.contains("slow down"),
+        "the share limit, not the global one: {refused}"
+    );
+    let (status, text) = s.page(&token, None).await;
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{text}");
+    assert!(text.contains("slow down"), "{text}");
 }
 
 #[tokio::test]
@@ -361,6 +424,52 @@ async fn a_deleted_clients_link_stops_working() {
     assert_eq!(s.page(&token, None).await.0, StatusCode::NOT_FOUND);
     let (_, list) = s.list().await;
     assert_eq!(list["links"], json!([]));
+    assert_eq!(links_of(&s).await, 0, "the link is gone, not only hidden");
+}
+
+#[tokio::test]
+async fn deleting_a_workspace_deletes_its_clients_links() {
+    let s = Share::start("share-workspace").await;
+    let token = s.link(&choices(false, false)).await;
+    s.h.upload_ok(
+        &s.device,
+        json!([patch(
+            1,
+            "workspaces",
+            &s.device.workspace,
+            json!({"deleted_at": T, "updated_at": T})
+        )]),
+    )
+    .await;
+    assert_eq!(s.page(&token, None).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(links_of(&s).await, 0);
+}
+
+#[tokio::test]
+async fn deleting_another_client_keeps_this_link() {
+    let s = Share::start("share-other-deleted").await;
+    let token = s.link(&choices(false, false)).await;
+    s.h.upload_ok(
+        &s.device,
+        json!([patch(
+            1,
+            "clients",
+            &s.other_client,
+            json!({"deleted_at": T, "updated_at": T})
+        )]),
+    )
+    .await;
+    assert_eq!(s.page(&token, None).await.0, StatusCode::OK);
+    assert_eq!(links_of(&s).await, 1);
+}
+
+/// How many link rows the account has.
+async fn links_of(s: &Share) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM share_links WHERE user_id = $1")
+        .bind(&s.user)
+        .fetch_one(&s.h.pool)
+        .await
+        .unwrap()
 }
 
 #[tokio::test]

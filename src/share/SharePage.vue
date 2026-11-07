@@ -8,7 +8,8 @@ import { stepMonth, useSharePage } from './useSharePage'
 
 // What a client sees: who is being worked on for them now, the month's tasks
 // and time, and, when the owner chose so, amounts and goals. Read-only, and
-// built only from what the server's answer holds.
+// built only from what the server's answer holds. Rows are keyed by place:
+// two tasks or goals may well read the same, and nothing in a row has state.
 const { t, locale } = useI18n()
 const { state, view, load } = useSharePage()
 
@@ -67,7 +68,7 @@ function go(by: number): void {
       <section class="card" data-test="share-working">
         <h2>{{ $t('share.workingNow') }}</h2>
         <ul v-if="view.working_now.length" class="working">
-          <li v-for="item in view.working_now" :key="`${item.project}/${item.task}`">
+          <li v-for="(item, i) in view.working_now" :key="i">
             <span class="live" />
             <span>{{ item.task }}</span>
             <span class="muted">{{ item.project }}</span>
@@ -115,7 +116,7 @@ function go(by: number): void {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="row in view.tasks" :key="`${row.project}/${row.task}`" data-test="share-row">
+            <tr v-for="(row, i) in view.tasks" :key="i" data-test="share-row">
               <td>
                 {{ row.task }}
                 <span class="muted detail">
@@ -138,12 +139,7 @@ function go(by: number): void {
           </tfoot>
         </table>
 
-        <div
-          v-for="goal in view.goals ?? []"
-          :key="goal.minutes"
-          class="goal"
-          data-test="share-goal"
-        >
+        <div v-for="(goal, i) in view.goals ?? []" :key="i" class="goal" data-test="share-goal">
           <div class="goal-text">
             <span>{{ goal.label || $t('share.goal') }}</span>
             <span class="muted">

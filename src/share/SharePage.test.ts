@@ -106,6 +106,51 @@ describe('SharePage', () => {
     expect(wrapper.get('[data-test="share-next"]').attributes('disabled')).toBeUndefined()
   })
 
+  it('keeps the month the reader paged to when an older call answers last', async () => {
+    vi.useFakeTimers()
+    fetchMock.mockResolvedValue(answer(200, VIEW))
+    const wrapper = await mountPage()
+    let answerOld!: (r: Response) => void
+    fetchMock.mockReturnValueOnce(new Promise<Response>((resolve) => (answerOld = resolve)))
+    fetchMock.mockResolvedValueOnce(answer(200, { ...VIEW, month: '2026-08', tasks: [] }))
+    // a refresh of September sets out, then the reader pages back to August
+    await vi.advanceTimersByTimeAsync(REFRESH_MS)
+    await wrapper.get('[data-test="share-previous"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-test="share-month"]').text()).toBe('August 2026')
+    answerOld(answer(200, VIEW))
+    await flushPromises()
+    expect(wrapper.get('[data-test="share-month"]').text()).toBe('August 2026')
+  })
+
+  it('shows two tasks and two goals that read the same', async () => {
+    vi.useFakeTimers()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const twin = { task: 'Support', project: 'Website', identifier: null, tracked_ms: 3_600_000 }
+    const other = (task: string) => ({ ...twin, task, tracked_ms: 60_000 })
+    const twice = { label: '', minutes: 600 }
+    const twins = [twin, { ...twin, tracked_ms: 2 * 3_600_000 }]
+    fetchMock.mockResolvedValue(
+      answer(200, { ...VIEW, tasks: [other('Build'), ...twins], goals: [twice, twice] }),
+    )
+    const wrapper = await mountPage()
+    // a refresh brings them in another order
+    fetchMock.mockResolvedValue(
+      answer(200, { ...VIEW, tasks: [...twins, other('Deploy')], goals: [twice, twice] }),
+    )
+    await vi.advanceTimersByTimeAsync(REFRESH_MS)
+    const rows = wrapper.findAll('[data-test="share-row"]')
+    expect(rows.map((r) => r.text())).toEqual([
+      expect.stringContaining('1:00'),
+      expect.stringContaining('2:00'),
+      expect.stringContaining('Deploy'),
+    ])
+    expect(wrapper.findAll('[data-test="share-goal"]')).toHaveLength(2)
+    const duplicate = warn.mock.calls.some((call) => String(call[0]).includes('Duplicate keys'))
+    warn.mockRestore()
+    expect(duplicate).toBe(false)
+  })
+
   it('says a turned-off link does not work, and stops asking', async () => {
     vi.useFakeTimers()
     fetchMock.mockResolvedValue(answer(404, { error: 'gone' }))
