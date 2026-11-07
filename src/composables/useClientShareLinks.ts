@@ -38,6 +38,7 @@ export function useClientShareLinks(
 
   /** Reads the links; never throws. */
   async function load(): Promise<void> {
+    state.value = 'loading'
     const api = await signedIn()
     if (!api) return
     try {
@@ -54,13 +55,17 @@ export function useClientShareLinks(
     }
   }
 
-  /** Runs `work` with `busy` set; a failure is the caller's to show. */
+  /**
+   * Runs `work` with `busy` set; a failure is the caller's to show. `busy` is
+   * set before anything is awaited, and a call while busy does nothing: a
+   * second click on "Create link" must not make a second link.
+   */
   async function withBusy(work: (api: AccountApi) => Promise<void>): Promise<void> {
-    const api = await signedIn()
-    if (!api) return
+    if (busy.value) return
     busy.value = true
     try {
-      await work(api)
+      const api = await signedIn()
+      if (api) await work(api)
     } finally {
       busy.value = false
     }

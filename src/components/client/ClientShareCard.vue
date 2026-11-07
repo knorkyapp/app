@@ -35,6 +35,13 @@ function startEditing(id: string): void {
   editing.value = id
 }
 
+/** Closes the add or edit form, and the problem a save left with it. */
+function closeForm(): void {
+  adding.value = false
+  editing.value = null
+  problem.value = null
+}
+
 function saveFailed(err: unknown): string {
   return err instanceof ApiError && err.status === 409
     ? t('client.share.full', { max: MAX_LINKS_PER_CLIENT })
@@ -107,7 +114,7 @@ onMounted(share.load)
           :busy="busy"
           :editing="editing === link.id"
           @edit="startEditing(link.id)"
-          @cancel="editing = null"
+          @cancel="closeForm"
           @update="update(link.id, $event)"
           @revoke="revoking = link"
         />
@@ -118,7 +125,7 @@ onMounted(share.load)
         :busy="busy"
         :submit-label="$t('client.share.create')"
         @save="create"
-        @cancel="adding = false"
+        @cancel="closeForm"
       />
       <p v-else-if="full" class="muted hint" data-test="client-share-full">
         {{ $t('client.share.full', { max: MAX_LINKS_PER_CLIENT }) }}

@@ -233,6 +233,47 @@ describe('ClientShareCard', () => {
     expect(wrapper.find('[data-test="share-link"]').exists()).toBe(false)
   })
 
+  it('makes one link when "Create link" is pressed twice in a row', async () => {
+    const wrapper = await mountCard()
+    await wrapper.get('[data-test="client-share-new"]').trigger('click')
+    await wrapper.get('[data-test="share-form-label"]').setValue('Twice')
+    const form = wrapper.get('[data-test="share-form"]')
+    void form.trigger('submit')
+    void form.trigger('submit')
+    await flushPromises()
+    expect(sent.filter((s) => s.method === 'POST')).toHaveLength(1)
+    expect(wrapper.findAll('[data-test="share-link"]')).toHaveLength(1)
+  })
+
+  it('drops the error of a failed save when the form is closed', async () => {
+    answer = (method) => {
+      if (method === 'GET') return JSON.stringify({ links: [] })
+      throw new ApiError('retryable', 'boom', 500)
+    }
+    const wrapper = await mountCard()
+    await wrapper.get('[data-test="client-share-new"]').trigger('click')
+    await wrapper.get('[data-test="share-form-label"]').setValue('Accounting')
+    await wrapper.get('[data-test="share-form"]').trigger('submit')
+    await flushPromises()
+    expect(wrapper.find('[data-test="client-share-problem"]').exists()).toBe(true)
+    await wrapper.get('[data-test="share-form-cancel"]').trigger('click')
+    expect(wrapper.find('[data-test="client-share-problem"]').exists()).toBe(false)
+  })
+
+  it('shows that it is loading again after "Try again"', async () => {
+    answer = () => {
+      throw new ApiError('retryable', 'boom', 500)
+    }
+    const wrapper = await mountCard()
+    expect(wrapper.find('[data-test="client-share-error"]').exists()).toBe(true)
+    answer = serverWith([row()])
+    await wrapper.get('[data-test="client-share-retry"]').trigger('click')
+    expect(wrapper.find('[data-test="client-share-error"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain(i18n.global.t('common.loading'))
+    await flushPromises()
+    expect(wrapper.find('[data-test="share-link"]').exists()).toBe(true)
+  })
+
   it('names the plan on a plan without share links', async () => {
     answer = () => {
       throw new ApiError('refused', 'paid plan', 402)

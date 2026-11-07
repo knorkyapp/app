@@ -700,6 +700,29 @@ async fn a_server_without_the_setup_makes_no_links() {
 }
 
 #[tokio::test]
+async fn a_sealed_token_opens_only_in_its_own_link() {
+    let s = Share::start("share-seal-swap").await;
+    let first = s.link(&choices(&ALL, false)).await;
+    let second = s.link(&choices(&["working"], false)).await;
+    // two links of the same client trade their sealed tokens
+    sqlx::query(
+        "UPDATE share_links a SET token_nonce = b.token_nonce, token_sealed = b.token_sealed
+         FROM share_links b WHERE a.id IN ($1, $2) AND b.id IN ($1, $2) AND a.id <> b.id",
+    )
+    .bind(&first.id)
+    .bind(&second.id)
+    .execute(&s.h.pool)
+    .await
+    .unwrap();
+    let (_, list) = s.list().await;
+    let links = list["links"].as_array().unwrap();
+    assert_eq!(links.len(), 2, "{list}");
+    for link in links {
+        assert_eq!(link["url"], Value::Null, "{list}");
+    }
+}
+
+#[tokio::test]
 async fn a_link_whose_seal_no_longer_opens_is_listed_without_an_address() {
     let s = Share::start("share-seal").await;
     let link = s.link(&choices(&ALL, false)).await;
