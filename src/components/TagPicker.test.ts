@@ -127,6 +127,8 @@ describe('TagPicker', () => {
     expect(page().find('[data-test="tag-options"]').exists()).toBe(true)
     // taken: the drawer around the picker does not close on it too
     expect(escape.defaultPrevented).toBe(true)
+    // the focus goes back to what opened the form, not to the page
+    expect(document.activeElement).toBe(page().get('[data-test="tag-create-open"]').element)
   })
 
   it('names the new-tag fields so the browser does not take them for a login', async () => {
