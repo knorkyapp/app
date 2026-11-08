@@ -91,6 +91,11 @@ Railway holds (`preserve()`). Set them once under each service's
 - **api `INTEGRATION_KEY_SECRET`** — seals the Linear and GitHub tokens
   users keep in their account: `docker compose run --rm api gen-secret`. Keep it: a new one
   makes every stored key unreadable, and users enter theirs again.
+- **web `POSTHOG_CLI_API_KEY`** (optional) — a PostHog personal API key that
+  may write error tracking. Each build then uploads its source maps to
+  PostHog and deletes them (`scripts/release/sourcemaps.mjs`). Without it
+  the web app builds and serves the same, and error reports show only the
+  minified code.
 
 Everything else is in the file, with a comment where the reason is not
 obvious. Two more, explained in "Adding the web app" below:

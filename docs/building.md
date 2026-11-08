@@ -212,6 +212,12 @@ the workflow passes.
   the upload step. The knorkyapp organization must allow fine-grained
   personal access tokens (Organization settings → Personal access tokens),
   and may have to approve the token before it works.
+- `POSTHOG_CLI_API_KEY` is a PostHog personal API key that may write error
+  tracking. With it, the release build (`pnpm build:release`, Tauri's
+  `beforeBuildCommand` in `tauri.release.conf.json`) uploads its source maps
+  to PostHog and deletes them, so error reports show the source lines.
+  Without it the release still builds, with a warning on the run's page.
+  The web service on Railway needs the same key (see `docs/deploy-railway.md`).
 
 Development builds never check for updates (`update.rs`), so `pnpm tauri dev`
 cannot install a published release over itself.

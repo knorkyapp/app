@@ -158,6 +158,7 @@ export default defineRailway(() => {
       '/src/**',
       '/public/**',
       '/deploy/railway/web/**',
+      '/scripts/release/**',
       '/index.html',
       '/package.json',
       '/pnpm-lock.yaml',
@@ -178,6 +179,10 @@ export default defineRailway(() => {
       // The web app's own Logto application (a single-page app, not the
       // desktop's native one). An App ID is public: it is in every page.
       [buildEnv('CLIENT_ID')]: 'tx14xodgepblns8o77a25',
+      // The build sends its source maps to this PostHog project, with a
+      // personal API key that may write error tracking (set in Railway).
+      POSTHOG_CLI_PROJECT_ID: '318185',
+      POSTHOG_CLI_API_KEY: preserve(),
     },
   })
 

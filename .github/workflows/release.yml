@@ -4,7 +4,8 @@ name: Release
 # builds the Windows installer and the Linux packages, signs the updates, and
 # publishes a draft release with `latest.json` to the public releases repo
 # (`releases` in src/config/app-identity.json). Installed apps see it once the
-# draft is published by hand.
+# draft is published by hand. Each build sends its source maps to PostHog
+# (secret POSTHOG_CLI_API_KEY; without it, a warning and no maps).
 
 on:
   push:
@@ -59,6 +60,10 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.RELEASES_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          # the build's source maps go to PostHog (scripts/release/sourcemaps.mjs);
+          # a personal API key with error tracking write access
+          POSTHOG_CLI_API_KEY: ${{ secrets.POSTHOG_CLI_API_KEY }}
+          POSTHOG_CLI_PROJECT_ID: '318185'
         with:
           owner: ${{ steps.target.outputs.owner }}
           repo: ${{ steps.target.outputs.repo }}
@@ -122,6 +127,10 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.RELEASES_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          # the build's source maps go to PostHog (scripts/release/sourcemaps.mjs);
+          # a personal API key with error tracking write access
+          POSTHOG_CLI_API_KEY: ${{ secrets.POSTHOG_CLI_API_KEY }}
+          POSTHOG_CLI_PROJECT_ID: '318185'
           # the tool that makes the AppImage is an AppImage itself; the runner has no FUSE for it
           APPIMAGE_EXTRACT_AND_RUN: '1'
         with:
