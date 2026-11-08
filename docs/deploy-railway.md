@@ -1,7 +1,7 @@
 # Deploying to Railway
 
 The same four services as `docker-compose.yml` — **postgres**, **logto**,
-**api**, **powersync** — plus **web**, the web app, as five Railway services
+**api**, **powersync** — plus **app**, the web app, as five Railway services
 in one project, each built from this repository.
 
 One file declares the whole project: [`.railway/railway.ts`](../.railway/railway.ts)
@@ -24,7 +24,7 @@ substitutes their own domain throughout.
 | api                     | `https://api.knorky.com`        | It is the API resource registered in Logto, and every desktop build that has it baked in. |
 | powersync               | `https://sync.knorky.com`       | Handed to devices by the api; changeable, but every signed-in device reconnects.          |
 | logto admin (port 3002) | `https://auth-admin.knorky.com` | Only you use it. Can be removed after setup.                                              |
-| web                     | `https://app.knorky.com`        | Registered in Logto as the web app's redirect, and allowed by the api's CORS.             |
+| app                     | `https://app.knorky.com`        | Registered in Logto as the web app's redirect, and allowed by the api's CORS.             |
 
 The file declares them as custom domains. Create the DNS records Railway
 shows for each under the service's **Settings → Networking**. Railway's
@@ -91,7 +91,7 @@ Railway holds (`preserve()`). Set them once under each service's
 - **api `INTEGRATION_KEY_SECRET`** — seals the Linear and GitHub tokens
   users keep in their account: `docker compose run --rm api gen-secret`. Keep it: a new one
   makes every stored key unreadable, and users enter theirs again.
-- **web `POSTHOG_CLI_API_KEY`** (optional) — a PostHog personal API key that
+- **app `POSTHOG_CLI_API_KEY`** (optional) — a PostHog personal API key that
   may write error tracking. Each build then uploads its source maps to
   PostHog and deletes them (`scripts/release/sourcemaps.mjs`). Without it
   the web app builds and serves the same, and error reports show only the
@@ -210,7 +210,7 @@ needs:
 
 2. **Logto: create the web app's application**, as in step 5. Note its App
    ID.
-3. **web: add its App ID** as `VITE_KNORKY_CLIENT_ID` to the web service's
+3. **app: add its App ID** as `VITE_KNORKY_CLIENT_ID` to the app service's
    `env` in the file, and apply. Connect the service to the repository once
    its build files are on `main`. Create the DNS record Railway shows for
    `app.knorky.com`.

@@ -152,7 +152,7 @@ export default defineRailway(() => {
   })
 
   // The `VITE_` variables are read at build time: a change needs a rebuild.
-  const web = service('web', {
+  const web = service('app', {
     source: repo,
     build: dockerfile('deploy/railway/web/Dockerfile', [
       '/src/**',
