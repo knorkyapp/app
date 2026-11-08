@@ -8,6 +8,7 @@ pub mod cascade;
 pub(crate) mod failure;
 pub mod parents;
 pub mod rules;
+pub mod task_types;
 pub mod validate;
 pub mod write;
 
@@ -150,6 +151,14 @@ async fn run(
         });
     }
     if let Some(reason) = parents::missing_parent(conn, ctx.user_id, &adjusted).await? {
+        return Err(Failure::Rejected {
+            code: 409,
+            reason: reason.to_string(),
+        });
+    }
+    if let Some(reason) =
+        task_types::refusal(conn, ctx.user_id, &adjusted, current.as_ref()).await?
+    {
         return Err(Failure::Rejected {
             code: 409,
             reason: reason.to_string(),
