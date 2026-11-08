@@ -18,4 +18,7 @@
 !tsconfig.json
 !tsconfig.node.json
 !typed-router.d.ts
+# The release build around `pnpm build`: source maps to PostHog.
+!scripts/release/
 **/*.test.ts
+**/*.test.mjs
