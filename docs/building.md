@@ -217,7 +217,7 @@ the workflow passes.
   `beforeBuildCommand` in `tauri.release.conf.json`) uploads its source maps
   to PostHog and deletes them, so error reports show the source lines.
   Without it the release still builds, with a warning on the run's page.
-  The web service on Railway needs the same key (see `docs/deploy-railway.md`).
+  The web app's service on Railway (`app`) needs the same key (see `docs/deploy-railway.md`).
 
 Development builds never check for updates (`update.rs`), so `pnpm tauri dev`
 cannot install a published release over itself.
