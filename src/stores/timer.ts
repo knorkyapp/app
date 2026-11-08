@@ -7,6 +7,7 @@ import { liveCreditedMs, speedFor, type RunningSegment } from '@/utils/parallelT
 import { useTasksStore } from './tasks'
 import { useBreaksStore } from './breaks'
 import { useDeviceStore } from './device'
+import { tracksTime } from '@/domain/taskTypes'
 import { settingKey } from '@/config/app'
 import { OWNER_SILENCE_MS } from '@/storage/sql/entries'
 import { clockNow, onClockOffsetChange } from '@/utils/clock'
@@ -710,10 +711,14 @@ export const useTimerStore = defineStore('timer', () => {
     // Only restart what stopAllAt actually stopped. A timer it left running (on
     // another machine, or started after the user left) would get a second entry
     // for its task, crediting the same work twice.
-    const tasks = (await stopAllAt(idleStartIso, awayMs)).map((e) => ({
-      taskId: e.taskId,
-      note: e.note,
-    }))
+    // Nor a to-do: an entry an old app left on one is stopped, never restarted.
+    const taskStore = useTasksStore()
+    const tasks = (await stopAllAt(idleStartIso, awayMs))
+      .filter((e) => {
+        const task = taskStore.lookup.get(e.taskId)
+        return !task || tracksTime(task.taskType)
+      })
+      .map((e) => ({ taskId: e.taskId, note: e.note }))
     const repo = await getRepository()
     const now = clockNow()
     for (const t of tasks) {

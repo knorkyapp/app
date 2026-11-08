@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
-import { createMemoryAdapter } from '@/storage/memoryAdapter'
+import { createMemoryAdapter, type MemoryRepository } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
 import { createTestSqlRepository } from '@/storage/sql/testing/testRepository'
 import { useBreaksStore } from './breaks'
@@ -331,5 +331,20 @@ describe('breaks store — edge cases', () => {
     const breaks = useBreaksStore()
     await expect(breaks.start()).rejects.toThrow('disk full')
     expect(breaks.error).toBe('disk full')
+  })
+
+  it('break end does not resume a todo', async () => {
+    const [a, b] = await seedTwoTasks()
+    const timer = useTimerStore()
+    await timer.start(a, '')
+    await timer.startAlongside(b, '')
+    const breaks = useBreaksStore()
+    await breaks.start()
+    await ((await getRepository()) as MemoryRepository).setTaskType(a, 'todo')
+    await useTasksStore().loadAll()
+
+    await breaks.end({ resume: true })
+
+    expect(timer.runningEntries.map((e) => e.taskId)).toEqual([b])
   })
 })
