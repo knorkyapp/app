@@ -5,12 +5,15 @@ import { useProjectsStore } from '@/stores/projects'
 import { clientOfDefaultProject, isDefaultProjectId } from '@/domain/defaultProject'
 import { useTaskLinksStore } from '@/stores/taskLinks'
 import { useToastsStore } from '@/stores/toasts'
+import type { TaskType } from '@/domain/taskTypes'
 import { toTaskLink, type ExternalIssue } from '@/integrations/issues/types'
 
 /** What the new-task dialog hands back: where, what, and the issue it named. */
 export interface NewTaskPayload {
   projectId: string
   title: string
+  /** Left out: the project's default type. */
+  taskType?: TaskType
   /** Found by the dialog's `#` lookup; the task is created already linked. */
   issue?: ExternalIssue
 }
@@ -42,7 +45,11 @@ export function useCreateTask(leave: () => void = () => {}) {
 
   /** The new task's id, or null when it could not be created. */
   async function createTask(payload: NewTaskPayload): Promise<string | null> {
-    const input = { projectId: payload.projectId, title: payload.title }
+    const input = {
+      projectId: payload.projectId,
+      title: payload.title,
+      taskType: payload.taskType,
+    }
     try {
       await ensureProject(payload.projectId)
       const task = payload.issue

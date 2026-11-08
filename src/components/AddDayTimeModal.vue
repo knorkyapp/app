@@ -217,6 +217,7 @@ async function add() {
       :projects="projects.items"
       :workspaces="workspaces.items"
       :preset-client-id="presetClientId ?? undefined"
+      timed-only
       @create="onTaskCreated"
       @close="creatingTask = false"
     />

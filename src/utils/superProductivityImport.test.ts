@@ -369,6 +369,26 @@ describe('importing the same backup again', () => {
     expect(entries.map((e) => e.durationMs).sort((a, b) => a - b)).toEqual([600_000, 5_400_000])
   })
 
+  it('creates timed tasks in a to-do project', async () => {
+    const repo = createMemoryAdapter()
+    await importSuperProductivity(repo, raw, 'w1')
+    for (const p of await repo.listAllProjects()) {
+      await repo.updateProject({ ...p, defaultTaskType: 'todo' }, p)
+    }
+    const newer = structuredClone(raw)
+    newer.data.task.ids.push('t3')
+    Object.assign(newer.data.task.entities, {
+      t3: { id: 't3', title: 'New task', projectId: 'p1', timeSpentOnDay: {} },
+    })
+
+    await importSuperProductivity(repo, newer, 'w1')
+
+    const created = (await repo.listTasks({ includeDone: true })).find(
+      (t) => t.title === 'New task',
+    )
+    expect(created?.taskType).toBe('timed')
+  })
+
   /** The usual way a link appears: the backup was imported before the issue was linked. */
   it('links a task an earlier import wrote without its issue', async () => {
     const repo = createMemoryAdapter()

@@ -51,6 +51,22 @@ describe('ProjectForm', () => {
     expect(wrapper.emitted('submit')?.[0][0]).toMatchObject({ hourlyRateCents: null })
   })
 
+  it('saves the default task type', async () => {
+    const wrapper = mount(ProjectForm, { props: { initial: project } })
+    await wrapper.find('input[name="project-default-task-type"][value="todo"]').setValue(true)
+    await wrapper.find('form').trigger('submit')
+    expect(wrapper.emitted('submit')?.[0][0]).toMatchObject({ defaultTaskType: 'todo' })
+  })
+
+  it('marks the form dirty when it changes', async () => {
+    const wrapper = mount(ProjectForm, { props: { initial: project } })
+    expect(wrapper.emitted('can-save')?.at(-1)).toEqual([false])
+    await wrapper.find('input[name="project-default-task-type"][value="todo"]').setValue(true)
+    expect(wrapper.emitted('can-save')?.at(-1)).toEqual([true])
+    await wrapper.find('input[name="project-default-task-type"][value="timed"]').setValue(true)
+    expect(wrapper.emitted('can-save')?.at(-1)).toEqual([false])
+  })
+
   it('cancels on escape in the name field', async () => {
     const wrapper = mount(ProjectForm, { props: { initial: project } })
     await wrapper.find('[data-test="project-name-input"]').trigger('keyup.escape')

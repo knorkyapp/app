@@ -4,6 +4,7 @@ import { X } from '@lucide/vue'
 import type { Client, Project, Workspace } from '@/domain/types'
 import { useSettingsStore } from '@/stores/settings'
 import { useTaskScopePicker } from '@/composables/useTaskScopePicker'
+import { useNewTaskType } from '@/composables/useNewTaskType'
 import { isCommitEnter } from '@/utils/textarea'
 import { stripIssueReference } from '@/integrations/issues/issueReference'
 import { createLinearProvider } from '@/integrations/issues/linearProvider'
@@ -13,6 +14,7 @@ import { useIssueLookup } from '@/integrations/issues/useIssueLookup'
 import type { NewTaskPayload } from '@/composables/useCreateTask'
 import TaskIssueLookup from './task/TaskIssueLookup.vue'
 import TaskTitleInput from './task/TaskTitleInput.vue'
+import TaskTypeControl from './task/TaskTypeControl.vue'
 import SelectPill from './SelectPill.vue'
 import AppDialog from './ui/AppDialog.vue'
 
@@ -23,6 +25,8 @@ const props = defineProps<{
   presetWorkspaceId?: string
   presetClientId?: string
   presetProjectId?: string
+  /** Time goes onto the task being made, so it can only be a timed one: no choice. */
+  timedOnly?: boolean
 }>()
 const emit = defineEmits<{ create: [NewTaskPayload]; close: [] }>()
 const settings = useSettingsStore()
@@ -44,6 +48,7 @@ const {
   confirmCreateProject,
 } = useTaskScopePicker(props, () => titleField.value?.focus())
 
+const taskType = useNewTaskType(projectId, () => props.projects)
 const title = ref('')
 const canCreate = computed(() => title.value.trim() !== '' && projectId.value !== '')
 
@@ -126,6 +131,7 @@ function submit() {
   emit('create', {
     projectId: projectId.value,
     title: finalTitle.value,
+    taskType: props.timedOnly ? 'timed' : taskType.value,
     issue: matchedIssue.value ?? undefined,
   })
 }
@@ -215,6 +221,7 @@ function submit() {
       />
 
       <div class="footer">
+        <TaskTypeControl v-if="!timedOnly" v-model="taskType" name="task-type" />
         <span class="hint">{{ $t('task.enterToCreate') }}</span>
         <button
           type="button"
@@ -318,6 +325,7 @@ function submit() {
 
 .footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
@@ -325,6 +333,8 @@ function submit() {
   border-top: 1px solid var(--border);
 }
 .hint {
+  flex: 1 1 auto;
+  text-align: right;
   font-size: 0.78rem;
   color: var(--text-muted);
 }
