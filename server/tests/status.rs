@@ -117,7 +117,7 @@ async fn sync_status_reports_hasdata_and_row_count_scoped_to_the_caller() {
     let before = fetch_status(&client, addr, &owner_token).await;
     assert_eq!(
         before,
-        json!({ "hasData": false, "rows": 0, "minProtocol": 4, "protocol": 9 })
+        json!({ "hasData": false, "rows": 0, "minProtocol": 4, "protocol": 10 })
     );
 
     insert_workspace(&owner).await;
@@ -125,13 +125,13 @@ async fn sync_status_reports_hasdata_and_row_count_scoped_to_the_caller() {
     let after = fetch_status(&client, addr, &owner_token).await;
     assert_eq!(
         after,
-        json!({ "hasData": true, "rows": 1, "minProtocol": 4, "protocol": 9 })
+        json!({ "hasData": true, "rows": 1, "minProtocol": 4, "protocol": 10 })
     );
 
     let other_status = fetch_status(&client, addr, &other_token).await;
     assert_eq!(
         other_status,
-        json!({ "hasData": false, "rows": 0, "minProtocol": 4, "protocol": 9 }),
+        json!({ "hasData": false, "rows": 0, "minProtocol": 4, "protocol": 10 }),
         "another user's row must not be counted for this caller"
     );
 }

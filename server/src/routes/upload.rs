@@ -27,7 +27,7 @@ use crate::AppState;
 
 /// The newest upload protocol this service speaks. A client sending a newer
 /// one gets `426` and pauses sync until the server is updated.
-pub const PROTOCOL_VERSION: &str = "9";
+pub const PROTOCOL_VERSION: &str = "10";
 
 /// The oldest upload protocol this service still takes. Every version from
 /// it up to [`PROTOCOL_VERSION`] only added columns, which an older app

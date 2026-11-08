@@ -73,7 +73,9 @@ CREATE TABLE IF NOT EXISTS projects (
   created_at        TEXT NOT NULL,
   updated_at        TEXT NOT NULL,
   deleted_at        TEXT,
-  _extra            TEXT
+  _extra            TEXT,
+  -- after `_extra`: migration 13 adds it to an existing table (see there)
+  default_task_type TEXT NOT NULL DEFAULT 'timed'
 );
 
 CREATE TABLE IF NOT EXISTS tasks (
@@ -90,7 +92,9 @@ CREATE TABLE IF NOT EXISTS tasks (
   created_at        TEXT NOT NULL,
   updated_at        TEXT NOT NULL,
   deleted_at        TEXT,
-  _extra            TEXT
+  _extra            TEXT,
+  -- after `_extra`: migration 13 adds it to an existing table (see there)
+  task_type         TEXT NOT NULL DEFAULT 'timed'
 );
 
 CREATE TABLE IF NOT EXISTS time_entries (
