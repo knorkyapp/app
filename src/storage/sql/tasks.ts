@@ -3,6 +3,8 @@
 import type { NewTask, Task, TaskFilter } from '@/domain/types'
 import { z } from 'zod'
 import { newTaskSchema } from '@/domain/schemas'
+import { DEFAULT_TASK_TYPE, tracksTime } from '@/domain/taskTypes'
+import { TaskHoldsNoTimeError } from '../taskTypeErrors'
 import type { SqlRow, SqlTx, SqlValue } from './executor'
 import {
   SetClause,
@@ -27,8 +29,7 @@ function mapTask(row: SqlRow): Task {
     estimateMinutes: optNum(row, 'estimate_minutes'),
     billable: bool(row, 'billable'),
     done: bool(row, 'done'),
-    // Task 3: read the task_type column.
-    taskType: 'timed',
+    taskType: str(row, 'task_type'),
     notes: str(row, 'notes'),
     // task_tags is a separate table: callers fill this in afterwards.
     tagIds: [],
@@ -42,6 +43,18 @@ function mapTask(row: SqlRow): Task {
 
 export async function taskExists(tx: Pick<SqlTx, 'all'>, id: string): Promise<boolean> {
   return exists(tx, 'SELECT 1 FROM tasks WHERE id = ? AND deleted_at IS NULL', [id])
+}
+
+/**
+ * Refuse a task that holds no time (a to-do, or a type this app does not
+ * know), or that does not exist.
+ */
+export async function assertTaskTracksTime(tx: Pick<SqlTx, 'all'>, id: string): Promise<void> {
+  const row = await first(tx, 'SELECT task_type FROM tasks WHERE id = ? AND deleted_at IS NULL', [
+    id,
+  ])
+  if (!row) throw new Error(`task ${id} not found`)
+  if (!tracksTime(str(row, 'task_type'))) throw new TaskHoldsNoTimeError(id)
 }
 
 /**
@@ -154,21 +167,35 @@ export async function insertTask(ctx: SqlContext, tx: SqlTx, t: ValidTask): Prom
   // Snapshot the project's or client's current hourly rate, so a later rate
   // change does not retroactively alter this task's earnings. The project's
   // rate wins over the client's. The workspace tier is deliberately not
-  // frozen: it is resolved live when neither has a rate.
+  // frozen: it is resolved live when neither has a rate. The same row gives
+  // the project's default task type, for a task created without one.
   const rateRow = await first(
     tx,
-    `SELECT COALESCE(p.hourly_rate_cents, c.hourly_rate_cents) AS rate FROM projects p
+    `SELECT COALESCE(p.hourly_rate_cents, c.hourly_rate_cents) AS rate,
+            p.default_task_type AS default_task_type FROM projects p
      LEFT JOIN clients c ON p.client_id = c.id WHERE p.id = ?`,
     [t.projectId],
   )
   const rate = rateRow ? optNum(rateRow, 'rate') : null
+  const taskType = t.taskType ?? (rateRow ? str(rateRow, 'default_task_type') : DEFAULT_TASK_TYPE)
   const id = ctx.ids.next()
   const now = ctx.clock.nowIso()
   await tx.savepoint(async (sp) => {
     await sp.run(
-      `INSERT INTO tasks (id, project_id, title, estimate_minutes, billable, done, notes, sort_order, hourly_rate_cents, created_at, updated_at, deleted_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6, ?7, ?8, ?9, ?9, NULL)`,
-      [id, t.projectId, t.title, t.estimateMinutes, t.billable, t.notes, sortOrder, rate, now],
+      `INSERT INTO tasks (id, project_id, title, estimate_minutes, billable, done, notes, sort_order, hourly_rate_cents, task_type, created_at, updated_at, deleted_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6, ?7, ?8, ?10, ?9, ?9, NULL)`,
+      [
+        id,
+        t.projectId,
+        t.title,
+        t.estimateMinutes,
+        t.billable,
+        t.notes,
+        sortOrder,
+        rate,
+        now,
+        taskType,
+      ],
     )
     await replaceTaskTags(sp, id, t.tagIds)
   })
