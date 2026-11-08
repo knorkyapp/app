@@ -400,6 +400,13 @@ holds `in_daily_total` (0 or 1, default 1): at 0 the title bar's day total leave
 its work out, and nothing else reads it. On the desktop the column follows
 `_extra`, for the reason given for the invoice contacts above.
 
+Since server migration 0022, desktop migration 13 and protocol 10, a task holds
+`task_type` and a project `default_task_type` (`timed` or `todo`, default
+`timed`). A `todo` task does not track time; a new task starts as its project's
+default, and the type is fixed after that. A value an app does not know counts
+as not tracking time. On the desktop the columns follow `_extra`, for the
+reason given for the invoice contacts above.
+
 Since server migration 0017, desktop migration 10 and protocol 8, `agent_work`
 records what coding agents (Claude Code, Codex, ...) did: one row per agent
 session, day and task, with working time (`work_ms`), `turns` and token counts.
