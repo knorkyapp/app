@@ -18,6 +18,7 @@ function makeTask(id: string): Task {
     estimateMinutes: null,
     billable: true,
     done: false,
+    taskType: 'timed',
     notes: '',
     tagIds: [],
     sortOrder: 0,

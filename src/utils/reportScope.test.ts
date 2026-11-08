@@ -20,6 +20,7 @@ const project = (id: string, workspaceId: string, clientId: string | null): Proj
   name: id,
   color: '#888',
   hourlyRateCents: null,
+  defaultTaskType: 'timed',
   archived: false,
   createdAt: '',
   updatedAt: '',

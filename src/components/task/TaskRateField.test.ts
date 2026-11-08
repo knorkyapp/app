@@ -20,6 +20,7 @@ function makeTask(over: Partial<Task> = {}): Task {
     estimateMinutes: null,
     billable: true,
     done: false,
+    taskType: 'timed',
     notes: '',
     tagIds: [],
     sortOrder: 0,

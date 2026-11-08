@@ -15,6 +15,8 @@ function mapProject(row: SqlRow): Project {
     name: str(row, 'name'),
     color: str(row, 'color'),
     hourlyRateCents: optNum(row, 'hourly_rate_cents'),
+    // Task 3: read the default_task_type column.
+    defaultTaskType: 'timed',
     archived: bool(row, 'archived'),
     createdAt: str(row, 'created_at'),
     updatedAt: str(row, 'updated_at'),

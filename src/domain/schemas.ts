@@ -59,6 +59,7 @@ export const newProjectSchema = z.object({
   color: hexColor,
   clientId: z.string().min(1).nullable().default(null),
   hourlyRateCents: z.number().int().nonnegative().nullable().default(null),
+  defaultTaskType: z.enum(['timed', 'todo']).optional(),
 })
 
 export const newTaskSchema = z.object({
@@ -66,6 +67,8 @@ export const newTaskSchema = z.object({
   title: z.string().trim().min(1, 'title is required'),
   estimateMinutes: z.number().int().positive().nullable().default(null),
   billable: z.boolean().default(true),
+  // Optional so storage can fall back to the project's default type.
+  taskType: z.enum(['timed', 'todo']).optional(),
   notes: z.string().default(''),
 })
 
