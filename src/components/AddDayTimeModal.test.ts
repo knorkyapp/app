@@ -154,6 +154,20 @@ describe('AddDayTimeModal', () => {
     expect(wrapper.find('[data-test="task-type"]').exists()).toBe(false)
   })
 
+  it('picker lists no to-dos', async () => {
+    const repo = await getRepository()
+    const [project] = await repo.listAllProjects()
+    await repo.createTask({ projectId: project.id, title: 'Build sweep', taskType: 'todo' })
+    await useTasksStore().loadAll()
+    const wrapper = await mountModal()
+    await wrapper.find('[data-test="add-day-time-task"]').trigger('click')
+    await wrapper.find('[data-test="task-picker-input"]').setValue('build')
+    const titles = wrapper.findAll('[data-test="task-picker-result"]').map((r) => r.text())
+    expect(titles).toHaveLength(1)
+    expect(titles[0]).toContain('Build login')
+    expect(titles.join()).not.toContain('sweep')
+  })
+
   it('adds nothing until a task is chosen', async () => {
     const wrapper = await mountModal()
     await typeDuration(wrapper, '2', '0')

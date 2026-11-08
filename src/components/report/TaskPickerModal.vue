@@ -2,6 +2,7 @@
 import { computed, nextTick, ref } from 'vue'
 import { Search } from '@lucide/vue'
 import { ListboxContent, ListboxFilter, ListboxItem, ListboxRoot } from 'reka-ui'
+import type { Task } from '@/domain/types'
 import { useTasksStore } from '@/stores/tasks'
 import { useProjectsStore } from '@/stores/projects'
 import { useClientsStore } from '@/stores/clients'
@@ -29,6 +30,8 @@ import { PICKER_LAYER } from '@/components/ui/layers'
 const props = defineProps<{
   /** already-filtered tasks, hidden from the results so you cannot pick twice */
   selectedIds: string[]
+  /** keeps only the tasks it accepts; every task is listed without it */
+  filter?: (task: Task) => boolean
 }>()
 const emit = defineEmits<{ select: [string]; close: [] }>()
 
@@ -77,6 +80,7 @@ const results = computed<Hit[]>(() => {
   const hits: Hit[] = []
   for (const task of tasks.lookup.values()) {
     if (taken.has(task.id)) continue
+    if (props.filter && !props.filter(task)) continue
     // an empty query lists what is there rather than an empty box: this is a
     // picker you browse, not a palette you summon with something in mind
     if (q && !task.title.toLowerCase().includes(q)) continue
