@@ -16,11 +16,13 @@ use sqlx::{PgConnection, PgPool};
 use super::channel::Channel;
 use super::clock::{self, hm, in_zone, iso, local_date, minutes, new_id};
 use super::error::OpError;
+use super::timers::TODO_HOLDS_NO_TIME;
 use super::totals::{refused, timezone};
 use super::writes::Writer;
 use super::{reads, timers};
 use crate::capabilities::Capabilities;
 use crate::schema::Columns;
+use crate::task_types::tracks_time;
 
 /// The longest entry a tool writes: a day. Anything longer is almost
 /// certainly a wrong date, and the user can still enter it in the app.
@@ -282,6 +284,9 @@ pub async fn add(
     let task = reads::task(&mut *tx, user, &args.task_id)
         .await?
         .ok_or(OpError::NotFound("task"))?;
+    if !tracks_time(&task.task_type) {
+        return Err(refused(TODO_HOLDS_NO_TIME));
+    }
     let (start, end, stamp) = (iso(start), iso(end), iso(now));
     let duration_ms =
         (clock::parse(&end).unwrap() - clock::parse(&start).unwrap()).num_milliseconds();
@@ -349,10 +354,13 @@ pub async fn update(
     let entry = lock_entry(&mut tx, user, &args.entry_id).await?;
     let task_id = match args.task_id.as_deref() {
         Some(id) => {
-            reads::task(&mut *tx, user, id)
+            let task = reads::task(&mut *tx, user, id)
                 .await?
-                .ok_or(OpError::NotFound("task"))?
-                .id
+                .ok_or(OpError::NotFound("task"))?;
+            if task.id != entry.task_id && !tracks_time(&task.task_type) {
+                return Err(refused(TODO_HOLDS_NO_TIME));
+            }
+            task.id
         }
         None => entry.task_id.clone(),
     };

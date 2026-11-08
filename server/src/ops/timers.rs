@@ -18,6 +18,10 @@ use super::writes::Writer;
 use super::{reads, tasks};
 use crate::capabilities::Capabilities;
 use crate::schema::Columns;
+use crate::task_types::tracks_time;
+
+/// Why an assistant may not put time on a to-do.
+pub const TODO_HOLDS_NO_TIME: &str = "This task is a to-do and holds no time.";
 
 /// The longest note `start_timer` and `stop_timer` accept, in characters.
 pub const NOTE_MAX_CHARS: usize = 2_000;
@@ -268,6 +272,9 @@ pub async fn start(
     let task = reads::task(&mut *tx, user, task_id)
         .await?
         .ok_or(OpError::NotFound("task"))?;
+    if !tracks_time(&task.task_type) {
+        return Err(OpError::Refused(TODO_HOLDS_NO_TIME.to_string()));
+    }
     let mut writer = Writer::new(user, channel, columns, default);
     bank_own(&mut tx, &mut writer, &running, now).await?;
     let stamp = iso(now);
