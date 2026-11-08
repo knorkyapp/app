@@ -146,6 +146,64 @@ describe('TaskDetails', () => {
     expect(wrapper.find('[data-test="task-total"]').exists()).toBe(true)
   })
 
+  async function mountReal(taskType: string) {
+    __setRepository(createMemoryAdapter())
+    const repo = await getRepository()
+    const p = await repo.createProject({ name: 'Website', color: '#00ff00', workspaceId: 'w1' })
+    const task = await repo.createTask({ projectId: p.id, title: 'Build' })
+    const wrapper = mountAttached(TaskDetails, { props: { task: { ...task, taskType } } })
+    await flushPromises()
+    return { wrapper, repo, task }
+  }
+
+  it('shows them on a timed task', async () => {
+    const { wrapper } = await mountReal('timed')
+    expect(wrapper.find('[data-test="task-total"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="history-add"]').exists()).toBe(true)
+    await wrapper.find('[data-test="task-fields-toggle"]').trigger('click')
+    expect(wrapper.find('[data-test="task-rate"]').exists()).toBe(true)
+  })
+
+  it('hides time, history and rate on a todo', async () => {
+    const { wrapper } = await mountReal('todo')
+    expect(wrapper.find('[data-test="task-total"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="history-empty"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="history-add"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="edit-time-modal"]').exists()).toBe(false)
+    await wrapper.find('[data-test="task-fields-toggle"]').trigger('click')
+    expect(wrapper.find('[data-test="task-rate"]').exists()).toBe(false)
+  })
+
+  it('keeps the created date and agent work on a todo', async () => {
+    const repo = createMemoryAdapter()
+    __setRepository(repo)
+    const p = await repo.createProject({ name: 'Website', color: '#00ff00', workspaceId: 'w1' })
+    const task = await repo.createTask({ projectId: p.id, title: 'Build', taskType: 'todo' })
+    await repo.seedAgentWork([
+      {
+        id: 'a1',
+        agent: 'claude-code',
+        sessionId: 's1',
+        day: '2026-10-29',
+        taskId: task.id,
+        projectId: null,
+        model: 'claude-opus-5-5',
+        startedAt: '2026-10-29T08:00:00.000Z',
+        lastAt: '2026-10-29T09:00:00.000Z',
+        workMs: 60 * 60_000,
+        turns: 1,
+        inputTokens: 0,
+        outputTokens: 0,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+      },
+    ])
+    const wrapper = mountAttached(TaskDetails, { props: { task } })
+    await flushPromises()
+    expect(wrapper.find('[data-test="drawer-created"]').text()).toMatch(/\d{2}\/\d{2}\/\d{4}/)
+    expect(wrapper.find('[data-test="task-agent-line"]').exists()).toBe(true)
+  })
+
   it('names the time control fully, since its visible text is only the duration', async () => {
     __setRepository(createMemoryAdapter())
     const repo = await getRepository()

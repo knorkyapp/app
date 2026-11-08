@@ -139,6 +139,16 @@ describe('History page: inline entry editor', () => {
     expect(saved.durationMs).not.toBe(1_800_000)
   })
 
+  it('task select lists no to-dos', async () => {
+    const { repo, task } = await seedBanked()
+    await repo.createTask({ projectId: task.projectId, title: 'Sweep', taskType: 'todo' })
+    const wrapper = await openEditor()
+    const options = wrapper
+      .findAll('form.edit select[aria-label="Task"] option')
+      .map((o) => o.text())
+    expect(options).toEqual(['Build'])
+  })
+
   it('a task reassignment is saved without rewriting the times', async () => {
     // exercises the baseline argument: were `patch` passed as its own
     // baseline, nothing would be written at all

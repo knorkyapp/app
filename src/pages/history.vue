@@ -11,11 +11,14 @@ import { useFormat } from '@/composables/useFormat'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
 import { startOfWeek } from '@/utils/week'
 import type { TimeEntry } from '@/domain/types'
+import { tracksTime } from '@/domain/taskTypes'
 
 const { t } = useI18n()
 const clients = useClientsStore()
 const projects = useProjectsStore()
 const tasks = useTasksStore()
+// time goes onto timed tasks only, so a to-do is not offered
+const timedTasks = computed(() => [...tasks.lookup.values()].filter((t) => tracksTime(t.taskType)))
 const entries = useEntriesStore()
 const settings = useSettingsStore()
 const fmt = useFormat()
@@ -260,7 +263,7 @@ onMounted(async () => {
               <input v-model="draft.end" type="datetime-local" :aria-label="$t('history.end')" />
               <select v-model="draft.taskId" :aria-label="$t('history.task')">
                 <!-- `task`, not `t`: the script holds i18n's `t` -->
-                <option v-for="task in tasks.lookup.values()" :key="task.id" :value="task.id">
+                <option v-for="task in timedTasks" :key="task.id" :value="task.id">
                   {{ task.title }}
                 </option>
               </select>

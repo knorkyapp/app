@@ -27,6 +27,7 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import EditTimeModal from '@/components/EditTimeModal.vue'
 import MarkdownEditor from '@/components/MarkdownEditor.vue'
 import TagPicker from '@/components/TagPicker.vue'
+import { tracksTime } from '@/domain/taskTypes'
 import TaskTimeField from '@/components/task/TaskTimeField.vue'
 import TaskDeleteButton from '@/components/task/TaskDeleteButton.vue'
 import TaskFieldsSection from '@/components/task/TaskFieldsSection.vue'
@@ -78,6 +79,8 @@ const billingCurrency = computed(() => {
   return effectiveCurrency({ client, workspace })
 })
 const taskWorkspaceId = computed(() => projects.lookup.get(props.task.projectId)?.workspaceId ?? '')
+// a to-do holds no time, so it shows no time and no history
+const timed = computed(() => tracksTime(props.task.taskType))
 
 // Today's credited time on this task: what the edit-time dialog behind it
 // sets, so the number and the dialog never disagree. The task's total is in
@@ -222,7 +225,7 @@ async function onTagsChange(tagIds: string[]) {
 
     <!-- the task's dates sit with its time, near the top -->
     <div class="time-block">
-      <TaskTimeField :ms="todayMs" @edit="editingTime = true" />
+      <TaskTimeField v-if="timed" :ms="todayMs" @edit="editingTime = true" />
       <dl class="meta">
         <dt>{{ $t('taskInfo.created') }}</dt>
         <dd data-test="drawer-created">
@@ -246,7 +249,7 @@ async function onTagsChange(tagIds: string[]) {
 
     <TaskFieldsSection :task="task" />
 
-    <TaskHistory :task-id="task.id" :entries="history" @changed="onTimeSaved" />
+    <TaskHistory v-if="timed" :task-id="task.id" :entries="history" @changed="onTimeSaved" />
 
     <dl class="meta">
       <template v-if="task.done">
@@ -289,7 +292,7 @@ async function onTagsChange(tagIds: string[]) {
     />
 
     <EditTimeModal
-      v-if="editingTime"
+      v-if="timed && editingTime"
       :task="task"
       :show-history="false"
       @saved="onTimeSaved"
