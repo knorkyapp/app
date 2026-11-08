@@ -24,6 +24,7 @@ export interface TaskListContext {
   trackAlongside(taskId: string): void
   isGroupRunning(headId: string): boolean
   playGroup(headId: string): void
+  hasTimedTasks(headId: string): boolean
   info(task: Task): void
   editTime(task: Task): void
   toggleDone(task: Task): void
