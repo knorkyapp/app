@@ -18,6 +18,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",
+    "build:release": "node scripts/release/build-release.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",

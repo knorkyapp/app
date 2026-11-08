@@ -127,6 +127,10 @@ export default defineConfig({
   optimizeDeps: { exclude: ['@powersync/web'] },
   worker: { format: 'es' },
   build: {
+    // Source maps only for a release build that sends them to PostHog
+    // (scripts/release/build-release.mjs), which deletes them afterwards.
+    // `hidden`: no file names the map it came from.
+    sourcemap: process.env.SOURCE_MAPS === 'hidden' ? 'hidden' : false,
     // Sounds stay files of their own: inlined, every one would be in the
     // bundle each user downloads, whether they ever turn a sound on or not.
     assetsInlineLimit: (file) => (file.endsWith('.webm') ? false : undefined),
