@@ -159,6 +159,7 @@ export default defineRailway(() => {
       '/public/**',
       '/deploy/railway/web/**',
       '/scripts/release/**',
+      '/.dockerignore',
       '/index.html',
       '/package.json',
       '/pnpm-lock.yaml',
