@@ -105,7 +105,7 @@ impl Tools {
     }
 
     #[tool(
-        description = "Create a task at the top of a project, optionally linked to the Linear or GitHub issue it is for (an issue belongs to one task: check list_tasks with issue first). Returns the new task's id.",
+        description = "Create a task at the top of a project, optionally linked to the Linear or GitHub issue it is for (an issue belongs to one task: check list_tasks with issue first). Task type: timed (the default of the project) holds tracked time; todo is a checklist item that holds none, and cannot be changed later. Returns the new task's id.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,
@@ -132,6 +132,7 @@ impl Tools {
             &args.title,
             args.notes.as_deref(),
             args.link.as_ref(),
+            args.task_type.as_deref(),
         )
         .await;
         respond(outcome)

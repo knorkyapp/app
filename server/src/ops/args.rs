@@ -49,6 +49,9 @@ pub struct CreateTask {
     pub notes: Option<String>,
     /// The issue the task is for, linked as the app links it; default none.
     pub link: Option<tasks::NewLink>,
+    /// "timed" (holds tracked time) or "todo" (a checklist item that holds
+    /// none and cannot change later); default the project's default type.
+    pub task_type: Option<String>,
 }
 
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
