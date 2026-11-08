@@ -7,6 +7,7 @@ import { useToastsStore } from '@/stores/toasts'
 import { useElapsed } from '@/composables/useElapsed'
 import { useGroupTimer } from '@/composables/useGroupTimer'
 import type { Task } from '@/domain/types'
+import { tracksTime } from '@/domain/taskTypes'
 import { clockNow } from '@/utils/clock'
 
 /** Today, local midnight to midnight, as the entries store asks for it. */
@@ -58,6 +59,9 @@ export function useTaskTimerActions() {
   const pendingStartId = ref<string | null>(null)
 
   async function play(taskId: string) {
+    // a to-do holds no time; no control offers it, and storage would refuse anyway
+    const task = tasks.lookup.get(taskId)
+    if (task && !tracksTime(task.taskType)) return
     if (timer.isTaskRunning(taskId)) {
       const e = timer.runningEntries.find((x) => x.taskId === taskId)
       if (e) await timer.stop(e.id)
@@ -83,6 +87,8 @@ export function useTaskTimerActions() {
     pendingStartId.value = null
   }
   async function trackAlongside(taskId: string) {
+    const task = tasks.lookup.get(taskId)
+    if (task && !tracksTime(task.taskType)) return
     await timer.startAlongside(taskId, '')
     await reloadTotals()
   }
