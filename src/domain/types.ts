@@ -1,4 +1,5 @@
 // Entities (rows as the app sees them; camelCase, ISO-8601 UTC timestamps).
+import type { TaskType } from './taskTypes'
 
 export interface Workspace {
   id: string
@@ -74,6 +75,8 @@ export interface Project {
   name: string
   color: string
   hourlyRateCents: number | null
+  /** The type new tasks in this project start with. A string: a newer app may sync a type this one does not know. */
+  defaultTaskType: string
   archived: boolean
   createdAt: string
   updatedAt: string
@@ -89,6 +92,8 @@ export interface Task {
   estimateMinutes: number | null
   billable: boolean
   done: boolean
+  /** 'timed' or 'todo', fixed at creation. A string: see `tracksTime` for unknown values. */
+  taskType: string
   notes: string
   /**
    * Tag ids carried by this task. Entries inherit them.
@@ -239,6 +244,7 @@ export interface NewProject {
   color: string
   clientId?: string | null
   hourlyRateCents?: number | null
+  defaultTaskType?: TaskType
 }
 
 export interface NewTask {
@@ -246,6 +252,8 @@ export interface NewTask {
   title: string
   estimateMinutes?: number | null
   billable?: boolean
+  /** Left out, the project's default type applies. */
+  taskType?: TaskType
   notes?: string
   tagIds?: string[]
 }

@@ -26,6 +26,7 @@ function task(id: string, title: string, done = false): Task {
     estimateMinutes: null,
     billable: true,
     done,
+    taskType: 'timed',
     notes: '',
     tagIds: [] as string[],
     sortOrder: 0,

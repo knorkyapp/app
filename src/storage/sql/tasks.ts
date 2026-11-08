@@ -27,6 +27,8 @@ function mapTask(row: SqlRow): Task {
     estimateMinutes: optNum(row, 'estimate_minutes'),
     billable: bool(row, 'billable'),
     done: bool(row, 'done'),
+    // Task 3: read the task_type column.
+    taskType: 'timed',
     notes: str(row, 'notes'),
     // task_tags is a separate table: callers fill this in afterwards.
     tagIds: [],

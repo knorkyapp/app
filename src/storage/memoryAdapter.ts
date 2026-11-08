@@ -779,6 +779,8 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
         name: v.name,
         color: v.color,
         hourlyRateCents: v.hourlyRateCents,
+        // Task 3: read the project's default type.
+        defaultTaskType: 'timed',
         archived: false,
         createdAt: now,
         updatedAt: now,
@@ -807,6 +809,8 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
           name: v.name,
           color: v.color,
           hourlyRateCents: null,
+          // Task 3: read the project's default type.
+          defaultTaskType: 'timed',
           archived: false,
           createdAt: now,
           updatedAt: now,
@@ -898,6 +902,8 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
         estimateMinutes: v.estimateMinutes,
         billable: v.billable,
         done: false,
+        // Task 3: take the type from the input or the project's default.
+        taskType: 'timed',
         notes: v.notes,
         tagIds,
         sortOrder: topOrder,

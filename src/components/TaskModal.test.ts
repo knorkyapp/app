@@ -78,6 +78,7 @@ function project(id: string, name: string, clientId: string | null, workspaceId 
     clientId,
     color: '#1f9d57',
     hourlyRateCents: null,
+    defaultTaskType: 'timed',
     archived: false,
     createdAt: '',
     updatedAt: '',

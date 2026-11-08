@@ -10,6 +10,7 @@ const project: Project = {
   name: 'Website',
   color: '#3257e8',
   hourlyRateCents: null,
+  defaultTaskType: 'timed',
   archived: false,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
