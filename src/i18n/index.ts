@@ -700,14 +700,22 @@ const en = {
     settings: 'Project settings',
     hourlyRate: 'Hourly rate',
     rateHint: 'Leave empty to inherit the rate from the client or workspace.',
+    defaultTaskType: 'New tasks',
+    defaultTaskTypeHint:
+      'The type new tasks in this project start with. Existing tasks keep theirs.',
     notFound: 'Project not found.',
     wasDeleted: 'This project was deleted, possibly on another device.',
     archiveHint:
       'Hide this project from the sidebar. Its running timers stop. Its tracked time is kept.',
     archivedHint: 'This project is archived.',
   },
+  taskType: {
+    timed: 'Timed',
+    todo: 'To-do',
+  },
   task: {
     new: 'New task',
+    typeLabel: 'Task type',
     reopenTitle: 'Reopen completed task?',
     reopenBody: 'Starting the timer will mark this task as not done again.',
     reopenConfirm: 'Start',
@@ -2456,14 +2464,22 @@ const de: typeof en = {
     settings: 'Projekteinstellungen',
     hourlyRate: 'Stundensatz',
     rateHint: 'Leer lassen, um den Satz von Kunde oder Arbeitsbereich zu übernehmen.',
+    defaultTaskType: 'Neue Aufgaben',
+    defaultTaskTypeHint:
+      'Mit dieser Art beginnen neue Aufgaben in diesem Projekt. Bestehende behalten ihre.',
     notFound: 'Projekt nicht gefunden.',
     wasDeleted: 'Dieses Projekt wurde gelöscht, möglicherweise auf einem anderen Gerät.',
     archiveHint:
       'Dieses Projekt aus der Seitenleiste ausblenden. Laufende Timer stoppen. Erfasste Zeit bleibt erhalten.',
     archivedHint: 'Dieses Projekt ist archiviert.',
   },
+  taskType: {
+    timed: 'Mit Zeiterfassung',
+    todo: 'To-do',
+  },
   task: {
     new: 'Neue Aufgabe',
+    typeLabel: 'Aufgabenart',
     reopenTitle: 'Erledigte Aufgabe erneut öffnen?',
     reopenBody: 'Wenn du den Timer startest, wird diese Aufgabe wieder als offen markiert.',
     reopenConfirm: 'Starten',

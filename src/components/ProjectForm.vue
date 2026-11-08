@@ -2,6 +2,8 @@
 import { computed, ref, watch } from 'vue'
 import type { Project } from '@/domain/types'
 import { DEFAULT_COLOR } from '@/config/colors'
+import { isTaskType, DEFAULT_TASK_TYPE, type TaskType } from '@/domain/taskTypes'
+import TaskTypeControl from '@/components/task/TaskTypeControl.vue'
 import ColorSwatches from '@/components/ColorSwatches.vue'
 import IdentityPreview from '@/components/IdentityPreview.vue'
 
@@ -9,6 +11,7 @@ export interface ProjectFormPayload {
   name: string
   color: string
   hourlyRateCents: number | null
+  defaultTaskType: TaskType
 }
 
 const props = defineProps<{ initial?: Project | null }>()
@@ -22,6 +25,10 @@ const name = ref(props.initial?.name ?? '')
 const color = ref(props.initial?.color ?? DEFAULT_COLOR)
 const rate = ref<number | null>(
   props.initial?.hourlyRateCents != null ? props.initial.hourlyRateCents / 100 : null,
+)
+
+const defaultTaskType = ref<TaskType>(
+  isTaskType(props.initial?.defaultTaskType) ? props.initial.defaultTaskType : DEFAULT_TASK_TYPE,
 )
 
 const vFocus = { mounted: (el: HTMLInputElement) => el.focus() }
@@ -42,7 +49,8 @@ const canSave = computed(() => {
   return (
     trimmedName.value !== init.name ||
     color.value !== init.color ||
-    normCents.value !== init.hourlyRateCents
+    normCents.value !== init.hourlyRateCents ||
+    defaultTaskType.value !== init.defaultTaskType
   )
 })
 watch(canSave, (v) => emit('can-save', v), { immediate: true })
@@ -53,6 +61,7 @@ function submit() {
     name: trimmedName.value,
     color: color.value,
     hourlyRateCents: normCents.value,
+    defaultTaskType: defaultTaskType.value,
   })
 }
 
@@ -93,6 +102,12 @@ defineExpose({ submit })
       />
       <span class="hint">{{ $t('project.rateHint') }}</span>
     </label>
+
+    <div class="field">
+      <span class="lbl">{{ $t('project.defaultTaskType') }}</span>
+      <TaskTypeControl v-model="defaultTaskType" name="project-default-task-type" />
+      <span class="hint">{{ $t('project.defaultTaskTypeHint') }}</span>
+    </div>
 
     <!-- enables Enter-to-submit; visible actions live in the parent -->
     <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true" />

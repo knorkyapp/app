@@ -135,7 +135,11 @@ describe('TaskModal', () => {
     await wrapper.find('[data-test="task-title-input"]').setValue('Do it')
     await wrapper.find('[data-test="task-create"]').trigger('click')
 
-    expect(wrapper.emitted('create')?.[0]?.[0]).toEqual({ projectId: 'p2', title: 'Do it' })
+    expect(wrapper.emitted('create')?.[0]?.[0]).toEqual({
+      projectId: 'p2',
+      title: 'Do it',
+      taskType: 'timed',
+    })
   })
 
   it('preselects a preset client even when it has zero projects yet', async () => {
@@ -171,6 +175,7 @@ describe('TaskModal', () => {
     expect(wrapper.emitted('create')?.[0]?.[0]).toEqual({
       projectId: defaultProjectId('c3'),
       title: 'Call back',
+      taskType: 'timed',
     })
   })
 
@@ -240,6 +245,86 @@ describe('TaskModal', () => {
     expect(wrapper.find('[data-test="task-project"]').text()).toContain('Gamma')
   })
 
+  describe('task type', () => {
+    const todoProjects = [
+      project('p1', 'Alpha', 'c1'),
+      { ...project('p2', 'Beta', 'c1'), defaultTaskType: 'todo' },
+      project('p3', 'Gamma', 'c2'),
+    ]
+    const checked = (w: ReturnType<typeof mountAttached>) =>
+      (w.find('input[name="task-type"]:checked').element as HTMLInputElement).value
+
+    it('starts at the project’s default type', () => {
+      const wrapper = mountAttached(TaskModal, {
+        props: {
+          clients,
+          projects: todoProjects,
+          workspaces,
+          presetClientId: 'c1',
+          presetProjectId: 'p2',
+        },
+      })
+      expect(checked(wrapper)).toBe('todo')
+    })
+
+    it('resets the type when the project changes', async () => {
+      const wrapper = mountAttached(TaskModal, {
+        props: {
+          clients,
+          projects: [...todoProjects, project('p4', 'Delta', 'c1')],
+          workspaces,
+          presetClientId: 'c1',
+          presetProjectId: 'p1',
+        },
+      })
+      await wrapper.find('input[name="task-type"][value="todo"]').setValue(true)
+      expect(checked(wrapper)).toBe('todo')
+      // Delta is timed: the flip belonged to Alpha
+      await wrapper.find('[data-test="task-project"]').trigger('click')
+      await page()
+        .findAll('[data-test="task-project-opt"]')
+        .find((o) => o.text() === 'Delta')!
+        .trigger('click')
+      await flushPromises()
+      expect(checked(wrapper)).toBe('timed')
+      // and Beta's own default is to-do
+      await wrapper.find('[data-test="task-project"]').trigger('click')
+      await page()
+        .findAll('[data-test="task-project-opt"]')
+        .find((o) => o.text() === 'Beta')!
+        .trigger('click')
+      await flushPromises()
+      expect(checked(wrapper)).toBe('todo')
+    })
+
+    it('emits the chosen type', async () => {
+      const wrapper = mountAttached(TaskModal, {
+        props: { clients, projects, workspaces, presetClientId: 'c1', presetProjectId: 'p1' },
+      })
+      await wrapper.find('input[name="task-type"][value="todo"]').setValue(true)
+      await wrapper.find('[data-test="task-title-input"]').setValue('Buy milk')
+      await wrapper.find('[data-test="task-create"]').trigger('click')
+      expect(wrapper.emitted('create')?.[0]?.[0]).toMatchObject({ taskType: 'todo' })
+    })
+
+    it('offers no choice, and creates timed, when only timed tasks make sense', async () => {
+      const wrapper = mountAttached(TaskModal, {
+        props: {
+          clients,
+          projects: todoProjects,
+          workspaces,
+          presetClientId: 'c1',
+          presetProjectId: 'p2',
+          timedOnly: true,
+        },
+      })
+      expect(wrapper.find('input[name="task-type"]').exists()).toBe(false)
+      await wrapper.find('[data-test="task-title-input"]').setValue('Sweep')
+      await wrapper.find('[data-test="task-create"]').trigger('click')
+      expect(wrapper.emitted('create')?.[0]?.[0]).toMatchObject({ taskType: 'timed' })
+    })
+  })
+
   it('Shift+Enter breaks the line; Enter creates with the breaks kept', async () => {
     const wrapper = mountAttached(TaskModal, {
       props: { clients, projects, workspaces, presetClientId: 'c1', presetProjectId: 'p1' },
@@ -289,7 +374,11 @@ describe('TaskModal', () => {
     await wrapper.find('[data-test="task-title-input"]').setValue('Loose task')
     await wrapper.find('[data-test="task-create"]').trigger('click')
 
-    expect(wrapper.emitted('create')?.[0]?.[0]).toEqual({ projectId: 'p4', title: 'Loose task' })
+    expect(wrapper.emitted('create')?.[0]?.[0]).toEqual({
+      projectId: 'p4',
+      title: 'Loose task',
+      taskType: 'timed',
+    })
   })
 
   it('always lists a "no client" bucket in the client picker (with or without loose projects)', async () => {
