@@ -18,6 +18,7 @@ pub mod routes;
 pub mod schema;
 pub mod sealed;
 pub mod share_links;
+pub mod task_types;
 pub mod token;
 
 #[cfg(feature = "test-support")]
