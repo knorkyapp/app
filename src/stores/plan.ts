@@ -35,6 +35,22 @@ interface Cached {
   answer: AccountAnswer
 }
 
+interface BlockedUpload {
+  /** What is over the limit; none when the plan could not be read. */
+  kinds: LimitedKind[]
+  resume: () => Promise<void>
+  subject: string
+}
+
+/** The kept answer, if it is one this build reads; anything else is ignored. */
+function readKept(value: unknown): Cached | null {
+  if (typeof value !== 'object' || value === null) return null
+  const { subject, answer } = value as Record<string, unknown>
+  if (typeof subject !== 'string') return null
+  const parsed = parseAccountAnswer(answer)
+  return parsed ? { subject, answer: parsed } : null
+}
+
 /** Why the upgrade window opened: the kind that hit its limit, or a read-only item. */
 export type UpgradeReason = LimitedKind | 'read-only'
 
@@ -54,8 +70,13 @@ export const usePlanStore = defineStore('plan', () => {
   const cached = ref<Cached | null>(null)
   const upgradeFor = ref<UpgradeReason | null>(null)
   const checking = ref(false)
-  /** A first upload held back because the data is over the plan's limits. */
-  const blockedUpload = ref<{ kinds: LimitedKind[]; resume: () => Promise<void> } | null>(null)
+  /**
+   * A first upload held back because the data is over the plan's limits, or,
+   * with no kinds, because the plan could not be read. Only for `subject`.
+   */
+  const blockedUpload = ref<BlockedUpload | null>(null)
+  // Checks may overlap: only the newest one keeps its answer.
+  let requests = 0
 
   /** The answer for whoever is signed in now; never another account's. */
   const answer = computed<AccountAnswer | null>(() => {
@@ -100,18 +121,28 @@ export const usePlanStore = defineStore('plan', () => {
    * last one puts back the changes the server refused for the plan.
    */
   async function check(): Promise<AccountAnswer | null> {
+    return (await ask()).answer
+  }
+
+  /** `check`, also saying whether the server could not be asked or did not answer. */
+  async function ask(): Promise<{ answer: AccountAnswer | null; failed: boolean }> {
     const subject = account.account?.subject
-    if (!subject) return null
+    if (!subject) return { answer: null, failed: false }
+    const mine = ++requests
     checking.value = true
     try {
       const api = await accountApi()
-      if (!api) return answer.value
+      if (!api) return { answer: answer.value, failed: false }
       const parsed = parseAccountAnswer(JSON.parse(await api.send('/account', { method: 'GET' })))
+      // a newer check answers for itself, and an answer is only for whoever asked
+      if (mine !== requests || account.account?.subject !== subject) {
+        return { answer: answer.value, failed: false }
+      }
       if (!parsed) {
         log.warn('the account answer is not one this build reads; treating it as no limits')
         cached.value = null
         await settingsPersistence.set(CACHE_KEY, null)
-        return null
+        return { answer: null, failed: false }
       }
       const before = cached.value?.subject === subject ? cached.value.answer : null
       cached.value = { subject, answer: parsed }
@@ -119,12 +150,12 @@ export const usePlanStore = defineStore('plan', () => {
       if (before && roomier(parsed.capabilities.limits, before.capabilities.limits)) {
         void restoreRefused()
       }
-      return parsed
+      return { answer: parsed, failed: false }
     } catch (e) {
       log.warn('could not read the account capabilities', e)
-      return answer.value
+      return { answer: answer.value, failed: true }
     } finally {
-      checking.value = false
+      if (mine === requests) checking.value = false
     }
   }
 
@@ -147,7 +178,9 @@ export const usePlanStore = defineStore('plan', () => {
    * first upload held back before a relaunch is asked about again.
    */
   async function init(): Promise<void> {
-    cached.value = await settingsPersistence.get<Cached>(CACHE_KEY)
+    const kept = readKept(await settingsPersistence.get<unknown>(CACHE_KEY))
+    // a check may have answered while the kept one was read
+    if (cached.value === null) cached.value = kept
     if (!account.signedIn) return
     void check()
     const blocked = await settingsPersistence.get<{ subject: string }>(BLOCKED_KEY)
@@ -164,24 +197,37 @@ export const usePlanStore = defineStore('plan', () => {
    * `resume` runs once the account has room (moment 1 of the billing design).
    */
   async function fitsBeforeUpload(resume: () => Promise<void>): Promise<boolean> {
-    await check()
+    const subject = account.account?.subject ?? null
+    const { failed } = await ask()
     await refreshItems()
-    const kinds = overLimit(limits.value, countItems(items.value))
-    if (kinds.length === 0) {
+    // Not read, and no answer kept: what the plan allows is unknown, so the
+    // upload waits as it would over the limits. The window offers to try again.
+    const unread = failed && answer.value === null
+    const kinds = unread ? [] : overLimit(limits.value, countItems(items.value))
+    if (!unread && kinds.length === 0) {
+      blockedUpload.value = null
       await rememberBlocked(null)
       return true
     }
-    blockedUpload.value = { kinds, resume }
-    await rememberBlocked(account.account?.subject ?? null)
+    blockedUpload.value = subject ? { kinds, resume, subject } : null
+    await rememberBlocked(subject)
     return false
   }
 
-  /** "I've upgraded": asks again, and uploads when the data fits now. Throws when the upload fails. */
+  /**
+   * "I've upgraded" or "Try again": asks again, and uploads when the data
+   * fits now. Throws when the upload fails.
+   */
   async function retryBlockedUpload(): Promise<boolean> {
     const blocked = blockedUpload.value
     if (!blocked) return true
-    await check()
-    if (overLimit(limits.value, countItems(items.value)).length > 0) return false
+    const { failed } = await ask()
+    if (failed && answer.value === null) return false
+    const kinds = overLimit(limits.value, countItems(items.value))
+    if (kinds.length > 0) {
+      blockedUpload.value = { ...blocked, kinds }
+      return false
+    }
     blockedUpload.value = null
     await rememberBlocked(null)
     try {
@@ -195,11 +241,24 @@ export const usePlanStore = defineStore('plan', () => {
     return true
   }
 
-  /** "Not now": nothing is uploaded; the caller signs out and the app stays local. */
+  /**
+   * "Not now": nothing is uploaded; the caller signs out and the app stays
+   * local. Also once sync starts another way, or the account signs out.
+   */
   async function dropBlockedUpload(): Promise<void> {
     blockedUpload.value = null
     await rememberBlocked(null)
   }
+
+  // A held-back upload belongs to the account it was held for.
+  watch(
+    () => account.account?.subject,
+    (subject) => {
+      if (blockedUpload.value && blockedUpload.value.subject !== subject) {
+        void dropBlockedUpload()
+      }
+    },
+  )
 
   /** Opens the upgrade window and stops the caller when `refusal` is set. */
   function guard(refusal: UpgradeReason | null): void {

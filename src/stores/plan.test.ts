@@ -23,8 +23,10 @@ let served: unknown = null
 vi.mock('@/integrations/accountApi', () => ({
   accountApi: async () => ({
     send: async () => {
-      if (served instanceof Error) throw served
-      return JSON.stringify(served)
+      // a function: the answer arrives when the test says so
+      const reply = typeof served === 'function' ? await (served as () => unknown)() : served
+      if (reply instanceof Error) throw reply
+      return JSON.stringify(reply)
     },
   }),
 }))
@@ -437,6 +439,160 @@ describe('planStore', () => {
     await new Promise((r) => setTimeout(r, 0))
     expect(plan.limited).toBe(false)
     expect(restoreMany).not.toHaveBeenCalled()
+  })
+})
+
+describe('planStore, answers that arrive late or not at all', () => {
+  const CACHE = settingKey('plan.account')
+  const BLOCKED = settingKey('plan.blockedUpload')
+
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    __setRepository(createMemoryAdapter())
+    kept.clear()
+    served = null
+  })
+
+  /** Each GET /account waits until the test answers it, in any order. */
+  function heldAnswers() {
+    const replies: Array<(v: unknown) => void> = []
+    served = () => new Promise((resolve) => replies.push(resolve))
+    return replies
+  }
+
+  async function overTheLimit() {
+    signIn()
+    const workspaces = useWorkspacesStore()
+    await workspaces.create({ name: 'One', color: '#ff0000' })
+    await workspaces.create({ name: 'Two', color: '#00ff00' })
+  }
+
+  it('keeps the newer answer when an older one arrives after it', async () => {
+    signIn()
+    const plan = usePlanStore()
+    const replies = heldAnswers()
+    const older = plan.check()
+    const newer = plan.check()
+    await vi.waitFor(() => expect(replies).toHaveLength(2))
+
+    replies[1](answer(PLUS))
+    await newer
+    expect(plan.checking).toBe(false)
+    replies[0](answer(FREE))
+    await older
+
+    expect(plan.limits).toEqual(PLUS)
+    expect(
+      (kept.get(CACHE) as { answer: { capabilities: { limits: unknown } } }).answer.capabilities
+        .limits,
+    ).toEqual(PLUS)
+  })
+
+  it('is checking until the newest check has its answer', async () => {
+    signIn()
+    const plan = usePlanStore()
+    const replies = heldAnswers()
+    const older = plan.check()
+    const newer = plan.check()
+    await vi.waitFor(() => expect(replies).toHaveLength(2))
+
+    replies[0](answer(FREE))
+    await older
+    expect(plan.checking).toBe(true)
+    replies[1](answer(PLUS))
+    await newer
+    expect(plan.checking).toBe(false)
+    expect(plan.limits).toEqual(PLUS)
+  })
+
+  it('does not keep an answer for an account that signed out while it was asked', async () => {
+    signIn()
+    const plan = usePlanStore()
+    const replies = heldAnswers()
+    const asked = plan.check()
+    await vi.waitFor(() => expect(replies).toHaveLength(1))
+    useAccountStore().account = { endpoint: 'e', subject: 'u2', email: null, name: null }
+
+    replies[0](answer(FREE))
+    await asked
+
+    expect(plan.cached).toBeNull()
+    expect(kept.get(CACHE)).toBeUndefined()
+  })
+
+  it('does not let the kept answer replace one a check already brought', async () => {
+    signIn()
+    served = answer(PLUS)
+    const plan = usePlanStore()
+    await plan.check()
+    // what init reads was written before that answer: a launch reads it late
+    kept.set(CACHE, { subject: 'u1', answer: answer(FREE) })
+    served = new Error('offline')
+
+    await plan.init()
+
+    expect(plan.limits).toEqual(PLUS)
+  })
+
+  it('ignores a kept answer it cannot read', async () => {
+    kept.set(CACHE, { subject: 'u1', answer: { capabilities: { version: 1 } } })
+    signIn()
+    served = new Error('offline')
+    const plan = usePlanStore()
+
+    await plan.init()
+
+    expect(plan.cached).toBeNull()
+    expect(plan.limits).toEqual({ workspaces: null, clients: null, projects: null, tasks: null })
+  })
+
+  it('holds back a first upload while the plan cannot be read', async () => {
+    await overTheLimit()
+    served = new Error('offline')
+    const plan = usePlanStore()
+    const resume = vi.fn(async () => {})
+
+    expect(await plan.fitsBeforeUpload(resume)).toBe(false)
+    expect(plan.blockedUpload?.kinds).toEqual([])
+    expect(kept.get(BLOCKED)).toEqual({ subject: 'u1' })
+
+    expect(await plan.retryBlockedUpload()).toBe(false) // still offline
+    expect(plan.blockedUpload?.kinds).toEqual([])
+
+    served = answer(FREE) // readable now, and over the limit
+    expect(await plan.retryBlockedUpload()).toBe(false)
+    expect(plan.blockedUpload?.kinds).toEqual(['workspace'])
+
+    served = answer(PLUS)
+    expect(await plan.retryBlockedUpload()).toBe(true)
+    expect(resume).toHaveBeenCalledOnce()
+  })
+
+  it('uploads when the plan cannot be read but an answer is kept that allows it', async () => {
+    signIn()
+    served = answer(PLUS)
+    const plan = usePlanStore()
+    await plan.check()
+    await overTheLimit()
+    served = new Error('offline')
+    expect(await plan.fitsBeforeUpload(async () => {})).toBe(true)
+  })
+
+  it('uploads when the server answers in a format this build does not read', async () => {
+    await overTheLimit()
+    served = { capabilities: { version: 2 } }
+    expect(await usePlanStore().fitsBeforeUpload(async () => {})).toBe(true)
+  })
+
+  it('forgets a held-back upload once another account is signed in', async () => {
+    await overTheLimit()
+    served = answer(FREE)
+    const plan = usePlanStore()
+    expect(await plan.fitsBeforeUpload(async () => {})).toBe(false)
+
+    useAccountStore().account = { endpoint: 'e', subject: 'u2', email: null, name: null }
+    await vi.waitFor(() => expect(kept.get(BLOCKED)).toBeNull())
+    expect(plan.blockedUpload).toBeNull()
   })
 })
 
