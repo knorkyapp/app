@@ -5,6 +5,9 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+- Projects can hold to-do tasks: tasks you tick off without tracking time.
+  Choose the type when you create a task, and set a project's default in its
+  settings.
 - Share read-only pages with a client: on a client's settings page, create
   links that need no account to open. Each link has a name only you see, and
   shows only the parts you pick: what you are working on now, the month's

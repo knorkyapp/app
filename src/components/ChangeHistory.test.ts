@@ -302,6 +302,25 @@ describe('ChangeHistory', () => {
     expect(rows[2]!.find('.from').exists()).toBe(false)
   })
 
+  it('names a task type and a project default in words, not as stored', async () => {
+    const { wrapper } = setup([
+      record({
+        seq: 2,
+        changed: { default_task_type: 'todo' },
+        previous: { default_task_type: 'timed' },
+      }),
+      record({ seq: 1, operation: 'PUT', changed: { task_type: 'todo' }, previous: null }),
+    ])
+    await open(wrapper)
+    const rows = wrapper.findAll('[data-test="change-row"]')
+    expect(rows[0]!.text()).toContain('New tasks')
+    expect(rows[0]!.text()).toContain('Timed')
+    expect(rows[0]!.text()).toContain('To-do')
+    expect(rows[0]!.text()).not.toContain('timed')
+    expect(rows[1]!.text()).toContain('Type')
+    expect(rows[1]!.text()).toContain('To-do')
+  })
+
   it('shows only the new row when the row changes while a slow fetch is pending', async () => {
     setActivePinia(createPinia())
     useAccountStore().account = { subject: 'u1' } as never
