@@ -3,6 +3,8 @@ import { defineComponent, nextTick } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
+import { __setRepository } from '@/storage'
+import { readOnlyWorld } from '@/capabilities/testing/readOnlyWorld'
 import type { IssueSource, Repository } from '@/storage/Repository'
 import { IssueApiError } from '@/integrations/issues/types'
 import type { StatusSources } from '@/integrations/issues/statusSync'
@@ -213,5 +215,34 @@ describe('useIssueStatusSync', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('leaves the links of a read-only project alone', async () => {
+    const repo = createMemoryAdapter()
+    __setRepository(repo)
+    const { readOnly, readOnlyTask, editable, editableTask, applyPlan } = await readOnlyWorld()
+    await applyPlan()
+    const issue = (n: number) => ({
+      source: 'linear' as const,
+      externalId: `uuid-${n}`,
+      identifier: `ENG-${n}`,
+      url: `https://linear.app/x/${n}`,
+    })
+    await repo.linkTask(readOnlyTask.id, issue(1))
+    await repo.linkTask(editableTask.id, issue(2))
+    useSettingsStore().isLoaded = true
+    const linear = vi.fn(done)
+    mountHost(repo, linear)
+
+    const view = useViewStore()
+    view.selectedLooseProjectId = readOnly.id
+    await flushPromises()
+    expect(linear).not.toHaveBeenCalled()
+    expect((await repo.getTaskLink(readOnlyTask.id))?.status).not.toBe('done')
+
+    view.selectedLooseProjectId = editable.id
+    await flushPromises()
+    expect(linear).toHaveBeenCalledWith(['uuid-2'])
+    expect((await repo.getTaskLink(editableTask.id))?.status).toBe('done')
   })
 })
