@@ -57,7 +57,12 @@ export async function loadImportMatch(repo: Repository, workspaceId: string): Pr
     if (!projectByName.has(key)) projectByName.set(key, p.id)
   }
   const taskById = new Map(tasks.map((t) => [t.id, t]))
-  const taskByIssue = new Map(links.map((l) => [`${l.source}:${l.externalId}`, l.taskId]))
+  // several tasks may hold one issue, in the order they were linked
+  const tasksByIssue = new Map<string, string[]>()
+  for (const l of links) {
+    const key = `${l.source}:${l.externalId}`
+    tasksByIssue.set(key, [...(tasksByIssue.get(key) ?? []), l.taskId])
+  }
   const linkedTasks = new Set(links.map((l) => l.taskId))
   const tasksByTitle = new Map<string, Task[]>()
   for (const t of tasks) {
@@ -76,9 +81,16 @@ export async function loadImportMatch(repo: Repository, workspaceId: string): Pr
     client: (name) => clientByName.get(nameKey(name)),
     project: (clientId, name) => projectByName.get(pairKey(clientId, name)),
     task(projectId, title, issue) {
-      // the issue wins: it names the task wherever it has been moved since
-      const linked = issue && taskByIssue.get(`${issue.source}:${issue.externalId}`)
-      if (linked) return claim(taskById.get(linked))
+      // the issue wins: it names the task wherever it has been moved since.
+      // Of several holding it, one not matched yet, the same title first.
+      const ids = issue ? (tasksByIssue.get(`${issue.source}:${issue.externalId}`) ?? []) : []
+      if (ids.length) {
+        // one not here (a to-do) matches nothing: the import makes a new task
+        const open = ids
+          .map((id) => taskById.get(id))
+          .filter((t): t is Task => t !== undefined && !claimed.has(t.id))
+        return claim(open.find((t) => t.title === title) ?? open[0])
+      }
       const sameTitle = tasksByTitle.get(pairKey(projectId, title)) ?? []
       // a task linked to another issue is another task, whatever its title
       return claim(sameTitle.find((t) => !claimed.has(t.id) && !(issue && linkedTasks.has(t.id))))

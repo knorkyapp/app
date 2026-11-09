@@ -1,15 +1,16 @@
 <script setup lang="ts">
 import { useLinkRefusal } from '@/composables/useLinkRefusal'
 
-/** A failed add or link, said inline — with the way to the task that already
- *  holds the issue, when there is one. */
-defineProps<{ message: string; taskId: string | null }>()
+/** A failed add or link, said inline; or, as a `warning`, a link that worked
+ *  on an issue other tasks hold too. With the way to that other task, when
+ *  there is one. */
+defineProps<{ message: string; taskId: string | null; warning?: boolean }>()
 
 const { openTask } = useLinkRefusal()
 </script>
 
 <template>
-  <p class="error">
+  <p :class="warning ? 'warning' : 'error'" :role="warning ? 'status' : undefined">
     {{ message }}
     <button
       v-if="taskId"
@@ -24,9 +25,16 @@ const { openTask } = useLinkRefusal()
 </template>
 
 <style scoped>
-.error {
+.error,
+.warning {
   margin: 0;
+}
+.error {
   color: var(--danger);
+}
+/* the link was made: a note to read, not a failure */
+.warning {
+  color: var(--text);
 }
 /* reads as part of the sentence, not as the page's main action */
 .open {

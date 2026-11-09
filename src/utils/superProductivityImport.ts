@@ -119,7 +119,7 @@ export interface ImportSummary {
   /** issue links written with only the tracker's id: the rest is fetched once
    *  the tracker is connected */
   linksPending: number
-  /** issues SP referenced that were not linked (deleted, or already linked) */
+  /** issues SP referenced that were not linked (the issue no longer exists) */
   linksSkipped: number
 }
 
@@ -187,9 +187,6 @@ export function parseSuperProductivity(raw: unknown): ImportPlan {
   const entriesOut: PlannedEntry[] = []
   const linksOut: PlannedLink[] = []
   const providerById = new Map(issueProviders.map((p) => [p.id, p]))
-  // one issue maps to one task; if SP has two tasks for the same issue only the
-  // first can carry the link, so claiming it here keeps the write from failing
-  const claimedIssues = new Set<string>()
 
   const colorOf = (projId: string) => normalizeColor(projectById.get(projId)?.theme?.primary)
 
@@ -283,14 +280,9 @@ export function parseSuperProductivity(raw: unknown): ImportPlan {
       done: !!t.isDone,
     })
 
+    // two SP tasks for one issue both keep it: an issue may be linked to several tasks
     const link = plannedLink(t)
-    if (link) {
-      const claim = `${link.source}:${link.externalId}`
-      if (!claimedIssues.has(claim)) {
-        claimedIssues.add(claim)
-        linksOut.push(link)
-      }
-    }
+    if (link) linksOut.push(link)
 
     for (const [date, ms] of Object.entries(t.timeSpentOnDay ?? {})) {
       const e = dayEntry(t.id, date, ms)

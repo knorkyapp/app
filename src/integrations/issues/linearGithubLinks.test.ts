@@ -75,6 +75,38 @@ describe('carryGithubLinks', () => {
     expect(store.value).toEqual(['lin-1>acme/web#51'])
   })
 
+  it('links the pages to every task holding the Linear issue', async () => {
+    const { repo, task } = await seed()
+    const a = await task('ENG-1', 'lin-1')
+    const b = await task('ENG-1 again', 'lin-1')
+    const { store, carried } = memoryCarried()
+
+    const added = await carryGithubLinks({
+      repo,
+      reports: [{ externalId: 'lin-1', attachedUrls: [PR] }],
+      carried,
+    })
+
+    expect(added.map((l) => l.taskId).sort()).toEqual([a.id, b.id].sort())
+    expect(store.value).toEqual(['lin-1>acme/web#51'])
+  })
+
+  it('links the pages to the holder still missing them', async () => {
+    const { repo, task } = await seed()
+    const a = await task('ENG-1', 'lin-1')
+    const b = await task('ENG-1 again', 'lin-1')
+    await repo.linkTask(a.id, githubLinkFromUrl(PR)!)
+    const { carried } = memoryCarried()
+
+    const added = await carryGithubLinks({
+      repo,
+      reports: [{ externalId: 'lin-1', attachedUrls: [PR] }],
+      carried,
+    })
+
+    expect(added.map((l) => l.taskId)).toEqual([b.id])
+  })
+
   // the user took it off: carrying it over again every few minutes would undo that
   it('never links one again once it was carried over', async () => {
     const { repo, task } = await seed()

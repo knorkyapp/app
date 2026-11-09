@@ -105,10 +105,11 @@ describe('sound triggers', () => {
   it('does not sound a task that could not be added', async () => {
     const projectId = await seedProject()
     const links = useTaskLinksStore()
-    await links.createFromIssue({ projectId, title: 'Issue' }, link('u1'))
     vi.mocked(playSoundEffect).mockClear()
-    // the issue already has its task
-    await expect(links.createFromIssue({ projectId, title: 'Again' }, link('u1'))).rejects.toThrow()
+    // a link that is no link: storage refuses it, and no task is made
+    await expect(
+      links.createFromIssue({ projectId, title: 'Again' }, { ...link('u1'), url: 'http://x' }),
+    ).rejects.toThrow()
     expect(playSoundEffect).not.toHaveBeenCalled()
   })
 

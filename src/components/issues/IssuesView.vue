@@ -79,7 +79,7 @@ const {
   closeDetail,
 } = useIssueDetail(providers)
 
-const { linkedTask, addingId, addError, add, openTask } = useIssueAdd()
+const { linkedTask, addingId, addNote, add, openTask } = useIssueAdd()
 
 // Guards the watchers below against the assignments onMounted makes while it is
 // still working out the initial state — without it, restoring the saved source
@@ -240,7 +240,7 @@ const visibleSuggestions = computed(() =>
         :projects="projects.items"
         :linked-task-id="detail ? linkedTask(detail) : null"
         :adding="addingId === detail?.externalId"
-        :add-error="addError"
+        :add-note="addNote"
         @retry="loadDetail(openIssueId)"
         @add="detail && add(detail, projectId)"
         @open="detail && openTask(detail)"
@@ -349,10 +349,11 @@ const visibleSuggestions = computed(() =>
         </template>
 
         <LinkRefusalNote
-          v-if="addError"
-          :message="addError.message"
-          :task-id="addError.taskId"
-          data-test="issue-add-error"
+          v-if="addNote"
+          :message="addNote.message"
+          :task-id="addNote.taskId"
+          :warning="addNote.warning"
+          :data-test="addNote.warning ? 'issue-add-warning' : 'issue-add-error'"
         />
       </template>
     </div>

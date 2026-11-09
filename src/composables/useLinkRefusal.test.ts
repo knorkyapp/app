@@ -4,8 +4,8 @@ import { mount } from '@vue/test-utils'
 import { setActivePinia, createPinia } from 'pinia'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
-import { IssueAlreadyLinkedError } from '@/storage/linkErrors'
 import { useTaskLinksStore } from '@/stores/taskLinks'
+import { useTasksStore } from '@/stores/tasks'
 import { useLinkRefusal } from './useLinkRefusal'
 
 const push = vi.fn()
@@ -32,16 +32,16 @@ function harness() {
   return api
 }
 
-/** A done task holding the issue, made behind the stores' back — as sync does. */
-async function holder() {
+/** Tasks linked to the issue, by title, and the stores read afterwards. */
+async function linked(...titles: string[]) {
   const repo = await getRepository()
   const p = await repo.createProject({ workspaceId: 'w1', name: 'Site', color: '#00ff00' })
-  const task = await repo.createTaskFromIssue(
-    { projectId: p.id, title: 'Serve security.txt' },
-    link,
-  )
-  await repo.setTaskDone(task.id, true)
-  return { repo, projectId: p.id, task }
+  const tasks = []
+  for (const title of titles) {
+    tasks.push(await repo.createTaskFromIssue({ projectId: p.id, title }, link))
+  }
+  await Promise.all([useTaskLinksStore().loadAll(), useTasksStore().loadAll()])
+  return tasks
 }
 
 describe('useLinkRefusal', () => {
@@ -51,37 +51,56 @@ describe('useLinkRefusal', () => {
     push.mockClear()
   })
 
-  it('names the task that holds the issue, and offers it', async () => {
-    const { repo, projectId, task } = await holder()
-    const err = await repo.createTaskFromIssue({ projectId, title: 'Again' }, link).catch((e) => e)
-    const refusal = await harness().describe(err, 'issues.addFailed')
-    expect(refusal).toEqual({
-      message: 'KTS-992 is already linked to the task “Serve security.txt”.',
-      taskId: task.id,
+  it('warns about the other task holding the issue, and offers it', async () => {
+    const [first, second] = await linked('Serve security.txt', 'Again')
+    const warning = await harness().sharedWarning(second.id, 'linear', 'uuid-1', 'KTS-992')
+    expect(warning).toEqual({
+      message: 'KTS-992 is also linked to the task “Serve security.txt”.',
+      taskId: first.id,
+      warning: true,
     })
   })
 
-  it('re-reads the links, so the screen shows the issue as taken', async () => {
-    const { task } = await holder()
+  it('counts the other tasks when several hold the issue', async () => {
+    const [first, , third] = await linked('A', 'B', 'C')
+    const warning = await harness().sharedWarning(third.id, 'linear', 'uuid-1', 'KTS-992')
+    expect(warning).toEqual({
+      message: 'KTS-992 is also linked to 2 other tasks.',
+      taskId: first.id,
+      warning: true,
+    })
+  })
+
+  it('says nothing when no other task holds the issue', async () => {
+    const [only] = await linked('Serve security.txt')
+    expect(await harness().sharedWarning(only.id, 'linear', 'uuid-1', 'KTS-992')).toBeNull()
+  })
+
+  it('names a task that came by sync since the tasks were read', async () => {
+    const [first, second] = await linked('Serve security.txt', 'Again')
+    useTasksStore().lookup.clear()
+    const warning = await harness().sharedWarning(second.id, 'linear', 'uuid-1', 'KTS-992')
+    expect(warning).toEqual({
+      message: 'KTS-992 is also linked to the task “Serve security.txt”.',
+      taskId: first.id,
+      warning: true,
+    })
+  })
+
+  it('offers nothing when the other task cannot be read', async () => {
+    const [only] = await linked('Serve security.txt')
     const links = useTaskLinksStore()
-    expect(links.taskForIssue('linear', 'uuid-1')).toBeNull()
-    await harness().describe(new IssueAlreadyLinkedError('KTS-992', task.id), 'issues.addFailed')
-    expect(links.taskForIssue('linear', 'uuid-1')).toBe(task.id)
-  })
-
-  it('offers nothing when the holder cannot be found', async () => {
-    const refusal = await harness().describe(
-      new IssueAlreadyLinkedError('KTS-992', 'gone'),
-      'issues.addFailed',
-    )
-    expect(refusal).toEqual({
-      message: 'KTS-992 is already linked to another task.',
+    links.byTask.set('ghost', [{ ...links.linksFor(only.id)[0], id: 'g', taskId: 'ghost' }])
+    const warning = await harness().sharedWarning(only.id, 'linear', 'uuid-1', 'KTS-992')
+    expect(warning).toEqual({
+      message: 'KTS-992 is also linked to another task.',
       taskId: null,
+      warning: true,
     })
   })
 
-  it('words any other failure with the given key', async () => {
-    const refusal = await harness().describe(new Error('disk full'), 'issues.addFailed')
+  it('words a failure with the given key', () => {
+    const refusal = harness().describe(new Error('disk full'), 'issues.addFailed')
     expect(refusal).toEqual({ message: 'Could not add the issue: disk full', taskId: null })
   })
 

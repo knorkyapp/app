@@ -41,7 +41,7 @@ describe('useCreateTask', () => {
     push.mockClear()
   })
 
-  it('an issue another task holds: the toast names that task and opens it', async () => {
+  it('an issue another task holds: creates the task, and the toast names and opens the other', async () => {
     const repo = await getRepository()
     const p = await repo.createProject({ workspaceId: 'w1', name: 'Site', color: '#00ff00' })
     const holder = await repo.createTaskFromIssue(
@@ -52,14 +52,25 @@ describe('useCreateTask', () => {
 
     const made = await harness(leave).createTask({ projectId: p.id, title: 'Again', issue })
 
-    expect(made).toBeNull()
+    expect(made).not.toBeNull()
+    expect(await repo.getTaskLink(made!)).toMatchObject({ externalId: 'uuid-1' })
     const toasts = useToastsStore()
     const [toast] = toasts.items
-    expect(toast.message).toBe('KTS-992 is already linked to the task “Serve security.txt”.')
+    expect(toast.message).toBe('KTS-992 is also linked to the task “Serve security.txt”.')
     expect(toast.actionLabel).toBe('Open the linked task')
     toasts.runAction(toast.id)
     expect(leave).toHaveBeenCalled()
     expect(push).toHaveBeenCalledWith(`/task/${holder.id}/edit`)
+  })
+
+  it('an issue no other task holds: creates the task without a toast', async () => {
+    const repo = await getRepository()
+    const p = await repo.createProject({ workspaceId: 'w1', name: 'Site', color: '#00ff00' })
+
+    const made = await harness(vi.fn()).createTask({ projectId: p.id, title: 'Fix', issue })
+
+    expect(made).not.toBeNull()
+    expect(useToastsStore().items).toEqual([])
   })
 
   it('passes the type through', async () => {

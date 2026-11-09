@@ -495,11 +495,11 @@ describe('IssueConnect', () => {
     )
   })
 
-  it('reports a link that storage refuses', async () => {
+  it('links an issue another task holds, and warns with a way to that task', async () => {
     const task = await seedTask('Fix login #ENG-555')
     const other = await seedTask('Also #ENG-555')
-    // the issue already belongs to another task — one issue, one task
-    await useTaskLinksStore().link(other.id, {
+    const links = useTaskLinksStore()
+    await links.link(other.id, {
       source: 'linear',
       externalId: 'uuid-1',
       identifier: 'ENG-555',
@@ -512,11 +512,26 @@ describe('IssueConnect', () => {
     })
     await wrapper.find('[data-test="issue-connect"]').trigger('click')
     await flushPromises()
-    expect(wrapper.find('[data-test="issue-connect-error"]').text()).toContain(
-      'ENG-555 is already linked to the task “Also #ENG-555”.',
+
+    expect(links.linksFor(task.id).map((l) => l.identifier)).toEqual(['ENG-555'])
+    expect(wrapper.emitted('connected')).toEqual([[linearIssue]])
+    expect(wrapper.find('[data-test="issue-connect-error"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="issue-connect-warning"]').text()).toContain(
+      'ENG-555 is also linked to the task “Also #ENG-555”.',
     )
     await wrapper.find('[data-test="link-refusal-open"]').trigger('click')
     expect(push).toHaveBeenCalledWith(`/task/${other.id}/edit`)
+  })
+
+  it('links an issue no other task holds without a warning', async () => {
+    const task = await seedTask('Fix login #ENG-555')
+    const wrapper = mountConnect(task, {
+      linear: provider('linear', { resolve: async () => [linearIssue] }),
+      github: provider('github'),
+    })
+    await wrapper.find('[data-test="issue-connect"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-test="issue-connect-warning"]').exists()).toBe(false)
   })
 
   // what the link means for the task's own title is the caller's business:

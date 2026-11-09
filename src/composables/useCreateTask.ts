@@ -21,8 +21,8 @@ export interface NewTaskPayload {
 /**
  * Creates a task from the dialog's payload — plain, or linked to its issue in
  * one transaction. Shared by every host of TaskModal so a linked create fails
- * the same way everywhere: with a toast, and the dialog left open. When the
- * issue is another task's, the toast offers that task; `leave` closes the
+ * the same way everywhere: with a toast, and the dialog left open. When other
+ * tasks hold the issue too, a toast says so and offers one; `leave` closes the
  * host's dialog on the way there.
  */
 export function useCreateTask(leave: () => void = () => {}) {
@@ -52,24 +52,39 @@ export function useCreateTask(leave: () => void = () => {}) {
     }
     try {
       await ensureProject(payload.projectId)
-      const task = payload.issue
-        ? await links.createFromIssue(input, toTaskLink(payload.issue))
-        : await tasks.create(input)
+      if (!payload.issue) return (await tasks.create(input)).id
+      const { issue } = payload
+      const task = await links.createFromIssue(input, toTaskLink(issue))
+      await warnShared(task.id, issue)
       return task.id
     } catch (err) {
-      const { message, taskId } = await refusal.describe(err, 'issues.addFailed')
-      if (taskId === null) toasts.show({ message })
-      else
-        toasts.show({
-          message,
-          actionLabel: t('issues.openTask'),
-          onAction: () => {
-            leave()
-            refusal.openTask(taskId)
-          },
-        })
+      toasts.show({ message: refusal.describe(err, 'issues.addFailed').message })
       return null
     }
+  }
+
+  /** Says so when other tasks hold the issue too, offering one of them. */
+  async function warnShared(taskId: string, issue: ExternalIssue): Promise<void> {
+    const shared = await refusal.sharedWarning(
+      taskId,
+      issue.source,
+      issue.externalId,
+      issue.identifier,
+    )
+    if (!shared) return
+    const other = shared.taskId
+    toasts.show(
+      other === null
+        ? { message: shared.message }
+        : {
+            message: shared.message,
+            actionLabel: t('issues.openTask'),
+            onAction: () => {
+              leave()
+              refusal.openTask(other)
+            },
+          },
+    )
   }
 
   return { createTask }

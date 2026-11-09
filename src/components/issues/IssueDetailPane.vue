@@ -18,7 +18,7 @@ defineProps<{
   /** the task already holding this issue */
   linkedTaskId: string | null
   adding: boolean
-  addError: LinkRefusal | null
+  addNote: LinkRefusal | null
 }>()
 const projectId = defineModel<string>('projectId', { required: true })
 const emit = defineEmits<{ retry: []; add: []; open: [] }>()
@@ -71,10 +71,11 @@ const emit = defineEmits<{ retry: []; add: []; open: [] }>()
     </div>
 
     <LinkRefusalNote
-      v-if="addError"
-      :message="addError.message"
-      :task-id="addError.taskId"
-      data-test="issue-add-error"
+      v-if="addNote"
+      :message="addNote.message"
+      :task-id="addNote.taskId"
+      :warning="addNote.warning"
+      :data-test="addNote.warning ? 'issue-add-warning' : 'issue-add-error'"
     />
 
     <IssueDetailView :detail="detail" />

@@ -199,8 +199,8 @@ async function addTask(
   let created: Task | null = null
   if (link) {
     // A task that cannot be linked is still a task worth importing, so every
-    // failure here (a deleted issue, an issue another task is linked to)
-    // falls through to a plain task rather than aborting the import.
+    // failure here (a deleted issue, a tracker that cannot be asked) falls
+    // through to a plain task rather than aborting the import.
     try {
       const found = await lookUp(link, w.resolveLink)
       if (found !== 'gone') {

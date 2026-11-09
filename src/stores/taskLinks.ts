@@ -73,13 +73,20 @@ export const useTaskLinksStore = defineStore('taskLinks', () => {
   /** The task's first link, for a place with room for one: a card, a search hit. */
   const linkFor = (taskId: string): TaskLink | null => linksFor(taskId)[0] ?? null
 
-  /** The task already holding this issue, or null — drives the "Added" state. */
-  function taskForIssue(source: IssueSource, externalId: string): string | null {
+  /** Every task linked to this issue; several may share one. */
+  function tasksForIssue(source: IssueSource, externalId: string): string[] {
+    const found: string[] = []
     for (const list of byTask.value.values()) {
-      for (const l of list) if (l.source === source && l.externalId === externalId) return l.taskId
+      if (list.some((l) => l.source === source && l.externalId === externalId)) {
+        found.push(list[0].taskId)
+      }
     }
-    return null
+    return found
   }
+
+  /** The first task linked to this issue, or null — drives the "Added" state. */
+  const taskForIssue = (source: IssueSource, externalId: string): string | null =>
+    tasksForIssue(source, externalId)[0] ?? null
 
   return {
     byTask,
@@ -91,5 +98,6 @@ export const useTaskLinksStore = defineStore('taskLinks', () => {
     linksFor,
     linkFor,
     taskForIssue,
+    tasksForIssue,
   }
 })

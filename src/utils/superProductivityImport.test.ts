@@ -218,7 +218,7 @@ describe('issue links', () => {
     expect(plan.links).toEqual([])
   })
 
-  it('links only the first of two tasks sharing one issue', () => {
+  it('links both of two tasks sharing one issue', () => {
     const dup = {
       data: {
         project: { ids: ['p1'], entities: { p1: { id: 'p1', title: 'Acme' } } },
@@ -233,6 +233,7 @@ describe('issue links', () => {
     }
     expect(parseSuperProductivity(dup).links).toEqual([
       { taskKey: 'a', source: 'linear', externalId: 'uuid-1' },
+      { taskKey: 'b', source: 'linear', externalId: 'uuid-1' },
     ])
   })
 
@@ -284,7 +285,7 @@ describe('issue links', () => {
     expect(await repo.listTaskLinks()).toEqual([])
   })
 
-  it('keeps a task whose issue another task is linked to, unlinked', async () => {
+  it('links a task whose issue another task is linked to as well', async () => {
     const repo = createMemoryAdapter()
     const ws = await repo.createWorkspace({ name: 'Other', color: '#000000' })
     const client = await repo.createClient({ name: 'C', color: '#000000', workspaceId: ws.id })
@@ -301,8 +302,8 @@ describe('issue links', () => {
 
     const summary = await importSuperProductivity(repo, raw, 'w1', async () => null)
 
-    expect(summary).toMatchObject({ tasks: 2, links: 0, linksSkipped: 1 })
-    expect(await repo.listTaskLinks()).toHaveLength(1)
+    expect(summary).toMatchObject({ tasks: 2, linksSkipped: 0 })
+    expect(await repo.listTaskLinks()).toHaveLength(2)
   })
 })
 

@@ -5,6 +5,9 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+- One Linear or GitHub issue can now be linked to several tasks. The app
+  links it and tells you which other task has it too, with a button to open
+  that task. Sync needs this version: older versions pause sync until updated.
 - Projects can hold to-do tasks: tasks you tick off without tracking time.
   Choose the type when you create a task, and set a project's default in its
   settings.

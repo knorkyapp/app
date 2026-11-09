@@ -69,8 +69,10 @@ const formKey = ref(0)
 /** A GitHub issue just linked: its pull requests are offered too. */
 const pullsOf = ref<ExternalIssue | null>(null)
 const message = ref<string | null>(null)
-/** The task that already holds the issue `message` refuses, to offer it. */
+/** The other task `message` is about, to offer it. */
 const holderId = ref<string | null>(null)
+/** `message` warns about a link that was made, rather than reporting a failure. */
+const warning = ref(false)
 /** More than one issue can answer to "#2343" — one per configured repository —
  *  and only the user knows which was meant. */
 const candidates = ref<ExternalIssue[]>([])
@@ -83,6 +85,7 @@ function reset(): void {
   busy.value = false
   message.value = null
   holderId.value = null
+  warning.value = false
   candidates.value = []
   active.value = null
 }
@@ -102,6 +105,7 @@ async function connect(typed?: TypedIssueReference): Promise<void> {
   busy.value = true
   message.value = null
   holderId.value = null
+  warning.value = false
   candidates.value = []
   try {
     const provider = providers[ref_.source]
@@ -146,6 +150,7 @@ async function connect(typed?: TypedIssueReference): Promise<void> {
 function onInvalid(): void {
   candidates.value = []
   holderId.value = null
+  warning.value = false
   message.value = t('taskInfo.linkIssueInvalid')
 }
 
@@ -163,6 +168,7 @@ async function attach(issue: ExternalIssue): Promise<void> {
   if (own.some((l) => l.source === issue.source && l.externalId === issue.externalId)) {
     candidates.value = []
     holderId.value = null
+    warning.value = false
     message.value = t('issues.taskAlreadyLinked', { issue: issue.identifier })
     return
   }
@@ -172,11 +178,22 @@ async function attach(issue: ExternalIssue): Promise<void> {
     // the field folds back into "Link", ready for the next one
     formKey.value++
     pullsOf.value = issue.source === 'github' && issue.kind === 'issue' ? issue : null
+    // allowed, but rarely meant: say which other task holds it
+    const shared = await refusal.sharedWarning(
+      props.task.id,
+      issue.source,
+      issue.externalId,
+      issue.identifier,
+    )
+    message.value = shared?.message ?? null
+    holderId.value = shared?.taskId ?? null
+    warning.value = shared !== null
     emit('connected', issue)
   } catch (err) {
-    const said = await refusal.describe(err, 'taskInfo.connectFailed')
+    const said = refusal.describe(err, 'taskInfo.connectFailed')
     message.value = said.message
     holderId.value = said.taskId
+    warning.value = false
   }
 }
 </script>
@@ -228,7 +245,8 @@ async function attach(issue: ExternalIssue): Promise<void> {
       v-if="message"
       :message="message"
       :task-id="holderId"
-      data-test="issue-connect-error"
+      :warning="warning"
+      :data-test="warning ? 'issue-connect-warning' : 'issue-connect-error'"
     />
 
     <IssuePullOffer

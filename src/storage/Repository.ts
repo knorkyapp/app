@@ -282,18 +282,20 @@ export interface Repository {
   createTaskFromIssue(input: NewTask, link: NewTaskLink): Promise<Task> // one transaction
   linkTask(taskId: string, link: NewTaskLink): Promise<TaskLink> // an existing task, after the fact
   getTaskLink(taskId: string): Promise<TaskLink | null>
+  /** The issue's first link; several tasks may hold one issue. */
   getTaskLinkByExternal(source: IssueSource, externalId: string): Promise<TaskLink | null>
   listTaskLinks(): Promise<TaskLink[]>
-  /** Fill in the identifier and url of a link that waited for them. */
+  /** Fill in the identifier and url of every link to an issue that waited for them. */
   setTaskLinkDetails(
     source: IssueSource,
     externalId: string,
     details: TaskLinkDetails,
   ): Promise<TaskLink>
-  /** Store the trackers' states of linked issues, in one transaction. Only a
-   *  link whose state differs is written — an unchanged one would be a sync
-   *  upload and a change-log row for nothing — and an update naming no link
-   *  is skipped (unlinked meanwhile). Answers the links that changed. */
+  /** Store the trackers' states of linked issues, in one transaction, on every
+   *  task's link to each issue. Only a link whose state differs is written — an
+   *  unchanged one would be a sync upload and a change-log row for nothing — and
+   *  an update naming no link is skipped (unlinked meanwhile). Answers the
+   *  links that changed. */
   setTaskLinkStatuses(updates: TaskLinkStatusUpdate[]): Promise<TaskLinkStatusChange[]>
 
   // time entries
