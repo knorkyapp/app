@@ -194,7 +194,8 @@ async function addTask(
   t: PlannedTask,
   link: PlannedLink | undefined,
 ): Promise<Task> {
-  const input = { projectId, title: t.title }
+  // an import writes time, so its tasks are timed whatever the project's default
+  const input = { projectId, title: t.title, taskType: 'timed' as const }
   let created: Task | null = null
   if (link) {
     // A task that cannot be linked is still a task worth importing, so every

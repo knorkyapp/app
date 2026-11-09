@@ -7,6 +7,7 @@ import { useProjectsStore } from '@/stores/projects'
 import { useTaskFieldsStore } from '@/stores/taskFields'
 import { useToastsStore } from '@/stores/toasts'
 import { useTaskFieldValues } from '@/composables/useTaskFieldValues'
+import { tracksTime } from '@/domain/taskTypes'
 import TaskRateField from '@/components/task/TaskRateField.vue'
 import TaskCustomFields from '@/components/task/TaskCustomFields.vue'
 
@@ -59,7 +60,7 @@ async function save(fieldId: string, value: string | null) {
       <span>{{ filled ? $t('taskInfo.fieldsCount', { n: filled }) : $t('taskInfo.fields') }}</span>
     </button>
     <div v-if="open" class="body">
-      <TaskRateField :task="task" />
+      <TaskRateField v-if="tracksTime(task.taskType)" :task="task" />
       <TaskCustomFields
         :fields="fields"
         :values="values"

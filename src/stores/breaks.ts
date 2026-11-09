@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { getRepository } from '@/storage'
 import type { Break } from '@/domain/types'
 import { settingKey } from '@/config/app'
+import { tracksTime } from '@/domain/taskTypes'
 import { useDeviceStore } from './device'
 import { ownedByThisDevice, useTimerStore } from './timer'
 import { useTasksStore } from './tasks'
@@ -156,7 +157,7 @@ export const useBreaksStore = defineStore('breaks', () => {
       const tasks = useTasksStore()
       const startable = stopped.taskIds.filter((id) => {
         const task = tasks.lookup.get(id)
-        return !!task && !task.done && !timer.isTaskRunning(id)
+        return !!task && !task.done && tracksTime(task.taskType) && !timer.isTaskRunning(id)
       })
       // One of the group back on already (on any device: the timers are one
       // shared set): join it rather than switch, which would stop it again.

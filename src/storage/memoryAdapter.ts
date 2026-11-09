@@ -67,6 +67,8 @@ import { checkMinutes } from './sql/workingDays'
 import { createMemoryTaskFields } from './memoryTaskFields'
 import { IssueAlreadyLinkedError } from './linkErrors'
 import { defaultProjectId } from '@/domain/defaultProject'
+import { DEFAULT_TASK_TYPE, tracksTime } from '@/domain/taskTypes'
+import { TaskHoldsNoTimeError } from './taskTypeErrors'
 
 export interface MemoryDeps {
   clock?: Clock
@@ -130,6 +132,7 @@ const PROJECT_DIFF_FIELDS = [
   'name',
   'color',
   'hourlyRateCents',
+  'defaultTaskType',
   'archived',
 ] as const satisfies ReadonlyArray<keyof Project>
 
@@ -182,6 +185,8 @@ export type MemoryRepository = Repository & {
    *  has no matching command and must never be called in production; only the
    *  memory adapter (used by every frontend test) implements it for real. */
   setEntryHeartbeat(id: string, heartbeatAt: string): Promise<TimeEntry>
+  /** Test seam: any type string, as a newer app might have synced. */
+  setTaskType(id: string, taskType: string): Promise<void>
   /** Test seam: puts agent work in. Only the server writes it in the product. */
   seedAgentWork(rows: SeedAgentWork[]): Promise<void>
 }
@@ -209,6 +214,13 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
     const e = entries.get(id)
     if (!e || e.deletedAt) throw new Error(`entry ${id} not found`)
     return e
+  }
+  /** The task must exist and hold time (not a to-do, nor a type this app does not know).
+   *  Like the checks it replaces, a deleted task still counts as existing here. */
+  function assertTracksTime(taskId: string): void {
+    const t = tasks.get(taskId)
+    if (!t) throw new Error(`task ${taskId} not found`)
+    if (!tracksTime(t.taskType)) throw new TaskHoldsNoTimeError(taskId)
   }
   // by row id, in the order they were made; a task holds any number
   const taskLinks = new Map<string, TaskLink>()
@@ -779,6 +791,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
         name: v.name,
         color: v.color,
         hourlyRateCents: v.hourlyRateCents,
+        defaultTaskType: v.defaultTaskType ?? DEFAULT_TASK_TYPE,
         archived: false,
         createdAt: now,
         updatedAt: now,
@@ -807,6 +820,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
           name: v.name,
           color: v.color,
           hourlyRateCents: null,
+          defaultTaskType: DEFAULT_TASK_TYPE,
           archived: false,
           createdAt: now,
           updatedAt: now,
@@ -898,6 +912,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
         estimateMinutes: v.estimateMinutes,
         billable: v.billable,
         done: false,
+        taskType: v.taskType ?? project.defaultTaskType,
         notes: v.notes,
         tagIds,
         sortOrder: topOrder,
@@ -1061,7 +1076,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
     // ---- time entries ----
     async createEntry(input: NewEntry) {
       const v = newEntrySchema.parse(input)
-      if (!tasks.has(v.taskId)) throw new Error(`task ${v.taskId} not found`)
+      assertTracksTime(v.taskId)
       const now = clock.nowIso()
       const entry: TimeEntry = {
         id: ids.next(),
@@ -1082,7 +1097,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       return entry
     },
     async startTimer(taskId: string, note: string, deviceId: string) {
-      if (!tasks.has(taskId)) throw new Error(`task ${taskId} not found`)
+      assertTracksTime(taskId)
       const now = clock.nowIso()
       const entry: TimeEntry = {
         id: ids.next(),
@@ -1193,6 +1208,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       const v = entryEditSchema.parse(patch)
       if (v.taskId && tasks.get(v.taskId)?.deletedAt !== null)
         throw new Error(`task ${v.taskId} not found`)
+      if (v.taskId && v.taskId !== e.taskId) assertTracksTime(v.taskId)
 
       // edited entries are never divided: full wall-clock when finished, 0 while running
       const durationOf = (startTime: string, endTime: string | null): number =>
@@ -1255,6 +1271,12 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       }
       entries.set(id, next)
       return next
+    },
+    /** Test seam: sets a task's type to any string. */
+    async setTaskType(id: string, taskType: string) {
+      const t = tasks.get(id)
+      if (!t) throw new Error(`task ${id} not found`)
+      tasks.set(id, { ...t, taskType })
     },
     /** Test seam: produces a heartbeat no product path writes directly — see
      *  Repository.ts. Lets a test manufacture a silent owner without waiting

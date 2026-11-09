@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT p.id, p.name, p.client_id, c.name AS \"client?\", p.archived\n           FROM projects p\n           LEFT JOIN clients c ON c.id = p.client_id AND c.user_id = $1 AND c.deleted_at IS NULL\n           WHERE p.user_id = $1 AND p.deleted_at IS NULL\n             AND ($2::text IS NULL OR p.client_id = $2)\n             AND ($3 OR p.archived = 0)\n           ORDER BY p.name, p.id",
+  "query": "SELECT p.id, p.name, p.client_id, c.name AS \"client?\", p.archived, p.default_task_type\n           FROM projects p\n           LEFT JOIN clients c ON c.id = p.client_id AND c.user_id = $1 AND c.deleted_at IS NULL\n           WHERE p.user_id = $1 AND p.deleted_at IS NULL\n             AND ($2::text IS NULL OR p.client_id = $2)\n             AND ($3 OR p.archived = 0)\n           ORDER BY p.name, p.id",
   "describe": {
     "columns": [
       {
@@ -57,6 +57,17 @@
             "name": "archived"
           }
         }
+      },
+      {
+        "ordinal": 5,
+        "name": "default_task_type",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "projects",
+            "name": "default_task_type"
+          }
+        }
       }
     ],
     "parameters": {
@@ -71,8 +82,9 @@
       false,
       true,
       false,
+      false,
       false
     ]
   },
-  "hash": "ca0f02fb25af49255a0e95449a615eaf85884b38193fef787e7100123726107c"
+  "hash": "157c0edbf29f4ad1f8c186634551e80bab6dc5a7bfb0ef2b40301c6d9be8614a"
 }

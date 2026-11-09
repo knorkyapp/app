@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises } from '@vue/test-utils'
-import { createMemoryAdapter } from '@/storage/memoryAdapter'
+import { createMemoryAdapter, type MemoryRepository } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
 import { useTimerStore } from '@/stores/timer'
 import { useTasksStore } from '@/stores/tasks'
@@ -207,5 +207,28 @@ describe('useTimerControls', () => {
 
     expect(timer.runningEntries).toHaveLength(0)
     expect(tasks.lookup.get(taskId)?.done).toBe(true)
+  })
+
+  it('a todo is not offered: resume last task skips to-dos', async () => {
+    const timer = useTimerStore()
+    const tasks = useTasksStore()
+    const repo = await getRepository()
+    await timer.start(taskId2, '')
+    await timer.stopAll()
+    await timer.start(taskId, '')
+    await timer.stopAll()
+    await flushPromises()
+    // the most recent task is a to-do now (an old app left its entries behind)
+    await (repo as MemoryRepository).setTaskType(taskId, 'todo')
+    await tasks.loadAll()
+    await tasks.loadTotals() // lastWorked, as the widget's load does
+
+    const controls = useTimerControls()
+    expect(controls.resumeIds.value).toEqual([])
+    expect(controls.startId.value).toBe(taskId2)
+    await controls.toggle()
+    await flushPromises()
+
+    expect(timer.runningEntries.map((e) => e.taskId)).toEqual([taskId2])
   })
 })

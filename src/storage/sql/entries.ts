@@ -5,7 +5,7 @@ import { entryEditSchema, newEntrySchema } from '@/domain/schemas'
 import type { EntryPatch, NewEntry, StopOptions } from '../Repository'
 import type { SqlRow, SqlTx } from './executor'
 import { SetClause, first, num, optStr, str, type SqlContext } from './common'
-import { taskExists } from './tasks'
+import { assertTaskTracksTime, taskExists } from './tasks'
 
 /**
  * How long an owner may be silent before another device may take its running
@@ -59,7 +59,7 @@ async function getLiveEntry(tx: Pick<SqlTx, 'all'>, id: string): Promise<TimeEnt
 export async function createEntry(ctx: SqlContext, input: NewEntry): Promise<TimeEntry> {
   const e = newEntrySchema.parse(input)
   return ctx.db.transaction(async (tx) => {
-    if (!(await taskExists(tx, e.taskId))) throw new Error(`task ${e.taskId} not found`)
+    await assertTaskTracksTime(tx, e.taskId)
     const id = ctx.ids.next()
     const now = ctx.clock.nowIso()
     const durationMs = Math.max(0, parseMs(e.endTime) - parseMs(e.startTime))
@@ -79,7 +79,7 @@ export async function startTimer(
   deviceId: string,
 ): Promise<TimeEntry> {
   return ctx.db.transaction(async (tx) => {
-    if (!(await taskExists(tx, taskId))) throw new Error(`task ${taskId} not found`)
+    await assertTaskTracksTime(tx, taskId)
     const now = ctx.clock.nowIso()
     const id = ctx.ids.next()
     await tx.run(
@@ -254,6 +254,11 @@ export async function updateEntry(
     const existing = await getEntry(tx, id)
     if (next.taskId !== undefined && !(await taskExists(tx, next.taskId))) {
       throw new Error(`task ${next.taskId} not found`)
+    }
+    // Moving an entry onto a task that holds no time is refused; an edit that
+    // leaves the task where it is stays allowed, even on an old to-do entry.
+    if (next.taskId !== undefined && next.taskId !== existing.taskId) {
+      await assertTaskTracksTime(tx, next.taskId)
     }
     // `duration_ms` is derived from the two timestamps rather than submitted,
     // so it is compared against what the baseline's timestamps imply —

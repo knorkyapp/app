@@ -1,3 +1,4 @@
+import { tracksTime } from '@/domain/taskTypes'
 import { useTasksStore } from '@/stores/tasks'
 import { useTimerStore } from '@/stores/timer'
 
@@ -11,12 +12,17 @@ export function useGroupTimer(reloadTotals: () => Promise<void>) {
   const tasks = useTasksStore()
   const timer = useTimerStore()
 
-  /** The head first, then its children; done ones are not started. */
+  /** The head first, then its children; done ones and to-dos are not started. */
   function openTaskIds(headId: string): string[] {
     const head = tasks.lookup.get(headId)
     return [...(head ? [head] : []), ...tasks.siblingsOf(headId)]
-      .filter((t) => !t.done)
+      .filter((t) => !t.done && tracksTime(t.taskType))
       .map((t) => t.id)
+  }
+
+  /** Whether the group has an open task that holds time; if not it gets no play button. */
+  function hasTimedTasks(headId: string): boolean {
+    return openTaskIds(headId).length > 0
   }
 
   function isGroupRunning(headId: string): boolean {
@@ -35,5 +41,5 @@ export function useGroupTimer(reloadTotals: () => Promise<void>) {
     await reloadTotals()
   }
 
-  return { isGroupRunning, playGroup }
+  return { isGroupRunning, playGroup, hasTimedTasks }
 }

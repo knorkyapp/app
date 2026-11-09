@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { createMemoryAdapter } from '@/storage/memoryAdapter'
+import { createMemoryAdapter, type MemoryRepository } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
 import { useTimerStore } from '@/stores/timer'
 import { useTasksStore } from '@/stores/tasks'
@@ -97,5 +97,46 @@ describe('useGroupTimer', () => {
     await group.playGroup(head)
     await group.playGroup(head)
     expect(reload).toHaveBeenCalledTimes(2)
+  })
+
+  describe('to-do tasks', () => {
+    // the head and one child become to-dos; `second` stays timed
+    async function makeTodos(...ids: string[]) {
+      const repo = await getRepository()
+      for (const id of ids) await (repo as MemoryRepository).setTaskType(id, 'todo')
+      await useTasksStore().loadAll()
+    }
+
+    it('playGroup starts only the timed tasks of a mixed group', async () => {
+      await makeTodos(head, first)
+      const timer = useTimerStore()
+      const resume = vi.spyOn(timer, 'resumeTasks')
+      const group = useGroupTimer(async () => {})
+
+      await group.playGroup(head)
+
+      expect(resume).toHaveBeenCalledWith([second])
+      expect(running()).toEqual([second])
+      expect(group.isGroupRunning(head)).toBe(true)
+    })
+
+    it('hasTimedTasks is true when only a child is timed', async () => {
+      await makeTodos(head, first)
+      expect(useGroupTimer(async () => {}).hasTimedTasks(head)).toBe(true)
+    })
+
+    it('hasTimedTasks is false for a group of only to-dos', async () => {
+      await makeTodos(head, first, second)
+      const group = useGroupTimer(async () => {})
+      expect(group.hasTimedTasks(head)).toBe(false)
+      expect(group.isGroupRunning(head)).toBe(false)
+    })
+
+    it('hasTimedTasks ignores a done timed task', async () => {
+      await makeTodos(head, first)
+      await useTasksStore().toggleDone(second, true)
+      await useTasksStore().loadAll()
+      expect(useGroupTimer(async () => {}).hasTimedTasks(head)).toBe(false)
+    })
   })
 })

@@ -135,6 +135,11 @@ function showValue(column: string, value: unknown): string {
   if (value === null || value === undefined || value === '') return t('changeHistory.empty')
   if (column === 'billable' || column === 'done')
     return t(value ? 'changeHistory.yes' : 'changeHistory.no')
+  if (
+    (column === 'task_type' || column === 'default_task_type') &&
+    (value === 'timed' || value === 'todo')
+  )
+    return t(`taskType.${value}`)
   if (typeof value === 'number') {
     if (column === 'hourly_rate_cents') return fmt.money(value, props.currency)
     if (column === 'estimate_minutes') return fmt.duration(value * 60_000)

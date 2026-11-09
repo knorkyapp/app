@@ -166,6 +166,11 @@ pub static MIGRATIONS: &[Migration] = &[
             "../migrations/0012_in_daily_total.sql"
         ))],
     },
+    Migration {
+        version: 13,
+        name: "task_types",
+        steps: &[Step::Sql(include_str!("../migrations/0013_task_types.sql"))],
+    },
 ];
 
 /// The highest version in a list. Written once and shared with `run`, so the
@@ -920,6 +925,55 @@ mod tests {
         };
         assert_eq!(row("w1"), (1, None));
         assert_eq!(row("w2"), (0, Some("{\"later\":1}".into())));
+    }
+
+    #[test]
+    fn task_type_moves_out_of_extra() {
+        // A file at migration 12: rows as every desktop has them, and rows
+        // whose type arrived from sync before this build knew the columns.
+        let c = Connection::open_in_memory().unwrap();
+        run(&c, &MIGRATIONS[..12]).unwrap();
+        c.execute_batch(
+            "INSERT INTO workspaces (id, name, color, created_at, updated_at)
+               VALUES ('w1', 'W', '#000000', 't', 't');
+             INSERT INTO projects (id, workspace_id, name, color, created_at, updated_at)
+               VALUES ('p1', 'w1', 'Plain', '#000000', 't', 't');
+             INSERT INTO projects (id, workspace_id, name, color, created_at, updated_at, _extra)
+               VALUES ('p2', 'w1', 'Synced', '#000000', 't', 't',
+                 '{\"default_task_type\":\"todo\",\"x\":1}');
+             INSERT INTO tasks (id, project_id, title, created_at, updated_at)
+               VALUES ('t1', 'p1', 'Plain', 't', 't');
+             INSERT INTO tasks (id, project_id, title, created_at, updated_at, _extra)
+               VALUES ('t2', 'p1', 'Synced', 't', 't',
+                 '{\"task_type\":\"todo\",\"x\":1}');
+             INSERT INTO tasks (id, project_id, title, created_at, updated_at, _extra)
+               VALUES ('t3', 'p1', 'Only key', 't', 't', '{\"task_type\":\"todo\"}');",
+        )
+        .unwrap();
+
+        assert_eq!(run(&c, &MIGRATIONS[..13]).unwrap(), 13);
+
+        let project = |id: &str| -> (String, Option<String>) {
+            c.query_row(
+                "SELECT default_task_type, _extra FROM projects WHERE id = ?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap()
+        };
+        let task = |id: &str| -> (String, Option<String>) {
+            c.query_row(
+                "SELECT task_type, _extra FROM tasks WHERE id = ?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap()
+        };
+        assert_eq!(project("p1"), ("timed".into(), None));
+        assert_eq!(project("p2"), ("todo".into(), Some("{\"x\":1}".into())));
+        assert_eq!(task("t1"), ("timed".into(), None));
+        assert_eq!(task("t2"), ("todo".into(), Some("{\"x\":1}".into())));
+        assert_eq!(task("t3"), ("todo".into(), None));
     }
 
     #[test]

@@ -220,6 +220,8 @@ mod tests {
     const ADDED_AFTER_EXTRA: &[(&str, &[&str])] = &[
         ("clients", &["sevdesk_contact_id", "easybill_customer_id"]),
         ("workspaces", &["in_daily_total"]),
+        ("projects", &["default_task_type"]),
+        ("tasks", &["task_type"]),
     ];
 
     #[test]

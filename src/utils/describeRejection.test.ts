@@ -60,6 +60,39 @@ describe('describeRejection', () => {
     expect(text).toContain(reason)
   })
 
+  describe('server refusals of task types (code 409)', () => {
+    const refuse = (reason: string) =>
+      rejection({ tableName: 'time_entries', rowId: 'e1', op: 'PUT', code: 409, reason })
+
+    it('translates the to-do refusal', () => {
+      const reason = 'the task is a to-do and holds no time'
+      expect(describeRejection(refuse(reason), deps())).toContain(
+        i18n.global.t('sync.rejections.reasons.taskHoldsNoTime'),
+      )
+      expect(describeRejection(refuse(reason), deps())).not.toContain(reason)
+      i18n.global.locale.value = 'de'
+      expect(describeRejection(refuse(reason), deps())).toContain('Aufgabe')
+    })
+
+    it('translates the type-change refusal', () => {
+      const reason = "a task's type cannot change"
+      const text = describeRejection(refuse(reason), deps())
+      expect(text).toContain(i18n.global.t('sync.rejections.reasons.taskTypeFixed'))
+      expect(text).not.toContain(reason)
+    })
+
+    it('shows an unknown server reason as sent', () => {
+      const reason = 'something the server made up'
+      expect(describeRejection(refuse(reason), deps())).toContain(reason)
+    })
+
+    it('does not translate the same text under another code', () => {
+      const reason = 'the task is a to-do and holds no time'
+      const text = describeRejection({ ...refuse(reason), code: 403 }, deps())
+      expect(text).toContain(reason)
+    })
+  })
+
   it('names a refused working day by its date and what it was made, in English and German', () => {
     const off = rejection({
       tableName: 'working_days',

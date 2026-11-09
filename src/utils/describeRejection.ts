@@ -189,8 +189,19 @@ const LOCAL_REASONS: Record<string, string> = {
   'schema-update': 'sync.rejections.reasons.schemaUpdate',
 }
 
+/**
+ * The data server's reasons for refusing a change (code 409) that the app can
+ * say better, matched on the exact text the server sends
+ * (`server/src/task_types.rs`). Any other server reason is shown as sent.
+ */
+const SERVER_REASONS: Record<string, string> = {
+  'the task is a to-do and holds no time': 'sync.rejections.reasons.taskHoldsNoTime',
+  "a task's type cannot change": 'sync.rejections.reasons.taskTypeFixed',
+}
+
 function reasonText(r: Rejection, deps: DescribeDeps): string {
-  const key = r.code === 0 ? LOCAL_REASONS[r.reason] : undefined
+  const key =
+    r.code === 0 ? LOCAL_REASONS[r.reason] : r.code === 409 ? SERVER_REASONS[r.reason] : undefined
   return key ? deps.t(key) : r.reason
 }
 

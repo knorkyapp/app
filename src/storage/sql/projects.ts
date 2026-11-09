@@ -6,6 +6,7 @@ import type { SqlRow, SqlTx } from './executor'
 import { getClient } from './clients'
 import { SetClause, bool, first, optNum, optStr, str, type SqlContext } from './common'
 import { defaultProjectId } from '@/domain/defaultProject'
+import { DEFAULT_TASK_TYPE } from '@/domain/taskTypes'
 
 function mapProject(row: SqlRow): Project {
   return {
@@ -15,6 +16,7 @@ function mapProject(row: SqlRow): Project {
     name: str(row, 'name'),
     color: str(row, 'color'),
     hourlyRateCents: optNum(row, 'hourly_rate_cents'),
+    defaultTaskType: str(row, 'default_task_type'),
     archived: bool(row, 'archived'),
     createdAt: str(row, 'created_at'),
     updatedAt: str(row, 'updated_at'),
@@ -60,9 +62,18 @@ export async function createProject(ctx: SqlContext, input: NewProject): Promise
     const id = ctx.ids.next()
     const now = ctx.clock.nowIso()
     await tx.run(
-      `INSERT INTO projects (id, workspace_id, client_id, name, color, hourly_rate_cents, archived, created_at, updated_at, deleted_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, ?7, ?7, NULL)`,
-      [id, p.workspaceId, p.clientId, p.name, p.color, p.hourlyRateCents, now],
+      `INSERT INTO projects (id, workspace_id, client_id, name, color, hourly_rate_cents, default_task_type, archived, created_at, updated_at, deleted_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?8, 0, ?7, ?7, NULL)`,
+      [
+        id,
+        p.workspaceId,
+        p.clientId,
+        p.name,
+        p.color,
+        p.hourlyRateCents,
+        now,
+        p.defaultTaskType ?? DEFAULT_TASK_TYPE,
+      ],
     )
     return getProject(tx, id)
   })
@@ -122,6 +133,7 @@ export async function updateProject(
     set.set('name', p.name, baseline.name)
     set.set('color', p.color, baseline.color)
     set.set('hourly_rate_cents', p.hourlyRateCents, baseline.hourlyRateCents)
+    set.set('default_task_type', p.defaultTaskType, baseline.defaultTaskType)
     set.set('archived', p.archived, baseline.archived)
     if (!set.isEmpty() && (await set.apply(tx, 'projects', p.id, now)) === 0) {
       throw new Error(`project ${p.id} not found`)

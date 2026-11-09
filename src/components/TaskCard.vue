@@ -3,6 +3,7 @@ import { computed, onUnmounted, ref, watch } from 'vue'
 import { Plus } from '@lucide/vue'
 import { DONE_FOLD_MS, DONE_HOLD_MS } from '@/utils/doneTransition'
 import TaskTransportLane from '@/components/task/TaskTransportLane.vue'
+import TaskTodoLane from '@/components/task/TaskTodoLane.vue'
 import TaskGroupLane from '@/components/task/TaskGroupLane.vue'
 import TaskGroupFold from '@/components/task/TaskGroupFold.vue'
 import TaskTitle from '@/components/task/TaskTitle.vue'
@@ -12,6 +13,7 @@ import TaskSwipeHint from '@/components/task/TaskSwipeHint.vue'
 import TaskTreeLines from '@/components/task/TaskTreeLines.vue'
 import { useIsPhone } from '@/composables/useIsPhone'
 import { useSwipe } from '@/composables/useSwipe'
+import { tracksTime } from '@/domain/taskTypes'
 import type { Tag, Task } from '@/domain/types'
 import type { TaskLink } from '@/storage/Repository'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
@@ -47,6 +49,8 @@ const props = defineProps<{
   collapsed?: boolean
   /** True when every open task in this head's group runs: its lane stops them. */
   groupRunning?: boolean
+  /** True when the group has an open task that holds time: only then its lane shows. */
+  groupTimed?: boolean
   /** briefly flash this card (e.g. when navigated to from the running-task popup) */
   highlight?: boolean
 }>()
@@ -78,12 +82,14 @@ const grow = ref(0)
 // Right does what the done lane does; left what the plus does, tracking the
 // task alongside the running ones (or starting it, when none runs). A running
 // task has nothing to add, so it does not move left.
+// A to-do holds no time: no play, no plus, no total, and no swipe to track it.
+const timed = computed(() => tracksTime(props.task.taskType))
 const card = ref<HTMLElement | null>(null)
 const swipe = useSwipe(
   card,
   () => ({
     right: onDoneClick,
-    ...(props.running ? {} : { left: () => emit('trackAlongside', props.task.id) }),
+    ...(props.running || !timed.value ? {} : { left: () => emit('trackAlongside', props.task.id) }),
   }),
   { follow: 96, distance: 72, enabled: () => isPhone.value && !editing.value },
 )
@@ -96,7 +102,7 @@ const cardStyle = computed(() => ({
 }))
 
 /** Track alongside only makes sense while another timer runs. */
-const canTrackAlongside = computed(() => props.anyRunning && !props.running)
+const canTrackAlongside = computed(() => timed.value && props.anyRunning && !props.running)
 
 // ---- leaving the list ----
 // A click on the done lane does not remove the row at once. First a hold: the
@@ -179,10 +185,20 @@ function onF2(e: KeyboardEvent) {
     <!-- the card-row clips its lanes to the card's corners; the fold chip below
          sits outside it, so it can hang over the bottom border -->
     <div class="card-row">
-      <TaskSwipeHint v-if="isPhone" :done="task.done" />
+      <TaskSwipeHint v-if="isPhone" :done="task.done" :alongside="timed" />
       <!-- a group head leads with the whole group's play, then its own -->
-      <TaskGroupLane v-if="childCount" :running="groupRunning ?? false" @play="emit('playGroup')" />
-      <TaskTransportLane :running="running" @start="emit('start')" @stop="emit('stop')" />
+      <TaskGroupLane
+        v-if="childCount && (groupTimed ?? true)"
+        :running="groupRunning ?? false"
+        @play="emit('playGroup')"
+      />
+      <TaskTransportLane
+        v-if="timed"
+        :running="running"
+        @start="emit('start')"
+        @stop="emit('stop')"
+      />
+      <TaskTodoLane v-else />
       <TaskTitle
         v-model:editing="editing"
         :task="task"
@@ -194,13 +210,14 @@ function onF2(e: KeyboardEvent) {
         @grow="grow = $event"
       />
       <TaskTotal
+        v-if="timed"
         :total-ms="totalMs"
         :running="running"
         :parallel="parallel"
         :editable="!isPhone"
         @edit="emit('edit-time')"
       />
-      <AppTooltip :label="$t('task.trackAlongside')">
+      <AppTooltip v-if="timed" :label="$t('task.trackAlongside')">
         <button
           class="icon track-alongside"
           :class="{ unavailable: !canTrackAlongside }"

@@ -3,6 +3,7 @@ import { defaultProjectId, isDefaultProject } from '@/domain/defaultProject'
 import type { Clock, IdGen, Repository } from './Repository'
 import type { SavedView, TimeEntry } from '@/domain/types'
 import { IssueAlreadyLinkedError } from './linkErrors'
+import { TaskHoldsNoTimeError } from './taskTypeErrors'
 
 /**
  * The behaviour every Repository must share, run against each one: the
@@ -17,6 +18,8 @@ export type ContractRepository = Repository & {
   setEntryOwner(id: string, owner: string | null): Promise<TimeEntry>
   /** A heartbeat no product path writes directly. */
   setEntryHeartbeat(id: string, heartbeatAt: string): Promise<TimeEntry>
+  /** Any type string, as a newer app might have synced. No product path writes it. */
+  setTaskType(id: string, taskType: string): Promise<void>
 }
 
 export type RepositoryFactory = (deps?: { clock?: Clock; ids?: IdGen }) => ContractRepository
@@ -595,6 +598,54 @@ export function repositoryContract(name: string, createRepo: RepositoryFactory):
       expect(p.workspaceId).toBe(workspaceId)
     })
 
+    it('createTask stores the given type', async () => {
+      const workspaceId = await seedWorkspace(repo)
+      const p = await repo.createProject({ workspaceId, name: 'P', color: '#00ff00' })
+      const t = await repo.createTask({ projectId: p.id, title: 'x', taskType: 'todo' })
+      expect(t.taskType).toBe('todo')
+      expect((await repo.listTasks({ projectId: p.id }))[0]!.taskType).toBe('todo')
+    })
+
+    it("createTask falls back to the project's default type", async () => {
+      const workspaceId = await seedWorkspace(repo)
+      const p = await repo.createProject({
+        workspaceId,
+        name: 'P',
+        color: '#00ff00',
+        defaultTaskType: 'todo',
+      })
+      const t = await repo.createTask({ projectId: p.id, title: 'x' })
+      expect(t.taskType).toBe('todo')
+      const timed = await repo.createTask({ projectId: p.id, title: 'y', taskType: 'timed' })
+      expect(timed.taskType).toBe('timed')
+    })
+
+    it('updateTask leaves the type alone', async () => {
+      const workspaceId = await seedWorkspace(repo)
+      const p = await repo.createProject({ workspaceId, name: 'P', color: '#00ff00' })
+      const t = await repo.createTask({ projectId: p.id, title: 'x' })
+      const saved = await repo.updateTask({ ...t, title: 'y', taskType: 'todo' }, t)
+      expect(saved.title).toBe('y')
+      expect(saved.taskType).toBe('timed')
+    })
+
+    it('project default type round-trips through create and update', async () => {
+      const workspaceId = await seedWorkspace(repo)
+      const plain = await repo.createProject({ workspaceId, name: 'A', color: '#00ff00' })
+      expect(plain.defaultTaskType).toBe('timed')
+      const p = await repo.createProject({
+        workspaceId,
+        name: 'B',
+        color: '#00ff00',
+        defaultTaskType: 'todo',
+      })
+      expect(p.defaultTaskType).toBe('todo')
+      const updated = await repo.updateProject({ ...p, defaultTaskType: 'timed' }, p)
+      expect(updated.defaultTaskType).toBe('timed')
+      const listed = (await repo.listProjects()).find((x) => x.id === p.id)
+      expect(listed?.defaultTaskType).toBe('timed')
+    })
+
     it('lists tasks filtered by project and done state', async () => {
       const workspaceId = await seedWorkspace(repo)
       const p = await repo.createProject({ workspaceId, name: 'Website', color: '#00ff00' })
@@ -1081,6 +1132,71 @@ export function repositoryContract(name: string, createRepo: RepositoryFactory):
           { startTime: e.startTime, endTime: e.endTime, note: e.note, taskId: e.taskId },
         ),
       ).rejects.toThrow()
+    })
+  })
+
+  describe(`${name} — task types and time`, () => {
+    async function todoSetup() {
+      const { repo, tick } = fixtures()
+      const workspaceId = await seedWorkspace(repo)
+      const p = await repo.createProject({ workspaceId, name: 'P', color: '#00ff00' })
+      const timed = await repo.createTask({ projectId: p.id, title: 'timed' })
+      const todo = await repo.createTask({ projectId: p.id, title: 'todo', taskType: 'todo' })
+      return { repo, tick, timed, todo }
+    }
+
+    it('startTimer refuses a todo task', async () => {
+      const { repo, todo } = await todoSetup()
+      await expect(repo.startTimer(todo.id, '', 'dev')).rejects.toBeInstanceOf(TaskHoldsNoTimeError)
+      expect(await repo.getRunningEntries()).toEqual([])
+    })
+
+    it('createEntry refuses a todo task', async () => {
+      const { repo, todo } = await todoSetup()
+      const err = await repo
+        .createEntry({
+          taskId: todo.id,
+          note: '',
+          startTime: '2026-06-04T08:00:00.000Z',
+          endTime: '2026-06-04T09:00:00.000Z',
+        })
+        .catch((e: unknown) => e)
+      expect(err).toBeInstanceOf(TaskHoldsNoTimeError)
+      expect((err as TaskHoldsNoTimeError).taskId).toBe(todo.id)
+    })
+
+    it('updateEntry refuses moving an entry onto a todo task', async () => {
+      const { repo, tick, timed, todo } = await todoSetup()
+      const e = await repo.startTimer(timed.id, '', 'dev')
+      tick()
+      const s = await repo.stopTimer(e.id, 60_000)
+      const base = { startTime: s.startTime, endTime: s.endTime, note: s.note, taskId: s.taskId }
+      await expect(
+        repo.updateEntry(e.id, { ...base, taskId: todo.id }, base),
+      ).rejects.toBeInstanceOf(TaskHoldsNoTimeError)
+      expect((await repo.listEntriesByTask(timed.id))[0]!.taskId).toBe(timed.id)
+    })
+
+    it("updateEntry still edits an entry's times when the task tracks time", async () => {
+      const { repo, tick, timed } = await todoSetup()
+      const e = await repo.startTimer(timed.id, '', 'dev')
+      tick()
+      const s = await repo.stopTimer(e.id, 60_000)
+      const base = { startTime: s.startTime, endTime: s.endTime, note: s.note, taskId: s.taskId }
+      const out = await repo.updateEntry(
+        e.id,
+        { ...base, taskId: timed.id, endTime: '2026-06-04T10:00:00.000Z' },
+        base,
+      )
+      expect(out.endTime).toBe('2026-06-04T10:00:00.000Z')
+    })
+
+    it('an unknown task type refuses time', async () => {
+      const { repo, timed } = await todoSetup()
+      await repo.setTaskType(timed.id, 'later-kind')
+      await expect(repo.startTimer(timed.id, '', 'dev')).rejects.toBeInstanceOf(
+        TaskHoldsNoTimeError,
+      )
     })
   })
 

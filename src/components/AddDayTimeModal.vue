@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { Plus, X } from '@lucide/vue'
 import { DialogTitle } from 'reka-ui'
 import { getRepository } from '@/storage'
+import { tracksTime } from '@/domain/taskTypes'
 import { useSettingsStore } from '@/stores/settings'
 import { useTasksStore } from '@/stores/tasks'
 import { useToastsStore } from '@/stores/toasts'
@@ -208,6 +209,7 @@ async function add() {
     <TaskPickerModal
       v-if="picking"
       :selected-ids="[]"
+      :filter="(task) => tracksTime(task.taskType)"
       @select="onPicked"
       @close="picking = false"
     />
@@ -217,6 +219,7 @@ async function add() {
       :projects="projects.items"
       :workspaces="workspaces.items"
       :preset-client-id="presetClientId ?? undefined"
+      timed-only
       @create="onTaskCreated"
       @close="creatingTask = false"
     />

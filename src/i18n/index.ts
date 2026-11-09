@@ -11,6 +11,9 @@ export function detectLocale(): Locale {
 }
 
 const en = {
+  errors: {
+    taskHoldsNoTime: 'This task is a to-do and holds no time.',
+  },
   common: {
     create: 'Create',
     // Shown in place of a name that is gone, e.g. a deleted task's.
@@ -69,6 +72,8 @@ const en = {
       parent_id: 'Parent task',
       sort_order: 'Order',
       hourly_rate_cents: 'Hourly rate',
+      task_type: 'Type',
+      default_task_type: 'New tasks',
       status: 'Issue status',
     },
   },
@@ -700,14 +705,22 @@ const en = {
     settings: 'Project settings',
     hourlyRate: 'Hourly rate',
     rateHint: 'Leave empty to inherit the rate from the client or workspace.',
+    defaultTaskType: 'New tasks',
+    defaultTaskTypeHint:
+      'The type new tasks in this project start with. Existing tasks keep theirs.',
     notFound: 'Project not found.',
     wasDeleted: 'This project was deleted, possibly on another device.',
     archiveHint:
       'Hide this project from the sidebar. Its running timers stop. Its tracked time is kept.',
     archivedHint: 'This project is archived.',
   },
+  taskType: {
+    timed: 'Timed',
+    todo: 'To-do',
+  },
   task: {
     new: 'New task',
+    typeLabel: 'Task type',
     reopenTitle: 'Reopen completed task?',
     reopenBody: 'Starting the timer will mark this task as not done again.',
     reopenConfirm: 'Start',
@@ -1566,6 +1579,8 @@ const en = {
         lostInsert: 'not uploaded — kept here',
         rebuild: 'discarded when rebuilding the database',
         schemaUpdate: 'discarded when the database was rebuilt for an update',
+        taskHoldsNoTime: 'this task is a to-do, and a to-do holds no time',
+        taskTypeFixed: 'a task keeps the type it was created with',
       },
       dismiss: 'Dismiss',
       copy: 'Copy details',
@@ -1773,6 +1788,9 @@ const en = {
 }
 
 const de: typeof en = {
+  errors: {
+    taskHoldsNoTime: 'Diese Aufgabe ist ein To-do und erfasst keine Zeit.',
+  },
   common: {
     create: 'Erstellen',
     // Shown in place of a name that is gone, e.g. a deleted task's.
@@ -1829,6 +1847,8 @@ const de: typeof en = {
       parent_id: 'Übergeordnete Aufgabe',
       sort_order: 'Reihenfolge',
       hourly_rate_cents: 'Stundensatz',
+      task_type: 'Art',
+      default_task_type: 'Neue Aufgaben',
       status: 'Issue-Status',
     },
   },
@@ -2456,14 +2476,22 @@ const de: typeof en = {
     settings: 'Projekteinstellungen',
     hourlyRate: 'Stundensatz',
     rateHint: 'Leer lassen, um den Satz von Kunde oder Arbeitsbereich zu übernehmen.',
+    defaultTaskType: 'Neue Aufgaben',
+    defaultTaskTypeHint:
+      'Mit dieser Art beginnen neue Aufgaben in diesem Projekt. Bestehende behalten ihre.',
     notFound: 'Projekt nicht gefunden.',
     wasDeleted: 'Dieses Projekt wurde gelöscht, möglicherweise auf einem anderen Gerät.',
     archiveHint:
       'Dieses Projekt aus der Seitenleiste ausblenden. Laufende Timer stoppen. Erfasste Zeit bleibt erhalten.',
     archivedHint: 'Dieses Projekt ist archiviert.',
   },
+  taskType: {
+    timed: 'Mit Zeiterfassung',
+    todo: 'To-do',
+  },
   task: {
     new: 'Neue Aufgabe',
+    typeLabel: 'Aufgabenart',
     reopenTitle: 'Erledigte Aufgabe erneut öffnen?',
     reopenBody: 'Wenn du den Timer startest, wird diese Aufgabe wieder als offen markiert.',
     reopenConfirm: 'Starten',
@@ -3339,6 +3367,8 @@ const de: typeof en = {
         lostInsert: 'nicht hochgeladen — hier aufbewahrt',
         rebuild: 'verworfen, als die Datenbank neu aufgebaut wurde',
         schemaUpdate: 'verworfen, als die Datenbank für ein Update neu aufgebaut wurde',
+        taskHoldsNoTime: 'diese Aufgabe ist ein To-do und erfasst keine Zeit',
+        taskTypeFixed: 'eine Aufgabe behält die Art, mit der sie angelegt wurde',
       },
       dismiss: 'Ausblenden',
       copy: 'Details kopieren',

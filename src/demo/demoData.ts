@@ -48,6 +48,8 @@ export interface DemoProject {
   /** A name from DEMO.clients; none for a project without a client. */
   client?: string
   hourlyRateCents?: number
+  /** New tasks in the project are to-dos; its tasks here then are too. */
+  defaultTaskType?: 'todo'
   tasks: DemoTask[]
 }
 
@@ -255,6 +257,17 @@ export const DEMO: {
         { title: 'Wochenplan für Instagram-Beiträge', today: 30, past: [[5, 45]] },
         { title: 'Fotos der neuen Torten bearbeiten', past: [[9, 60]] },
         { title: 'Gewinnspiel zum Jubiläum', done: true, past: [[14, 80]] },
+      ],
+    },
+    {
+      name: 'Haushalt & Büro',
+      color: '#8b5cf6',
+      client: 'Müller & Söhne GmbH',
+      defaultTaskType: 'todo',
+      tasks: [
+        { title: 'Büromaterial für das Frühjahr bestellen' },
+        { title: 'Steuerunterlagen für den Steuerberater sortieren' },
+        { title: 'Alte Verträge ablegen', done: true },
       ],
     },
     {

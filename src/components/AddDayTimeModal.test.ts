@@ -135,6 +135,39 @@ describe('AddDayTimeModal', () => {
     expect(entry.endTime).toBe(local(5, 9))
   })
 
+  it('new task is timed in a to-do project', async () => {
+    const repo = await getRepository()
+    for (const p of await repo.listAllProjects()) {
+      await repo.updateProject({ ...p, defaultTaskType: 'todo' }, p)
+    }
+    const wrapper = await mountModal(14 * 60, clientId)
+    await wrapper.find('[data-test="add-day-time-new-task"]').trigger('click')
+    await flushPromises()
+    await wrapper.find('[data-test="task-title-input"]').setValue('Sweep')
+    await wrapper.find('[data-test="task-create"]').trigger('click')
+    await flushPromises()
+
+    const made = (await repo.listTasks({ includeDone: true })).find((t) => t.title === 'Sweep')
+    expect(made).toBeDefined()
+    expect(made?.taskType).toBe('timed')
+    // time goes onto the task, so the dialog offers no choice of type
+    expect(wrapper.find('[data-test="task-type"]').exists()).toBe(false)
+  })
+
+  it('picker lists no to-dos', async () => {
+    const repo = await getRepository()
+    const [project] = await repo.listAllProjects()
+    await repo.createTask({ projectId: project.id, title: 'Build sweep', taskType: 'todo' })
+    await useTasksStore().loadAll()
+    const wrapper = await mountModal()
+    await wrapper.find('[data-test="add-day-time-task"]').trigger('click')
+    await wrapper.find('[data-test="task-picker-input"]').setValue('build')
+    const titles = wrapper.findAll('[data-test="task-picker-result"]').map((r) => r.text())
+    expect(titles).toHaveLength(1)
+    expect(titles[0]).toContain('Build login')
+    expect(titles.join()).not.toContain('sweep')
+  })
+
   it('adds nothing until a task is chosen', async () => {
     const wrapper = await mountModal()
     await typeDuration(wrapper, '2', '0')

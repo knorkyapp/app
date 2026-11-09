@@ -6,14 +6,14 @@ import { Check, Plus, RotateCcw } from '@lucide/vue'
 // on the left for a swipe right, the track-alongside plus on the right for a
 // swipe left. Decorative — the swipes are shortcuts for those two buttons,
 // which carry the labels.
-defineProps<{ done: boolean }>()
+withDefaults(defineProps<{ done: boolean; alongside?: boolean }>(), { alongside: true })
 </script>
 
 <template>
   <div class="swipe-hint done" aria-hidden="true">
     <component :is="done ? RotateCcw : Check" :size="16" />
   </div>
-  <div class="swipe-hint alongside" aria-hidden="true">
+  <div v-if="alongside" class="swipe-hint alongside" aria-hidden="true">
     <Plus :size="16" />
   </div>
 </template>
