@@ -764,6 +764,7 @@ const en = {
         'Your plan holds {count} client, and it has one. | Your plan holds {count} clients, and they are all in use.',
       project:
         'Your plan holds {count} project, and it has one. | Your plan holds {count} projects, and they are all in use.',
+      task: 'Your plan holds {count} task, and it has one. | Your plan holds {count} tasks, and they are all in use.',
     },
     readOnlyExplained:
       'This is read-only on your plan: you can see it, its time still counts in reports and exports, and you can archive or delete it, but not change it.',
@@ -779,7 +780,8 @@ const en = {
     overLimitSafe:
       'Nothing has been uploaded and nothing is deleted. Upgrade to sync it, or keep working on this device without syncing.',
     overLimitNotNow: 'Not now: sign out',
-    kinds: { workspace: 'workspaces', client: 'clients', project: 'projects' },
+    kinds: { workspace: 'workspaces', client: 'clients', project: 'projects', task: 'tasks' },
+    uploadFailed: 'The sync could not start: {error}',
     readOnly: 'Read-only on your plan',
     readOnlyHint: 'You can archive or delete it. A paid plan makes it editable again.',
     rowLabel: 'Plan',
@@ -2570,6 +2572,7 @@ const de: typeof en = {
         'Dein Tarif umfasst {count} Kunden, und den gibt es schon. | Dein Tarif umfasst {count} Kunden, und alle sind belegt.',
       project:
         'Dein Tarif umfasst {count} Projekt, und das gibt es schon. | Dein Tarif umfasst {count} Projekte, und alle sind belegt.',
+      task: 'Dein Tarif umfasst {count} Aufgabe, und die gibt es schon. | Dein Tarif umfasst {count} Aufgaben, und alle sind belegt.',
     },
     readOnlyExplained:
       'In deinem Tarif ist das nur lesbar: Du siehst es, seine Zeit zählt weiter in Berichten und Exporten, und du kannst es archivieren oder löschen, aber nicht ändern.',
@@ -2587,7 +2590,13 @@ const de: typeof en = {
     overLimitSafe:
       'Nichts wurde hochgeladen, nichts wird gelöscht. Upgrade, um es zu synchronisieren, oder arbeite auf diesem Gerät ohne Synchronisierung weiter.',
     overLimitNotNow: 'Jetzt nicht: abmelden',
-    kinds: { workspace: 'Arbeitsbereiche', client: 'Kunden', project: 'Projekte' },
+    kinds: {
+      workspace: 'Arbeitsbereiche',
+      client: 'Kunden',
+      project: 'Projekte',
+      task: 'Aufgaben',
+    },
+    uploadFailed: 'Die Synchronisierung konnte nicht starten: {error}',
     readOnly: 'In deinem Tarif nur lesbar',
     readOnlyHint:
       'Du kannst es archivieren oder löschen. Ein bezahlter Tarif macht es wieder bearbeitbar.',

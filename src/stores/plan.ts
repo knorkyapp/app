@@ -1,7 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { settingKey } from '@/config/app'
-import { getRepository } from '@/storage'
 import { accountApi } from '@/integrations/accountApi'
 import { settingsPersistence } from '@/utils/settingsPersistence'
 import { createLogger } from '@/utils/log'
@@ -10,23 +9,26 @@ import {
   countItems,
   overLimit,
   planRules,
+  type CreatePlace,
   type LimitedKind,
   type PlanItems,
 } from '@/capabilities/planRules'
-import { isUnlimited } from '@/capabilities/editableSet'
+import type { Limits } from '@/capabilities/editableSet'
 import { restorePlanRefusals } from '@/capabilities/restorePlanRefusals'
+import { PlanLimitError } from '@/capabilities/planLimitError'
 import { useAccountStore } from './account'
 import { useSyncStore } from './sync'
 import { useWorkspacesStore } from './workspaces'
 import { useClientsStore } from './clients'
 import { useProjectsStore } from './projects'
 import { useTasksStore } from './tasks'
-import { PlanLimitError } from '@/capabilities/planLimitError'
 
 const log = createLogger('plan')
 
 // The last answer, kept so limits and read-only work offline and at launch.
 const CACHE_KEY = settingKey('plan.account')
+// Whose first upload is held back: the over-limit window opens again after a relaunch.
+const BLOCKED_KEY = settingKey('plan.blockedUpload')
 
 interface Cached {
   subject: string
@@ -36,8 +38,6 @@ interface Cached {
 /** Why the upgrade window opened: the kind that hit its limit, or a read-only item. */
 export type UpgradeReason = LimitedKind | 'read-only'
 
-const EMPTY_ITEMS: PlanItems = { workspaces: [], clients: [], projects: [] }
-
 /**
  * The signed-in account's plan, as the data server's capabilities describe
  * it (docs/capabilities.md). Signed out, or on a server without limits,
@@ -45,8 +45,13 @@ const EMPTY_ITEMS: PlanItems = { workspaces: [], clients: [], projects: [] }
  */
 export const usePlanStore = defineStore('plan', () => {
   const account = useAccountStore()
+  const workspaces = useWorkspacesStore()
+  const clients = useClientsStore()
+  const projects = useProjectsStore()
+  const tasks = useTasksStore()
+  const sync = useSyncStore()
+
   const cached = ref<Cached | null>(null)
-  const items = ref<PlanItems>(EMPTY_ITEMS)
   const upgradeFor = ref<UpgradeReason | null>(null)
   const checking = ref(false)
   /** A first upload held back because the data is over the plan's limits. */
@@ -58,47 +63,39 @@ export const usePlanStore = defineStore('plan', () => {
     return subject && cached.value?.subject === subject ? cached.value.answer : null
   })
   const limits = computed(() => answer.value?.capabilities.limits ?? NO_LIMITS)
-  const limited = computed(() => !isUnlimited(limits.value))
   const label = computed(() => answer.value?.capabilities.label ?? null)
   const upgradeUrl = computed(() => answer.value?.upgradeUrl ?? null)
   const manageUrl = computed(() => answer.value?.manageUrl ?? null)
-  const rules = computed(() => planRules(limits.value, items.value))
 
-  // Reads can finish out of order: one begun before a change must not
-  // overwrite what a later read found, or a new project goes uncounted.
-  let latestRead = 0
-  let newest: Promise<void> = Promise.resolve()
+  // What the rules count is what the stores hold: they re-read after every
+  // change of their own and every sync, so the counts never lag behind.
+  const items = computed<PlanItems>(() => ({
+    workspaces: [...workspaces.lookup.values()],
+    clients: [...clients.lookup.values()],
+    projects: [...projects.lookup.values()],
+    taskCount: tasks.lookup.size,
+  }))
+  // Before the lists are read, an empty list says nothing: everything would
+  // look read-only. Until then the server alone decides.
+  const itemsRead = computed(() => workspaces.allLoaded && clients.allLoaded && projects.allLoaded)
+  const rules = computed(() => planRules(itemsRead.value ? limits.value : NO_LIMITS, items.value))
+  const limited = computed(() => !rules.value.unlimited)
 
-  /**
-   * Re-reads the workspaces, clients and projects the rules count. Resolves
-   * once the newest read has landed, even when a later one overtook this one.
-   */
-  function refreshItems(): Promise<void> {
-    const thisRead = ++latestRead
-    const read = readItems(thisRead)
-    newest = read
-    return read.then(() => (thisRead === latestRead ? undefined : newest))
-  }
-
-  async function readItems(thisRead: number): Promise<void> {
-    try {
-      const repo = await getRepository()
-      const [workspaces, clients, projects] = await Promise.all([
-        repo.listAllWorkspaces(),
-        repo.listAllClients(),
-        repo.listAllProjects(),
-      ])
-      if (thisRead !== latestRead) return
-      items.value = { workspaces, clients, projects }
-    } catch (e) {
-      log.warn('could not read the items the plan counts', e)
-    }
+  /** Re-reads the workspaces, clients, projects and tasks the rules count. */
+  async function refreshItems(): Promise<void> {
+    await Promise.all([
+      workspaces.loadAll(),
+      clients.loadAll(),
+      projects.loadAll(),
+      tasks.loadAll(),
+    ])
   }
 
   /**
    * Asks the server for the account's capabilities and keeps the answer.
    * Offline or refused, the last answer stays: being offline is no reason to
-   * change what the account may do.
+   * change what the account may do. A new answer with more room than the
+   * last one puts back the changes the server refused for the plan.
    */
   async function check(): Promise<AccountAnswer | null> {
     const subject = account.account?.subject
@@ -114,8 +111,12 @@ export const usePlanStore = defineStore('plan', () => {
         await settingsPersistence.set(CACHE_KEY, null)
         return null
       }
+      const before = cached.value?.subject === subject ? cached.value.answer : null
       cached.value = { subject, answer: parsed }
       await settingsPersistence.set(CACHE_KEY, cached.value)
+      if (before && roomier(parsed.capabilities.limits, before.capabilities.limits)) {
+        void restoreRefused()
+      }
       return parsed
     } catch (e) {
       log.warn('could not read the account capabilities', e)
@@ -125,11 +126,34 @@ export const usePlanStore = defineStore('plan', () => {
     }
   }
 
-  /** Reads the kept answer and the items, then asks the server once in the background. */
+  /** The changes refused for the plan, back on the device and to the server. */
+  async function restoreRefused(): Promise<void> {
+    try {
+      const n = await sync.restoreMany((restoreOne) =>
+        restorePlanRefusals(sync.rejections, restoreOne, (r, e) =>
+          log.warn(`could not put back a change to ${r.tableName} the plan had refused`, e),
+        ),
+      )
+      if (n > 0) log.info(`restored ${n} changes the plan had refused`)
+    } catch (e) {
+      log.warn('could not put back the changes the plan had refused', e)
+    }
+  }
+
+  /**
+   * Reads the kept answer, then asks the server once in the background. A
+   * first upload held back before a relaunch is asked about again.
+   */
   async function init(): Promise<void> {
     cached.value = await settingsPersistence.get<Cached>(CACHE_KEY)
-    await refreshItems()
-    if (account.signedIn) void check()
+    if (!account.signedIn) return
+    void check()
+    const blocked = await settingsPersistence.get<{ subject: string }>(BLOCKED_KEY)
+    if (blocked && blocked.subject === account.account?.subject) void account.turnOnSync()
+  }
+
+  async function rememberBlocked(subject: string | null): Promise<void> {
+    await settingsPersistence.set(BLOCKED_KEY, subject ? { subject } : null)
   }
 
   /**
@@ -141,66 +165,91 @@ export const usePlanStore = defineStore('plan', () => {
     await check()
     await refreshItems()
     const kinds = overLimit(limits.value, countItems(items.value))
-    if (kinds.length === 0) return true
+    if (kinds.length === 0) {
+      await rememberBlocked(null)
+      return true
+    }
     blockedUpload.value = { kinds, resume }
+    await rememberBlocked(account.account?.subject ?? null)
     return false
   }
 
-  /** "I've upgraded": asks again, and uploads when the data fits now. */
+  /** "I've upgraded": asks again, and uploads when the data fits now. Throws when the upload fails. */
   async function retryBlockedUpload(): Promise<boolean> {
     const blocked = blockedUpload.value
     if (!blocked) return true
     await check()
     if (overLimit(limits.value, countItems(items.value)).length > 0) return false
     blockedUpload.value = null
-    await blocked.resume()
+    await rememberBlocked(null)
+    try {
+      await blocked.resume()
+    } catch (e) {
+      // the window comes back, so the user can try again
+      blockedUpload.value = blocked
+      await rememberBlocked(account.account?.subject ?? null)
+      throw e
+    }
     return true
   }
 
   /** "Not now": nothing is uploaded; the caller signs out and the app stays local. */
-  function dropBlockedUpload(): void {
+  async function dropBlockedUpload(): Promise<void> {
     blockedUpload.value = null
+    await rememberBlocked(null)
   }
 
-  /** Opens the upgrade window and stops the caller when `allowed` is false. */
-  function guard(allowed: boolean, reason: UpgradeReason): void {
-    if (allowed) return
-    askUpgrade(reason)
-    throw new PlanLimitError(reason)
+  /** Opens the upgrade window and stops the caller when `refusal` is set. */
+  function guard(refusal: UpgradeReason | null): void {
+    if (refusal === null) return
+    askUpgrade(refusal)
+    throw new PlanLimitError(refusal)
   }
 
-  /** Before creating a workspace, client or project. */
-  function guardCreate(kind: LimitedKind, workspaceId = '', clientId: string | null = null): void {
-    const r = rules.value
-    if (kind === 'workspace') guard(r.canCreateWorkspace(), kind)
-    else if (kind === 'client') guard(r.canCreateClient(workspaceId), kind)
-    else guard(r.canCreateProject(workspaceId, clientId), kind)
+  const readOnlyUnless = (editable: boolean): UpgradeReason | null =>
+    editable ? null : 'read-only'
+
+  /** Before creating a workspace, client, project or task at `place`. */
+  function guardCreate(kind: LimitedKind, place: CreatePlace = {}): void {
+    guard(rules.value.refuseCreate(kind, place))
   }
 
   function guardWorkspace(id: string): void {
-    guard(rules.value.workspaceEditable(id), 'read-only')
+    guard(readOnlyUnless(rules.value.workspaceEditable(id)))
   }
 
   function guardClient(id: string): void {
-    guard(rules.value.clientEditable(id), 'read-only')
+    guard(readOnlyUnless(rules.value.clientEditable(id)))
   }
 
-  /** A project not known here yet is left to the server. */
+  /** A project not known here yet is left to the server, unless it is a client's default project. */
   function guardProject(id: string): void {
-    const project = items.value.projects.find((p) => p.id === id)
-    if (project) guard(rules.value.projectEditable(id, project.clientId ?? null), 'read-only')
+    guard(readOnlyUnless(rules.value.projectIdEditable(id)))
   }
 
-  /** Before changing a task or starting its timer: its project decides. */
+  /** Before changing a task, its time or its links, or starting its timer: its project decides. */
   function guardTask(taskId: string): void {
-    const task = useTasksStore().lookup.get(taskId)
+    const task = tasks.lookup.get(taskId)
     if (task) guardProject(task.projectId)
+  }
+
+  /**
+   * For screens that write on their own: false, with the upgrade window
+   * open, when `check` refuses. Nothing is thrown, so nothing shows an error.
+   */
+  function allows(check: () => void): boolean {
+    try {
+      check()
+      return true
+    } catch (e) {
+      if (e instanceof PlanLimitError) return false
+      throw e
+    }
   }
 
   /** Whether a task can still be changed; for screens that show it. */
   function taskEditable(task: { projectId: string }): boolean {
-    const project = items.value.projects.find((p) => p.id === task.projectId)
-    return !project || rules.value.projectEditable(project.id, project.clientId ?? null)
+    return rules.value.projectIdEditable(task.projectId)
   }
 
   function askUpgrade(reason: UpgradeReason): void {
@@ -211,32 +260,13 @@ export const usePlanStore = defineStore('plan', () => {
     upgradeFor.value = null
   }
 
-  // The stores re-read their lists after every change and every sync: the
-  // counts follow.
-  const workspaces = useWorkspacesStore()
-  const clients = useClientsStore()
-  const projects = useProjectsStore()
-  watch(
-    () => [workspaces.lookup, clients.lookup, projects.lookup, workspaces.items, clients.items],
-    () => void refreshItems(),
-  )
-
   // A refusal for the plan says the kept answer is out of date.
-  const sync = useSyncStore()
   watch(
     () => sync.rejections.filter((r) => r.code === 402 && r.dismissedAt === null).length,
     (now, before) => {
       if (now > (before ?? 0)) void check()
     },
   )
-
-  // More room than before: the changes refused for the plan go through now.
-  watch(limits, (now, before) => {
-    if (!before || !roomier(now, before)) return
-    void restorePlanRefusals(sync.rejections, (id) => sync.restore(id)).then((n) => {
-      if (n > 0) log.info(`restored ${n} changes the plan had refused`)
-    })
-  })
 
   return {
     // the kept answer itself: the phone audit sets it to show the plan's states
@@ -262,6 +292,7 @@ export const usePlanStore = defineStore('plan', () => {
     guardClient,
     guardProject,
     guardTask,
+    allows,
     taskEditable,
     askUpgrade,
     closeUpgrade,
@@ -269,10 +300,15 @@ export const usePlanStore = defineStore('plan', () => {
 })
 
 /** Whether `now` allows more of something than `before` did. */
-function roomier(now: typeof NO_LIMITS, before: typeof NO_LIMITS): boolean {
+export function roomier(now: Limits, before: Limits): boolean {
   return (['workspaces', 'clients', 'projects', 'tasks'] as const).some((key) => {
     const a = now[key]
     const b = before[key]
     return b !== null && (a === null || a > b)
   })
+}
+
+/** Whether two sets of limits are the same, value by value. */
+export function sameLimits(a: Limits, b: Limits): boolean {
+  return (['workspaces', 'clients', 'projects', 'tasks'] as const).every((key) => a[key] === b[key])
 }

@@ -17,11 +17,13 @@ import EditableDuration from '@/components/EditableDuration.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import AddTimeForm from '@/components/task/AddTimeForm.vue'
 import { clockNow } from '@/utils/clock'
+import { usePlanStore } from '@/stores/plan'
 
 // Newest-first list of a task's time entries (parent owns loading).
 const props = defineProps<{ taskId: string; entries: TimeEntry[] }>()
 // A row was retimed, added or deleted; the parent reloads what it owns.
 const emit = defineEmits<{ changed: [] }>()
+const plan = usePlanStore()
 
 const { t } = useI18n()
 const settings = useSettingsStore()
@@ -145,6 +147,7 @@ async function retime(row: DayRow | EntryRow, targetMs: number): Promise<void> {
   const entries = row.type === 'day' ? row.entries : [row.entry]
   const edits = planTrackedTimeEdit(entries, targetMs)
   if (edits.length === 0) return
+  if (!plan.allows(() => plan.guardTask(props.taskId))) return
   try {
     // only finished entries are retimed, and any device may correct those
     const deviceId = await useDeviceStore().requireId()

@@ -366,6 +366,13 @@ impl Api {
                 format!("{path} is not an account path"),
             ));
         }
+        // the account itself is only ever read here: its capabilities
+        if path == "/account" && method != reqwest::Method::GET {
+            return Err(ApiError::Refused(
+                400,
+                format!("{method} is not a method /account takes"),
+            ));
+        }
         let url = self.url(path);
         self.send(|| {
             let request = self.http.request(method.clone(), url.as_str());
@@ -990,6 +997,23 @@ mod tests {
             .await
             .expect("GET /account");
         assert_eq!(mock.requests().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn the_account_itself_is_only_read() {
+        let mock = MockApi::start(vec![]);
+        let api = api(&mock, Arc::new(FakeTokens::new()));
+        for method in ["POST", "PUT", "DELETE"] {
+            let err = api
+                .integrations(method, "/account", None)
+                .await
+                .unwrap_err();
+            assert!(
+                matches!(err, ApiError::Refused(400, _)),
+                "{method}: {err:?}"
+            );
+        }
+        assert!(mock.requests().is_empty());
     }
 
     #[tokio::test]

@@ -10,12 +10,14 @@ import { toWholeMinutes } from '@/utils/durationInput'
 import { clockNow } from '@/utils/clock'
 import { DialogTitle } from 'reka-ui'
 import AppDialog from '@/components/ui/AppDialog.vue'
+import { usePlanStore } from '@/stores/plan'
 
 // `showHistory`: false where the task's history is already on the page behind it.
 const props = withDefaults(defineProps<{ task: Task; showHistory?: boolean }>(), {
   showHistory: true,
 })
 const emit = defineEmits<{ close: []; saved: [] }>()
+const plan = usePlanStore()
 
 const history = ref<TimeEntry[]>([])
 // today's time as typed: whole minutes, or null while it is not a duration
@@ -82,6 +84,9 @@ async function onHistoryChanged() {
 
 async function apply() {
   if (!canApply.value) return
+  // checked before the delete: the server lets a delete through on a
+  // read-only task but refuses the new entry, and the time would vanish
+  if (!plan.allows(() => plan.guardTask(props.task.id))) return
   saving.value = true
   try {
     const repo = await getRepository()

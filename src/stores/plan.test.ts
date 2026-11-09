@@ -1,15 +1,22 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
-import { __setRepository } from '@/storage'
+import { __setRepository, getRepository } from '@/storage'
+import { settingKey } from '@/config/app'
 import { PlanLimitError } from '@/capabilities/planLimitError'
-import { usePlanStore } from './plan'
+import type { Rejection } from '@/sync/rejections'
+import type { Project, Task, Workspace } from '@/domain/types'
+import { sameLimits, usePlanStore } from './plan'
 import { useAccountStore } from './account'
 import { useWorkspacesStore } from './workspaces'
+import { useClientsStore } from './clients'
 import { useProjectsStore } from './projects'
 import { useTasksStore } from './tasks'
 import { useTimerStore } from './timer'
 import { useSyncStore } from './sync'
+import { useEntriesStore } from './entries'
+import { useTaskLinksStore } from './taskLinks'
+import { useBreaksStore } from './breaks'
 
 // What the server answers for GET /account, changed per test.
 let served: unknown = null
@@ -32,13 +39,89 @@ vi.mock('@/utils/settingsPersistence', () => ({
 
 const FREE = { workspaces: 1, clients: 1, projects: 1, tasks: null }
 const PLUS = { workspaces: null, clients: null, projects: null, tasks: null }
-const answer = (limits: typeof FREE | typeof PLUS) => ({
+type TestLimits = { [K in keyof typeof FREE]: number | null }
+const answer = (limits: TestLimits) => ({
   capabilities: { version: 1, label: 'Free', limits, features: [] },
   upgradeUrl: 'https://example.com/upgrade',
 })
 
 function signIn(): void {
   useAccountStore().account = { endpoint: 'e', subject: 'u1', email: null, name: null }
+}
+
+function planRefusal(over: Partial<Rejection> = {}): Rejection {
+  return {
+    id: 7,
+    tableName: 'clients',
+    rowId: 'c2',
+    op: 'PUT',
+    data: null,
+    localRow: '{}',
+    code: 402,
+    reason: 'needs a paid plan',
+    rejectedAt: '2026-11-09T10:00:00Z',
+    dismissedAt: null,
+    ...over,
+  }
+}
+
+/** Swaps the sync store's restore for a spy; `restoreOne` sees each id. */
+function spyOnRestores() {
+  const sync = useSyncStore()
+  const restoreOne = vi.fn<(id: number) => Promise<void>>(async () => {})
+  const restoreMany = vi.fn(async <T>(run: (one: (id: number) => Promise<void>) => Promise<T>) =>
+    run(restoreOne),
+  )
+  sync.restoreMany = restoreMany as typeof sync.restoreMany
+  return { sync, restoreOne, restoreMany }
+}
+
+interface FreeWorld {
+  older: Workspace
+  newer: Workspace
+  editable: Project
+  readOnly: Project
+  editableTask: Task
+  readOnlyTask: Task
+}
+
+/**
+ * A Free account with two workspaces a day apart: the older one, its
+ * project and task stay editable; the newer one, its project and task are
+ * read-only. Built before the plan is known, as data synced from elsewhere.
+ */
+async function freeWorld(): Promise<FreeWorld> {
+  signIn()
+  const workspaces = useWorkspacesStore()
+  const projects = useProjectsStore()
+  const tasks = useTasksStore()
+  // a day apart: created in the same millisecond, the random ids would decide
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-01-01T00:00:00Z'))
+  const older = (await workspaces.create({ name: 'Old', color: '#ff0000' }))!
+  vi.setSystemTime(new Date('2026-01-02T00:00:00Z'))
+  const newer = (await workspaces.create({ name: 'New', color: '#00ff00' }))!
+  vi.useRealTimers()
+  const editable = await projects.create({
+    name: 'In the older one',
+    color: '#0000ff',
+    clientId: null,
+    workspaceId: older.id,
+  })
+  const readOnly = await projects.create({
+    name: 'In the newer one',
+    color: '#0000ff',
+    clientId: null,
+    workspaceId: newer.id,
+  })
+  const editableTask = await tasks.create({ projectId: editable.id, title: 'Editable' })
+  const readOnlyTask = await tasks.create({ projectId: readOnly.id, title: 'Read-only' })
+
+  served = answer(FREE)
+  const plan = usePlanStore()
+  await plan.check()
+  await plan.refreshItems()
+  return { older, newer, editable, readOnly, editableTask, readOnlyTask }
 }
 
 describe('planStore', () => {
@@ -48,6 +131,7 @@ describe('planStore', () => {
     kept.clear()
     served = null
   })
+  afterEach(() => vi.useRealTimers())
 
   it('limits nothing while signed out, whatever the device holds', async () => {
     const workspaces = useWorkspacesStore()
@@ -65,8 +149,8 @@ describe('planStore', () => {
     const workspaces = useWorkspacesStore()
     const plan = usePlanStore()
     await plan.check()
-    await workspaces.create({ name: 'One', color: '#ff0000' })
     await plan.refreshItems()
+    await workspaces.create({ name: 'One', color: '#ff0000' })
 
     await expect(workspaces.create({ name: 'Two', color: '#00ff00' })).rejects.toBeInstanceOf(
       PlanLimitError,
@@ -77,35 +161,142 @@ describe('planStore', () => {
     expect(workspaces.error).toBeNull() // the window explains it, not an error line
   })
 
+  it('makes nothing read-only before the lists are read', async () => {
+    const { readOnlyTask } = await freeWorld()
+    // a fresh app: the answer is kept, the lists are not read yet
+    setActivePinia(createPinia())
+    signIn()
+    const plan = usePlanStore()
+    plan.cached = { subject: 'u1', answer: answer(FREE) as never }
+    expect(plan.limited).toBe(false)
+    expect(plan.taskEditable(readOnlyTask)).toBe(true)
+    await plan.refreshItems()
+    expect(plan.limited).toBe(true)
+    expect(plan.taskEditable(readOnlyTask)).toBe(false)
+  })
+
   it("does not start a read-only task's timer", async () => {
+    const { readOnlyTask, editableTask } = await freeWorld()
+    const plan = usePlanStore()
+    await expect(useTimerStore().start(readOnlyTask.id, '')).rejects.toBeInstanceOf(PlanLimitError)
+    expect(plan.upgradeFor).toBe('read-only')
+    expect(plan.taskEditable(readOnlyTask)).toBe(false)
+    expect(plan.taskEditable(editableTask)).toBe(true)
+  })
+
+  it('refuses every other write to a read-only task', async () => {
+    const { readOnlyTask, readOnly } = await freeWorld()
+    const tasks = useTasksStore()
+    const links = useTaskLinksStore()
+    const entries = useEntriesStore()
+    const repo = await getRepository()
+    const entry = await repo.createEntry({
+      taskId: readOnlyTask.id,
+      startTime: '2026-11-09T09:00:00.000Z',
+      endTime: '2026-11-09T10:00:00.000Z',
+    })
+    const link = {
+      source: 'github' as const,
+      externalId: '1',
+      identifier: 'app#1',
+      url: 'https://github.com/a/app/issues/1',
+      title: 'Issue',
+    }
+    const range = { from: '2026-11-09T00:00:00.000Z', to: '2026-11-10T00:00:00.000Z' }
+    const refused = [
+      () => tasks.reorder([readOnlyTask.id]),
+      () => tasks.ungroup(readOnlyTask.id),
+      () => links.link(readOnlyTask.id, link),
+      () => links.createFromIssue({ projectId: readOnly.id, title: 'From an issue' }, link),
+      () =>
+        entries.update(
+          entry.id,
+          // as the history page sends it: the task it is on in both
+          { ...entry, note: 'changed', taskId: readOnlyTask.id },
+          { ...entry, taskId: readOnlyTask.id },
+          range,
+        ),
+    ]
+    for (const [i, write] of refused.entries()) {
+      await expect(write(), `write ${i}`).rejects.toBeInstanceOf(PlanLimitError)
+    }
+  })
+
+  it("refuses a read-only client's default project before it exists", async () => {
     signIn()
     const workspaces = useWorkspacesStore()
-    const projects = useProjectsStore()
-    const tasks = useTasksStore()
-    // a day apart: created in the same millisecond, the random ids would decide
+    const clients = useClientsStore()
+    const older = (await workspaces.create({ name: 'Old', color: '#ff0000' }))!
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-01-01T00:00:00Z'))
-    await workspaces.create({ name: 'Old', color: '#ff0000' })
+    await clients.create({ name: 'First', workspaceId: older.id, color: '#112233' })
     vi.setSystemTime(new Date('2026-01-02T00:00:00Z'))
-    const newer = await workspaces.create({ name: 'New', color: '#00ff00' })
-    vi.useRealTimers()
-    const project = await projects.create({
-      name: 'In the newer one',
-      color: '#0000ff',
-      clientId: null,
-      workspaceId: newer!.id,
+    const second = await clients.create({
+      name: 'Second',
+      workspaceId: older.id,
+      color: '#112233',
     })
-    const task = await tasks.create({ projectId: project.id, title: 'Read-only' })
-    await tasks.loadAll()
-
+    vi.useRealTimers()
     served = answer(FREE)
     const plan = usePlanStore()
     await plan.check()
     await plan.refreshItems()
 
-    await expect(useTimerStore().start(task.id, '')).rejects.toBeInstanceOf(PlanLimitError)
+    await expect(
+      useProjectsStore().ensureDefault({ clientId: second.id, name: 'No project' }),
+    ).rejects.toBeInstanceOf(PlanLimitError)
+  })
+
+  it('still lets a read-only workspace leave or join the daily total', async () => {
+    const { newer } = await freeWorld()
+    const workspaces = useWorkspacesStore()
+    await workspaces.update({ ...newer, inDailyTotal: !newer.inDailyTotal }, newer)
+    await expect(workspaces.update({ ...newer, name: 'Renamed' }, newer)).rejects.toBeInstanceOf(
+      PlanLimitError,
+    )
+  })
+
+  it('says read-only, not the limit, when the parent is what is read-only', async () => {
+    const { newer } = await freeWorld()
+    served = answer({ workspaces: 1, clients: 5, projects: 5, tasks: null })
+    const plan = usePlanStore()
+    await plan.check()
+    await expect(
+      useClientsStore().create({ name: 'Acme', workspaceId: newer.id, color: '#112233' }),
+    ).rejects.toBeInstanceOf(PlanLimitError)
     expect(plan.upgradeFor).toBe('read-only')
-    expect(plan.taskEditable(task)).toBe(false)
+  })
+
+  it('holds tasks to a task limit', async () => {
+    const { editable } = await freeWorld()
+    served = answer({ ...FREE, tasks: 2 })
+    const plan = usePlanStore()
+    await plan.check()
+    await expect(
+      useTasksStore().create({ projectId: editable.id, title: 'Third' }),
+    ).rejects.toBeInstanceOf(PlanLimitError)
+    expect(plan.upgradeFor).toBe('task')
+  })
+
+  it('resumes the tasks after a break, except one the plan made read-only', async () => {
+    signIn()
+    const { editableTask, readOnlyTask } = await freeWorld()
+    // the break began while the plan still had room
+    served = answer(PLUS)
+    const plan = usePlanStore()
+    await plan.check()
+    const timer = useTimerStore()
+    await timer.start(readOnlyTask.id, '')
+    await timer.startAlongside(editableTask.id, '')
+    const breaks = useBreaksStore()
+    await breaks.start()
+
+    served = answer(FREE)
+    await plan.check()
+    await breaks.end({ resume: true })
+
+    expect(timer.runningEntries.map((e) => e.taskId)).toEqual([editableTask.id])
+    expect(breaks.error).toBeNull()
   })
 
   it('holds back a first upload over the limits, and uploads once the plan has room', async () => {
@@ -126,6 +317,39 @@ describe('planStore', () => {
     expect(await plan.retryBlockedUpload()).toBe(true)
     expect(resume).toHaveBeenCalledOnce()
     expect(plan.blockedUpload).toBeNull()
+    expect(kept.get(settingKey('plan.blockedUpload'))).toBeNull()
+  })
+
+  it('opens the over-limit window again after a relaunch', async () => {
+    signIn()
+    const workspaces = useWorkspacesStore()
+    await workspaces.create({ name: 'One', color: '#ff0000' })
+    await workspaces.create({ name: 'Two', color: '#00ff00' })
+    served = answer(FREE)
+    expect(await usePlanStore().fitsBeforeUpload(async () => {})).toBe(false)
+
+    setActivePinia(createPinia()) // the relaunch: the window's state is gone, the setting is not
+    signIn()
+    const turnOnSync = vi.fn(async () => {})
+    useAccountStore().turnOnSync = turnOnSync
+    await usePlanStore().init()
+    expect(turnOnSync).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the window open when the upload after an upgrade fails', async () => {
+    signIn()
+    const workspaces = useWorkspacesStore()
+    await workspaces.create({ name: 'One', color: '#ff0000' })
+    await workspaces.create({ name: 'Two', color: '#00ff00' })
+    served = answer(FREE)
+    const plan = usePlanStore()
+    await plan.fitsBeforeUpload(async () => {
+      throw new Error('offline')
+    })
+
+    served = answer(PLUS)
+    await expect(plan.retryBlockedUpload()).rejects.toThrow('offline')
+    expect(plan.blockedUpload?.kinds).toEqual(['workspace'])
   })
 
   it('keeps the last answer when the server cannot be reached', async () => {
@@ -133,6 +357,7 @@ describe('planStore', () => {
     served = answer(FREE)
     const plan = usePlanStore()
     await plan.check()
+    await plan.refreshItems()
     served = new Error('offline')
     await plan.check()
     expect(plan.limited).toBe(true)
@@ -143,36 +368,46 @@ describe('planStore', () => {
     served = answer(FREE)
     const plan = usePlanStore()
     await plan.check()
+    await plan.refreshItems()
     served = { capabilities: { version: 2 } }
     await plan.check()
     expect(plan.limited).toBe(false)
   })
 
-  it('puts back the changes refused for the plan once the plan has room', async () => {
+  it('puts back the changes refused for the plan once the plan has room, re-reading once', async () => {
     signIn()
     served = answer(FREE)
     const plan = usePlanStore()
     await plan.check()
-    const sync = useSyncStore()
-    const restore = vi.fn(async () => {})
-    sync.restore = restore
-    sync.rejections = [
-      {
-        id: 7,
-        tableName: 'clients',
-        rowId: 'c2',
-        op: 'PUT',
-        data: null,
-        localRow: '{}',
-        code: 402,
-        reason: 'needs a paid plan',
-        rejectedAt: '2026-11-09T10:00:00Z',
-        dismissedAt: null,
-      },
-    ]
+    const { sync, restoreOne, restoreMany } = spyOnRestores()
+    sync.rejections = [planRefusal({ id: 7, rowId: 'c2' }), planRefusal({ id: 8, rowId: 'c3' })]
 
     served = answer(PLUS)
     await plan.check()
-    await vi.waitFor(() => expect(restore).toHaveBeenCalledWith(7))
+    await vi.waitFor(() => expect(restoreOne).toHaveBeenCalledTimes(2))
+    expect(restoreOne.mock.calls.map(([id]) => id).sort()).toEqual([7, 8])
+    expect(restoreMany).toHaveBeenCalledOnce()
+  })
+
+  it('puts nothing back on signing out, nor on an answer that did not change', async () => {
+    signIn()
+    served = answer(FREE)
+    const plan = usePlanStore()
+    await plan.check()
+    const { sync, restoreMany } = spyOnRestores()
+    sync.rejections = [planRefusal()]
+
+    await plan.check() // the same Free plan again
+    useAccountStore().account = null // signed out: no limits, but no upgrade either
+    await new Promise((r) => setTimeout(r, 0))
+    expect(plan.limited).toBe(false)
+    expect(restoreMany).not.toHaveBeenCalled()
+  })
+})
+
+describe('sameLimits', () => {
+  it('compares by value', () => {
+    expect(sameLimits({ ...FREE }, { ...FREE })).toBe(true)
+    expect(sameLimits(FREE, { ...FREE, tasks: 5 })).toBe(false)
   })
 })

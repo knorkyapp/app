@@ -2,26 +2,26 @@
 import { computed } from 'vue'
 import { usePlanStore } from '@/stores/plan'
 import { useViewStore } from '@/stores/view'
-import { useProjectsStore } from '@/stores/projects'
 
 /**
  * Says so when what is open is read-only on the account's plan (moment 3 of
- * the billing design): the selected project, else the selected client, else
- * the selected workspace. Without limits it never shows.
+ * the billing design). Given a `projectId` (a task's), that project decides;
+ * otherwise the selection: the project, else a project without a client,
+ * else the client, else the workspace. Without limits it never shows.
  */
+const props = defineProps<{ projectId?: string }>()
 const plan = usePlanStore()
 const view = useViewStore()
-const projects = useProjectsStore()
 
 const readOnly = computed(() => {
-  if (plan.rules.unlimited) return false
+  const rules = plan.rules
+  if (rules.unlimited) return false
+  if (props.projectId) return !rules.projectIdEditable(props.projectId)
   const projectId = view.selectedProjectId
-  if (projectId && projectId !== 'all') {
-    const project = projects.lookup.get(projectId)
-    if (project) return !plan.rules.projectEditable(project.id, project.clientId)
-  }
-  if (view.selectedClientId) return !plan.rules.clientEditable(view.selectedClientId)
-  if (view.selectedWorkspaceId) return !plan.rules.workspaceEditable(view.selectedWorkspaceId)
+  if (projectId && projectId !== 'all') return !rules.projectIdEditable(projectId)
+  if (view.selectedLooseProjectId) return !rules.projectIdEditable(view.selectedLooseProjectId)
+  if (view.selectedClientId) return !rules.clientEditable(view.selectedClientId)
+  if (view.selectedWorkspaceId) return !rules.workspaceEditable(view.selectedWorkspaceId)
   return false
 })
 </script>

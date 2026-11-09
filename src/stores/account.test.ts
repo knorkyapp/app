@@ -25,7 +25,13 @@ vi.mock('@tauri-apps/api/core', () => ({
 }))
 
 let tauri = true
-vi.mock('@/storage', () => ({ isTauri: () => tauri }))
+// No database here: the stores the plan counts from read nothing, quietly.
+vi.mock('@/storage', () => ({
+  isTauri: () => tauri,
+  getRepository: async () => {
+    throw new Error('no database in these tests')
+  },
+}))
 
 const HOSTED = {
   loginUrl: 'https://auth.example.com',
@@ -799,6 +805,23 @@ describe('account store', () => {
 
       expect(enableCalls()).toEqual(['upload'])
       expect(account.firstRun).toBeNull()
+    })
+
+    it('uploads nothing while the plan holds it back', async () => {
+      answers.auth_sign_in = SIGNED_IN
+      answers.sync_prepare = { alreadyEnabled: false, localRows: 4, serverHasData: true }
+      const account = await freshStore()
+      const { usePlanStore } = await import('./plan')
+      const plan = usePlanStore()
+      const fits = vi.fn(async () => false)
+      plan.fitsBeforeUpload = fits
+      await account.load()
+      await account.signIn()
+
+      await account.answerFirstRun('upload')
+
+      expect(fits).toHaveBeenCalledOnce()
+      expect(enableCalls()).toEqual([])
     })
 
     it('will not upload another account’s data, even if asked to', async () => {

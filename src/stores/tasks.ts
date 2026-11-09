@@ -159,6 +159,7 @@ export const useTasksStore = defineStore('tasks', () => {
 
   /** Persist a new task ordering: assigns sortOrder = position for each id. */
   async function reorder(orderedIds: string[]) {
+    for (const id of orderedIds) usePlanStore().guardTask(id)
     error.value = null
     try {
       const repo = await getRepository()
@@ -268,6 +269,7 @@ export const useTasksStore = defineStore('tasks', () => {
 
   /** Pull a task out of its group; it lands on top of the top-level list. */
   async function ungroup(id: string) {
+    usePlanStore().guardTask(id)
     const t = lookup.value.get(id)
     if (!t?.parentId) return
     error.value = null
@@ -290,7 +292,7 @@ export const useTasksStore = defineStore('tasks', () => {
   }
 
   async function create(input: NewTask): Promise<Task> {
-    usePlanStore().guardProject(input.projectId)
+    usePlanStore().guardCreate('task', { projectId: input.projectId })
     error.value = null
     try {
       const repo = await getRepository()
@@ -298,7 +300,8 @@ export const useTasksStore = defineStore('tasks', () => {
       playSoundEffect('add')
       telemetry.track('task_created')
       if (!projectId.value) projectId.value = input.projectId
-      await reload()
+      // the lookup too: the plan counts tasks from it
+      await Promise.all([reload(), loadAll()])
       return task
     } catch (e) {
       error.value = (e as Error).message

@@ -62,8 +62,9 @@ const rows = computed(() =>
     }),
     details: rejectionDetails(newest),
     restorable: newest.localRow !== null,
-    // refused for the plan: a restore is refused again, so it offers the
-    // upgrade instead, after which the change comes back by itself
+    // refused for the plan: while the plan is still limited a restore is
+    // refused again, so it offers the upgrade; after one, a row the automatic
+    // restore missed can be put back by hand
     planRefused: newest.code === PLAN_REFUSED,
   })),
 )
@@ -124,7 +125,7 @@ function restoreError(e: unknown): string {
         <span class="row-actions">
           <CopyButton :text="row.details" :label="$t('sync.rejections.copy')" />
           <button
-            v-if="row.planRefused && plan.upgradeUrl"
+            v-if="row.planRefused && plan.limited && plan.upgradeUrl"
             type="button"
             class="small"
             data-test="rejection-upgrade"

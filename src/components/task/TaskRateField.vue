@@ -9,6 +9,7 @@ import { useTasksStore } from '@/stores/tasks'
 import { useToastsStore } from '@/stores/toasts'
 import { useWorkspacesStore } from '@/stores/workspaces'
 import { effectiveCurrency } from '@/utils/report/rate'
+import { isPlanLimitError } from '@/capabilities/planLimitError'
 
 // The task's own hourly rate. A task takes its project's or client's rate when
 // it is created (storage/sql/tasks.ts), so a later change there leaves the
@@ -69,6 +70,7 @@ async function save(cents: number | null) {
     await tasks.update({ ...props.task, hourlyRateCents: cents }, props.task)
   } catch (e) {
     draft.value = toInput(props.task.hourlyRateCents)
+    if (isPlanLimitError(e)) return // the upgrade window says why
     toasts.show({ message: t('taskInfo.rateFailed', { message: (e as Error).message }) })
   }
 }

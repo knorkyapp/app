@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { getRepository } from '@/storage'
 import type { DateRange, TimeEntry } from '@/domain/types'
 import type { EntryPatch } from '@/storage/Repository'
+import { usePlanStore } from './plan'
 
 export const useEntriesStore = defineStore('entries', () => {
   const items = ref<TimeEntry[]>([])
@@ -34,6 +35,11 @@ export const useEntriesStore = defineStore('entries', () => {
   }
 
   async function update(id: string, patch: EntryPatch, baseline: EntryPatch, range: DateRange) {
+    // the task it was on and the one it moves to: both must be editable
+    const plan = usePlanStore()
+    const was = baseline.taskId ?? items.value.find((e) => e.id === id)?.taskId
+    if (was) plan.guardTask(was)
+    if (patch.taskId) plan.guardTask(patch.taskId)
     error.value = null
     try {
       const repo = await getRepository()

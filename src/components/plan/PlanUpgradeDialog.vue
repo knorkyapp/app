@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { DialogTitle } from 'reka-ui'
 import AppDialog from '@/components/ui/AppDialog.vue'
 import { ALERT_LAYER } from '@/components/ui/layers'
-import { usePlanStore, type UpgradeReason } from '@/stores/plan'
+import { sameLimits, usePlanStore, type UpgradeReason } from '@/stores/plan'
 import { openExternal } from '@/utils/openExternal'
 
 /**
@@ -26,6 +26,7 @@ const limitOf = computed(() => {
   if (props.reason === 'workspace') return limits.workspaces
   if (props.reason === 'client') return limits.clients
   if (props.reason === 'project') return limits.projects
+  if (props.reason === 'task') return limits.tasks
   return null
 })
 
@@ -43,7 +44,9 @@ async function upgraded(): Promise<void> {
   stillLimited.value = false
   const before = plan.limits
   await plan.check()
-  if (plan.limits === before) stillLimited.value = true
+  // by value: a new answer with the same limits is a new object, and the plan
+  // has still not changed
+  if (sameLimits(plan.limits, before)) stillLimited.value = true
   else emit('close')
 }
 </script>

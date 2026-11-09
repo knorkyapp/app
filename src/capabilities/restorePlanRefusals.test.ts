@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { Rejection } from '@/sync/rejections'
 import { planRefusalsToRestore, restorePlanRefusals } from './restorePlanRefusals'
 
@@ -55,5 +55,18 @@ describe('restorePlanRefusals', () => {
       if (id === a.id) throw new Error('PARENT_MISSING:projects')
     })
     expect(restored).toBe(1)
+  })
+
+  it('reports a failure other than a missing parent, and does not retry it', async () => {
+    const a = rejection({ rowId: 'a' })
+    const b = rejection({ rowId: 'b' })
+    const failed = vi.fn()
+    const restore = vi.fn(async (id: number) => {
+      if (id === a.id) throw new Error('disk full')
+    })
+    expect(await restorePlanRefusals([a, b], restore, failed)).toBe(1)
+    expect(failed).toHaveBeenCalledOnce()
+    expect(failed.mock.calls[0][0]).toBe(a)
+    expect(restore).toHaveBeenCalledTimes(2)
   })
 })

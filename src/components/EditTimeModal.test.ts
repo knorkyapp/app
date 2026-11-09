@@ -6,6 +6,9 @@ import { __setRepository, getRepository } from '@/storage'
 import EditTimeModal from './EditTimeModal.vue'
 import type { Task } from '@/domain/types'
 import { cleanUpAfterEach, mountAttached, pressEscape, pressTab, settle } from './ui/dialogTesting'
+import { FREE, planWith } from './plan/planTesting'
+import { useTasksStore } from '@/stores/tasks'
+import { useProjectsStore } from '@/stores/projects'
 
 cleanUpAfterEach()
 
@@ -65,6 +68,35 @@ describe('EditTimeModal', () => {
 
     expect(await todayTrackedSeconds(task.id)).toBe(2.5 * 3600)
     expect(wrapper.emitted('saved')).toBeTruthy()
+  })
+
+  it("leaves a read-only task's time alone and opens the upgrade window", async () => {
+    const repo = await getRepository()
+    const p = await repo.createProject({ name: 'Website', color: '#00ff00', workspaceId: 'w1' })
+    const task = await repo.createTask({ projectId: p.id, title: 'Build' })
+    const now = Date.now()
+    await repo.createEntry({
+      taskId: task.id,
+      startTime: new Date(now - 3_600_000).toISOString(),
+      endTime: new Date(now).toISOString(),
+    })
+    const plan = planWith(FREE)
+    // the project sits in the newer workspace, outside what Free keeps editable
+    const projects = useProjectsStore()
+    projects.lookup = new Map(projects.lookup).set(p.id, { ...p, workspaceId: 'w-new' })
+    const shown = { ...makeTask(task.id), projectId: p.id }
+    useTasksStore().lookup = new Map([[task.id, shown]])
+
+    const wrapper = mountAttached(EditTimeModal, { props: { task: shown } })
+    await flushPromises()
+    await wrapper.find('[data-test="duration-field"]').setValue('2h')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    // the hour is still there: nothing was deleted for an entry the server would refuse
+    expect(await todayTrackedSeconds(task.id)).toBe(3600)
+    expect(plan.upgradeFor).toBe('read-only')
+    expect(wrapper.emitted('saved')).toBeFalsy()
   })
 
   it('replaces existing logged time for today rather than adding to it', async () => {

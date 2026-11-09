@@ -30,11 +30,13 @@ export function planRefusalsToRestore(rejections: readonly Rejection[]): Rejecti
 
 /**
  * Restores each one; a row whose parent was not back yet is tried again after
- * the others, up to `rounds` times. Returns how many came back.
+ * the others, up to `rounds` times. Any other failure goes to `failed`, and
+ * that row stays in the list for the user. Returns how many came back.
  */
 export async function restorePlanRefusals(
   rejections: readonly Rejection[],
   restore: (id: number) => Promise<void>,
+  failed: (rejection: Rejection, error: unknown) => void = () => {},
   rounds = 3,
 ): Promise<number> {
   let left = planRefusalsToRestore(rejections)
@@ -47,6 +49,7 @@ export async function restorePlanRefusals(
         restored++
       } catch (e) {
         if (String(e).includes('PARENT_MISSING')) again.push(r)
+        else failed(r, e)
       }
     }
     if (again.length === left.length) break
