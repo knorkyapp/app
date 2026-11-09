@@ -1,9 +1,11 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
 import { useProjectsStore } from './projects'
 import { useTasksStore } from './tasks'
+import { usePlanStore } from './plan'
+import { readOnlyWorld } from '@/capabilities/testing/readOnlyWorld'
 
 describe('tasksStore', () => {
   beforeEach(() => {
@@ -162,5 +164,58 @@ describe('tasksStore', () => {
     // have nested it under Mid and grown the chain to four levels
     await tasks.move(stray.id, leaf.id, 'group')
     expect(tasks.lookup.get(stray.id)!.parentId).toBe(root.id)
+  })
+
+  describe("leaves other projects' tasks alone", () => {
+    afterEach(() => vi.useRealTimers())
+
+    async function twoProjects() {
+      const world = await readOnlyWorld()
+      const tasks = useTasksStore()
+      // a second task in each project, so either list has an order to keep
+      const second = await tasks.create({ projectId: world.editable.id, title: 'Second' })
+      const other = await tasks.create({ projectId: world.readOnly.id, title: 'Other' })
+      await tasks.loadAll()
+      const orderOf = () =>
+        [world.readOnlyTask.id, other.id].map((id) => tasks.lookup.get(id)!.sortOrder)
+      return { ...world, second, other, orderOf }
+    }
+
+    it('when a task moves within its project', async () => {
+      const { editableTask, second, orderOf, applyPlan } = await twoProjects()
+      const before = orderOf()
+      await applyPlan()
+      const tasks = useTasksStore()
+
+      await tasks.move(second.id, editableTask.id, 'before')
+
+      expect(orderOf()).toEqual(before)
+      expect(tasks.lookup.get(second.id)!.sortOrder).toBeLessThan(
+        tasks.lookup.get(editableTask.id)!.sortOrder,
+      )
+    })
+
+    it('when a task leaves its group', async () => {
+      const { editableTask, second, orderOf, applyPlan } = await twoProjects()
+      const tasks = useTasksStore()
+      await tasks.move(second.id, editableTask.id, 'group')
+      const before = orderOf()
+      await applyPlan()
+
+      await tasks.ungroup(second.id)
+
+      expect(orderOf()).toEqual(before)
+      expect(tasks.lookup.get(second.id)!.parentId).toBeNull()
+    })
+
+    it('when a reorder names a read-only task it does not move', async () => {
+      const { readOnlyTask, applyPlan } = await twoProjects()
+      await applyPlan()
+      const tasks = useTasksStore()
+      expect(tasks.lookup.get(readOnlyTask.id)!.sortOrder).toBe(0) // already first
+
+      await expect(tasks.reorder([readOnlyTask.id])).resolves.toBeUndefined()
+      expect(usePlanStore().upgradeFor).toBeNull()
+    })
   })
 })
