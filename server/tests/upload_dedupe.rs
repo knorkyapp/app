@@ -7,7 +7,7 @@
 mod common;
 
 use common::unique_user_id;
-use common::upload::{applied, delete, link_put, new_id, patch, statuses, task_put, Harness};
+use common::upload::{applied, delete, new_id, patch, put, statuses, task_put, Harness};
 use serde_json::json;
 
 #[tokio::test]
@@ -123,35 +123,24 @@ async fn the_same_op_from_another_client_is_not_a_duplicate() {
 async fn a_re_sent_rejected_op_is_evaluated_again_and_its_log_row_updated() {
     let h = Harness::start().await;
     let device = h.device(&unique_user_id("resend-rejected"), "desktop");
-    let (first, second) = (new_id("link"), new_id("link"));
-    let external = new_id("ext");
-    let (task_a, task_b) = (new_id("task"), new_id("task"));
-    h.upload_ok(
-        &device,
-        json!([
-            task_put(&device, 101, &task_a, "A"),
-            task_put(&device, 102, &task_b, "B")
-        ]),
-    )
-    .await;
-    h.upload_ok(
-        &device,
-        json!([link_put(1, &first, &task_a, "linear", &external)]),
-    )
-    .await;
-    let conflict = json!([link_put(2, &second, &task_b, "linear", &external)]);
+    let (first, second) = (new_id("tt"), new_id("tt"));
+    // a task holds a tag once: the second row for the pair is refused
+    let pair = json!({ "task_id": device.task, "tag_id": device.tag });
+    h.upload_ok(&device, json!([put(1, "task_tags", &first, pair.clone())]))
+        .await;
+    let conflict = json!([put(2, "task_tags", &second, pair)]);
     assert_eq!(
         statuses(&h.upload_ok(&device, conflict.clone()).await),
         ["rejected"]
     );
 
-    h.upload_ok(&device, json!([delete(3, "task_links", &first)]))
+    h.upload_ok(&device, json!([delete(3, "task_tags", &first)]))
         .await;
     let results = h.upload_ok(&device, conflict).await;
 
     assert_eq!(results, vec![applied()]);
-    assert!(h.row("task_links", &second).await.is_some());
-    let log = h.log("task_links", &second).await;
+    assert!(h.row("task_tags", &second).await.is_some());
+    let log = h.log("task_tags", &second).await;
     assert_eq!(log.len(), 1);
     assert_eq!(
         log[0]["status"], "applied",

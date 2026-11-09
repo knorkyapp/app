@@ -82,12 +82,14 @@ async fn a_patch_for_a_row_nobody_has_is_ignored() {
     );
 }
 
+// One issue may be linked to several tasks (server migration 0023): the
+// app warns, and the server keeps both links.
 #[tokio::test]
-async fn a_second_link_for_the_same_source_and_external_id_is_409() {
+async fn a_second_task_linked_to_the_same_issue_is_applied() {
     let h = Harness::start().await;
     let user = unique_user_id("links");
     let device = h.device(&user, "desktop");
-    let (task_a, task_b, after) = (new_id("task"), new_id("task"), new_id("task"));
+    let (task_a, task_b) = (new_id("task"), new_id("task"));
     let (first_link, second_link) = (new_id("link"), new_id("link"));
     let external = new_id("ext");
     h.upload_ok(
@@ -105,18 +107,15 @@ async fn a_second_link_for_the_same_source_and_external_id_is_409() {
             json!([
                 link_put(1, &first_link, &task_a, "linear", &external),
                 link_put(2, &second_link, &task_b, "linear", &external),
-                task_put(&device, 3, &after, "After the conflict"),
             ]),
         )
         .await;
 
-    assert_eq!(statuses(&results), ["applied", "rejected", "applied"]);
-    assert_eq!(results[1]["code"], 409);
+    assert_eq!(statuses(&results), ["applied", "applied"]);
     assert!(h.row("task_links", &first_link).await.is_some());
-    assert!(h.row("task_links", &second_link).await.is_none());
-    assert!(h.row("tasks", &after).await.is_some());
+    assert!(h.row("task_links", &second_link).await.is_some());
 
-    // The index is per user: someone else may link the same issue.
+    // Someone else may link the same issue too.
     let other = h.device(&unique_user_id("links-other"), "other");
     let theirs = h
         .upload_ok(
@@ -152,4 +151,31 @@ async fn a_second_link_for_the_same_task_and_source_is_applied() {
         .await;
 
     assert_eq!(statuses(&results), ["applied", "applied"]);
+}
+
+// A tag given to a task twice, as two devices can while offline: the pair is
+// unique, so the second is refused `409` and the op after it still applies.
+#[tokio::test]
+async fn a_second_tag_assignment_for_the_same_pair_is_409() {
+    let h = Harness::start().await;
+    let device = h.device(&unique_user_id("tags"), "desktop");
+    let (first, second, after) = (new_id("tt"), new_id("tt"), new_id("task"));
+    let pair = json!({ "task_id": device.task, "tag_id": device.tag });
+
+    let results = h
+        .upload_ok(
+            &device,
+            json!([
+                put(1, "task_tags", &first, pair.clone()),
+                put(2, "task_tags", &second, pair),
+                task_put(&device, 3, &after, "After the conflict"),
+            ]),
+        )
+        .await;
+
+    assert_eq!(statuses(&results), ["applied", "rejected", "applied"]);
+    assert_eq!(results[1]["code"], 409);
+    assert!(h.row("task_tags", &first).await.is_some());
+    assert!(h.row("task_tags", &second).await.is_none());
+    assert!(h.row("tasks", &after).await.is_some());
 }

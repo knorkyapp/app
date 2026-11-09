@@ -27,15 +27,18 @@ use crate::AppState;
 
 /// The newest upload protocol this service speaks. A client sending a newer
 /// one gets `426` and pauses sync until the server is updated.
-pub const PROTOCOL_VERSION: &str = "10";
+pub const PROTOCOL_VERSION: &str = "11";
 
-/// The oldest upload protocol this service still takes. Every version from
-/// it up to [`PROTOCOL_VERSION`] only added columns, which an older app
-/// neither sends nor can clear (it uploads only the columns it changed), so
-/// it keeps syncing without an update. Raise it only for a change an older
-/// app cannot live with, such as a renamed or dropped column: those apps
-/// then get `426` and pause sync until they are updated.
-pub const MIN_PROTOCOL: u32 = 4;
+/// The oldest upload protocol this service still takes. Raise it only for a
+/// change an older app cannot live with, such as a renamed or dropped
+/// column: those apps then get `426` and pause sync until they are updated.
+/// A version that only adds columns needs no raise, since an older app
+/// neither sends nor can clear them (it uploads only the columns it changed).
+///
+/// Protocol 11: an issue may be linked to several tasks. Builds before it
+/// hold a unique index on the issue's links and cannot apply such links, so
+/// their download would fail on every sync; they are told to update instead.
+pub const MIN_PROTOCOL: u32 = 11;
 
 /// [`PROTOCOL_VERSION`] as a number.
 pub fn newest_protocol() -> u32 {
