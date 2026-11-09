@@ -77,7 +77,9 @@ export const usePlanStore = defineStore('plan', () => {
   }))
   // Before the lists are read, an empty list says nothing: everything would
   // look read-only. Until then the server alone decides.
-  const itemsRead = computed(() => workspaces.allLoaded && clients.allLoaded && projects.allLoaded)
+  const itemsRead = computed(
+    () => workspaces.allLoaded && clients.allLoaded && projects.allLoaded && tasks.allLoaded,
+  )
   const rules = computed(() => planRules(itemsRead.value ? limits.value : NO_LIMITS, items.value))
   const limited = computed(() => !rules.value.unlimited)
 

@@ -278,6 +278,40 @@ describe('planStore', () => {
     expect(plan.upgradeFor).toBe('task')
   })
 
+  it('counts a task made from an issue against the task limit', async () => {
+    const { editable } = await freeWorld()
+    served = answer({ ...FREE, tasks: 3 })
+    const plan = usePlanStore()
+    await plan.check()
+    const issue = {
+      source: 'github' as const,
+      externalId: '1',
+      identifier: 'app#1',
+      url: 'https://github.com/a/app/issues/1',
+      title: 'Issue',
+    }
+    await useTaskLinksStore().createFromIssue({ projectId: editable.id, title: 'Third' }, issue)
+    await expect(
+      useTasksStore().create({ projectId: editable.id, title: 'Fourth' }),
+    ).rejects.toBeInstanceOf(PlanLimitError)
+    expect(plan.upgradeFor).toBe('task')
+  })
+
+  it('limits no tasks before the task list is read', async () => {
+    const { editable } = await freeWorld()
+    setActivePinia(createPinia()) // a fresh app: the answer is kept, the tasks are not read yet
+    signIn()
+    const plan = usePlanStore()
+    plan.cached = { subject: 'u1', answer: answer({ ...FREE, tasks: 2 }) as never }
+    await Promise.all([
+      useWorkspacesStore().loadAll(),
+      useClientsStore().loadAll(),
+      useProjectsStore().loadAll(),
+    ])
+    expect(plan.limited).toBe(false)
+    expect(() => plan.guardCreate('task', { projectId: editable.id })).not.toThrow()
+  })
+
   it('resumes the tasks after a break, except one the plan made read-only', async () => {
     signIn()
     const { editableTask, readOnlyTask } = await freeWorld()
