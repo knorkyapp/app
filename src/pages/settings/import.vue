@@ -3,6 +3,9 @@ import { ref } from 'vue'
 import { isTauri } from '@/storage'
 import { useViewStore } from '@/stores/view'
 import { useWorkspacesStore } from '@/stores/workspaces'
+import { usePlanStore } from '@/stores/plan'
+import { isPlanLimitError } from '@/capabilities/planLimitError'
+import type { ImportPreview } from '@/utils/importPreview'
 import { getRepository } from '@/storage'
 import { importSuperProductivity } from '@/utils/superProductivityImport'
 import { createIssueLinkResolver } from '@/utils/issueLinkResolver'
@@ -14,6 +17,13 @@ const view = useViewStore()
 // The backup page exists on desktop only (src/settings/tree.ts).
 const desktop = isTauri()
 const ws = useWorkspacesStore()
+const plan = usePlanStore()
+
+// Before anything is written: an import past the plan opens the upgrade window instead.
+async function fitsThePlan(preview: ImportPreview): Promise<void> {
+  await plan.refreshItems()
+  plan.guardImport(preview)
+}
 
 const importFile = ref<HTMLInputElement | null>(null)
 const importing = ref(false)
@@ -49,6 +59,7 @@ async function onImportFile(e: Event) {
       workspaceId,
       resolveLink,
       (done, total) => (progress.value = { done, total }),
+      fitsThePlan,
     )
     if (summary.linksSkipped === 0 && summary.linksPending === 0) {
       window.location.reload()
@@ -58,8 +69,9 @@ async function onImportFile(e: Event) {
     linksPending.value = summary.linksPending
     importing.value = false
   } catch (err) {
-    // unlock again on failure so the user can read the error and retry
-    importError.value = (err as Error).message
+    // unlock again on failure so the user can read the error and retry; the
+    // upgrade window explains a refusal for the plan, and nothing was written
+    if (!isPlanLimitError(err)) importError.value = (err as Error).message
     importing.value = false
   }
 }

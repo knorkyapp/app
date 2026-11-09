@@ -6,6 +6,7 @@ import { settingKey } from '@/config/app'
 import { PlanLimitError } from '@/capabilities/planLimitError'
 import type { Rejection } from '@/sync/rejections'
 import type { Project, Task, Workspace } from '@/domain/types'
+import type { ImportPreview } from '@/utils/importPreview'
 import { sameLimits, usePlanStore } from './plan'
 import { useAccountStore } from './account'
 import { useWorkspacesStore } from './workspaces'
@@ -313,6 +314,54 @@ describe('planStore', () => {
     ])
     expect(plan.limited).toBe(false)
     expect(() => plan.guardCreate('task', { projectId: editable.id })).not.toThrow()
+  })
+
+  describe('an import', () => {
+    const preview = (over: Partial<ImportPreview> & { workspaceId: string }): ImportPreview => ({
+      newClients: 0,
+      newProjects: 0,
+      newTasks: 0,
+      existingClientIds: [],
+      existingProjectIds: [],
+      ...over,
+    })
+
+    it('is refused when what it adds goes past a limit', async () => {
+      const { older } = await freeWorld()
+      const plan = usePlanStore()
+      expect(() =>
+        plan.guardImport(preview({ workspaceId: older.id, newClients: 1, newProjects: 6 })),
+      ).toThrow(PlanLimitError)
+      expect(plan.upgradeFor).toBe('project')
+    })
+
+    it('is refused into a read-only workspace or project', async () => {
+      const { older, newer, readOnly } = await freeWorld()
+      const plan = usePlanStore()
+      expect(() => plan.guardImport(preview({ workspaceId: newer.id }))).toThrow(PlanLimitError)
+      expect(plan.upgradeFor).toBe('read-only')
+      plan.closeUpgrade()
+      expect(() =>
+        plan.guardImport(preview({ workspaceId: older.id, existingProjectIds: [readOnly.id] })),
+      ).toThrow(PlanLimitError)
+      expect(plan.upgradeFor).toBe('read-only')
+    })
+
+    it('goes ahead when it fits, also on an account already over another limit', async () => {
+      const { older, editable } = await freeWorld() // two workspaces on Free
+      const plan = usePlanStore()
+      expect(() =>
+        plan.guardImport(
+          preview({ workspaceId: older.id, newClients: 1, existingProjectIds: [editable.id] }),
+        ),
+      ).not.toThrow()
+      served = answer(PLUS)
+      await plan.check()
+      expect(() =>
+        plan.guardImport(preview({ workspaceId: older.id, newClients: 5, newProjects: 50 })),
+      ).not.toThrow()
+      expect(plan.upgradeFor).toBeNull()
+    })
   })
 
   it('resumes the tasks after a break, except one the plan made read-only', async () => {

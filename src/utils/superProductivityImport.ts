@@ -11,7 +11,7 @@
 // (./applyImportPlan) is the Repository writer.
 
 import type { IssueSource, Repository } from '@/storage/Repository'
-import { applyImportPlan } from './applyImportPlan'
+import { applyImportPlan, type ImportCheck } from './applyImportPlan'
 import { breakEditSchema } from '@/domain/schemas'
 
 const DEFAULT_COLOR = '#3257e8'
@@ -343,6 +343,8 @@ export async function importSuperProductivity(
   workspaceId: string,
   resolveLink?: LinkResolver,
   onProgress?: ImportProgress,
+  beforeWrite?: ImportCheck,
 ): Promise<ImportSummary> {
-  return applyImportPlan(repo, parseSuperProductivity(raw), workspaceId, resolveLink, onProgress)
+  const plan = parseSuperProductivity(raw)
+  return applyImportPlan(repo, plan, workspaceId, resolveLink, onProgress, beforeWrite)
 }

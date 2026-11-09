@@ -4,6 +4,7 @@
 import type { Task, TimeEntry } from '@/domain/types'
 import type { Repository } from '@/storage/Repository'
 import { entriesByStart, loadImportMatch, type ImportMatch } from './importMatch'
+import { previewImport, type ImportPreview } from './importPreview'
 import type {
   ImportPlan,
   ImportProgress,
@@ -25,6 +26,12 @@ interface Writer {
   step: () => Promise<void>
 }
 
+/**
+ * Asked before anything is written, with what the import will add; throws to
+ * stop the import (the account's plan does, past its limits).
+ */
+export type ImportCheck = (preview: ImportPreview) => void | Promise<void>
+
 /** Write an ImportPlan to the repository, returning how much it added. */
 export async function applyImportPlan(
   repo: Repository,
@@ -32,7 +39,9 @@ export async function applyImportPlan(
   workspaceId: string,
   resolveLink?: LinkResolver,
   onProgress?: ImportProgress,
+  beforeWrite?: ImportCheck,
 ): Promise<ImportSummary> {
+  if (beforeWrite) await beforeWrite(await previewImport(repo, plan, workspaceId))
   const counts: ImportSummary = {
     clients: 0,
     projects: 0,

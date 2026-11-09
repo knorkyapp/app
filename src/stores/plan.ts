@@ -22,6 +22,7 @@ import { useWorkspacesStore } from './workspaces'
 import { useClientsStore } from './clients'
 import { useProjectsStore } from './projects'
 import { useTasksStore } from './tasks'
+import type { ImportPreview } from '@/utils/importPreview'
 
 const log = createLogger('plan')
 
@@ -308,6 +309,31 @@ export const usePlanStore = defineStore('plan', () => {
     }
   }
 
+  /**
+   * Before an import writes anything: where it writes must be editable, and
+   * what it adds must fit. Only the kinds it adds are held to their limits.
+   */
+  function guardImport(preview: ImportPreview): void {
+    if (rules.value.unlimited) return
+    guardWorkspace(preview.workspaceId)
+    for (const id of preview.existingClientIds) guardClient(id)
+    for (const id of preview.existingProjectIds) guardProject(id)
+    const added: Record<LimitedKind, number> = {
+      workspace: 0,
+      client: preview.newClients,
+      project: preview.newProjects,
+      task: preview.newTasks,
+    }
+    const now = countItems(items.value)
+    const after = {
+      workspace: now.workspace,
+      client: now.client + added.client,
+      project: now.project + added.project,
+      task: now.task + added.task,
+    }
+    guard(overLimit(limits.value, after).find((kind) => added[kind] > 0) ?? null)
+  }
+
   /** Whether a task can still be changed; for screens that show it. */
   function taskEditable(task: { projectId: string }): boolean {
     return rules.value.projectIdEditable(task.projectId)
@@ -353,6 +379,7 @@ export const usePlanStore = defineStore('plan', () => {
     guardClient,
     guardProject,
     guardTask,
+    guardImport,
     allows,
     taskEditable,
     askUpgrade,

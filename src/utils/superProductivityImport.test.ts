@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import {
   parseSuperProductivity,
@@ -473,5 +473,46 @@ describe('importing the same backup again', () => {
     const summary = await importSuperProductivity(repo, raw, 'w2')
 
     expect(summary).toMatchObject({ clients: 1, projects: 2, tasks: 2, entries: 2 })
+  })
+})
+
+// The plan is asked before anything is written: an account over its limits
+// refuses the whole import, not a part of it after sync.
+describe('before writing', () => {
+  it('says what the import will add and where, and writes nothing when refused', async () => {
+    const repo = createMemoryAdapter()
+    const refuse = vi.fn(() => {
+      throw new Error('over the plan')
+    })
+
+    await expect(
+      importSuperProductivity(repo, raw, 'w1', undefined, undefined, refuse),
+    ).rejects.toThrow('over the plan')
+
+    expect(refuse).toHaveBeenCalledWith({
+      workspaceId: 'w1',
+      newClients: 1,
+      newProjects: 2,
+      newTasks: 2,
+      existingClientIds: [],
+      existingProjectIds: [],
+    })
+    expect(await repo.listAllClients()).toEqual([])
+    expect(await repo.listAllProjects()).toEqual([])
+    expect(await repo.listTasks({ includeDone: true })).toEqual([])
+  })
+
+  it('names the clients and projects an import writes into again', async () => {
+    const repo = createMemoryAdapter()
+    await importSuperProductivity(repo, raw, 'w1')
+    const projects = (await repo.listAllProjects()).map((p) => p.id).sort()
+    const allow = vi.fn()
+
+    await importSuperProductivity(repo, raw, 'w1', undefined, undefined, allow)
+
+    const preview = allow.mock.calls[0][0]
+    expect(preview).toMatchObject({ newClients: 0, newProjects: 0, newTasks: 0 })
+    expect(preview.existingClientIds).toEqual([])
+    expect([...preview.existingProjectIds].sort()).toEqual(projects)
   })
 })
