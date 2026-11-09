@@ -14,6 +14,7 @@ import type { Client } from '@/domain/types'
 import EditorHeader from '@/components/editor/EditorHeader.vue'
 import DangerZone from '@/components/danger/DangerZone.vue'
 import DangerRow from '@/components/danger/DangerRow.vue'
+import { isPlanLimitError } from '@/capabilities/planLimitError'
 
 const route = useRoute('/client/[id]/edit')
 const router = useRouter()
@@ -117,7 +118,8 @@ async function save(payload: ClientFormPayload) {
     justSaved.value = true // stay on the page; confirm inline
   } catch (e) {
     // `clients.update` rethrows. Surface it, or a refused save looks exactly
-    // like a saved one.
+    // like a saved one. The plan's upgrade window says why on its own.
+    if (isPlanLimitError(e)) return
     toasts.show({ message: t('client.saveFailed', { error: (e as Error).message }) })
   }
 }

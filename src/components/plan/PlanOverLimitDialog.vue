@@ -25,6 +25,7 @@ const account = useAccountStore()
 const { t } = useI18n()
 const working = ref(false)
 const stillLimited = ref(false)
+const failed = ref<string | null>(null)
 
 const what = computed(() => props.kinds.map((kind) => t(`plan.kinds.${kind}`)).join(', '))
 
@@ -35,8 +36,11 @@ function upgrade(): void {
 async function upgraded(): Promise<void> {
   working.value = true
   stillLimited.value = false
+  failed.value = null
   try {
     stillLimited.value = !(await plan.retryBlockedUpload())
+  } catch (e) {
+    failed.value = t('plan.uploadFailed', { error: e instanceof Error ? e.message : String(e) })
   } finally {
     working.value = false
   }
@@ -44,8 +48,9 @@ async function upgraded(): Promise<void> {
 
 async function notNow(): Promise<void> {
   working.value = true
-  plan.dropBlockedUpload()
+  failed.value = null
   try {
+    await plan.dropBlockedUpload()
     await account.signOut()
   } finally {
     working.value = false
@@ -59,6 +64,7 @@ async function notNow(): Promise<void> {
     <p>{{ $t('plan.overLimitIntro', { what }) }}</p>
     <p class="muted">{{ $t('plan.overLimitSafe') }}</p>
     <p v-if="stillLimited" class="muted" role="status">{{ $t('plan.stillLimited') }}</p>
+    <p v-if="failed" class="error" role="alert" data-test="plan-over-failed">{{ failed }}</p>
     <div class="actions">
       <button
         type="button"

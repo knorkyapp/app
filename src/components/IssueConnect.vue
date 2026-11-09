@@ -19,6 +19,7 @@ import IssueIdForm from '@/components/IssueIdForm.vue'
 import LinkRefusalNote from '@/components/issues/LinkRefusalNote.vue'
 import IssuePullOffer from '@/components/issues/IssuePullOffer.vue'
 import type { Task } from '@/domain/types'
+import { isPlanLimitError } from '@/capabilities/planLimitError'
 
 /**
  * The offer to connect a hand-written task to the issue its title names —
@@ -190,6 +191,7 @@ async function attach(issue: ExternalIssue): Promise<void> {
     warning.value = shared !== null
     emit('connected', issue)
   } catch (err) {
+    if (isPlanLimitError(err)) return // the upgrade window says why
     const said = refusal.describe(err, 'taskInfo.connectFailed')
     message.value = said.message
     holderId.value = said.taskId

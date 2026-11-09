@@ -4,6 +4,7 @@ import { getRepository } from '@/storage'
 import type { IssueSource, NewTaskLink, TaskLink } from '@/storage/Repository'
 import type { NewTask, Task } from '@/domain/types'
 import { playSoundEffect } from '@/sound/soundEffects'
+import { usePlanStore } from './plan'
 
 export const useTaskLinksStore = defineStore('taskLinks', () => {
   // A task holds any number of issues and pull requests, in either tracker,
@@ -35,6 +36,7 @@ export const useTaskLinksStore = defineStore('taskLinks', () => {
 
   /** Create the task and its link in one repository call, then re-index. */
   async function createFromIssue(input: NewTask, link: NewTaskLink): Promise<Task> {
+    usePlanStore().guardCreate('task', { projectId: input.projectId })
     error.value = null
     try {
       const repo = await getRepository()
@@ -53,6 +55,7 @@ export const useTaskLinksStore = defineStore('taskLinks', () => {
    *  title. Only the one entry changes, so the index is patched rather than
    *  refetched in full. */
   async function link(taskId: string, input: NewTaskLink): Promise<TaskLink> {
+    usePlanStore().guardTask(taskId)
     error.value = null
     try {
       const repo = await getRepository()

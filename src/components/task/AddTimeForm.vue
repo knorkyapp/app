@@ -7,6 +7,7 @@ import { localDateKey } from '@/utils/contributions'
 import { manualEntryRange } from '@/utils/manualEntry'
 import DurationInput from '@/components/DurationInput.vue'
 import { clockNow } from '@/utils/clock'
+import { usePlanStore } from '@/stores/plan'
 
 // Time worked without the timer, added for any day: the day and how long.
 // Where on that day's clock it lands is manualEntryRange's call.
@@ -15,6 +16,7 @@ const emit = defineEmits<{ added: []; cancel: [] }>()
 
 const { t } = useI18n()
 const toasts = useToastsStore()
+const plan = usePlanStore()
 const day = ref(localDateKey(new Date(clockNow())))
 const duration = ref<number | null>(null) // DurationInput says what is wrong while null
 const saving = ref(false)
@@ -26,6 +28,7 @@ const range = computed(() =>
 async function add() {
   const r = range.value
   if (saving.value || !r) return
+  if (!plan.allows(() => plan.guardTask(props.taskId))) return
   saving.value = true
   try {
     const repo = await getRepository()

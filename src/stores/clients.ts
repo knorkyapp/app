@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { usePlanStore } from '@/stores/plan'
+import { onlyTidies } from '@/capabilities/tidyOnly'
 import { ref } from 'vue'
 import { getRepository } from '@/storage'
 import { useTimerStore } from '@/stores/timer'
@@ -9,6 +10,8 @@ export const useClientsStore = defineStore('clients', () => {
   const items = ref<Client[]>([]) // active only
   const allItems = ref<Client[]>([]) // active + archived, active first
   const lookup = ref<Map<string, Client>>(new Map())
+  /** Set once `lookup` has been read: before that, a client missing from it says nothing. */
+  const allLoaded = ref(false)
   const loading = ref(false)
   /** Set once the first load has finished: before that, an empty list means
    *  "not read yet", not "there are none". */
@@ -38,11 +41,13 @@ export const useClientsStore = defineStore('clients', () => {
       allItems.value = all.slice().sort((a, b) => Number(a.archived) - Number(b.archived))
     } catch (e) {
       error.value = (e as Error).message
+    } finally {
+      allLoaded.value = true
     }
   }
 
   async function create(input: NewClient) {
-    usePlanStore().guardCreate('client', input.workspaceId)
+    usePlanStore().guardCreate('client', { workspaceId: input.workspaceId })
     error.value = null
     try {
       const repo = await getRepository()
@@ -58,7 +63,7 @@ export const useClientsStore = defineStore('clients', () => {
   // `baseline` is what the caller loaded before editing - never `client`, or
   // nothing is written (same contract as `useTasksStore`'s `update`).
   async function update(client: ClientUpdate, baseline: Client) {
-    usePlanStore().guardClient(client.id)
+    if (!onlyTidies(client, baseline)) usePlanStore().guardClient(client.id)
     error.value = null
     try {
       const repo = await getRepository()
@@ -104,6 +109,7 @@ export const useClientsStore = defineStore('clients', () => {
     items,
     allItems,
     lookup,
+    allLoaded,
     loading,
     loaded,
     error,

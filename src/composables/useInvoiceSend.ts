@@ -7,6 +7,7 @@ import {
 } from '@/integrations/invoicing/types'
 import type { NewInvoiceExport } from '@/storage/Repository'
 import { useInvoiceExportsStore } from '@/stores/invoiceExports'
+import { usePlanStore } from '@/stores/plan'
 import { describeSendError, type SendError } from '@/utils/report/invoiceSendError'
 
 /** What a send records, besides the tool and the id it answers with. */
@@ -43,6 +44,10 @@ export function useInvoiceSend(provider: Readonly<Ref<InvoiceProvider>>) {
   const createdUnverifiable = ref(false)
 
   async function send(draft: InvoiceDraft, record: SendRecord): Promise<void> {
+    // Checked before the send: once the tool has the invoice, a record the
+    // server refuses for the plan would lose the "already invoiced" warning.
+    const plan = usePlanStore()
+    if (!plan.allows(() => plan.guardClient(record.clientId))) return
     // Taken once: a client edit arriving by sync during the send can change
     // which tool `provider` names, and the invoice must be recorded where it went.
     const tool = provider.value

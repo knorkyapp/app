@@ -18,6 +18,7 @@ import HourMinuteFields from '@/components/HourMinuteFields.vue'
 import TaskPickerModal from '@/components/report/TaskPickerModal.vue'
 import TaskModal from '@/components/TaskModal.vue'
 import AppDialog from '@/components/ui/AppDialog.vue'
+import { usePlanStore } from '@/stores/plan'
 
 // Time worked without the timer, added from a day in the calendar: the task
 // (picked, or made here), when it started and how long it took, each typed as
@@ -36,6 +37,7 @@ const { t } = useI18n()
 const settings = useSettingsStore()
 const tasks = useTasksStore()
 const toasts = useToastsStore()
+const plan = usePlanStore()
 const fmt = useFormat()
 const clients = useClientsStore()
 const projects = useProjectsStore()
@@ -108,10 +110,12 @@ async function onTaskCreated(payload: NewTaskPayload) {
 async function add() {
   const r = range.value
   if (!canSave.value || !r || !taskId.value) return
+  const id = taskId.value
+  if (!plan.allows(() => plan.guardTask(id))) return
   saving.value = true
   try {
     const repo = await getRepository()
-    await repo.createEntry({ taskId: taskId.value, ...r })
+    await repo.createEntry({ taskId: id, ...r })
     emit('added')
   } catch (e) {
     toasts.show({ message: t('taskInfo.addTimeFailed', { message: (e as Error).message }) })

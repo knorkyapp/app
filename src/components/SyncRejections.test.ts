@@ -9,6 +9,7 @@ import { useToastsStore } from '@/stores/toasts'
 import type { Tag, Task } from '@/domain/types'
 import { i18n } from '@/i18n'
 import SyncRejections from './SyncRejections.vue'
+import { FREE, PLUS, planWith } from './plan/planTesting'
 
 // Built from local wall-clock times so the expected "10:00" holds in any
 // time zone the suite runs in.
@@ -360,5 +361,21 @@ describe('SyncRejections', () => {
 
     const written = (navigator.clipboard.writeText as ReturnType<typeof vi.fn>).mock.calls[0][0]
     expect(JSON.parse(written).data).toBe('not json')
+  })
+
+  it('offers the upgrade for a plan refusal while the plan is limited', async () => {
+    const { wrapper } = setup([rejection({ code: 402, localRow: ENTRY_ROW })])
+    planWith(FREE)
+    await flushPromises()
+    expect(wrapper.find('[data-test="rejection-upgrade"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="rejection-restore"]').exists()).toBe(false)
+  })
+
+  it('offers Restore for a plan refusal once the plan has room', async () => {
+    const { wrapper } = setup([rejection({ code: 402, localRow: ENTRY_ROW })])
+    planWith(PLUS)
+    await flushPromises()
+    expect(wrapper.find('[data-test="rejection-upgrade"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="rejection-restore"]').exists()).toBe(true)
   })
 })

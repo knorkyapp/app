@@ -77,6 +77,13 @@ export function isDefaultProject(id: string, clientId: string | null | undefined
   return !!clientId && id === `${clientId}${DEFAULT_PROJECT_SUFFIX}`
 }
 
+/** The client whose default project `id` is, or null when `id` is not one. */
+export function defaultProjectClient(id: string): string | null {
+  return id.endsWith(DEFAULT_PROJECT_SUFFIX) && id.length > DEFAULT_PROJECT_SUFFIX.length
+    ? id.slice(0, -DEFAULT_PROJECT_SUFFIX.length)
+    : null
+}
+
 /** The ids of the first `limit` eligible nodes, oldest first; all of them when `limit` is null. */
 function oldest(
   nodes: readonly TreeNode[],
@@ -115,7 +122,12 @@ export function editableSet(limits: Limits, tree: Tree): EditableSet {
   }
 }
 
-/** Whether no limit applies at all: then nothing needs computing. */
+/** Whether no limit applies at all, the tasks' one included: then nothing needs computing. */
 export function isUnlimited(limits: Limits): boolean {
-  return limits.workspaces === null && limits.clients === null && limits.projects === null
+  return (
+    limits.workspaces === null &&
+    limits.clients === null &&
+    limits.projects === null &&
+    limits.tasks === null
+  )
 }

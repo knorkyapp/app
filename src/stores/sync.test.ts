@@ -133,6 +133,23 @@ describe('sync store', () => {
     expect(sync.revision).toBe(1)
   })
 
+  it('restores several kept changes, then reloads the list and the stores once', async () => {
+    answers.sync_restore_rejection = null
+    const sync = await freshStore()
+
+    const n = await sync.restoreMany(async (restoreOne) => {
+      await restoreOne(7)
+      await restoreOne(8)
+      return 2
+    })
+
+    expect(n).toBe(2)
+    const restored = calls.filter((c) => c.cmd === 'sync_restore_rejection')
+    expect(restored.map((c) => c.args)).toEqual([{ id: 7 }, { id: 8 }])
+    expect(reloadSynced).toHaveBeenCalledTimes(1)
+    expect(sync.revision).toBe(1)
+  })
+
   it('subscribes to both events, then asks for the current status, then loads rejections', async () => {
     answers.sync_rejections = [{ id: 1, tableName: 'tasks', rowId: 'r1' }]
     const sync = await freshStore()

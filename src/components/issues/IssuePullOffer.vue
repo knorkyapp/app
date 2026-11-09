@@ -5,6 +5,7 @@ import { toTaskLink, type ExternalIssue, type IssueProvider } from '@/integratio
 import { useTaskLinksStore } from '@/stores/taskLinks'
 import { useLinkRefusal } from '@/composables/useLinkRefusal'
 import LinkRefusalNote from '@/components/issues/LinkRefusalNote.vue'
+import { isPlanLimitError } from '@/capabilities/planLimitError'
 
 /**
  * Right after a GitHub issue is linked: the pull requests that mention it, to
@@ -45,6 +46,7 @@ async function link(pull: ExternalIssue): Promise<void> {
     pulls.value = pulls.value.filter((p) => p.externalId !== pull.externalId)
     if (!pulls.value.length) emit('done')
   } catch (err) {
+    if (isPlanLimitError(err)) return // the upgrade window says why
     const said = refusal.describe(err, 'taskInfo.connectFailed')
     message.value = said.message
     holderId.value = said.taskId
