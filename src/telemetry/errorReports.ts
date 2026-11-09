@@ -1,6 +1,7 @@
 import type { App } from 'vue'
 import { createLogger } from '@/utils/log'
 import { telemetry, type Telemetry } from './telemetry'
+import { isPlanLimitError } from '@/capabilities/planLimitError'
 
 const log = createLogger('app')
 
@@ -13,7 +14,14 @@ type Reporter = Pick<Telemetry, 'reportError'>
  */
 export function reportUncaughtErrors(target: Reporter = telemetry, win: Window = window): void {
   win.addEventListener('error', (e) => target.reportError(e.error ?? e.message, 'window'))
-  win.addEventListener('unhandledrejection', (e) => target.reportError(e.reason, 'promise'))
+  win.addEventListener('unhandledrejection', (e) => {
+    // the plan stopped a change and its window says why: nothing broke
+    if (isPlanLimitError(e.reason)) {
+      e.preventDefault()
+      return
+    }
+    target.reportError(e.reason, 'promise')
+  })
 }
 
 /**
@@ -22,6 +30,7 @@ export function reportUncaughtErrors(target: Reporter = telemetry, win: Window =
  */
 export function reportVueErrors(app: App, target: Reporter = telemetry): void {
   app.config.errorHandler = (error, _instance, info) => {
+    if (isPlanLimitError(error)) return
     log.error(`uncaught error (${info})`, error)
     target.reportError(error, 'vue')
   }

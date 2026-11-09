@@ -1,4 +1,7 @@
 import { defineStore } from 'pinia'
+import { usePlanStore } from '@/stores/plan'
+import { onlyTidies } from '@/capabilities/tidyOnly'
+import { defaultProjectId } from '@/domain/defaultProject'
 import { ref } from 'vue'
 import { getRepository } from '@/storage'
 import { useTimerStore } from '@/stores/timer'
@@ -42,6 +45,10 @@ export const useProjectsStore = defineStore('projects', () => {
   }
 
   async function create(input: NewProject): Promise<Project> {
+    usePlanStore().guardCreate('project', {
+      workspaceId: input.workspaceId,
+      clientId: input.clientId ?? null,
+    })
     error.value = null
     try {
       const repo = await getRepository()
@@ -56,6 +63,7 @@ export const useProjectsStore = defineStore('projects', () => {
 
   /** The client's no-project project, made when missing (Repository.ensureDefaultProject). */
   async function ensureDefault(input: { clientId: string; name: string }): Promise<Project> {
+    usePlanStore().guardProject(defaultProjectId(input.clientId))
     error.value = null
     try {
       const repo = await getRepository()
@@ -69,6 +77,7 @@ export const useProjectsStore = defineStore('projects', () => {
   }
 
   async function update(project: Project, baseline: Project) {
+    if (!onlyTidies(project, baseline)) usePlanStore().guardProject(project.id)
     error.value = null
     try {
       const repo = await getRepository()

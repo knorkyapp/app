@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { usePlanStore } from '@/stores/plan'
 import { createCoalescingQueue } from './coalescingQueue'
 import { computed, onScopeDispose, ref } from 'vue'
 import { getRepository } from '@/storage'
@@ -448,6 +449,7 @@ export const useTimerStore = defineStore('timer', () => {
 
   /** Switch: stop all running, then start only this task. */
   async function start(taskId: string, note: string): Promise<TimeEntry> {
+    usePlanStore().guardTask(taskId) // a read-only task's timer cannot start
     error.value = null
     markLocalMutation() // opens the window; any beat already reading is now stale
     try {
@@ -474,6 +476,7 @@ export const useTimerStore = defineStore('timer', () => {
 
   /** Add a task to the running set without stopping the others. */
   async function startAlongside(taskId: string, note: string): Promise<TimeEntry> {
+    usePlanStore().guardTask(taskId)
     error.value = null
     markLocalMutation()
     try {
@@ -720,11 +723,13 @@ export const useTimerStore = defineStore('timer', () => {
     // another machine, or started after the user left) would get a second entry
     // for its task, crediting the same work twice.
     // Nor a to-do: an entry an old app left on one is stopped, never restarted.
+    // Nor a task the plan made read-only meanwhile: the server would refuse it.
     const taskStore = useTasksStore()
+    const plan = usePlanStore()
     const tasks = (await stopAllAt(idleStartIso, awayMs))
       .filter((e) => {
         const task = taskStore.lookup.get(e.taskId)
-        return !task || tracksTime(task.taskType)
+        return !task || (tracksTime(task.taskType) && plan.taskEditable(task))
       })
       .map((e) => ({ taskId: e.taskId, note: e.note }))
     const repo = await getRepository()

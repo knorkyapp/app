@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { usePlanStore } from '@/stores/plan'
 import { ref } from 'vue'
 import { getRepository } from '@/storage'
 import type { Repository } from '@/storage/Repository'
@@ -137,6 +138,8 @@ export const useTasksStore = defineStore('tasks', () => {
   }
 
   async function update(next: Task, baseline: Task) {
+    usePlanStore().guardTask(next.id)
+    usePlanStore().guardProject(next.projectId)
     error.value = null
     try {
       const repo = await getRepository()
@@ -156,17 +159,19 @@ export const useTasksStore = defineStore('tasks', () => {
 
   /** Persist a new task ordering: assigns sortOrder = position for each id. */
   async function reorder(orderedIds: string[]) {
+    const dirty: Array<[Task, Task]> = []
+    for (let i = 0; i < orderedIds.length; i++) {
+      const t = lookup.value.get(orderedIds[i])
+      // `t` came straight out of `lookup`, so it is a genuine loaded row: this
+      // is the one shape where passing the source object as the baseline is
+      // correct rather than vacuous.
+      if (t && t.sortOrder !== i) dirty.push([{ ...t, sortOrder: i }, t])
+    }
+    // only the rows that change: one left where it was writes nothing
+    for (const [t] of dirty) usePlanStore().guardTask(t.id)
     error.value = null
     try {
       const repo = await getRepository()
-      const dirty: Array<[Task, Task]> = []
-      for (let i = 0; i < orderedIds.length; i++) {
-        const t = lookup.value.get(orderedIds[i])
-        // `t` came straight out of `lookup`, so it is a genuine loaded row: this
-        // is the one shape where passing the source object as the baseline is
-        // correct rather than vacuous.
-        if (t && t.sortOrder !== i) dirty.push([{ ...t, sortOrder: i }, t])
-      }
       // same batching as saveLayout — one IPC round trip, one transaction
       if (dirty.length) await repo.updateTasks(dirty)
       await loadAll()
@@ -177,10 +182,13 @@ export const useTasksStore = defineStore('tasks', () => {
     }
   }
 
-  /** Siblings sharing a parent (null = top level), ordered by sortOrder. */
-  function siblingsOf(parentId: string | null): Task[] {
+  /**
+   * Siblings sharing a parent (null = top level) within one project, ordered
+   * by sortOrder. Every project has a top level of its own.
+   */
+  function siblingsOf(parentId: string | null, projectId: string): Task[] {
     return [...lookup.value.values()]
-      .filter((t) => t.parentId === parentId)
+      .filter((t) => t.parentId === parentId && t.projectId === projectId)
       .sort((a, b) => a.sortOrder - b.sortOrder)
   }
 
@@ -212,6 +220,7 @@ export const useTasksStore = defineStore('tasks', () => {
    * group (its children become siblings there) instead of nesting deeper.
    */
   async function move(dragId: string, targetId: string, zone: 'before' | 'after' | 'group') {
+    usePlanStore().guardTask(dragId)
     const drag = lookup.value.get(dragId)
     const target = lookup.value.get(targetId)
     if (!drag || !target || drag.id === target.id) return
@@ -226,11 +235,11 @@ export const useTasksStore = defineStore('tasks', () => {
     if (zone === 'group') {
       parentId = groupRootOf(lookup.value, targetId)
       if (parentId === dragId) return // already in the target's group
-      siblings = siblingsOf(parentId).filter((t) => t.id !== dragId)
+      siblings = siblingsOf(parentId, drag.projectId).filter((t) => t.id !== dragId)
       siblings.push(drag) // a new child joins at the end of the group
     } else {
       parentId = target.parentId
-      siblings = siblingsOf(parentId).filter((t) => t.id !== dragId)
+      siblings = siblingsOf(parentId, drag.projectId).filter((t) => t.id !== dragId)
       const at = Math.max(
         siblings.findIndex((t) => t.id === targetId),
         0,
@@ -239,7 +248,7 @@ export const useTasksStore = defineStore('tasks', () => {
     }
     // a dragged group head keeps its children with it; landing inside another
     // group flattens them into siblings there, keeping the one-level invariant
-    const brought = parentId === null ? [] : siblingsOf(dragId)
+    const brought = parentId === null ? [] : siblingsOf(dragId, drag.projectId)
     if (brought.length) siblings.splice(siblings.indexOf(drag) + 1, 0, ...brought)
 
     error.value = null
@@ -249,7 +258,7 @@ export const useTasksStore = defineStore('tasks', () => {
       const wanted = siblings.map((t, i) => ({ id: t.id, parentId, sortOrder: i }))
       // leaving one sibling list closes the gap it left behind
       const oldList = movedLists
-        ? siblingsOf(drag.parentId)
+        ? siblingsOf(drag.parentId, drag.projectId)
             .filter((t) => t.id !== dragId)
             .map((t, i) => ({ id: t.id, parentId: drag.parentId, sortOrder: i }))
         : []
@@ -264,17 +273,22 @@ export const useTasksStore = defineStore('tasks', () => {
 
   /** Pull a task out of its group; it lands on top of the top-level list. */
   async function ungroup(id: string) {
+    usePlanStore().guardTask(id)
     const t = lookup.value.get(id)
     if (!t?.parentId) return
     error.value = null
     try {
       const repo = await getRepository()
       const wanted = [
-        ...siblingsOf(t.parentId)
+        ...siblingsOf(t.parentId, t.projectId)
           .filter((x) => x.id !== id)
           .map((s, i) => ({ id: s.id, parentId: s.parentId, sortOrder: i })),
         { id, parentId: null as string | null, sortOrder: 0 },
-        ...siblingsOf(null).map((s, i) => ({ id: s.id, parentId: s.parentId, sortOrder: i + 1 })),
+        ...siblingsOf(null, t.projectId).map((s, i) => ({
+          id: s.id,
+          parentId: s.parentId,
+          sortOrder: i + 1,
+        })),
       ]
       await saveLayout(repo, wanted)
       await loadAll()
@@ -286,6 +300,7 @@ export const useTasksStore = defineStore('tasks', () => {
   }
 
   async function create(input: NewTask): Promise<Task> {
+    usePlanStore().guardCreate('task', { projectId: input.projectId })
     error.value = null
     try {
       const repo = await getRepository()
@@ -293,7 +308,8 @@ export const useTasksStore = defineStore('tasks', () => {
       playSoundEffect('add')
       telemetry.track('task_created')
       if (!projectId.value) projectId.value = input.projectId
-      await reload()
+      // the lookup too: the plan counts tasks from it
+      await Promise.all([reload(), loadAll()])
       return task
     } catch (e) {
       error.value = (e as Error).message
@@ -320,6 +336,7 @@ export const useTasksStore = defineStore('tasks', () => {
   }
 
   async function toggleDone(id: string, done: boolean) {
+    usePlanStore().guardTask(id)
     error.value = null
     try {
       const repo = await getRepository()

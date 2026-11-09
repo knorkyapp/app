@@ -27,7 +27,7 @@ use crate::AppState;
 
 /// The newest upload protocol this service speaks. A client sending a newer
 /// one gets `426` and pauses sync until the server is updated.
-pub const PROTOCOL_VERSION: &str = "11";
+pub const PROTOCOL_VERSION: &str = "12";
 
 /// The oldest upload protocol this service still takes. Raise it only for a
 /// change an older app cannot live with, such as a renamed or dropped
@@ -38,7 +38,11 @@ pub const PROTOCOL_VERSION: &str = "11";
 /// Protocol 11: an issue may be linked to several tasks. Builds before it
 /// hold a unique index on the issue's links and cannot apply such links, so
 /// their download would fail on every sync; they are told to update instead.
-pub const MIN_PROTOCOL: u32 = 11;
+///
+/// Protocol 12: the account's plan. Builds before it do not know a plan
+/// refusal (`402`): they would show it as an unexplained lost change and
+/// offer no way to upgrade. They are told to update before limits apply.
+pub const MIN_PROTOCOL: u32 = 12;
 
 /// [`PROTOCOL_VERSION`] as a number.
 pub fn newest_protocol() -> u32 {

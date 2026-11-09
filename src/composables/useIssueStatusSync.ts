@@ -15,6 +15,7 @@ import { IssueApiError } from '@/integrations/issues/types'
 import { integrationsRevision } from '@/integrations/revision'
 import { settingsPersistence } from '@/utils/settingsPersistence'
 import { useAccountStore } from '@/stores/account'
+import { usePlanStore } from '@/stores/plan'
 import { useProjectsStore } from '@/stores/projects'
 import { useSettingsStore } from '@/stores/settings'
 import { useTaskLinksStore } from '@/stores/taskLinks'
@@ -115,12 +116,17 @@ export function useIssueStatusSync(deps: IssueStatusSyncDeps = liveDeps): void {
   const projects = useProjectsStore()
   const view = useViewStore()
   const links = useTaskLinksStore()
+  const plan = usePlanStore()
 
+  // A read-only project's links are left as they are: the server would refuse
+  // the new states for the plan, and the next read would write them again.
   const projectIds = computed(() => {
-    if (view.selectedClientId) {
-      return projects.items.filter((p) => p.clientId === view.selectedClientId).map((p) => p.id)
-    }
-    return view.selectedLooseProjectId ? [view.selectedLooseProjectId] : []
+    const inView = view.selectedClientId
+      ? projects.items.filter((p) => p.clientId === view.selectedClientId).map((p) => p.id)
+      : view.selectedLooseProjectId
+        ? [view.selectedLooseProjectId]
+        : []
+    return inView.filter((id) => plan.rules.projectIdEditable(id))
   })
 
   /** Per tracker: not before this time (rate limit), or not at all (key refused). */

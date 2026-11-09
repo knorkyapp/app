@@ -36,6 +36,8 @@ import { refreshAfterTimeEdit } from '@/composables/refreshAfterTimeEdit'
 import { useFieldValueHistory } from '@/composables/useFieldValueHistory'
 import TaskTitleEdit from '@/components/task/TaskTitleEdit.vue'
 import { clockNow } from '@/utils/clock'
+import { isPlanLimitError } from '@/capabilities/planLimitError'
+import PlanReadOnlyNotice from '@/components/plan/PlanReadOnlyNotice.vue'
 
 // `titleInPlayer`: the task page's player shows (and renames) the task, so
 // the name is not repeated here. The drawer has no player and keeps it.
@@ -159,6 +161,7 @@ async function rename(next: string): Promise<void> {
   try {
     await tasks.update({ ...props.task, title: next }, props.task)
   } catch (e) {
+    if (isPlanLimitError(e)) return // the upgrade window says why
     toasts.show({ message: t('taskInfo.renameFailed', { message: (e as Error).message }) })
   }
 }
@@ -194,6 +197,7 @@ async function onTagsChange(tagIds: string[]) {
   try {
     await tasks.update({ ...props.task, tagIds }, props.task)
   } catch (e) {
+    if (isPlanLimitError(e)) return // the upgrade window says why
     toasts.show({ message: t('taskInfo.tagsFailed', { message: (e as Error).message }) })
   }
 }
@@ -202,6 +206,7 @@ async function onTagsChange(tagIds: string[]) {
 <template>
   <div class="task-details">
     <TaskTitleEdit v-if="!titleInPlayer" :task="task" class="details-title" />
+    <PlanReadOnlyNotice :project-id="task.projectId" />
 
     <!-- What kind of task this is, at a glance: its state, its issue, its tags -->
     <div class="badges" data-test="task-tags">

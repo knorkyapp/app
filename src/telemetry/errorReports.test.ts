@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { createApp, defineComponent } from 'vue'
 import { reportUncaughtErrors, reportVueErrors } from './errorReports'
+import { PlanLimitError } from '@/capabilities/planLimitError'
 
 describe('error reports', () => {
   it('passes on errors thrown outside Vue and promises nobody awaited', () => {
@@ -31,5 +32,28 @@ describe('error reports', () => {
     app.mount(document.createElement('div'))
     expect(target.reportError).toHaveBeenCalledWith(broken, 'vue')
     app.unmount()
+  })
+
+  it('passes on nothing for a change the plan stopped: its window says why', () => {
+    const target = { reportError: vi.fn() }
+    const win = new EventTarget() as Window
+    reportUncaughtErrors(target, win)
+    const rejected = Object.assign(new Event('unhandledrejection', { cancelable: true }), {
+      reason: new PlanLimitError('workspace'),
+    })
+    win.dispatchEvent(rejected)
+    expect(rejected.defaultPrevented).toBe(true)
+
+    const app = createApp(
+      defineComponent({
+        setup() {
+          throw new PlanLimitError('read-only')
+        },
+      }),
+    )
+    reportVueErrors(app, target)
+    app.mount(document.createElement('div'))
+    app.unmount()
+    expect(target.reportError).not.toHaveBeenCalled()
   })
 })

@@ -3,6 +3,7 @@ import { useTasksStore } from '@/stores/tasks'
 import { useTaskLinksStore } from '@/stores/taskLinks'
 import { toTaskLink, type ExternalIssue } from '@/integrations/issues/types'
 import { useLinkRefusal, type LinkRefusal } from './useLinkRefusal'
+import { isPlanLimitError } from '@/capabilities/planLimitError'
 
 /** The Issues panel's Add: an issue becomes a task, linked to it. */
 export function useIssueAdd() {
@@ -39,7 +40,8 @@ export function useIssueAdd() {
       // Both swallow their errors internally, so neither can mask an Add failure.
       await Promise.all([tasks.loadAll(), tasks.reload()])
     } catch (err) {
-      addNote.value = refusal.describe(err, 'issues.addFailed')
+      // the plan's upgrade window says why
+      if (!isPlanLimitError(err)) addNote.value = refusal.describe(err, 'issues.addFailed')
     } finally {
       addingId.value = null
     }

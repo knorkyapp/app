@@ -284,6 +284,21 @@ export const useSyncStore = defineStore('sync', () => {
     revision.value++
   }
 
+  /**
+   * Puts several refused changes back, then re-reads once: `run` restores
+   * them one by one through the function it is given, in its own order.
+   */
+  async function restoreMany<T>(run: (restoreOne: (id: number) => Promise<void>) => Promise<T>) {
+    const backend = await getSyncBackend()
+    try {
+      return await run((id) => backend.restoreRejection(id))
+    } finally {
+      await loadRejections()
+      await reloadSynced()
+      revision.value++
+    }
+  }
+
   /** Everything known about sync here, for the sync details' expert mode. */
   async function diagnostics(): Promise<SyncDiagnostics | null> {
     return (await getSyncBackend()).diagnostics()
@@ -314,6 +329,7 @@ export const useSyncStore = defineStore('sync', () => {
     loadRejections,
     dismiss,
     restore,
+    restoreMany,
     history,
     diagnostics,
   }

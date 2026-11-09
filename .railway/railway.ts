@@ -122,6 +122,9 @@ export default defineRailway(() => {
       // DEFAULT_CAPABILITIES stays unset: every account without a plan is
       // unlimited.
       CAPABILITIES_CLIENT_ID: preserve(),
+      // Where the apps send a person to change or manage their plan.
+      ACCOUNT_UPGRADE_URL: `https://${DOMAIN}/konto/`,
+      ACCOUNT_MANAGE_URL: `https://${DOMAIN}/konto/`,
       RUST_LOG: 'info,sync_api=info,tower_http=debug',
       // The web app's exact origin: without it the browser blocks every
       // request the web app makes. PowerSync already allows any origin.

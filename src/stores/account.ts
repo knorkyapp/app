@@ -5,6 +5,7 @@ import { settingsPersistence } from '@/utils/settingsPersistence'
 import { hostedConfig, resourceFor } from '@/config/hosted'
 import { pendingCount } from '@/utils/syncErrors'
 import { useSyncStore, type Prepared } from './sync'
+import { usePlanStore } from './plan'
 import { settingKey } from '@/config/app'
 import type { FirstScreen } from '@/auth/oidc'
 
@@ -294,6 +295,7 @@ export const useAccountStore = defineStore('account', () => {
       accountLabels.value = { ...accountLabels.value, [signedInAs.subject]: shown }
       await settingsPersistence.set(ACCOUNT_LABELS_KEY, accountLabels.value)
     }
+    void usePlanStore().check()
     await startSync()
   }
 
@@ -339,6 +341,8 @@ export const useAccountStore = defineStore('account', () => {
     busy.value = true
     try {
       account.value = await (await getSyncBackend()).refresh(config())
+      // "Check account" is also where someone looks after paying.
+      if (account.value) void usePlanStore().check()
     } catch (e) {
       const message = String(e)
       if (message.includes('the sign-in server refused')) {
@@ -377,6 +381,15 @@ export const useAccountStore = defineStore('account', () => {
    * workspace gate must start again from the emptied database.
    */
   async function enableSync(choice: 'connect' | 'upload' | 'discard'): Promise<void> {
+    const plan = usePlanStore()
+    // Nothing is uploaded while this device holds more than the plan allows:
+    // the over-limit window opens instead and resumes here after an upgrade.
+    // An upload that fits, or any other choice, ends a held-back upload.
+    if (choice === 'upload') {
+      if (!(await plan.fitsBeforeUpload(() => enableSync(choice)))) return
+    } else {
+      await plan.dropBlockedUpload()
+    }
     await useSyncStore().enable(choice)
     if (choice === 'discard') window.location.reload()
   }
@@ -456,6 +469,8 @@ export const useAccountStore = defineStore('account', () => {
     } finally {
       busy.value = false
     }
+    // a first upload held back for the plan was this account's
+    await usePlanStore().dropBlockedUpload()
   }
 
   /** Closes the sign-out guard without signing out. */
