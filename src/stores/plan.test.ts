@@ -185,7 +185,7 @@ describe('planStore', () => {
   })
 
   it('refuses every other write to a read-only task', async () => {
-    const { readOnlyTask, readOnly } = await freeWorld()
+    const { readOnlyTask, readOnly, editableTask } = await freeWorld()
     const tasks = useTasksStore()
     const links = useTaskLinksStore()
     const entries = useEntriesStore()
@@ -204,7 +204,8 @@ describe('planStore', () => {
     }
     const range = { from: '2026-11-09T00:00:00.000Z', to: '2026-11-10T00:00:00.000Z' }
     const refused = [
-      () => tasks.reorder([readOnlyTask.id]),
+      // the read-only task moves down a place; one left where it was is no write
+      () => tasks.reorder([editableTask.id, readOnlyTask.id]),
       () => tasks.ungroup(readOnlyTask.id),
       () => links.link(readOnlyTask.id, link),
       () => links.createFromIssue({ projectId: readOnly.id, title: 'From an issue' }, link),
