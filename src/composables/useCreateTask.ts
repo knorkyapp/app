@@ -7,6 +7,7 @@ import { useTaskLinksStore } from '@/stores/taskLinks'
 import { useToastsStore } from '@/stores/toasts'
 import type { TaskType } from '@/domain/taskTypes'
 import { toTaskLink, type ExternalIssue } from '@/integrations/issues/types'
+import { isPlanLimitError } from '@/capabilities/planLimitError'
 
 /** What the new-task dialog hands back: where, what, and the issue it named. */
 export interface NewTaskPayload {
@@ -58,7 +59,10 @@ export function useCreateTask(leave: () => void = () => {}) {
       await warnShared(task.id, issue)
       return task.id
     } catch (err) {
-      toasts.show({ message: refusal.describe(err, 'issues.addFailed').message })
+      // the plan's upgrade window says why
+      if (!isPlanLimitError(err)) {
+        toasts.show({ message: refusal.describe(err, 'issues.addFailed').message })
+      }
       return null
     }
   }

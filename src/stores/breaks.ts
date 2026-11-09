@@ -7,6 +7,7 @@ import { tracksTime } from '@/domain/taskTypes'
 import { useDeviceStore } from './device'
 import { ownedByThisDevice, useTimerStore } from './timer'
 import { useTasksStore } from './tasks'
+import { usePlanStore } from './plan'
 import { clockNow } from '@/utils/clock'
 
 /**
@@ -155,9 +156,17 @@ export const useBreaksStore = defineStore('breaks', () => {
       if (!resume || !stopped || !closed.includes(stopped.breakId)) return
       const timer = useTimerStore()
       const tasks = useTasksStore()
+      const plan = usePlanStore()
+      // a task the plan made read-only meanwhile stays stopped; the rest resume
       const startable = stopped.taskIds.filter((id) => {
         const task = tasks.lookup.get(id)
-        return !!task && !task.done && tracksTime(task.taskType) && !timer.isTaskRunning(id)
+        return (
+          !!task &&
+          !task.done &&
+          tracksTime(task.taskType) &&
+          !timer.isTaskRunning(id) &&
+          plan.taskEditable(task)
+        )
       })
       // One of the group back on already (on any device: the timers are one
       // shared set): join it rather than switch, which would stop it again.

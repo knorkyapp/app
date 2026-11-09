@@ -220,11 +220,11 @@ one forced refresh and one retry.
 
 ## Upload protocol
 
-The current version is 11. The server holds it in
+The current version is 12. The server holds it in
 `server/src/routes/upload.rs` (`PROTOCOL_VERSION`), the client in
 `src-tauri/src/sync/http.rs` (`PROTOCOL`). The server also takes every
-older version down to `MIN_PROTOCOL` (now 11, see the protocol-11 note
-under the data model); see
+older version down to `MIN_PROTOCOL` (now 12, see the protocol-12 note
+under [Rejected changes](#rejected-changes)); see
 [Version skew](#version-skew).
 
 **Request.** `POST /sync/upload`
@@ -416,8 +416,8 @@ be linked to several tasks: the unique index on an issue's links (`source`,
 refusing. `create_task` creates such a task and answers with a `warning` naming
 the other live tasks that hold the issue. A build before protocol 11 still has
 the local unique index and would fail every download that brings a second link
-for one issue, so `MIN_PROTOCOL` is 11: those builds get `426` and pause sync
-with "update the app" until they are updated.
+for one issue, so `MIN_PROTOCOL` became 11: those builds get `426` and pause
+sync with "update the app" until they are updated.
 
 Since server migration 0017, desktop migration 10 and protocol 8, `agent_work`
 records what coding agents (Claude Code, Codex, ...) did: one row per agent
@@ -611,10 +611,17 @@ sent only to a server that has limits set (see
 [Account capabilities](capabilities.md)); with none, nothing is ever refused
 this way. Nothing in the protocol changes for it: the connector treats it like
 any other rejection, so the change is recorded, completed and, with the next
-checkpoint, removed from the device. Until the app learns to tell the user why
-and to avoid the refusal, the user sees it under _Changes the server did not
-save_ with the reason as the server worded it. Restoring such a row from there
-sends the same change again, and it is refused again until the limit allows it.
+checkpoint, removed from the device.
+
+The app knows the account's plan (`src/stores/plan.ts`, from `GET /account`,
+kept for offline use) and blocks the same changes first, with its upgrade
+window, so a refusal is rare: a stale offline copy of the plan, or another
+device. A `402` shows under _Changes the server did not save_ as "needs a paid
+plan", with _Upgrade_ in place of _Restore_. Once the account's limits rise,
+the app restores every kept `402` change by itself, parents first
+(`src/capabilities/restorePlanRefusals.ts`). Builds before protocol 12 knew
+none of this, so `MIN_PROTOCOL` is 12: they get `426` and pause sync with
+"update the app".
 
 Changes that were never sent land in the same table with code `0`. See
 [Leaving sync](#leaving-sync-resyncing-and-rebuilding).

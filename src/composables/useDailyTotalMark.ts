@@ -3,6 +3,7 @@ import { useI18n } from 'vue-i18n'
 import { useWorkspacesStore } from '@/stores/workspaces'
 import { useToastsStore } from '@/stores/toasts'
 import { createLogger } from '@/utils/log'
+import { isPlanLimitError } from '@/capabilities/planLimitError'
 
 const log = createLogger('today')
 
@@ -25,6 +26,7 @@ export function useDailyTotalMark() {
     try {
       await workspaces.update({ ...workspace, inDailyTotal }, workspace)
     } catch (e) {
+      if (isPlanLimitError(e)) return // the upgrade window says why
       log.error('could not save "in daily total"', e)
       toasts.show({ message: t('top.inDailyTotalFailed', { message: (e as Error).message }) })
     } finally {

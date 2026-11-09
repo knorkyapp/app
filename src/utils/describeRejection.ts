@@ -199,9 +199,18 @@ const SERVER_REASONS: Record<string, string> = {
   "a task's type cannot change": 'sync.rejections.reasons.taskTypeFixed',
 }
 
+/** The code of a refusal for the account's plan; its reason is always the same. */
+const PLAN_REFUSED = 402
+
 function reasonText(r: Rejection, deps: DescribeDeps): string {
   const key =
-    r.code === 0 ? LOCAL_REASONS[r.reason] : r.code === 409 ? SERVER_REASONS[r.reason] : undefined
+    r.code === 0
+      ? LOCAL_REASONS[r.reason]
+      : r.code === 409
+        ? SERVER_REASONS[r.reason]
+        : r.code === PLAN_REFUSED
+          ? 'sync.rejections.reasons.paidPlan'
+          : undefined
   return key ? deps.t(key) : r.reason
 }
 

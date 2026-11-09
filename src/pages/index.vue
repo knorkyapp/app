@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PlanReadOnlyNotice from '@/components/plan/PlanReadOnlyNotice.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
@@ -204,6 +205,7 @@ useHighlightScroll()
     <TasksPageSkeleton v-if="pageLoading" />
     <template v-else>
       <TasksScopeBar :stats="clientStats" @edit-project="openEditProject" />
+      <PlanReadOnlyNotice />
 
       <WorkGoalCard
         v-if="selectedClient && hasGoal"

@@ -5,6 +5,8 @@ import { flushPromises } from '@vue/test-utils'
 import { createMemoryAdapter, type MemoryRepository } from '@/storage/memoryAdapter'
 import { __setRepository } from '@/storage'
 import { useSyncStore } from '@/stores/sync'
+import { usePlanStore } from '@/stores/plan'
+import { readOnlyWorld } from '@/capabilities/testing/readOnlyWorld'
 import { useTaskFieldValues } from './useTaskFieldValues'
 
 let repo: MemoryRepository
@@ -73,6 +75,26 @@ describe('useTaskFieldValues', () => {
     const { values, reload, stop } = mount(() => a)
     await expect(reload()).resolves.toBeUndefined()
     expect(values.value.size).toBe(0)
+    stop()
+  })
+
+  it('writes nothing on a read-only task, and opens the upgrade window', async () => {
+    const { readOnlyTask, newer, applyPlan } = await readOnlyWorld()
+    await applyPlan()
+    const field = await repo.createTaskField({
+      workspaceId: newer.id,
+      label: 'Ticket',
+      type: 'text',
+    })
+    const { values, set, stop } = mount(() => readOnlyTask.id)
+    await flushPromises()
+    const write = vi.spyOn(repo, 'setTaskFieldValue')
+
+    await set(field.id, 'X-1')
+
+    expect(write).not.toHaveBeenCalled()
+    expect(values.value.has(field.id)).toBe(false)
+    expect(usePlanStore().upgradeFor).toBe('read-only')
     stop()
   })
 })

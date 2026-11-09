@@ -15,7 +15,7 @@ export function useGroupTimer(reloadTotals: () => Promise<void>) {
   /** The head first, then its children; done ones and to-dos are not started. */
   function openTaskIds(headId: string): string[] {
     const head = tasks.lookup.get(headId)
-    return [...(head ? [head] : []), ...tasks.siblingsOf(headId)]
+    return (head ? [head, ...tasks.siblingsOf(headId, head.projectId)] : [])
       .filter((t) => !t.done && tracksTime(t.taskType))
       .map((t) => t.id)
   }

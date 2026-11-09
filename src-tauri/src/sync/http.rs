@@ -29,7 +29,7 @@ use crate::auth::AuthError;
 /// The upload protocol this build speaks. The API takes a range of them
 /// (`minProtocol` to `protocol` in `GET /sync/status`); outside it, it
 /// answers `426` and sync pauses until one side is updated.
-pub const PROTOCOL: u32 = 11;
+pub const PROTOCOL: u32 = 12;
 
 const PROTOCOL_HEADER: &str = "X-Sync-Protocol";
 const DEVICE_HEADER: &str = "X-Sync-Device";
@@ -366,6 +366,13 @@ impl Api {
                 format!("{path} is not an account path"),
             ));
         }
+        // the account itself is only ever read here: its capabilities
+        if path == "/account" && method != reqwest::Method::GET {
+            return Err(ApiError::Refused(
+                400,
+                format!("{method} is not a method /account takes"),
+            ));
+        }
         let url = self.url(path);
         self.send(|| {
             let request = self.http.request(method.clone(), url.as_str());
@@ -462,9 +469,9 @@ fn parse<T: for<'de> Deserialize<'de>>(body: &str) -> Result<T, ApiError> {
     })
 }
 
-/// True for a path under `/integrations/`, for `/account/api-keys` and
-/// `/account/share-links`, and for one item below either: the only routes the
-/// frontend may reach through `integrations`.
+/// True for a path under `/integrations/`, for `/account` itself, for
+/// `/account/api-keys` and `/account/share-links`, and for one item below
+/// either: the only routes the frontend may reach through `integrations`.
 ///
 /// Only letters, digits, `-`, `_`, `.` and `/`, and no `.` or `..` segment:
 /// the URL parser would turn `%2e%2e` or a `\` into a step up, past these
@@ -478,6 +485,10 @@ fn account_path(path: &str) -> bool {
     }
     if let Some(under) = path.strip_prefix("/integrations/") {
         return !under.is_empty();
+    }
+    // the account's capabilities and its upgrade and manage links
+    if path == "/account" {
+        return true;
     }
     ["/account/api-keys", "/account/share-links"]
         .iter()
@@ -979,12 +990,40 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn the_account_itself_is_allowed() {
+        let mock = MockApi::start(vec![Reply::json(200, json!({ "capabilities": {} }))]);
+        let api = api(&mock, Arc::new(FakeTokens::new()));
+        api.integrations("GET", "/account", None)
+            .await
+            .expect("GET /account");
+        assert_eq!(mock.requests().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn the_account_itself_is_only_read() {
+        let mock = MockApi::start(vec![]);
+        let api = api(&mock, Arc::new(FakeTokens::new()));
+        for method in ["POST", "PUT", "DELETE"] {
+            let err = api
+                .integrations(method, "/account", None)
+                .await
+                .unwrap_err();
+            assert!(
+                matches!(err, ApiError::Refused(400, _)),
+                "{method}: {err:?}"
+            );
+        }
+        assert!(mock.requests().is_empty());
+    }
+
+    #[tokio::test]
     async fn other_account_paths_are_not() {
         let mock = MockApi::start(vec![]);
         let api = api(&mock, Arc::new(FakeTokens::new()));
         for path in [
-            "/account",
             "/account/",
+            "/accounts",
+            "/account/x",
             "/account/api-keysX",
             "/account/api-keys/",
             "/account/api-keys/a/b",

@@ -1,6 +1,7 @@
 import { ref, watch } from 'vue'
 import { getRepository } from '@/storage'
 import { useSyncStore } from '@/stores/sync'
+import { usePlanStore } from '@/stores/plan'
 import { createLogger } from '@/utils/log'
 
 const log = createLogger('task-fields')
@@ -30,8 +31,13 @@ export function useTaskFieldValues(taskId: () => string) {
     }
   }
 
-  /** Writes one value (`null` clears it), then reads the task's values again. */
+  /**
+   * Writes one value (`null` clears it), then reads the task's values again.
+   * On a read-only task nothing is written; the upgrade window opens instead.
+   */
   async function set(fieldId: string, value: string | null): Promise<void> {
+    const plan = usePlanStore()
+    if (!plan.allows(() => plan.guardTask(taskId()))) return
     await (await getRepository()).setTaskFieldValue(taskId(), fieldId, value)
     await reload()
   }

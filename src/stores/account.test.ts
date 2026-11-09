@@ -25,7 +25,13 @@ vi.mock('@tauri-apps/api/core', () => ({
 }))
 
 let tauri = true
-vi.mock('@/storage', () => ({ isTauri: () => tauri }))
+// No database here: the stores the plan counts from read nothing, quietly.
+vi.mock('@/storage', () => ({
+  isTauri: () => tauri,
+  getRepository: async () => {
+    throw new Error('no database in these tests')
+  },
+}))
 
 const HOSTED = {
   loginUrl: 'https://auth.example.com',
@@ -69,6 +75,10 @@ const SIGNED_IN = {
   subject: 'user-1',
   email: 'a@example.com',
   name: 'A',
+}
+
+function enableCalls() {
+  return calls.filter((c) => c.cmd === 'sync_enable').map((c) => c.args?.choice)
 }
 
 async function freshStore() {
@@ -628,10 +638,6 @@ describe('account store', () => {
   })
 
   describe('the first sync after sign-in', () => {
-    function enableCalls() {
-      return calls.filter((c) => c.cmd === 'sync_enable').map((c) => c.args?.choice)
-    }
-
     it.each([
       // [alreadyEnabled, localRows, serverHasData, switched, decision]
       [true, 5, true, false, 'connect'],
@@ -801,6 +807,23 @@ describe('account store', () => {
       expect(account.firstRun).toBeNull()
     })
 
+    it('uploads nothing while the plan holds it back', async () => {
+      answers.auth_sign_in = SIGNED_IN
+      answers.sync_prepare = { alreadyEnabled: false, localRows: 4, serverHasData: true }
+      const account = await freshStore()
+      const { usePlanStore } = await import('./plan')
+      const plan = usePlanStore()
+      const fits = vi.fn(async () => false)
+      plan.fitsBeforeUpload = fits
+      await account.load()
+      await account.signIn()
+
+      await account.answerFirstRun('upload')
+
+      expect(fits).toHaveBeenCalledOnce()
+      expect(enableCalls()).toEqual([])
+    })
+
     it('will not upload another account’s data, even if asked to', async () => {
       store[settingKey('sync.lastSubject')] = 'user-1'
       answers.auth_sign_in = { ...SIGNED_IN, subject: 'user-2' }
@@ -852,6 +875,42 @@ describe('account store', () => {
       await account.turnOnSync()
 
       expect(enableCalls()).toEqual(['discard'])
+    })
+  })
+
+  describe('a first upload held back for the plan', () => {
+    const BLOCKED = settingKey('plan.blockedUpload')
+
+    async function heldBack() {
+      answers.auth_status = SIGNED_IN
+      answers.auth_sign_out = null
+      const account = await freshStore()
+      await account.load()
+      const { usePlanStore } = await import('./plan')
+      const plan = usePlanStore()
+      // as a relaunch finds it: the setting is kept, the window's state is not
+      store[BLOCKED] = { subject: SIGNED_IN.subject }
+      return { account, plan }
+    }
+
+    it('is forgotten once the sync starts another way', async () => {
+      const { account, plan } = await heldBack()
+      plan.blockedUpload = { kinds: ['workspace'], resume: async () => {}, subject: 'user-1' }
+
+      await account.turnOnSync() // the device already syncs: it connects
+
+      expect(enableCalls()).toEqual(['connect'])
+      expect(store[BLOCKED]).toBeNull()
+      expect(plan.blockedUpload).toBeNull()
+    })
+
+    it('is forgotten on signing out', async () => {
+      const { account } = await heldBack()
+
+      await account.signOut()
+
+      expect(account.signedIn).toBe(false)
+      expect(store[BLOCKED]).toBeNull()
     })
   })
 

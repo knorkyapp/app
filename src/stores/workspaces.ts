@@ -1,4 +1,6 @@
 import { defineStore } from 'pinia'
+import { usePlanStore } from '@/stores/plan'
+import { onlyTidies } from '@/capabilities/tidyOnly'
 import { ref } from 'vue'
 import { getRepository } from '@/storage'
 import type { Workspace, NewWorkspace } from '@/domain/types'
@@ -50,6 +52,7 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
   }
 
   async function create(input: NewWorkspace) {
+    usePlanStore().guardCreate('workspace')
     error.value = null
     try {
       const repo = await getRepository()
@@ -63,6 +66,8 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
   }
 
   async function update(workspace: Workspace, baseline: Workspace) {
+    // "in daily total" and archiving stay possible on a read-only workspace
+    if (!onlyTidies(workspace, baseline)) usePlanStore().guardWorkspace(workspace.id)
     error.value = null
     try {
       const repo = await getRepository()
