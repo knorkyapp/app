@@ -909,7 +909,7 @@ mod tests {
         let h = harness(vec![Reply::Reject(vec![(
             0,
             409,
-            "already linked to another task",
+            "another row already holds its unique key",
         )])])
         .await;
         h.write(|c| {

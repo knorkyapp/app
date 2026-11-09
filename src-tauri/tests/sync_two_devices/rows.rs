@@ -33,7 +33,8 @@ pub fn insert_with_id(
 ) -> Result<(), String> {
     let now = now();
     let mut row: Vec<(&str, Value)> = vec![("id", text(id))];
-    if table != "task_links" {
+    // the two tables without timestamps
+    if !matches!(table, "task_links" | "task_tags") {
         row.push(("created_at", text(&now)));
         row.push(("updated_at", text(&now)));
     }

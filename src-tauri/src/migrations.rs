@@ -171,6 +171,13 @@ pub static MIGRATIONS: &[Migration] = &[
         name: "task_types",
         steps: &[Step::Sql(include_str!("../migrations/0013_task_types.sql"))],
     },
+    Migration {
+        version: 14,
+        name: "shared_issue_links",
+        steps: &[Step::Sql(include_str!(
+            "../migrations/0014_shared_issue_links.sql"
+        ))],
+    },
 ];
 
 /// The highest version in a list. Written once and shared with `run`, so the
@@ -974,6 +981,41 @@ mod tests {
         assert_eq!(task("t1"), ("timed".into(), None));
         assert_eq!(task("t2"), ("todo".into(), Some("{\"x\":1}".into())));
         assert_eq!(task("t3"), ("todo".into(), None));
+    }
+
+    #[test]
+    fn migration_fourteen_lets_an_issue_be_linked_to_several_tasks() {
+        // A file at migration 13, with a task linked to one Linear issue.
+        let c = Connection::open_in_memory().unwrap();
+        run(&c, &MIGRATIONS[..13]).unwrap();
+        c.execute_batch(
+            "INSERT INTO workspaces (id, name, color, created_at, updated_at)
+               VALUES ('w1', 'W', '#000000', 't', 't');
+             INSERT INTO projects (id, workspace_id, name, color, created_at, updated_at)
+               VALUES ('p1', 'w1', 'P', '#000000', 't', 't');
+             INSERT INTO tasks (id, project_id, title, created_at, updated_at)
+               VALUES ('t1', 'p1', 'A', 't', 't');
+             INSERT INTO tasks (id, project_id, title, created_at, updated_at)
+               VALUES ('t2', 'p1', 'B', 't', 't');
+             INSERT INTO task_links (id, task_id, source, external_id, linked_at)
+               VALUES ('t1:linear:uuid-1', 't1', 'linear', 'uuid-1', 't');",
+        )
+        .unwrap();
+        let second = "INSERT INTO task_links (id, task_id, source, external_id, linked_at)
+                        VALUES ('t2:linear:uuid-1', 't2', 'linear', 'uuid-1', 't')";
+        assert!(c.execute(second, []).is_err(), "unique before 14");
+
+        assert_eq!(run(&c, &MIGRATIONS[..14]).unwrap(), 14);
+
+        c.execute(second, []).unwrap();
+        let holders: i64 = c
+            .query_row(
+                "SELECT count(*) FROM task_links WHERE source = 'linear' AND external_id = 'uuid-1'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(holders, 2);
     }
 
     #[test]

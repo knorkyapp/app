@@ -89,7 +89,7 @@ impl Tools {
     }
 
     #[tool(
-        description = "List the user's tasks with their project and client, whether each is running, its estimate, the time tracked on it in all, and the Linear / GitHub issues it is linked to. Defaults to open tasks, at most 50. Pass issue (e.g. LIN-123 or owner/repo#42) to find the task for an issue.",
+        description = "List the user's tasks with their project and client, whether each is running, its estimate, the time tracked on it in all, and the Linear / GitHub issues it is linked to. Defaults to open tasks, at most 50. Pass issue (e.g. LIN-123 or owner/repo#42) to find the tasks linked to an issue; an issue may be linked to several tasks.",
         annotations(read_only_hint = true, open_world_hint = false)
     )]
     async fn list_tasks(
@@ -105,7 +105,7 @@ impl Tools {
     }
 
     #[tool(
-        description = "Create a task at the top of a project, optionally linked to the Linear or GitHub issue it is for (an issue belongs to one task: check list_tasks with issue first). Task type: timed (the default of the project) holds tracked time; todo is a checklist item that holds none, and cannot be changed later. Returns the new task's id.",
+        description = "Create a task at the top of a project, optionally linked to the Linear or GitHub issue it is for (an issue may be linked to several tasks: check list_tasks with issue first, to work on a task that already holds it). Answers with a warning naming the other tasks when other tasks hold the issue too. Task type: timed (the default of the project) holds tracked time; todo is a checklist item that holds none, and cannot be changed later. Returns the new task's id.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,

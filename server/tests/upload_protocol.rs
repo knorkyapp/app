@@ -1,8 +1,9 @@
 //! `POST /sync/upload`'s request-level answers, before any op is applied:
 //! `401` without a token, `426` for a protocol version outside the range the
-//! server takes (an older one that only lacks added columns syncs), `400` without
-//! the protocol, device or client header or with a body that is not a batch,
-//! and `413` above 500 ops (500 itself is fine).
+//! server takes, `400` without the protocol, device or client header or with
+//! a body that is not a batch, and `413` above 500 ops (500 itself is fine).
+//! Also: an upload sends only the columns it changed, so a column it leaves
+//! out keeps its value.
 
 mod common;
 
@@ -57,10 +58,11 @@ async fn no_token_is_401() {
 #[tokio::test]
 async fn a_protocol_outside_the_range_is_426_with_the_range() {
     for (version, error) in [
-        ("3", "unsupported sync protocol; update the app"),
+        ("4", "unsupported sync protocol; update the app"),
+        ("10", "unsupported sync protocol; update the app"),
         ("four", "unsupported sync protocol; update the app"),
         (
-            "11",
+            "12",
             "the sync server is older than the app; update the server",
         ),
     ] {
@@ -69,32 +71,42 @@ async fn a_protocol_outside_the_range_is_426_with_the_range() {
         let body: Value = response.json().await.expect("a JSON body");
         assert_eq!(
             body,
-            json!({ "error": error, "minProtocol": 4, "protocol": 10 }),
+            json!({ "error": error, "minProtocol": 11, "protocol": 11 }),
             "{version}"
         );
     }
 }
 
-/// An older app whose protocol only lacks columns added since keeps syncing,
-/// without an update.
+/// Protocol 11 is the oldest the server takes: from it on an issue may be
+/// linked to several tasks.
 #[tokio::test]
-async fn an_older_protocol_in_the_range_is_accepted() {
-    for version in ["4", "5", "6"] {
-        assert_eq!(
-            upload_with(version).await.status(),
-            StatusCode::OK,
-            "{version}"
-        );
-    }
+async fn protocol_11_is_accepted() {
+    assert_eq!(upload_with("11").await.status(), StatusCode::OK);
 }
 
-/// What protocol 4 lacks is `working_days.minutes`. An app speaking it
-/// sends only the columns it changed, so switching a day off and on again
-/// keeps the own time a newer app gave it, and a day it adds has none.
+/// A build before protocol 11 holds a unique index on an issue's links and
+/// cannot download a second task linked to the same issue. Its upload is
+/// refused as a whole, so nothing it sends is applied either.
 #[tokio::test]
-async fn an_app_on_protocol_4_keeps_the_own_time_it_does_not_know() {
+async fn an_app_on_protocol_10_is_told_to_update_and_nothing_is_applied() {
     let h = Harness::start().await;
-    let device = h.device(&unique_user_id("proto-4"), "desktop");
+    let user = unique_user_id("proto-10");
+    let device = h.device(&user, "desktop");
+    let ops = json!([delete(1, "task_tags", &new_id("tt"))]);
+
+    let (status, body) = h.upload_as(&device, "10", ops).await;
+
+    assert_eq!(status, StatusCode::UPGRADE_REQUIRED);
+    assert_eq!(body["error"], "unsupported sync protocol; update the app");
+    assert_eq!(h.log_count(&user).await, 0);
+}
+
+/// A patch that leaves out a day's own time keeps it: switching the day off
+/// and on again keeps the minutes, and a day added without them has none.
+#[tokio::test]
+async fn a_patch_without_the_own_time_keeps_it() {
+    let h = Harness::start().await;
+    let device = h.device(&unique_user_id("keep-minutes"), "desktop");
     let (day, added) = (new_id("wd"), new_id("wd"));
     let stamp = "2026-11-02T08:00:00.000Z";
     let row = |date: &str| {
@@ -120,9 +132,8 @@ async fn an_app_on_protocol_4_keeps_the_own_time_it_does_not_know() {
         )
     };
     let (status, body) = h
-        .upload_as(
+        .upload(
             &device,
-            "4",
             json!([
                 old(2, 0, "2026-11-02T09:00:00.000Z"),
                 old(3, 1, "2026-11-02T10:00:00.000Z"),
@@ -148,13 +159,12 @@ async fn an_app_on_protocol_4_keeps_the_own_time_it_does_not_know() {
     assert_eq!(new["minutes"], Value::Null);
 }
 
-/// What protocol 5 lacks is the sevDesk and easybill contact of a client. An
-/// app speaking it sends only the columns it changed, so renaming the client
-/// keeps the contacts a newer app gave it.
+/// A patch that renames a client leaves out its sevDesk and easybill
+/// contacts, and keeps them.
 #[tokio::test]
-async fn an_app_on_protocol_5_keeps_the_invoice_contacts_it_does_not_know() {
+async fn a_patch_without_the_invoice_contacts_keeps_them() {
     let h = Harness::start().await;
-    let device = h.device(&unique_user_id("proto-5"), "desktop");
+    let device = h.device(&unique_user_id("keep-contacts"), "desktop");
     let (ws, client) = (new_id("ws"), new_id("cl"));
     let stamp = "2026-11-02T08:00:00.000Z";
     let (status, body) = h
@@ -193,7 +203,7 @@ async fn an_app_on_protocol_5_keeps_the_invoice_contacts_it_does_not_know() {
         &client,
         json!({ "name": "Acme GmbH", "updated_at": "2026-11-02T09:00:00.000Z" }),
     );
-    let (status, body) = h.upload_as(&device, "5", json!([rename])).await;
+    let (status, body) = h.upload(&device, json!([rename])).await;
     assert_eq!(
         (status, body),
         (StatusCode::OK, json!({ "results": [applied()] }))
@@ -210,13 +220,12 @@ async fn an_app_on_protocol_5_keeps_the_invoice_contacts_it_does_not_know() {
     );
 }
 
-/// What protocol 8 lacks is "in daily total". An app speaking it sends only
-/// the columns it changed, so renaming a workspace keeps the box a newer app
-/// ticked.
+/// A patch that renames a workspace leaves out "in daily total", and keeps
+/// the box as it was.
 #[tokio::test]
-async fn an_app_on_protocol_8_keeps_the_daily_total_box_it_does_not_know() {
+async fn a_patch_without_the_daily_total_box_keeps_it() {
     let h = Harness::start().await;
-    let device = h.device(&unique_user_id("proto-8"), "desktop");
+    let device = h.device(&unique_user_id("keep-daily-total"), "desktop");
     let ws = new_id("ws");
     let stamp = "2026-11-02T08:00:00.000Z";
     let (status, body) = h
@@ -243,7 +252,7 @@ async fn an_app_on_protocol_8_keeps_the_daily_total_box_it_does_not_know() {
         &ws,
         json!({ "name": "Own", "updated_at": "2026-11-02T09:00:00.000Z" }),
     );
-    let (status, body) = h.upload_as(&device, "8", json!([rename])).await;
+    let (status, body) = h.upload(&device, json!([rename])).await;
     assert_eq!(
         (status, body),
         (StatusCode::OK, json!({ "results": [applied()] }))

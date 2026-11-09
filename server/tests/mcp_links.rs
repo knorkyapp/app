@@ -6,7 +6,7 @@ mod common;
 
 use common::mcp::{seed_catalog, McpHarness};
 use common::unique_user_id;
-use common::upload::put;
+use common::upload::{patch, put};
 use serde_json::{json, Value};
 
 const T: &str = "2026-10-01T08:00:00.000Z";
@@ -146,6 +146,8 @@ async fn create_task_with_a_github_link_writes_the_link_the_app_writes() {
         .await;
 
     assert!(!answer.is_error, "{}", answer.text);
+    // no other task holds the issue: no warning
+    assert_eq!(answer.json.get("warning"), None);
     let id = answer.json["task"]["id"].as_str().unwrap();
     assert_eq!(
         answer.json["task"]["link"],
@@ -165,34 +167,113 @@ async fn create_task_with_a_github_link_writes_the_link_the_app_writes() {
     assert_eq!(row["user_id"], user);
 }
 
+/// `create_task` for LIN-7, as an assistant would call it.
+async fn create_for_lin_7(h: &McpHarness, user: &str, project: &str) -> common::mcp::ToolAnswer {
+    h.call(
+        &h.token(user),
+        "create_task",
+        json!({"project_id": project, "title": "Twice",
+               "link": {"source": "linear", "external_id": "uuid-7", "identifier": "LIN-7",
+                        "url": "https://linear.app/acme/issue/LIN-7"}}),
+    )
+    .await
+}
+
 #[tokio::test]
-async fn create_task_for_an_issue_already_linked_creates_nothing() {
+async fn create_task_for_an_issue_already_linked_links_it_and_warns() {
     let h = McpHarness::start().await;
     let user = unique_user_id("mcp");
     let c = link_open_task(&h, &user).await;
 
-    let answer = h
-        .call(
-            &h.token(&user),
-            "create_task",
-            json!({"project_id": c.website, "title": "Twice",
-                   "link": {"source": "linear", "external_id": "uuid-7", "identifier": "LIN-7",
-                            "url": "https://linear.app/acme/issue/LIN-7"}}),
+    let answer = create_for_lin_7(&h, &user, &c.website).await;
+
+    assert!(!answer.is_error, "{}", answer.text);
+    assert_eq!(
+        answer.json["warning"],
+        "LIN-7 is also linked to the task \"Write invoice\"."
+    );
+    let id = answer.json["task"]["id"].as_str().unwrap();
+    assert_eq!(h.inner.row("tasks", id).await.unwrap()["title"], "Twice");
+    let link = h
+        .inner
+        .row("task_links", &format!("{id}:linear:uuid-7"))
+        .await
+        .expect("the new task's link");
+    assert_eq!(link["task_id"], id);
+    let found = h
+        .call(&h.token(&user), "list_tasks", json!({"issue": "LIN-7"}))
+        .await;
+    let mut found = ids(&found.json);
+    found.sort_unstable();
+    let mut expected = vec![c.open.as_str(), id];
+    expected.sort_unstable();
+    assert_eq!(found, expected);
+}
+
+#[tokio::test]
+async fn the_warning_names_every_other_task_in_the_order_they_were_linked() {
+    let h = McpHarness::start().await;
+    let user = unique_user_id("mcp");
+    let c = link_open_task(&h, &user).await;
+    // the done task linked first, so it is named first
+    h.inner
+        .upload_ok(
+            &c.device,
+            json!([put(
+                3,
+                "task_links",
+                &format!("{}:linear:uuid-7", c.done),
+                json!({
+                    "task_id": c.done, "source": "linear", "external_id": "uuid-7",
+                    "identifier": "LIN-7", "url": "https://linear.app/acme/issue/LIN-7",
+                    "linked_at": "2026-09-01T08:00:00.000Z"
+                })
+            )]),
         )
         .await;
 
-    assert!(answer.is_error);
+    let answer = create_for_lin_7(&h, &user, &c.website).await;
+
+    assert!(!answer.is_error, "{}", answer.text);
     assert_eq!(
-        answer.text,
-        "LIN-7 is already linked to the task \"Write invoice\"; nothing was created."
+        answer.json["warning"],
+        "LIN-7 is also linked to the tasks \"Old invoice\", \"Write invoice\"."
     );
-    let titled: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM tasks WHERE user_id = $1 AND title = 'Twice'")
-            .bind(&user)
-            .fetch_one(&h.inner.pool)
-            .await
-            .unwrap();
-    assert_eq!(titled, 0);
+}
+
+#[tokio::test]
+async fn a_deleted_task_holding_the_issue_gives_no_warning() {
+    let h = McpHarness::start().await;
+    let user = unique_user_id("mcp");
+    let c = link_open_task(&h, &user).await;
+    h.inner
+        .upload_ok(
+            &c.device,
+            json!([patch(
+                3,
+                "tasks",
+                &c.open,
+                json!({"deleted_at": "2026-10-02T08:00:00.000Z", "updated_at": "2026-10-02T08:00:00.000Z"})
+            )]),
+        )
+        .await;
+    // the deleted task keeps its link; only the warning leaves it out
+    assert!(h
+        .inner
+        .row("task_links", &format!("{}:linear:uuid-7", c.open))
+        .await
+        .is_some());
+
+    let answer = create_for_lin_7(&h, &user, &c.website).await;
+
+    assert!(!answer.is_error, "{}", answer.text);
+    assert_eq!(answer.json.get("warning"), None);
+    let id = answer.json["task"]["id"].as_str().unwrap();
+    assert!(h
+        .inner
+        .row("task_links", &format!("{id}:linear:uuid-7"))
+        .await
+        .is_some());
 }
 
 #[tokio::test]

@@ -98,8 +98,8 @@ async fn scenarios(database_url: String) -> Vec<tempfile::TempDir> {
     timings.push(("3 different columns merge", lap(&mut run)));
     scenario_4_same_column_later_upload_wins(&a, &b, &tree).await;
     timings.push(("4 same column: later upload wins", lap(&mut run)));
-    scenario_5_a_rejection_does_not_wedge(&a, &b, &tree).await;
-    timings.push(("5 a rejection does not wedge", lap(&mut run)));
+    scenario_5_shared_issue_and_a_rejection(&a, &b, &tree).await;
+    timings.push(("5 shared issue; a rejection", lap(&mut run)));
     scenario_6_child_under_a_deleted_parent(&a, &b, &tree).await;
     timings.push(("6 child under a deleted parent", lap(&mut run)));
     let c_dir = scenario_7_backfill_never_overwrites_newer(&stack, &a, &b, &tree).await;
@@ -359,33 +359,78 @@ async fn scenario_4_same_column_later_upload_wins(a: &Device, b: &Device, tree: 
     );
 }
 
-/// Scenario 5: A uploads a link the server refuses (`409`: B already linked the same
-/// issue to another task) → A records one rejection, A's queue drains, and A
-/// still receives B's next change.
-async fn scenario_5_a_rejection_does_not_wedge(a: &Device, b: &Device, tree: &Tree) {
-    let other_task = a
+/// Scenario 5: while A is offline, B links an issue to one task and A links the
+/// same issue to another → both links are kept, and both devices end up with
+/// both tasks linked to the issue. Then A uploads a row the server refuses
+/// (`409`: B already gave the task the same tag, and a task holds a tag once)
+/// → A records one rejection, A's queue drains, A holds B's row, and A still
+/// receives B's next change.
+async fn scenario_5_shared_issue_and_a_rejection(a: &Device, b: &Device, tree: &Tree) {
+    let (other_task, tag): (String, String) = a
         .write(|c| {
-            rows::insert(
+            let task = rows::insert(
                 c,
                 "tasks",
                 &[
                     ("project_id", text(&tree.project)),
                     ("title", text("Second task")),
                 ],
-            )
+            )?;
+            let tag = rows::insert(
+                c,
+                "tags",
+                &[
+                    ("workspace_id", text(&tree.workspace)),
+                    ("name", text("Urgent")),
+                    ("color", text("#ff0000")),
+                ],
+            )?;
+            Ok((task, tag))
         })
         .await;
-    eventually("B to receive A's second task", &[a, b], || async {
-        Ok(b.cell("tasks", &other_task, "id").await?.is_some())
+    eventually("B to receive A's second task and tag", &[a, b], || async {
+        Ok(b.cell("tasks", &other_task, "id").await?.is_some()
+            && b.cell("tags", &tag, "id").await?.is_some())
     })
     .await;
 
+    // One issue, two tasks, linked on two devices that have not heard of
+    // each other's link.
     a.go_offline();
     b.write(|c| link_issue(c, &tree.task)).await;
     drained(b, &[a, b]).await;
-    // A has not heard of B's link, so its own unique index lets this through.
     a.write(|c| link_issue(c, &other_task)).await;
     let rejections_before = a.rejections().await.unwrap();
+    a.go_online();
+
+    drained(a, &[a, b]).await;
+    let mut both = vec![tree.task.clone(), other_task.clone()];
+    both.sort_unstable();
+    eventually(
+        "both devices to hold both tasks' links to the issue",
+        &[a, b],
+        || async {
+            for device in [a, b] {
+                if linked_tasks(device, "e2e-issue-1").await? != both {
+                    return Ok(false);
+                }
+            }
+            Ok(true)
+        },
+    )
+    .await;
+    assert_eq!(
+        a.rejections().await.unwrap(),
+        rejections_before,
+        "a second task linked to the issue is not refused"
+    );
+
+    // The same tag on the same task, given on both devices while apart.
+    a.go_offline();
+    let theirs = b.write(|c| tag_task(c, &tree.task, &tag)).await;
+    drained(b, &[a, b]).await;
+    // A has not heard of B's row, so its own unique index lets this through.
+    a.write(|c| tag_task(c, &tree.task, &tag)).await;
     a.go_online();
 
     drained(a, &[a, b]).await;
@@ -407,14 +452,14 @@ async fn scenario_5_a_rejection_does_not_wedge(a: &Device, b: &Device, tree: &Tr
         .unwrap();
     assert_eq!(
         (table.as_str(), code),
-        ("task_links", 409),
-        "the refused link, as a 409"
+        ("task_tags", 409),
+        "the refused tag, as a 409"
     );
 
     eventually(
-        "A to hold B's link, not its own refused one",
+        "A to hold B's tag row, not its own refused one",
         &[a, b],
-        || async { Ok(linked_tasks(a, "e2e-issue-1").await? == Some(tree.task.clone())) },
+        || async { Ok(tag_rows(a, &tree.task, &tag).await? == vec![theirs.clone()]) },
     )
     .await;
 
@@ -891,16 +936,47 @@ fn link_issue(conn: &Connection, task: &str) -> Result<(), String> {
     )
 }
 
-/// The tasks linked to a Linear issue on `device`, comma-separated.
-async fn linked_tasks(device: &Device, external_id: &str) -> Result<Option<String>, String> {
+/// The tasks linked to a Linear issue on `device`, sorted.
+async fn linked_tasks(device: &Device, external_id: &str) -> Result<Vec<String>, String> {
+    sorted_ids(
+        device,
+        "SELECT task_id FROM task_links WHERE source = 'linear' AND external_id = ?1
+         ORDER BY task_id",
+        &[external_id],
+    )
+    .await
+}
+
+/// Gives `task` the tag `tag`, as the app does; returns the row's id.
+fn tag_task(conn: &Connection, task: &str, tag: &str) -> Result<String, String> {
+    rows::insert(
+        conn,
+        "task_tags",
+        &[("task_id", text(task)), ("tag_id", text(tag))],
+    )
+}
+
+/// The ids of the rows on `device` giving `task` the tag `tag`.
+async fn tag_rows(device: &Device, task: &str, tag: &str) -> Result<Vec<String>, String> {
+    sorted_ids(
+        device,
+        "SELECT id FROM task_tags WHERE task_id = ?1 AND tag_id = ?2 ORDER BY id",
+        &[task, tag],
+    )
+    .await
+}
+
+/// The first column of every row `sql` finds on `device` with `params`.
+async fn sorted_ids(device: &Device, sql: &str, params: &[&str]) -> Result<Vec<String>, String> {
     device
         .read(|c| {
-            c.query_row(
-                "SELECT group_concat(task_id) FROM task_links WHERE source = 'linear' AND external_id = ?1",
-                [external_id],
-                |r| r.get::<_, Option<String>>(0),
-            )
-            .map_err(|e| e.to_string())
+            let mut stmt = c.prepare(sql).map_err(|e| e.to_string())?;
+            let ids = stmt
+                .query_map(rusqlite::params_from_iter(params), |r| {
+                    r.get::<_, String>(0)
+                })
+                .map_err(|e| e.to_string())?;
+            ids.collect::<Result<_, _>>().map_err(|e| e.to_string())
         })
         .await
 }

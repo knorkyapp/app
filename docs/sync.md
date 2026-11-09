@@ -220,10 +220,11 @@ one forced refresh and one retry.
 
 ## Upload protocol
 
-The current version is 9. The server holds it in
+The current version is 11. The server holds it in
 `server/src/routes/upload.rs` (`PROTOCOL_VERSION`), the client in
 `src-tauri/src/sync/http.rs` (`PROTOCOL`). The server also takes every
-older version down to `MIN_PROTOCOL` (now 4); see
+older version down to `MIN_PROTOCOL` (now 11, see the protocol-11 note
+under the data model); see
 [Version skew](#version-skew).
 
 **Request.** `POST /sync/upload`
@@ -231,7 +232,7 @@ older version down to `MIN_PROTOCOL` (now 4); see
 | Header            | Value                                                                |
 | ----------------- | -------------------------------------------------------------------- |
 | `Authorization`   | `Bearer <Logto access token>`                                        |
-| `X-Sync-Protocol` | `5`                                                                  |
+| `X-Sync-Protocol` | `11`                                                                 |
 | `X-Sync-Device`   | The app's device id, the same value it writes into `owner_device_id` |
 | `X-Sync-Client`   | PowerSync's client id for this database (`powersync_client_id()`)    |
 
@@ -362,8 +363,8 @@ The API applies each op in this order: validate, lock the caller's current row
 
 Postgres has no foreign keys on purpose: a stale device can legitimately send
 a child whose parent was deleted elsewhere, and an enforced constraint would
-fail that batch forever. The per-user unique indexes on `task_links` (one task
-per issue) and `task_tags` do exist, mirroring the local ones. If Postgres
+fail that batch forever. The per-user unique indexes on `task_links` (one link
+per task and tracker) and `task_tags` do exist, mirroring the local ones. If Postgres
 accepted a pair the local index refuses, the next checkpoint would fail on every
 device.
 
@@ -408,6 +409,15 @@ as not tracking time. On the desktop the columns follow `_extra`, for the
 reason given for the invoice contacts above. A build before protocol 10 never
 sends `task_type`, so it creates timed tasks even in a project whose default is
 to-do; the server stores them as timed, which is harmless.
+
+Since server migration 0023, desktop migration 14 and protocol 11, an issue may
+be linked to several tasks: the unique index on an issue's links (`source`,
+`external_id`) is gone, on the server and locally, and the app warns instead of
+refusing. `create_task` creates such a task and answers with a `warning` naming
+the other live tasks that hold the issue. A build before protocol 11 still has
+the local unique index and would fail every download that brings a second link
+for one issue, so `MIN_PROTOCOL` is 11: those builds get `426` and pause sync
+with "update the app" until they are updated.
 
 Since server migration 0017, desktop migration 10 and protocol 8, `agent_work`
 records what coding agents (Claude Code, Codex, ...) did: one row per agent
@@ -652,9 +662,9 @@ app cannot null a column added after it shipped.
 **So an old app keeps syncing.** The server takes every protocol from
 `MIN_PROTOCOL` up to `PROTOCOL_VERSION`. A new column bumps
 `PROTOCOL_VERSION` only; apps on the older version go on syncing without an
-update, and the server tests (`upload_protocol.rs`) upload as one of them.
-`MIN_PROTOCOL` rises only for a change an older app cannot live with, such
-as a renamed or dropped column. The `426` body and `GET /sync/status` both
+update. `MIN_PROTOCOL` rises only for a change an older app cannot live
+with, such as a renamed or dropped column, or a dropped unique index the
+older app still enforces locally (protocol 11). The `426` body and `GET /sync/status` both
 name the range (`minProtocol`, `protocol`), so an app can tell whether it
 or the server is the one out of date.
 

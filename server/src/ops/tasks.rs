@@ -224,26 +224,23 @@ pub async fn create(
             }),
         )
         .await?;
+    let mut warning = None;
     if let Some(link) = &link {
-        // One issue, one task: say which task holds it rather than let the
-        // unique index fail the whole call with no reason.
-        let holder = sqlx::query_scalar!(
+        // An issue may be linked to several tasks: say which others hold it.
+        let others = sqlx::query_scalar!(
             "SELECT t.title FROM task_links l
-             LEFT JOIN tasks t ON t.id = l.task_id AND t.user_id = $1
-             WHERE l.user_id = $1 AND l.source = $2 AND l.external_id = $3",
+             JOIN tasks t ON t.id = l.task_id AND t.user_id = $1
+             WHERE l.user_id = $1 AND l.source = $2 AND l.external_id = $3
+               AND t.deleted_at IS NULL AND t.id <> $4
+             ORDER BY l.linked_at, l.id",
             user,
             link.source,
             link.external_id,
+            id,
         )
-        .fetch_optional(&mut *tx)
+        .fetch_all(&mut *tx)
         .await?;
-        if let Some(holder) = holder {
-            return Err(OpError::Refused(format!(
-                "{} is already linked to the task \"{}\"; nothing was created.",
-                link.identifier,
-                holder.unwrap_or_default()
-            )));
-        }
+        warning = also_linked_warning(&link.identifier, &others);
         writer
             .put(
                 &mut tx,
@@ -277,7 +274,25 @@ pub async fn create(
             "url": link.url,
         });
     }
-    Ok(json!({ "task": task }))
+    let mut answer = json!({ "task": task });
+    if let Some(warning) = warning {
+        answer["warning"] = json!(warning);
+    }
+    Ok(answer)
+}
+
+/// The warning for a new task's issue that `others` (their titles, oldest
+/// link first) are linked to as well; none when no other task is.
+fn also_linked_warning(identifier: &str, others: &[String]) -> Option<String> {
+    let quoted: Vec<String> = others.iter().map(|t| format!("\"{t}\"")).collect();
+    match quoted.as_slice() {
+        [] => None,
+        [one] => Some(format!("{identifier} is also linked to the task {one}.")),
+        _ => Some(format!(
+            "{identifier} is also linked to the tasks {}.",
+            quoted.join(", ")
+        )),
+    }
 }
 
 /// A new title for a live task of `user`.
@@ -362,7 +377,20 @@ pub async fn set_done_flag(
 
 #[cfg(test)]
 mod tests {
-    use super::{valid_link, valid_title, NewLink};
+    use super::{also_linked_warning, valid_link, valid_title, NewLink};
+
+    #[test]
+    fn the_warning_names_every_other_task_holding_the_issue() {
+        assert_eq!(also_linked_warning("LIN-1", &[]), None);
+        assert_eq!(
+            also_linked_warning("LIN-1", &["A".to_string()]).as_deref(),
+            Some("LIN-1 is also linked to the task \"A\".")
+        );
+        assert_eq!(
+            also_linked_warning("LIN-1", &["A".to_string(), "B".to_string()]).as_deref(),
+            Some("LIN-1 is also linked to the tasks \"A\", \"B\".")
+        );
+    }
 
     fn link(
         source: &str,
