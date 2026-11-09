@@ -11,7 +11,8 @@ export interface ProjectFormPayload {
   name: string
   color: string
   hourlyRateCents: number | null
-  defaultTaskType: TaskType
+  /** Left out while the stored value is one this app does not know and nobody picked. */
+  defaultTaskType?: TaskType
 }
 
 const props = defineProps<{ initial?: Project | null }>()
@@ -27,9 +28,19 @@ const rate = ref<number | null>(
   props.initial?.hourlyRateCents != null ? props.initial.hourlyRateCents / 100 : null,
 )
 
-const defaultTaskType = ref<TaskType>(
-  isTaskType(props.initial?.defaultTaskType) ? props.initial.defaultTaskType : DEFAULT_TASK_TYPE,
-)
+// A value a newer app stored is kept as it is until the user picks one; the
+// control only shows the default for it.
+const pickedTaskType = ref<TaskType | null>(null)
+const defaultTaskType = computed<TaskType>({
+  get: () =>
+    pickedTaskType.value ??
+    (isTaskType(props.initial?.defaultTaskType)
+      ? props.initial.defaultTaskType
+      : DEFAULT_TASK_TYPE),
+  set: (v) => {
+    pickedTaskType.value = v
+  },
+})
 
 const vFocus = { mounted: (el: HTMLInputElement) => el.focus() }
 
@@ -50,7 +61,7 @@ const canSave = computed(() => {
     trimmedName.value !== init.name ||
     color.value !== init.color ||
     normCents.value !== init.hourlyRateCents ||
-    defaultTaskType.value !== init.defaultTaskType
+    (pickedTaskType.value !== null && pickedTaskType.value !== init.defaultTaskType)
   )
 })
 watch(canSave, (v) => emit('can-save', v), { immediate: true })
@@ -61,7 +72,9 @@ function submit() {
     name: trimmedName.value,
     color: color.value,
     hourlyRateCents: normCents.value,
-    defaultTaskType: defaultTaskType.value,
+    ...(pickedTaskType.value !== null || isTaskType(props.initial?.defaultTaskType)
+      ? { defaultTaskType: defaultTaskType.value }
+      : {}),
   })
 }
 

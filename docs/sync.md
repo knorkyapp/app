@@ -405,7 +405,9 @@ Since server migration 0022, desktop migration 13 and protocol 10, a task holds
 `timed`). A `todo` task does not track time; a new task starts as its project's
 default, and the type is fixed after that. A value an app does not know counts
 as not tracking time. On the desktop the columns follow `_extra`, for the
-reason given for the invoice contacts above.
+reason given for the invoice contacts above. A build before protocol 10 never
+sends `task_type`, so it creates timed tasks even in a project whose default is
+to-do; the server stores them as timed, which is harmless.
 
 Since server migration 0017, desktop migration 10 and protocol 8, `agent_work`
 records what coding agents (Claude Code, Codex, ...) did: one row per agent
