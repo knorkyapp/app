@@ -782,6 +782,9 @@ const en = {
     overLimitNotNow: 'Not now: sign out',
     kinds: { workspace: 'workspaces', client: 'clients', project: 'projects', task: 'tasks' },
     uploadFailed: 'The sync could not start: {error}',
+    unreadTitle: 'The sync is waiting for your plan',
+    unread: 'Could not read your plan. Check your connection and try again.',
+    retry: 'Try again',
     readOnly: 'Read-only on your plan',
     readOnlyHint: 'You can archive or delete it. A paid plan makes it editable again.',
     rowLabel: 'Plan',
@@ -2597,6 +2600,10 @@ const de: typeof en = {
       task: 'Aufgaben',
     },
     uploadFailed: 'Die Synchronisierung konnte nicht starten: {error}',
+    unreadTitle: 'Die Synchronisierung wartet auf deinen Tarif',
+    unread:
+      'Dein Tarif konnte nicht gelesen werden. Prüfe die Verbindung und versuche es noch einmal.',
+    retry: 'Noch einmal versuchen',
     readOnly: 'In deinem Tarif nur lesbar',
     readOnlyHint:
       'Du kannst es archivieren oder löschen. Ein bezahlter Tarif macht es wieder bearbeitbar.',

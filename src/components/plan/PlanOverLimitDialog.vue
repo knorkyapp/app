@@ -16,6 +16,9 @@ import { openExternal } from '@/utils/openExternal'
  * "I've upgraded" asks again and starts the sync once it fits; "Not now"
  * signs out, and the app keeps working on this device as before.
  *
+ * With no kinds the plan could not be read at all: the upload waits all the
+ * same, and "Try again" asks once more.
+ *
  * It has to be answered: no `close` is wired.
  */
 const props = defineProps<{ kinds: LimitedKind[] }>()
@@ -27,6 +30,7 @@ const working = ref(false)
 const stillLimited = ref(false)
 const failed = ref<string | null>(null)
 
+const unread = computed(() => props.kinds.length === 0)
 const what = computed(() => props.kinds.map((kind) => t(`plan.kinds.${kind}`)).join(', '))
 
 function upgrade(): void {
@@ -38,7 +42,10 @@ async function upgraded(): Promise<void> {
   stillLimited.value = false
   failed.value = null
   try {
-    stillLimited.value = !(await plan.retryBlockedUpload())
+    const wasUnread = unread.value
+    const started = await plan.retryBlockedUpload()
+    // still unread, the line saying so stays; "not changed yet" is for a plan that was read
+    stillLimited.value = !started && !wasUnread && !unread.value
   } catch (e) {
     failed.value = t('plan.uploadFailed', { error: e instanceof Error ? e.message : String(e) })
   } finally {
@@ -60,9 +67,15 @@ async function notNow(): Promise<void> {
 
 <template>
   <AppDialog max-width="480px" :z-index="ALERT_LAYER" data-test="plan-over-limit">
-    <DialogTitle as="h2">{{ $t('plan.overLimitTitle') }}</DialogTitle>
-    <p>{{ $t('plan.overLimitIntro', { what }) }}</p>
-    <p class="muted">{{ $t('plan.overLimitSafe') }}</p>
+    <template v-if="unread">
+      <DialogTitle as="h2">{{ $t('plan.unreadTitle') }}</DialogTitle>
+      <p data-test="plan-over-unread">{{ $t('plan.unread') }}</p>
+    </template>
+    <template v-else>
+      <DialogTitle as="h2">{{ $t('plan.overLimitTitle') }}</DialogTitle>
+      <p>{{ $t('plan.overLimitIntro', { what }) }}</p>
+      <p class="muted">{{ $t('plan.overLimitSafe') }}</p>
+    </template>
     <p v-if="stillLimited" class="muted" role="status">{{ $t('plan.stillLimited') }}</p>
     <p v-if="failed" class="error" role="alert" data-test="plan-over-failed">{{ failed }}</p>
     <div class="actions">
@@ -75,7 +88,17 @@ async function notNow(): Promise<void> {
       >
         {{ $t('plan.overLimitNotNow') }}
       </button>
-      <template v-if="plan.upgradeUrl">
+      <button
+        v-if="unread"
+        type="button"
+        class="primary"
+        data-test="plan-over-retry"
+        :disabled="working"
+        @click="upgraded"
+      >
+        {{ $t('plan.retry') }}
+      </button>
+      <template v-else-if="plan.upgradeUrl">
         <button
           type="button"
           class="secondary"

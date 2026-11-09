@@ -60,6 +60,21 @@ describe('the plan windows', () => {
     expect(find('plan-over-failed')!.textContent).toContain('offline')
   })
 
+  it('says so when the plan could not be read, and tries again', async () => {
+    const plan = planWith(FREE)
+    plan.retryBlockedUpload = vi.fn(async () => false) // still not read
+    mountAttached(PlanOverLimitDialog, { props: { kinds: [] } })
+    await settle()
+    expect(find('plan-over-unread')!.textContent).toContain('Could not read your plan')
+    expect(find('plan-over-upgraded')).toBeNull()
+
+    find('plan-over-retry')!.click()
+    await settle()
+    expect(plan.retryBlockedUpload).toHaveBeenCalledOnce()
+    expect(find('plan-over-unread')).not.toBeNull()
+    expect(document.body.textContent).not.toContain('Your plan has not changed yet')
+  })
+
   it('marks a project without a client as read-only', async () => {
     planWith(FREE)
     const view = useViewStore()

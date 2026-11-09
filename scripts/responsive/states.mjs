@@ -183,12 +183,25 @@ export const STATES = [
       {
         target: 'store:plan',
         key: 'blockedUpload',
-        value: { kinds: ['workspace', 'client', 'project'] },
+        value: { kinds: ['workspace', 'client', 'project'], subject: 'audit' },
       },
     ],
     reset: [
       { target: 'store:plan', key: 'blockedUpload', value: null },
       { ...PLAN_FREE, value: null },
+      { ...SIGNED_IN, value: null },
+    ],
+  },
+  {
+    name: 'plan: plan could not be read at sign-in',
+    route: '/settings/account',
+    signsIn: true,
+    set: [
+      SIGNED_IN,
+      { target: 'store:plan', key: 'blockedUpload', value: { kinds: [], subject: 'audit' } },
+    ],
+    reset: [
+      { target: 'store:plan', key: 'blockedUpload', value: null },
       { ...SIGNED_IN, value: null },
     ],
   },

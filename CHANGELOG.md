@@ -11,7 +11,8 @@ use it. Each release's notes are also its text on the releases page.
   says so and offers the upgrade, instead of the change disappearing after
   sync. Items your plan keeps read-only say so; you can still archive or
   delete them. Before the first sync, the app checks that your data fits your
-  plan and uploads nothing until it does. Without an account nothing changes:
+  plan and uploads nothing until it does; if it cannot read your plan, it
+  says so and waits until you try again. Without an account nothing changes:
   the app has no limits. Sync needs this version: older versions pause sync
   until updated.
 
