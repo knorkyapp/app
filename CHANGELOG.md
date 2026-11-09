@@ -5,6 +5,8 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+## 0.7.0 — 2026-11-09
+
 - One Linear or GitHub issue can now be linked to several tasks. The app
   links it and tells you which other task has it too, with a button to open
   that task. Sync needs this version: older versions pause sync until updated.
