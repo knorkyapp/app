@@ -50,6 +50,7 @@ pub async fn create_task(
         &args.title,
         args.notes.as_deref(),
         args.link.as_ref(),
+        args.task_type.as_deref(),
     )
     .await?;
     Ok(Json(answer))

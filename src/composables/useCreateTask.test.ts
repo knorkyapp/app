@@ -62,6 +62,20 @@ describe('useCreateTask', () => {
     expect(push).toHaveBeenCalledWith(`/task/${holder.id}/edit`)
   })
 
+  it('passes the type through', async () => {
+    const repo = await getRepository()
+    const p = await repo.createProject({ workspaceId: 'w1', name: 'Site', color: '#00ff00' })
+
+    const id = await harness(vi.fn()).createTask({
+      projectId: p.id,
+      title: 'Call back',
+      taskType: 'todo',
+    })
+
+    const task = (await repo.listTasks({ includeDone: true })).find((t) => t.id === id)
+    expect(task?.taskType).toBe('todo')
+  })
+
   it('any other failure: a toast with nothing to open', async () => {
     const made = await harness(vi.fn()).createTask({ projectId: 'nope', title: 'X' })
     expect(made).toBeNull()

@@ -8,6 +8,7 @@
 // recognised and is added again.
 
 import type { Task, TimeEntry } from '@/domain/types'
+import { tracksTime } from '@/domain/taskTypes'
 import type { IssueSource, Repository } from '@/storage/Repository'
 
 export interface ImportMatch {
@@ -39,7 +40,8 @@ export async function loadImportMatch(repo: Repository, workspaceId: string): Pr
   // Only this workspace counts: importing into another one makes a new copy.
   const projects = allProjects.filter((p) => p.workspaceId === workspaceId)
   const projectIds = new Set(projects.map((p) => p.id))
-  const tasks = allTasks.filter((t) => projectIds.has(t.projectId))
+  // A to-do holds no time, so an import never merges into one.
+  const tasks = allTasks.filter((t) => projectIds.has(t.projectId) && tracksTime(t.taskType))
   const taskIds = new Set(tasks.map((t) => t.id))
   const links = allLinks.filter((l) => taskIds.has(l.taskId))
   const clientByName = new Map<string, string>()

@@ -117,4 +117,21 @@ describe('seedDemo', () => {
     expect(await repo.listAllProjects()).toHaveLength(DEMO.projects.length)
     expect(await repo.listAgentWork('2026-01-01', '2026-12-31')).toEqual([])
   })
+
+  it('has a to-do project, with to-do tasks one of which is done', async () => {
+    const repo = createMemoryAdapter()
+
+    await seedDemo(repo, NOW)
+
+    const project = (await repo.listAllProjects()).find((p) => p.defaultTaskType === 'todo')
+    expect(project).toBeDefined()
+    const tasks = (await repo.listTasks({ includeDone: true })).filter(
+      (t) => t.projectId === project!.id,
+    )
+    expect(tasks).toHaveLength(3)
+    expect(tasks.every((t) => t.taskType === 'todo')).toBe(true)
+    expect(tasks.filter((t) => t.done)).toHaveLength(1)
+    const entries = await Promise.all(tasks.map((t) => repo.listEntriesByTask(t.id)))
+    expect(entries.flat()).toEqual([])
+  })
 })

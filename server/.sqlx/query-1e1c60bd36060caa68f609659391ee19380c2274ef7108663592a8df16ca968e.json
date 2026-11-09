@@ -1,0 +1,53 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT ON (t.id) t.id, t.title, t.task_type\n           FROM time_entries e\n           JOIN tasks t ON t.id = e.task_id AND t.user_id = $1\n                       AND t.deleted_at IS NULL AND t.done = 0\n           JOIN projects p ON p.id = t.project_id AND p.user_id = $1\n                          AND p.deleted_at IS NULL AND p.archived = 0\n           WHERE e.user_id = $1 AND e.deleted_at IS NULL AND e.end_time = $2\n           ORDER BY t.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tasks",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tasks",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "task_type",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tasks",
+            "name": "task_type"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "1e1c60bd36060caa68f609659391ee19380c2274ef7108663592a8df16ca968e"
+}

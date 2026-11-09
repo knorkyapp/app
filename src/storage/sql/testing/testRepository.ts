@@ -13,6 +13,8 @@ export type TestSqlRepository = Repository & {
   setEntryOwner(id: string, owner: string | null): Promise<TimeEntry>
   /** A heartbeat no product path writes directly. */
   setEntryHeartbeat(id: string, heartbeatAt: string): Promise<TimeEntry>
+  /** Any type string, as a newer app might have synced. */
+  setTaskType(id: string, taskType: string): Promise<void>
   /** Puts agent work in: only the server writes it in the product. */
   seedAgentWork(rows: SeedAgentWork[]): Promise<void>
   /** The raw database, to look at or set up rows directly. */
@@ -81,6 +83,9 @@ export function createTestSqlRepository(
           r.deletedAt ?? null,
         )
       }
+    },
+    async setTaskType(id, taskType) {
+      node.db.prepare('UPDATE tasks SET task_type = ? WHERE id = ?').run(taskType, id)
     },
     async setEntryHeartbeat(id, heartbeatAt) {
       node.db.prepare('UPDATE time_entries SET heartbeat_at = ? WHERE id = ?').run(heartbeatAt, id)

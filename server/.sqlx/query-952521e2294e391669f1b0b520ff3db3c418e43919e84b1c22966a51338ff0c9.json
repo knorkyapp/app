@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT t.id, t.title, t.project_id, p.name AS \"project!\", c.name AS \"client?\",\n                  t.done, t.parent_id, t.estimate_minutes,\n                  EXISTS (SELECT 1 FROM time_entries e WHERE e.user_id = $1 AND e.task_id = t.id\n                          AND e.end_time IS NULL AND e.deleted_at IS NULL) AS \"running!\",\n                  (SELECT COALESCE(sum(e.duration_ms), 0)::bigint FROM time_entries e\n                   WHERE e.user_id = $1 AND e.task_id = t.id\n                     AND e.end_time IS NOT NULL AND e.deleted_at IS NULL) AS \"finished_ms!\"\n           FROM tasks t\n           JOIN projects p ON p.id = t.project_id AND p.user_id = $1 AND p.deleted_at IS NULL\n           LEFT JOIN clients c ON c.id = p.client_id AND c.user_id = $1 AND c.deleted_at IS NULL\n           WHERE t.user_id = $1 AND t.id = $2 AND t.deleted_at IS NULL",
+  "query": "SELECT t.id, t.title, t.project_id, p.name AS \"project!\", c.name AS \"client?\",\n                  t.done, t.task_type, t.parent_id, t.estimate_minutes,\n                  EXISTS (SELECT 1 FROM time_entries e WHERE e.user_id = $1 AND e.task_id = t.id\n                          AND e.end_time IS NULL AND e.deleted_at IS NULL) AS \"running!\",\n                  (SELECT COALESCE(sum(e.duration_ms), 0)::bigint FROM time_entries e\n                   WHERE e.user_id = $1 AND e.task_id = t.id\n                     AND e.end_time IS NOT NULL AND e.deleted_at IS NULL) AS \"finished_ms!\"\n           FROM tasks t\n           JOIN projects p ON p.id = t.project_id AND p.user_id = $1 AND p.deleted_at IS NULL\n           LEFT JOIN clients c ON c.id = p.client_id AND c.user_id = $1 AND c.deleted_at IS NULL\n           WHERE t.user_id = $1 AND t.deleted_at IS NULL\n             AND ($2::text IS NULL OR t.project_id = $2)\n             AND ($3::bigint IS NULL OR t.done = $3)\n             AND ($4::text IS NULL OR t.title ILIKE '%' || $4 || '%' ESCAPE '\\')\n             AND ($6::text[] IS NULL OR EXISTS (\n                   SELECT 1 FROM task_links l WHERE l.user_id = $1 AND l.task_id = t.id\n                     AND (lower(l.identifier) = ANY($6) OR lower(l.external_id) = ANY($6)\n                          OR lower(l.url) = ANY($6))))\n           ORDER BY t.sort_order, t.created_at, t.id\n           LIMIT $5",
   "describe": {
     "columns": [
       {
@@ -71,6 +71,17 @@
       },
       {
         "ordinal": 6,
+        "name": "task_type",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tasks",
+            "name": "task_type"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
         "name": "parent_id",
         "type_info": "Text",
         "origin": {
@@ -81,7 +92,7 @@
         }
       },
       {
-        "ordinal": 7,
+        "ordinal": 8,
         "name": "estimate_minutes",
         "type_info": "Int8",
         "origin": {
@@ -92,13 +103,13 @@
         }
       },
       {
-        "ordinal": 8,
+        "ordinal": 9,
         "name": "running!",
         "type_info": "Bool",
         "origin": "Expression"
       },
       {
-        "ordinal": 9,
+        "ordinal": 10,
         "name": "finished_ms!",
         "type_info": "Int8",
         "origin": "Expression"
@@ -107,7 +118,11 @@
     "parameters": {
       "Left": [
         "Text",
-        "Text"
+        "Text",
+        "Int8",
+        "Text",
+        "Int8",
+        "TextArray"
       ]
     },
     "nullable": [
@@ -115,7 +130,8 @@
       false,
       false,
       false,
-      true,
+      false,
+      false,
       false,
       true,
       true,
@@ -123,5 +139,5 @@
       null
     ]
   },
-  "hash": "5a3ef01c6a46e5b59733741e279c26150c3747532605a020be52c0efddd50e9c"
+  "hash": "952521e2294e391669f1b0b520ff3db3c418e43919e84b1c22966a51338ff0c9"
 }

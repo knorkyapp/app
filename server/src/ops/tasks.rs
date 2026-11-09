@@ -12,6 +12,7 @@ use super::writes::Writer;
 use super::{clock, reads, timers};
 use crate::capabilities::Capabilities;
 use crate::schema::Columns;
+use crate::task_types;
 
 /// The longest title a tool accepts, in characters.
 const TITLE_MAX_CHARS: usize = 500;
@@ -155,9 +156,18 @@ pub async fn create(
     title: &str,
     notes: Option<&str>,
     link: Option<&NewLink>,
+    task_type: Option<&str>,
 ) -> Result<Value, OpError> {
     let title = valid_title(title)?;
     let notes = valid_notes(notes)?;
+    if let Some(kind) = task_type {
+        if !task_types::KNOWN.contains(&kind) {
+            return Err(OpError::Refused(format!(
+                "task_type must be one of: {}.",
+                task_types::KNOWN.join(", ")
+            )));
+        }
+    }
     let link = link.map(valid_link).transpose()?;
     let mut tx = pool.begin().await?;
     let project = reads::project(&mut *tx, user, project_id)
@@ -168,6 +178,7 @@ pub async fn create(
             "That project is archived; unarchive it in the app first.".to_string(),
         ));
     }
+    let task_type = task_type.unwrap_or(&project.default_task_type).to_string();
     // On top: below every task of the project, deleted ones included, as
     // the app counts them.
     let sort_order = sqlx::query_scalar!(
@@ -203,6 +214,7 @@ pub async fn create(
                 "estimate_minutes": null,
                 "billable": 1,
                 "done": 0,
+                "task_type": task_type,
                 "notes": notes,
                 "sort_order": sort_order,
                 "hourly_rate_cents": rate,

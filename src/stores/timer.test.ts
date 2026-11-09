@@ -1,12 +1,14 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { setActivePinia, createPinia, type Pinia } from 'pinia'
-import { createMemoryAdapter } from '@/storage/memoryAdapter'
+import { createMemoryAdapter, type MemoryRepository } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
 import { runsElsewhere, useTimerStore } from './timer'
 import { useTasksStore } from './tasks'
 import { useDeviceStore } from './device'
 import { useTimerControls } from '@/composables/useTimerControls'
 import { settingKey } from '@/config/app'
+import { i18n } from '@/i18n'
+import { TaskHoldsNoTimeError } from '@/storage/taskTypeErrors'
 
 // This device's id, as the mocked Tauri command would answer it. Every timer
 // path that starts a running entry reads this through the device store, so
@@ -230,6 +232,32 @@ describe('timerStore', () => {
       await repo.listEntries({ from: '2000-01-01T00:00:00.000Z', to: '2100-01-01T00:00:00.000Z' })
     ).find((e) => e.id === started!.id)
     expect(old?.endTime).toBe(idleStart)
+  })
+
+  it('a refused start on a to-do shows translated text', async () => {
+    const repo = await getRepository()
+    const a = await seedTask()
+    await (repo as MemoryRepository).setTaskType(a, 'todo')
+    const timer = useTimerStore()
+
+    await expect(timer.start(a, '')).rejects.toBeInstanceOf(TaskHoldsNoTimeError)
+
+    expect(timer.error).toBe(i18n.global.t('errors.taskHoldsNoTime'))
+    expect(timer.error).toBe('This task is a to-do and holds no time.')
+  })
+
+  it('discardIdleAndResumeAll does not restart a todo', async () => {
+    const repo = await getRepository()
+    const [a, b] = await seedTwoTasks()
+    const timer = useTimerStore()
+    await timer.start(a, '')
+    await timer.startAlongside(b, '')
+    await (repo as MemoryRepository).setTaskType(a, 'todo')
+    await useTasksStore().loadAll()
+
+    await timer.discardIdleAndResumeAll(new Date(Date.now() + 60_000).toISOString())
+
+    expect((await repo.getRunningEntries()).map((e) => e.taskId)).toEqual([b])
   })
 
   it('going idle does not stop a timer running on another device', async () => {

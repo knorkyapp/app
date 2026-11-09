@@ -81,6 +81,23 @@ describe('TaskPlayer', () => {
     expect(stopIcon().exists()).toBe(false)
   })
 
+  it('task page player has no controls for a todo', async () => {
+    await useTimerStore().start(other.id, '') // another task runs: alongside would show
+    const wrapper = await mountFor({ ...task, taskType: 'todo' })
+
+    expect(wrapper.find('[data-test="player-toggle"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="player-alongside"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="player-session"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="player-total"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="player-title"]').text()).toBe('Build login page')
+  })
+
+  it('a done todo can still be reopened from its page', async () => {
+    const wrapper = await mountFor({ ...task, taskType: 'todo', done: true })
+    expect(wrapper.find('[data-test="player-reopen"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="player-toggle"]').exists()).toBe(false)
+  })
+
   it('hides track-alongside unless another task is running', async () => {
     const wrapper = await mountFor(task)
     expect(wrapper.find('[data-test="player-alongside"]').exists()).toBe(false)

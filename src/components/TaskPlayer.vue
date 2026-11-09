@@ -13,8 +13,10 @@ import { useTimerControls } from '@/composables/useTimerControls'
 import { useFormat } from '@/composables/useFormat'
 import ElsewhereMark from '@/components/player/ElsewhereMark.vue'
 import LiveClock from '@/components/LiveClock.vue'
+import TaskTodoLane from '@/components/task/TaskTodoLane.vue'
 import TaskTransportLane from '@/components/task/TaskTransportLane.vue'
 import TaskTitleEdit from '@/components/task/TaskTitleEdit.vue'
+import { tracksTime } from '@/domain/taskTypes'
 import { clockNow } from '@/utils/clock'
 
 const props = defineProps<{ task: Task }>()
@@ -35,6 +37,8 @@ const now = computed(() => {
   return clockNow()
 })
 
+// a to-do holds no time: no transport, no plus, no clocks
+const timed = computed(() => tracksTime(props.task.taskType))
 const entry = computed(() => timer.runningEntries.find((e) => e.taskId === props.task.id) ?? null)
 const running = computed(() => entry.value !== null)
 // claimed by another device: still shown and stoppable (see `runsElsewhere`)
@@ -58,7 +62,9 @@ const accent = computed(() => project.value?.color ?? 'var(--border)')
 
 // ⊕ only means something while a different task is running — and never on a
 // done task, which has to be reopened first
-const canTrackAlongside = computed(() => controls.anyRunning && !running.value && !props.task.done)
+const canTrackAlongside = computed(
+  () => timed.value && controls.anyRunning && !running.value && !props.task.done,
+)
 
 // the page loads tasks/projects/clients but not totals, and Σ needs them
 onMounted(() => void tasks.loadTotals())
@@ -109,12 +115,13 @@ async function onAlongside(): Promise<void> {
       </button>
     </AppTooltip>
     <TaskTransportLane
-      v-else
+      v-else-if="timed"
       :running="running"
       data-test="player-toggle"
       @start="onToggle"
       @stop="onToggle"
     />
+    <TaskTodoLane v-else />
 
     <div class="meta">
       <!-- the task page's one name: renamed here, not repeated in the details -->
@@ -138,14 +145,14 @@ async function onAlongside(): Promise<void> {
       <!-- only while there is a session to show: a stopped task's 0 says nothing
            the Σ total beside it does not -->
       <span
-        v-if="sessionMs > 0"
+        v-if="timed && sessionMs > 0"
         class="session"
         data-test="player-session"
         :title="$t('task.sessionHint')"
       >
         <LiveClock :ms="sessionMs" />
       </span>
-      <span class="total" data-test="player-total" :title="$t('taskInfo.timeTracked')">
+      <span v-if="timed" class="total" data-test="player-total" :title="$t('taskInfo.timeTracked')">
         <span class="sigma">Σ</span>{{ fmt.duration(totalMs) }}
       </span>
     </div>

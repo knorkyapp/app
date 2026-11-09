@@ -18,6 +18,7 @@ function makeTask(over: Partial<Task> = {}): Task {
     estimateMinutes: null,
     billable: true,
     done: false,
+    taskType: 'timed',
     notes: '',
     tagIds: [],
     sortOrder: 0,
@@ -298,5 +299,70 @@ describe('TaskCard swipes', () => {
 
     expect(wrapper.emitted('trackAlongside')).toBeUndefined()
     expect(wrapper.find('[data-test="task-card"]').classes()).not.toContain('leaving')
+  })
+})
+
+describe('TaskCard of a to-do', () => {
+  beforeEach(() => {
+    __resetIsPhone()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    __resetIsPhone()
+  })
+
+  const todo = (over: Partial<Task> = {}) => makeTask({ taskType: 'todo', ...over })
+
+  it('todo card has no play, alongside or total', () => {
+    const wrapper = mountCard({ task: todo(), anyRunning: true, totalMs: 60_000 })
+
+    expect(wrapper.find('[data-test="start"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="stop"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="track-alongside"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="task-total"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="done"]').exists()).toBe(true) // still ticks off
+  })
+
+  it('a type the app does not know gets no play either', () => {
+    const wrapper = mountCard({ task: todo({ taskType: 'later-kind' }) })
+    expect(wrapper.find('[data-test="start"]').exists()).toBe(false)
+  })
+
+  it('a timed card keeps its play and total', () => {
+    const wrapper = mountCard()
+    expect(wrapper.find('[data-test="start"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="task-total"]').exists()).toBe(true)
+  })
+
+  it('done todo card has no play', () => {
+    const wrapper = mountCard({ task: todo({ done: true }) })
+
+    expect(wrapper.find('[data-test="start"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="done"]').exists()).toBe(true) // reopening stays
+  })
+
+  it('group lane shows for a to-do head with a timed child', () => {
+    const wrapper = mountCard({ task: todo(), childCount: 1, groupTimed: true })
+    expect(wrapper.find('[data-test="start-group"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="start"]').exists()).toBe(false) // its own play stays away
+  })
+
+  it('group lane hidden for a group of only to-dos', () => {
+    const wrapper = mountCard({ task: todo(), childCount: 2, groupTimed: false })
+    expect(wrapper.find('[data-test="start-group"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="stop-group"]').exists()).toBe(false)
+  })
+
+  it('swipe does nothing on a todo', async () => {
+    fakeScreen(true)
+    const wrapper = mountCard({ task: todo(), anyRunning: true })
+    await flushPromises()
+    drag(wrapper.find('[data-test="task-title"]').element, { x: 200 }, { x: 80 })
+    await flushPromises()
+
+    expect(wrapper.emitted('trackAlongside')).toBeUndefined()
+    expect(wrapper.find('.swipe-hint.alongside').exists()).toBe(false)
   })
 })

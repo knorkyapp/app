@@ -25,6 +25,7 @@ use super::timers::{self, valid_note, EndedBreak, RunningEntry};
 use super::writes::Writer;
 use crate::capabilities::Capabilities;
 use crate::schema::Columns;
+use crate::task_types::tracks_time;
 
 const BREAKS_OFF: &str = "Breaks are off for this account: the user switches them on in the app, under Settings, Tracking, Breaks. To stop working, stop the running timers instead.";
 
@@ -182,7 +183,7 @@ async fn resume_after(
     now: DateTime<Utc>,
 ) -> Result<Vec<Value>, OpError> {
     let stopped = sqlx::query!(
-        r#"SELECT DISTINCT ON (t.id) t.id, t.title
+        r#"SELECT DISTINCT ON (t.id) t.id, t.title, t.task_type
            FROM time_entries e
            JOIN tasks t ON t.id = e.task_id AND t.user_id = $1
                        AND t.deleted_at IS NULL AND t.done = 0
@@ -198,7 +199,8 @@ async fn resume_after(
     let stamp = iso(now);
     let mut resumed = Vec::new();
     for task in stopped {
-        if running.iter().any(|e| e.task_id == task.id) {
+        // a to-do holds no time: an entry left on one is not resumed
+        if running.iter().any(|e| e.task_id == task.id) || !tracks_time(&task.task_type) {
             continue;
         }
         let entry = json!({

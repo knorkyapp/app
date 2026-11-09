@@ -120,6 +120,7 @@ export async function seedDemo(repo: Repository, now = new Date()): Promise<void
       name: p.name,
       color: p.color,
       hourlyRateCents: p.hourlyRateCents ?? null,
+      defaultTaskType: p.defaultTaskType,
     })
     for (const t of p.tasks) {
       const task = await repo.createTask({

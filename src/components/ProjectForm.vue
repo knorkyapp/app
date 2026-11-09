@@ -2,6 +2,8 @@
 import { computed, ref, watch } from 'vue'
 import type { Project } from '@/domain/types'
 import { DEFAULT_COLOR } from '@/config/colors'
+import { isTaskType, DEFAULT_TASK_TYPE, type TaskType } from '@/domain/taskTypes'
+import TaskTypeControl from '@/components/task/TaskTypeControl.vue'
 import ColorSwatches from '@/components/ColorSwatches.vue'
 import IdentityPreview from '@/components/IdentityPreview.vue'
 
@@ -9,6 +11,8 @@ export interface ProjectFormPayload {
   name: string
   color: string
   hourlyRateCents: number | null
+  /** Left out while the stored value is one this app does not know and nobody picked. */
+  defaultTaskType?: TaskType
 }
 
 const props = defineProps<{ initial?: Project | null }>()
@@ -23,6 +27,20 @@ const color = ref(props.initial?.color ?? DEFAULT_COLOR)
 const rate = ref<number | null>(
   props.initial?.hourlyRateCents != null ? props.initial.hourlyRateCents / 100 : null,
 )
+
+// A value a newer app stored is kept as it is until the user picks one; the
+// control only shows the default for it.
+const pickedTaskType = ref<TaskType | null>(null)
+const defaultTaskType = computed<TaskType>({
+  get: () =>
+    pickedTaskType.value ??
+    (isTaskType(props.initial?.defaultTaskType)
+      ? props.initial.defaultTaskType
+      : DEFAULT_TASK_TYPE),
+  set: (v) => {
+    pickedTaskType.value = v
+  },
+})
 
 const vFocus = { mounted: (el: HTMLInputElement) => el.focus() }
 
@@ -42,7 +60,8 @@ const canSave = computed(() => {
   return (
     trimmedName.value !== init.name ||
     color.value !== init.color ||
-    normCents.value !== init.hourlyRateCents
+    normCents.value !== init.hourlyRateCents ||
+    (pickedTaskType.value !== null && pickedTaskType.value !== init.defaultTaskType)
   )
 })
 watch(canSave, (v) => emit('can-save', v), { immediate: true })
@@ -53,6 +72,9 @@ function submit() {
     name: trimmedName.value,
     color: color.value,
     hourlyRateCents: normCents.value,
+    ...(pickedTaskType.value !== null || isTaskType(props.initial?.defaultTaskType)
+      ? { defaultTaskType: defaultTaskType.value }
+      : {}),
   })
 }
 
@@ -93,6 +115,12 @@ defineExpose({ submit })
       />
       <span class="hint">{{ $t('project.rateHint') }}</span>
     </label>
+
+    <div class="field">
+      <span class="lbl">{{ $t('project.defaultTaskType') }}</span>
+      <TaskTypeControl v-model="defaultTaskType" name="project-default-task-type" />
+      <span class="hint">{{ $t('project.defaultTaskTypeHint') }}</span>
+    </div>
 
     <!-- enables Enter-to-submit; visible actions live in the parent -->
     <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true" />

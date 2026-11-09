@@ -25,6 +25,9 @@ pub struct ProjectRow {
     pub client_id: Option<String>,
     pub client: Option<String>,
     pub archived: bool,
+    /// The type new tasks of the project get when none is asked for.
+    #[serde(skip)]
+    pub default_task_type: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -35,6 +38,8 @@ pub struct TaskRow {
     pub project: String,
     pub client: Option<String>,
     pub done: bool,
+    /// "timed" or "todo" (a newer app may write others).
+    pub task_type: String,
     pub parent_id: Option<String>,
     pub running: bool,
     pub estimate_minutes: Option<i64>,
@@ -191,7 +196,7 @@ pub async fn projects<'e>(
     include_archived: bool,
 ) -> Result<Vec<ProjectRow>, sqlx::Error> {
     let rows = sqlx::query!(
-        r#"SELECT p.id, p.name, p.client_id, c.name AS "client?", p.archived
+        r#"SELECT p.id, p.name, p.client_id, c.name AS "client?", p.archived, p.default_task_type
            FROM projects p
            LEFT JOIN clients c ON c.id = p.client_id AND c.user_id = $1 AND c.deleted_at IS NULL
            WHERE p.user_id = $1 AND p.deleted_at IS NULL
@@ -212,6 +217,7 @@ pub async fn projects<'e>(
             client_id: r.client_id,
             client: r.client,
             archived: r.archived != 0,
+            default_task_type: r.default_task_type,
         })
         .collect())
 }
@@ -223,7 +229,7 @@ pub async fn project<'e>(
     id: &str,
 ) -> Result<Option<ProjectRow>, sqlx::Error> {
     let row = sqlx::query!(
-        r#"SELECT p.id, p.name, p.client_id, c.name AS "client?", p.archived
+        r#"SELECT p.id, p.name, p.client_id, c.name AS "client?", p.archived, p.default_task_type
            FROM projects p
            LEFT JOIN clients c ON c.id = p.client_id AND c.user_id = $1 AND c.deleted_at IS NULL
            WHERE p.user_id = $1 AND p.id = $2 AND p.deleted_at IS NULL"#,
@@ -238,6 +244,7 @@ pub async fn project<'e>(
         client_id: r.client_id,
         client: r.client,
         archived: r.archived != 0,
+        default_task_type: r.default_task_type,
     }))
 }
 
@@ -251,7 +258,7 @@ pub async fn tasks<'e>(
     let done = filter.done.map(i64::from);
     let rows = sqlx::query!(
         r#"SELECT t.id, t.title, t.project_id, p.name AS "project!", c.name AS "client?",
-                  t.done, t.parent_id, t.estimate_minutes,
+                  t.done, t.task_type, t.parent_id, t.estimate_minutes,
                   EXISTS (SELECT 1 FROM time_entries e WHERE e.user_id = $1 AND e.task_id = t.id
                           AND e.end_time IS NULL AND e.deleted_at IS NULL) AS "running!",
                   (SELECT COALESCE(sum(e.duration_ms), 0)::bigint FROM time_entries e
@@ -288,6 +295,7 @@ pub async fn tasks<'e>(
             project: r.project,
             client: r.client,
             done: r.done != 0,
+            task_type: r.task_type,
             parent_id: r.parent_id,
             running: r.running,
             estimate_minutes: r.estimate_minutes,
@@ -304,7 +312,7 @@ pub async fn task<'e>(
 ) -> Result<Option<TaskRow>, sqlx::Error> {
     let row = sqlx::query!(
         r#"SELECT t.id, t.title, t.project_id, p.name AS "project!", c.name AS "client?",
-                  t.done, t.parent_id, t.estimate_minutes,
+                  t.done, t.task_type, t.parent_id, t.estimate_minutes,
                   EXISTS (SELECT 1 FROM time_entries e WHERE e.user_id = $1 AND e.task_id = t.id
                           AND e.end_time IS NULL AND e.deleted_at IS NULL) AS "running!",
                   (SELECT COALESCE(sum(e.duration_ms), 0)::bigint FROM time_entries e
@@ -326,6 +334,7 @@ pub async fn task<'e>(
         project: r.project,
         client: r.client,
         done: r.done != 0,
+        task_type: r.task_type,
         parent_id: r.parent_id,
         running: r.running,
         estimate_minutes: r.estimate_minutes,

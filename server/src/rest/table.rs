@@ -64,7 +64,7 @@ pub fn routes() -> Vec<Route> {
             answer: "The tasks, newest first.",
             input: Input::Query(schema::<ListTasks>),
             example: || {
-                json!([{"id": "t1", "title": "Write invoice", "done": false, "running": false,
+                json!([{"id": "t1", "title": "Write invoice", "done": false, "task_type": "timed", "running": false,
                         "project_id": "p1", "project": "Website", "client": "Acme",
                         "tracked_minutes": 90, "tracked_seconds": 5400, "tracked_hm": "1:30", "links": []}])
             },
