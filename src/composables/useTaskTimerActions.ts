@@ -4,6 +4,7 @@ import { useTasksStore } from '@/stores/tasks'
 import { useTimerStore } from '@/stores/timer'
 import { useEntriesStore } from '@/stores/entries'
 import { useToastsStore } from '@/stores/toasts'
+import { usePlanStore } from '@/stores/plan'
 import { useElapsed } from '@/composables/useElapsed'
 import { useGroupTimer } from '@/composables/useGroupTimer'
 import type { Task } from '@/domain/types'
@@ -99,6 +100,9 @@ export function useTaskTimerActions() {
   }
   async function toggleDone(task: Task) {
     const wasDone = task.done
+    // a read-only task keeps its timer: stopping it first would end the time and then refuse the rest
+    const plan = usePlanStore()
+    if (!plan.allows(() => plan.guardTask(task.id))) return
     // marking a running task done: stop only THIS task's timer, not parallel ones
     if (!wasDone && timer.isTaskRunning(task.id)) {
       const entry = timer.runningEntries.find((e) => e.taskId === task.id)

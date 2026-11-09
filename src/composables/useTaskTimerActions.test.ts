@@ -4,6 +4,8 @@ import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
 import { useTasksStore } from '@/stores/tasks'
 import { useTimerStore } from '@/stores/timer'
+import { usePlanStore } from '@/stores/plan'
+import { readOnlyWorld } from '@/capabilities/testing/readOnlyWorld'
 import { useTaskTimerActions } from './useTaskTimerActions'
 
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (k: string) => k }) }))
@@ -42,5 +44,26 @@ describe('useTaskTimerActions on a to-do', () => {
     const actions = useTaskTimerActions()
     await actions.play(todoId)
     expect(actions.pendingStartId.value).toBeNull()
+  })
+})
+
+describe('useTaskTimerActions on a read-only task', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    __setRepository(createMemoryAdapter())
+  })
+  afterEach(() => __setRepository(null))
+
+  it('marking it done leaves its timer running and opens the upgrade window', async () => {
+    const { readOnlyTask, applyPlan } = await readOnlyWorld()
+    const timer = useTimerStore()
+    await timer.start(readOnlyTask.id, '') // while the plan still had room
+    await applyPlan()
+
+    await useTaskTimerActions().toggleDone(useTasksStore().lookup.get(readOnlyTask.id)!)
+
+    expect(timer.runningEntries.map((e) => e.taskId)).toEqual([readOnlyTask.id])
+    expect(usePlanStore().upgradeFor).toBe('read-only')
+    expect(useTasksStore().lookup.get(readOnlyTask.id)?.done).toBe(false)
   })
 })
