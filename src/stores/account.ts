@@ -381,10 +381,14 @@ export const useAccountStore = defineStore('account', () => {
    * workspace gate must start again from the emptied database.
    */
   async function enableSync(choice: 'connect' | 'upload' | 'discard'): Promise<void> {
+    const plan = usePlanStore()
     // Nothing is uploaded while this device holds more than the plan allows:
     // the over-limit window opens instead and resumes here after an upgrade.
-    if (choice === 'upload' && !(await usePlanStore().fitsBeforeUpload(() => enableSync(choice)))) {
-      return
+    // An upload that fits, or any other choice, ends a held-back upload.
+    if (choice === 'upload') {
+      if (!(await plan.fitsBeforeUpload(() => enableSync(choice)))) return
+    } else {
+      await plan.dropBlockedUpload()
     }
     await useSyncStore().enable(choice)
     if (choice === 'discard') window.location.reload()
@@ -465,6 +469,8 @@ export const useAccountStore = defineStore('account', () => {
     } finally {
       busy.value = false
     }
+    // a first upload held back for the plan was this account's
+    await usePlanStore().dropBlockedUpload()
   }
 
   /** Closes the sign-out guard without signing out. */
