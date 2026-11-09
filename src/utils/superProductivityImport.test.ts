@@ -1,4 +1,13 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { __setRepository } from '@/storage'
+import { PlanLimitError } from '@/capabilities/planLimitError'
+import type { Limits } from '@/capabilities/editableSet'
+import { planAnswer } from '@/capabilities/testing/readOnlyWorld'
+import { useAccountStore } from '@/stores/account'
+import { usePlanStore } from '@/stores/plan'
+import { useWorkspacesStore } from '@/stores/workspaces'
+import type { ImportPreview } from './importPreview'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import {
   parseSuperProductivity,
@@ -502,17 +511,102 @@ describe('before writing', () => {
     expect(await repo.listTasks({ includeDone: true })).toEqual([])
   })
 
-  it('names the clients and projects an import writes into again', async () => {
+  it('names only the projects an import writes into again', async () => {
     const repo = createMemoryAdapter()
     await importSuperProductivity(repo, raw, 'w1')
-    const projects = (await repo.listAllProjects()).map((p) => p.id).sort()
     const allow = vi.fn()
 
+    // the same backup again writes nothing, so it names nothing
     await importSuperProductivity(repo, raw, 'w1', undefined, undefined, allow)
+    expect(allow.mock.calls[0][0]).toMatchObject({
+      newClients: 0,
+      newProjects: 0,
+      newTasks: 0,
+      existingClientIds: [],
+      existingProjectIds: [],
+    })
 
-    const preview = allow.mock.calls[0][0]
-    expect(preview).toMatchObject({ newClients: 0, newProjects: 0, newTasks: 0 })
-    expect(preview.existingClientIds).toEqual([])
-    expect([...preview.existingProjectIds].sort()).toEqual(projects)
+    // time tracked since on the old bug: its project gets an entry
+    const later = structuredClone(raw)
+    Object.assign(later.data.archiveOld.task.entities.t2.timeSpentOnDay, { '2025-08-09': 600_000 })
+    await importSuperProductivity(repo, later, 'w1', undefined, undefined, allow)
+    const oldBug = (await repo.listTasks({ includeDone: true })).find((t) => t.title === 'Old bug')!
+    expect(allow.mock.calls[1][0].existingProjectIds).toEqual([oldBug.projectId])
+  })
+})
+
+// What the plan is asked about is what the import will really write, where
+// the task it writes to is now.
+describe('before writing, on a limited plan', () => {
+  let repo: ReturnType<typeof createMemoryAdapter>
+  const guard = (preview: ImportPreview) => usePlanStore().guardImport(preview)
+
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    repo = createMemoryAdapter()
+    __setRepository(repo)
+    useAccountStore().account = { endpoint: 'e', subject: 'u1', email: null, name: null }
+  })
+  afterEach(() => vi.useRealTimers())
+
+  async function applyPlan(limits: Limits) {
+    const plan = usePlanStore()
+    plan.cached = { subject: 'u1', answer: planAnswer(limits) }
+    await plan.refreshItems()
+    return plan
+  }
+
+  async function snapshot() {
+    return {
+      projects: await repo.listAllProjects(),
+      tasks: await repo.listTasks({ includeDone: true }),
+      links: await repo.listTaskLinks(),
+    }
+  }
+
+  it('lets an unchanged backup in again where an imported project became read-only', async () => {
+    const ws = (await useWorkspacesStore().create({ name: 'W', color: '#000000' }))!
+    await importSuperProductivity(repo, raw, ws.id)
+    const plan = await applyPlan({ workspaces: 1, clients: 1, projects: 1, tasks: null })
+    const ids = (await repo.listAllProjects()).map((p) => p.id)
+    expect(ids.filter((id) => !plan.rules.projectIdEditable(id))).toHaveLength(1)
+    const before = await snapshot()
+
+    const summary = await importSuperProductivity(repo, raw, ws.id, undefined, undefined, guard)
+
+    expect(summary).toMatchObject({ clients: 0, projects: 0, tasks: 0, entries: 0 })
+    expect(plan.upgradeFor).toBeNull()
+    expect(await snapshot()).toEqual(before)
+  })
+
+  it('refuses to mark done a linked task that moved into a read-only project', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-01-01T00:00:00Z'))
+    const ws = (await useWorkspacesStore().create({ name: 'W', color: '#000000' }))!
+    await importSuperProductivity(repo, raw, ws.id)
+    vi.setSystemTime(new Date('2026-01-02T00:00:00Z'))
+    const later = await repo.createProject({
+      name: 'Later',
+      color: '#000000',
+      clientId: null,
+      workspaceId: ws.id,
+    })
+    vi.useRealTimers()
+    const linked = (await repo.listTasks({ includeDone: true })).find(
+      (t) => t.title === 'Build UI',
+    )!
+    await repo.updateTask({ ...linked, projectId: later.id }, linked)
+    const plan = await applyPlan({ workspaces: 1, clients: 1, projects: 2, tasks: null })
+    expect(plan.rules.projectIdEditable(later.id)).toBe(false)
+    const before = await snapshot()
+    const doneNow = structuredClone(raw)
+    doneNow.data.task.entities.t1.isDone = true
+
+    await expect(
+      importSuperProductivity(repo, doneNow, ws.id, undefined, undefined, guard),
+    ).rejects.toBeInstanceOf(PlanLimitError)
+
+    expect(plan.upgradeFor).toBe('read-only')
+    expect(await snapshot()).toEqual(before)
   })
 })
