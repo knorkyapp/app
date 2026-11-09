@@ -133,10 +133,11 @@ blocks what the server would refuse: a new workspace, client, project or task
 past the limit, and changes to read-only items. The tidy-up changes the server
 allows (archiving, deleting, "in daily total") stay possible. Each block opens
 the upgrade window, which shows no price and links to `upgradeUrl`. Until the
-workspaces, clients and projects are read, the app blocks nothing and leaves
-the decision to the server. Before a first upload it checks that the device's
-data fits; if not, nothing is uploaded until the account has room, and the
-question comes back after a relaunch. When a new answer from the server allows
+workspaces, clients, projects and tasks are read, the app blocks nothing and
+leaves the decision to the server. Before a first upload it checks that the
+device's data fits; if not, nothing is uploaded until the account has room, and
+the question comes back after a relaunch. If `GET /account` cannot be reached
+and no answer is kept, the upload waits too, until a retry reads the plan. When a new answer from the server allows
 more than the last one for the same account, the changes refused with `402`
 are put back. Signing out does not do this. Without `upgradeUrl` (a
 self-hosted server) the app only explains and offers no upgrade.
