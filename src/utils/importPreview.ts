@@ -2,9 +2,10 @@
 // it writes into, worked out before anything is written: the account's plan
 // is asked about the whole import at once (src/stores/plan.ts, guardImport).
 
+import type { Task } from '@/domain/types'
 import type { Repository } from '@/storage/Repository'
-import { loadImportMatch } from './importMatch'
-import type { ImportPlan } from './superProductivityImport'
+import { entriesByStart, loadImportMatch } from './importMatch'
+import type { ImportPlan, PlannedEntry, PlannedLink, PlannedTask } from './superProductivityImport'
 
 export interface ImportPreview {
   workspaceId: string
@@ -13,7 +14,7 @@ export interface ImportPreview {
   newTasks: number
   /** Clients already here that get a new project. */
   existingClientIds: string[]
-  /** Projects already here that get tasks, time or links. */
+  /** Projects already here that get a new task, or whose tasks get time, a link or a done mark. */
   existingProjectIds: string[]
 }
 
@@ -52,15 +53,24 @@ export async function previewImport(
     projectId.set(p.key, id)
   }
   const linkByTask = new Map(plan.links.map((l) => [l.taskKey, l]))
+  const entriesByTask = new Map<string, PlannedEntry[]>()
+  for (const e of plan.entries) {
+    entriesByTask.set(e.taskKey, [...(entriesByTask.get(e.taskKey) ?? []), e])
+  }
   for (const t of plan.tasks) {
     if (!projectId.has(t.projectKey)) continue
     const pid = projectId.get(t.projectKey) ?? null
-    if (pid === null) {
+    const link = linkByTask.get(t.key)
+    const existing = pid === null ? undefined : match.task(pid, t.title, link)
+    if (!existing) {
       newTasks++
+      if (pid !== null) existingProjects.add(pid)
       continue
     }
-    existingProjects.add(pid)
-    if (!match.task(pid, t.title, linkByTask.get(t.key))) newTasks++
+    // matched by its issue, the task may sit in another project by now: that one is written
+    const entries = entriesByTask.get(t.key) ?? []
+    if (await mergeWrites(repo, existing, t, link, entries))
+      existingProjects.add(existing.projectId)
   }
 
   return {
@@ -71,4 +81,23 @@ export async function previewImport(
     existingClientIds: [...existingClients],
     existingProjectIds: [...existingProjects],
   }
+}
+
+/** Whether merging into `existing` writes anything, as `applyImportPlan`'s merge does. */
+async function mergeWrites(
+  repo: Repository,
+  existing: Task,
+  t: PlannedTask,
+  link: PlannedLink | undefined,
+  entries: PlannedEntry[],
+): Promise<boolean> {
+  if (t.done && !existing.done) return true
+  if (link && !(await repo.getTaskLink(existing.id))) return true
+  if (entries.length === 0) return false
+  const known = await entriesByStart(repo, existing.id)
+  return entries.some((e) => {
+    const same = known.get(Date.parse(e.startTime))
+    if (!same) return true // a new day entry
+    return !!same.endTime && Date.parse(e.endTime) > Date.parse(same.endTime) // lengthened
+  })
 }
