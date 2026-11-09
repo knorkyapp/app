@@ -8,6 +8,7 @@ import { usePlanStore } from '@/stores/plan'
 import { useWorkspacesStore } from '@/stores/workspaces'
 import { useClientsStore } from '@/stores/clients'
 import { useProjectsStore } from '@/stores/projects'
+import { useTasksStore } from '@/stores/tasks'
 import type { AccountAnswer } from '@/capabilities/accountAnswer'
 import type { Limits } from '@/capabilities/editableSet'
 
@@ -18,7 +19,7 @@ const workspace = (id: string, createdAt: string) => ({ id, createdAt }) as Work
 const project = (id: string, workspaceId: string, createdAt: string) =>
   ({ id, workspaceId, clientId: null, createdAt }) as Project
 
-/** Signs in and sets the plan's answer; the lists hold the two workspaces and projects. */
+/** Signs in and sets the plan's answer; the lists hold the two workspaces and projects, and no tasks. */
 export function planWith(limits: Limits, upgradeUrl: string | null = 'https://example.com/up') {
   useAccountStore().account = { endpoint: 'e', subject: 'u1', email: null, name: null }
   const answer: AccountAnswer = {
@@ -43,5 +44,6 @@ export function planWith(limits: Limits, upgradeUrl: string | null = 'https://ex
     ['p-new', project('p-new', 'w-new', '2026-01-04T00:00:00.000Z')],
   ])
   projects.allLoaded = true
+  useTasksStore().allLoaded = true
   return plan
 }

@@ -5,6 +5,7 @@ import type { IssueSource, NewTaskLink, TaskLink } from '@/storage/Repository'
 import type { NewTask, Task } from '@/domain/types'
 import { playSoundEffect } from '@/sound/soundEffects'
 import { usePlanStore } from './plan'
+import { useTasksStore } from './tasks'
 
 export const useTaskLinksStore = defineStore('taskLinks', () => {
   // A task holds any number of issues and pull requests, in either tracker,
@@ -42,7 +43,8 @@ export const useTaskLinksStore = defineStore('taskLinks', () => {
       const repo = await getRepository()
       const task = await repo.createTaskFromIssue(input, link)
       playSoundEffect('add')
-      await loadAll()
+      // the tasks too: the plan counts them, and the next create must see this one
+      await Promise.all([loadAll(), useTasksStore().loadAll()])
       return task
     } catch (e) {
       error.value = (e as Error).message
