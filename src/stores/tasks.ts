@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { usePlanStore } from '@/stores/plan'
 import { ref } from 'vue'
 import { getRepository } from '@/storage'
 import type { Repository } from '@/storage/Repository'
@@ -137,6 +138,8 @@ export const useTasksStore = defineStore('tasks', () => {
   }
 
   async function update(next: Task, baseline: Task) {
+    usePlanStore().guardTask(next.id)
+    usePlanStore().guardProject(next.projectId)
     error.value = null
     try {
       const repo = await getRepository()
@@ -212,6 +215,7 @@ export const useTasksStore = defineStore('tasks', () => {
    * group (its children become siblings there) instead of nesting deeper.
    */
   async function move(dragId: string, targetId: string, zone: 'before' | 'after' | 'group') {
+    usePlanStore().guardTask(dragId)
     const drag = lookup.value.get(dragId)
     const target = lookup.value.get(targetId)
     if (!drag || !target || drag.id === target.id) return
@@ -286,6 +290,7 @@ export const useTasksStore = defineStore('tasks', () => {
   }
 
   async function create(input: NewTask): Promise<Task> {
+    usePlanStore().guardProject(input.projectId)
     error.value = null
     try {
       const repo = await getRepository()
@@ -320,6 +325,7 @@ export const useTasksStore = defineStore('tasks', () => {
   }
 
   async function toggleDone(id: string, done: boolean) {
+    usePlanStore().guardTask(id)
     error.value = null
     try {
       const repo = await getRepository()

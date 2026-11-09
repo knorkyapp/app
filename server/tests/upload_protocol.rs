@@ -59,10 +59,10 @@ async fn no_token_is_401() {
 async fn a_protocol_outside_the_range_is_426_with_the_range() {
     for (version, error) in [
         ("4", "unsupported sync protocol; update the app"),
-        ("10", "unsupported sync protocol; update the app"),
+        ("11", "unsupported sync protocol; update the app"),
         ("four", "unsupported sync protocol; update the app"),
         (
-            "12",
+            "13",
             "the sync server is older than the app; update the server",
         ),
     ] {
@@ -71,30 +71,30 @@ async fn a_protocol_outside_the_range_is_426_with_the_range() {
         let body: Value = response.json().await.expect("a JSON body");
         assert_eq!(
             body,
-            json!({ "error": error, "minProtocol": 11, "protocol": 11 }),
+            json!({ "error": error, "minProtocol": 12, "protocol": 12 }),
             "{version}"
         );
     }
 }
 
-/// Protocol 11 is the oldest the server takes: from it on an issue may be
-/// linked to several tasks.
+/// Protocol 12 is the oldest the server takes: from it on the app knows the
+/// account's plan and its refusals.
 #[tokio::test]
-async fn protocol_11_is_accepted() {
-    assert_eq!(upload_with("11").await.status(), StatusCode::OK);
+async fn protocol_12_is_accepted() {
+    assert_eq!(upload_with("12").await.status(), StatusCode::OK);
 }
 
-/// A build before protocol 11 holds a unique index on an issue's links and
-/// cannot download a second task linked to the same issue. Its upload is
-/// refused as a whole, so nothing it sends is applied either.
+/// A build before protocol 12 does not know the account's plan: it would show
+/// a plan refusal as an unexplained lost change. Its upload is refused as a
+/// whole, so nothing it sends is applied either.
 #[tokio::test]
-async fn an_app_on_protocol_10_is_told_to_update_and_nothing_is_applied() {
+async fn an_app_on_protocol_11_is_told_to_update_and_nothing_is_applied() {
     let h = Harness::start().await;
-    let user = unique_user_id("proto-10");
+    let user = unique_user_id("proto-11");
     let device = h.device(&user, "desktop");
     let ops = json!([delete(1, "task_tags", &new_id("tt"))]);
 
-    let (status, body) = h.upload_as(&device, "10", ops).await;
+    let (status, body) = h.upload_as(&device, "11", ops).await;
 
     assert_eq!(status, StatusCode::UPGRADE_REQUIRED);
     assert_eq!(body["error"], "unsupported sync protocol; update the app");

@@ -14,6 +14,9 @@ import { groupRejections } from '@/utils/rejectionGroups'
 import { NOTHING_TO_RESTORE, PARENT_MISSING } from '@/sync/rejections'
 import CopyButton from '@/components/CopyButton.vue'
 import { createLogger } from '@/utils/log'
+import { usePlanStore } from '@/stores/plan'
+import { PLAN_REFUSED } from '@/capabilities/restorePlanRefusals'
+import { openExternal } from '@/utils/openExternal'
 
 const log = createLogger('sync')
 
@@ -59,8 +62,16 @@ const rows = computed(() =>
     }),
     details: rejectionDetails(newest),
     restorable: newest.localRow !== null,
+    // refused for the plan: a restore is refused again, so it offers the
+    // upgrade instead, after which the change comes back by itself
+    planRefused: newest.code === PLAN_REFUSED,
   })),
 )
+
+const plan = usePlanStore()
+function upgrade(): void {
+  if (plan.upgradeUrl) void openExternal(plan.upgradeUrl)
+}
 
 async function dismiss(ids: number[]): Promise<void> {
   try {
@@ -113,7 +124,16 @@ function restoreError(e: unknown): string {
         <span class="row-actions">
           <CopyButton :text="row.details" :label="$t('sync.rejections.copy')" />
           <button
-            v-if="row.restorable"
+            v-if="row.planRefused && plan.upgradeUrl"
+            type="button"
+            class="small"
+            data-test="rejection-upgrade"
+            @click="upgrade"
+          >
+            {{ $t('plan.upgrade') }}
+          </button>
+          <button
+            v-else-if="row.restorable"
             type="button"
             class="small"
             data-test="rejection-restore"

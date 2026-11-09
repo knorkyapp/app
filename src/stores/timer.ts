@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { usePlanStore } from '@/stores/plan'
 import { createCoalescingQueue } from './coalescingQueue'
 import { computed, onScopeDispose, ref } from 'vue'
 import { getRepository } from '@/storage'
@@ -448,6 +449,7 @@ export const useTimerStore = defineStore('timer', () => {
 
   /** Switch: stop all running, then start only this task. */
   async function start(taskId: string, note: string): Promise<TimeEntry> {
+    usePlanStore().guardTask(taskId) // a read-only task's timer cannot start
     error.value = null
     markLocalMutation() // opens the window; any beat already reading is now stale
     try {
@@ -474,6 +476,7 @@ export const useTimerStore = defineStore('timer', () => {
 
   /** Add a task to the running set without stopping the others. */
   async function startAlongside(taskId: string, note: string): Promise<TimeEntry> {
+    usePlanStore().guardTask(taskId)
     error.value = null
     markLocalMutation()
     try {

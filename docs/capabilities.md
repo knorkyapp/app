@@ -122,6 +122,20 @@ A key whose setting is not set is left out of the answer, not sent as `null`.
 The server never contacts either address. Without a valid token the answer is
 `401`; if the database fails it is `500`.
 
+### In the app
+
+The app reads `GET /account` after signing in, at launch and on _Check
+account_, and keeps the last answer per account, so the limits also hold
+offline (`src/stores/plan.ts`). An answer it cannot read counts as no limits.
+It computes the editable set itself (`src/capabilities/editableSet.ts`), with
+the same cases as the server (`server/tests/fixtures/editable-set.json`), and
+blocks what the server would refuse: a new workspace, client or project past
+the limit, and changes to read-only items. Each opens its upgrade window,
+which shows no price and links to `upgradeUrl`. Before a first upload it
+checks that the device's data fits; if not, nothing is uploaded until the
+account has room. Without `upgradeUrl` (a self-hosted server) the app only
+explains and offers no upgrade.
+
 ## Limits in practice
 
 A limit is checked when an uploaded change would make a row come alive: a new

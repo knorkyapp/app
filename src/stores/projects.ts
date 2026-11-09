@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { usePlanStore } from '@/stores/plan'
 import { ref } from 'vue'
 import { getRepository } from '@/storage'
 import { useTimerStore } from '@/stores/timer'
@@ -42,6 +43,7 @@ export const useProjectsStore = defineStore('projects', () => {
   }
 
   async function create(input: NewProject): Promise<Project> {
+    usePlanStore().guardCreate('project', input.workspaceId, input.clientId ?? null)
     error.value = null
     try {
       const repo = await getRepository()
@@ -69,6 +71,7 @@ export const useProjectsStore = defineStore('projects', () => {
   }
 
   async function update(project: Project, baseline: Project) {
+    usePlanStore().guardProject(project.id)
     error.value = null
     try {
       const repo = await getRepository()

@@ -143,7 +143,65 @@ const SYNC_PANEL_RESET = [
 // The first sound row on the page is "task added".
 const OWN_SOUNDS = { target: 'SoundSettingRow.vue', key: 'files' }
 
+// A Free plan for the signed-in audit account, with both links: the app's
+// plan states (src/stores/plan.ts) read it.
+const planWith = (limits) => ({
+  target: 'store:plan',
+  key: 'cached',
+  value: {
+    subject: 'audit',
+    answer: {
+      capabilities: { version: 1, label: 'Free', limits, features: [] },
+      upgradeUrl: 'https://example.com/upgrade',
+      manageUrl: 'https://example.com/manage',
+    },
+  },
+})
+const PLAN_FREE = planWith({ workspaces: 1, clients: 1, projects: 1, tasks: null })
+// nothing editable: whatever the demo data selects is read-only
+const PLAN_NONE = planWith({ workspaces: 0, clients: 0, projects: 0, tasks: null })
+
 export const STATES = [
+  {
+    name: 'plan: upgrade window',
+    route: '/settings/account',
+    signsIn: true,
+    set: [SIGNED_IN, PLAN_FREE, { target: 'store:plan', key: 'upgradeFor', value: 'client' }],
+    reset: [
+      { target: 'store:plan', key: 'upgradeFor', value: null },
+      { ...PLAN_FREE, value: null },
+      { ...SIGNED_IN, value: null },
+    ],
+  },
+  {
+    name: 'plan: data over the limit at sign-in',
+    route: '/settings/account',
+    signsIn: true,
+    set: [
+      SIGNED_IN,
+      PLAN_FREE,
+      {
+        target: 'store:plan',
+        key: 'blockedUpload',
+        value: { kinds: ['workspace', 'client', 'project'] },
+      },
+    ],
+    reset: [
+      { target: 'store:plan', key: 'blockedUpload', value: null },
+      { ...PLAN_FREE, value: null },
+      { ...SIGNED_IN, value: null },
+    ],
+  },
+  {
+    name: 'plan: read-only notice',
+    route: '/',
+    signsIn: true,
+    set: [SIGNED_IN, PLAN_NONE],
+    reset: [
+      { ...PLAN_NONE, value: null },
+      { ...SIGNED_IN, value: null },
+    ],
+  },
   {
     name: 'idle prompt',
     route: '/',

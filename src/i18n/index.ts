@@ -755,6 +755,39 @@ const en = {
     noEntries: 'No entries in this range.',
     note: 'Note',
   },
+  plan: {
+    upgradeTitle: 'This needs a paid plan',
+    allows: {
+      workspace:
+        'Your plan holds {count} workspace, and it has one. | Your plan holds {count} workspaces, and they are all in use.',
+      client:
+        'Your plan holds {count} client, and it has one. | Your plan holds {count} clients, and they are all in use.',
+      project:
+        'Your plan holds {count} project, and it has one. | Your plan holds {count} projects, and they are all in use.',
+    },
+    readOnlyExplained:
+      'This is read-only on your plan: you can see it, its time still counts in reports and exports, and you can archive or delete it, but not change it.',
+    paidRemoves: 'A paid plan removes the limit, and everything becomes editable at once.',
+    askAdmin: "Your server's limits are set by whoever runs it.",
+    stillLimited:
+      'Your plan has not changed yet. After paying it can take a minute; try again then.',
+    upgrade: 'Upgrade',
+    upgraded: "I've upgraded",
+    notNow: 'Not now',
+    overLimitTitle: 'This data needs a paid plan',
+    overLimitIntro: "This device holds more than your account's plan allows: too many {what}.",
+    overLimitSafe:
+      'Nothing has been uploaded and nothing is deleted. Upgrade to sync it, or keep working on this device without syncing.',
+    overLimitNotNow: 'Not now: sign out',
+    kinds: { workspace: 'workspaces', client: 'clients', project: 'projects' },
+    readOnly: 'Read-only on your plan',
+    readOnlyHint: 'You can archive or delete it. A paid plan makes it editable again.',
+    rowLabel: 'Plan',
+    rowHint: 'What your account may hold and use.',
+    unnamed: 'Your plan',
+    manage: 'Manage subscription',
+    checkAgain: 'Check again',
+  },
   settings: {
     title: 'Settings',
     nav: {
@@ -1582,6 +1615,7 @@ const en = {
         schemaUpdate: 'discarded when the database was rebuilt for an update',
         taskHoldsNoTime: 'this task is a to-do, and a to-do holds no time',
         taskTypeFixed: 'a task keeps the type it was created with',
+        paidPlan: 'needs a paid plan',
       },
       dismiss: 'Dismiss',
       copy: 'Copy details',
@@ -2527,6 +2561,42 @@ const de: typeof en = {
     noEntries: 'Keine Einträge in diesem Zeitraum.',
     note: 'Notiz',
   },
+  plan: {
+    upgradeTitle: 'Dafür braucht es einen bezahlten Tarif',
+    allows: {
+      workspace:
+        'Dein Tarif umfasst {count} Arbeitsbereich, und den gibt es schon. | Dein Tarif umfasst {count} Arbeitsbereiche, und alle sind belegt.',
+      client:
+        'Dein Tarif umfasst {count} Kunden, und den gibt es schon. | Dein Tarif umfasst {count} Kunden, und alle sind belegt.',
+      project:
+        'Dein Tarif umfasst {count} Projekt, und das gibt es schon. | Dein Tarif umfasst {count} Projekte, und alle sind belegt.',
+    },
+    readOnlyExplained:
+      'In deinem Tarif ist das nur lesbar: Du siehst es, seine Zeit zählt weiter in Berichten und Exporten, und du kannst es archivieren oder löschen, aber nicht ändern.',
+    paidRemoves:
+      'Ein bezahlter Tarif hebt die Grenze auf, und alles ist sofort wieder bearbeitbar.',
+    askAdmin: 'Die Grenzen deines Servers legt fest, wer ihn betreibt.',
+    stillLimited:
+      'Dein Tarif hat sich noch nicht geändert. Nach dem Bezahlen kann es eine Minute dauern; versuch es dann noch einmal.',
+    upgrade: 'Upgraden',
+    upgraded: 'Ich habe upgegradet',
+    notNow: 'Jetzt nicht',
+    overLimitTitle: 'Für diese Daten braucht es einen bezahlten Tarif',
+    overLimitIntro:
+      'Auf diesem Gerät ist mehr, als der Tarif deines Kontos erlaubt: zu viele {what}.',
+    overLimitSafe:
+      'Nichts wurde hochgeladen, nichts wird gelöscht. Upgrade, um es zu synchronisieren, oder arbeite auf diesem Gerät ohne Synchronisierung weiter.',
+    overLimitNotNow: 'Jetzt nicht: abmelden',
+    kinds: { workspace: 'Arbeitsbereiche', client: 'Kunden', project: 'Projekte' },
+    readOnly: 'In deinem Tarif nur lesbar',
+    readOnlyHint:
+      'Du kannst es archivieren oder löschen. Ein bezahlter Tarif macht es wieder bearbeitbar.',
+    rowLabel: 'Tarif',
+    rowHint: 'Was dein Konto enthalten und nutzen darf.',
+    unnamed: 'Dein Tarif',
+    manage: 'Abo verwalten',
+    checkAgain: 'Erneut prüfen',
+  },
   settings: {
     title: 'Einstellungen',
     nav: {
@@ -3371,6 +3441,7 @@ const de: typeof en = {
         schemaUpdate: 'verworfen, als die Datenbank für ein Update neu aufgebaut wurde',
         taskHoldsNoTime: 'diese Aufgabe ist ein To-do und erfasst keine Zeit',
         taskTypeFixed: 'eine Aufgabe behält die Art, mit der sie angelegt wurde',
+        paidPlan: 'braucht einen bezahlten Tarif',
       },
       dismiss: 'Ausblenden',
       copy: 'Details kopieren',

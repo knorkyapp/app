@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { usePlanStore } from '@/stores/plan'
 import { ref } from 'vue'
 import { getRepository } from '@/storage'
 import { useTimerStore } from '@/stores/timer'
@@ -41,6 +42,7 @@ export const useClientsStore = defineStore('clients', () => {
   }
 
   async function create(input: NewClient) {
+    usePlanStore().guardCreate('client', input.workspaceId)
     error.value = null
     try {
       const repo = await getRepository()
@@ -56,6 +58,7 @@ export const useClientsStore = defineStore('clients', () => {
   // `baseline` is what the caller loaded before editing - never `client`, or
   // nothing is written (same contract as `useTasksStore`'s `update`).
   async function update(client: ClientUpdate, baseline: Client) {
+    usePlanStore().guardClient(client.id)
     error.value = null
     try {
       const repo = await getRepository()
