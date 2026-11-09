@@ -65,7 +65,6 @@ import { OWNER_SILENCE_MS } from './sql/entries'
 import { BACKUP_UNAVAILABLE } from './sql/tableDump'
 import { checkMinutes } from './sql/workingDays'
 import { createMemoryTaskFields } from './memoryTaskFields'
-import { IssueAlreadyLinkedError } from './linkErrors'
 import { defaultProjectId } from '@/domain/defaultProject'
 import { DEFAULT_TASK_TYPE, tracksTime } from '@/domain/taskTypes'
 import { TaskHoldsNoTimeError } from './taskTypeErrors'
@@ -224,6 +223,9 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
   }
   // by row id, in the order they were made; a task holds any number
   const taskLinks = new Map<string, TaskLink>()
+  /** Every task's link to one issue, in the order they were made. */
+  const linksOfIssue = (source: IssueSource, externalId: string): TaskLink[] =>
+    [...taskLinks.values()].filter((l) => l.source === source && l.externalId === externalId)
   const tags = new Map<string, Tag>()
   // Goal ids this repository has seen removed, per client. `replaceGoals` in
   // The SQL adapter soft-deletes the row and keeps it, which is what lets its
@@ -996,15 +998,9 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
     },
 
     // ---- task links ----
+    // An issue may be linked to several tasks: the screen warns, storage never refuses.
     async createTaskFromIssue(input: NewTask, link: NewTaskLink) {
       const v = newTaskLinkSchema.parse(link)
-      // one issue maps to one task: check before creating, so a rejected link
-      // never leaves an orphan task behind (the SQL adapter does this in a transaction)
-      for (const existing of taskLinks.values()) {
-        if (existing.source === v.source && existing.externalId === v.externalId) {
-          throw new IssueAlreadyLinkedError(v.identifier ?? v.externalId, existing.taskId)
-        }
-      }
       const task = await this.createTask(input)
       const created = {
         id: taskLinkRowId(task.id, v.source, v.externalId),
@@ -1015,20 +1011,17 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       taskLinks.set(created.id, created)
       return task
     },
-    /** The same link, made for a task that already exists — the one-issue-one-task
-     *  rule is enforced here too, since nothing else stands between the two paths. */
+    /** The same link, made for a task that already exists. Only the same issue
+     *  on the same task is refused, as the SQL adapter's primary key does. */
     async linkTask(taskId: string, link: NewTaskLink) {
       const v = newTaskLinkSchema.parse(link)
       if (!tasks.has(taskId)) throw new Error(`task ${taskId} not found`)
-      // the issue's holder first, as the SQL adapter checks: it is the refusal
-      // that can offer the user somewhere to go
-      for (const existing of taskLinks.values()) {
-        if (existing.source === v.source && existing.externalId === v.externalId) {
-          throw new IssueAlreadyLinkedError(v.identifier ?? v.externalId, existing.taskId)
-        }
+      const id = taskLinkRowId(taskId, v.source, v.externalId)
+      if (taskLinks.has(id)) {
+        throw new Error(`task ${taskId} is already linked to ${v.identifier ?? v.externalId}`)
       }
       const created = {
-        id: taskLinkRowId(taskId, v.source, v.externalId),
+        id,
         taskId,
         ...v,
         linkedAt: clock.nowIso(),
@@ -1040,35 +1033,35 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       for (const l of taskLinks.values()) if (l.taskId === taskId) return l
       return null
     },
+    /** The issue's first link, in the order they were made. */
     async getTaskLinkByExternal(source: IssueSource, externalId: string) {
-      for (const l of taskLinks.values()) {
-        if (l.source === source && l.externalId === externalId) return l
-      }
-      return null
+      return linksOfIssue(source, externalId)[0] ?? null
     },
     async listTaskLinks() {
       return [...taskLinks.values()]
     },
+    // An issue's details and status belong to the issue: every task's link to it changes.
     async setTaskLinkDetails(source: IssueSource, externalId: string, details: TaskLinkDetails) {
       const d = taskLinkDetailsSchema.parse(details)
-      const own = await this.getTaskLinkByExternal(source, externalId)
-      if (!own) throw new Error(`no task is linked to ${source} issue ${externalId}`)
-      const updated = { ...own, ...d }
-      taskLinks.set(updated.id, updated)
-      return updated
+      const own = linksOfIssue(source, externalId)
+      if (!own.length) throw new Error(`no task is linked to ${source} issue ${externalId}`)
+      const updated = own.map((l) => ({ ...l, ...d }))
+      for (const l of updated) taskLinks.set(l.id, l)
+      return updated[0]
     },
     async setTaskLinkStatuses(updates: TaskLinkStatusUpdate[]) {
       const valid = validStatusUpdates(updates)
       const changes: TaskLinkStatusChange[] = []
       for (const u of valid) {
-        const own = await this.getTaskLinkByExternal(u.source, u.externalId)
-        if (!own || (own.status === u.status && own.statusName === u.statusName)) continue
-        const updated = { ...own, status: u.status, statusName: u.statusName }
-        taskLinks.set(updated.id, updated)
-        changes.push({
-          link: updated,
-          previous: { status: own.status, statusName: own.statusName },
-        })
+        for (const own of linksOfIssue(u.source, u.externalId)) {
+          if (own.status === u.status && own.statusName === u.statusName) continue
+          const updated = { ...own, status: u.status, statusName: u.statusName }
+          taskLinks.set(updated.id, updated)
+          changes.push({
+            link: updated,
+            previous: { status: own.status, statusName: own.statusName },
+          })
+        }
       }
       return changes
     },

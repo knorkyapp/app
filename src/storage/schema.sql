@@ -137,7 +137,8 @@ CREATE TABLE IF NOT EXISTS breaks (
 );
 
 -- A task's link to an issue (or pull request) in an external tracker. A task
--- holds any number of them; an issue belongs to one task. `id` is derived,
+-- holds any number of them, and an issue may be linked to several tasks.
+-- `id` is derived,
 -- never random: "task:source:external_id" (links made before several were
 -- allowed keep "task:source"). Two devices linking the same issue to the same
 -- task produce the same id, so the second write is an update rather than a
@@ -160,8 +161,8 @@ CREATE TABLE IF NOT EXISTS task_links (
   status_name TEXT,
   _extra      TEXT
 );
-CREATE UNIQUE INDEX IF NOT EXISTS idx_task_links_external
-  ON task_links(source, external_id);
+-- One issue may be linked to several tasks: the app warns, never refuses.
+CREATE INDEX IF NOT EXISTS idx_task_links_external ON task_links(source, external_id);
 CREATE INDEX IF NOT EXISTS idx_task_links_task ON task_links(task_id);
 
 CREATE TABLE IF NOT EXISTS tags (

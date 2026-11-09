@@ -912,7 +912,7 @@ const en = {
       'Imported {clients} clients, {projects} projects, {tasks} tasks and {entries} time entries.',
     importFailed: 'Import failed: {error}',
     importLinksSkipped:
-      'Imported, but {count} task(s) kept no issue link — the issue no longer exists, or another task is already linked to it.',
+      'Imported, but {count} task(s) kept no issue link — the issue no longer exists, or the tracker could not be asked.',
     importLinksPending:
       '{count} task(s) keep their issue link, but the issue name and address are not fetched yet. That happens on its own once Linear or GitHub is connected under Integrations.',
     importContinue: 'Continue',
@@ -1261,8 +1261,9 @@ const en = {
     errorNetwork: 'Could not reach {name}.',
     errorApi: '{name} returned an error: {message}',
     addFailed: 'Could not add the issue: {message}',
-    alreadyLinked: '{issue} is already linked to the task “{task}”.',
-    alreadyLinkedElsewhere: '{issue} is already linked to another task.',
+    alsoLinked: '{issue} is also linked to the task “{task}”.',
+    alsoLinkedElsewhere: '{issue} is also linked to another task.',
+    alsoLinkedMany: '{issue} is also linked to {count} other tasks.',
     taskAlreadyLinked: 'This task is already linked to {issue}.',
     loadFailed: 'Could not load Issues: {message}',
     // the app's categories of an issue's state, for its badge icon
@@ -2686,7 +2687,7 @@ const de: typeof en = {
       '{clients} Kunden, {projects} Projekte, {tasks} Aufgaben und {entries} Zeiteinträge importiert.',
     importFailed: 'Import fehlgeschlagen: {error}',
     importLinksSkipped:
-      'Importiert, aber {count} Aufgabe(n) ohne Issue-Verknüpfung — das Issue gibt es nicht mehr, oder eine andere Aufgabe ist schon damit verknüpft.',
+      'Importiert, aber {count} Aufgabe(n) ohne Issue-Verknüpfung — das Issue gibt es nicht mehr, oder der Tracker war nicht erreichbar.',
     importLinksPending:
       '{count} Aufgabe(n) behalten ihre Issue-Verknüpfung, aber Name und Adresse des Issues sind noch nicht abgerufen. Das passiert von selbst, sobald Linear oder GitHub unter Integrationen verbunden ist.',
     importContinue: 'Weiter',
@@ -3039,8 +3040,9 @@ const de: typeof en = {
     errorNetwork: '{name} ist nicht erreichbar.',
     errorApi: '{name} meldet einen Fehler: {message}',
     addFailed: 'Issue konnte nicht hinzugefügt werden: {message}',
-    alreadyLinked: '{issue} ist bereits mit der Aufgabe „{task}“ verknüpft.',
-    alreadyLinkedElsewhere: '{issue} ist bereits mit einer anderen Aufgabe verknüpft.',
+    alsoLinked: '{issue} ist auch mit der Aufgabe „{task}“ verknüpft.',
+    alsoLinkedElsewhere: '{issue} ist auch mit einer anderen Aufgabe verknüpft.',
+    alsoLinkedMany: '{issue} ist auch mit {count} anderen Aufgaben verknüpft.',
     taskAlreadyLinked: 'Diese Aufgabe ist bereits mit {issue} verknüpft.',
     loadFailed: 'Issues konnten nicht geladen werden: {message}',
     status: {

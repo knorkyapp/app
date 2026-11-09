@@ -1054,6 +1054,24 @@ describe('IssuesView', () => {
     expect(wrapper.find('[data-test="issue-error"]').text()).toContain('token')
   })
 
+  // storage takes a second task for one issue: the panel must not send it twice
+  it('makes one task from a double click', async () => {
+    const wrapper = await mountPage(provider(), pinia)
+    await wrapper.find('[data-test="issue-search"]').setValue('login')
+    await vi.advanceTimersByTimeAsync(300)
+    await flushPromises()
+
+    const btn = wrapper.find('[data-test="issue-add"]')
+    // No `await` between the two triggers: both dispatch before Vue re-renders
+    // the disabled state, as an impatient double-click does.
+    await Promise.all([btn.trigger('click'), btn.trigger('click')])
+    await flushPromises()
+
+    const repo = await getRepository()
+    expect(await repo.listTasks({ includeDone: true })).toHaveLength(1)
+    expect(wrapper.find('[data-test="issue-add-warning"]').exists()).toBe(false)
+  })
+
   it('reports a failed Add instead of swallowing it', async () => {
     const wrapper = await mountPage(provider(), pinia)
     await wrapper.find('[data-test="issue-search"]').setValue('login')
@@ -1061,35 +1079,18 @@ describe('IssuesView', () => {
     await flushPromises()
 
     const repo = await getRepository()
-    // Simulate two Add clicks racing the repository's own duplicate-link check
-    // (the scenario a fast double-click or a slow network round trip produces):
-    // the first genuinely creates the task+link, and the second rejects, as the
-    // repository does for a real duplicate.
-    const original = repo.createTaskFromIssue.bind(repo)
-    const spy = vi.spyOn(repo, 'createTaskFromIssue')
-    spy.mockImplementationOnce(original)
-    spy.mockImplementationOnce(() =>
-      Promise.reject(new Error('issue ENG-214 is already linked to task t1')),
-    )
-
-    const btn = wrapper.find('[data-test="issue-add"]')
-    // No `await` between the two triggers: both dispatch before Vue re-renders
-    // the disabled state, reproducing an impatient double-click that reaches
-    // the store twice.
-    const first = btn.trigger('click')
-    const second = btn.trigger('click')
-    await Promise.all([first, second])
+    vi.spyOn(repo, 'createTaskFromIssue').mockRejectedValueOnce(new Error('disk full'))
+    await wrapper.find('[data-test="issue-add"]').trigger('click')
     await flushPromises()
 
-    expect(wrapper.find('[data-test="issue-add-error"]').text()).toContain('already linked')
-
-    const tasks = await repo.listTasks({ includeDone: true })
-    expect(tasks).toHaveLength(1)
+    expect(wrapper.find('[data-test="issue-add-error"]').text()).toContain(
+      'Could not add the issue: disk full',
+    )
   })
 
-  // the link came by sync, after the panel read its links: it offers an Add
-  // the repository then refuses
-  it('names and opens the task that already holds the issue', async () => {
+  // the link came by sync, after the panel read its links: it offers an Add,
+  // which makes the task and says the issue is on another one too
+  it('adds the task and names the other task holding the issue', async () => {
     const wrapper = await mountPage(provider(), pinia)
     await wrapper.find('[data-test="issue-search"]').setValue('login')
     await vi.advanceTimersByTimeAsync(300)
@@ -1106,10 +1107,10 @@ describe('IssuesView', () => {
     await wrapper.find('[data-test="issue-add"]').trigger('click')
     await flushPromises()
 
-    expect(wrapper.find('[data-test="issue-add-error"]').text()).toContain(
-      'ENG-214 is already linked to the task “Log-in fix”.',
+    expect(await repo.listTasks({ includeDone: true })).toHaveLength(2)
+    expect(wrapper.find('[data-test="issue-add-warning"]').text()).toContain(
+      'ENG-214 is also linked to the task “Log-in fix”.',
     )
-    // the links were read again: the row now says what is true
     expect(wrapper.find('[data-test="issue-added"]').exists()).toBe(true)
     await wrapper.find('[data-test="link-refusal-open"]').trigger('click')
     await flushPromises()

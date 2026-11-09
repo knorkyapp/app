@@ -45,7 +45,7 @@ async function link(pull: ExternalIssue): Promise<void> {
     pulls.value = pulls.value.filter((p) => p.externalId !== pull.externalId)
     if (!pulls.value.length) emit('done')
   } catch (err) {
-    const said = await refusal.describe(err, 'taskInfo.connectFailed')
+    const said = refusal.describe(err, 'taskInfo.connectFailed')
     message.value = said.message
     holderId.value = said.taskId
   }

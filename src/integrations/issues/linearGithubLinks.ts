@@ -1,5 +1,5 @@
 // Carries the GitHub pull requests and issues a Linear issue is connected to
-// (Linear's GitHub integration attaches their pages to it) over to the task
+// (Linear's GitHub integration attaches their pages to it) over to the tasks
 // holding that Linear issue, as links of their own. Runs with the status sync,
 // which reads the attached pages along with the states.
 //
@@ -7,7 +7,6 @@
 // off again stays off, rather than coming back with the next sync.
 
 import type { NewTaskLink, Repository, TaskLink } from '@/storage/Repository'
-import { IssueAlreadyLinkedError } from '@/storage/linkErrors'
 
 /** Which `linearId>githubKey` pairs were carried over already. Device-local. */
 export interface CarriedStore {
@@ -47,47 +46,81 @@ export function githubLinkFromUrl(
 const sameKey = (githubKey: string) => githubKey.toLowerCase()
 const pairOf = (linearId: string, githubKey: string) => `${linearId}>${sameKey(githubKey)}`
 
-/** Links what is new, and returns the links it made. */
+/** The tasks holding each issue of one tracker, by `key` of its id. */
+function holdersOf(
+  all: TaskLink[],
+  source: TaskLink['source'],
+  key: (externalId: string) => string,
+): Map<string, Set<string>> {
+  const holders = new Map<string, Set<string>>()
+  for (const l of all) {
+    if (l.source !== source) continue
+    const k = key(l.externalId)
+    holders.set(k, (holders.get(k) ?? new Set()).add(l.taskId))
+  }
+  return holders
+}
+
+/**
+ * Links what is new, and returns the links it made. Several tasks may hold
+ * one Linear issue: each of them gets its pages.
+ */
 export async function carryGithubLinks(input: CarryInput): Promise<TaskLink[]> {
   const { repo } = input
   const all = await repo.listTaskLinks()
-  const linearHolder = new Map(
-    all.filter((l) => l.source === 'linear').map((l) => [l.externalId, l.taskId]),
-  )
-  const githubHolder = new Map(
-    all.filter((l) => l.source === 'github').map((l) => [sameKey(l.externalId), l.taskId]),
-  )
+  const linearHolders = holdersOf(all, 'linear', (id) => id)
+  const githubHolders = holdersOf(all, 'github', sameKey)
   // what a Linear issue no task holds any more carried is of no use to keep
   const stored = await input.carried.load()
-  const carried = new Set(stored.filter((p) => linearHolder.has(p.split('>')[0])))
+  const carried = new Set(stored.filter((p) => linearHolders.has(p.split('>')[0])))
   const before = carried.size
   const pruned = before !== stored.length
   const added: TaskLink[] = []
 
   for (const report of input.reports) {
-    const taskId = linearHolder.get(report.externalId)
-    if (!taskId) continue
+    const tasks = [...(linearHolders.get(report.externalId) ?? [])]
+    if (!tasks.length) continue
     for (const url of report.attachedUrls ?? []) {
       const link = githubLinkFromUrl(url)
       if (!link) continue
       const pair = pairOf(report.externalId, link.externalId)
       if (carried.has(pair)) continue
-      const holder = githubHolder.get(sameKey(link.externalId))
-      // on this task already, by hand or from another device: nothing to do
-      if (holder === taskId) carried.add(pair)
-      // another task's: left there, and not remembered, should it let go
-      if (holder !== undefined) continue
-      try {
-        const created = await repo.linkTask(taskId, { ...link, status: null, statusName: null })
-        added.push(created)
-        githubHolder.set(sameKey(link.externalId), taskId)
-        carried.add(pair)
-      } catch (err) {
-        // taken since the list was read: the same as another task's
-        if (!(err instanceof IssueAlreadyLinkedError)) throw err
+      const held = githubHolders.get(sameKey(link.externalId)) ?? new Set<string>()
+      // a task that does not hold the Linear issue has it: left there, and not
+      // remembered, should it let go
+      if ([...held].some((id) => !tasks.includes(id))) continue
+      for (const taskId of tasks) {
+        // on this task already, by hand or from another device: nothing to do
+        if (held.has(taskId)) continue
+        const made = await linkUnlessThere(repo, taskId, link)
+        if (made) added.push(made)
+        held.add(taskId)
       }
+      githubHolders.set(sameKey(link.externalId), held)
+      carried.add(pair)
     }
   }
   if (pruned || carried.size !== before) await input.carried.save([...carried])
   return added
+}
+
+/** Links the page to the task; null when the task got it since the list was read. */
+async function linkUnlessThere(
+  repo: Repository,
+  taskId: string,
+  link: NonNullable<ReturnType<typeof githubLinkFromUrl>>,
+): Promise<TaskLink | null> {
+  try {
+    return await repo.linkTask(taskId, { ...link, status: null, statusName: null })
+  } catch (err) {
+    const now = await repo.listTaskLinks()
+    const there = now.some(
+      (l) =>
+        l.taskId === taskId &&
+        l.source === 'github' &&
+        sameKey(l.externalId) === sameKey(link.externalId),
+    )
+    if (there) return null
+    throw err
+  }
 }
