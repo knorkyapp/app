@@ -77,6 +77,10 @@ const SIGNED_IN = {
   name: 'A',
 }
 
+function enableCalls() {
+  return calls.filter((c) => c.cmd === 'sync_enable').map((c) => c.args?.choice)
+}
+
 async function freshStore() {
   const { useAccountStore } = await import('./account')
   return useAccountStore()
@@ -634,10 +638,6 @@ describe('account store', () => {
   })
 
   describe('the first sync after sign-in', () => {
-    function enableCalls() {
-      return calls.filter((c) => c.cmd === 'sync_enable').map((c) => c.args?.choice)
-    }
-
     it.each([
       // [alreadyEnabled, localRows, serverHasData, switched, decision]
       [true, 5, true, false, 'connect'],
@@ -875,6 +875,42 @@ describe('account store', () => {
       await account.turnOnSync()
 
       expect(enableCalls()).toEqual(['discard'])
+    })
+  })
+
+  describe('a first upload held back for the plan', () => {
+    const BLOCKED = settingKey('plan.blockedUpload')
+
+    async function heldBack() {
+      answers.auth_status = SIGNED_IN
+      answers.auth_sign_out = null
+      const account = await freshStore()
+      await account.load()
+      const { usePlanStore } = await import('./plan')
+      const plan = usePlanStore()
+      // as a relaunch finds it: the setting is kept, the window's state is not
+      store[BLOCKED] = { subject: SIGNED_IN.subject }
+      return { account, plan }
+    }
+
+    it('is forgotten once the sync starts another way', async () => {
+      const { account, plan } = await heldBack()
+      plan.blockedUpload = { kinds: ['workspace'], resume: async () => {}, subject: 'user-1' }
+
+      await account.turnOnSync() // the device already syncs: it connects
+
+      expect(enableCalls()).toEqual(['connect'])
+      expect(store[BLOCKED]).toBeNull()
+      expect(plan.blockedUpload).toBeNull()
+    })
+
+    it('is forgotten on signing out', async () => {
+      const { account } = await heldBack()
+
+      await account.signOut()
+
+      expect(account.signedIn).toBe(false)
+      expect(store[BLOCKED]).toBeNull()
     })
   })
 
