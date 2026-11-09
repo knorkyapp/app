@@ -546,9 +546,11 @@ describe('planStore, answers that arrive late or not at all', () => {
     await vi.waitFor(() => expect(replies).toHaveLength(2))
 
     replies[0](answer(FREE))
-    await older
+    await new Promise((r) => setTimeout(r, 20)) // the older request is done
     expect(plan.checking).toBe(true)
     replies[1](answer(PLUS))
+    // the older check waits for the newer one and reports its answer
+    expect((await older)?.capabilities.limits).toEqual(PLUS)
     await newer
     expect(plan.checking).toBe(false)
     expect(plan.limits).toEqual(PLUS)
@@ -593,6 +595,44 @@ describe('planStore, answers that arrive late or not at all', () => {
 
     expect(plan.cached).toBeNull()
     expect(plan.limits).toEqual({ workspaces: null, clients: null, projects: null, tasks: null })
+  })
+
+  describe('a check that starts while the first upload is asking', () => {
+    it('holds the upload over the limit by the newer answer', async () => {
+      await overTheLimit()
+      const plan = usePlanStore()
+      const replies = heldAnswers()
+      const fits = plan.fitsBeforeUpload(async () => {})
+      await vi.waitFor(() => expect(replies).toHaveLength(1))
+      const again = plan.check() // "Check again" in Settings
+      await vi.waitFor(() => expect(replies).toHaveLength(2))
+
+      replies[0](answer(FREE)) // the older answer arrives first
+      await new Promise((r) => setTimeout(r, 20)) // long enough for the upload to go ahead
+      replies[1](answer(FREE))
+      await again
+
+      expect(await fits).toBe(false)
+      expect(plan.blockedUpload?.kinds).toEqual(['workspace'])
+    })
+
+    it('holds it as unread when the newer request fails', async () => {
+      await overTheLimit()
+      const plan = usePlanStore()
+      const replies = heldAnswers()
+      const fits = plan.fitsBeforeUpload(async () => {})
+      await vi.waitFor(() => expect(replies).toHaveLength(1))
+      const again = plan.check()
+      await vi.waitFor(() => expect(replies).toHaveLength(2))
+
+      replies[0](answer(FREE))
+      await new Promise((r) => setTimeout(r, 20)) // long enough for the upload to go ahead
+      replies[1](new Error('offline'))
+      await again
+
+      expect(await fits).toBe(false)
+      expect(plan.blockedUpload?.kinds).toEqual([])
+    })
   })
 
   it('holds back a first upload while the plan cannot be read', async () => {

@@ -36,6 +36,12 @@ interface Cached {
   answer: AccountAnswer
 }
 
+/** A check's result: the answer in hand, and whether the server could not be asked. */
+interface Outcome {
+  answer: AccountAnswer | null
+  failed: boolean
+}
+
 interface BlockedUpload {
   /** What is over the limit; none when the plan could not be read. */
   kinds: LimitedKind[]
@@ -78,6 +84,7 @@ export const usePlanStore = defineStore('plan', () => {
   const blockedUpload = ref<BlockedUpload | null>(null)
   // Checks may overlap: only the newest one keeps its answer.
   let requests = 0
+  let newest: Promise<Outcome> | null = null
 
   /** The answer for whoever is signed in now; never another account's. */
   const answer = computed<AccountAnswer | null>(() => {
@@ -126,10 +133,23 @@ export const usePlanStore = defineStore('plan', () => {
   }
 
   /** `check`, also saying whether the server could not be asked or did not answer. */
-  async function ask(): Promise<{ answer: AccountAnswer | null; failed: boolean }> {
+  async function ask(): Promise<Outcome> {
     const subject = account.account?.subject
     if (!subject) return { answer: null, failed: false }
-    const mine = ++requests
+    let current = request(subject, ++requests)
+    newest = current
+    let outcome = await current
+    // A check that started meanwhile has the newest word: its outcome is the
+    // caller's too, so an older one never reads as "no limits" on its own.
+    while (newest !== current) {
+      current = newest
+      outcome = await current
+    }
+    return outcome
+  }
+
+  /** One GET /account; only the newest request keeps what it reads. */
+  async function request(subject: string, mine: number): Promise<Outcome> {
     checking.value = true
     try {
       const api = await accountApi()
