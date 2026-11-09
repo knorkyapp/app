@@ -5,6 +5,8 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+## 0.8.0 — 2026-11-09
+
 - Signed in, the app shows your account's plan under Settings → Account, with
   a link to upgrade or to manage your subscription. When your plan does not
   cover something, such as a second workspace, client or project, the app
