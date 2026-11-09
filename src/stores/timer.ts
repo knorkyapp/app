@@ -8,6 +8,8 @@ import { useTasksStore } from './tasks'
 import { useBreaksStore } from './breaks'
 import { useDeviceStore } from './device'
 import { tracksTime } from '@/domain/taskTypes'
+import { i18n } from '@/i18n'
+import { TaskHoldsNoTimeError } from '@/storage/taskTypeErrors'
 import { settingKey } from '@/config/app'
 import { OWNER_SILENCE_MS } from '@/storage/sql/entries'
 import { clockNow, onClockOffsetChange } from '@/utils/clock'
@@ -120,6 +122,12 @@ function loadLastSet(): string[] {
   } catch {
     return []
   }
+}
+
+/** The text shown for a failed timer action; a refused to-do gets a translated one. */
+function describeError(e: unknown): string {
+  if (e instanceof TaskHoldsNoTimeError) return i18n.global.t('errors.taskHoldsNoTime')
+  return (e as Error).message
 }
 
 export const useTimerStore = defineStore('timer', () => {
@@ -423,7 +431,7 @@ export const useTimerStore = defineStore('timer', () => {
       // Left false: a failed load has not actually established what this
       // device owns, and letting discover() proceed on that basis would be
       // the same unordered-read race this flag exists to prevent.
-      error.value = (e as Error).message
+      error.value = describeError(e)
     }
   }
 
@@ -459,7 +467,7 @@ export const useTimerStore = defineStore('timer', () => {
       telemetry.track('timer_started', { alongside: false })
       return entry
     } catch (e) {
-      error.value = (e as Error).message
+      error.value = describeError(e)
       throw e
     }
   }
@@ -491,7 +499,7 @@ export const useTimerStore = defineStore('timer', () => {
       telemetry.track('timer_started', { alongside: true })
       return entry
     } catch (e) {
-      error.value = (e as Error).message
+      error.value = describeError(e)
       throw e
     }
   }
@@ -521,7 +529,7 @@ export const useTimerStore = defineStore('timer', () => {
       // stopping one task ends it — drop it from the resume set (don't restart it)
       rememberRunningSet(runningEntries.value.map((e) => e.taskId))
     } catch (e) {
-      error.value = (e as Error).message
+      error.value = describeError(e)
       throw e
     }
   }
@@ -555,7 +563,7 @@ export const useTimerStore = defineStore('timer', () => {
       runningEntries.value = runningEntries.value.filter((e) => !stopped.has(e.id))
       markLocalMutation()
     } catch (e) {
-      error.value = (e as Error).message
+      error.value = describeError(e)
       throw e
     }
   }
@@ -681,7 +689,7 @@ export const useTimerStore = defineStore('timer', () => {
       markLocalMutation()
       return mine
     } catch (e) {
-      error.value = (e as Error).message
+      error.value = describeError(e)
       throw e
     }
   }

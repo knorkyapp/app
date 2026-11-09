@@ -389,6 +389,50 @@ describe('importing the same backup again', () => {
     expect(created?.taskType).toBe('timed')
   })
 
+  async function importIntoTodoProject(
+    setup: (repo: ReturnType<typeof createMemoryAdapter>, projectId: string) => Promise<void>,
+  ) {
+    const repo = createMemoryAdapter()
+    const client = await repo.createClient({ workspaceId: 'w1', name: 'Acme', color: '#66BB6A' })
+    const project = await repo.createProject({
+      workspaceId: 'w1',
+      clientId: client.id,
+      name: 'Frontend',
+      color: '#66BB6A',
+    })
+    await setup(repo, project.id)
+    await importSuperProductivity(repo, raw, 'w1')
+    return repo
+  }
+
+  it('does not merge into a to-do of the same title', async () => {
+    const repo = await importIntoTodoProject(async (r, projectId) => {
+      await r.createTask({ projectId, title: 'Build UI', taskType: 'todo' })
+    })
+    const tasks = (await repo.listTasks({ includeDone: true })).filter(
+      (t) => t.title === 'Build UI',
+    )
+    expect(tasks.map((t) => t.taskType).sort()).toEqual(['timed', 'todo'])
+    const timed = tasks.find((t) => t.taskType === 'timed')!
+    expect(await repo.listEntriesByTask(timed.id)).not.toHaveLength(0)
+  })
+
+  it('does not merge into a to-do linked to the same issue', async () => {
+    const repo = await importIntoTodoProject(async (r, projectId) => {
+      const todo = await r.createTask({ projectId, title: 'Renamed', taskType: 'todo' })
+      await r.linkTask(todo.id, {
+        source: 'linear',
+        externalId: '00000000-0000-4000-8000-000000000042',
+        identifier: 'ENG-1',
+        url: 'https://linear.app/x/issue/ENG-1',
+      })
+    })
+    const tasks = await repo.listTasks({ includeDone: true })
+    const timed = tasks.find((t) => t.title === 'Build UI')!
+    expect(timed.taskType).toBe('timed')
+    expect(await repo.listEntriesByTask(timed.id)).not.toHaveLength(0)
+  })
+
   /** The usual way a link appears: the backup was imported before the issue was linked. */
   it('links a task an earlier import wrote without its issue', async () => {
     const repo = createMemoryAdapter()

@@ -7,6 +7,8 @@ import { useTasksStore } from './tasks'
 import { useDeviceStore } from './device'
 import { useTimerControls } from '@/composables/useTimerControls'
 import { settingKey } from '@/config/app'
+import { i18n } from '@/i18n'
+import { TaskHoldsNoTimeError } from '@/storage/taskTypeErrors'
 
 // This device's id, as the mocked Tauri command would answer it. Every timer
 // path that starts a running entry reads this through the device store, so
@@ -230,6 +232,18 @@ describe('timerStore', () => {
       await repo.listEntries({ from: '2000-01-01T00:00:00.000Z', to: '2100-01-01T00:00:00.000Z' })
     ).find((e) => e.id === started!.id)
     expect(old?.endTime).toBe(idleStart)
+  })
+
+  it('a refused start on a to-do shows translated text', async () => {
+    const repo = await getRepository()
+    const a = await seedTask()
+    await (repo as MemoryRepository).setTaskType(a, 'todo')
+    const timer = useTimerStore()
+
+    await expect(timer.start(a, '')).rejects.toBeInstanceOf(TaskHoldsNoTimeError)
+
+    expect(timer.error).toBe(i18n.global.t('errors.taskHoldsNoTime'))
+    expect(timer.error).toBe('This task is a to-do and holds no time.')
   })
 
   it('discardIdleAndResumeAll does not restart a todo', async () => {

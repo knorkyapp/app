@@ -67,6 +67,32 @@ describe('ProjectForm', () => {
     expect(wrapper.emitted('can-save')?.at(-1)).toEqual([false])
   })
 
+  describe('a stored default type this app does not know', () => {
+    const newer = { ...project, defaultTaskType: 'later-kind' } as unknown as Project
+
+    it('is not dirty on open', () => {
+      const wrapper = mount(ProjectForm, { props: { initial: newer } })
+      expect(wrapper.emitted('can-save')?.at(-1)).toEqual([false])
+    })
+
+    it('stays out of the payload when only the name changes', async () => {
+      const wrapper = mount(ProjectForm, { props: { initial: newer } })
+      await wrapper.find('[data-test="project-name-input"]').setValue('Website v2')
+      await wrapper.find('form').trigger('submit')
+      const payload = wrapper.emitted('submit')?.[0][0] as Record<string, unknown>
+      expect(payload.name).toBe('Website v2')
+      expect('defaultTaskType' in payload).toBe(false)
+    })
+
+    it('is replaced once a type is picked', async () => {
+      const wrapper = mount(ProjectForm, { props: { initial: newer } })
+      await wrapper.find('input[name="project-default-task-type"][value="todo"]').setValue(true)
+      expect(wrapper.emitted('can-save')?.at(-1)).toEqual([true])
+      await wrapper.find('form').trigger('submit')
+      expect(wrapper.emitted('submit')?.[0][0]).toMatchObject({ defaultTaskType: 'todo' })
+    })
+  })
+
   it('cancels on escape in the name field', async () => {
     const wrapper = mount(ProjectForm, { props: { initial: project } })
     await wrapper.find('[data-test="project-name-input"]').trigger('keyup.escape')

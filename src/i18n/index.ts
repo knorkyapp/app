@@ -11,6 +11,9 @@ export function detectLocale(): Locale {
 }
 
 const en = {
+  errors: {
+    taskHoldsNoTime: 'This task is a to-do and holds no time.',
+  },
   common: {
     create: 'Create',
     // Shown in place of a name that is gone, e.g. a deleted task's.
@@ -1785,6 +1788,9 @@ const en = {
 }
 
 const de: typeof en = {
+  errors: {
+    taskHoldsNoTime: 'Diese Aufgabe ist ein To-do und erfasst keine Zeit.',
+  },
   common: {
     create: 'Erstellen',
     // Shown in place of a name that is gone, e.g. a deleted task's.
@@ -3361,7 +3367,7 @@ const de: typeof en = {
         lostInsert: 'nicht hochgeladen — hier aufbewahrt',
         rebuild: 'verworfen, als die Datenbank neu aufgebaut wurde',
         schemaUpdate: 'verworfen, als die Datenbank für ein Update neu aufgebaut wurde',
-        taskHoldsNoTime: 'diese Aufgabe ist eine To-do-Aufgabe, und die erfasst keine Zeit',
+        taskHoldsNoTime: 'diese Aufgabe ist ein To-do und erfasst keine Zeit',
         taskTypeFixed: 'eine Aufgabe behält die Art, mit der sie angelegt wurde',
       },
       dismiss: 'Ausblenden',
