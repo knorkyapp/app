@@ -59,7 +59,8 @@ async function onImportFile(e: Event) {
       workspaceId,
       resolveLink,
       (done, total) => (progress.value = { done, total }),
-      fitsThePlan,
+      // signed out or unlimited, there is nothing to ask and nothing to re-read
+      plan.limited ? fitsThePlan : undefined,
     )
     if (summary.linksSkipped === 0 && summary.linksPending === 0) {
       window.location.reload()
