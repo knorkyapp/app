@@ -5,6 +5,7 @@ import { openExternalWindow } from '@/utils/openExternal'
 import { ACCOUNT_CENTER_WINDOW, accountCenterUrl } from '@/auth/accountCenter'
 import { isTauri } from '@/storage'
 import SettingRow from '@/components/settings/SettingRow.vue'
+import AccountPlanRow from '@/components/settings/AccountPlanRow.vue'
 
 // Settings → Account while signed in: which server (only for an own server;
 // the official service needs no address), the profile page there, checking
@@ -38,6 +39,7 @@ const profileUrl = computed(() => accountCenterUrl(account.effective.loginUrl))
       {{ $t('settings.accountProfileOpen') }}
     </button>
   </SettingRow>
+  <AccountPlanRow />
   <SettingRow id="sync-check" label-key="settings.accountCheck" as="div">
     <button
       type="button"

@@ -1,0 +1,64 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { usePlanStore } from '@/stores/plan'
+import { useViewStore } from '@/stores/view'
+import { useProjectsStore } from '@/stores/projects'
+
+/**
+ * Says so when what is open is read-only on the account's plan (moment 3 of
+ * the billing design): the selected project, else the selected client, else
+ * the selected workspace. Without limits it never shows.
+ */
+const plan = usePlanStore()
+const view = useViewStore()
+const projects = useProjectsStore()
+
+const readOnly = computed(() => {
+  if (plan.rules.unlimited) return false
+  const projectId = view.selectedProjectId
+  if (projectId && projectId !== 'all') {
+    const project = projects.lookup.get(projectId)
+    if (project) return !plan.rules.projectEditable(project.id, project.clientId)
+  }
+  if (view.selectedClientId) return !plan.rules.clientEditable(view.selectedClientId)
+  if (view.selectedWorkspaceId) return !plan.rules.workspaceEditable(view.selectedWorkspaceId)
+  return false
+})
+</script>
+
+<template>
+  <div v-if="readOnly" class="card read-only" role="status" data-test="plan-read-only">
+    <div class="words">
+      <strong>{{ $t('plan.readOnly') }}</strong>
+      <span class="muted">{{ $t('plan.readOnlyHint') }}</span>
+    </div>
+    <button
+      v-if="plan.upgradeUrl"
+      type="button"
+      class="secondary"
+      data-test="plan-read-only-upgrade"
+      @click="plan.askUpgrade('read-only')"
+    >
+      {{ $t('plan.upgrade') }}
+    </button>
+  </div>
+</template>
+
+<style scoped>
+.read-only {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.words {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.words .muted {
+  font-size: 0.85rem;
+}
+</style>

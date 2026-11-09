@@ -233,7 +233,7 @@ const CLIENT_SOURCE: &str = include_str!(concat!(
 /// `column_fingerprint`. Bumping `PROTOCOL_VERSION`/`PROTOCOL` for an
 /// unrelated reason does not need this updated; adding, renaming or
 /// removing a synced column does.
-const EXPECTED_PROTOCOL: &str = "11";
+const EXPECTED_PROTOCOL: &str = "12";
 const EXPECTED_COLUMN_FINGERPRINT: &str =
     "68114bacfd066b01630372e35a2d7d1762e07a452970e8bfdec7242fb0cbf2d7";
 

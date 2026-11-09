@@ -5,6 +5,16 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+- Signed in, the app shows your account's plan under Settings → Account, with
+  a link to upgrade or to manage your subscription. When your plan does not
+  cover something, such as a second workspace, client or project, the app
+  says so and offers the upgrade, instead of the change disappearing after
+  sync. Items your plan keeps read-only say so; you can still archive or
+  delete them. Before the first sync, the app checks that your data fits your
+  plan and uploads nothing until it does. Without an account nothing changes:
+  the app has no limits. Sync needs this version: older versions pause sync
+  until updated.
+
 ## 0.7.0 — 2026-11-09
 
 - One Linear or GitHub issue can now be linked to several tasks. The app

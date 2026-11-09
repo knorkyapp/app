@@ -9,6 +9,7 @@ import { useClientsStore } from '@/stores/clients'
 import { useProjectsStore } from '@/stores/projects'
 import { useSavedViewsStore } from '@/stores/savedViews'
 import { useAccountStore } from '@/stores/account'
+import { usePlanStore } from '@/stores/plan'
 import { useSyncStore } from '@/stores/sync'
 import { useUiStore } from '@/stores/ui'
 import { useUpdateStore } from '@/stores/update'
@@ -33,6 +34,7 @@ import { useDemoMode } from '@/composables/useDemoMode'
 import DbErrorScreen from '@/components/DbErrorScreen.vue'
 import IdleDialog from '@/components/IdleDialog.vue'
 import SchemaUpgradeDialog from '@/components/SchemaUpgradeDialog.vue'
+import PlanDialogs from '@/components/plan/PlanDialogs.vue'
 import SyncPausedBanner from '@/components/SyncPausedBanner.vue'
 import OtherTabNotice from '@/components/OtherTabNotice.vue'
 import TitleBar from '@/components/TitleBar.vue'
@@ -62,6 +64,7 @@ const settings = useSettingsStore()
 const projects = useProjectsStore()
 const savedViews = useSavedViewsStore()
 const account = useAccountStore()
+const plan = usePlanStore()
 const sync = useSyncStore()
 const updates = useUpdateStore()
 
@@ -129,6 +132,8 @@ onMounted(async () => {
     // tree rather than only when the report is opened
     savedViews.load(),
   ])
+  // the account's limits, kept from the last check; asks the server again when signed in
+  plan.init().catch((e) => log.error('could not start the plan store', e))
   await timer.init()
   await breaks.load()
   await workingDays.load()
@@ -188,6 +193,8 @@ onMounted(async () => {
       <DemoWelcomeDialog v-if="welcomeOpen" />
       <!-- the web app's launch, held while its changes go up before a rebuild -->
       <SchemaUpgradeDialog />
+      <!-- the account's plan: the upgrade window and the sign-in over-limit check -->
+      <PlanDialogs />
       <ToastHost />
       <WindowResizeGrips />
     </div>

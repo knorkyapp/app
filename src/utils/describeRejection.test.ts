@@ -60,6 +60,17 @@ describe('describeRejection', () => {
     expect(text).toContain(reason)
   })
 
+  it('says a refusal for the plan (code 402) needs a paid plan, in English and German', () => {
+    const refused = rejection({ code: 402, reason: 'needs a paid plan' })
+    try {
+      expect(describeRejection(refused, deps())).toContain('needs a paid plan')
+      i18n.global.locale.value = 'de'
+      expect(describeRejection(refused, deps())).toContain('braucht einen bezahlten Tarif')
+    } finally {
+      i18n.global.locale.value = 'en'
+    }
+  })
+
   describe('server refusals of task types (code 409)', () => {
     const refuse = (reason: string) =>
       rejection({ tableName: 'time_entries', rowId: 'e1', op: 'PUT', code: 409, reason })
