@@ -123,15 +123,45 @@ describe('dispatcher', () => {
     expect(ran).toEqual([])
   })
 
-  it('a_default_marked_not_modal_does_not_fire_inside_a_dialog', () => {
-    const records: KeymapRecord[] = [{ keys: 'mod-1', command: 'nav.tasks', when: '!modalOpen' }]
+  describe('dialogs', () => {
     const press1 = () => press({ key: '1', code: 'Digit1', ctrlKey: true })
-    const inDialog = setup(records, { readContext: () => ({ editing: false, modalOpen: true }) })
-    inDialog.dispatcher.handleKeydown(press1())
-    expect(inDialog.ran).toEqual([])
-    const free = setup(records, { readContext: () => ({ editing: false, modalOpen: false }) })
-    free.dispatcher.handleKeydown(press1())
-    expect(free.ran).toEqual(['nav.tasks'])
+    const inDialog = { readContext: () => ({ editing: false, modalOpen: true }) }
+
+    it('a_binding_without_when_rests_while_a_dialog_is_open', () => {
+      const records: KeymapRecord[] = [{ keys: 'mod-1', command: 'nav.tasks' }]
+      const open = setup(records, inDialog)
+      open.dispatcher.handleKeydown(press1())
+      expect(open.ran).toEqual([])
+      const free = setup(records)
+      free.dispatcher.handleKeydown(press1())
+      expect(free.ran).toEqual(['nav.tasks'])
+    })
+
+    it('an_in_dialogs_command_still_fires_in_a_dialog', () => {
+      const ran: string[] = []
+      const { dispatcher } = setup([{ keys: 'mod-k', command: 'palette.open' }], {
+        ...inDialog,
+        getCommand: (id): Command => ({
+          id,
+          labelKey: `cmd.${id}`,
+          inDialogs: true,
+          run: () => {
+            ran.push(id)
+          },
+        }),
+      })
+      dispatcher.handleKeydown(press({ key: 'k', code: 'KeyK', ctrlKey: true }))
+      expect(ran).toEqual(['palette.open'])
+    })
+
+    it('an_explicit_when_overrides_the_dialog_rule', () => {
+      const { ran, dispatcher } = setup(
+        [{ keys: 'mod-1', command: 'nav.tasks', when: 'modalOpen' }],
+        inDialog,
+      )
+      dispatcher.handleKeydown(press1())
+      expect(ran).toEqual(['nav.tasks'])
+    })
   })
 
   describe('chords', () => {

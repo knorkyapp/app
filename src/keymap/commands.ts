@@ -14,6 +14,8 @@ export interface Command {
   enabled?: () => boolean
   /** may be registered as an OS-global shortcut */
   globalCapable?: boolean
+  /** still fires from a key while a dialog is open (the palette); all others rest */
+  inDialogs?: boolean
   /** exists only in the desktop app: not listed among the web's shortcuts */
   desktopOnly?: boolean
 }
@@ -76,12 +78,12 @@ export function createCommands(deps: CommandDeps): Map<string, Command> {
   const define = (
     id: string,
     run: Command['run'],
-    extra: Partial<Pick<Command, 'enabled' | 'globalCapable' | 'desktopOnly'>> = {},
+    extra: Partial<Pick<Command, 'enabled' | 'globalCapable' | 'desktopOnly' | 'inDialogs'>> = {},
   ): [string, Command] => [id, { id, labelKey: `cmd.${id}`, run, ...extra }]
 
   return new Map<string, Command>([
-    define('search.open', () => deps.ui.openSearch()),
-    define('palette.open', () => deps.ui.openSearch()),
+    define('search.open', () => deps.ui.openSearch(), { inDialogs: true }),
+    define('palette.open', () => deps.ui.openSearch(), { inDialogs: true }),
     define('break.toggle', () => deps.breaks.toggle()),
     define('timer.previous', () => deps.timerControls.startPrevious()),
     define('shortcuts.show', () => deps.ui.openShortcuts()),

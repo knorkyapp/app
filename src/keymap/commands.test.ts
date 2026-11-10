@@ -240,10 +240,13 @@ describe('DEFAULT_KEYMAP', () => {
     expect(keyOf('search.open')).toBe('mod-shift-f')
   })
 
-  it('rests every non-global default behind a dialog, but the two palette keys', () => {
-    for (const r of DEFAULT_KEYMAP) {
-      if (r.global || r.command === 'palette.open' || r.command === 'search.open') continue
-      expect(r.when, r.command ?? '').toBe('!modalOpen')
-    }
+  it('carries no when on any default: the dispatcher rests keys behind a dialog', () => {
+    for (const r of DEFAULT_KEYMAP) expect(r.when, r.command ?? '').toBeUndefined()
+  })
+
+  it('lets only the two palette commands fire inside a dialog', () => {
+    const commands = createCommands(deps())
+    const inDialogs = [...commands.values()].filter((c) => c.inDialogs).map((c) => c.id)
+    expect(inDialogs.sort()).toEqual(['palette.open', 'search.open'])
   })
 })
