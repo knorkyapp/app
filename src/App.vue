@@ -35,6 +35,7 @@ import DbErrorScreen from '@/components/DbErrorScreen.vue'
 import IdleDialog from '@/components/IdleDialog.vue'
 import SchemaUpgradeDialog from '@/components/SchemaUpgradeDialog.vue'
 import PlanDialogs from '@/components/plan/PlanDialogs.vue'
+import ShortcutsDialog from '@/components/ShortcutsDialog.vue'
 import SyncPausedBanner from '@/components/SyncPausedBanner.vue'
 import OtherTabNotice from '@/components/OtherTabNotice.vue'
 import TitleBar from '@/components/TitleBar.vue'
@@ -195,6 +196,7 @@ onMounted(async () => {
       <SchemaUpgradeDialog />
       <!-- the account's plan: the upgrade window and the sign-in over-limit check -->
       <PlanDialogs />
+      <ShortcutsDialog />
       <ToastHost />
       <WindowResizeGrips />
     </div>

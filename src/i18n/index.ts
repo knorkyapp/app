@@ -1257,6 +1257,7 @@ const en = {
   },
   keymap: {
     title: 'Keyboard shortcuts',
+    change: 'Change shortcuts',
     command: 'Command',
     binding: 'Shortcut',
     source: 'Source',
@@ -3101,6 +3102,7 @@ const de: typeof en = {
   },
   keymap: {
     title: 'Tastenkürzel',
+    change: 'Kürzel ändern',
     command: 'Befehl',
     binding: 'Kürzel',
     source: 'Quelle',
