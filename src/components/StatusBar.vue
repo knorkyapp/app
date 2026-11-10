@@ -37,24 +37,31 @@ const crumbs = useBreadcrumbsStore()
 
     <span class="sb-spacer" />
 
-    <!-- transient note about work that finished; clears itself, see ui.flashStatus -->
-    <Transition name="sb-flash">
-      <span
-        v-if="ui.statusFlash"
-        class="sb-flash"
-        :class="ui.statusFlash.tone"
-        role="status"
-        aria-live="polite"
-        data-test="statusbar-flash"
-      >
-        <component
-          :is="ui.statusFlash.tone === 'error' ? TriangleAlert : Check"
-          :size="13"
-          aria-hidden="true"
-        />
-        {{ ui.statusFlash.message }}
-      </span>
-    </Transition>
+    <!-- transient note about work that finished; clears itself, see ui.flashStatus.
+         The live region is always there (one that appears with its text is often
+         not read); only the chip inside it comes and goes. -->
+    <span
+      class="sb-flash-region"
+      role="status"
+      aria-live="polite"
+      data-test="statusbar-flash-region"
+    >
+      <Transition name="sb-flash">
+        <span
+          v-if="ui.statusFlash"
+          class="sb-flash"
+          :class="ui.statusFlash.tone"
+          data-test="statusbar-flash"
+        >
+          <component
+            :is="ui.statusFlash.tone === 'error' ? TriangleAlert : Check"
+            :size="13"
+            aria-hidden="true"
+          />
+          {{ ui.statusFlash.message }}
+        </span>
+      </Transition>
+    </span>
 
     <!-- a downloaded desktop update; renders nothing otherwise -->
     <UpdateIndicator />
@@ -150,6 +157,12 @@ const crumbs = useBreadcrumbsStore()
   font-variant-numeric: tabular-nums;
   font-size: 0.7rem;
   font-weight: 700;
+}
+/* empty, it takes no width; min-width lets the chip inside still ellipsise */
+.sb-flash-region {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
 }
 /* Borrows the chord chip's treatment on purpose. Muted text with no ground of
    its own goes unnoticed here, in the far corner from whatever the user just
