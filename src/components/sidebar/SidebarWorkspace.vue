@@ -31,20 +31,21 @@ function pickAndFold(): void {
         dragging: tree.draggingWorkspaceId.value === workspace.id,
         'drag-over': tree.dragOverWorkspaceId.value === workspace.id,
       }"
-      :data-test="`workspace-link-${workspace.id}`"
       draggable="true"
-      role="button"
-      tabindex="0"
-      :aria-expanded="!tree.isCollapsed(workspace.id)"
-      @click="pickAndFold"
-      @keydown.enter.prevent="pickAndFold"
-      @keydown.space.prevent="pickAndFold"
       @dragstart="tree.onWorkspaceDragStart($event, workspace)"
       @dragover.prevent="tree.onWorkspaceDragOver($event, workspace)"
       @drop.prevent="tree.onWorkspaceDrop(workspace)"
       @dragend="tree.onWorkspaceDragEnd"
     >
-      <div class="ws-main">
+      <!-- a button of its own: the menu beside it is a button too, and one
+           cannot sit inside the other. Enter and Space click it natively. -->
+      <button
+        type="button"
+        class="ws-main"
+        :data-test="`workspace-link-${workspace.id}`"
+        :aria-expanded="!tree.isCollapsed(workspace.id)"
+        @click="pickAndFold"
+      >
         <span class="ws-label">
           <span class="label ws-name">{{ workspace.name }}</span>
           <!-- the whole head folds; the arrow only says which way -->
@@ -56,7 +57,7 @@ function pickAndFold(): void {
             />
           </span>
         </span>
-      </div>
+      </button>
       <div class="ws-actions">
         <WorkspaceMenu
           :workspace-id="workspace.id"
@@ -170,8 +171,23 @@ function pickAndFold(): void {
   display: flex;
   align-items: center;
   gap: 2px;
+  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
+  /* a button that looks like the row it replaced */
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ws-main:hover {
+  background: transparent;
+  filter: none;
 }
 .ws-label {
   display: flex;
@@ -194,7 +210,7 @@ function pickAndFold(): void {
   transition: opacity 0.12s ease;
 }
 .ws-head:hover .ws-toggle,
-.ws-head:focus-visible .ws-toggle,
+.ws-main:focus-visible .ws-toggle,
 .ws-section.folded .ws-toggle {
   opacity: 1;
 }

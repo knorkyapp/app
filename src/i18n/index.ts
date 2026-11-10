@@ -665,6 +665,7 @@ const en = {
     addProject: 'Project',
     newProject: 'New project',
     editProject: 'Edit project',
+    editProjectNamed: 'Edit project {name}',
     startHint:
       'Create a project and track time on it right away. A client is optional: add one when you bill the work to someone.',
     newClient: 'New client',
@@ -2496,6 +2497,7 @@ const de: typeof en = {
     addProject: 'Projekt',
     newProject: 'Neues Projekt',
     editProject: 'Projekt bearbeiten',
+    editProjectNamed: 'Projekt {name} bearbeiten',
     startHint:
       'Lege ein Projekt an und erfasse sofort Zeit darauf. Ein Kunde ist optional: Lege einen an, wenn du die Arbeit jemandem in Rechnung stellst.',
     newClient: 'Neuer Kunde',

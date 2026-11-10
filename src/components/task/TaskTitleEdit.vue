@@ -59,14 +59,16 @@ async function save() {
       @keydown="onKeydown"
       @keydown.escape.stop.prevent="editing = false"
     ></textarea>
-    <span
+    <button
       v-else
+      type="button"
       class="title-text"
       :data-test="testId"
       :title="$t('tasks.clickToRename')"
       @click="begin"
-      >{{ task.title }}</span
     >
+      {{ task.title }}
+    </button>
   </div>
 </template>
 
@@ -88,6 +90,11 @@ async function save() {
   overflow-wrap: anywhere;
 }
 .title-text {
+  /* a button that reads as plain text: Enter or Space on it renames */
+  margin: 0;
+  background: transparent;
+  text-align: left;
+  font-weight: inherit;
   cursor: text;
   white-space: pre-wrap; /* a title's own line breaks are shown as such */
 }
