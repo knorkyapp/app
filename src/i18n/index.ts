@@ -1236,7 +1236,18 @@ const en = {
     dayTimeLabel: 'Own time',
     dayTimeAuto: 'Automatic',
   },
-  a11y: { skipToContent: 'Skip to content' },
+  a11y: {
+    skipToContent: 'Skip to content',
+    // read by screen readers when the running timers or the break change
+    timerStarted: 'Timer started: {title}',
+    timerSwitched: 'Switched to {title}',
+    timerAdded: 'Also tracking {title}',
+    timersStopped: 'Timer stopped',
+    breakStarted: 'Break started',
+    breakEnded: 'Break ended',
+    // a task whose title is empty or not on this device yet
+    unnamedTask: '(unnamed task)',
+  },
   // nested (not flat dotted keys): command.labelKey is `cmd.${id}` and vue-i18n
   // resolves that as a path, so e.g. "search.open" must live at cmd.search.open
   cmd: {
@@ -3092,7 +3103,16 @@ const de: typeof en = {
     dayTimeLabel: 'Eigene Zeit',
     dayTimeAuto: 'Automatisch',
   },
-  a11y: { skipToContent: 'Zum Inhalt springen' },
+  a11y: {
+    skipToContent: 'Zum Inhalt springen',
+    timerStarted: 'Timer gestartet: {title}',
+    timerSwitched: 'Gewechselt zu {title}',
+    timerAdded: 'Zusätzlich erfasst: {title}',
+    timersStopped: 'Timer gestoppt',
+    breakStarted: 'Pause gestartet',
+    breakEnded: 'Pause beendet',
+    unnamedTask: '(unbenannte Aufgabe)',
+  },
   cmd: {
     search: { open: 'Aufgaben suchen' },
     palette: { open: 'Befehlspalette' },

@@ -170,6 +170,12 @@ export const useTimerStore = defineStore('timer', () => {
    * has nothing useful to do before this device knows what it already owns.
    */
   let initialized = false
+  /**
+   * `initialized`, for watchers: until it is true the running set says
+   * nothing (empty may only mean "not read yet"), so a change seen before it
+   * is no change of state (`useTimerAnnouncements`).
+   */
+  const loaded = ref(false)
 
   /**
    * Bumped whenever this device is about to change, or has just changed, its own
@@ -428,6 +434,7 @@ export const useTimerStore = defineStore('timer', () => {
       // itself a completed answer, and `discover()` needs exactly that answer,
       // not "an answer that happens to be non-empty".
       initialized = true
+      loaded.value = true
     } catch (e) {
       // Left false: a failed load has not actually established what this
       // device owns, and letting discover() proceed on that basis would be
@@ -746,6 +753,7 @@ export const useTimerStore = defineStore('timer', () => {
 
   return {
     runningEntries,
+    loaded,
     primaryEntry,
     error,
     lastTaskId,

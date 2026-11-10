@@ -31,6 +31,8 @@ import { usePendingLinkFill } from '@/composables/usePendingLinkFill'
 import { useIssueStatusSync } from '@/composables/useIssueStatusSync'
 import { useScopeRestore } from '@/composables/useScopeRestore'
 import { useDemoMode } from '@/composables/useDemoMode'
+import { useTimerAnnouncements } from '@/composables/useTimerAnnouncements'
+import LiveAnnouncer from '@/components/LiveAnnouncer.vue'
 import DbErrorScreen from '@/components/DbErrorScreen.vue'
 import IdleDialog from '@/components/IdleDialog.vue'
 import SchemaUpgradeDialog from '@/components/SchemaUpgradeDialog.vue'
@@ -104,6 +106,8 @@ useIssueStatusSync()
 useScopeRestore()
 // Usage statistics and error reports, only with the switches in Settings on.
 useTelemetry()
+// Screen readers hear a timer or a break start and stop (LiveAnnouncer below).
+useTimerAnnouncements()
 
 /** How long a button is pointed at or focused before its tooltip shows (ms). */
 const TOOLTIP_DELAY = 600
@@ -200,6 +204,8 @@ onMounted(async () => {
       <PlanDialogs />
       <ShortcutsDialog />
       <ToastHost />
+      <!-- what announce() says; always mounted, so a new message is read -->
+      <LiveAnnouncer />
       <WindowResizeGrips />
     </div>
   </TooltipProvider>
