@@ -46,6 +46,14 @@ describe('dispatcher', () => {
     expect(de.ran).toEqual(['shortcuts.show'])
   })
 
+  it('leaves a German Ctrl+- (zoom out) to the browser', () => {
+    const { ran, dispatcher } = setup([...DEFAULT_KEYMAP])
+    const e = press({ key: '-', code: 'Slash', ctrlKey: true })
+    dispatcher.handleKeydown(e)
+    expect(ran).toEqual([])
+    expect(e.defaultPrevented).toBe(false)
+  })
+
   it('leaves unmatched keys untouched', () => {
     const { ran, dispatcher } = setup([{ keys: 'mod-k', command: 'search.open' }])
     const e = press({ key: 'j', code: 'KeyJ' })
