@@ -43,6 +43,7 @@ async function add() {
 </script>
 
 <template>
+  <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -- Escape cancels the form; the form also has its own cancel button -->
   <form
     class="add-time"
     data-test="add-time-form"

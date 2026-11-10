@@ -143,6 +143,7 @@ function choose(id: unknown): void {
       @highlight="noteHighlight"
       @leave="keepHighlight"
     >
+      <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -- not an action: keeps caret keys in the filter field from moving the list highlight -->
       <div class="field" @keydown.capture="keepCaretKeys">
         <Search :size="18" class="field-icon" />
         <ListboxFilter

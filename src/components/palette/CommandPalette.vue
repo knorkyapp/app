@@ -156,7 +156,7 @@ defineExpose({ input })
           :option-id="paletteOptionId(r.index)"
           :active="r.index === active"
           :query="query"
-          :aria-keys="r.item.kind === 'command' ? ariaKeysById.get(r.item.id) : null"
+          :shortcut-keys="r.item.kind === 'command' ? ariaKeysById.get(r.item.id) : null"
           @choose="primary(r.item)"
         />
       </ul>

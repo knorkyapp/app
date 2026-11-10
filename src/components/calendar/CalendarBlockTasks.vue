@@ -53,6 +53,7 @@ onBeforeUnmount(() => {
 
 <template>
   <Teleport to="body">
+    <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions, vuejs-accessibility/click-events-have-key-events -- the backdrop click is the mouse route; Escape closes the dialog -->
     <div class="backdrop" data-test="block-tasks-backdrop" @click="emit('close')" />
     <div
       class="block-tasks"
