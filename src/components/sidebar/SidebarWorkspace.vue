@@ -25,6 +25,7 @@ function pickAndFold(): void {
 
 <template>
   <div class="ws-section" :class="{ folded: tree.isCollapsed(workspace.id) }">
+    <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -- drag reorders as a mouse shortcut; the head holds real buttons (fold, menu) -->
     <div
       class="section-head ws-head"
       :class="{

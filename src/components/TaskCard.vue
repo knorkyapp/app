@@ -164,6 +164,7 @@ function onF2(e: KeyboardEvent) {
 </script>
 
 <template>
+  <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -- the card is keyboard reachable (roving tabindex) and Enter opens it; the click is the mouse route -->
   <li
     ref="card"
     class="task"

@@ -9,7 +9,7 @@ const props = defineProps<{
   active: boolean
   query: string
   /** The command's shortcut as aria-keyshortcuts spells it. */
-  ariaKeys?: string | null
+  shortcutKeys?: string | null
 }>()
 const emit = defineEmits<{ choose: [] }>()
 
@@ -38,13 +38,14 @@ const segments = computed(() => {
 
 <template>
   <!-- mousedown is held back so a click keeps the focus in the field -->
+  <!-- eslint-disable-next-line vuejs-accessibility/click-events-have-key-events, vuejs-accessibility/interactive-supports-focus -- the palette input drives the options by arrow keys and Enter (aria-activedescendant); the click is the mouse route -->
   <li
     :id="optionId"
     role="option"
     class="row"
     :class="{ active }"
     :aria-selected="active"
-    :aria-keyshortcuts="ariaKeys ?? undefined"
+    :aria-keyshortcuts="shortcutKeys ?? undefined"
     @mousedown.prevent
     @click="emit('choose')"
   >

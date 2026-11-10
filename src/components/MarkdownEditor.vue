@@ -206,6 +206,7 @@ function onKeydown(event: KeyboardEvent) {
       ></textarea>
     </template>
 
+    <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -- focusable (tabindex 0) and Enter or Space start editing; the click is the mouse route -->
     <div
       v-else-if="value.trim()"
       class="md-rest"
@@ -219,6 +220,7 @@ function onKeydown(event: KeyboardEvent) {
       <MarkdownView :source="value" />
     </div>
 
+    <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -- focusable (tabindex 0) and Enter or Space start editing; the click is the mouse route -->
     <div
       v-else
       class="md-rest md-empty"

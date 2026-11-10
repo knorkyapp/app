@@ -8,6 +8,7 @@ const toasts = useToastsStore()
 <template>
   <div class="toast-host" role="status" aria-live="polite">
     <TransitionGroup name="toast">
+      <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -- hover only pauses the auto-dismiss; the close button is a real button -->
       <div
         v-for="t in toasts.items"
         :key="t.id"
