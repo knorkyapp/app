@@ -21,7 +21,7 @@ export interface PaletteSource {
   tasks: Iterable<Task>
   projects: Map<string, Project>
   clients: Map<string, Client>
-  linksFor(taskId: string): TaskLink[]
+  linksFor(taskId: string): readonly TaskLink[]
   linkFor(taskId: string): TaskLink | null
   /** Ids of tasks whose custom fields hold the query, as the storage answers. */
   fieldMatches: ReadonlySet<string>
