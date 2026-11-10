@@ -19,6 +19,9 @@
   --on-primary: #ffffff; /* text on a --primary background (themes may darken it) */
   --danger: #d23b3b;
   --success: #1f9d57;
+  /* the keyboard focus ring: the accent pulled toward the text colour, so it
+     keeps 3:1 or more against --bg and --surface in every base, scheme and accent */
+  --focus-ring: color-mix(in srgb, var(--primary) 50%, var(--text));
 
   /* spacing scale */
   --space-1: 4px;
@@ -291,6 +294,12 @@ input:focus,
 select:focus {
   outline: 2px solid var(--primary-soft);
   border-color: var(--primary);
+}
+/* one ring for every control reached by keyboard; components with their own
+   :focus-visible rule are more specific and keep it */
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 button {
   font: inherit;

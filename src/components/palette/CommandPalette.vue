@@ -196,6 +196,12 @@ defineExpose({ input })
   font-size: 1.05rem;
   padding: var(--space-2) 0;
 }
+.field:focus-within {
+  /* the input has no box of its own, so the field wears the ring (inside, so
+     the dialog's edge does not clip it) */
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
 .field input:focus {
   outline: none;
 }
