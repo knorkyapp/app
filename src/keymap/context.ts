@@ -11,7 +11,13 @@ export interface KeymapContext {
   editing: boolean
   /** a modal dialog is mounted */
   modalOpen: boolean
+  /** the one modal open is the command palette (`data-palette`). Read only by
+   *  the dispatcher's `inDialogs` rule, so a repeated Ctrl+K is swallowed; not
+   *  a `when` flag. */
+  paletteOnly?: boolean
 }
+
+const MODAL_SELECTOR = '[role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"]'
 
 export const CONTEXT_FLAGS: ReadonlySet<string> = new Set(['editing', 'modalOpen'])
 
@@ -38,11 +44,10 @@ export function readContext(doc: Document): KeymapContext {
     tag === 'SELECT' ||
     el?.getAttribute('contenteditable') === 'true' ||
     el?.isContentEditable === true
+  const modals = [...doc.querySelectorAll(MODAL_SELECTOR)]
   return {
     editing: Boolean(editing),
-    modalOpen:
-      doc.querySelector(
-        '[role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"]',
-      ) !== null,
+    modalOpen: modals.length > 0,
+    paletteOnly: modals.length > 0 && modals.every((m) => m.hasAttribute('data-palette')),
   }
 }
