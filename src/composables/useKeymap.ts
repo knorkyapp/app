@@ -13,6 +13,7 @@ import { installDispatcher } from '@/keymap/dispatcher'
 import { syncGlobalShortcuts, tauriGlobalShortcutApi } from '@/keymap/globalShortcuts'
 import { keymapPersistence } from '@/keymap/persistence'
 import { isMacPlatform } from '@/keymap/stroke'
+import { useBreakToggle } from '@/composables/useBreakToggle'
 import { useTimerControls } from '@/composables/useTimerControls'
 import { createLogger } from '@/utils/log'
 
@@ -33,6 +34,7 @@ export function useCommandRegistry(): {
   const projects = useProjectsStore()
   const clients = useClientsStore()
   const timerControls = useTimerControls()
+  const breaks = useBreakToggle()
   const desktop = isTauri()
 
   const commands = createCommands({
@@ -40,6 +42,7 @@ export function useCommandRegistry(): {
     settings,
     ui,
     timerControls,
+    breaks,
     desktop,
     canAddTask: () => projects.items.length > 0 || clients.items.length > 0,
     openKeymapFile: async () => {

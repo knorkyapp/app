@@ -16,7 +16,12 @@ function deps(over: Partial<CommandDeps> = {}): CommandDeps {
     router: { push: vi.fn() },
     settings: { sidebarCollapsed: false },
     ui: useUiStore(),
-    timerControls: { toggle: vi.fn(async () => {}), stopAll: vi.fn(async () => {}) },
+    timerControls: {
+      toggle: vi.fn(async () => {}),
+      stopAll: vi.fn(async () => {}),
+      startPrevious: vi.fn(async () => {}),
+    },
+    breaks: { toggle: vi.fn(async () => {}) },
     desktop: true,
     canAddTask: () => true,
     openKeymapFile: vi.fn(),
@@ -34,6 +39,7 @@ describe('createCommands', () => {
     expect(ids).toEqual(
       [
         'app.quit',
+        'break.toggle',
         'keymap.edit',
         'nav.calendar',
         'nav.clients',
@@ -43,9 +49,12 @@ describe('createCommands', () => {
         'nav.settings',
         'nav.tasks',
         'nav.workspaces',
+        'palette.open',
         'search.open',
+        'shortcuts.show',
         'sidebar.toggle',
         'task.new',
+        'timer.previous',
         'timer.stopAll',
         'timer.toggle',
       ].sort(),
@@ -62,6 +71,36 @@ describe('createCommands', () => {
     const d = deps()
     createCommands(d).get('search.open')!.run()
     expect(d.ui.searchOpen).toBe(true)
+  })
+
+  it('palette_open_and_search_open_open_the_same_palette', () => {
+    const d = deps()
+    const spy = vi.spyOn(d.ui, 'openSearch')
+    const commands = createCommands(d)
+    commands.get('palette.open')!.run()
+    expect(spy).toHaveBeenCalledTimes(1)
+    commands.get('search.open')!.run()
+    expect(spy).toHaveBeenCalledTimes(2)
+  })
+
+  it('break_toggle_runs_the_break_dep', async () => {
+    const d = deps()
+    await createCommands(d).get('break.toggle')!.run()
+    expect(d.breaks.toggle).toHaveBeenCalledOnce()
+  })
+
+  it('timer_previous_runs_start_previous', async () => {
+    const d = deps()
+    await createCommands(d).get('timer.previous')!.run()
+    expect(d.timerControls.startPrevious).toHaveBeenCalledOnce()
+  })
+
+  it('shortcuts_show_opens_the_list', () => {
+    const d = deps()
+    createCommands(d).get('shortcuts.show')!.run()
+    expect(d.ui.shortcutsOpen).toBe(true)
+    d.ui.closeShortcuts()
+    expect(d.ui.shortcutsOpen).toBe(false)
   })
 
   it('opens the add-task modal through the ui store', () => {
@@ -189,6 +228,22 @@ describe('DEFAULT_KEYMAP', () => {
       for (const b of keys) {
         if (a !== b) expect(b.startsWith(`${a} `)).toBe(false)
       }
+    }
+  })
+
+  it('binds the new commands', () => {
+    const keyOf = (c: string) => DEFAULT_KEYMAP.find((r) => r.command === c)?.keys
+    expect(keyOf('palette.open')).toBe('mod-k')
+    expect(keyOf('break.toggle')).toBe('mod-alt-b')
+    expect(keyOf('timer.previous')).toBe('mod-alt-p')
+    expect(keyOf('shortcuts.show')).toBe('mod-slash')
+    expect(keyOf('search.open')).toBe('mod-shift-f')
+  })
+
+  it('rests every non-global default behind a dialog, but the two palette keys', () => {
+    for (const r of DEFAULT_KEYMAP) {
+      if (r.global || r.command === 'palette.open' || r.command === 'search.open') continue
+      expect(r.when, r.command ?? '').toBe('!modalOpen')
     }
   })
 })

@@ -22,7 +22,12 @@ export interface CommandDeps {
   router: { push(path: string): unknown }
   settings: { sidebarCollapsed: boolean }
   ui: ReturnType<typeof useUiStore>
-  timerControls: { toggle(): Promise<void>; stopAll(): Promise<void> }
+  timerControls: {
+    toggle(): Promise<void>
+    stopAll(): Promise<void>
+    startPrevious(): Promise<void>
+  }
+  breaks: { toggle(): Promise<void> }
   desktop: boolean
   /** whether Add Task has anywhere to put a task: a project, or a client (whose
    *  tasks need none) */
@@ -76,6 +81,10 @@ export function createCommands(deps: CommandDeps): Map<string, Command> {
 
   return new Map<string, Command>([
     define('search.open', () => deps.ui.openSearch()),
+    define('palette.open', () => deps.ui.openSearch()),
+    define('break.toggle', () => deps.breaks.toggle()),
+    define('timer.previous', () => deps.timerControls.startPrevious()),
+    define('shortcuts.show', () => deps.ui.openShortcuts()),
     define('task.new', () => deps.ui.openAddTask(), { enabled: () => deps.canAddTask() }),
     define('timer.toggle', () => deps.timerControls.toggle(), { globalCapable: true }),
     define('timer.stopAll', () => deps.timerControls.stopAll()),
