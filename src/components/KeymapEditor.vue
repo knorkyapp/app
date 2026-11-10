@@ -259,7 +259,6 @@ function label(keys: string | null): string {
   border: 1px dashed var(--primary);
   border-radius: var(--radius);
   color: var(--primary);
-  outline: none;
 }
 .foot {
   display: flex;
