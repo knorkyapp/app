@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import AppTooltip from '@/components/ui/AppTooltip.vue'
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Coffee } from '@lucide/vue'
 import { useBreaksStore } from '@/stores/breaks'
 import { useSettingsStore } from '@/stores/settings'
-import { useToastsStore } from '@/stores/toasts'
+import { useBreakToggle } from '@/composables/useBreakToggle'
 import { useElapsed } from '@/composables/useElapsed'
 import { useFormat } from '@/composables/useFormat'
 
@@ -17,7 +17,6 @@ import { useFormat } from '@/composables/useFormat'
 const { t } = useI18n()
 const breaks = useBreaksStore()
 const settings = useSettingsStore()
-const toasts = useToastsStore()
 const fmt = useFormat()
 
 const running = computed(() => breaks.running !== null)
@@ -27,21 +26,7 @@ const { elapsedMs } = useElapsed(() =>
 )
 const label = computed(() => t(running.value ? 'top.endBreak' : 'top.startBreak'))
 
-const busy = ref(false)
-async function toggle() {
-  if (busy.value) return
-  busy.value = true
-  try {
-    if (running.value) await breaks.end({ resume: true })
-    else await breaks.start()
-  } catch (e) {
-    const error = (e as Error).message
-    const key = running.value ? 'top.breakEndFailed' : 'idle.breakFailed'
-    toasts.show({ message: t(key, { error }) })
-  } finally {
-    busy.value = false
-  }
-}
+const { busy, toggle } = useBreakToggle()
 </script>
 
 <template>

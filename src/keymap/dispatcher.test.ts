@@ -123,6 +123,17 @@ describe('dispatcher', () => {
     expect(ran).toEqual([])
   })
 
+  it('a_default_marked_not_modal_does_not_fire_inside_a_dialog', () => {
+    const records: KeymapRecord[] = [{ keys: 'mod-1', command: 'nav.tasks', when: '!modalOpen' }]
+    const press1 = () => press({ key: '1', code: 'Digit1', ctrlKey: true })
+    const inDialog = setup(records, { readContext: () => ({ editing: false, modalOpen: true }) })
+    inDialog.dispatcher.handleKeydown(press1())
+    expect(inDialog.ran).toEqual([])
+    const free = setup(records, { readContext: () => ({ editing: false, modalOpen: false }) })
+    free.dispatcher.handleKeydown(press1())
+    expect(free.ran).toEqual(['nav.tasks'])
+  })
+
   describe('chords', () => {
     beforeEach(() => vi.useFakeTimers())
     afterEach(() => vi.useRealTimers())

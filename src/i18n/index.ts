@@ -1222,8 +1222,15 @@ const en = {
   // resolves that as a path, so e.g. "search.open" must live at cmd.search.open
   cmd: {
     search: { open: 'Search tasks' },
+    palette: { open: 'Command palette' },
+    break: { toggle: 'Start / end break' },
+    shortcuts: { show: 'Keyboard shortcuts' },
     task: { new: 'New task' },
-    timer: { toggle: 'Start / pause timer', stopAll: 'Stop all timers' },
+    timer: {
+      toggle: 'Start / pause timer',
+      stopAll: 'Stop all timers',
+      previous: 'Back to the previous task',
+    },
     sidebar: { toggle: 'Toggle sidebar' },
     nav: {
       tasks: 'Go to Tasks',
@@ -3049,8 +3056,15 @@ const de: typeof en = {
   },
   cmd: {
     search: { open: 'Aufgaben suchen' },
+    palette: { open: 'Befehlspalette' },
+    break: { toggle: 'Pause starten / beenden' },
+    shortcuts: { show: 'Tastenkürzel' },
     task: { new: 'Neue Aufgabe' },
-    timer: { toggle: 'Timer starten / pausieren', stopAll: 'Alle Timer stoppen' },
+    timer: {
+      toggle: 'Timer starten / pausieren',
+      stopAll: 'Alle Timer stoppen',
+      previous: 'Zurück zur vorigen Aufgabe',
+    },
     sidebar: { toggle: 'Seitenleiste umschalten' },
     nav: {
       tasks: 'Zu Aufgaben',

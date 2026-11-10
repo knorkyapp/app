@@ -231,4 +231,41 @@ describe('useTimerControls', () => {
 
     expect(timer.runningEntries.map((e) => e.taskId)).toEqual([taskId2])
   })
+
+  it('previous_is_the_latest_worked_task_not_running', async () => {
+    const timer = useTimerStore()
+    const tasks = useTasksStore()
+    await timer.start(taskId, '')
+    await timer.stopAll()
+    await timer.start(taskId2, '')
+    await timer.stopAll()
+    await timer.start(taskId2, '') // the newest one runs now
+    await flushPromises()
+    await tasks.loadAll()
+    await tasks.loadTotals()
+
+    const controls = useTimerControls()
+    expect(controls.previousId.value).toBe(taskId)
+    await controls.startPrevious()
+    await flushPromises()
+    expect(timer.runningEntries.map((e) => e.taskId)).toContain(taskId)
+  })
+
+  it('previous_skips_done_and_running_tasks', async () => {
+    const timer = useTimerStore()
+    const tasks = useTasksStore()
+    const repo = await getRepository()
+    await timer.start(taskId, '')
+    await timer.stopAll()
+    await timer.start(taskId2, '')
+    await flushPromises()
+    await repo.setTaskDone(taskId, true)
+    await tasks.loadAll()
+    await tasks.loadTotals()
+
+    const controls = useTimerControls()
+    expect(controls.previousId.value).toBeNull()
+    await controls.startPrevious() // nothing to start: no throw, no change
+    expect(timer.runningEntries.map((e) => e.taskId)).toEqual([taskId2])
+  })
 })
