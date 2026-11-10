@@ -142,4 +142,11 @@ describe('TaskSearch', () => {
     expect(useUiStore().searchOpen).toBe(false)
     expect(document.activeElement).toBe(button)
   })
+
+  it('search_button_announces_its_shortcut', () => {
+    const wrapper = mount(TaskSearch, { global: { plugins: [pinia, router] } })
+    expect(wrapper.get('[data-test="open-search"]').attributes('aria-keyshortcuts')).toBe(
+      'Control+K',
+    )
+  })
 })

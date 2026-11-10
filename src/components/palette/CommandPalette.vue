@@ -13,6 +13,7 @@ import { paletteOptionId, usePaletteCursor } from '@/composables/usePaletteCurso
 import { paletteItems, type PaletteItem } from '@/palette/items'
 import { ariaKeyShortcut, formatBindingText } from '@/keymap/format'
 import { isMacPlatform } from '@/keymap/stroke'
+import { liveKeysFor } from '@/keymap/resolve'
 import { createLogger } from '@/utils/log'
 import PaletteRow from './PaletteRow.vue'
 
@@ -39,8 +40,7 @@ const commandRows = computed(() =>
   [...commands.values()]
     .filter((c) => c.enabled?.() !== false && !OWN_COMMANDS.has(c.id))
     .map((c) => {
-      // a user binding comes after the default it overrides: the last one is live
-      const keys = keymap.bindings.filter((b) => b.command === c.id).at(-1)?.keys ?? null
+      const keys = liveKeysFor(keymap.bindings, c.id)
       return {
         id: c.id,
         label: t(c.labelKey),

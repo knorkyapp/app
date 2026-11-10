@@ -6,6 +6,7 @@ import { Coffee } from '@lucide/vue'
 import { useBreaksStore } from '@/stores/breaks'
 import { useSettingsStore } from '@/stores/settings'
 import { useBreakToggle } from '@/composables/useBreakToggle'
+import { useShortcut } from '@/composables/useShortcut'
 import { useElapsed } from '@/composables/useElapsed'
 import { useFormat } from '@/composables/useFormat'
 
@@ -18,6 +19,7 @@ const { t } = useI18n()
 const breaks = useBreaksStore()
 const settings = useSettingsStore()
 const fmt = useFormat()
+const shortcut = useShortcut('break.toggle')
 
 const running = computed(() => breaks.running !== null)
 const shown = computed(() => settings.breaksEnabled || running.value)
@@ -30,13 +32,14 @@ const { busy, toggle } = useBreakToggle()
 </script>
 
 <template>
-  <AppTooltip v-if="shown" :label="label">
+  <AppTooltip v-if="shown" :label="label" :shortcut="shortcut.text.value">
     <button
       type="button"
       class="break-btn"
       :class="{ running }"
       data-test="break-button"
       :aria-label="label"
+      :aria-keyshortcuts="shortcut.aria.value"
       :aria-pressed="running ? 'true' : 'false'"
       :disabled="busy"
       @click="toggle"

@@ -747,4 +747,16 @@ describe('NowPlaying', () => {
     // too would just trigger the same reload a second time.
     expect(wrapper.emitted('changed')).toBeFalsy()
   })
+
+  it('play_button_announces_its_shortcut', async () => {
+    wrapper = mountIt()
+    await flushPromises()
+    const tasks = useTasksStore()
+    await tasks.loadAll()
+    await useTimerStore().start(taskId1, '')
+    await flushPromises()
+    expect(wrapper.get('[data-test="toggle-timer"]').attributes('aria-keyshortcuts')).toBe(
+      'Control+Alt+T',
+    )
+  })
 })
