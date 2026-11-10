@@ -32,7 +32,7 @@ const pieces = computed<(Crumb | 'more')[]>(() => [
     <nav ref="nav" class="breadcrumbs" :aria-label="$t('nav.breadcrumb')" data-test="breadcrumbs">
       <template v-for="(it, i) in pieces" :key="it === 'more' ? '…' : `${i}-${it.label}`">
         <!-- the list hangs above the bar, outside the trail that clips -->
-        <DropdownMenuRoot v-if="it === 'more'">
+        <DropdownMenuRoot v-if="it === 'more'" :modal="false">
           <DropdownMenuTrigger
             class="crumb more"
             data-test="crumbs-more"

@@ -46,7 +46,15 @@ function tip(day: ContribDay): string {
 
 <template>
   <div class="graph">
-    <div ref="scroller" class="scroll" data-test="graph-scroll">
+    <!-- a stop of its own, so the arrow keys can scroll back through the year -->
+    <div
+      ref="scroller"
+      class="scroll"
+      data-test="graph-scroll"
+      role="region"
+      tabindex="0"
+      :aria-label="$t('dashboard.activity')"
+    >
       <div class="months">
         <span v-for="(label, i) in monthLabels" :key="i" class="month">{{ label }}</span>
       </div>

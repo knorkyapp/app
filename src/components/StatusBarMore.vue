@@ -59,7 +59,7 @@ const open = ref(false)
 </script>
 
 <template>
-  <DropdownMenuRoot v-model:open="open">
+  <DropdownMenuRoot v-model:open="open" :modal="false">
     <DropdownMenuTrigger
       class="sb-item more"
       :class="{ active: anyActive }"

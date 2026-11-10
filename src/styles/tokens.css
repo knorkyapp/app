@@ -1,7 +1,11 @@
 /* Design tokens + base styles. Calm, modern, high-contrast.
    Theming: a base (light/dark) sets surfaces/text/border; an accent sets --primary.
    --primary-soft derives from --primary + --surface, so it adapts to both.
-   Dark base + accent values adapted from Super Productivity (MIT). */
+   Dark base + accent values adapted from Super Productivity (MIT).
+   Text colours (--text, --text-muted, --danger, --success) keep 4.5:1 or more
+   against --bg and --surface in every base and scheme, --text and --text-muted
+   also against --surface-hover; the community schemes are nudged in lightness
+   where their originals fall short. */
 :root {
   color-scheme: light;
 
@@ -11,14 +15,15 @@
   --surface-hover: #f0f2f5;
   --border: #e3e6ea;
   --text: #1c2128;
-  --text-muted: #6b7480;
+  --text-muted: #666f7a;
 
   /* accent (overridden by [data-accent]); soft tint derives from it */
   --primary: #3257e8;
   --primary-soft: color-mix(in srgb, var(--primary) 14%, var(--surface));
   --on-primary: #ffffff; /* text on a --primary background (themes may darken it) */
-  --danger: #d23b3b;
-  --success: #1f9d57;
+  --danger: #cf3030;
+  --on-danger: #ffffff; /* text on a --danger background */
+  --success: #197e46;
   /* the keyboard focus ring: the accent pulled toward the text colour, so it
      keeps 3:1 or more against --bg and --surface in every base, scheme and accent */
   --focus-ring: color-mix(in srgb, var(--primary) 50%, var(--text));
@@ -48,6 +53,10 @@
   --border: #333a44;
   --text: #e7eaef;
   --text-muted: #98a2b1;
+  /* the light base's text colours are dark; on these surfaces they need lifting */
+  --danger: #db6262;
+  --on-danger: #15171c;
+  --success: #1f9d57;
 }
 
 /* accent presets — each sets the primary; the soft tint is derived */
@@ -80,11 +89,11 @@
   --surface-hover: #e6e9ef;
   --border: #ccd0da;
   --text: #4c4f69;
-  --text-muted: #6c6f85;
+  --text-muted: #65687d;
   --primary: #8839ef;
   --on-primary: #ffffff;
   --danger: #d20f39;
-  --success: #40a02b;
+  --success: #327d22;
 }
 /* Catppuccin Mocha (MIT) */
 [data-theme='catppuccin-mocha'] {
@@ -98,6 +107,7 @@
   --primary: #cba6f7;
   --on-primary: #1e1e2e;
   --danger: #f38ba8;
+  --on-danger: #181825;
   --success: #a6e3a1;
 }
 /* Nord (MIT) */
@@ -111,7 +121,8 @@
   --text-muted: #d8dee9;
   --primary: #5e81ac;
   --on-primary: #ffffff;
-  --danger: #bf616a;
+  --danger: #d89fa4;
+  --on-danger: #2e3440;
   --success: #a3be8c;
 }
 /* Dracula (MIT) */
@@ -122,10 +133,11 @@
   --surface-hover: #44475a;
   --border: #44475a;
   --text: #f8f8f2;
-  --text-muted: #9aa0c0;
+  --text-muted: #b0b5ce;
   --primary: #bd93f9;
   --on-primary: #282a36;
-  --danger: #ff5555;
+  --danger: #ff7575;
+  --on-danger: #282a36;
   --success: #50fa7b;
 }
 /* Rosé Pine (MIT) */
@@ -140,6 +152,7 @@
   --primary: #c4a7e7;
   --on-primary: #191724;
   --danger: #eb6f92;
+  --on-danger: #191724;
   --success: #9ccfd8;
 }
 /* Gruvbox Dark (MIT) */
@@ -150,10 +163,11 @@
   --surface-hover: #3c3836;
   --border: #504945;
   --text: #ebdbb2;
-  --text-muted: #a89984;
+  --text-muted: #aea08c;
   --primary: #fe8019;
   --on-primary: #282828;
-  --danger: #fb4934;
+  --danger: #fc6756;
+  --on-danger: #282828;
   --success: #b8bb26;
 }
 /* Tokyo Night (MIT) */
@@ -168,6 +182,7 @@
   --primary: #7aa2f7;
   --on-primary: #1a1b26;
   --danger: #f7768e;
+  --on-danger: #1a1b26;
   --success: #9ece6a;
 }
 /* Solarized Light (MIT) */
@@ -177,12 +192,12 @@
   --surface: #ffffff;
   --surface-hover: #eee8d5;
   --border: #d9d2bf;
-  --text: #586e75;
-  --text-muted: #93a1a1;
+  --text: #566c73;
+  --text-muted: #5d6b6b;
   --primary: #268bd2;
   --on-primary: #ffffff;
-  --danger: #dc322f;
-  --success: #859900;
+  --danger: #da2825;
+  --success: #687800;
 }
 /* Arc Dark */
 [data-theme='arc-dark'] {
@@ -192,11 +207,12 @@
   --surface-hover: #404552;
   --border: #4b5162;
   --text: #d3dae3;
-  --text-muted: #9aa1ac;
+  --text-muted: #adb3bc;
   --primary: #5294e2;
   --on-primary: #ffffff;
-  --danger: #f04a50;
-  --success: #5c9e6f;
+  --danger: #f5868a;
+  --on-danger: #2f343f;
+  --success: #7cb38c;
 }
 /* Alabaster (MIT) — tonsky/vscode-theme-alabaster */
 [data-theme='alabaster'] {
@@ -206,11 +222,11 @@
   --surface-hover: #e6e6e6;
   --border: #dddddd;
   --text: #000000;
-  --text-muted: #777777;
+  --text-muted: #676767;
   --primary: #007acc;
   --on-primary: #ffffff;
   --danger: #aa3731;
-  --success: #448c27;
+  --success: #3c7b22;
 }
 
 * {
@@ -348,7 +364,7 @@ button.ghost:hover {
    page's other buttons (see DangerRow). */
 button.danger-btn {
   background: var(--danger);
-  color: #fff;
+  color: var(--on-danger);
   border-color: var(--danger);
   transition:
     filter 0.12s ease,

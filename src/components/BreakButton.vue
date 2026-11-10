@@ -27,6 +27,10 @@ const { elapsedMs } = useElapsed(() =>
   breaks.running ? Date.parse(breaks.running.startTime) : null,
 )
 const label = computed(() => t(running.value ? 'top.endBreak' : 'top.startBreak'))
+// running, the button shows the break's time: its name says it too
+const name = computed(() =>
+  running.value ? `${label.value}, ${fmt.duration(elapsedMs.value)}` : label.value,
+)
 
 const { busy, toggle } = useBreakToggle()
 </script>
@@ -38,7 +42,7 @@ const { busy, toggle } = useBreakToggle()
       class="break-btn"
       :class="{ running }"
       data-test="break-button"
-      :aria-label="label"
+      :aria-label="name"
       :aria-keyshortcuts="shortcut.aria.value"
       :aria-pressed="running ? 'true' : 'false'"
       :disabled="busy"

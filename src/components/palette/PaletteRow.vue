@@ -91,6 +91,13 @@ const segments = computed(() => {
   background: var(--primary-soft);
   box-shadow: inset 3px 0 0 var(--primary);
 }
+/* the muted lines take full text colour on the tinted row, where muted ink
+   would fall below 4.5:1 */
+.row.active .ctx,
+.row.active .keys,
+.row.active .title.done {
+  color: var(--text);
+}
 .title {
   font-weight: 500;
   color: var(--text);

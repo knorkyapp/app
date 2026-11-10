@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { Check } from '@lucide/vue'
 import type { WeeklyGoal } from '@/utils/workGoal'
 
@@ -6,7 +7,7 @@ import type { WeeklyGoal } from '@/utils/workGoal'
 // last (the bar ends there, so its end is that mark), a dotted line where the
 // week should be by tonight, and on the collapsed card the time still left to
 // the next goal riding on it. A tap switches what it measures.
-defineProps<{
+const props = defineProps<{
   bar: WeeklyGoal
   compact?: boolean
   /** Empty text means "all reached": the badge shows a tick instead. */
@@ -20,6 +21,10 @@ defineProps<{
 const emit = defineEmits<{ switch: [] }>()
 
 const pct = (frac: number) => `${(frac * 100).toFixed(2)}%`
+// the name starts with the time riding on the bar, so it says what is shown
+const name = computed(() =>
+  props.badge?.text ? `${props.badge.text}, ${props.switchLabel}` : props.switchLabel,
+)
 </script>
 
 <template>
@@ -30,7 +35,7 @@ const pct = (frac: number) => `${(frac * 100).toFixed(2)}%`
     role="button"
     tabindex="0"
     :title="title"
-    :aria-label="switchLabel"
+    :aria-label="name"
     @click="emit('switch')"
     @keydown.enter.prevent="emit('switch')"
     @keydown.space.prevent="emit('switch')"

@@ -83,7 +83,6 @@ const title = computed(() => {
       class="sb-item sync-action"
       data-test="sync-resync"
       :title="$t('sync.resyncFromServer')"
-      :aria-label="$t('sync.resyncFromServer')"
       :disabled="sync.resyncBusy"
       @click="sync.resync()"
     >

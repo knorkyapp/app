@@ -39,6 +39,14 @@ describe('ContributionGraph', () => {
     expect(left).toBe(900)
   })
 
+  it('can be scrolled from the keyboard: a named stop of its own', () => {
+    const wrapper = mount(ContributionGraph, { props: { daily: new Map() } })
+    const scroller = wrapper.get('[data-test="graph-scroll"]')
+    expect(scroller.attributes('tabindex')).toBe('0')
+    expect(scroller.attributes('role')).toBe('region')
+    expect(scroller.attributes('aria-label')).toBe('Activity')
+  })
+
   it("names the months in the app's language", () => {
     useSettingsStore().locale = 'de'
     const de = mount(ContributionGraph, { props: { daily: new Map() } }).text()

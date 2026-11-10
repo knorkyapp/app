@@ -157,7 +157,13 @@ function choose(id: unknown): void {
         />
       </div>
 
-      <ListboxContent v-if="results.length" as="ul" class="results" data-test="task-picker-results">
+      <ListboxContent
+        v-if="results.length"
+        as="ul"
+        class="results"
+        data-test="task-picker-results"
+        :aria-label="$t('report.taskPicker.title')"
+      >
         <ListboxItem
           v-for="r in results"
           :key="r.id"

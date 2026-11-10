@@ -365,7 +365,8 @@ async function onTagsChange(tagIds: string[]) {
 }
 .status-badge.is-done {
   background: color-mix(in srgb, var(--success) 18%, var(--surface));
-  color: var(--success);
+  /* toward the text colour: 4.5:1 on its own tint */
+  color: color-mix(in srgb, var(--success) 60%, var(--text));
 }
 .status-badge.is-open {
   background: var(--surface-hover);
