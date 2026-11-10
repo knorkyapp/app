@@ -5,6 +5,7 @@ import { PopoverAnchor, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { useTimerStore } from '@/stores/timer'
 import { useTasksStore } from '@/stores/tasks'
 import { useSettingsStore } from '@/stores/settings'
+import { useShortcut } from '@/composables/useShortcut'
 import { useElapsed } from '@/composables/useElapsed'
 import { useMiddleEllipsis } from '@/composables/useMiddleEllipsis'
 import { useTimerControls } from '@/composables/useTimerControls'
@@ -24,6 +25,7 @@ const goTo = useGoToTask()
 // auto-unwrap in the template the same way a Pinia store's refs do — a plain
 // object return would leave them as Ref instances when accessed via dot-path.
 const controls = reactive(useTimerControls())
+const toggleShortcut = useShortcut('timer.toggle')
 
 // a single rAF "now" drives all live divided clocks
 const { elapsedMs } = useElapsed(() => (timer.runningEntries.length ? 0 : null))
@@ -104,13 +106,17 @@ async function togglePrimary() {
         :class="{ running: controls.anyRunning }"
         data-tauri-drag-region
       >
-        <AppTooltip :label="controls.anyRunning ? $t('top.pauseTimer') : $t('top.startLast')">
+        <AppTooltip
+          :label="controls.anyRunning ? $t('top.pauseTimer') : $t('top.startLast')"
+          :shortcut="toggleShortcut.text.value"
+        >
           <button
             class="pp"
             data-test="toggle-timer"
             :style="{ background: settings.indicatorColor }"
             :disabled="!controls.anyRunning && !controls.startId"
             :aria-label="controls.anyRunning ? $t('top.pauseTimer') : $t('top.startLast')"
+            :aria-keyshortcuts="toggleShortcut.aria.value"
             @click="togglePrimary"
           >
             <!-- Pause, not stop: this toggle preserves the running set (see timer.stopAll),

@@ -118,4 +118,9 @@ describe('BreakButton', () => {
       'The break could not be saved: disk full',
     ])
   })
+
+  it('break_button_announces_its_shortcut', () => {
+    withBreaks()
+    expect(button(mount(BreakButton)).attributes('aria-keyshortcuts')).toBe('Control+Alt+B')
+  })
 })

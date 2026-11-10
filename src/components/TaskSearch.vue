@@ -6,21 +6,24 @@ import AppDialog from '@/components/ui/AppDialog.vue'
 import CommandPalette from '@/components/palette/CommandPalette.vue'
 import { PICKER_LAYER } from '@/components/ui/layers'
 import { useUiStore } from '@/stores/ui'
+import { useShortcut } from '@/composables/useShortcut'
 
 // ui.searchOpen is the single source of truth for whether the palette is
 // open, so the toolbar button and the palette.open / search.open commands
 // take exactly the same path
 const ui = useUiStore()
+const shortcut = useShortcut('palette.open')
 const palette = ref<InstanceType<typeof CommandPalette> | null>(null)
 </script>
 
 <template>
   <div class="search">
-    <AppTooltip :label="$t('search.title')">
+    <AppTooltip :label="$t('search.title')" :shortcut="shortcut.text.value">
       <button
         class="icon-btn"
         data-test="open-search"
         :aria-label="$t('search.title')"
+        :aria-keyshortcuts="shortcut.aria.value"
         @click="ui.openSearch()"
       >
         <Search :size="18" />
