@@ -1,4 +1,6 @@
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
+import { isPlanLimitError } from '@/capabilities/planLimitError'
 import type { PaletteItem } from '@/palette/items'
 import { runCommand, type Command } from '@/keymap/commands'
 import { useCommandRegistry } from '@/composables/useKeymap'
@@ -27,6 +29,7 @@ export function usePaletteActions(): {
   commands: Map<string, Command>
 } {
   const router = useRouter()
+  const { t } = useI18n()
   const tasks = useTasksStore()
   const projects = useProjectsStore()
   const timer = useTimerStore()
@@ -51,9 +54,11 @@ export function usePaletteActions(): {
     try {
       await timer.start(item.id, '')
     } catch (err) {
-      // a read-only task's plan guard lands here: say why, keep the palette open
+      // a read-only task: the plan's upgrade window is already open and says why
+      if (isPlanLimitError(err)) return
       log.warn('the palette could not start a task', err)
-      toasts.show({ message: err instanceof Error ? err.message : String(err) })
+      const message = err instanceof Error ? err.message : String(err)
+      toasts.show({ message: t('palette.startFailed', { message }) })
       return
     }
     ui.closeSearch()
@@ -102,9 +107,22 @@ export function usePaletteActions(): {
     }
   }
 
+  // one action at a time: a second Enter while a start is in flight would
+  // stop the new timer and start it again, leaving a near-empty entry
+  let busy = false
+  async function once(item: PaletteItem, secondary: boolean): Promise<void> {
+    if (busy) return
+    busy = true
+    try {
+      await act(item, secondary)
+    } finally {
+      busy = false
+    }
+  }
+
   return {
-    primary: (item) => act(item, false),
-    secondary: (item) => act(item, true),
+    primary: (item) => once(item, false),
+    secondary: (item) => once(item, true),
     commands,
   }
 }
