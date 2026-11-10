@@ -64,6 +64,13 @@ describe('Clients list page', () => {
     expect(row.text()).not.toContain('1 projects')
   })
 
+  it('names the client on each edit button', async () => {
+    const wrapper = await mountList(pinia)
+    const labels = wrapper.findAll('.edit-btn').map((b) => b.attributes('aria-label'))
+    expect(labels).toContain('Edit Acme')
+    expect(labels).toContain('Edit Globex')
+  })
+
   it('add button navigates to the create page', async () => {
     const wrapper = await mountList(pinia)
     await wrapper.find('[data-test="add-client"]').trigger('click')

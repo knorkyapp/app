@@ -52,7 +52,7 @@ async function stopEverything() {
           class="pop-btn"
           data-test="running-stop"
           :title="$t('top.stopTimer')"
-          :aria-label="$t('top.stopTimer')"
+          :aria-label="$t('top.stopTimerFor', { title: titleFor(e.taskId) })"
           @click="stopOne(e.id)"
         >
           <StopIcon :size="18" />

@@ -4,7 +4,7 @@ import AppTooltip from '@/components/ui/AppTooltip.vue'
 
 // The play/stop strip leading a task card: softly-rounded neutral glyphs.
 defineOptions({ inheritAttrs: false }) // the button is inside the tooltip: attributes go to it
-defineProps<{ running: boolean }>()
+defineProps<{ running: boolean; title: string }>()
 const emit = defineEmits<{ start: []; stop: [] }>()
 </script>
 
@@ -15,7 +15,7 @@ const emit = defineEmits<{ start: []; stop: [] }>()
       class="lane transport stop running"
       data-test="stop"
       v-bind="$attrs"
-      :aria-label="$t('top.stopTimer')"
+      :aria-label="$t('top.stopTimerFor', { title })"
       @click="emit('stop')"
     >
       <StopIcon :size="24" />
@@ -27,7 +27,7 @@ const emit = defineEmits<{ start: []; stop: [] }>()
       class="lane transport start"
       data-test="start"
       v-bind="$attrs"
-      :aria-label="$t('tasks.startTimer')"
+      :aria-label="$t('tasks.startTimerFor', { title })"
       @click="emit('start')"
     >
       <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">

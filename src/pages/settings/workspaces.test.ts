@@ -47,6 +47,13 @@ describe('Workspaces list page', () => {
     expect(wrapper.find('[data-test="add-workspace"]').exists()).toBe(true)
   })
 
+  it('names the workspace on each edit button', async () => {
+    const repo = await getRepository()
+    await repo.createWorkspace({ name: 'Acme', color: '#ff0000', icon: '🚀' })
+    const wrapper = await mountList(pinia)
+    expect(wrapper.get('.edit-btn').attributes('aria-label')).toBe('Edit Acme')
+  })
+
   it('shows the client count for each workspace', async () => {
     const repo = await getRepository()
     const w = await repo.createWorkspace({ name: 'Acme', color: '#ff0000', icon: '🚀' })

@@ -63,6 +63,7 @@ async function trackAlongside(taskId: string) {
         class="pop-btn"
         data-test="recent-toggle"
         :title="$t('tasks.startTimer')"
+        :aria-label="$t('tasks.startTimerFor', { title: rt.title })"
         @click="play(rt.id)"
       >
         <svg class="play" viewBox="0 0 24 24" aria-hidden="true">
