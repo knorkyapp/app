@@ -14,24 +14,38 @@ export function summarize(violations) {
     impact: v.impact ?? 'minor',
     nodes: v.nodes.length,
     help: v.help,
+    targets: v.nodes.map((n) => n.target),
   }))
 }
 
 /** Whether a summarized violation fails the audit. */
 export const isBlocking = (v) => BLOCKING.includes(v.impact)
 
+/** The dev server's Vue DevTools overlay: a dev-only tool, not part of the app. */
+const NOT_THE_APP = ['[id^="__vue-devtools"]']
+
 /** Runs axe in the page; one entry per rule that is broken. */
 export async function runAxe(page) {
   await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') })
-  const violations = await page.evaluate(async (runOnly) => {
-    // eslint-disable-next-line no-undef
-    const result = await axe.run(document, { runOnly })
-    return result.violations.map((v) => ({
-      id: v.id,
-      impact: v.impact,
-      help: v.help,
-      nodes: v.nodes.map(() => 0),
-    }))
-  }, RULES)
+  const violations = await page.evaluate(
+    async ({ runOnly, exclude }) => {
+      // eslint-disable-next-line no-undef
+      const result = await axe.run({ exclude: exclude.map((s) => [s]) }, { runOnly })
+      return result.violations.map((v) => ({
+        id: v.id,
+        impact: v.impact,
+        help: v.help,
+        nodes: v.nodes.map((n) => ({
+          target: [
+            n.target.join(' '),
+            [...n.any, ...n.all, ...n.none].map((c) => c.message).join('; '),
+          ]
+            .filter(Boolean)
+            .join(' -- '),
+        })),
+      }))
+    },
+    { runOnly: RULES, exclude: NOT_THE_APP },
+  )
   return summarize(violations)
 }

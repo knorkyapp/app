@@ -38,10 +38,6 @@
 .strip-label {
   white-space: nowrap;
 }
-/* the secondary figure behind a label — the goal's own weekly pace */
-.strip-aside {
-  opacity: 0.7;
-}
 .strip-check {
   align-self: center;
   color: var(--text);

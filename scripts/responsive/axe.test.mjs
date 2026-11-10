@@ -2,11 +2,24 @@ import { describe, it, expect } from 'vitest'
 import { isBlocking, summarize } from './axe.mjs'
 
 describe('axe summary', () => {
-  it('counts the nodes of each violation', () => {
+  it('counts the nodes of each violation and names each one', () => {
     const out = summarize([
-      { id: 'label', impact: 'critical', help: 'Needs a label', nodes: [{}, {}] },
+      {
+        id: 'label',
+        impact: 'critical',
+        help: 'Needs a label',
+        nodes: [{ target: 'input.a' }, { target: 'input.b' }],
+      },
     ])
-    expect(out).toEqual([{ id: 'label', impact: 'critical', nodes: 2, help: 'Needs a label' }])
+    expect(out).toEqual([
+      {
+        id: 'label',
+        impact: 'critical',
+        nodes: 2,
+        help: 'Needs a label',
+        targets: ['input.a', 'input.b'],
+      },
+    ])
   })
 
   it('fails only critical and serious violations', () => {

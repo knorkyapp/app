@@ -71,7 +71,7 @@ const labelTitle = computed(() => {
 
 <template>
   <div class="context">
-    <DropdownMenuRoot v-model:open="open">
+    <DropdownMenuRoot v-model:open="open" :modal="false">
       <!-- two buttons, like GitHub: the name opens what is picked, the arrow the
            list; with nothing picked the name has nowhere to go, so it opens the list -->
       <div ref="anchor" class="current">

@@ -168,11 +168,20 @@ describe('SettingsTree', () => {
   it('expands and collapses a parent from its twisty', async () => {
     const { wrapper } = await mountTree()
     const twisty = '[data-test="tree-toggle"][data-toggle="appearance"]'
+    const item = wrapper.get('[data-test="tree-node"][data-node="appearance"]')
     expect(ids(wrapper)).not.toContain('indicators')
+    expect(item.attributes('aria-expanded')).toBe('false')
     await wrapper.find(twisty).trigger('click')
     expect(ids(wrapper)).toContain('indicators')
+    expect(item.attributes('aria-expanded')).toBe('true')
+    // a leaf has nothing to fold
+    const leaf = wrapper.get('[data-test="tree-node"][data-node="indicators"]')
+    expect(leaf.attributes('aria-expanded')).toBeUndefined()
     await wrapper.find(twisty).trigger('click')
     expect(ids(wrapper)).not.toContain('indicators')
+    // the twisty is no stop of its own in the tree: the item carries the state
+    expect(wrapper.get(twisty).attributes('tabindex')).toBe('-1')
+    expect(wrapper.get(twisty).attributes('aria-hidden')).toBe('true')
   })
 
   it('expands everything while filtering, regardless of collapsed state', async () => {

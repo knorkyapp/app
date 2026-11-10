@@ -143,6 +143,11 @@ function openClientSettings() {
   white-space: nowrap;
 }
 .scope-link {
+  /* a box of its own, cut off with the heading: a run of text past the
+     heading's end would still lie under the settings button beside it */
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: inherit;
   text-decoration: none;
 }

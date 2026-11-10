@@ -124,35 +124,37 @@ const press = useLongPress(
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
-/* a day the user has switched off: hollow, like a free day */
+/* a day the user has switched off: hollow, like a free day. Its numbers stay
+   at full muted strength (4.5:1): the faint tint is what sets the day apart */
 .pace-cell.off {
-  background: color-mix(in srgb, var(--text-muted) 14%, var(--surface));
+  background: color-mix(in srgb, var(--text-muted) 8%, var(--surface));
 }
 .pace-cell.off .day-time {
   color: var(--text-muted);
-  opacity: 0.6;
-}
-.pace-cell.off .pace-day-num {
-  opacity: 0.55;
 }
 /* A past day reports what was tracked, so its tier outranks the free-day tint:
    the hours happened whether or not the day counts towards the plan. These sit
-   after .off deliberately — equal specificity, later wins. */
+   after .off deliberately — equal specificity, later wins. The tier colour of
+   the text is pulled toward --text, which keeps it readable (4.5:1) on its
+   own tint in the light base and the dark one alike. */
 .pace-cell.tier-partial {
   background: color-mix(in srgb, #e8a13c 20%, var(--surface));
-  color: #b8791f;
+  color: color-mix(in srgb, #b8791f 60%, var(--text));
 }
 .pace-cell.tier-full {
   background: color-mix(in srgb, var(--success) 20%, var(--surface));
-  color: var(--success);
+  color: color-mix(in srgb, var(--success) 60%, var(--text));
 }
 .pace-cell.tier-over {
   background: color-mix(in srgb, #8b5cf6 20%, var(--surface));
-  color: #7c4ddb;
+  color: color-mix(in srgb, #7c4ddb 60%, var(--text));
 }
 .pace-cell.tier-partial .day-time,
 .pace-cell.tier-full .day-time,
-.pace-cell.tier-over .day-time {
+.pace-cell.tier-over .day-time,
+.pace-cell.tier-partial .pace-day-num,
+.pace-cell.tier-full .pace-day-num,
+.pace-cell.tier-over .pace-day-num {
   color: inherit;
   opacity: 1;
 }
@@ -191,15 +193,11 @@ const press = useLongPress(
 .pace-cell.tier-full .day-sub,
 .pace-cell.tier-over .day-sub {
   color: inherit;
-  opacity: 0.75;
 }
-/* history is dimmer than the plan ahead — it is context, not a to-do */
-.pace-cell.past .pace-day-num {
-  opacity: 0.75;
-}
+/* history is quieter than the plan ahead — it is context, not a to-do — in
+   muted ink, never fainter: these numbers are text and keep 4.5:1 */
 .pace-cell.past.tier-none .day-time {
   color: var(--text-muted);
-  opacity: 0.6;
 }
 @media (prefers-reduced-motion: reduce) {
   .pace-cell {

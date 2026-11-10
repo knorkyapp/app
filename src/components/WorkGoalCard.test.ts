@@ -703,7 +703,9 @@ describe('WorkGoalCard catch-up bar', () => {
     const w = mountCard(props)
     const bar = w.find('[data-test="goal-bar"]')
     expect(bar.attributes('role')).toBe('button')
-    expect(bar.attributes('aria-label')).toBe('Tap to show the plain weekly goal')
+    // the name starts with the time shown on the bar
+    const badge = bar.get('[data-test="goal-bar-badge"]').text()
+    expect(bar.attributes('aria-label')).toBe(`${badge}, Tap to show the plain weekly goal`)
   })
 
   it('counts the time owed to each goal in the expanded card from the same view', () => {

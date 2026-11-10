@@ -19,7 +19,7 @@ const emit = defineEmits<{
 
 <template>
   <div class="ws-menu">
-    <DropdownMenuRoot>
+    <DropdownMenuRoot :modal="false">
       <!-- .stop: the trigger sits in the workspace's row, which a click, Enter or
            Space would also pick and fold -->
       <DropdownMenuTrigger

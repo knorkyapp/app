@@ -92,6 +92,7 @@ async function save() {
 .title-text {
   /* a button that reads as plain text: Enter or Space on it renames */
   margin: 0;
+  min-height: 24px; /* the smallest target a finger or pointer is owed */
   background: transparent;
   text-align: left;
   font-weight: inherit;

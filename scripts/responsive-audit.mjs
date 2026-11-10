@@ -15,7 +15,8 @@
 //   --states          also open the dialogs and problem states in responsive/states.mjs,
 //                     and the desktop-only invoice form (responsive/invoice.mjs)
 //   --a11y            also run axe-core (WCAG 2.x A/AA) on each page and state; critical
-//                     and serious violations count as problems, the rest are listed
+//                     and serious violations count as problems (each element is listed),
+//                     the rest are only named
 //   --cdp <address>   audit the desktop app instead, through WebView2's debug port
 //
 // The web run is signed out, on the demo data (`?seed`, "Try it out"), in the
@@ -123,7 +124,9 @@ async function auditA11y(page, label) {
   if (!values.a11y) return
   for (const v of await runAxe(page)) {
     console.log(`  a11y ${label}: ${v.id} (${v.impact}, ${v.nodes} nodes) ${v.help}`)
-    if (isBlocking(v)) failures++
+    if (!isBlocking(v)) continue
+    failures++
+    for (const t of v.targets) console.log(`         ${t}`)
   }
 }
 
