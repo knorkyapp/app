@@ -44,6 +44,16 @@ Log through `createLogger('<area>')` (`src/utils/log.ts`), never bare
 the messages also land in the app's log file, next to the Rust side's. Never
 log a secret: no token, key, or whole API response.
 
+## Keyboard and screen readers
+
+Every action is a real `<button>` or link, never a clickable `div`, `span` or
+`li` alone. A new action people use often gets a command in
+`src/keymap/commands.ts`, so it is in the Ctrl+K palette and can get a
+shortcut. An icon button's name says what it acts on ("Start timer for
+<task>"). A change of state people cannot see (a timer, a break) is
+announced through `announce()` (`src/a11y/announcer.ts`). How to audit:
+`.claude/skills/accessibility/`.
+
 ## Pause or stop
 
 Both end the running time the same way; the icon tells the user what to
