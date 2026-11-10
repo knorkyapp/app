@@ -751,6 +751,9 @@ const en = {
     dontLink: 'Create without linking {reference}',
     createLinked: 'Create the task linked to {reference}',
     tabToTakeTitle: 'Tab takes the issue title',
+    cardLabel: '{title}{state}',
+    stateRunning: ', running',
+    stateDone: ', done',
   },
   history: {
     title: 'History',
@@ -2580,6 +2583,9 @@ const de: typeof en = {
     dontLink: 'Ohne Verknüpfung mit {reference} anlegen',
     createLinked: 'Aufgabe verknüpft mit {reference} anlegen',
     tabToTakeTitle: 'Tab übernimmt den Issue-Titel',
+    cardLabel: '{title}{state}',
+    stateRunning: ', läuft',
+    stateDone: ', erledigt',
   },
   history: {
     title: 'Verlauf',
