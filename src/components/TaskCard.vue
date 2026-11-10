@@ -214,6 +214,7 @@ function onF2(e: KeyboardEvent) {
       <TaskTransportLane
         v-if="timed"
         :running="running"
+        :title="task.title"
         @start="emit('start')"
         @stop="emit('stop')"
       />

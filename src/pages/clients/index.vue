@@ -119,6 +119,7 @@ function edit(e: Event, id: string) {
           class="edit-btn"
           :data-test="`edit-client-${c.id}`"
           :title="$t('client.edit')"
+          :aria-label="$t('client.editNamed', { name: c.name })"
           @click="edit($event, c.id)"
         >
           <Pencil :size="15" />

@@ -117,6 +117,7 @@ async function onAlongside(): Promise<void> {
     <TaskTransportLane
       v-else-if="timed"
       :running="running"
+      :title="task.title"
       data-test="player-toggle"
       @start="onToggle"
       @stop="onToggle"

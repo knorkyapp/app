@@ -210,6 +210,7 @@ describe('NowPlaying', () => {
 
     // the play button on Beta's row starts it (the name navigates)
     const beta = rows.find((r) => r.text().includes('Beta'))!
+    expect(beta.get('[data-test="recent-toggle"]').attributes('aria-label')).toContain('Beta')
     await beta.find('[data-test="recent-toggle"]').trigger('click')
     await flushPromises()
     expect(timer.isTaskRunning(taskId2)).toBe(true)
@@ -468,6 +469,7 @@ describe('NowPlaying', () => {
     await wrapper.find('[data-test="active-task"]').trigger('click')
     await flushPromises()
 
+    expect(page().get('[data-test="running-stop"]').attributes('aria-label')).toContain('Alpha')
     await page().find('[data-test="running-stop"]').trigger('click')
     await flushPromises()
 

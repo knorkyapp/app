@@ -57,6 +57,15 @@ function mountCard(props: Partial<InstanceType<typeof TaskCard>['$props']> = {})
   })
 }
 
+describe('TaskCard transport button', () => {
+  it('names the task it starts and stops', () => {
+    const idle = mountCard({ task: makeTask({ title: 'Write report' }) })
+    expect(idle.get('[data-test="start"]').attributes('aria-label')).toContain('Write report')
+    const busy = mountCard({ task: makeTask({ title: 'Write report' }), running: true })
+    expect(busy.get('[data-test="stop"]').attributes('aria-label')).toContain('Write report')
+  })
+})
+
 describe('TaskCard tags', () => {
   it('shows a chip per tag the task carries', () => {
     const wrapper = mountCard({

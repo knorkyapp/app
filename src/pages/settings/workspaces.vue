@@ -65,6 +65,7 @@ function open(id: string) {
           class="edit-btn"
           :data-test="`edit-workspace-${w.id}`"
           :title="$t('workspace.edit')"
+          :aria-label="$t('workspace.editNamed', { name: w.name })"
           @click.stop="open(w.id)"
         >
           <Pencil :size="15" />
