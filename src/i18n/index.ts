@@ -333,6 +333,8 @@ const en = {
     addProject: 'Add project',
     newProject: 'New project',
     menu: 'Workspace actions',
+    moveUp: 'Move up',
+    moveDown: 'Move down',
     // the workspace a fresh install starts with; every translation is listed
     // in DEFAULT_WORKSPACE_NAMES (src/sync/backfill.ts)
     defaultName: 'My Workspace',
@@ -2187,6 +2189,8 @@ const de: typeof en = {
     addProject: 'Projekt hinzufügen',
     newProject: 'Neues Projekt',
     menu: 'Arbeitsbereich-Aktionen',
+    moveUp: 'Nach oben',
+    moveDown: 'Nach unten',
     defaultName: 'Mein Arbeitsbereich',
   },
   taskFields: {

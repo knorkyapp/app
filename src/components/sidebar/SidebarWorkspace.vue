@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { ChevronRight, Plus } from '@lucide/vue'
 import { useViewStore } from '@/stores/view'
 import { useSidebarNavigation } from '@/composables/useSidebarNavigation'
@@ -16,6 +17,9 @@ const emit = defineEmits<{ 'add-project': [] }>()
 
 const view = useViewStore()
 const nav = useSidebarNavigation()
+const position = computed(() =>
+  props.tree.workspaces.value.findIndex((w) => w.id === props.workspace.id),
+)
 
 function pickAndFold(): void {
   nav.pickWorkspace(props.workspace.id)
@@ -25,7 +29,7 @@ function pickAndFold(): void {
 
 <template>
   <div class="ws-section" :class="{ folded: tree.isCollapsed(workspace.id) }">
-    <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -- drag reorders as a mouse shortcut; the head holds real buttons (fold, menu) -->
+    <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -- drag reorder is a mouse route; the workspace menu has Move up and Move down -->
     <div
       class="section-head ws-head"
       :class="{
@@ -62,6 +66,10 @@ function pickAndFold(): void {
       <div class="ws-actions">
         <WorkspaceMenu
           :workspace-id="workspace.id"
+          :can-move-up="position > 0"
+          :can-move-down="position < tree.workspaces.value.length - 1"
+          @move-up="tree.moveWorkspace(workspace.id, -1)"
+          @move-down="tree.moveWorkspace(workspace.id, 1)"
           @add-project="emit('add-project')"
           @add-client="nav.addClientTo(workspace.id)"
         />

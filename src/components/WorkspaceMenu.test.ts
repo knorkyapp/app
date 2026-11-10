@@ -67,4 +67,27 @@ describe('WorkspaceMenu', () => {
     await trigger.trigger('keydown', { key: ' ' })
     expect(reached).toBe(0)
   })
+
+  it('emits move-up and move-down, and disables them at the ends', async () => {
+    const w = mountAttached(WorkspaceMenu, {
+      props: { workspaceId: 'w1', canMoveUp: true, canMoveDown: true },
+      global: { stubs: { RouterLink: RouterLinkStub } },
+    })
+    await open(w)
+    expect(page().get('[data-test="ws-menu-move-up"]').text()).toBe('Move up')
+    await page().get('[data-test="ws-menu-move-up"]').trigger('click')
+    await settle()
+    expect(w.emitted('move-up')).toHaveLength(1)
+    await open(w)
+    await page().get('[data-test="ws-menu-move-down"]').trigger('click')
+    await settle()
+    expect(w.emitted('move-down')).toHaveLength(1)
+  })
+
+  it('disables Move up and Move down when there is no place to go', async () => {
+    const w = mountMenu()
+    await open(w)
+    expect(page().get('[data-test="ws-menu-move-up"]').attributes('data-disabled')).toBeDefined()
+    expect(page().get('[data-test="ws-menu-move-down"]').attributes('data-disabled')).toBeDefined()
+  })
 })
