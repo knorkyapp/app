@@ -38,6 +38,7 @@ import PlanDialogs from '@/components/plan/PlanDialogs.vue'
 import ShortcutsDialog from '@/components/ShortcutsDialog.vue'
 import SyncPausedBanner from '@/components/SyncPausedBanner.vue'
 import OtherTabNotice from '@/components/OtherTabNotice.vue'
+import SkipLink from '@/components/SkipLink.vue'
 import TitleBar from '@/components/TitleBar.vue'
 import StatusBar from '@/components/StatusBar.vue'
 import SidePanel from '@/components/panel/SidePanel.vue'
@@ -159,10 +160,11 @@ onMounted(async () => {
       data-test="app-shell"
       :style="{ '--sidebar-w': `${sidebar.width.value}px` }"
     >
+      <SkipLink />
       <TitleBar />
       <div class="app">
         <AppSidebar :width="sidebar.width.value" :drag="sidebar.drag" />
-        <main class="content">
+        <main id="main" class="content" tabindex="-1">
           <DemoBanner v-if="demo" />
           <!-- only while the sync server refuses this version; renders nothing otherwise -->
           <SyncPausedBanner />
@@ -231,6 +233,8 @@ onMounted(async () => {
   transition: none;
 }
 .content {
+  /* focused by the skip link; no ring around the whole page */
+  outline: none;
   display: flex;
   flex-direction: column;
   min-height: 0;
