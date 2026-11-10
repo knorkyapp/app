@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Plus } from '@lucide/vue'
 import { DONE_FOLD_MS, DONE_HOLD_MS } from '@/utils/doneTransition'
 import TaskTransportLane from '@/components/task/TaskTransportLane.vue'
@@ -72,6 +73,7 @@ const emit = defineEmits<{
   playGroup: []
 }>()
 
+const { t } = useI18n()
 const editing = ref(false)
 /** A phone renames in the info panel, not in the row: a tap anywhere opens it. */
 const isPhone = useIsPhone()
@@ -140,6 +142,19 @@ function onCardClick(e: MouseEvent) {
   emit('info')
 }
 
+/** What a screen reader says for the card: its title, and whether it runs or is done. */
+const cardLabel = computed(() => {
+  const state = props.running ? t('task.stateRunning') : props.task.done ? t('task.stateDone') : ''
+  return t('task.cardLabel', { title: props.task.title, state })
+})
+
+/** Space on the card itself (useTaskListKeys makes it a stop): starts or stops a timed task. */
+function onSpace(e: KeyboardEvent) {
+  if (e.repeat || !timed.value) return
+  if (props.running) emit('stop')
+  else emit('start')
+}
+
 /** F2 renames the card that holds the focus, as in a file manager. */
 function onF2(e: KeyboardEvent) {
   if (isPhone.value || editing.value) return
@@ -167,10 +182,14 @@ function onF2(e: KeyboardEvent) {
     }"
     :style="cardStyle"
     :data-task-id="task.id"
+    data-task-card
     data-test="task-card"
+    :aria-label="cardLabel"
     :draggable="(draggable ?? false) && !editing"
     @click="onCardClick"
     @keydown.f2="onF2"
+    @keydown.enter.self.exact.prevent="emit('info')"
+    @keydown.space.self.exact.prevent="onSpace"
     @dragstart="emit('dragstart', $event)"
     @dragenter.prevent
     @dragover.prevent="emit('dragover', $event)"
@@ -272,6 +291,11 @@ function onF2(e: KeyboardEvent) {
 </template>
 
 <style scoped>
+/* the list moves the focus between cards with the arrow keys (useTaskListKeys) */
+.task:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
 /* the title's rename pencil (TaskTitle) shows with the card's hover or focus */
 .task:hover :deep(.rename),
 .task:focus-within :deep(.rename) {

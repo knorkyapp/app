@@ -366,3 +366,18 @@ describe('TaskCard of a to-do', () => {
     expect(wrapper.find('.swipe-hint.alongside').exists()).toBe(false)
   })
 })
+
+describe('TaskCard name for a screen reader', () => {
+  it('names the card by its title, and says when it runs or is done', async () => {
+    const wrapper = mountCard()
+    const card = () => wrapper.find('[data-test="task-card"]')
+    expect(card().attributes('data-task-card')).toBeDefined()
+    expect(card().attributes('aria-label')).toBe('Build')
+
+    await wrapper.setProps({ running: true })
+    expect(card().attributes('aria-label')).toBe('Build, running')
+
+    await wrapper.setProps({ running: false, task: makeTask({ done: true }) })
+    expect(card().attributes('aria-label')).toBe('Build, done')
+  })
+})
