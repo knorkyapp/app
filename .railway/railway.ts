@@ -119,9 +119,14 @@ export default defineRailway(() => {
       INTEGRATION_KEY_SECRET: preserve(),
       // The Logto machine-to-machine app that may set account capabilities
       // (the billing service). Set in Railway; see docs/capabilities.md.
-      // DEFAULT_CAPABILITIES stays unset: every account without a plan is
-      // unlimited.
       CAPABILITIES_CLIENT_ID: preserve(),
+      // Every account without a plan of its own is on Free.
+      DEFAULT_CAPABILITIES: JSON.stringify({
+        version: 1,
+        label: 'Free',
+        limits: { workspaces: 1, clients: 1, projects: 1, tasks: null },
+        features: [],
+      }),
       // Where the apps send a person to change or manage their plan.
       ACCOUNT_UPGRADE_URL: `https://${DOMAIN}/konto/`,
       ACCOUNT_MANAGE_URL: `https://${DOMAIN}/konto/`,
