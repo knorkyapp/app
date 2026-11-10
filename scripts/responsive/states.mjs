@@ -427,6 +427,12 @@ export const STATES = [
     reset: [{ target: 'store:ui', key: 'searchOpen', value: false }],
   },
   {
+    name: 'shortcuts',
+    route: '/',
+    set: [{ target: 'store:ui', key: 'shortcutsOpen', value: true }],
+    reset: [{ target: 'store:ui', key: 'shortcutsOpen', value: false }],
+  },
+  {
     name: 'feedback',
     route: '/',
     set: [{ target: 'SidebarFeedback.vue', key: 'open', value: true }],
