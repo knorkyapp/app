@@ -8,8 +8,13 @@ import {
 import { Ellipsis } from '@lucide/vue'
 import AppDropdownContent from '@/components/ui/AppDropdownContent.vue'
 
-const props = defineProps<{ workspaceId: string }>()
-const emit = defineEmits<{ 'add-project': []; 'add-client': [] }>()
+const props = defineProps<{ workspaceId: string; canMoveUp?: boolean; canMoveDown?: boolean }>()
+const emit = defineEmits<{
+  'add-project': []
+  'add-client': []
+  'move-up': []
+  'move-down': []
+}>()
 </script>
 
 <template>
@@ -42,6 +47,23 @@ const emit = defineEmits<{ 'add-project': []; 'add-client': [] }>()
           @select="emit('add-client')"
         >
           {{ $t('client.add') }}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator class="app-menu-sep" />
+        <DropdownMenuItem
+          class="app-menu-item"
+          data-test="ws-menu-move-up"
+          :disabled="!canMoveUp"
+          @select="emit('move-up')"
+        >
+          {{ $t('workspace.moveUp') }}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          class="app-menu-item"
+          data-test="ws-menu-move-down"
+          :disabled="!canMoveDown"
+          @select="emit('move-down')"
+        >
+          {{ $t('workspace.moveDown') }}
         </DropdownMenuItem>
         <DropdownMenuSeparator class="app-menu-sep" />
         <DropdownMenuItem as-child>
