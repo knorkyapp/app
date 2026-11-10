@@ -102,7 +102,8 @@ function onKeydown(event: KeyboardEvent, node: SettingNode, index: number) {
         <div class="node-line">
           <!-- for the pointer only: the item beside it carries the state, and
                ArrowRight/ArrowLeft on it fold the branch. A button of its own
-               in the tree would be a stop that is no item of it. -->
+               in the tree would be a stop that is no item of it. A press never
+               focuses it: focus on a hidden element would be lost to a reader. -->
           <button
             v-if="node.children?.length"
             class="twisty"
@@ -112,6 +113,7 @@ function onKeydown(event: KeyboardEvent, node: SettingNode, index: number) {
             data-test="tree-toggle"
             :data-toggle="node.id"
             :disabled="active"
+            @mousedown.prevent
             @click="toggle(node)"
           >
             <ChevronRight :size="14" :class="{ open: isExpanded(node) }" />

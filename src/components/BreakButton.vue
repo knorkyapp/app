@@ -27,9 +27,9 @@ const { elapsedMs } = useElapsed(() =>
   breaks.running ? Date.parse(breaks.running.startTime) : null,
 )
 const label = computed(() => t(running.value ? 'top.endBreak' : 'top.startBreak'))
-// running, the button shows the break's time: its name says it too
+// running, the button shows the break's time: its name starts with it
 const name = computed(() =>
-  running.value ? `${label.value}, ${fmt.duration(elapsedMs.value)}` : label.value,
+  running.value ? `${fmt.duration(elapsedMs.value)}, ${label.value}` : label.value,
 )
 
 const { busy, toggle } = useBreakToggle()

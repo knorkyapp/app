@@ -182,6 +182,10 @@ describe('SettingsTree', () => {
     // the twisty is no stop of its own in the tree: the item carries the state
     expect(wrapper.get(twisty).attributes('tabindex')).toBe('-1')
     expect(wrapper.get(twisty).attributes('aria-hidden')).toBe('true')
+    // a press does not move the focus onto it
+    const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
+    wrapper.get(twisty).element.dispatchEvent(down)
+    expect(down.defaultPrevented).toBe(true)
   })
 
   it('expands everything while filtering, regardless of collapsed state', async () => {
