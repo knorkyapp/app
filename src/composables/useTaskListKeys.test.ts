@@ -74,6 +74,7 @@ function mountList(init: Partial<ListState> = {}) {
             h('summary', 'Done'),
             h('ul', state.done.map(card)),
           ]),
+          h('button', { id: 'after' }, 'after'),
         ])
     },
   })
@@ -87,6 +88,19 @@ const tabStops = () =>
   [...document.querySelectorAll<HTMLElement>('[data-task-card][tabindex="0"]')].map(
     (el) => el.dataset.taskId,
   )
+
+const FOCUSABLE = 'a[href], button, input, select, textarea, summary, [tabindex]'
+/** What Tab walks through, in order (no positive tabindex is used). jsdom has no
+ *  layout, so the hidden track-alongside is left out by its inline style. */
+const tabOrder = () =>
+  [...document.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+    (el) =>
+      el.tabIndex >= 0 &&
+      !(el as HTMLButtonElement).disabled &&
+      el.style.visibility !== 'hidden' &&
+      !el.closest('details:not([open]) > :not(summary)'),
+  )
+const tabbableIn = (id: string) => tabOrder().filter((el) => cardOf(id).contains(el))
 
 function press(el: HTMLElement, key: string) {
   const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
@@ -125,6 +139,55 @@ describe('useTaskListKeys', () => {
     await settle()
     expect(tabStops()).toEqual(['c'])
     expect(cardOf('a').getAttribute('tabindex')).toBe('-1')
+  })
+
+  it('tab_walks_the_stop_card_and_its_controls_then_leaves_the_list', async () => {
+    mountList({ groups: [[makeTask('a'), makeTask('b'), makeTask('c')]], done: [] })
+    await settle()
+
+    const order = tabOrder()
+    expect(order[0].id).toBe('outside')
+    expect(order[1]).toBe(cardOf('a'))
+    const inner = order.slice(2, -2)
+    expect(inner.length).toBeGreaterThan(0)
+    for (const el of inner) expect(cardOf('a').contains(el)).toBe(true)
+    // after the stop card's own controls: the rest of the page, no other card's
+    expect(order.slice(-2).map((el) => el.id || el.tagName)).toEqual(['SUMMARY', 'after'])
+    expect(tabbableIn('b')).toEqual([])
+    expect(tabbableIn('c')).toEqual([])
+  })
+
+  it('the_tabbable_controls_move_with_the_stop', async () => {
+    mountList({ groups: [[makeTask('a'), makeTask('b'), makeTask('c')]], done: [] })
+    await settle()
+    const inA = tabbableIn('a').length
+
+    cardOf('a').focus()
+    press(cardOf('a'), 'ArrowDown')
+    await settle()
+    expect(document.activeElement).toBe(cardOf('b'))
+    expect(tabbableIn('a')).toEqual([])
+    expect(tabbableIn('b')).toHaveLength(inA)
+    expect(tabbableIn('c')).toEqual([])
+  })
+
+  it('a_control_redrawn_in_another_card_stays_out_of_the_tab_order', async () => {
+    const state = mountList({ groups: [[makeTask('a'), makeTask('b')]], done: [] })
+    await settle()
+    // b starts running: its play becomes a stop, a new button
+    state.running = new Set(['b'])
+    await settle()
+    expect(cardOf('b').querySelector('[data-test="stop"]')).not.toBeNull()
+    expect(tabbableIn('b')).toEqual([])
+  })
+
+  it('a_control_in_another_card_still_works_by_mouse', async () => {
+    mountList({ groups: [[makeTask('a'), makeTask('b'), makeTask('c')]], done: [] })
+    await settle()
+    const play = cardOf('c').querySelector<HTMLElement>('[data-test="start"]')!
+    expect(play.getAttribute('tabindex')).toBe('-1')
+    play.click()
+    expect(events).toEqual(['start:c'])
   })
 
   it('arrows_move_between_cards_across_project_groups', async () => {

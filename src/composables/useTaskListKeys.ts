@@ -7,6 +7,15 @@ import { onScopeDispose, watch, type Ref } from 'vue'
  * focused, else the first; the rest have `-1`. A MutationObserver keeps that
  * true while the list changes under it (filtered, folded, marked done).
  *
+ * The controls inside a card (play, rename, total, done, ...) are Tab stops
+ * only in the card that holds the list's stop: Tab from that card walks its
+ * own controls, then leaves the list. In every other card they get
+ * `tabindex="-1"` (a click still works); the value they had is kept in
+ * `data-tab-rest` and put back when their card takes the stop. Done here, in
+ * the DOM, rather than in each lane, so a control added later is covered too;
+ * the observer also watches `tabindex`, so a control Vue redraws or re-binds
+ * is put back in line.
+ *
  * On a card itself: ArrowDown / ArrowUp go to the next / previous card (no
  * wrap), Home / End to the first / last. Enter and Space are the card's own
  * (TaskCard). Keys from inside a card's controls — its buttons, the rename
@@ -14,8 +23,32 @@ import { onScopeDispose, watch, type Ref } from 'vue'
  */
 const CARD = 'li[data-task-card]'
 
-/** The attributes that can take a card out of sight (see `isShown`). */
-const HIDING_ATTRIBUTES = ['class', 'open', 'hidden', 'inert', 'style']
+/** What Tab can reach inside a card. */
+const INNER_FOCUSABLE = 'a[href], button, input, select, textarea, summary, [tabindex]'
+/** Holds an inner control's own tabindex ("" for none) while its card is not the stop. */
+const REST = 'data-tab-rest'
+
+/** The attributes that can take a card out of sight (see `isShown`), and
+ *  `tabindex`, which a redrawn inner control may bring back. */
+const WATCHED_ATTRIBUTES = ['class', 'open', 'hidden', 'inert', 'style', 'tabindex']
+
+/** Make `card`'s inner controls Tab stops (`stop`) or take them out of Tab. */
+function syncInner(card: HTMLElement, stop: boolean): void {
+  for (const el of card.querySelectorAll<HTMLElement>(INNER_FOCUSABLE)) {
+    const own = el.getAttribute('tabindex')
+    if (stop) {
+      if (!el.hasAttribute(REST)) continue
+      const rest = el.getAttribute(REST)
+      el.removeAttribute(REST)
+      if (rest) el.setAttribute('tabindex', rest)
+      else el.removeAttribute('tabindex')
+    } else if (own !== '-1') {
+      // not yet resting, or its component gave it a new tabindex since
+      el.setAttribute(REST, own ?? '')
+      el.setAttribute('tabindex', '-1')
+    }
+  }
+}
 
 export function useTaskListKeys(root: Ref<HTMLElement | null>): void {
   let stop: (() => void) | null = null
@@ -88,6 +121,7 @@ function attach(root: HTMLElement): () => void {
     for (const card of allCards()) {
       const tabindex = card === current ? '0' : '-1'
       if (card.getAttribute('tabindex') !== tabindex) card.setAttribute('tabindex', tabindex)
+      syncInner(card, card === current)
     }
     // the focus went with the card: hand it to the neighbour that took the stop
     if (gone && current && focusInList && focusWentWith(gone)) current.focus()
@@ -124,7 +158,7 @@ function attach(root: HTMLElement): () => void {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: HIDING_ATTRIBUTES,
+    attributeFilter: WATCHED_ATTRIBUTES,
   })
   root.addEventListener('focusin', onFocusIn)
   root.addEventListener('focusout', onFocusOut)
