@@ -24,6 +24,7 @@
   --danger: #cf3030;
   --on-danger: #ffffff; /* text on a --danger background */
   --success: #197e46;
+  --on-success: #ffffff; /* text or an icon on a --success background */
   /* the keyboard focus ring: the accent pulled toward the text colour, so it
      keeps 3:1 or more against --bg and --surface in every base, scheme and accent */
   --focus-ring: color-mix(in srgb, var(--primary) 50%, var(--text));
@@ -57,6 +58,7 @@
   --danger: #db6262;
   --on-danger: #15171c;
   --success: #1f9d57;
+  --on-success: #15171c;
 }
 
 /* accent presets — each sets the primary; the soft tint is derived */
@@ -109,6 +111,7 @@
   --danger: #f38ba8;
   --on-danger: #181825;
   --success: #a6e3a1;
+  --on-success: #181825;
 }
 /* Nord (MIT) */
 [data-theme='nord'] {
@@ -124,6 +127,7 @@
   --danger: #d89fa4;
   --on-danger: #2e3440;
   --success: #a3be8c;
+  --on-success: #2e3440;
 }
 /* Dracula (MIT) */
 [data-theme='dracula'] {
@@ -139,6 +143,7 @@
   --danger: #ff7575;
   --on-danger: #282a36;
   --success: #50fa7b;
+  --on-success: #282a36;
 }
 /* Rosé Pine (MIT) */
 [data-theme='rose-pine'] {
@@ -154,6 +159,7 @@
   --danger: #eb6f92;
   --on-danger: #191724;
   --success: #9ccfd8;
+  --on-success: #191724;
 }
 /* Gruvbox Dark (MIT) */
 [data-theme='gruvbox-dark'] {
@@ -169,6 +175,7 @@
   --danger: #fc6756;
   --on-danger: #282828;
   --success: #b8bb26;
+  --on-success: #282828;
 }
 /* Tokyo Night (MIT) */
 [data-theme='tokyo-night'] {
@@ -184,6 +191,7 @@
   --danger: #f7768e;
   --on-danger: #1a1b26;
   --success: #9ece6a;
+  --on-success: #1a1b26;
 }
 /* Solarized Light (MIT) */
 [data-theme='solarized-light'] {
@@ -213,6 +221,7 @@
   --danger: #f5868a;
   --on-danger: #2f343f;
   --success: #7cb38c;
+  --on-success: #2f343f;
 }
 /* Alabaster (MIT) — tonsky/vscode-theme-alabaster */
 [data-theme='alabaster'] {

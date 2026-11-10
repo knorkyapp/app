@@ -33,7 +33,7 @@ async function quit() {
 
 <template>
   <div class="menu">
-    <DropdownMenuRoot :modal="false">
+    <DropdownMenuRoot>
       <AppTooltip :label="$t('nav.menu')">
         <DropdownMenuTrigger
           ref="trigger"

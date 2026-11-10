@@ -49,6 +49,7 @@ describe('theme contrast', () => {
     ),
     ...['text', 'text-muted'].map((fg) => [theme, fg, 'surface-hover', p[fg], p['surface-hover']]),
     [theme, 'on-danger', 'danger', p['on-danger'], p.danger],
+    [theme, 'on-success', 'success', p['on-success'], p.success],
   ])
 
   it.each(cases)('%s: --%s on --%s', (_theme, _fg, _bg, fg, bg) => {

@@ -45,7 +45,7 @@ async function signOut(force = false) {
 
 <template>
   <div class="user-menu">
-    <DropdownMenuRoot v-model:open="open" :modal="false">
+    <DropdownMenuRoot v-model:open="open">
       <DropdownMenuTrigger
         class="tb-icon-btn"
         data-test="user-menu"

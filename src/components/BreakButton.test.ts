@@ -63,9 +63,9 @@ describe('BreakButton', () => {
     expect(useBreaksStore().running).not.toBeNull()
     expect(useTimerStore().runningEntries).toEqual([])
     expect(button(wrapper).attributes('aria-pressed')).toBe('true')
-    // the name says the break's time too, which the button shows
+    // the name starts with the break's time, which the button shows
     expect(button(wrapper).attributes('aria-label')).toBe(
-      `End break and get back to work, ${button(wrapper).get('[data-test="break-elapsed"]').text()}`,
+      `${button(wrapper).get('[data-test="break-elapsed"]').text()}, End break and get back to work`,
     )
   })
 

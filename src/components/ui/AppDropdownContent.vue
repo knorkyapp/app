@@ -8,9 +8,7 @@ import { MENU_LAYER } from './layers'
 // a click outside closes it. The arrow keys go round, from the last item to
 // the first.
 //
-// Use inside a `DropdownMenuRoot :modal="false"`, after its `DropdownMenuTrigger`.
-// Not modal: a modal menu hides the rest of the page from screen readers with
-// aria-hidden while its buttons stay focusable, and a menu is no dialog. Its items
+// Use inside a `DropdownMenuRoot`, after its `DropdownMenuTrigger`. Its items
 // are Reka's `DropdownMenuItem` with the class `app-menu-item` (and `danger`
 // for a destructive one), separators `DropdownMenuSeparator` with
 // `app-menu-sep`. Attributes (`class`, `style`, `data-test`) land on the list.
