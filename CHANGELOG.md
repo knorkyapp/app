@@ -8,9 +8,10 @@ use it. Each release's notes are also its text on the releases page.
 - Ctrl+K opens a palette that finds tasks, projects, clients and commands.
   Enter on a task starts its timer, Alt+Enter opens it. Ctrl+Shift+F opens the
   same palette.
-- Ctrl+/ lists every keyboard shortcut, and the palette offers the list too.
-  Ctrl+Alt+B starts or ends a break, and Ctrl+Alt+P goes back to the previous
-  task. Shortcuts no longer fire while a dialog is open.
+- Ctrl+/ (Ctrl+Shift+7 on a German keyboard) lists every keyboard shortcut,
+  and the palette offers the list too. Ctrl+Alt+B starts or ends a break, and
+  Ctrl+Alt+P goes back to the previous task. Shortcuts no longer fire while a
+  dialog is open.
 - The task list is one Tab stop: the arrow keys move between tasks, Enter
   opens one and Space starts or stops its timer. A "Skip to content" link is
   the first Tab stop.
