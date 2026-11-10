@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
@@ -6,6 +6,8 @@ import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository } from '@/storage'
 import { useUiStore } from '@/stores/ui'
+import TaskSearch from '@/components/TaskSearch.vue'
+import { mountAttached, settle } from '@/components/ui/dialogTesting'
 import { useKeymap, useCommandRegistry } from './useKeymap'
 
 vi.mock('@/storage', async () => {
@@ -91,6 +93,58 @@ describe('useKeymap', () => {
     window.dispatchEvent(press({ key: 'F', code: 'KeyF', ctrlKey: true, shiftKey: true }))
     expect(useUiStore().searchOpen).toBe(false)
     wrapper.unmount()
+  })
+
+  describe('Ctrl+K and other dialogs', () => {
+    const ctrlK = () => press({ key: 'k', code: 'KeyK', ctrlKey: true })
+
+    afterEach(() => {
+      document.body.innerHTML = ''
+    })
+
+    it('opens the palette when nothing is open', async () => {
+      const wrapper = mount(Host, { global: { plugins: [makeRouter()] } })
+      await flushPromises()
+      window.dispatchEvent(ctrlK())
+      expect(useUiStore().searchOpen).toBe(true)
+      wrapper.unmount()
+    })
+
+    it('rests while another dialog (a confirmation) is open', async () => {
+      const wrapper = mount(Host, { global: { plugins: [makeRouter()] } })
+      await flushPromises()
+      const alert = document.createElement('div')
+      alert.setAttribute('role', 'alertdialog')
+      alert.setAttribute('aria-modal', 'true')
+      document.body.appendChild(alert)
+
+      const e = ctrlK()
+      window.dispatchEvent(e)
+      expect(useUiStore().searchOpen).toBe(false)
+      expect(e.defaultPrevented).toBe(false)
+      wrapper.unmount()
+    })
+
+    it('swallows a repeated Ctrl+K while the palette is open: no second palette', async () => {
+      const pinia = createPinia()
+      setActivePinia(pinia)
+      const router = makeRouter()
+      const host = mount(Host, { global: { plugins: [pinia, router] } })
+      const search = mountAttached(TaskSearch, { global: { plugins: [pinia, router] } })
+      await flushPromises()
+      window.dispatchEvent(ctrlK())
+      await settle()
+      expect(document.querySelectorAll('[role="dialog"][data-palette]')).toHaveLength(1)
+
+      const again = ctrlK()
+      expect(() => window.dispatchEvent(again)).not.toThrow()
+      await settle()
+      expect(again.defaultPrevented).toBe(true)
+      expect(useUiStore().searchOpen).toBe(true)
+      expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1)
+      search.unmount()
+      host.unmount()
+    })
   })
 
   it('logs rather than throwing when a command invoked through the OS-global run path rejects', async () => {

@@ -70,4 +70,23 @@ describe('readContext', () => {
   it('is not modalOpen with no dialog mounted', () => {
     expect(readContext(document).modalOpen).toBe(false)
   })
+
+  it('reports paletteOnly when the palette is the one open dialog', () => {
+    document.body.innerHTML = '<div role="dialog" aria-modal="true" data-palette></div>'
+    expect(readContext(document).paletteOnly).toBe(true)
+  })
+
+  it('is not paletteOnly with another dialog open, or none', () => {
+    expect(readContext(document).paletteOnly).toBe(false)
+    document.body.innerHTML = '<div role="alertdialog" aria-modal="true"></div>'
+    expect(readContext(document).paletteOnly).toBe(false)
+    document.body.innerHTML =
+      '<div role="dialog" aria-modal="true" data-palette></div>' +
+      '<div role="alertdialog" aria-modal="true"></div>'
+    expect(readContext(document).paletteOnly).toBe(false)
+  })
+
+  it('does not offer paletteOnly as a when flag', () => {
+    expect(evaluateWhen('paletteOnly', { ...ctx(), paletteOnly: true })).toBe(false)
+  })
 })

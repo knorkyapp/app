@@ -156,21 +156,39 @@ describe('dispatcher', () => {
       expect(free.ran).toEqual(['nav.tasks'])
     })
 
-    it('an_in_dialogs_command_still_fires_in_a_dialog', () => {
+    const paletteCommand =
+      (ran: string[]) =>
+      (id: string): Command => ({
+        id,
+        labelKey: `cmd.${id}`,
+        inDialogs: true,
+        run: () => {
+          ran.push(id)
+        },
+      })
+
+    it('an_in_dialogs_command_fires_only_when_the_open_dialog_is_the_palette', () => {
+      const ran: string[] = []
+      const { dispatcher } = setup([{ keys: 'mod-k', command: 'palette.open' }], {
+        readContext: () => ({ editing: true, modalOpen: true, paletteOnly: true }),
+        getCommand: paletteCommand(ran),
+      })
+      const e = press({ key: 'k', code: 'KeyK', ctrlKey: true })
+      dispatcher.handleKeydown(e)
+      expect(ran).toEqual(['palette.open'])
+      expect(e.defaultPrevented).toBe(true)
+    })
+
+    it('an_in_dialogs_command_rests_in_any_other_dialog', () => {
       const ran: string[] = []
       const { dispatcher } = setup([{ keys: 'mod-k', command: 'palette.open' }], {
         ...inDialog,
-        getCommand: (id): Command => ({
-          id,
-          labelKey: `cmd.${id}`,
-          inDialogs: true,
-          run: () => {
-            ran.push(id)
-          },
-        }),
+        getCommand: paletteCommand(ran),
       })
-      dispatcher.handleKeydown(press({ key: 'k', code: 'KeyK', ctrlKey: true }))
-      expect(ran).toEqual(['palette.open'])
+      const e = press({ key: 'k', code: 'KeyK', ctrlKey: true })
+      dispatcher.handleKeydown(e)
+      expect(ran).toEqual([])
+      expect(e.defaultPrevented).toBe(false)
     })
 
     it('an_explicit_when_overrides_the_dialog_rule', () => {

@@ -14,7 +14,8 @@ export interface Command {
   enabled?: () => boolean
   /** may be registered as an OS-global shortcut */
   globalCapable?: boolean
-  /** still fires from a key while a dialog is open (the palette); all others rest */
+  /** still fires from a key while the open dialog is the palette itself (so a
+   *  repeated Ctrl+K is swallowed); in any other dialog it rests like every key */
   inDialogs?: boolean
   /** exists only in the desktop app: not listed among the web's shortcuts */
   desktopOnly?: boolean

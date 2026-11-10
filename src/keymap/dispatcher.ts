@@ -50,9 +50,11 @@ export function createDispatcher(deps: DispatcherDeps) {
     const command = deps.getCommand(b.command)
     if (!command || command.enabled?.() === false) return false
     if (b.when !== undefined) return evaluateWhen(b.when, ctx)
-    // implicit rule: no key acts on the page behind an open dialog, unless the
-    // command says it belongs in one (the palette). Rests for rebound keys too.
-    if (ctx.modalOpen && !command.inDialogs) return false
+    // implicit rule: no key acts on the page behind an open dialog. Rests for
+    // rebound keys too. The one exception: an `inDialogs` command (opening the
+    // palette) while the palette itself is the open dialog, so a repeated
+    // Ctrl+K is swallowed rather than reaching the browser.
+    if (ctx.modalOpen && !(command.inDialogs && ctx.paletteOnly)) return false
     // implicit rule: an unmodified binding must not fire while typing
     return !(ctx.editing && !hasModifier(b.chord[0]))
   }

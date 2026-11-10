@@ -30,8 +30,10 @@ const palette = ref<InstanceType<typeof CommandPalette> | null>(null)
       </button>
     </AppTooltip>
 
+    <!-- data-palette: the keymap lets Ctrl+K act in this dialog only (to swallow a repeat) -->
     <AppDialog
       v-if="ui.searchOpen"
+      data-palette
       bare
       placement="top"
       :z-index="PICKER_LAYER"

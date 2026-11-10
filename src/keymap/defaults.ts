@@ -7,7 +7,8 @@ import type { KeymapRecord } from './schema'
  */
 export const DEFAULT_KEYMAP: readonly KeymapRecord[] = [
   // No defaults carry a `when`: the dispatcher rests every key while a dialog
-  // is open, except the palette's (`inDialogs`), so rebinds are covered too.
+  // is open (the palette's own keys only act on the palette: `inDialogs`), so
+  // rebinds are covered too.
   { keys: 'mod-k', command: 'palette.open' },
   { keys: 'mod-shift-f', command: 'search.open' },
   { keys: 'mod-n', command: 'task.new' },
