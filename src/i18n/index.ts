@@ -1236,6 +1236,7 @@ const en = {
     dayTimeLabel: 'Own time',
     dayTimeAuto: 'Automatic',
   },
+  a11y: { skipToContent: 'Skip to content' },
   // nested (not flat dotted keys): command.labelKey is `cmd.${id}` and vue-i18n
   // resolves that as a path, so e.g. "search.open" must live at cmd.search.open
   cmd: {
@@ -3091,6 +3092,7 @@ const de: typeof en = {
     dayTimeLabel: 'Eigene Zeit',
     dayTimeAuto: 'Automatisch',
   },
+  a11y: { skipToContent: 'Zum Inhalt springen' },
   cmd: {
     search: { open: 'Aufgaben suchen' },
     palette: { open: 'Befehlspalette' },
