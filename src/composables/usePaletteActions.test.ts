@@ -87,12 +87,35 @@ describe('usePaletteActions', () => {
     expect(useUiStore().searchOpen).toBe(false)
   })
 
-  it('a refused start leaves a toast with its message and the palette open', async () => {
+  it('a failed start leaves a translated toast and the palette open', async () => {
     const actions = setup(pinia)
-    vi.spyOn(useTimerStore(), 'start').mockRejectedValue(new Error('Read-only'))
+    vi.spyOn(useTimerStore(), 'start').mockRejectedValue(new Error('disk full'))
     await expect(actions.primary(taskItem(taskId))).resolves.toBeUndefined()
-    expect(useToastsStore().items.map((t) => t.message)).toEqual(['Read-only'])
+    expect(useToastsStore().items.map((t) => t.message)).toEqual([
+      'Could not start the timer: disk full',
+    ])
     expect(useUiStore().searchOpen).toBe(true)
+  })
+
+  it('starts a task once, however often Enter comes while the start is under way', async () => {
+    const actions = setup(pinia)
+    let finish!: () => void
+    const start = vi
+      .spyOn(useTimerStore(), 'start')
+      .mockImplementation(() => new Promise((resolve) => (finish = () => resolve({} as never))))
+    const first = actions.primary(taskItem(taskId))
+    const second = actions.primary(taskItem(taskId))
+    const third = actions.secondary(taskItem(taskId)) // nor opens it meanwhile
+    await second
+    await third
+    expect(start).toHaveBeenCalledTimes(1)
+    expect(router.currentRoute.value.path).toBe('/settings')
+    finish()
+    await first
+    // once it is done, the palette acts again
+    await actions.secondary(taskItem(taskId))
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe(`/task/${taskId}/edit`)
   })
 
   it('secondary on a task opens it, its client and project selected', async () => {

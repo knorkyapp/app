@@ -8,6 +8,8 @@ import { useUiStore } from '@/stores/ui'
 import { useTimerStore } from '@/stores/timer'
 import { useToastsStore } from '@/stores/toasts'
 import { useViewStore } from '@/stores/view'
+import { usePlanStore } from '@/stores/plan'
+import { readOnlyWorld } from '@/capabilities/testing/readOnlyWorld'
 import { formatBindingText } from '@/keymap/format'
 import { isMacPlatform } from '@/keymap/stroke'
 import CommandPalette from './CommandPalette.vue'
@@ -189,18 +191,36 @@ describe('CommandPalette', () => {
   })
 
   it('a_refused_start_shows_a_toast_and_keeps_the_palette_usable', async () => {
+    // a generic failure: a translated toast, the palette stays open and usable
     const timer = useTimerStore()
-    vi.spyOn(timer, 'start').mockRejectedValue(new Error('This project is read-only.'))
+    const start = vi.spyOn(timer, 'start').mockRejectedValue(new Error('disk full'))
     const wrapper = await open()
     await type(wrapper, 'login')
     press(input(wrapper), 'Enter')
     await flushPromises()
-    expect(useToastsStore().items.map((t) => t.message)).toEqual(['This project is read-only.'])
+    expect(useToastsStore().items.map((t) => t.message)).toEqual([
+      'Could not start the timer: disk full',
+    ])
     expect(useUiStore().searchOpen).toBe(true)
-    // still usable: Alt+Enter opens the task instead
-    press(input(wrapper), 'Enter', { alt: true })
+    press(input(wrapper), 'Enter', { alt: true }) // still usable: Alt+Enter opens the task
     await flushPromises()
     expect(router.currentRoute.value.path).toBe(`/task/${loginTaskId}/edit`)
+    start.mockRestore()
+  })
+
+  it('leaves a read-only refusal to the upgrade window: no toast, the palette open', async () => {
+    const { readOnlyTask, applyPlan } = await readOnlyWorld()
+    await applyPlan()
+    const wrapper = await open()
+    await type(wrapper, 'read-only')
+    expect(activeRow(wrapper).text()).toContain('Read-only')
+    press(input(wrapper), 'Enter')
+    await flushPromises()
+    expect(usePlanStore().upgradeFor).toBe('read-only')
+    expect(useToastsStore().items).toEqual([])
+    expect(useTimerStore().runningEntries.map((e) => e.taskId)).not.toContain(readOnlyTask.id)
+    expect(useUiStore().searchOpen).toBe(true)
+    expect(document.activeElement).toBe(input(wrapper))
   })
 
   it('a_command_row_shows_its_shortcut_and_runs', async () => {

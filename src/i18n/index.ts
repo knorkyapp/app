@@ -553,6 +553,7 @@ const en = {
     placeholder: 'Search tasks, projects, clients or commands…',
     hint: 'Enter: start or open · Alt+Enter: open task · Esc: close',
     noResults: 'Nothing found',
+    startFailed: 'Could not start the timer: {message}',
     groups: {
       task: 'Tasks',
       project: 'Projects',
@@ -2382,6 +2383,7 @@ const de: typeof en = {
     placeholder: 'Aufgaben, Projekte, Kunden oder Befehle suchen…',
     hint: 'Enter: starten oder öffnen · Alt+Enter: Aufgabe öffnen · Esc: schließen',
     noResults: 'Nichts gefunden',
+    startFailed: 'Der Timer konnte nicht starten: {message}',
     groups: {
       task: 'Aufgaben',
       project: 'Projekte',
