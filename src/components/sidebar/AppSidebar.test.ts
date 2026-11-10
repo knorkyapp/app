@@ -187,6 +187,14 @@ describe('AppSidebar workspace hint', () => {
     expect(wrapper.text()).toContain('No projects or clients here yet.')
   })
 
+  it('sidebar_workspace_is_a_button', async () => {
+    const wrapper = await withProjects([])
+    const head = wrapper.find('[data-test="workspace-link-w1"]')
+    expect(head.element.tagName).toBe('BUTTON')
+    expect(head.attributes('type')).toBe('button')
+    expect(head.attributes('role')).toBeUndefined()
+  })
+
   it('lists a project without a client instead of calling the workspace empty', async () => {
     const garden = {
       id: 'p1',

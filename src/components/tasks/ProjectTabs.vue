@@ -23,34 +23,39 @@ const view = useViewStore()
 <template>
   <div class="tabs">
     <button
+      type="button"
       class="tab"
       :class="{ active: view.selectedProjectId === 'all' }"
+      :aria-pressed="view.selectedProjectId === 'all'"
       @click="view.selectProject('all')"
     >
       {{ $t('common.all') }}
     </button>
-    <div
-      v-for="p in pills"
-      :key="p.id"
-      class="tab"
-      :class="{ active: view.selectedProjectId === p.id }"
-      role="button"
-      tabindex="0"
-      @click="view.selectProject(p.id)"
-      @keyup.enter="view.selectProject(p.id)"
-    >
-      <span class="dot" :style="{ background: p.color }" />
-      <span class="tab-name">{{ isDefaultProject(p) ? $t('task.noProject') : p.name }}</span>
+    <!-- The pencil is the pill's sibling, not its child: a button inside a
+         button cannot be reached by keyboard or read by a screen reader. -->
+    <span v-for="p in pills" :key="p.id" class="tab-group">
+      <button
+        type="button"
+        class="tab"
+        :class="{ active: view.selectedProjectId === p.id }"
+        :aria-pressed="view.selectedProjectId === p.id"
+        @click="view.selectProject(p.id)"
+      >
+        <span class="dot" :style="{ background: p.color }" />
+        <span class="tab-name">{{ isDefaultProject(p) ? $t('task.noProject') : p.name }}</span>
+      </button>
       <button
         v-if="view.selectedProjectId === p.id && !isDefaultProject(p)"
+        type="button"
         class="tab-edit"
         :data-test="`edit-project-${p.id}`"
         :title="$t('tasks.editProject')"
-        @click.stop="emit('edit-project', p)"
+        :aria-label="$t('tasks.editProjectNamed', { name: p.name })"
+        @click="emit('edit-project', p)"
       >
         <Pencil :size="13" />
       </button>
-    </div>
+    </span>
 
     <!-- Adding a project extends this very list, so it sits at its end and
          wraps along with it. Dashed, not solid: the pills beside it are
@@ -117,22 +122,29 @@ const view = useViewStore()
 .tab-name {
   white-space: nowrap;
 }
+/* a pill and its pencil wrap together */
+.tab-group {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
 .tab-edit {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 2px;
-  margin-left: var(--space-1);
-  border: none;
-  border-radius: 4px;
-  background: transparent;
-  color: inherit;
-  opacity: 0.7;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text-muted);
   cursor: pointer;
 }
 .tab-edit:hover {
-  opacity: 1;
-  background: color-mix(in srgb, var(--primary) 18%, transparent);
+  color: var(--primary);
+  border-color: var(--primary);
+  background: var(--primary-soft);
 }
 /* An action wearing the row's geometry. The dashed outline is what keeps it
    from reading as one more project to select, and it firms up on hover. */
