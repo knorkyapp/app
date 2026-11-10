@@ -548,8 +548,17 @@ const en = {
   },
   search: {
     title: 'Search tasks',
-    placeholder: 'Search tasks or issues (ENG-214, #42)…',
-    noResults: 'No tasks found',
+  },
+  palette: {
+    placeholder: 'Search tasks, projects, clients or commands…',
+    hint: 'Enter: start or open · Alt+Enter: open task · Esc: close',
+    noResults: 'Nothing found',
+    groups: {
+      task: 'Tasks',
+      project: 'Projects',
+      client: 'Clients',
+      command: 'Commands',
+    },
   },
   window: {
     minimize: 'Minimize',
@@ -2368,8 +2377,17 @@ const de: typeof en = {
   },
   search: {
     title: 'Aufgaben suchen',
-    placeholder: 'Aufgaben oder Issues suchen (ENG-214, #42)…',
-    noResults: 'Keine Aufgaben gefunden',
+  },
+  palette: {
+    placeholder: 'Aufgaben, Projekte, Kunden oder Befehle suchen…',
+    hint: 'Enter: starten oder öffnen · Alt+Enter: Aufgabe öffnen · Esc: schließen',
+    noResults: 'Nichts gefunden',
+    groups: {
+      task: 'Aufgaben',
+      project: 'Projekte',
+      client: 'Kunden',
+      command: 'Befehle',
+    },
   },
   window: {
     minimize: 'Minimieren',

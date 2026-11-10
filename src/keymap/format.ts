@@ -1,4 +1,4 @@
-import { parseKeys, type Stroke } from './stroke'
+import { parseKeys, resolveStroke, type Stroke } from './stroke'
 
 const KEY_LABELS: Record<string, string> = {
   comma: ',',
@@ -47,6 +47,39 @@ function strokeLabel(s: Stroke, isMac: boolean): string {
   if (s.shift) parts.push('Shift')
   if (s.cmd) parts.push('Cmd')
   return [...parts, keyLabel(s.key)].join('+')
+}
+
+// key names as the aria-keyshortcuts attribute spells them (UI Events key values)
+const ARIA_KEYS: Record<string, string> = {
+  up: 'ArrowUp',
+  down: 'ArrowDown',
+  left: 'ArrowLeft',
+  right: 'ArrowRight',
+  escape: 'Escape',
+  pageup: 'PageUp',
+  pagedown: 'PageDown',
+}
+
+/**
+ * A binding as `aria-keyshortcuts` wants it ("Control+K"). Null for a chord:
+ * the attribute has no way to say "this, then that".
+ */
+export function ariaKeyShortcut(keys: string, isMac: boolean): string | null {
+  let chord: Stroke[]
+  try {
+    chord = parseKeys(keys)
+  } catch {
+    return null
+  }
+  if (chord.length !== 1) return null
+  const s = resolveStroke(chord[0], isMac)
+  const mods = [
+    s.ctrl ? 'Control' : null,
+    s.alt ? 'Alt' : null,
+    s.shift ? 'Shift' : null,
+    s.meta ? 'Meta' : null,
+  ].filter((m): m is string => m !== null)
+  return [...mods, ARIA_KEYS[s.key] ?? keyLabel(s.key)].join('+')
 }
 
 /** Human-readable label for a binding; falls back to the raw text if unparseable. */

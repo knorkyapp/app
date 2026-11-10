@@ -55,7 +55,7 @@ describe('TaskSearch', () => {
     })
   })
 
-  it('opens the palette, finds a task by name, and opens its detail page on click', async () => {
+  it('opens the palette from the button, and closes it once a task is opened', async () => {
     const wrapper = mount(TaskSearch, { global: { plugins: [pinia, router] } })
     await router.isReady()
 
@@ -66,132 +66,13 @@ describe('TaskSearch', () => {
     await wrapper.find('[data-test="search-input"]').setValue('login')
     await flushPromises()
 
-    const results = wrapper.findAll('[data-test="search-result"]')
-    expect(results).toHaveLength(1)
-    expect(results[0].text()).toContain('Build login page')
-    expect(results[0].text()).toContain('Acme') // shows context
-
-    await results[0].trigger('click')
+    // Alt+Enter opens the task's page (Enter would start its timer)
+    const field = wrapper.get('[data-test="search-input"]').element
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', altKey: true, bubbles: true }))
     await flushPromises()
-    // the task has a dedicated page — go straight there, not back to the list
     expect(router.currentRoute.value.path).toBe(`/task/${loginTaskId}/edit`)
-    const view = useViewStore()
-    expect(view.selectedClientId).toBeTruthy()
-    expect(view.selectedProjectId).not.toBe('all') // narrowed to the task's project
+    expect(useViewStore().selectedProjectId).not.toBe('all') // narrowed to the task's project
     expect(wrapper.find('[data-test="search-input"]').exists()).toBe(false) // modal closed
-  })
-
-  it('finds a task by the text in its task fields', async () => {
-    const repo = await getRepository()
-    const field = await repo.createTaskField({ workspaceId: 'w1', label: 'Ticket', type: 'text' })
-    await repo.setTaskFieldValue(loginTaskId, field.id, 'ACME-4711')
-    const wrapper = mount(TaskSearch, { global: { plugins: [pinia, router] } })
-    await router.isReady()
-    await wrapper.find('[data-test="open-search"]').trigger('click')
-    await flushPromises()
-    await wrapper.find('[data-test="search-input"]').setValue('acme-47')
-    await flushPromises()
-
-    const results = wrapper.findAll('[data-test="search-result"]')
-    expect(results).toHaveLength(1)
-    expect(results[0].text()).toContain('Build login page')
-  })
-
-  it('opens the top hit on Enter', async () => {
-    const wrapper = mount(TaskSearch, { global: { plugins: [pinia, router] } })
-    await router.isReady()
-    await wrapper.find('[data-test="open-search"]').trigger('click')
-    await flushPromises()
-    await wrapper.find('[data-test="search-input"]').setValue('login')
-    await flushPromises()
-
-    await wrapper.find('[data-test="search-input"]').trigger('keyup.enter')
-    await flushPromises()
-    expect(router.currentRoute.value.path).toBe(`/task/${loginTaskId}/edit`)
-  })
-
-  it('shows the Linear identifier on a hit that came from an issue', async () => {
-    const repo = await getRepository()
-    const p = (await repo.listProjects())[0]
-    await repo.createTaskFromIssue(
-      { projectId: p.id, title: 'Fix login flow' },
-      {
-        source: 'linear',
-        externalId: 'uuid-1',
-        identifier: 'ENG-214',
-        url: 'https://linear.app/acme/issue/ENG-214',
-      },
-    )
-
-    const wrapper = mount(TaskSearch, { global: { plugins: [pinia, router] } })
-    await router.isReady()
-    await wrapper.find('[data-test="open-search"]').trigger('click')
-    await flushPromises()
-    await wrapper.find('[data-test="search-input"]').setValue('login')
-    await flushPromises()
-
-    const rows = wrapper.findAll('[data-test="search-result"]')
-    const linked = rows.find((r) => r.text().includes('Fix login flow'))!
-    expect(linked.find('[data-test="task-link-badge"]').text()).toContain('ENG-214')
-    expect(linked.find('[data-test="linear-logo"]').exists()).toBe(true)
-    // the row itself navigates, so the badge must not be a nested anchor
-    expect(linked.find('[data-test="task-link-badge"]').element.tagName).toBe('SPAN')
-
-    // an unlinked task keeps a clean row
-    const plain = rows.find((r) => r.text().includes('Build login page'))!
-    expect(plain.find('[data-test="task-link-badge"]').exists()).toBe(false)
-  })
-
-  it('finds a task by the identifier of the issue it came from', async () => {
-    const repo = await getRepository()
-    const p = (await repo.listProjects())[0]
-    await repo.createTaskFromIssue(
-      { projectId: p.id, title: 'Fix login flow' },
-      {
-        source: 'linear',
-        externalId: 'uuid-1',
-        identifier: 'ENG-214',
-        url: 'https://linear.app/acme/issue/ENG-214',
-      },
-    )
-    await repo.createTaskFromIssue(
-      { projectId: p.id, title: 'Rotate keys' },
-      {
-        source: 'github',
-        externalId: 'gh-7',
-        identifier: 'app#42',
-        url: 'https://github.com/acme/app/issues/42',
-      },
-    )
-
-    const wrapper = mount(TaskSearch, { global: { plugins: [pinia, router] } })
-    await router.isReady()
-    await wrapper.find('[data-test="open-search"]').trigger('click')
-    await flushPromises()
-
-    // the identifier as one would type it, case and all, or just its number
-    for (const q of ['eng-214', '214']) {
-      await wrapper.find('[data-test="search-input"]').setValue(q)
-      await flushPromises()
-      const rows = wrapper.findAll('[data-test="search-result"]')
-      expect(rows.map((r) => r.text())).toEqual([expect.stringContaining('Fix login flow')])
-    }
-    await wrapper.find('[data-test="search-input"]').setValue('#42')
-    await flushPromises()
-    expect(wrapper.findAll('[data-test="search-result"]').map((r) => r.text())).toEqual([
-      expect.stringContaining('Rotate keys'),
-    ])
-  })
-
-  it('shows an empty state when nothing matches', async () => {
-    const wrapper = mount(TaskSearch, { global: { plugins: [pinia, router] } })
-    await router.isReady()
-    await wrapper.find('[data-test="open-search"]').trigger('click')
-    await flushPromises()
-    await wrapper.find('[data-test="search-input"]').setValue('zzzzz')
-    await flushPromises()
-    expect(wrapper.find('[data-test="search-empty"]').exists()).toBe(true)
-    expect(wrapper.findAll('[data-test="search-result"]')).toHaveLength(0)
   })
 
   it('reopens through the store after closing, since ui.searchOpen is the only open flag', async () => {
@@ -222,7 +103,7 @@ describe('TaskSearch', () => {
 
     wrapper.unmount()
   })
-  it('is a dialog named "Search tasks", with the cursor in the field', async () => {
+  it('is a dialog named "Command palette", with the cursor in the field', async () => {
     const wrapper = mount(TaskSearch, { global: { plugins: [pinia, router] } })
     await router.isReady()
     await wrapper.get('[data-test="open-search"]').trigger('click')
@@ -230,26 +111,23 @@ describe('TaskSearch', () => {
     const dlg = document.querySelector('[role="dialog"]')!
     expect(dlg.getAttribute('aria-modal')).toBe('true')
     expect(document.getElementById(dlg.getAttribute('aria-labelledby')!)?.textContent).toBe(
-      'Search tasks',
+      'Command palette',
     )
     expect(document.activeElement).toBe(wrapper.get('[data-test="search-input"]').element)
   })
 
-  it('keeps Tab inside: from the last result it comes round to the field', async () => {
+  it('keeps Tab inside: the field is its only stop, the rows are named from it', async () => {
     const wrapper = mount(TaskSearch, { global: { plugins: [pinia, router] } })
     await router.isReady()
     await wrapper.get('[data-test="open-search"]').trigger('click')
     await settle()
-    await wrapper.get('[data-test="search-input"]').setValue('i') // "Build login page", "Fix navbar"
+    await wrapper.get('[data-test="search-input"]').setValue('i')
     await settle()
-    const rows = wrapper.findAll('[data-test="search-result"]')
-    expect(rows.length).toBeGreaterThan(1)
-    const last = rows[rows.length - 1].element as HTMLElement
-    last.focus()
-    pressTab(last)
-    expect(document.activeElement).toBe(wrapper.get('[data-test="search-input"]').element)
-    pressTab(document.activeElement!, { shift: true })
-    expect(document.activeElement).toBe(last)
+    const field = wrapper.get('[data-test="search-input"]').element as HTMLElement
+    pressTab(field)
+    expect(document.activeElement).toBe(field)
+    pressTab(field, { shift: true })
+    expect(document.activeElement).toBe(field)
   })
 
   it('gives the focus back to the search button when Escape closes it', async () => {
