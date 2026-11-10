@@ -48,10 +48,13 @@ describe('ShortcutsDialog', () => {
   })
 
   it('shows a dash for a command with no shortcut', async () => {
-    useKeymapStore().applyText('[{"keys":"mod-slash","command":null}]', {
-      commands: new Set(['shortcuts.show']),
-      globalCapable: new Set(),
-    })
+    useKeymapStore().applyText(
+      '[{"keys":"mod-slash","command":null},{"keys":"mod-shift-7","command":null}]',
+      {
+        commands: new Set(['shortcuts.show']),
+        globalCapable: new Set(),
+      },
+    )
     const wrapper = await open()
     const row = wrapper.get('[data-test="shortcut-row-shortcuts.show"]')
     expect(row.find('kbd').exists()).toBe(false)

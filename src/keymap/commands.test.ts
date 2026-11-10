@@ -232,7 +232,7 @@ describe('DEFAULT_KEYMAP', () => {
   })
 
   it('binds the new commands', () => {
-    const keyOf = (c: string) => DEFAULT_KEYMAP.find((r) => r.command === c)?.keys
+    const keyOf = (c: string) => DEFAULT_KEYMAP.filter((r) => r.command === c).at(-1)?.keys
     expect(keyOf('palette.open')).toBe('mod-k')
     expect(keyOf('break.toggle')).toBe('mod-alt-b')
     expect(keyOf('timer.previous')).toBe('mod-alt-p')

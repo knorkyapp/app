@@ -3,6 +3,7 @@ import { createDispatcher, installDispatcher, type DispatcherDeps } from './disp
 import { resolveKeymap } from './resolve'
 import type { Command } from './commands'
 import type { KeymapRecord } from './schema'
+import { DEFAULT_KEYMAP } from './defaults'
 
 function setup(records: KeymapRecord[], over: Partial<DispatcherDeps> = {}) {
   const ran: string[] = []
@@ -33,6 +34,16 @@ describe('dispatcher', () => {
     dispatcher.handleKeydown(e)
     expect(ran).toEqual(['search.open'])
     expect(e.defaultPrevented).toBe(true)
+  })
+
+  it('opens the shortcut list from a US Ctrl+/ and a German Ctrl+Shift+7', () => {
+    const records = DEFAULT_KEYMAP.filter((r) => r.command === 'shortcuts.show')
+    const us = setup([...records])
+    us.dispatcher.handleKeydown(press({ key: '/', code: 'Slash', ctrlKey: true }))
+    expect(us.ran).toEqual(['shortcuts.show'])
+    const de = setup([...records])
+    de.dispatcher.handleKeydown(press({ key: '/', code: 'Digit7', ctrlKey: true, shiftKey: true }))
+    expect(de.ran).toEqual(['shortcuts.show'])
   })
 
   it('leaves unmatched keys untouched', () => {
