@@ -113,6 +113,28 @@ describe('eventCandidates', () => {
   it('returns nothing for a bare modifier press', () => {
     expect(eventCandidates(ev({ key: 'Shift', code: 'ShiftLeft' }))).toEqual([])
   })
+
+  it('names a punctuation key by what it types, not where it sits (German "-")', () => {
+    // QWERTZ types "-" on the US "/" key: Ctrl+- must stay the browser's zoom-out
+    const cands = eventCandidates(ev({ key: '-', code: 'Slash', ctrlKey: true }))
+    expect(cands.map((c) => c.key)).toEqual(['minus'])
+  })
+
+  it('falls back to the physical punctuation key when the typed key has no name', () => {
+    // a dead key or a letter outside the binding alphabet
+    expect(eventCandidates(ev({ key: 'Dead', code: 'Equal' })).map((c) => c.key)).toEqual(['equal'])
+    expect(eventCandidates(ev({ key: 'ö', code: 'Semicolon' })).map((c) => c.key)).toEqual([
+      'semicolon',
+    ])
+  })
+
+  it('keeps the physical letter, digit and F-key names on any layout', () => {
+    expect(eventCandidates(ev({ key: 'ж', code: 'KeyZ' })).map((c) => c.key)).toEqual(['z'])
+    expect(
+      eventCandidates(ev({ key: '&', code: 'Digit7', shiftKey: true })).map((c) => c.key),
+    ).toContain('7')
+    expect(eventCandidates(ev({ key: 'F5', code: 'F5' })).map((c) => c.key)).toEqual(['f5'])
+  })
 })
 
 describe('matchStroke', () => {
