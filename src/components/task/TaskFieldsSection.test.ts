@@ -56,6 +56,30 @@ describe('TaskFieldsSection', () => {
     expect(toggle.text()).toBe('Fields · 2')
   })
 
+  it("counts its project's and client's fields, not another project's", async () => {
+    const ws = await repo.createWorkspace({ name: 'W', color: '#000000' })
+    const client = await repo.createClient({ workspaceId: ws.id, name: 'C', color: '#000000' })
+    const project = await repo.createProject({
+      workspaceId: ws.id,
+      clientId: client.id,
+      name: 'P',
+      color: '#000000',
+    })
+    const other = await repo.createProject({ workspaceId: ws.id, name: 'Q', color: '#000000' })
+    const task = await repo.createTask({ projectId: project.id, title: 'T' })
+    const field = (label: string, place: object) =>
+      repo.createTaskField({ workspaceId: ws.id, label, type: 'text', ...place })
+    const guest = await field('Guest', { projectId: project.id })
+    const po = await field('PO', { clientId: client.id })
+    const elsewhere = await field('Elsewhere', { projectId: other.id })
+    for (const f of [guest, po, elsewhere]) await repo.setTaskFieldValue(task.id, f.id, 'x')
+    await useProjectsStore().loadAll()
+    await useTaskFieldsStore().loadAll()
+
+    const w = await mountFor(task)
+    expect(w.find('[data-test="task-fields-toggle"]').text()).toBe('Fields · 2')
+  })
+
   it('names no count when no field holds a value', async () => {
     const w = await mountFor(await seed(false))
     expect(w.find('[data-test="task-fields-toggle"]').text()).toBe('Fields')

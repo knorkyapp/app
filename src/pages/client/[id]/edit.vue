@@ -10,6 +10,7 @@ import { useLeaveGuard } from '@/composables/useLeaveGuard'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import ClientForm, { type ClientFormPayload } from '@/components/ClientForm.vue'
 import ClientShareCard from '@/components/client/ClientShareCard.vue'
+import WorkspaceFieldsCard from '@/components/workspace/WorkspaceFieldsCard.vue'
 import type { Client } from '@/domain/types'
 import EditorHeader from '@/components/editor/EditorHeader.vue'
 import DangerZone from '@/components/danger/DangerZone.vue'
@@ -172,6 +173,12 @@ async function remove() {
           @dirty="dirty = $event"
         />
       </div>
+
+      <WorkspaceFieldsCard
+        :key="`fields-${id}`"
+        :workspace-id="client.workspaceId"
+        :client-id="id"
+      />
 
       <ClientShareCard :key="`share-${id}`" :client-id="id" />
 

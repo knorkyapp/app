@@ -269,7 +269,11 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
   const breaks = new Map<string, Break>()
   const workingDays = new Map<string, WorkingDay>() // by day: no two devices here
   const accountSettings = new Map<AccountSettingName, unknown>()
-  const taskFields = createMemoryTaskFields(clock, ids)
+  const taskFields = createMemoryTaskFields(clock, ids, (taskId) => {
+    const task = tasks.get(taskId)
+    const project = task ? projects.get(task.projectId) : undefined
+    return project ? { projectId: project.id, clientId: project.clientId } : null
+  })
   const agentWork = new Map<string, StoredAgentWork>()
 
   const live = <T extends { deletedAt: string | null }>(rows: Iterable<T>): T[] =>

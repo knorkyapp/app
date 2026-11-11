@@ -1,8 +1,10 @@
-// Task fields: a workspace's task template, and each task's values.
+// Task fields: the task templates of a workspace, a client or a project, and
+// each task's values.
 
 import type { NewTaskField, TaskField, TaskFieldValue } from '@/domain/types'
 import {
   newTaskFieldSchema,
+  taskFieldLabelSchema,
   parseTaskFieldConfig,
   parseTaskFieldValue,
   taskFieldConfigSchema,
@@ -23,6 +25,8 @@ function mapField(row: SqlRow): TaskField | null {
   return {
     id: str(row, 'id'),
     workspaceId: str(row, 'workspace_id'),
+    clientId: optStr(row, 'client_id'),
+    projectId: optStr(row, 'project_id'),
     label: str(row, 'label'),
     type: type.data,
     config: parseTaskFieldConfig(str(row, 'config')) ?? { options: [] },
@@ -44,6 +48,13 @@ async function getField(tx: Pick<SqlTx, 'all'>, id: string): Promise<TaskField> 
 
 const mapFields = (rows: SqlRow[]): TaskField[] => rows.flatMap((row) => mapField(row) ?? [])
 
+/**
+ * The fields that share a field's place: the same workspace, client and
+ * project. Each place numbers its own fields; moving one swaps it with a
+ * neighbour of the same place.
+ */
+const SAME_PLACE = `workspace_id = ? AND client_id IS ? AND project_id IS ? AND deleted_at IS NULL`
+
 export async function listAllTaskFields(ctx: SqlContext): Promise<TaskField[]> {
   const rows = await ctx.db.all(`SELECT * FROM task_fields WHERE deleted_at IS NULL ${ORDER}`)
   return mapFields(rows)
@@ -56,15 +67,26 @@ export async function createTaskField(ctx: SqlContext, input: NewTaskField): Pro
     const now = ctx.clock.nowIso()
     const last = await first(
       tx,
-      'SELECT MAX(sort_order) AS top FROM task_fields WHERE workspace_id = ? AND deleted_at IS NULL',
-      [f.workspaceId],
+      `SELECT MAX(sort_order) AS top FROM task_fields WHERE ${SAME_PLACE}`,
+      [f.workspaceId, f.clientId, f.projectId],
     )
     const top = last?.top
     const sortOrder = typeof top === 'number' ? top + 1 : 0
     await tx.run(
-      `INSERT INTO task_fields (id, workspace_id, label, type, config, sort_order, created_at, updated_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)`,
-      [id, f.workspaceId, f.label, f.type, JSON.stringify(f.config), sortOrder, now],
+      `INSERT INTO task_fields
+         (id, workspace_id, client_id, project_id, label, type, config, sort_order, created_at, updated_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)`,
+      [
+        id,
+        f.workspaceId,
+        f.clientId,
+        f.projectId,
+        f.label,
+        f.type,
+        JSON.stringify(f.config),
+        sortOrder,
+        now,
+      ],
     )
     return getField(tx, id)
   })
@@ -76,7 +98,7 @@ export async function updateTaskField(
   field: TaskField,
   baseline: TaskField,
 ): Promise<TaskField> {
-  const label = newTaskFieldSchema.shape.label.parse(field.label)
+  const label = taskFieldLabelSchema.parse(field.label)
   const config = taskFieldConfigSchema.parse(field.config)
   return ctx.db.transaction(async (tx) => {
     await getField(tx, field.id)
@@ -94,8 +116,8 @@ export async function updateTaskField(
 }
 
 /**
- * Swaps a field with its neighbour in its workspace. The workspace's fields
- * are numbered 0..n-1 first: two devices adding a field at once can leave two
+ * Swaps a field with its neighbour in its place (see `SAME_PLACE`). The
+ * place's fields are numbered 0..n-1 first: two devices adding a field at once can leave two
  * with the same sort order, and a swap between equals would change nothing.
  */
 export async function moveTaskField(
@@ -106,10 +128,11 @@ export async function moveTaskField(
   return ctx.db.transaction(async (tx) => {
     const field = await getField(tx, id)
     const siblings = mapFields(
-      await tx.all(
-        `SELECT * FROM task_fields WHERE workspace_id = ? AND deleted_at IS NULL ${ORDER}`,
-        [field.workspaceId],
-      ),
+      await tx.all(`SELECT * FROM task_fields WHERE ${SAME_PLACE} ${ORDER}`, [
+        field.workspaceId,
+        field.clientId,
+        field.projectId,
+      ]),
     )
     const from = siblings.findIndex((f) => f.id === id)
     const to = direction === 'up' ? from - 1 : from + 1
@@ -202,7 +225,9 @@ export async function setTaskFieldValue(
 /**
  * The tasks with a text or multi-line field whose value holds `query`, for
  * the task search. A selection holds an option id, nothing a person types, and
- * a removed field's values are shown nowhere, so neither is searched. Matched
+ * a removed field's values are shown nowhere, so neither is searched; nor is
+ * the value of a client's or project's field on a task that has since moved
+ * away from it, which the task no longer shows. Matched
  * here, not in SQL: SQLite's LOWER knows no umlauts, LIKE reads % and _ as
  * wildcards, and the stored value is JSON, not the text itself.
  */
@@ -212,7 +237,11 @@ export async function taskIdsWithFieldText(ctx: SqlContext, query: string): Prom
   const rows = await ctx.db.all(
     `SELECT v.task_id, v.value FROM task_field_values v
      JOIN task_fields f ON f.id = v.field_id
-     WHERE v.deleted_at IS NULL AND f.deleted_at IS NULL AND f.type IN ('text', 'textarea')`,
+     JOIN tasks t ON t.id = v.task_id
+     JOIN projects p ON p.id = t.project_id
+     WHERE v.deleted_at IS NULL AND f.deleted_at IS NULL AND f.type IN ('text', 'textarea')
+       AND (f.project_id IS NULL OR f.project_id = p.id)
+       AND (f.client_id IS NULL OR f.client_id IS p.client_id)`,
   )
   const found = rows.filter((r) =>
     (parseTaskFieldValue(str(r, 'value')) ?? '').toLowerCase().includes(q),
