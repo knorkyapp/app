@@ -6,12 +6,11 @@ import { useSettingsStore } from '@/stores/settings'
 import { isTauri } from '@/storage'
 import { formatRelativeTime } from '@/utils/datetime'
 import SyncHero from './SyncHero.vue'
-import SyncServerCheck from './SyncServerCheck.vue'
 import SyncTimeline from './SyncTimeline.vue'
 
-// Sync in plain words: the status, a few numbers, the account, a connection
-// test, and what happened since the app started. The server's address is
-// expert mode's.
+// Sync in plain words: the status, a few numbers, the account, and what
+// happened since the app started. The server's address and the server test
+// are expert mode's.
 const emit = defineEmits<{ leave: [] }>()
 const sync = useSyncStore()
 const account = useAccountStore()
@@ -69,8 +68,6 @@ const platform = isTauri() ? 'desktop' : 'web'
         <dd data-test="sync-account">{{ account.label ?? $t('syncPanel.facts.unknown') }}</dd>
       </div>
     </dl>
-
-    <SyncServerCheck />
 
     <SyncTimeline :events="sync.events" />
   </div>
