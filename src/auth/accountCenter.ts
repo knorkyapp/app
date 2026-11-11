@@ -17,6 +17,3 @@ export function accountCenterUrl(loginUrl: string): string | null {
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return null
   return `${url.origin}/account`
 }
-
-/** Window name for the profile page, so a second click reuses its window. */
-export const ACCOUNT_CENTER_WINDOW = 'account-center'

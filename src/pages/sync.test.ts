@@ -29,7 +29,8 @@ describe('the sync page', () => {
     const wrapper = mountPage(true)
     expect(wrapper.get('h1').text()).toBe('Sync')
     expect(wrapper.get('[data-test="sync-hero-label"]').text()).toBe('Synced')
-    expect(wrapper.find('[data-test="sync-check"]').exists()).toBe(true)
+    // the server test is expert mode's
+    expect(wrapper.find('[data-test="sync-check"]').exists()).toBe(false)
     expect(wrapper.get('[data-test="sync-version"]').text()).toMatch(/^Version /)
     expect(JSON.stringify(useBreadcrumbsStore().$state)).toContain('Sync')
   })

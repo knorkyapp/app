@@ -23,23 +23,6 @@ export async function openExternal(url: string): Promise<void> {
   await openUrl(url)
 }
 
-/** Size of a window opened by {@link openExternalWindow}: a phone-like page. */
-const WINDOW_FEATURES = 'popup,width=480,height=760,noreferrer'
-
-/**
- * Open a URL in a window of its own, for a page the user finishes and closes,
- * such as the login server's profile page. That page has no way back to the
- * app; closing its window leaves the app where it was.
- *
- * `name` reuses that window on a second click instead of stacking new ones.
- * A phone browser opens it as a tab. The desktop hands it to the system
- * browser, as {@link openExternal} does.
- */
-export async function openExternalWindow(url: string, name: string): Promise<void> {
-  if (isTauri()) return openExternal(url)
-  window.open(url, name, WINDOW_FEATURES)
-}
-
 /**
  * Handle a click that means "open this outside the app".
  *

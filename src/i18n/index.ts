@@ -1121,7 +1121,6 @@ const en = {
     accountSignedInAs: 'Signed in as {who}',
     accountSignedOut: 'Not signed in',
     accountNotConfigured: 'Fill in your server details below first.',
-    accountCheck: 'Check connection',
     accountSwitched: 'A different account signed in here',
     accountSwitchedDesc:
       'This machine was last signed in as {previous}. Anything already stored here belongs to that account. Once syncing starts it cannot be uploaded under the new account — delete the local data first, or sign out and sign back in as {previous}.',
@@ -1740,7 +1739,7 @@ const en = {
     },
     account: 'Account',
     check: {
-      run: 'Test connection',
+      run: 'Test server',
       running: 'Testing…',
       ok: 'The server answered in {ms} ms.',
       clockOk: "This device's clock agrees with the server's.",
@@ -2988,7 +2987,6 @@ const de: typeof en = {
     accountSignedInAs: 'Angemeldet als {who}',
     accountSignedOut: 'Nicht angemeldet',
     accountNotConfigured: 'Trage zuerst unten deine Serverdaten ein.',
-    accountCheck: 'Verbindung prüfen',
     accountSwitched: 'Hier hat sich ein anderes Konto angemeldet',
     accountSwitchedDesc:
       'Dieses Gerät war zuletzt als {previous} angemeldet. Alles, was hier bereits gespeichert ist, gehört zu diesem Konto. Sobald die Synchronisierung startet, kann es nicht unter dem neuen Konto hochgeladen werden — lösche zuerst die lokalen Daten, oder melde dich wieder als {previous} an.',
@@ -3617,7 +3615,7 @@ const de: typeof en = {
     },
     account: 'Konto',
     check: {
-      run: 'Verbindung testen',
+      run: 'Server testen',
       running: 'Wird getestet…',
       ok: 'Der Server hat in {ms} ms geantwortet.',
       clockOk: 'Die Uhr dieses Geräts stimmt mit der des Servers überein.',

@@ -22,6 +22,9 @@ use it. Each release's notes are also its text on the releases page.
   are real buttons, the Done section opens with a button, and workspaces can
   be moved up or down from their menu. Text contrast is better in several
   themes.
+- Settings → Account no longer has a "Check connection" button: the app
+  checks your account and plan by itself. The sync server test is now called
+  "Test server" and sits in the Sync page's expert view.
 
 ## 0.8.0 — 2026-11-09
 
