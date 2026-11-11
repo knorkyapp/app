@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// One destructive action: what it does on the left, its red button (the slot,
-// `class="danger-btn"`) on the right. On a phone the button goes below the
-// text: beside it, it squeezed the explanation into a narrow column.
+// One destructive action: what it does, then its red button (the slot,
+// `class="danger-btn"`) under the text, as every settings row has its control
+// (SettingRow). Rows that follow each other get a hairline between them.
 defineProps<{ title: string; hint?: string }>()
 </script>
 
@@ -18,9 +18,13 @@ defineProps<{ title: string; hint?: string }>()
 <style scoped>
 .danger-row {
   display: flex;
+  flex-direction: column;
   align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-4);
+  gap: var(--space-2);
+}
+.danger-row + .danger-row {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
 }
 .danger-text {
   min-width: 0;
@@ -33,15 +37,12 @@ defineProps<{ title: string; hint?: string }>()
   margin: var(--space-1) 0 0;
 }
 .danger-row :slotted(.danger-btn) {
-  flex: 0 0 auto;
+  padding: var(--space-1) var(--space-3);
+  font-size: 0.875rem;
 }
 
 /* phone: the width of PHONE_MAX_WIDTH (src/composables/useIsPhone.ts) */
 @media (max-width: 640px) {
-  .danger-row {
-    flex-direction: column;
-    gap: var(--space-3);
-  }
   .danger-row :slotted(.danger-btn) {
     min-height: 44px;
   }
