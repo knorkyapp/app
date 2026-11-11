@@ -2,11 +2,11 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { TASK_FIELD_LABEL_MAX, TASK_FIELD_TYPES, type TaskFieldType } from '@/domain/types'
-import { useTaskFieldsStore } from '@/stores/taskFields'
+import { useTaskFieldsStore, type FieldPlace } from '@/stores/taskFields'
 
-// A new task field for the workspace: a name and a type. The type cannot
-// change later, so it is chosen here.
-const props = defineProps<{ workspaceId: string }>()
+// A new task field for a workspace, client or project: a name and a type.
+// The type cannot change later, so it is chosen here.
+const props = defineProps<{ place: FieldPlace }>()
 
 const { t } = useI18n()
 const store = useTaskFieldsStore()
@@ -22,7 +22,7 @@ async function add() {
     return
   }
   try {
-    await store.create({ workspaceId: props.workspaceId, label: label.value, type: type.value })
+    await store.create({ ...props.place, label: label.value, type: type.value })
     label.value = ''
     type.value = 'text'
   } catch (e) {

@@ -204,9 +204,15 @@ CREATE TABLE IF NOT EXISTS task_fields (
   created_at   TEXT NOT NULL,
   updated_at   TEXT NOT NULL,
   deleted_at   TEXT,
-  _extra       TEXT
+  _extra       TEXT,
+  -- after `_extra`: migration 15 adds them to an existing table (see there).
+  -- Both empty: the workspace's field. Set: only that client's or project's.
+  client_id    TEXT REFERENCES clients(id) DEFERRABLE INITIALLY DEFERRED,
+  project_id   TEXT REFERENCES projects(id) DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX IF NOT EXISTS idx_task_fields_workspace ON task_fields(workspace_id);
+CREATE INDEX IF NOT EXISTS idx_task_fields_client ON task_fields(client_id);
+CREATE INDEX IF NOT EXISTS idx_task_fields_project ON task_fields(project_id);
 
 CREATE TABLE IF NOT EXISTS task_field_values (
   id          TEXT PRIMARY KEY,

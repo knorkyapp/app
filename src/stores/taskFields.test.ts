@@ -19,6 +19,26 @@ describe('taskFieldsStore', () => {
     expect(store.lookup.get(ticket.id)?.label).toBe('Ticket')
   })
 
+  it("shows a task its workspace's, its client's and its project's fields, in that order", async () => {
+    const store = useTaskFieldsStore()
+    await store.create({ workspaceId: 'w1', projectId: 'p1', label: 'Guest', type: 'text' })
+    await store.create({ workspaceId: 'w1', clientId: 'c1', label: 'PO number', type: 'text' })
+    await store.create({ workspaceId: 'w1', label: 'Ticket', type: 'text' })
+    await store.create({ workspaceId: 'w1', projectId: 'p2', label: 'Other project', type: 'text' })
+    await store.create({ workspaceId: 'w1', clientId: 'c2', label: 'Other client', type: 'text' })
+    const project = { id: 'p1', workspaceId: 'w1', clientId: 'c1' }
+    expect(store.forProject(project).map((f) => f.label)).toEqual(['Ticket', 'PO number', 'Guest'])
+    expect(store.forProject({ ...project, clientId: null }).map((f) => f.label)).toEqual([
+      'Ticket',
+      'Guest',
+    ])
+    // the workspace's own list holds only its own fields
+    expect(store.forWorkspace('w1').map((f) => f.label)).toEqual(['Ticket'])
+    expect(store.forPlace({ workspaceId: 'w1', clientId: 'c1' }).map((f) => f.label)).toEqual([
+      'PO number',
+    ])
+  })
+
   it('moves a field and shows the new order', async () => {
     const store = useTaskFieldsStore()
     await store.create({ workspaceId: 'w1', label: 'A', type: 'text' })

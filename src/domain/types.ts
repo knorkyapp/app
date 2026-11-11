@@ -320,10 +320,18 @@ export interface TaskFieldConfig {
   options: TaskFieldOption[]
 }
 
-/** A field every task of its workspace shows in its details: the workspace's task template. */
+/**
+ * A field tasks show in their details: a task template. A workspace's field
+ * (no client, no project) shows on every task in the workspace, a client's on
+ * the tasks of that client's projects, a project's on that project's tasks.
+ */
 export interface TaskField {
   id: string
   workspaceId: string
+  /** set: only the tasks of this client's projects show the field */
+  clientId: string | null
+  /** set: only this project's tasks show the field */
+  projectId: string | null
   label: string
   /** fixed once created */
   type: TaskFieldType
@@ -336,6 +344,8 @@ export interface TaskField {
 
 export interface NewTaskField {
   workspaceId: string
+  clientId?: string | null
+  projectId?: string | null
   label: string
   type: TaskFieldType
   config?: TaskFieldConfig

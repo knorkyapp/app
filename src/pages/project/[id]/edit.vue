@@ -10,6 +10,7 @@ import type { Project } from '@/domain/types'
 import EditorHeader from '@/components/editor/EditorHeader.vue'
 import DangerZone from '@/components/danger/DangerZone.vue'
 import DangerRow from '@/components/danger/DangerRow.vue'
+import WorkspaceFieldsCard from '@/components/workspace/WorkspaceFieldsCard.vue'
 
 const route = useRoute('/project/[id]/edit')
 const router = useRouter()
@@ -122,6 +123,12 @@ async function archive() {
           @can-save="onCanSave"
         />
       </div>
+
+      <WorkspaceFieldsCard
+        :key="`fields-${id}`"
+        :workspace-id="project.workspaceId"
+        :project-id="id"
+      />
 
       <DangerZone>
         <DangerRow

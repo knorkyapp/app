@@ -178,6 +178,13 @@ pub static MIGRATIONS: &[Migration] = &[
             "../migrations/0014_shared_issue_links.sql"
         ))],
     },
+    Migration {
+        version: 15,
+        name: "task_field_scope",
+        steps: &[Step::Sql(include_str!(
+            "../migrations/0015_task_field_scope.sql"
+        ))],
+    },
 ];
 
 /// The highest version in a list. Written once and shared with `run`, so the
@@ -1016,6 +1023,47 @@ mod tests {
             )
             .unwrap();
         assert_eq!(holders, 2);
+    }
+
+    #[test]
+    fn task_field_scope_moves_out_of_extra() {
+        // A file at migration 14: a workspace's field, and fields whose
+        // client or project arrived from sync before this build knew them.
+        let c = Connection::open_in_memory().unwrap();
+        run(&c, &MIGRATIONS[..14]).unwrap();
+        c.execute_batch(
+            "INSERT INTO workspaces (id, name, color, created_at, updated_at)
+               VALUES ('w1', 'W', '#000000', 't', 't');
+             INSERT INTO clients (id, workspace_id, name, color, created_at, updated_at)
+               VALUES ('c1', 'w1', 'C', '#000000', 't', 't');
+             INSERT INTO projects (id, workspace_id, client_id, name, color, created_at, updated_at)
+               VALUES ('p1', 'w1', 'c1', 'P', '#000000', 't', 't');
+             INSERT INTO task_fields (id, workspace_id, label, type, created_at, updated_at)
+               VALUES ('f1', 'w1', 'Plain', 'text', 't', 't');
+             INSERT INTO task_fields (id, workspace_id, label, type, created_at, updated_at, _extra)
+               VALUES ('f2', 'w1', 'Project', 'text', 't', 't',
+                 '{\"project_id\":\"p1\",\"x\":1}');
+             INSERT INTO task_fields (id, workspace_id, label, type, created_at, updated_at, _extra)
+               VALUES ('f3', 'w1', 'Client', 'text', 't', 't', '{\"client_id\":\"c1\"}');",
+        )
+        .unwrap();
+
+        assert_eq!(run(&c, &MIGRATIONS[..15]).unwrap(), 15);
+
+        let field = |id: &str| -> (Option<String>, Option<String>, Option<String>) {
+            c.query_row(
+                "SELECT client_id, project_id, _extra FROM task_fields WHERE id = ?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap()
+        };
+        assert_eq!(field("f1"), (None, None, None));
+        assert_eq!(
+            field("f2"),
+            (None, Some("p1".into()), Some("{\"x\":1}".into()))
+        );
+        assert_eq!(field("f3"), (Some("c1".into()), None, None));
     }
 
     #[test]
