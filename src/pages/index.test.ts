@@ -519,6 +519,27 @@ describe('Tasks page (merged timer + tasks)', () => {
     expect(seps[0].text().length).toBeGreaterThan(0)
   })
 
+  it('folds the Done section with a button of its own, the open-page button beside it', async () => {
+    const wrapper = mountAttached(Tasks, {
+      global: { plugins: [createPinia()], stubs: routerLinkStub },
+    })
+    await flushPromises()
+    await markDone(wrapper)
+    const toggle = wrapper.get('[data-test="done-toggle"]')
+    const list = wrapper.get('.done-list').element.parentElement!
+    expect(toggle.element.tagName).toBe('BUTTON')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(toggle.attributes('aria-controls')).toBe(list.id)
+    expect(list.style.display).toBe('none')
+    // no control inside another
+    expect(toggle.find('button, a').exists()).toBe(false)
+    expect(wrapper.find('summary').exists()).toBe(false)
+
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(list.style.display).toBe('')
+  })
+
   it('offers an undo toast when a task is marked done and reverts on undo', async () => {
     const pinia = createPinia()
     setActivePinia(pinia)
@@ -1495,8 +1516,8 @@ describe('Tasks page (merged timer + tasks)', () => {
   })
 
   describe('Done section header button', () => {
-    // this button lives inside <summary>, so it needs a real router to push to
-    // and a real <details> to prove it does not toggle
+    // this button sits beside the section's fold button, and needs a real
+    // router to push to
     async function mountWithRouter() {
       const pinia = createPinia()
       setActivePinia(pinia)
@@ -1514,13 +1535,13 @@ describe('Tasks page (merged timer + tasks)', () => {
       return { wrapper, router }
     }
 
-    it('renders in the summary alongside the footer link', async () => {
+    it('renders in the header row alongside the footer link', async () => {
       await seedOldDoneTask('Recent', 1)
       const { wrapper } = await mountWithRouter()
 
       const button = wrapper.find('[data-test="done-open-page"]')
       expect(button.exists()).toBe(true)
-      // it belongs to the always-visible summary, not the collapsible body
+      // it belongs to the always-visible header row, not the collapsible body
       expect(wrapper.find('.done-summary [data-test="done-open-page"]').exists()).toBe(true)
       // ...but sits outside the "Done" pill, at the end of the row
       expect(wrapper.find('.done-pill [data-test="done-open-page"]').exists()).toBe(false)
@@ -1543,40 +1564,14 @@ describe('Tasks page (merged timer + tasks)', () => {
       expect(router.currentRoute.value.query.project).toBe(projectId)
     })
 
-    // A click inside <summary> toggles the <details>. jsdom does NOT implement
-    // that activation behaviour, so asserting `details.open` stays false would
-    // pass even with the modifiers removed. These two assert the mechanism
-    // instead: the default is cancelled (@click.prevent, which is what
-    // suppresses the real browser's toggle) and the event never reaches
-    // <summary> (@click.stop). Both fail if their modifier is dropped.
-    it('cancels the click default so the accordion cannot toggle', async () => {
+    it('opens the Done page without folding the section open', async () => {
       await seedOldDoneTask('Recent', 1)
       const { wrapper } = await mountWithRouter()
 
-      const button = wrapper.find('[data-test="done-open-page"]').element
-      const event = new MouseEvent('click', { bubbles: true, cancelable: true })
-      button.dispatchEvent(event)
+      await wrapper.find('[data-test="done-open-page"]').trigger('click')
       await flushPromises()
 
-      expect(event.defaultPrevented).toBe(true)
-    })
-
-    it('keeps the click from reaching the summary', async () => {
-      await seedOldDoneTask('Recent', 1)
-      const { wrapper } = await mountWithRouter()
-
-      const summary = wrapper.find('.done-summary').element
-      let reachedSummary = false
-      summary.addEventListener('click', () => {
-        reachedSummary = true
-      })
-
-      wrapper
-        .find('[data-test="done-open-page"]')
-        .element.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
-      await flushPromises()
-
-      expect(reachedSummary).toBe(false)
+      expect(wrapper.get('[data-test="done-toggle"]').attributes('aria-expanded')).toBe('false')
     })
   })
 

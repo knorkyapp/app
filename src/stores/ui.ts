@@ -18,6 +18,8 @@ export interface StatusFlash {
 export const useUiStore = defineStore('ui', () => {
   const searchOpen = ref(false)
   const addTaskOpen = ref(false)
+  /** The keyboard shortcuts list. */
+  const shortcutsOpen = ref(false)
   /** rendered prefix of an in-flight chord, shown in the status bar */
   const pendingChord = ref<string | null>(null)
   /** true while a multi-task resume is in flight (keeps the +N badge stable) */
@@ -74,6 +76,12 @@ export const useUiStore = defineStore('ui', () => {
   function closeSearch() {
     searchOpen.value = false
   }
+  function openShortcuts() {
+    shortcutsOpen.value = true
+  }
+  function closeShortcuts() {
+    shortcutsOpen.value = false
+  }
   function openAddTask() {
     addTaskOpen.value = true
   }
@@ -102,6 +110,9 @@ export const useUiStore = defineStore('ui', () => {
   return {
     searchOpen,
     addTaskOpen,
+    shortcutsOpen,
+    openShortcuts,
+    closeShortcuts,
     pendingChord,
     resuming,
     resumingExtra,

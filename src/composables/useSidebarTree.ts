@@ -147,7 +147,16 @@ export function useSidebarTree() {
     if (ids) settings.workspaceOrder = fullOrder(ids, settings.workspaceOrder)
   }
 
+  /** Moves a workspace one place up (-1) or down (1): the keyboard way to reorder. */
+  function moveWorkspace(id: string, step: -1 | 1): void {
+    const ids = workspaces.value.map((w) => w.id)
+    const target = ids[ids.indexOf(id) + step]
+    const next = target ? moved(ids, id, target) : null
+    if (next) settings.workspaceOrder = fullOrder(next, settings.workspaceOrder)
+  }
+
   return {
+    moveWorkspace,
     workspaces,
     clientsIn,
     looseProjectsIn,

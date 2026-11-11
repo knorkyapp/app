@@ -6,9 +6,17 @@ vi.mock('@/storage', () => ({ isTauri: () => false }))
 import { useKeymapStore } from './keymap'
 import { keymapPersistence } from '@/keymap/persistence'
 import type { KnownCommands } from '@/keymap/schema'
+import { createDispatcher } from '@/keymap/dispatcher'
 
 const known: KnownCommands = {
-  commands: new Set(['search.open', 'task.new', 'timer.toggle', 'nav.settings', 'sidebar.toggle']),
+  commands: new Set([
+    'search.open',
+    'task.new',
+    'timer.toggle',
+    'nav.settings',
+    'sidebar.toggle',
+    'nav.tasks',
+  ]),
   globalCapable: new Set(['timer.toggle']),
 }
 
@@ -176,5 +184,40 @@ describe('keymap store', () => {
     expect(written).toEqual({ keys: 'mod-shift-g', command: 'timer.toggle', global: true })
     const resolved = keymap.bindings.find((b) => b.command === 'timer.toggle')
     expect(resolved?.global).toBe(true)
+  })
+
+  function dispatcherFor(keymap: ReturnType<typeof useKeymapStore>, modalOpen: boolean) {
+    const ran: string[] = []
+    const dispatcher = createDispatcher({
+      getBindings: () => keymap.bindings,
+      getCommand: (id) => ({ id, labelKey: `cmd.${id}`, run: () => void ran.push(id) }),
+      readContext: () => ({ editing: false, modalOpen }),
+      isMac: false,
+    })
+    return { ran, dispatcher }
+  }
+  const press = (init: KeyboardEventInit) => new KeyboardEvent('keydown', init)
+
+  it('clearing_a_default_binding_removes_it', async () => {
+    const keymap = useKeymapStore()
+    await keymap.load(known)
+    await keymap.clearBinding('nav.tasks')
+    expect(keymap.bindings.some((b) => b.command === 'nav.tasks')).toBe(false)
+    const { ran, dispatcher } = dispatcherFor(keymap, false)
+    dispatcher.handleKeydown(press({ key: '1', code: 'Digit1', ctrlKey: true }))
+    expect(ran).toEqual([])
+  })
+
+  it('a_rebound_key_rests_while_a_dialog_is_open', async () => {
+    const keymap = useKeymapStore()
+    await keymap.load(known)
+    await keymap.setBinding('nav.tasks', 'mod-9')
+    const stroke = press({ key: '9', code: 'Digit9', ctrlKey: true })
+    const open = dispatcherFor(keymap, true)
+    open.dispatcher.handleKeydown(stroke)
+    expect(open.ran).toEqual([])
+    const free = dispatcherFor(keymap, false)
+    free.dispatcher.handleKeydown(press({ key: '9', code: 'Digit9', ctrlKey: true }))
+    expect(free.ran).toEqual(['nav.tasks'])
   })
 })

@@ -65,6 +65,7 @@ useBackCloses(
 </script>
 
 <template>
+  <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions, vuejs-accessibility/click-events-have-key-events -- the backdrop click is the mouse route; Back and picking a page close the drawer, and the menu button toggles it -->
   <div
     v-if="mode.isPhone.value && ui.drawerOpen"
     class="drawer-backdrop"

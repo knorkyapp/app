@@ -236,7 +236,8 @@ describe('SyncIndicator', () => {
       const button = setup({ state: 'stuck' }).wrapper.get('[data-test="sync-resync"]')
       expect(button.text()).toBe('Resync')
       expect(button.attributes('title')).toBe('Resync from the server')
-      expect(button.attributes('aria-label')).toBe('Resync from the server')
+      // named by the word it shows, so a voice command "click Resync" finds it
+      expect(button.attributes('aria-label')).toBeUndefined()
     })
 
     it('shows the refused changes as a count, the full words in its tooltip', () => {

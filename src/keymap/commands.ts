@@ -14,6 +14,9 @@ export interface Command {
   enabled?: () => boolean
   /** may be registered as an OS-global shortcut */
   globalCapable?: boolean
+  /** still fires from a key while the open dialog is the palette itself (so a
+   *  repeated Ctrl+K is swallowed); in any other dialog it rests like every key */
+  inDialogs?: boolean
   /** exists only in the desktop app: not listed among the web's shortcuts */
   desktopOnly?: boolean
 }
@@ -22,7 +25,12 @@ export interface CommandDeps {
   router: { push(path: string): unknown }
   settings: { sidebarCollapsed: boolean }
   ui: ReturnType<typeof useUiStore>
-  timerControls: { toggle(): Promise<void>; stopAll(): Promise<void> }
+  timerControls: {
+    toggle(): Promise<void>
+    stopAll(): Promise<void>
+    startPrevious(): Promise<void>
+  }
+  breaks: { toggle(): Promise<void> }
   desktop: boolean
   /** whether Add Task has anywhere to put a task: a project, or a client (whose
    *  tasks need none) */
@@ -71,11 +79,15 @@ export function createCommands(deps: CommandDeps): Map<string, Command> {
   const define = (
     id: string,
     run: Command['run'],
-    extra: Partial<Pick<Command, 'enabled' | 'globalCapable' | 'desktopOnly'>> = {},
+    extra: Partial<Pick<Command, 'enabled' | 'globalCapable' | 'desktopOnly' | 'inDialogs'>> = {},
   ): [string, Command] => [id, { id, labelKey: `cmd.${id}`, run, ...extra }]
 
   return new Map<string, Command>([
-    define('search.open', () => deps.ui.openSearch()),
+    define('search.open', () => deps.ui.openSearch(), { inDialogs: true }),
+    define('palette.open', () => deps.ui.openSearch(), { inDialogs: true }),
+    define('break.toggle', () => deps.breaks.toggle()),
+    define('timer.previous', () => deps.timerControls.startPrevious()),
+    define('shortcuts.show', () => deps.ui.openShortcuts()),
     define('task.new', () => deps.ui.openAddTask(), { enabled: () => deps.canAddTask() }),
     define('timer.toggle', () => deps.timerControls.toggle(), { globalCapable: true }),
     define('timer.stopAll', () => deps.timerControls.stopAll()),

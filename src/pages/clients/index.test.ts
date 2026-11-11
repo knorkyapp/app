@@ -5,6 +5,8 @@ import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
 import { useBreadcrumbsStore } from '@/stores/breadcrumbs'
+import { useClientsStore } from '@/stores/clients'
+import { useViewStore } from '@/stores/view'
 import ClientsList from './index.vue'
 
 const router: Router = createRouter({
@@ -64,6 +66,13 @@ describe('Clients list page', () => {
     expect(row.text()).not.toContain('1 projects')
   })
 
+  it('names the client on each edit button', async () => {
+    const wrapper = await mountList(pinia)
+    const labels = wrapper.findAll('.edit-btn').map((b) => b.attributes('aria-label'))
+    expect(labels).toContain('Edit Acme')
+    expect(labels).toContain('Edit Globex')
+  })
+
   it('add button navigates to the create page', async () => {
     const wrapper = await mountList(pinia)
     await wrapper.find('[data-test="add-client"]').trigger('click')
@@ -76,6 +85,17 @@ describe('Clients list page', () => {
     await wrapper.findAll('[data-test="client-row"]')[0].trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.path).toBe('/')
+  })
+
+  it('the client name is a button that selects the client and opens their tasks', async () => {
+    const wrapper = await mountList(pinia)
+    const id = useClientsStore().items[0].id
+    const name = wrapper.get(`[data-test="open-client-${id}"]`)
+    expect(name.element.tagName).toBe('BUTTON')
+    await name.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/')
+    expect(useViewStore().selectedClientId).toBe(id)
   })
 
   it('shows an empty state when there are no clients', async () => {

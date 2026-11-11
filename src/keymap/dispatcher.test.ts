@@ -3,6 +3,7 @@ import { createDispatcher, installDispatcher, type DispatcherDeps } from './disp
 import { resolveKeymap } from './resolve'
 import type { Command } from './commands'
 import type { KeymapRecord } from './schema'
+import { DEFAULT_KEYMAP } from './defaults'
 
 function setup(records: KeymapRecord[], over: Partial<DispatcherDeps> = {}) {
   const ran: string[] = []
@@ -33,6 +34,24 @@ describe('dispatcher', () => {
     dispatcher.handleKeydown(e)
     expect(ran).toEqual(['search.open'])
     expect(e.defaultPrevented).toBe(true)
+  })
+
+  it('opens the shortcut list from a US Ctrl+/ and a German Ctrl+Shift+7', () => {
+    const records = DEFAULT_KEYMAP.filter((r) => r.command === 'shortcuts.show')
+    const us = setup([...records])
+    us.dispatcher.handleKeydown(press({ key: '/', code: 'Slash', ctrlKey: true }))
+    expect(us.ran).toEqual(['shortcuts.show'])
+    const de = setup([...records])
+    de.dispatcher.handleKeydown(press({ key: '/', code: 'Digit7', ctrlKey: true, shiftKey: true }))
+    expect(de.ran).toEqual(['shortcuts.show'])
+  })
+
+  it('leaves a German Ctrl+- (zoom out) to the browser', () => {
+    const { ran, dispatcher } = setup([...DEFAULT_KEYMAP])
+    const e = press({ key: '-', code: 'Slash', ctrlKey: true })
+    dispatcher.handleKeydown(e)
+    expect(ran).toEqual([])
+    expect(e.defaultPrevented).toBe(false)
   })
 
   it('leaves unmatched keys untouched', () => {
@@ -121,6 +140,65 @@ describe('dispatcher', () => {
     )
     dispatcher.handleKeydown(press({ key: 'k', code: 'KeyK', ctrlKey: true }))
     expect(ran).toEqual([])
+  })
+
+  describe('dialogs', () => {
+    const press1 = () => press({ key: '1', code: 'Digit1', ctrlKey: true })
+    const inDialog = { readContext: () => ({ editing: false, modalOpen: true }) }
+
+    it('a_binding_without_when_rests_while_a_dialog_is_open', () => {
+      const records: KeymapRecord[] = [{ keys: 'mod-1', command: 'nav.tasks' }]
+      const open = setup(records, inDialog)
+      open.dispatcher.handleKeydown(press1())
+      expect(open.ran).toEqual([])
+      const free = setup(records)
+      free.dispatcher.handleKeydown(press1())
+      expect(free.ran).toEqual(['nav.tasks'])
+    })
+
+    const paletteCommand =
+      (ran: string[]) =>
+      (id: string): Command => ({
+        id,
+        labelKey: `cmd.${id}`,
+        inDialogs: true,
+        run: () => {
+          ran.push(id)
+        },
+      })
+
+    it('an_in_dialogs_command_fires_only_when_the_open_dialog_is_the_palette', () => {
+      const ran: string[] = []
+      const { dispatcher } = setup([{ keys: 'mod-k', command: 'palette.open' }], {
+        readContext: () => ({ editing: true, modalOpen: true, paletteOnly: true }),
+        getCommand: paletteCommand(ran),
+      })
+      const e = press({ key: 'k', code: 'KeyK', ctrlKey: true })
+      dispatcher.handleKeydown(e)
+      expect(ran).toEqual(['palette.open'])
+      expect(e.defaultPrevented).toBe(true)
+    })
+
+    it('an_in_dialogs_command_rests_in_any_other_dialog', () => {
+      const ran: string[] = []
+      const { dispatcher } = setup([{ keys: 'mod-k', command: 'palette.open' }], {
+        ...inDialog,
+        getCommand: paletteCommand(ran),
+      })
+      const e = press({ key: 'k', code: 'KeyK', ctrlKey: true })
+      dispatcher.handleKeydown(e)
+      expect(ran).toEqual([])
+      expect(e.defaultPrevented).toBe(false)
+    })
+
+    it('an_explicit_when_overrides_the_dialog_rule', () => {
+      const { ran, dispatcher } = setup(
+        [{ keys: 'mod-1', command: 'nav.tasks', when: 'modalOpen' }],
+        inDialog,
+      )
+      dispatcher.handleKeydown(press1())
+      expect(ran).toEqual(['nav.tasks'])
+    })
   })
 
   describe('chords', () => {

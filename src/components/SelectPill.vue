@@ -94,6 +94,7 @@ function onListKey(event: KeyboardEvent) {
           ref="list"
           class="menu"
           role="listbox"
+          tabindex="-1"
           :aria-label="label ?? placeholder"
           @keydown="onListKey"
         >

@@ -7,6 +7,7 @@ module.exports = {
     '@vue/eslint-config-typescript',
     '@vue/eslint-config-prettier',
   ],
+  plugins: ['vuejs-accessibility'],
   parserOptions: { ecmaVersion: 'latest' },
   // git-ignored, not part of this repository: linted where it belongs, if at all
   ignorePatterns: ['private/'],
@@ -25,6 +26,19 @@ module.exports = {
     // log through createLogger (src/utils/log.ts): it gives every message its
     // area and, on the desktop, keeps it in the log file
     'no-console': 'error',
+    // a mouse-only control is unreachable by keyboard and screen reader: use a
+    // real button or link (see "Keyboard and screen readers" in AGENTS.md)
+    'vuejs-accessibility/alt-text': 'error',
+    'vuejs-accessibility/anchor-has-content': 'error',
+    'vuejs-accessibility/aria-props': 'error',
+    'vuejs-accessibility/aria-role': 'error',
+    'vuejs-accessibility/aria-unsupported-elements': 'error',
+    'vuejs-accessibility/click-events-have-key-events': 'error',
+    'vuejs-accessibility/interactive-supports-focus': 'error',
+    'vuejs-accessibility/no-static-element-interactions': 'error',
+    'vuejs-accessibility/role-has-required-aria-props': 'error',
+    'vuejs-accessibility/tabindex-no-positive': 'error',
+    'vuejs-accessibility/no-redundant-roles': 'error',
   },
   overrides: [
     {

@@ -132,6 +132,7 @@ function label(keys: string | null): string {
       </ul>
     </template>
 
+    <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -- the recorder is the keyboard path: it takes the next key chord -->
     <div
       v-if="recordingId"
       ref="recorder"
@@ -259,7 +260,6 @@ function label(keys: string | null): string {
   border: 1px dashed var(--primary);
   border-radius: var(--radius);
   color: var(--primary);
-  outline: none;
 }
 .foot {
   display: flex;

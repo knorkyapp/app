@@ -436,4 +436,15 @@ describe('TitleBar account control', () => {
     expect(bar.find('[data-test="user-menu"]').exists()).toBe(false)
     expect(bar.find('[data-test="titlebar-settings"]').exists()).toBe(true)
   })
+
+  it('add_task_and_settings_announce_their_shortcuts', async () => {
+    wrapper = mountBar()
+    await flushPromises()
+    expect(wrapper.get('[data-test="open-add-task"]').attributes('aria-keyshortcuts')).toBe(
+      'Control+N',
+    )
+    expect(wrapper.get('[data-test="titlebar-settings"]').attributes('aria-keyshortcuts')).toBe(
+      'Control+,',
+    )
+  })
 })

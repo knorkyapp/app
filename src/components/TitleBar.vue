@@ -32,10 +32,13 @@ import UserMenu from '@/components/UserMenu.vue'
 import ContextSwitcher from '@/components/ContextSwitcher.vue'
 import WindowControls from '@/components/WindowControls.vue'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
+import { useShortcut } from '@/composables/useShortcut'
 import { useAccountStore } from '@/stores/account'
 import { isDefaultProject } from '@/domain/defaultProject'
 
 const { t } = useI18n()
+const addTaskShortcut = useShortcut('task.new')
+const settingsShortcut = useShortcut('nav.settings')
 const timer = useTimerStore()
 const tasks = useTasksStore()
 const entries = useEntriesStore()
@@ -179,12 +182,13 @@ onMounted(async () => {
       <TaskSearch />
       <!-- with the player floating, the cup goes with it -->
       <BreakButton v-if="inBar" />
-      <AppTooltip :label="addTaskLabel">
+      <AppTooltip :label="addTaskLabel" :shortcut="addTaskShortcut.text.value">
         <button
           class="tb-icon-btn"
           data-test="open-add-task"
           :disabled="!canAddTask"
           :aria-label="addTaskLabel"
+          :aria-keyshortcuts="addTaskShortcut.aria.value"
           @click="openTaskModal"
         >
           <ListPlus :size="20" />
@@ -192,12 +196,13 @@ onMounted(async () => {
       </AppTooltip>
 
       <UserMenu v-if="sidebarMode.isPhone.value && account.signedIn" />
-      <AppTooltip v-else :label="$t('nav.settings')">
+      <AppTooltip v-else :label="$t('nav.settings')" :shortcut="settingsShortcut.text.value">
         <RouterLink
           to="/settings"
           class="tb-icon-btn"
           data-test="titlebar-settings"
           :aria-label="$t('nav.settings')"
+          :aria-keyshortcuts="settingsShortcut.aria.value"
         >
           <Settings :size="20" />
         </RouterLink>

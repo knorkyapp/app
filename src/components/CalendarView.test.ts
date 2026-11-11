@@ -1,11 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import { useSettingsStore } from '@/stores/settings'
 import CalendarView from './CalendarView.vue'
 
 // vue-cal itself is stubbed: these tests are about what a click on it means
 const VueCalStub = {
-  props: ['activeView', 'onEventCreate', 'editableEvents', 'dragToCreateEvent', 'events'],
+  props: ['activeView', 'onEventCreate', 'editableEvents', 'dragToCreateEvent', 'events', 'locale'],
   emits: ['cell-click', 'event-click', 'view-change'],
   template: '<div data-test="vue-cal" />',
 }
@@ -20,6 +21,14 @@ function mountCalendar(props: Record<string, unknown> = {}) {
 
 describe('CalendarView', () => {
   beforeEach(() => setActivePinia(createPinia()))
+
+  it("gives vue-cal the app's language as a code, which it also writes into its lang", () => {
+    useSettingsStore().locale = 'de'
+    const cal = mountCalendar().findComponent(VueCalStub)
+    expect(cal.props('locale')).toBe('de')
+    useSettingsStore().locale = 'en'
+    expect(mountCalendar().findComponent(VueCalStub).props('locale')).toBe('en')
+  })
 
   it('asks to add time from the clicked hour, on the quarter hour before it', async () => {
     const wrapper = mountCalendar({ addable: true })

@@ -96,6 +96,7 @@ function goFullScreen(): void {
 
 <template>
   <aside v-if="def" class="panel" data-test="side-panel" :style="{ width: `${width}px` }">
+    <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -- a focusable separator: the arrow keys resize it (onKeydown); the pointer is the mouse route -->
     <div
       class="handle"
       data-test="panel-resize"

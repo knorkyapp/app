@@ -23,6 +23,14 @@ const fmt = useFormat()
 const projects = useProjectsStore()
 
 const showEarned = ref(false)
+const earnedText = computed(() =>
+  props.summary.earned.map((e) => fmt.money(e.cents, e.currency)).join(' · '),
+)
+/** Hidden, the amount is not on the page at all: dots of its length, blurred,
+ *  so the button's only words are its name ("Show the amount"). */
+const earnedShown = computed(() =>
+  showEarned.value ? earnedText.value : earnedText.value.replace(/\S/g, '•'),
+)
 
 /** Projects named one by one; the rest share a slot. */
 const NAMED = 5
@@ -86,9 +94,7 @@ const shares = computed(() => {
           data-test="summary-earned"
           @click="showEarned = !showEarned"
         >
-          <span :aria-hidden="!showEarned">{{
-            summary.earned.map((e) => fmt.money(e.cents, e.currency)).join(' · ')
-          }}</span>
+          <span :aria-hidden="!showEarned">{{ earnedShown }}</span>
         </button>
       </div>
     </div>

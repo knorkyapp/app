@@ -34,6 +34,7 @@ import { useTaskGroups } from '@/composables/useTaskGroups'
 import { useTaskDrag } from '@/composables/useTaskDrag'
 import { useTaskTimerActions, todayRange } from '@/composables/useTaskTimerActions'
 import { useHighlightScroll } from '@/composables/useHighlightScroll'
+import { useTaskListKeys } from '@/composables/useTaskListKeys'
 import { useNewLooseProject } from '@/composables/useNewLooseProject'
 import { restoreScope } from '@/composables/useScopeRestore'
 import type { Task, Project } from '@/domain/types'
@@ -198,10 +199,13 @@ async function load() {
 
 onMounted(refresh)
 useHighlightScroll()
+// the page holds every project group and done section: arrows cross them all
+const pageEl = ref<HTMLElement | null>(null)
+useTaskListKeys(pageEl)
 </script>
 
 <template>
-  <section class="page stack">
+  <section ref="pageEl" class="page stack">
     <TasksPageSkeleton v-if="pageLoading" />
     <template v-else>
       <TasksScopeBar :stats="clientStats" @edit-project="openEditProject" />

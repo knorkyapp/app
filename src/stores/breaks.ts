@@ -62,6 +62,8 @@ export const useBreaksStore = defineStore('breaks', () => {
   /** When the latest break ended — what a break reminder counts from. */
   const lastBreakEnd = ref<string | null>(null)
   const error = ref<string | null>(null)
+  /** True once `running` has been read: before that, null may only mean "not read yet". */
+  const loaded = ref(false)
   let starting: Promise<Break> | null = null
 
   async function load(): Promise<void> {
@@ -70,6 +72,7 @@ export const useBreaksStore = defineStore('breaks', () => {
       const [open, latest] = await Promise.all([repo.runningBreak(), repo.latestFinishedBreak()])
       running.value = open
       lastBreakEnd.value = latest?.endTime ?? null
+      loaded.value = true
       error.value = null
     } catch (e) {
       error.value = (e as Error).message
@@ -190,5 +193,5 @@ export const useBreaksStore = defineStore('breaks', () => {
     }
   }
 
-  return { running, lastBreakEnd, error, load, start, end, endIfRunning, record }
+  return { running, lastBreakEnd, loaded, error, load, start, end, endIfRunning, record }
 })

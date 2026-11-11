@@ -123,9 +123,6 @@ describe('StatusBar', () => {
     const flash = wrapper.find('[data-test="statusbar-flash"]')
     expect(flash.text()).toBe('Backup saved')
     expect(flash.classes()).not.toContain('error')
-    // announced without stealing focus — it reports, it does not interrupt
-    expect(flash.attributes('role')).toBe('status')
-    expect(flash.attributes('aria-live')).toBe('polite')
     // the icon is what makes this readable as a chip rather than stray grey
     // text in the corner, which is easy to miss
     expect(wrapper.findComponent(Check).exists()).toBe(true)
@@ -139,6 +136,26 @@ describe('StatusBar', () => {
     ui.clearStatusFlash()
     await wrapper.vm.$nextTick()
     expect(wrapper.find('[data-test="statusbar-flash"]').exists()).toBe(false)
+  })
+
+  it('the status flash lives in a permanent status region', async () => {
+    const wrapper = mountBar()
+    const ui = useUiStore()
+    // There before the first flash: a live region added together with its
+    // text is often not read at all.
+    const region = () => wrapper.get('[data-test="statusbar-flash-region"]')
+    // announced without stealing focus — it reports, it does not interrupt
+    expect(region().attributes('role')).toBe('status')
+    expect(region().attributes('aria-live')).toBe('polite')
+    expect(region().text()).toBe('')
+
+    ui.flashStatus('Backup saved')
+    await wrapper.vm.$nextTick()
+    expect(region().find('[data-test="statusbar-flash"]').text()).toBe('Backup saved')
+
+    ui.clearStatusFlash()
+    await wrapper.vm.$nextTick()
+    expect(region().attributes('role')).toBe('status')
   })
 
   describe('breadcrumbs', () => {

@@ -5,6 +5,24 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+- Ctrl+K opens a palette that finds tasks, projects, clients and commands.
+  Enter on a task starts its timer, Alt+Enter opens it. Ctrl+Shift+F opens the
+  same palette.
+- Ctrl+/ (Ctrl+Shift+7 on a German keyboard) lists every keyboard shortcut,
+  and the palette offers the list too. Ctrl+Alt+B starts or ends a break, and
+  Ctrl+Alt+P goes back to the previous task. Shortcuts no longer fire while a
+  dialog is open.
+- The task list is one Tab stop: the arrow keys move between tasks, Enter
+  opens one and Space starts or stops its timer. A "Skip to content" link is
+  the first Tab stop.
+- Buttons show their shortcut in the tooltip. Start, stop and edit buttons
+  name the task they act on for screen readers, and screen readers hear when
+  a timer or a break starts, stops or switches.
+- One visible focus ring everywhere. Project pills and the sidebar workspace
+  are real buttons, the Done section opens with a button, and workspaces can
+  be moved up or down from their menu. Text contrast is better in several
+  themes.
+
 ## 0.8.0 — 2026-11-09
 
 - Signed in, the app shows your account's plan under Settings → Account, with

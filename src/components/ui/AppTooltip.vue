@@ -21,6 +21,7 @@ import { focusArrivesWithoutTab, watchFocusOrigin } from './focusOrigin'
 // The button keeps its own `aria-label`: that is its name. The tooltip only
 // shows it to people who see the screen, so the button carries no `title`
 // (the browser would show a second tip). `label` is already translated.
+// `shortcut` (from useShortcut) is shown after it, as a <kbd>.
 //
 // A phone has no hover: the tooltip opens for the mouse and the keyboard,
 // never for a tap, so it never covers what was just tapped. A focus opens it
@@ -31,7 +32,7 @@ import { focusArrivesWithoutTab, watchFocusOrigin } from './focusOrigin'
 // The delay comes from the `TooltipProvider` at the app's root (App.vue). With
 // none around (a component mounted alone, in a test), the tooltip brings its
 // own, with Reka's default delay.
-defineProps<{ label: string }>()
+defineProps<{ label: string; shortcut?: string | null }>()
 
 const provided = injectTooltipProviderContext(null) !== null
 /** Renders its slot as is, when a provider is already there. */
@@ -71,6 +72,7 @@ const EDGE = 8
           :style="{ zIndex: TOOLTIP_LAYER }"
         >
           {{ label }}
+          <kbd v-if="shortcut" class="app-tooltip-kbd">{{ shortcut }}</kbd>
         </TooltipContent>
       </TooltipPortal>
     </TooltipRoot>
@@ -79,6 +81,12 @@ const EDGE = 8
 
 <!-- Not scoped: the tooltip is drawn in the page's portal, outside this tree. -->
 <style>
+.app-tooltip-kbd {
+  margin-left: var(--space-2);
+  font: inherit;
+  opacity: 0.75;
+}
+
 .app-tooltip {
   max-width: calc(100vw - 16px);
   padding: var(--space-1) var(--space-2);

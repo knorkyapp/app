@@ -116,7 +116,7 @@ describe('TaskPlayer', () => {
     expect(alongside.attributes('aria-label')).toBe('Track alongside')
     expect(alongside.attributes('title')).toBeUndefined()
     const play = wrapper.get('[data-test="player-toggle"]')
-    expect(play.attributes('aria-label')).toBe('Start timer')
+    expect(play.attributes('aria-label')).toBe('Start timer for Build login page')
     expect(play.attributes('title')).toBeUndefined()
   })
 

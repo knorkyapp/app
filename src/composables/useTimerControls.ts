@@ -52,6 +52,16 @@ export function useTimerControls() {
     return null
   })
 
+  /**
+   * The most recently worked task that could start now: not done, not running.
+   * What "back to the previous task" starts.
+   */
+  const previousId = computed(() => {
+    const byRecent = [...tasks.lastWorked.entries()].sort((a, b) => b[1].localeCompare(a[1]))
+    for (const [id] of byRecent) if (startable(id)) return id
+    return null
+  })
+
   // The task shown in the widget: what Pause would stop — the oldest running
   // timer on any device, matching the +N badge's "first task plus the rest of
   // the group" — else what Play would start.
@@ -98,6 +108,13 @@ export function useTimerControls() {
     await refresh()
   }
 
+  async function startPrevious(): Promise<void> {
+    const id = previousId.value
+    if (!id) return
+    await timer.start(id, '')
+    await refresh()
+  }
+
   async function stopAll(): Promise<void> {
     await timer.stopAll()
     await refresh()
@@ -109,6 +126,8 @@ export function useTimerControls() {
     extraCount,
     displayId,
     startId,
+    previousId,
+    startPrevious,
     toggle,
     stopAll,
     refresh,

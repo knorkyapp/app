@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { formatBindingText } from './format'
+import { ariaKeyShortcut, formatBindingText } from './format'
 
 describe('formatBindingText', () => {
   it('renders Windows/Linux modifiers with plus signs', () => {
@@ -22,5 +22,21 @@ describe('formatBindingText', () => {
 
   it('returns the raw text when it cannot be parsed', () => {
     expect(formatBindingText('mod-nope', false)).toBe('mod-nope')
+  })
+})
+
+describe('ariaKeyShortcut', () => {
+  it('names the keys as aria-keyshortcuts spells them', () => {
+    expect(ariaKeyShortcut('mod-k', false)).toBe('Control+K')
+    expect(ariaKeyShortcut('mod-k', true)).toBe('Meta+K')
+    expect(ariaKeyShortcut('mod-alt-shift-t', false)).toBe('Control+Alt+Shift+T')
+    expect(ariaKeyShortcut('mod-slash', false)).toBe('Control+/')
+    expect(ariaKeyShortcut('mod-up', false)).toBe('Control+ArrowUp')
+    expect(ariaKeyShortcut('pageup', false)).toBe('PageUp')
+  })
+
+  it('has nothing for a chord, which aria-keyshortcuts cannot express, or for nonsense', () => {
+    expect(ariaKeyShortcut('ctrl-k ctrl-s', false)).toBeNull()
+    expect(ariaKeyShortcut('mod-nope', false)).toBeNull()
   })
 })

@@ -46,6 +46,7 @@ function open(id: string) {
     </p>
 
     <ul v-else class="cust-list">
+      <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions, vuejs-accessibility/click-events-have-key-events -- the row click is a mouse shortcut for the button in the row -->
       <li
         v-for="w in list"
         :key="w.id"
@@ -65,6 +66,7 @@ function open(id: string) {
           class="edit-btn"
           :data-test="`edit-workspace-${w.id}`"
           :title="$t('workspace.edit')"
+          :aria-label="$t('workspace.editNamed', { name: w.name })"
           @click.stop="open(w.id)"
         >
           <Pencil :size="15" />
