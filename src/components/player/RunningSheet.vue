@@ -119,7 +119,7 @@ const swipe = useSwipe(head, { down: () => emit('close') })
           class="row-stop"
           data-test="running-stop"
           :title="$t('top.stopTimer')"
-          :aria-label="$t('top.stopTimer')"
+          :aria-label="$t('top.stopTimerFor', { title: titleFor(e.taskId) })"
           @click="stopOne(e.id)"
         >
           <StopIcon :size="24" />
@@ -140,7 +140,7 @@ const swipe = useSwipe(head, { down: () => emit('close') })
           class="row-play"
           data-test="paused-play"
           :title="$t('tasks.startTimer')"
-          :aria-label="$t('tasks.startTimer')"
+          :aria-label="$t('tasks.startTimerFor', { title: titleFor(id) })"
           @click="playOne(id)"
         >
           <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">

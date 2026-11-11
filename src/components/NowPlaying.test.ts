@@ -210,6 +210,7 @@ describe('NowPlaying', () => {
 
     // the play button on Beta's row starts it (the name navigates)
     const beta = rows.find((r) => r.text().includes('Beta'))!
+    expect(beta.get('[data-test="recent-toggle"]').attributes('aria-label')).toContain('Beta')
     await beta.find('[data-test="recent-toggle"]').trigger('click')
     await flushPromises()
     expect(timer.isTaskRunning(taskId2)).toBe(true)
@@ -468,6 +469,7 @@ describe('NowPlaying', () => {
     await wrapper.find('[data-test="active-task"]').trigger('click')
     await flushPromises()
 
+    expect(page().get('[data-test="running-stop"]').attributes('aria-label')).toContain('Alpha')
     await page().find('[data-test="running-stop"]').trigger('click')
     await flushPromises()
 
@@ -746,5 +748,17 @@ describe('NowPlaying', () => {
     // the shared stores (same instances TitleBar reads) — emitting 'changed' here
     // too would just trigger the same reload a second time.
     expect(wrapper.emitted('changed')).toBeFalsy()
+  })
+
+  it('play_button_announces_its_shortcut', async () => {
+    wrapper = mountIt()
+    await flushPromises()
+    const tasks = useTasksStore()
+    await tasks.loadAll()
+    await useTimerStore().start(taskId1, '')
+    await flushPromises()
+    expect(wrapper.get('[data-test="toggle-timer"]').attributes('aria-keyshortcuts')).toBe(
+      'Control+Alt+T',
+    )
   })
 })

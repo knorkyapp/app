@@ -8,6 +8,7 @@ const { desktop, startResize } = useWindowControls()
 
 <template>
   <template v-if="desktop">
+    <!-- eslint-disable vuejs-accessibility/no-static-element-interactions -- edge grips are a mouse route; on Windows the OS window menu (Alt+Space) and snap keys resize by keyboard -->
     <div class="rz rz-n" @mousedown="startResize('North')" />
     <div class="rz rz-s" @mousedown="startResize('South')" />
     <div class="rz rz-e" @mousedown="startResize('East')" />
@@ -16,6 +17,7 @@ const { desktop, startResize } = useWindowControls()
     <div class="rz rz-nw" @mousedown="startResize('NorthWest')" />
     <div class="rz rz-se" @mousedown="startResize('SouthEast')" />
     <div class="rz rz-sw" @mousedown="startResize('SouthWest')" />
+    <!-- eslint-enable vuejs-accessibility/no-static-element-interactions -->
   </template>
 </template>
 

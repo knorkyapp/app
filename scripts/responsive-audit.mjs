@@ -14,6 +14,9 @@
 //   --shots <folder>  also save a screenshot of each page and state there
 //   --states          also open the dialogs and problem states in responsive/states.mjs,
 //                     and the desktop-only invoice form (responsive/invoice.mjs)
+//   --a11y            also run axe-core (WCAG 2.x A/AA) on each page and state; critical
+//                     and serious violations count as problems (each element is listed),
+//                     the rest are only named
 //   --cdp <address>   audit the desktop app instead, through WebView2's debug port
 //
 // The web run is signed out, on the demo data (`?seed`, "Try it out"), in the
@@ -32,6 +35,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 import { go, measure, overlaps, readIds, setState } from './responsive/inPage.mjs'
+import { isBlocking, runAxe } from './responsive/axe.mjs'
 import { STATES } from './responsive/states.mjs'
 import { fakeDesktopInvoicing, fakeLexwareContact, INVOICE_STATES } from './responsive/invoice.mjs'
 
@@ -41,6 +45,7 @@ const { values } = parseArgs({
     width: { type: 'string', multiple: true },
     shots: { type: 'string' },
     states: { type: 'boolean', default: false },
+    a11y: { type: 'boolean', default: false },
     cdp: { type: 'string' },
   },
 })
@@ -114,6 +119,17 @@ function shotPath(width, name) {
   return path.join(values.shots, `${width}-${file}.png`)
 }
 
+/** With --a11y: axe's violations on the page as it is now, under this label. */
+async function auditA11y(page, label) {
+  if (!values.a11y) return
+  for (const v of await runAxe(page)) {
+    console.log(`  a11y ${label}: ${v.id} (${v.impact}, ${v.nodes} nodes) ${v.help}`)
+    if (!isBlocking(v)) continue
+    failures++
+    for (const t of v.targets) console.log(`         ${t}`)
+  }
+}
+
 /** A screen as tall as the page's content, so one picture shows all of it. */
 const fullHeight = (info) => Math.min(Math.max(HEIGHT, info.height + 220), 5000)
 
@@ -128,6 +144,7 @@ async function auditPages(page, width, resize) {
     info.tooWide.push(...(await page.evaluate(overlaps)))
     const moved = info.path !== route && !values.cdp ? ` (-> ${info.path})` : ''
     report(info.tooWide.length === 0, `${route}${moved}`, info.tooWide)
+    await auditA11y(page, route)
     if (values.shots) {
       await resize(fullHeight(info))
       await page.waitForTimeout(300)
@@ -169,6 +186,7 @@ async function auditStates(context, page, width, states) {
       const info = await page.evaluate(measure)
       info.tooWide.push(...(await page.evaluate(overlaps)))
       report(info.tooWide.length === 0, state.name, info.tooWide)
+      await auditA11y(page, state.name)
       if (values.shots) {
         await page.setViewportSize({ width, height: fullHeight(info) })
         await page.waitForTimeout(300)

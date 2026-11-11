@@ -71,6 +71,12 @@ describe('EditTimeModal', () => {
   })
 
   it("leaves a read-only task's time alone and opens the upgrade window", async () => {
+    // Local noon: the hour-long entry below must not reach back into yesterday,
+    // which it does when the suite runs shortly after midnight.
+    vi.useFakeTimers({ now: new Date(2026, 0, 15, 12, 0), toFake: ['Date'] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
     const repo = await getRepository()
     const p = await repo.createProject({ name: 'Website', color: '#00ff00', workspaceId: 'w1' })
     const task = await repo.createTask({ projectId: p.id, title: 'Build' })

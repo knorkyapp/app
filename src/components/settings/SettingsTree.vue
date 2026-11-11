@@ -100,15 +100,20 @@ function onKeydown(event: KeyboardEvent, node: SettingNode, index: number) {
     <ul class="level" role="tree">
       <li v-for="node in roots" :key="node.id" role="none">
         <div class="node-line">
+          <!-- for the pointer only: the item beside it carries the state, and
+               ArrowRight/ArrowLeft on it fold the branch. A button of its own
+               in the tree would be a stop that is no item of it. A press never
+               focuses it: focus on a hidden element would be lost to a reader. -->
           <button
             v-if="node.children?.length"
             class="twisty"
             type="button"
+            tabindex="-1"
+            aria-hidden="true"
             data-test="tree-toggle"
             :data-toggle="node.id"
-            :aria-expanded="isExpanded(node)"
-            :aria-label="$t(node.labelKey)"
             :disabled="active"
+            @mousedown.prevent
             @click="toggle(node)"
           >
             <ChevronRight :size="14" :class="{ open: isExpanded(node) }" />
@@ -121,6 +126,7 @@ function onKeydown(event: KeyboardEvent, node: SettingNode, index: number) {
             type="button"
             role="treeitem"
             :aria-selected="isActive(node)"
+            :aria-expanded="node.children?.length ? isExpanded(node) : undefined"
             data-test="tree-node"
             :data-node="node.id"
             @click="go(node)"

@@ -7,18 +7,18 @@ enableAutoUnmount(afterEach)
 
 describe('TaskTransportLane', () => {
   it('is named for what it does, by its aria-label and not by a title', () => {
-    const start = mountAttached(TaskTransportLane, { props: { running: false } })
-    expect(start.get('button').attributes('aria-label')).toBe('Start timer')
+    const start = mountAttached(TaskTransportLane, { props: { running: false, title: 'Build' } })
+    expect(start.get('button').attributes('aria-label')).toBe('Start timer for Build')
     expect(start.find('[title]').exists()).toBe(false)
 
-    const stop = mountAttached(TaskTransportLane, { props: { running: true } })
-    expect(stop.get('button').attributes('aria-label')).toBe('Stop timer')
+    const stop = mountAttached(TaskTransportLane, { props: { running: true, title: 'Build' } })
+    expect(stop.get('button').attributes('aria-label')).toBe('Stop timer for Build')
     expect(stop.find('[title]').exists()).toBe(false)
   })
 
   it('puts the parent’s attributes on the button, not on the tooltip around it', async () => {
     const wrapper = mountAttached(TaskTransportLane, {
-      props: { running: false },
+      props: { running: false, title: 'Build' },
       attrs: { 'data-test': 'player-toggle' },
     })
     await wrapper.get('[data-test="player-toggle"]').trigger('click')

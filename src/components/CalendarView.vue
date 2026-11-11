@@ -2,8 +2,6 @@
 import { computed, ref } from 'vue'
 import VueCal from 'vue-cal'
 import 'vue-cal/dist/vuecal.css'
-import deLocale from 'vue-cal/dist/i18n/de.es.js'
-import enLocale from 'vue-cal/dist/i18n/en.es.js'
 import { useSettingsStore } from '@/stores/settings'
 import { useFormat } from '@/composables/useFormat'
 import { useIsPhone } from '@/composables/useIsPhone'
@@ -50,8 +48,10 @@ const emit = defineEmits<{
 
 const settings = useSettingsStore()
 const fmt = useFormat()
-// vue-cal translates its own UI (view buttons, weekday/month names) from a locale object
-const calLocale = computed(() => (settings.locale === 'de' ? deLocale : enLocale))
+// vue-cal translates its own UI (view buttons, weekday/month names) from its
+// own locale files. Given by code, not as the texts themselves: vue-cal also
+// writes the locale into its `lang` attribute, where an object would be invalid.
+const calLocale = computed(() => settings.locale)
 const startOnSunday = computed(() => fmt.weekStart.value === 'sunday')
 const twelveHour = computed(() => fmt.twelveHour.value)
 
@@ -281,6 +281,10 @@ function onDragCreate(event: { start: Date; end: Date }) {
   min-height: 1.2em;
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+/* the hours down the side: vue-cal's own grey is too faint to read (2.8:1) */
+.app-cal :deep(.vuecal__time-cell-label) {
   color: var(--text-muted);
 }
 /* hide vue-cal's "no events" placeholder text */

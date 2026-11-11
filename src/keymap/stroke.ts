@@ -154,10 +154,17 @@ function nameFromKey(raw: string): string | null {
   return null
 }
 
-function nameFromCode(code: string): string | null {
+/** The physical name of a letter, digit or function key; null for any other. */
+function stableNameFromCode(code: string): string | null {
   if (/^Key[A-Z]$/.test(code)) return code.slice(3).toLowerCase()
   if (/^Digit[0-9]$/.test(code)) return code.slice(5)
   if (/^F([1-9]|1[0-2])$/.test(code)) return code.toLowerCase()
+  return null
+}
+
+function nameFromCode(code: string): string | null {
+  const stable = stableNameFromCode(code)
+  if (stable) return stable
   const named = code.toLowerCase()
   if (KEY_ALIASES[named]) return KEY_ALIASES[named]
   if (KEY_NAMES.has(named)) return named
@@ -167,16 +174,18 @@ function nameFromCode(code: string): string | null {
 const MODIFIER_KEYS = new Set(['shift', 'control', 'alt', 'meta', 'altgraph', 'capslock'])
 
 /**
- * Candidate matches for a keypress: the layout-produced key AND the physical
- * code name. Letters then behave as labelled (QWERTZ "z" is z), while digits
- * and punctuation stay stable under Shift.
+ * Candidate matches for a keypress: the layout-produced key, plus the physical
+ * name of a letter, digit or function key. Letters then behave as labelled
+ * (QWERTZ "z" is z) and digits stay stable under Shift. A punctuation key's
+ * physical name is used only when the typed key has none: on a German keyboard
+ * the US "/" key types "-", and Ctrl+- must stay the browser's zoom-out.
  */
 export function eventCandidates(e: KeyboardEvent): MatchStroke[] {
   if (MODIFIER_KEYS.has(e.key.toLowerCase())) return []
   const names = new Set<string>()
   const fromKey = nameFromKey(e.key)
   if (fromKey) names.add(fromKey)
-  const fromCode = nameFromCode(e.code)
+  const fromCode = fromKey ? stableNameFromCode(e.code) : nameFromCode(e.code)
   if (fromCode) names.add(fromCode)
   return [...names].map((key) => ({
     ctrl: e.ctrlKey,

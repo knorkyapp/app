@@ -63,7 +63,10 @@ describe('BreakButton', () => {
     expect(useBreaksStore().running).not.toBeNull()
     expect(useTimerStore().runningEntries).toEqual([])
     expect(button(wrapper).attributes('aria-pressed')).toBe('true')
-    expect(button(wrapper).attributes('aria-label')).toBe('End break and get back to work')
+    // the name starts with the break's time, which the button shows
+    expect(button(wrapper).attributes('aria-label')).toBe(
+      `${button(wrapper).get('[data-test="break-elapsed"]').text()}, End break and get back to work`,
+    )
   })
 
   it('shows how long the break has run', async () => {
@@ -117,5 +120,10 @@ describe('BreakButton', () => {
     expect(useToastsStore().items.map((t) => t.message)).toEqual([
       'The break could not be saved: disk full',
     ])
+  })
+
+  it('break_button_announces_its_shortcut', () => {
+    withBreaks()
+    expect(button(mount(BreakButton)).attributes('aria-keyshortcuts')).toBe('Control+Alt+B')
   })
 })

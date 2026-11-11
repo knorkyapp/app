@@ -8,3 +8,4 @@ server/target/
 private/
 server/.sqlx/
 .superpowers/
+.claude/skills/accessibility/

@@ -1,55 +1,66 @@
 <script setup lang="ts">
+import { ref, useId } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowRight, ChevronRight } from '@lucide/vue'
 import TaskListCard from './TaskListCard.vue'
 import type { TaskGroup } from '@/composables/useTaskGroups'
 
 // A project's done tasks, folded under a "Done" pill: the recent ones under
-// date headings, and a link to the Done page for the rest.
+// date headings, and a link to the Done page for the rest. The pill is a
+// disclosure button with the open-page button beside it, not inside it: a
+// `<summary>` holding a button is a control inside a control.
 defineProps<{ group: TaskGroup }>()
 const router = useRouter()
+const open = ref(false)
+const listId = useId()
 </script>
 
 <template>
-  <details class="done-section" data-test="done-section">
-    <!-- the summary spans the row so the button can sit at its far end; the
-         pill wraps only the disclosure itself, keeping the button outside it -->
-    <summary class="done-summary">
-      <span class="done-pill">
-        <ChevronRight class="chev" :size="16" />
+  <div class="done-section" :class="{ open }" data-test="done-section">
+    <div class="done-summary">
+      <button
+        type="button"
+        class="done-pill"
+        data-test="done-toggle"
+        :aria-expanded="open"
+        :aria-controls="listId"
+        @click="open = !open"
+      >
+        <ChevronRight class="chev" :size="16" aria-hidden="true" />
         <span class="done-label">{{ $t('tasks.done') }}</span>
         <span class="done-count">{{ group.done.length }}</span>
-      </span>
-      <!-- .stop keeps the click off <summary>, .prevent kills the disclosure
-           default — without both, opening the page also toggles the accordion -->
+      </button>
       <button
+        type="button"
         class="done-open"
         data-test="done-open-page"
         :title="$t('tasks.allDone')"
         :aria-label="$t('tasks.allDone')"
-        @click.stop.prevent="router.push(`/done?project=${group.project.id}`)"
+        @click="router.push(`/done?project=${group.project.id}`)"
       >
-        <ArrowRight :size="14" />
+        <ArrowRight :size="14" aria-hidden="true" />
       </button>
-    </summary>
-    <ul class="cards done-list">
-      <template v-for="bucket in group.doneBuckets" :key="bucket.key">
-        <li class="date-sep" data-test="done-date-sep">{{ bucket.label }}</li>
-        <TaskListCard
-          v-for="task in bucket.tasks"
-          :key="task.id"
-          :task="task"
-          :color="group.project.color"
-        />
-      </template>
-    </ul>
-    <RouterLink class="done-more" :to="`/done?project=${group.project.id}`" data-test="done-more">
-      {{
-        group.olderDone > 0 ? $t('tasks.olderDone', { n: group.olderDone }) : $t('tasks.allDone')
-      }}
-      →
-    </RouterLink>
-  </details>
+    </div>
+    <div v-show="open" :id="listId">
+      <ul class="cards done-list">
+        <template v-for="bucket in group.doneBuckets" :key="bucket.key">
+          <li class="date-sep" data-test="done-date-sep">{{ bucket.label }}</li>
+          <TaskListCard
+            v-for="task in bucket.tasks"
+            :key="task.id"
+            :task="task"
+            :color="group.project.color"
+          />
+        </template>
+      </ul>
+      <RouterLink class="done-more" :to="`/done?project=${group.project.id}`" data-test="done-more">
+        {{
+          group.olderDone > 0 ? $t('tasks.olderDone', { n: group.olderDone }) : $t('tasks.allDone')
+        }}
+        →
+      </RouterLink>
+    </div>
+  </div>
 </template>
 
 <style scoped src="./task-list.css"></style>
@@ -62,16 +73,14 @@ const router = useRouter()
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  cursor: pointer;
   user-select: none;
-  list-style: none; /* hide the native disclosure triangle */
-}
-.done-summary::-webkit-details-marker {
-  display: none;
 }
 /* the pill is only the disclosure control — the button deliberately sits outside it */
 .done-pill {
   display: inline-flex;
+  border: none;
+  background: transparent;
+  cursor: pointer;
   align-items: center;
   gap: var(--space-2);
   width: fit-content;
@@ -95,7 +104,7 @@ const router = useRouter()
 .done-summary .chev {
   transition: transform 0.18s ease;
 }
-.done-section[open] .done-summary .chev {
+.done-section.open .done-summary .chev {
   transform: rotate(90deg);
 }
 /* opens the full Done page; pinned to the end of the row, hovers independently */

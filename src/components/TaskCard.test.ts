@@ -5,6 +5,7 @@ import { DONE_FOLD_MS, DONE_HOLD_MS } from '@/utils/doneTransition'
 import { __resetIsPhone, PHONE_MAX_WIDTH } from '@/composables/useIsPhone'
 import { drag } from '@/composables/testing/pointer'
 import TaskCard from './TaskCard.vue'
+import TASK_CARD_SOURCE from './TaskCard.vue?raw'
 import type { Tag, Task } from '@/domain/types'
 
 beforeEach(() => setActivePinia(createPinia()))
@@ -56,6 +57,15 @@ function mountCard(props: Partial<InstanceType<typeof TaskCard>['$props']> = {})
     },
   })
 }
+
+describe('TaskCard transport button', () => {
+  it('names the task it starts and stops', () => {
+    const idle = mountCard({ task: makeTask({ title: 'Write report' }) })
+    expect(idle.get('[data-test="start"]').attributes('aria-label')).toContain('Write report')
+    const busy = mountCard({ task: makeTask({ title: 'Write report' }), running: true })
+    expect(busy.get('[data-test="stop"]').attributes('aria-label')).toContain('Write report')
+  })
+})
 
 describe('TaskCard tags', () => {
   it('shows a chip per tag the task carries', () => {
@@ -364,5 +374,36 @@ describe('TaskCard of a to-do', () => {
 
     expect(wrapper.emitted('trackAlongside')).toBeUndefined()
     expect(wrapper.find('.swipe-hint.alongside').exists()).toBe(false)
+  })
+})
+
+describe('TaskCard focus ring', () => {
+  // jsdom computes no scoped styles, so the rule is read from the source
+  it('draws the keyboard focus with the shared focus-ring token', () => {
+    const rule = /\.task:focus-visible\s*\{([^}]*)\}/.exec(TASK_CARD_SOURCE)?.[1] ?? ''
+    expect(rule).toContain('var(--focus-ring)')
+  })
+})
+
+describe('TaskCard name for a screen reader', () => {
+  it('names the card by its title, and says when it runs or is done', async () => {
+    const wrapper = mountCard()
+    const card = () => wrapper.find('[data-test="task-card"]')
+    expect(card().attributes('data-task-card')).toBeDefined()
+    expect(card().attributes('aria-label')).toBe('Build')
+
+    await wrapper.setProps({ running: true })
+    expect(card().attributes('aria-label')).toBe('Build, running')
+
+    await wrapper.setProps({ running: false, task: makeTask({ done: true }) })
+    expect(card().attributes('aria-label')).toBe('Build, done')
+  })
+
+  it('names an untitled task as unnamed rather than leaving it nameless', async () => {
+    const wrapper = mountCard({ task: makeTask({ title: '  ' }) })
+    const card = () => wrapper.find('[data-test="task-card"]')
+    expect(card().attributes('aria-label')).toBe('(unnamed task)')
+    await wrapper.setProps({ running: true })
+    expect(card().attributes('aria-label')).toBe('(unnamed task), running')
   })
 })

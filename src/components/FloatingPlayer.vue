@@ -209,7 +209,7 @@ watch(fold.folded, async (folded) => {
   border: none;
   border-radius: 50%;
   background: var(--success);
-  color: #fff;
+  color: var(--on-success);
   cursor: pointer;
 }
 .running .toggle {

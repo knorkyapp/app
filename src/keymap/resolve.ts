@@ -78,3 +78,14 @@ export function resolveKeymap(defaults: KeymapRecord[], user: KeymapRecord[]): R
 export function bindingsForCommand(resolved: ResolvedKeymap, commandId: string): ResolvedBinding[] {
   return resolved.bindings.filter((b) => b.command === commandId)
 }
+
+/**
+ * The keys a command answers to now: its last binding, since a user binding
+ * comes after the default it overrides. Null for a command with none.
+ */
+export function liveKeysFor(
+  bindings: readonly ResolvedBinding[],
+  commandId: string,
+): string | null {
+  return bindings.filter((b) => b.command === commandId).at(-1)?.keys ?? null
+}

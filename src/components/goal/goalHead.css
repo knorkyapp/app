@@ -10,8 +10,7 @@
   text-transform: none;
   letter-spacing: normal;
   font-weight: 500;
-  color: var(--text-muted);
-  opacity: 0.8;
+  color: var(--text-muted); /* no fainter: it is text, and keeps 4.5:1 */
 }
 /* the switch belongs to the label on its left, not to the total on the
    right, so it takes the row's slack rather than sharing it */

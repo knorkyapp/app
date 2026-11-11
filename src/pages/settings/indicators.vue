@@ -39,7 +39,11 @@ const settings = useSettingsStore()
       <span class="clock-preview" data-test="clock-preview">
         <LiveClock :ms="PREVIEW_MS" :variant="settings.clockStyle" />
       </span>
-      <select v-model="settings.clockStyle" data-test="clock-style">
+      <select
+        v-model="settings.clockStyle"
+        data-test="clock-style"
+        :aria-label="$t('settings.clockStyle')"
+      >
         <option v-for="c in CLOCK_STYLES" :key="c" :value="c">
           {{ $t(`settings.clockStyles.${c}`) }}
         </option>

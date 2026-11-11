@@ -191,4 +191,21 @@ describe('AppTooltip', () => {
     await vi.advanceTimersByTimeAsync(DELAY * 3)
     expect(tip()).toBeNull()
   })
+
+  it('tooltip_shows_the_shortcut', async () => {
+    vi.useFakeTimers()
+    const w = mountAttached(
+      defineComponent({
+        components: { AppTooltip },
+        template: `<AppTooltip label="Settings" shortcut="Ctrl+,"><button data-test="icon" aria-label="Settings" /></AppTooltip>`,
+      }),
+    )
+    tabTo(icon(w))
+    await vi.advanceTimersByTimeAsync(0)
+    const kbd = tip()?.querySelector('kbd')
+    expect(kbd?.textContent).toBe('Ctrl+,')
+    expect(tip()?.textContent?.indexOf('Settings')).toBeLessThan(
+      tip()?.textContent?.indexOf('Ctrl') ?? -1,
+    )
+  })
 })

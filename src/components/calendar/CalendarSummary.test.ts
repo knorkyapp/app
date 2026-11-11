@@ -46,7 +46,7 @@ describe('CalendarSummary', () => {
     })
     expect(wrapper.text()).toContain('Week total')
     expect(wrapper.get('[data-test="summary-goal"]').text()).toMatch(/^of 40/)
-    expect(wrapper.get('[data-test="summary-earned"]').text()).toContain('1,500')
+    expect(wrapper.get('[data-test="summary-earned"]').text()).not.toContain('1,500')
     const names = wrapper.findAll('[data-test="summary-project"] .name').map((n) => n.text())
     expect(names).toEqual(['Website', 'Shop'])
   })
@@ -58,11 +58,16 @@ describe('CalendarSummary', () => {
     const earned = wrapper.get('[data-test="summary-earned"]')
     expect(earned.classes()).toContain('hidden')
     expect(earned.attributes('aria-label')).toBe('Show the amount')
+    // hidden, the amount is not on the page: only dots of its length
+    expect(earned.text()).toMatch(/^•+$/)
+    expect(earned.text()).toHaveLength('€90.00'.length)
     await earned.trigger('click')
     expect(earned.classes()).not.toContain('hidden')
     expect(earned.attributes('aria-pressed')).toBe('true')
+    expect(earned.text()).toContain('90')
     await earned.trigger('click')
     expect(earned.classes()).toContain('hidden')
+    expect(earned.text()).not.toContain('90')
   })
 
   it('leaves out the goal, money and split when there is none', () => {

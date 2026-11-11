@@ -68,4 +68,36 @@ describe('useDialogFocus', () => {
     onCloseAutoFocus(new Event('close-auto-focus', { cancelable: true }))
     expect(document.activeElement).toBe($('#other'))
   })
+
+  /** Opens from `opener`, which then leaves the page with the focus in the
+   *  dialog (a task deleted from its drawer), and closes the dialog. */
+  function closeAfterOpenerWent(opener: HTMLElement) {
+    opener.focus()
+    const { onCloseAutoFocus } = useDialogFocus(() => undefined)
+    const dialog = document.createElement('div')
+    dialog.setAttribute('role', 'dialog')
+    dialog.innerHTML = '<button>Delete</button>'
+    document.body.append(dialog)
+    dialog.querySelector('button')!.focus()
+    opener.remove()
+    dialog.remove() // the dialog unmounts: its focus would fall to the body
+    onCloseAutoFocus(new Event('close-auto-focus', { cancelable: true }))
+    return document.activeElement
+  }
+
+  it('gives the focus to the task list stop when the card that opened it has gone', () => {
+    const $ = build(`
+      <main id="main" tabindex="-1"><ul>
+        <li data-task-card tabindex="-1" id="a">A</li>
+        <li data-task-card tabindex="0" id="b">B</li>
+        <li data-task-card tabindex="-1" id="gone">Gone</li>
+      </ul></main>`)
+    expect(closeAfterOpenerWent($('#gone'))).toBe($('#b'))
+  })
+
+  it('gives the focus to the main area when no card is left to take it', () => {
+    const $ = build(`
+      <main id="main" tabindex="-1"><ul><li data-task-card tabindex="0" id="gone">Gone</li></ul></main>`)
+    expect(closeAfterOpenerWent($('#gone'))).toBe($('#main'))
+  })
 })

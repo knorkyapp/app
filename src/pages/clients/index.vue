@@ -96,6 +96,7 @@ function edit(e: Event, id: string) {
     </p>
 
     <ul v-else class="cust-list">
+      <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions, vuejs-accessibility/click-events-have-key-events -- the row click is a mouse extra: the name is a button that opens the client -->
       <li
         v-for="c in list"
         :key="c.id"
@@ -106,7 +107,14 @@ function edit(e: Event, id: string) {
       >
         <span class="dot" :style="{ background: c.color }">{{ c.icon }}</span>
         <div class="meta">
-          <span class="name">{{ c.name }}</span>
+          <button
+            type="button"
+            class="name"
+            :data-test="`open-client-${c.id}`"
+            @click.stop="open(c.id)"
+          >
+            {{ c.name }}
+          </button>
           <span class="sub muted">
             {{ $t('client.projects', projectCountByClient.get(c.id) ?? 0) }}
           </span>
@@ -119,6 +127,7 @@ function edit(e: Event, id: string) {
           class="edit-btn"
           :data-test="`edit-client-${c.id}`"
           :title="$t('client.edit')"
+          :aria-label="$t('client.editNamed', { name: c.name })"
           @click="edit($event, c.id)"
         >
           <Pencil :size="15" />
@@ -186,6 +195,13 @@ function edit(e: Event, id: string) {
   flex: 1 1 auto;
 }
 .name {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;

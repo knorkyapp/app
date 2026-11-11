@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { ChevronRight, Plus } from '@lucide/vue'
 import { useViewStore } from '@/stores/view'
 import { useSidebarNavigation } from '@/composables/useSidebarNavigation'
@@ -16,6 +17,9 @@ const emit = defineEmits<{ 'add-project': [] }>()
 
 const view = useViewStore()
 const nav = useSidebarNavigation()
+const position = computed(() =>
+  props.tree.workspaces.value.findIndex((w) => w.id === props.workspace.id),
+)
 
 function pickAndFold(): void {
   nav.pickWorkspace(props.workspace.id)
@@ -25,26 +29,28 @@ function pickAndFold(): void {
 
 <template>
   <div class="ws-section" :class="{ folded: tree.isCollapsed(workspace.id) }">
+    <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -- drag reorder is a mouse route; the workspace menu has Move up and Move down -->
     <div
       class="section-head ws-head"
       :class="{
         dragging: tree.draggingWorkspaceId.value === workspace.id,
         'drag-over': tree.dragOverWorkspaceId.value === workspace.id,
       }"
-      :data-test="`workspace-link-${workspace.id}`"
       draggable="true"
-      role="button"
-      tabindex="0"
-      :aria-expanded="!tree.isCollapsed(workspace.id)"
-      @click="pickAndFold"
-      @keydown.enter.prevent="pickAndFold"
-      @keydown.space.prevent="pickAndFold"
       @dragstart="tree.onWorkspaceDragStart($event, workspace)"
       @dragover.prevent="tree.onWorkspaceDragOver($event, workspace)"
       @drop.prevent="tree.onWorkspaceDrop(workspace)"
       @dragend="tree.onWorkspaceDragEnd"
     >
-      <div class="ws-main">
+      <!-- a button of its own: the menu beside it is a button too, and one
+           cannot sit inside the other. Enter and Space click it natively. -->
+      <button
+        type="button"
+        class="ws-main"
+        :data-test="`workspace-link-${workspace.id}`"
+        :aria-expanded="!tree.isCollapsed(workspace.id)"
+        @click="pickAndFold"
+      >
         <span class="ws-label">
           <span class="label ws-name">{{ workspace.name }}</span>
           <!-- the whole head folds; the arrow only says which way -->
@@ -56,10 +62,14 @@ function pickAndFold(): void {
             />
           </span>
         </span>
-      </div>
+      </button>
       <div class="ws-actions">
         <WorkspaceMenu
           :workspace-id="workspace.id"
+          :can-move-up="position > 0"
+          :can-move-down="position < tree.workspaces.value.length - 1"
+          @move-up="tree.moveWorkspace(workspace.id, -1)"
+          @move-down="tree.moveWorkspace(workspace.id, 1)"
           @add-project="emit('add-project')"
           @add-client="nav.addClientTo(workspace.id)"
         />
@@ -170,8 +180,23 @@ function pickAndFold(): void {
   display: flex;
   align-items: center;
   gap: 2px;
+  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
+  /* a button that looks like the row it replaced */
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ws-main:hover {
+  background: transparent;
+  filter: none;
 }
 .ws-label {
   display: flex;
@@ -194,7 +219,7 @@ function pickAndFold(): void {
   transition: opacity 0.12s ease;
 }
 .ws-head:hover .ws-toggle,
-.ws-head:focus-visible .ws-toggle,
+.ws-main:focus-visible .ws-toggle,
 .ws-section.folded .ws-toggle {
   opacity: 1;
 }

@@ -246,7 +246,9 @@ describe('TaskPickerModal, keyboard', () => {
     const wrapper = await openFrom(document.createElement('button'))
     const input = wrapper.get('[data-test="task-picker-input"]')
     const results = wrapper.findAll('[data-test="task-picker-result"]')
-    expect(wrapper.get('[data-test="task-picker-results"]').attributes('role')).toBe('listbox')
+    const list = wrapper.get('[data-test="task-picker-results"]')
+    expect(list.attributes('role')).toBe('listbox')
+    expect(list.attributes('aria-label')).toBeTruthy() // a listbox needs a name
     expect(results.map((r) => r.attributes('role'))).toEqual(['option', 'option', 'option'])
     expect(input.attributes('aria-activedescendant')).toBe(results[0].attributes('id'))
 

@@ -72,8 +72,11 @@ function pick(value: unknown) {
   border-color: var(--border);
   color: var(--text);
 }
-/* not connected yet: still selectable — picking it is how you find out why */
+/* not connected yet: still selectable — picking it is how you find out why.
+   Marked by a dashed outline, not by fading, which would cost its text the
+   4.5:1 it needs */
 .tab.off {
-  opacity: 0.55;
+  border-style: dashed;
+  border-color: var(--border);
 }
 </style>

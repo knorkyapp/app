@@ -288,7 +288,8 @@ function onEditKeydown(e: KeyboardEvent) {
   text-overflow: ellipsis;
   border-color: transparent;
   background: color-mix(in srgb, var(--tc) 22%, transparent);
-  color: color-mix(in srgb, var(--tc) 72%, var(--text));
+  /* pulled this far toward the text colour, every preset keeps 4.5:1 on its tint */
+  color: color-mix(in srgb, var(--tc) 45%, var(--text));
   font-weight: 500;
 }
 @media (prefers-reduced-motion: reduce) {

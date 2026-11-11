@@ -314,6 +314,7 @@ describe('FloatingPlayer', () => {
       await w.find('[data-test="floating-player-toggle"]').trigger('click')
       await flushPromises()
       await w.find('[data-test="floating-player-name"]').trigger('click')
+      expect(w.findAll('[data-test="paused-play"]')[1].attributes('aria-label')).toContain('Beta')
       await w.findAll('[data-test="paused-play"]')[1].trigger('click')
       await flushPromises()
       expect(useTimerStore().runningEntries.map((e) => e.taskId)).toEqual([beta])
@@ -343,6 +344,7 @@ describe('FloatingPlayer', () => {
       // the stop disc, not an outlined square that reads as a checkbox
       const stops = w.findAll('[data-test="running-stop"]')
       expect(stops.every((b) => b.find('[data-test="stop-icon"]').exists())).toBe(true)
+      expect(stops[1].attributes('aria-label')).toContain('Beta')
       await stops[1].trigger('click')
       await flushPromises()
       expect(useTimerStore().runningEntries.map((e) => e.taskId)).toEqual([alpha])

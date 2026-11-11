@@ -270,6 +270,7 @@ const en = {
     },
     new: 'New client',
     edit: 'Edit client',
+    editNamed: 'Edit {name}',
     settings: 'Client settings',
     name: 'Name',
     namePlaceholder: 'Client name',
@@ -306,6 +307,7 @@ const en = {
   workspace: {
     new: 'New workspace',
     edit: 'Edit workspace',
+    editNamed: 'Edit {name}',
     settings: 'Workspace settings',
     name: 'Name',
     namePlaceholder: 'Workspace name',
@@ -331,6 +333,8 @@ const en = {
     addProject: 'Add project',
     newProject: 'New project',
     menu: 'Workspace actions',
+    moveUp: 'Move up',
+    moveDown: 'Move down',
     // the workspace a fresh install starts with; every translation is listed
     // in DEFAULT_WORKSPACE_NAMES (src/sync/backfill.ts)
     defaultName: 'My Workspace',
@@ -548,8 +552,18 @@ const en = {
   },
   search: {
     title: 'Search tasks',
-    placeholder: 'Search tasks or issues (ENG-214, #42)…',
-    noResults: 'No tasks found',
+  },
+  palette: {
+    placeholder: 'Search tasks, projects, clients or commands…',
+    hint: 'Enter: start or open · Alt+Enter: open task · Esc: close',
+    noResults: 'Nothing found',
+    startFailed: 'Could not start the timer: {message}',
+    groups: {
+      task: 'Tasks',
+      project: 'Projects',
+      client: 'Clients',
+      command: 'Commands',
+    },
   },
   window: {
     minimize: 'Minimize',
@@ -616,6 +630,7 @@ const en = {
     today: 'Today',
     addTask: '+ Add Task',
     stopTimer: 'Stop timer',
+    stopTimerFor: 'Stop timer for {title}',
     // the pill's toggle keeps the running set for a one-press resume — pause, not stop
     pauseTimer: 'Pause timer',
     expandPlayer: 'Show the task',
@@ -655,6 +670,7 @@ const en = {
     addProject: 'Project',
     newProject: 'New project',
     editProject: 'Edit project',
+    editProjectNamed: 'Edit project {name}',
     startHint:
       'Create a project and track time on it right away. A client is optional: add one when you bill the work to someone.',
     newClient: 'New client',
@@ -681,6 +697,7 @@ const en = {
     totalTracked: 'Total tracked',
     editTime: 'Edit time',
     startTimer: 'Start timer',
+    startTimerFor: 'Start timer for {title}',
     moreInfo: 'More info',
     markDone: 'Mark done',
     markNotDone: 'Mark not done',
@@ -741,6 +758,9 @@ const en = {
     dontLink: 'Create without linking {reference}',
     createLinked: 'Create the task linked to {reference}',
     tabToTakeTitle: 'Tab takes the issue title',
+    cardLabel: '{title}{state}',
+    stateRunning: ', running',
+    stateDone: ', done',
   },
   history: {
     title: 'History',
@@ -1218,12 +1238,31 @@ const en = {
     dayTimeLabel: 'Own time',
     dayTimeAuto: 'Automatic',
   },
+  a11y: {
+    skipToContent: 'Skip to content',
+    // read by screen readers when the running timers or the break change
+    timerStarted: 'Timer started: {title}',
+    timerSwitched: 'Switched to {title}',
+    timerAdded: 'Also tracking {title}',
+    timersStopped: 'Timer stopped',
+    breakStarted: 'Break started',
+    breakEnded: 'Break ended',
+    // a task whose title is empty or not on this device yet
+    unnamedTask: '(unnamed task)',
+  },
   // nested (not flat dotted keys): command.labelKey is `cmd.${id}` and vue-i18n
   // resolves that as a path, so e.g. "search.open" must live at cmd.search.open
   cmd: {
     search: { open: 'Search tasks' },
+    palette: { open: 'Command palette' },
+    break: { toggle: 'Start / end break' },
+    shortcuts: { show: 'Keyboard shortcuts' },
     task: { new: 'New task' },
-    timer: { toggle: 'Start / pause timer', stopAll: 'Stop all timers' },
+    timer: {
+      toggle: 'Start / pause timer',
+      stopAll: 'Stop all timers',
+      previous: 'Back to the previous task',
+    },
     sidebar: { toggle: 'Toggle sidebar' },
     nav: {
       tasks: 'Go to Tasks',
@@ -1240,6 +1279,7 @@ const en = {
   },
   keymap: {
     title: 'Keyboard shortcuts',
+    change: 'Change shortcuts',
     command: 'Command',
     binding: 'Shortcut',
     source: 'Source',
@@ -2087,6 +2127,7 @@ const de: typeof en = {
     },
     new: 'Neuer Kunde',
     edit: 'Kunde bearbeiten',
+    editNamed: '{name} bearbeiten',
     settings: 'Kundeneinstellungen',
     name: 'Name',
     namePlaceholder: 'Kundenname',
@@ -2123,6 +2164,7 @@ const de: typeof en = {
   workspace: {
     new: 'Neuer Arbeitsbereich',
     edit: 'Arbeitsbereich bearbeiten',
+    editNamed: '{name} bearbeiten',
     settings: 'Arbeitsbereich-Einstellungen',
     name: 'Name',
     namePlaceholder: 'Name des Arbeitsbereichs',
@@ -2147,6 +2189,8 @@ const de: typeof en = {
     addProject: 'Projekt hinzufügen',
     newProject: 'Neues Projekt',
     menu: 'Arbeitsbereich-Aktionen',
+    moveUp: 'Nach oben',
+    moveDown: 'Nach unten',
     defaultName: 'Mein Arbeitsbereich',
   },
   taskFields: {
@@ -2361,8 +2405,18 @@ const de: typeof en = {
   },
   search: {
     title: 'Aufgaben suchen',
-    placeholder: 'Aufgaben oder Issues suchen (ENG-214, #42)…',
-    noResults: 'Keine Aufgaben gefunden',
+  },
+  palette: {
+    placeholder: 'Aufgaben, Projekte, Kunden oder Befehle suchen…',
+    hint: 'Enter: starten oder öffnen · Alt+Enter: Aufgabe öffnen · Esc: schließen',
+    noResults: 'Nichts gefunden',
+    startFailed: 'Der Timer konnte nicht starten: {message}',
+    groups: {
+      task: 'Aufgaben',
+      project: 'Projekte',
+      client: 'Kunden',
+      command: 'Befehle',
+    },
   },
   window: {
     minimize: 'Minimieren',
@@ -2427,6 +2481,7 @@ const de: typeof en = {
     today: 'Heute',
     addTask: '+ Aufgabe',
     stopTimer: 'Timer stoppen',
+    stopTimerFor: 'Timer für {title} stoppen',
     pauseTimer: 'Timer pausieren',
     expandPlayer: 'Aufgabe zeigen',
     startLast: 'Letzte Aufgabe starten',
@@ -2465,6 +2520,7 @@ const de: typeof en = {
     addProject: 'Projekt',
     newProject: 'Neues Projekt',
     editProject: 'Projekt bearbeiten',
+    editProjectNamed: 'Projekt {name} bearbeiten',
     startHint:
       'Lege ein Projekt an und erfasse sofort Zeit darauf. Ein Kunde ist optional: Lege einen an, wenn du die Arbeit jemandem in Rechnung stellst.',
     newClient: 'Neuer Kunde',
@@ -2492,6 +2548,7 @@ const de: typeof en = {
     totalTracked: 'Gesamt erfasst',
     editTime: 'Zeit bearbeiten',
     startTimer: 'Timer starten',
+    startTimerFor: 'Timer für {title} starten',
     moreInfo: 'Mehr Infos',
     markDone: 'Als erledigt markieren',
     markNotDone: 'Als offen markieren',
@@ -2552,6 +2609,9 @@ const de: typeof en = {
     dontLink: 'Ohne Verknüpfung mit {reference} anlegen',
     createLinked: 'Aufgabe verknüpft mit {reference} anlegen',
     tabToTakeTitle: 'Tab übernimmt den Issue-Titel',
+    cardLabel: '{title}{state}',
+    stateRunning: ', läuft',
+    stateDone: ', erledigt',
   },
   history: {
     title: 'Verlauf',
@@ -3047,10 +3107,27 @@ const de: typeof en = {
     dayTimeLabel: 'Eigene Zeit',
     dayTimeAuto: 'Automatisch',
   },
+  a11y: {
+    skipToContent: 'Zum Inhalt springen',
+    timerStarted: 'Timer gestartet: {title}',
+    timerSwitched: 'Gewechselt zu {title}',
+    timerAdded: 'Zusätzlich erfasst: {title}',
+    timersStopped: 'Timer gestoppt',
+    breakStarted: 'Pause gestartet',
+    breakEnded: 'Pause beendet',
+    unnamedTask: '(unbenannte Aufgabe)',
+  },
   cmd: {
     search: { open: 'Aufgaben suchen' },
+    palette: { open: 'Befehlspalette' },
+    break: { toggle: 'Pause starten / beenden' },
+    shortcuts: { show: 'Tastenkürzel' },
     task: { new: 'Neue Aufgabe' },
-    timer: { toggle: 'Timer starten / pausieren', stopAll: 'Alle Timer stoppen' },
+    timer: {
+      toggle: 'Timer starten / pausieren',
+      stopAll: 'Alle Timer stoppen',
+      previous: 'Zurück zur vorigen Aufgabe',
+    },
     sidebar: { toggle: 'Seitenleiste umschalten' },
     nav: {
       tasks: 'Zu Aufgaben',
@@ -3067,6 +3144,7 @@ const de: typeof en = {
   },
   keymap: {
     title: 'Tastenkürzel',
+    change: 'Kürzel ändern',
     command: 'Befehl',
     binding: 'Kürzel',
     source: 'Quelle',
