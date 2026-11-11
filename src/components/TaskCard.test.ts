@@ -5,6 +5,7 @@ import { DONE_FOLD_MS, DONE_HOLD_MS } from '@/utils/doneTransition'
 import { __resetIsPhone, PHONE_MAX_WIDTH } from '@/composables/useIsPhone'
 import { drag } from '@/composables/testing/pointer'
 import TaskCard from './TaskCard.vue'
+import TASK_CARD_SOURCE from './TaskCard.vue?raw'
 import type { Tag, Task } from '@/domain/types'
 
 beforeEach(() => setActivePinia(createPinia()))
@@ -376,6 +377,14 @@ describe('TaskCard of a to-do', () => {
   })
 })
 
+describe('TaskCard focus ring', () => {
+  // jsdom computes no scoped styles, so the rule is read from the source
+  it('draws the keyboard focus with the shared focus-ring token', () => {
+    const rule = /\.task:focus-visible\s*\{([^}]*)\}/.exec(TASK_CARD_SOURCE)?.[1] ?? ''
+    expect(rule).toContain('var(--focus-ring)')
+  })
+})
+
 describe('TaskCard name for a screen reader', () => {
   it('names the card by its title, and says when it runs or is done', async () => {
     const wrapper = mountCard()
@@ -388,5 +397,13 @@ describe('TaskCard name for a screen reader', () => {
 
     await wrapper.setProps({ running: false, task: makeTask({ done: true }) })
     expect(card().attributes('aria-label')).toBe('Build, done')
+  })
+
+  it('names an untitled task as unnamed rather than leaving it nameless', async () => {
+    const wrapper = mountCard({ task: makeTask({ title: '  ' }) })
+    const card = () => wrapper.find('[data-test="task-card"]')
+    expect(card().attributes('aria-label')).toBe('(unnamed task)')
+    await wrapper.setProps({ running: true })
+    expect(card().attributes('aria-label')).toBe('(unnamed task), running')
   })
 })

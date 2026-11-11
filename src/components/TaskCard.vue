@@ -145,7 +145,8 @@ function onCardClick(e: MouseEvent) {
 /** What a screen reader says for the card: its title, and whether it runs or is done. */
 const cardLabel = computed(() => {
   const state = props.running ? t('task.stateRunning') : props.task.done ? t('task.stateDone') : ''
-  return t('task.cardLabel', { title: props.task.title, state })
+  const title = props.task.title.trim() || t('a11y.unnamedTask')
+  return t('task.cardLabel', { title, state })
 })
 
 /** Space on the card itself (useTaskListKeys makes it a stop): starts or stops a timed task. */
@@ -295,7 +296,7 @@ function onF2(e: KeyboardEvent) {
 <style scoped>
 /* the list moves the focus between cards with the arrow keys (useTaskListKeys) */
 .task:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 /* the title's rename pencil (TaskTitle) shows with the card's hover or focus */
