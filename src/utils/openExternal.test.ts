@@ -3,12 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 const openUrl = vi.fn()
 vi.mock('@tauri-apps/plugin-opener', () => ({ openUrl: (url: string) => openUrl(url) }))
 
-import {
-  isMiddleClick,
-  openExternal,
-  openExternalFromEvent,
-  openExternalWindow,
-} from './openExternal'
+import { isMiddleClick, openExternal, openExternalFromEvent } from './openExternal'
 
 const URL = 'https://github.com/acme/web/issues/42'
 
@@ -41,32 +36,6 @@ describe('openExternal', () => {
     const spy = vi.spyOn(window, 'open').mockReturnValue(null)
 
     await openExternal(URL)
-
-    expect(openUrl).toHaveBeenCalledWith(URL)
-    expect(spy).not.toHaveBeenCalled()
-  })
-})
-
-describe('openExternalWindow', () => {
-  afterEach(() => {
-    pretendDesktop(false)
-    openUrl.mockReset()
-    vi.restoreAllMocks()
-  })
-
-  it('opens a window of its own on the web, reused by name', async () => {
-    const spy = vi.spyOn(window, 'open').mockReturnValue(null)
-    await openExternalWindow(URL, 'profile')
-    expect(spy).toHaveBeenCalledWith(URL, 'profile', expect.stringContaining('popup'))
-    expect(spy.mock.calls[0][2]).toContain('noreferrer')
-    expect(openUrl).not.toHaveBeenCalled()
-  })
-
-  it('hands the URL to the system browser on the desktop', async () => {
-    pretendDesktop(true)
-    const spy = vi.spyOn(window, 'open').mockReturnValue(null)
-
-    await openExternalWindow(URL, 'profile')
 
     expect(openUrl).toHaveBeenCalledWith(URL)
     expect(spy).not.toHaveBeenCalled()

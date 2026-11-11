@@ -419,11 +419,6 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     keywords: ['REST', 'API', 'Token', 'Schlüssel', 'Key'],
   },
   {
-    id: 'sync-check',
-    sectionId: 'account',
-    labelKey: 'settings.accountCheck',
-  },
-  {
     id: 'sync-mode',
     sectionId: 'account',
     labelKey: 'settings.accountUseOwnServer',
