@@ -31,6 +31,22 @@ function menuTrigger(el: HTMLElement): HTMLElement | null {
   return trigger?.getAttribute('aria-haspopup') === 'dialog' ? trigger : null
 }
 
+/** Where the focus goes when the opener has gone: the task list's Tab stop
+ *  (useTaskListKeys), else the main area (focusable, tabindex -1). */
+function fallbackTarget(): HTMLElement | null {
+  return (
+    document.querySelector<HTMLElement>('#main li[data-task-card][tabindex="0"]') ??
+    document.getElementById('main')
+  )
+}
+
+/** The focus is nowhere, or still inside the dialog that is closing. */
+function focusLost(event: Event): boolean {
+  const active = document.activeElement
+  if (!active || active === document.body || !active.isConnected) return true
+  return event.target instanceof Node && event.target.contains(active)
+}
+
 /** Handlers for Reka's open-auto-focus and close-auto-focus events.
  *  `initialFocus` names what takes the focus on opening; without it, or when
  *  it returns nothing, Reka focuses the first thing Tab would reach. */
@@ -50,11 +66,14 @@ export function useDialogFocus(initialFocus: () => InitialFocus | undefined) {
     target.focus()
   }
 
-  // Back to where the user was. An opener that has gone meanwhile (a menu item
-  // whose menu closed) leaves the focus where the browser puts it.
+  // Back to where the user was. An opener that has gone meanwhile (a task card
+  // deleted from its drawer) hands the focus to the task list's stop, else the
+  // main area, if the focus was lost with the dialog; focus that has already
+  // landed somewhere else stays there.
   function onCloseAutoFocus(event: Event) {
     event.preventDefault()
     if (opener?.isConnected) opener.focus()
+    else if (focusLost(event)) fallbackTarget()?.focus()
   }
 
   return { onOpenAutoFocus, onCloseAutoFocus, noteOpener }
