@@ -11,11 +11,12 @@ import SettingRow from '@/components/settings/SettingRow.vue'
 const plan = usePlanStore()
 
 const shown = computed(() => plan.answer !== null && (plan.upgradeUrl || plan.manageUrl))
+// Upgrading is the page's one primary action; managing a plan is not.
 const link = computed(() =>
   plan.limited && plan.upgradeUrl
-    ? { url: plan.upgradeUrl, key: 'plan.upgrade' }
+    ? { url: plan.upgradeUrl, key: 'plan.upgrade', primary: true }
     : plan.manageUrl
-      ? { url: plan.manageUrl, key: 'plan.manage' }
+      ? { url: plan.manageUrl, key: 'plan.manage', primary: false }
       : null,
 )
 </script>
@@ -40,7 +41,13 @@ const link = computed(() =>
     >
       {{ $t('plan.checkAgain') }}
     </button>
-    <button v-if="link" type="button" data-test="account-plan-link" @click="openExternal(link.url)">
+    <button
+      v-if="link"
+      type="button"
+      :class="{ secondary: !link.primary }"
+      data-test="account-plan-link"
+      @click="openExternal(link.url)"
+    >
       {{ $t(link.key) }}
     </button>
   </SettingRow>

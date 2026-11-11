@@ -384,6 +384,13 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     keywords: ['Login', 'Anmelden', 'Sync', 'Register', 'Registrieren', 'Konto'],
   },
   {
+    id: 'account-profile',
+    sectionId: 'account',
+    labelKey: 'settings.accountLogin',
+    descKey: 'settings.accountLoginDesc',
+    keywords: ['Passwort', 'Password', 'E-Mail', 'Email', 'Name', 'Profil', 'Profile'],
+  },
+  {
     id: 'sync-sign-out',
     sectionId: 'account',
     labelKey: 'settings.accountSignOut',

@@ -11,10 +11,9 @@ const props = withDefaults(
     /** 'div' for rows whose control is a button — a <label> must not wrap one. */
     as?: 'label' | 'div'
     /**
-     * 'row' pairs a short label with a small control on the right, which is
-     * right for a toggle or a select. 'stacked' puts the control under the
-     * label at full width, for fields that need the room — a text input pushed
-     * to the far right of a wide pane reads as unrelated to its own label.
+     * Every control sits under its label and helper text, except a switch
+     * (a checkbox), which sits right of the label. 'stacked' also stretches
+     * the control to the row's full width, for a text field that needs room.
      */
     layout?: 'row' | 'stacked'
   }>(),
@@ -34,98 +33,91 @@ const hit = computed(() => active.value && results.value.entries.has(props.id))
     data-test="setting-row"
   >
     <span class="setting-label">{{ $t(labelKey) }}</span>
-    <span class="setting-control"><slot /></span>
-    <!-- Below the control it explains, which is where helper text is looked for
-         once a field has been filled in wrongly. -->
+    <!-- what the setting is, what it does, then the control that changes it -->
     <p v-if="descKey" class="muted setting-desc" data-test="setting-desc">{{ $t(descKey) }}</p>
+    <span class="setting-control"><slot /></span>
   </component>
 </template>
 
 <style scoped>
+/* A row spans the detail pane (at most about 760 px wide, src/pages/settings.vue)
+   and starts at the heading's left edge: the label, its helper text, then the
+   control, each on a line of its own. Rows that follow each other get a
+   hairline between them; the section's own gap is the space above the line,
+   the row's top padding the space below it. */
 .setting-row {
-  display: grid;
-  /* capped so the control stays near its label instead of drifting to the far
-     edge of a wide detail pane */
-  max-width: 620px;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-2) var(--space-4);
-  padding: var(--space-2) var(--space-3);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding: 0;
   border-radius: var(--radius-sm);
   border: 1px solid transparent;
 }
+.setting-row + .setting-row {
+  padding-top: var(--space-3);
+  border-top-color: var(--border);
+  border-radius: 0;
+}
 .setting-label {
   min-width: 0;
-}
-.setting-control {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  justify-self: end;
+  font-weight: 500;
 }
 .setting-desc {
-  grid-column: 1 / -1;
   margin: 0;
   font-size: 0.82rem;
 }
-/* Stacked: label, control, helper — one column, each part directly under what
-   it belongs to. The padding drops to nothing horizontally so the field lines
-   up with the rest of its section rather than sitting inset from it. */
-.setting-row.stacked {
+.setting-control {
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--space-1);
-  padding: var(--space-2) 0;
-}
-.stacked .setting-label {
-  font-size: 0.85rem;
-  color: var(--text-muted);
-}
-.stacked .setting-control {
-  justify-self: stretch;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
   margin-top: var(--space-1);
 }
-/* the control fills the row: a token field has nothing to gain from being short */
+/* A row's button is one setting's action, not the page's: smaller than the
+   app's default button. */
+.setting-control > :deep(button) {
+  padding: var(--space-1) var(--space-3);
+  font-size: 0.875rem;
+}
+.setting-control > :deep(select) {
+  max-width: 100%;
+}
+/* A switch sits right of its label, the helper text under both. */
+.setting-row:has(.setting-control input[type='checkbox']) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'label control'
+    'desc desc';
+  align-items: center;
+  column-gap: var(--space-4);
+}
+.setting-row:has(.setting-control input[type='checkbox']) .setting-label {
+  grid-area: label;
+}
+.setting-row:has(.setting-control input[type='checkbox']) .setting-desc {
+  grid-area: desc;
+}
+.setting-row:has(.setting-control input[type='checkbox']) .setting-control {
+  grid-area: control;
+  margin-top: 0;
+}
+/* Stacked: a text field fills the row; a token field has nothing to gain
+   from being short. */
+.setting-row.stacked {
+  align-items: stretch;
+}
 .stacked .setting-control > :deep(input) {
   flex: 1 1 auto;
   min-width: 0;
 }
-.stacked.hit {
-  padding: var(--space-2) var(--space-3);
-}
-/* Phone: a row whose control is a select stacks like 'stacked', the select at
-   full width. Beside its label a select squeezed the label to a word per line
-   and still did not fit its longest option. Toggles and short inputs stay in
-   the row. The width is PHONE_MAX_WIDTH (src/composables/useIsPhone.ts). */
-@media (max-width: 640px) {
-  .setting-row.row:has(.setting-control select) {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-1);
-  }
-  .setting-row.row .setting-control:has(select) {
-    justify-self: stretch;
-  }
-  .setting-row.row .setting-control > :deep(select) {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-  /* A button stays beside its label while both fit, and moves under it when
-     they do not. In the grid a long button ("Resync from the server") took
-     its full width and ran over the label squeezed beside it. */
-  .setting-row.row:has(.setting-control button) {
-    display: flex;
-    flex-wrap: wrap;
-  }
-  .setting-row.row:has(.setting-control button) .setting-label {
-    flex: 1 1 10rem;
-  }
-  .setting-row.row:has(.setting-control button) .setting-desc {
-    flex-basis: 100%;
-  }
-}
-/* search hit: soft persistent tint plus a one-shot flash on arrival */
+/* search hit: soft persistent tint plus a one-shot flash on arrival, inset
+   from the row's edges so the tint has room around the text */
 .setting-row.hit {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
   background: var(--primary-soft);
   border-color: color-mix(in srgb, var(--primary) 35%, transparent);
   animation: setting-flash 1s ease-out;
