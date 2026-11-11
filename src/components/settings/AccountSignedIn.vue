@@ -8,8 +8,8 @@ import SettingRow from '@/components/settings/SettingRow.vue'
 import AccountPlanRow from '@/components/settings/AccountPlanRow.vue'
 
 // Settings → Account while signed in: which server (only for an own server;
-// the official service needs no address), the profile page there, checking
-// the account again, and signing out. Sync has its own page.
+// the official service needs no address), the profile page there, the plan,
+// and signing out. Sync has its own page.
 const account = useAccountStore()
 
 /** The web app deletes the account's data from the browser on sign-out;
@@ -36,16 +36,6 @@ const profileUrl = computed(() => accountCenterUrl(account.effective.loginUrl))
     </button>
   </SettingRow>
   <AccountPlanRow />
-  <SettingRow id="sync-check" label-key="settings.accountCheck" as="div">
-    <button
-      type="button"
-      data-test="sync-check"
-      :disabled="account.busy"
-      @click="account.refresh()"
-    >
-      {{ $t('settings.accountCheck') }}
-    </button>
-  </SettingRow>
   <SettingRow
     id="sync-sign-out"
     label-key="settings.accountSignOut"

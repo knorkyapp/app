@@ -373,6 +373,8 @@ describe('Settings › Account', () => {
     await wrapper.find('[data-test="account-profile"]').trigger('click')
 
     expect(opened).toEqual(['https://auth.example.com/account'])
+    // the app checks the account itself; the plan row has its own "check again"
+    expect(wrapper.find('[data-test="sync-check"]').exists()).toBe(false)
   })
 
   it('offers creating an account, which opens the login server on its registration page', async () => {

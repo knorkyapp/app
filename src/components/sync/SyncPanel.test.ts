@@ -140,32 +140,10 @@ describe('SyncPanel', () => {
       ).toEqual(['4 changes uploaded', 'Status now: Online', 'Status at start: Connecting'])
     })
 
-    it('tests the connection and says how it went', async () => {
-      vi.mocked(clockReaderFor).mockReturnValue(async () => ({
-        sentAt: 1000,
-        serverTime: 1040,
-        receivedAt: 1080,
-      }))
+    // a diagnosis for when sync seems stuck: expert mode's, not everyone's
+    it('leaves the server test to expert mode', () => {
       const { wrapper } = setup()
-      await wrapper.get('[data-test="sync-check-run"]').trigger('click')
-      await flushPromises()
-      expect(text(wrapper, 'sync-check-ok')).toBe('The server answered in 80 ms.')
-      expect(text(wrapper, 'sync-check-clock')).toBe(
-        "This device's clock agrees with the server's.",
-      )
-    })
-
-    it('says why the server did not answer', async () => {
-      vi.spyOn(console, 'warn').mockImplementation(() => {})
-      vi.mocked(clockReaderFor).mockReturnValue(async () => {
-        throw new Error('the data server did not answer: refused')
-      })
-      const { wrapper } = setup()
-      await wrapper.get('[data-test="sync-check-run"]').trigger('click')
-      await flushPromises()
-      expect(text(wrapper, 'sync-check-failed')).toBe(
-        'The server did not answer: the data server did not answer: refused',
-      )
+      expect(wrapper.find('[data-test="sync-check"]').exists()).toBe(false)
     })
   })
 
@@ -180,6 +158,36 @@ describe('SyncPanel', () => {
       await flushPromises()
       return s
     }
+
+    it('tests the server and says how it went', async () => {
+      vi.mocked(clockReaderFor).mockReturnValue(async () => ({
+        sentAt: 1000,
+        serverTime: 1040,
+        receivedAt: 1080,
+      }))
+      const { wrapper } = await expert()
+      const run = wrapper.get('[data-test="sync-check-run"]')
+      expect(run.text()).toBe('Test server')
+      await run.trigger('click')
+      await flushPromises()
+      expect(text(wrapper, 'sync-check-ok')).toBe('The server answered in 80 ms.')
+      expect(text(wrapper, 'sync-check-clock')).toBe(
+        "This device's clock agrees with the server's.",
+      )
+    })
+
+    it('says why the server did not answer', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      vi.mocked(clockReaderFor).mockReturnValue(async () => {
+        throw new Error('the data server did not answer: refused')
+      })
+      const { wrapper } = await expert()
+      await wrapper.get('[data-test="sync-check-run"]').trigger('click')
+      await flushPromises()
+      expect(text(wrapper, 'sync-check-failed')).toBe(
+        'The server did not answer: the data server did not answer: refused',
+      )
+    })
 
     it('switches to every detail, and remembers it', async () => {
       const { wrapper, settings } = await expert()
