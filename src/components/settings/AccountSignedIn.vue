@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useAccountStore } from '@/stores/account'
-import { openExternalWindow } from '@/utils/openExternal'
-import { ACCOUNT_CENTER_WINDOW, accountCenterUrl } from '@/auth/accountCenter'
+import { openExternal } from '@/utils/openExternal'
+import { accountCenterUrl } from '@/auth/accountCenter'
 import { isTauri } from '@/storage'
 import SettingRow from '@/components/settings/SettingRow.vue'
 import AccountPlanRow from '@/components/settings/AccountPlanRow.vue'
@@ -31,11 +31,7 @@ const profileUrl = computed(() => accountCenterUrl(account.effective.loginUrl))
     desc-key="settings.accountProfileDesc"
     as="div"
   >
-    <button
-      type="button"
-      data-test="account-profile"
-      @click="openExternalWindow(profileUrl, ACCOUNT_CENTER_WINDOW)"
-    >
+    <button type="button" data-test="account-profile" @click="openExternal(profileUrl)">
       {{ $t('settings.accountProfileOpen') }}
     </button>
   </SettingRow>

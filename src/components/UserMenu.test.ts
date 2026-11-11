@@ -11,11 +11,8 @@ import { focusedText, openWithKeyboard, page, press } from '@/components/ui/menu
 
 const opened: string[] = []
 vi.mock('@/utils/openExternal', () => ({
-  openExternal: vi.fn(),
-  // the profile page opens in a window of its own: closing it is the way back
-  openExternalWindow: vi.fn(
-    async (url: string, name: string) => void opened.push(`${name} ${url}`),
-  ),
+  // the profile page opens in a full tab: a narrow popup hides its side menu
+  openExternal: vi.fn(async (url: string) => void opened.push(url)),
 }))
 
 function makeRouter() {
@@ -98,7 +95,7 @@ describe('UserMenu', () => {
     await item.trigger('click')
     await settle()
 
-    expect(opened).toEqual(['account-center http://localhost:3001/account'])
+    expect(opened).toEqual(['http://localhost:3001/account'])
     expect(list().exists()).toBe(false)
   })
 

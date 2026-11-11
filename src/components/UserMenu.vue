@@ -12,8 +12,8 @@ import {
 import { CircleUser } from '@lucide/vue'
 import { useAccountStore } from '@/stores/account'
 import { useToastsStore } from '@/stores/toasts'
-import { openExternalWindow } from '@/utils/openExternal'
-import { ACCOUNT_CENTER_WINDOW, accountCenterUrl } from '@/auth/accountCenter'
+import { openExternal } from '@/utils/openExternal'
+import { accountCenterUrl } from '@/auth/accountCenter'
 import SyncPendingDialog from '@/components/SyncPendingDialog.vue'
 import AppDropdownContent from '@/components/ui/AppDropdownContent.vue'
 
@@ -29,7 +29,8 @@ const open = ref(false)
 const profileUrl = computed(() => accountCenterUrl(account.effective.loginUrl))
 
 function goProfile(url: string) {
-  void openExternalWindow(url, ACCOUNT_CENTER_WINDOW)
+  // a full tab: Logto's side menu (email, password) folds away in a narrow window
+  void openExternal(url)
 }
 function goSettings() {
   void router.push('/settings')
