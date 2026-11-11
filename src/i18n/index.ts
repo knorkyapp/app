@@ -1065,8 +1065,9 @@ const en = {
     signInFirst: 'Sign in first to use this.',
     signInFirstLink: 'Go to Account',
     accountProfile: 'Profile',
-    accountProfileDesc: 'Change your name, password or email address on the login server.',
-    accountProfileOpen: 'Edit profile',
+    accountLogin: 'Email and password',
+    accountLoginDesc: 'Changed on the login page, together with your name.',
+    accountLoginOpen: 'Change',
     aiAssistant: 'Connect an AI assistant',
     aiAssistantIntro:
       'Let Claude see your tasks, start and stop timers and tell you how much time you tracked.',
@@ -2930,8 +2931,9 @@ const de: typeof en = {
     signInFirst: 'Melde dich zuerst an, um das zu nutzen.',
     signInFirstLink: 'Zum Konto',
     accountProfile: 'Profil',
-    accountProfileDesc: 'Name, Passwort oder E-Mail-Adresse auf dem Anmeldeserver ändern.',
-    accountProfileOpen: 'Profil bearbeiten',
+    accountLogin: 'E-Mail und Passwort',
+    accountLoginDesc: 'Änderst du auf der Anmeldeseite, zusammen mit deinem Namen.',
+    accountLoginOpen: 'Ändern',
     aiAssistant: 'KI-Assistenten verbinden',
     aiAssistantIntro:
       'Claude kann dann deine Aufgaben sehen, Timer starten und stoppen und dir sagen, wie viel Zeit du erfasst hast.',

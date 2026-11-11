@@ -45,6 +45,8 @@ function onAuxClick(event: MouseEvent, url: string) {
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-3);
   margin-top: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
   font-size: 0.85rem;
 }
 .legal a {
