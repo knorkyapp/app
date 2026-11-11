@@ -80,7 +80,7 @@ function setup(status: Partial<SyncStatusView> = {}) {
   const wrapper = mountAttached(SyncPanel, {
     global: { plugins: [router], stubs: { RouterLink: RouterLinkStub } },
   })
-  return { wrapper, sync, router, settings: useSettingsStore() }
+  return { wrapper, sync, account, router, settings: useSettingsStore() }
 }
 
 const text = (w: ReturnType<typeof setup>['wrapper'], test: string) =>
@@ -174,6 +174,16 @@ describe('SyncPanel', () => {
       expect(text(wrapper, 'sync-check-clock')).toBe(
         "This device's clock agrees with the server's.",
       )
+    })
+
+    // after a payment or a change on the login server, without signing out
+    it('reloads the account from the server', async () => {
+      const s = await expert()
+      s.account.refresh = vi.fn(async () => {})
+      const reload = s.wrapper.get('[data-test="sync-reload-account"]')
+      expect(reload.text()).toBe('Reload account')
+      await reload.trigger('click')
+      expect(s.account.refresh).toHaveBeenCalledOnce()
     })
 
     it('says why the server did not answer', async () => {
