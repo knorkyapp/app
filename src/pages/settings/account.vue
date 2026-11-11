@@ -22,9 +22,10 @@ function openAdvanced() {
 <template>
   <section class="section stack">
     <h2>{{ $t('settings.account') }}</h2>
-    <p class="muted intro">{{ $t('settings.accountIntro') }}</p>
+    <!-- why an account at all: only a question while there is none -->
+    <p v-if="!account.signedIn" class="muted intro">{{ $t('settings.accountIntro') }}</p>
 
-    <p class="status" data-test="account-status">
+    <p class="status" :class="{ who: account.signedIn }" data-test="account-status">
       <template v-if="account.signedIn">
         {{ $t('settings.accountSignedInAs', { who: account.label }) }}
       </template>
@@ -130,6 +131,11 @@ function openAdvanced() {
 .status {
   margin: 0;
   font-weight: 500;
+}
+/* signed in, the line heads the rows under it, set off as they are */
+.status.who {
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--border);
 }
 .primary-action {
   display: flex;

@@ -27,12 +27,17 @@ const profileUrl = computed(() => accountCenterUrl(account.effective.loginUrl))
   <SettingRow
     v-if="profileUrl"
     id="account-profile"
-    label-key="settings.accountProfile"
-    desc-key="settings.accountProfileDesc"
+    label-key="settings.accountLogin"
+    desc-key="settings.accountLoginDesc"
     as="div"
   >
-    <button type="button" data-test="account-profile" @click="openExternal(profileUrl)">
-      {{ $t('settings.accountProfileOpen') }}
+    <button
+      type="button"
+      class="secondary"
+      data-test="account-profile"
+      @click="openExternal(profileUrl)"
+    >
+      {{ $t('settings.accountLoginOpen') }}
     </button>
   </SettingRow>
   <AccountPlanRow />
@@ -44,6 +49,7 @@ const profileUrl = computed(() => accountCenterUrl(account.effective.loginUrl))
   >
     <button
       type="button"
+      class="secondary"
       data-test="sync-sign-out"
       :disabled="account.busy"
       @click="account.signOut()"

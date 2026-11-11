@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Activity } from '@lucide/vue'
+import { Activity, UserRoundCheck } from '@lucide/vue'
 import { useServerCheck } from '@/composables/useServerCheck'
 import { useAccountStore } from '@/stores/account'
 
-// "Test connection": does the data server answer, how fast, and does this
-// device's clock agree with it. Signed out there is no server to ask: the
-// app contacts none then.
+// "Test server": does the data server answer, how fast, and does this
+// device's clock agree with it. "Reload account": ask the login server about
+// the account and plan again, after a payment or a profile change, without
+// signing out. Signed out there is no server to ask: the app contacts none then.
 const account = useAccountStore()
 const { result, checking, check } = useServerCheck()
 
@@ -22,15 +23,26 @@ const clockSeconds = computed(() => {
 
 <template>
   <div v-if="account.signedIn" class="check" data-test="sync-check">
-    <button
-      class="secondary with-icon"
-      data-test="sync-check-run"
-      :disabled="checking"
-      @click="check"
-    >
-      <Activity :size="15" aria-hidden="true" />
-      {{ checking ? $t('syncPanel.check.running') : $t('syncPanel.check.run') }}
-    </button>
+    <div class="buttons">
+      <button
+        class="secondary with-icon"
+        data-test="sync-check-run"
+        :disabled="checking"
+        @click="check"
+      >
+        <Activity :size="15" aria-hidden="true" />
+        {{ checking ? $t('syncPanel.check.running') : $t('syncPanel.check.run') }}
+      </button>
+      <button
+        class="secondary with-icon"
+        data-test="sync-reload-account"
+        :disabled="account.busy"
+        @click="account.refresh()"
+      >
+        <UserRoundCheck :size="15" aria-hidden="true" />
+        {{ $t('syncPanel.check.reloadAccount') }}
+      </button>
+    </div>
     <div v-if="result" class="result" :class="{ bad: !result.reachable }" aria-live="polite">
       <template v-if="result.reachable">
         <p data-test="sync-check-ok">{{ $t('syncPanel.check.ok', { ms: result.roundTripMs }) }}</p>
@@ -54,6 +66,11 @@ const clockSeconds = computed(() => {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  gap: var(--space-2);
+}
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
 }
 .result {
