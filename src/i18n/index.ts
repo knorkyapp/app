@@ -1740,6 +1740,7 @@ const en = {
     account: 'Account',
     check: {
       run: 'Test server',
+      reloadAccount: 'Reload account',
       running: 'Testing…',
       ok: 'The server answered in {ms} ms.',
       clockOk: "This device's clock agrees with the server's.",
@@ -3616,6 +3617,7 @@ const de: typeof en = {
     account: 'Konto',
     check: {
       run: 'Server testen',
+      reloadAccount: 'Konto neu laden',
       running: 'Wird getestet…',
       ok: 'Der Server hat in {ms} ms geantwortet.',
       clockOk: 'Die Uhr dieses Geräts stimmt mit der des Servers überein.',

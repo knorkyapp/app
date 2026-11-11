@@ -23,8 +23,8 @@ use it. Each release's notes are also its text on the releases page.
   be moved up or down from their menu. Text contrast is better in several
   themes.
 - Settings → Account no longer has a "Check connection" button: the app
-  checks your account and plan by itself. The sync server test is now called
-  "Test server" and sits in the Sync page's expert view.
+  checks your account and plan by itself. The Sync page's expert view has
+  "Test server" (the former "Test connection") and "Reload account".
 
 ## 0.8.0 — 2026-11-09
 
