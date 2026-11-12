@@ -8,6 +8,9 @@ export default defineConfig({
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
+  // `pnpm test:changed` walks the imports without the `?raw` query, and would
+  // read schema.sql as code.
+  assetsInclude: ['**/*.sql'],
   test: {
     globals: true,
     environment: 'jsdom',
