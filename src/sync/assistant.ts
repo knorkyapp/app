@@ -10,6 +10,10 @@ export const ASSISTANT_DEVICE_ID = 'ai-assistant'
 // Must match `API_DEVICE_ID` in `server/src/ops/mod.rs` (same test).
 export const API_DEVICE_ID = 'api'
 
+// The pseudo-device a guest's project link writes as: the to-dos a guest adds
+// and ticks. Must match `GUEST_DEVICE_ID` in `server/src/ops/mod.rs` (same test).
+export const GUEST_DEVICE_ID = 'guest-link'
+
 /** The label key for a timer this device does not own. */
 export function elsewhereLabelKey(
   e: Pick<TimeEntry, 'ownerDeviceId'>,
@@ -27,9 +31,11 @@ export function changeAuthorKey(
   | 'changeHistory.thisDevice'
   | 'changeHistory.assistant'
   | 'changeHistory.api'
+  | 'changeHistory.guest'
   | 'changeHistory.otherDevice' {
   if (deviceId === thisDevice) return 'changeHistory.thisDevice'
   if (deviceId === ASSISTANT_DEVICE_ID) return 'changeHistory.assistant'
   if (deviceId === API_DEVICE_ID) return 'changeHistory.api'
+  if (deviceId === GUEST_DEVICE_ID) return 'changeHistory.guest'
   return 'changeHistory.otherDevice'
 }

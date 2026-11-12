@@ -5,6 +5,11 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+- A project can now have guest links. Each link names one guest, who sees the
+  project's to-dos, adds new ones and ticks them done, without an account.
+  Every to-do a guest adds is yours and carries their name in the project's
+  "Guest" field. Make links on the project's page; they need the plan that
+  has client share links.
 - The running badge on the taskbar icon comes back when you open the window
   from the tray. Before, only the tray icon showed it.
 - Ctrl+K opens a palette that finds tasks, projects, clients and commands.

@@ -2,25 +2,28 @@
 //! own, so the apps can say "via AI assistant" or "via API", and each one
 //! banks and resumes only the timers it started.
 
-use super::{API_DEVICE_ID, ASSISTANT_DEVICE_ID};
+use super::{API_DEVICE_ID, ASSISTANT_DEVICE_ID, GUEST_DEVICE_ID};
 
-/// The way a call came in: through the MCP server (an AI assistant) or the
-/// REST API.
+/// The way a call came in: through the MCP server (an AI assistant), the
+/// REST API, or a guest's project link.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Channel {
     Assistant,
     Api,
+    /// A guest's project link: adds to-dos and ticks them, never a timer.
+    Guest,
 }
 
 impl Channel {
     /// Every channel, for the banker.
-    pub const ALL: [Channel; 2] = [Channel::Assistant, Channel::Api];
+    pub const ALL: [Channel; 3] = [Channel::Assistant, Channel::Api, Channel::Guest];
 
     /// The pseudo-device id its writes and running entries carry.
     pub fn device_id(self) -> &'static str {
         match self {
             Channel::Assistant => ASSISTANT_DEVICE_ID,
             Channel::Api => API_DEVICE_ID,
+            Channel::Guest => GUEST_DEVICE_ID,
         }
     }
 
@@ -29,6 +32,7 @@ impl Channel {
         match self {
             Channel::Assistant => "ai_assistant",
             Channel::Api => "api",
+            Channel::Guest => "guest_link",
         }
     }
 
@@ -60,6 +64,8 @@ mod tests {
             Channel::of_device(Some("ai-assistant")),
             Some(Channel::Assistant)
         );
+        assert_eq!(Channel::Guest.device_id(), "guest-link");
+        assert_eq!(Channel::of_device(Some("guest-link")), Some(Channel::Guest));
         assert_eq!(Channel::of_device(Some("dev-1")), None);
         assert_eq!(Channel::of_device(None), None);
     }

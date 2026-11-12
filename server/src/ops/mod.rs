@@ -16,6 +16,7 @@ pub mod earnings;
 pub mod entries;
 pub mod error;
 pub mod goals;
+pub mod guest;
 pub mod limits;
 pub mod lists;
 pub mod reads;
@@ -32,3 +33,7 @@ pub const ASSISTANT_DEVICE_ID: &str = "ai-assistant";
 /// The device id the REST API's writes and running entries carry. Mirrored
 /// in `src/sync/assistant.ts` like the assistant's.
 pub const API_DEVICE_ID: &str = "api";
+
+/// The device id a guest's project link writes as. Mirrored in
+/// `src/sync/assistant.ts` like the assistant's.
+pub const GUEST_DEVICE_ID: &str = "guest-link";
