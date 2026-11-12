@@ -56,6 +56,24 @@ describe('Edit project page', () => {
     ).toBe('90')
   })
 
+  it('adds a task field that belongs to this project alone', async () => {
+    const wrapper = await mountAt(projectId, pinia)
+    const card = wrapper.find('[data-test="project-fields"]')
+    expect(card.text()).toContain('only this project')
+    await card.find('[data-test="field-add-label"]').setValue('Guest')
+    await card.find('[data-test="field-add"]').trigger('click')
+    await flushPromises()
+    const [field] = await (await getRepository()).listAllTaskFields()
+    expect(field).toMatchObject({
+      label: 'Guest',
+      workspaceId: 'w1',
+      projectId,
+      clientId: null,
+    })
+    const label = wrapper.find('[data-test="project-fields"] [data-test="field-label"]')
+    expect((label.element as HTMLInputElement).value).toBe('Guest')
+  })
+
   it('save is disabled until a field changes', async () => {
     const wrapper = await mountAt(projectId, pinia)
     const save = wrapper.find('[data-test="project-save"]')

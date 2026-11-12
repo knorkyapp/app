@@ -3,8 +3,8 @@ import { useRouter } from 'vue-router'
 import type { TaskField } from '@/domain/types'
 import TaskCustomField from '@/components/task/TaskCustomField.vue'
 
-// The workspace's task fields on one task, in their order. A workspace with
-// none shows only a way to set them up — no text about what is missing.
+// The task fields of a task's workspace, client and project, in that order.
+// A task with none shows only a way to set them up — no text about what is missing.
 // `revision` remounts the fields after a failed save, so a refused draft
 // goes back to the stored value.
 defineProps<{

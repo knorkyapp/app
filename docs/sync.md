@@ -419,6 +419,20 @@ the local unique index and would fail every download that brings a second link
 for one issue, so `MIN_PROTOCOL` became 11: those builds get `426` and pause
 sync with "update the app" until they are updated.
 
+Since server migration 0024, desktop migration 15 and protocol 13, a task field
+can belong to a client or a project: `task_fields` holds `client_id` and
+`project_id`, both empty for a workspace's field, at most one set. A task shows
+its workspace's fields, then its client's, then its project's; each of those
+places numbers its own fields. `workspace_id` stays set on every field. The
+server refuses a field whose client or project this user does not have
+(`409`, like any missing parent). A field is not deleted with its client or
+project, as a workspace's field is not with its workspace. A task moved away
+keeps its values of the old place's fields; they are shown, and searched, only
+while the task sits there. A build before protocol 13 would show a project's
+field on every task of the workspace, so `MIN_PROTOCOL` became 13. On the
+desktop the columns follow `_extra`, for the reason given for the invoice
+contacts above.
+
 Since server migration 0017, desktop migration 10 and protocol 8, `agent_work`
 records what coding agents (Claude Code, Codex, ...) did: one row per agent
 session, day and task, with working time (`work_ms`), `turns` and token counts.

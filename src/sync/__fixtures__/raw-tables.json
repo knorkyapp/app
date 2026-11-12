@@ -336,14 +336,16 @@
       "sort_order",
       "created_at",
       "updated_at",
-      "deleted_at"
+      "deleted_at",
+      "client_id",
+      "project_id"
     ],
     "local_only": false,
     "insert_only": false,
     "ignore_empty_update": true,
     "include_metadata": false,
     "put": {
-      "sql": "INSERT INTO task_fields (id, workspace_id, label, type, config, sort_order, created_at, updated_at, deleted_at, _extra) VALUES (?, ?, ?, ?, COALESCE(?, '{}'), COALESCE(?, 0), ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET workspace_id = excluded.workspace_id, label = excluded.label, type = excluded.type, config = excluded.config, sort_order = excluded.sort_order, created_at = excluded.created_at, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at, _extra = excluded._extra",
+      "sql": "INSERT INTO task_fields (id, workspace_id, label, type, config, sort_order, created_at, updated_at, deleted_at, client_id, project_id, _extra) VALUES (?, ?, ?, ?, COALESCE(?, '{}'), COALESCE(?, 0), ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET workspace_id = excluded.workspace_id, label = excluded.label, type = excluded.type, config = excluded.config, sort_order = excluded.sort_order, created_at = excluded.created_at, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at, client_id = excluded.client_id, project_id = excluded.project_id, _extra = excluded._extra",
       "params": [
         "Id",
         { "Column": "workspace_id" },
@@ -354,6 +356,8 @@
         { "Column": "created_at" },
         { "Column": "updated_at" },
         { "Column": "deleted_at" },
+        { "Column": "client_id" },
+        { "Column": "project_id" },
         "Rest"
       ]
     },

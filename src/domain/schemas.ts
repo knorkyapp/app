@@ -195,6 +195,9 @@ export const taskFieldTypeSchema = z.enum(TASK_FIELD_TYPES)
 
 const fieldLabel = z.string().trim().min(1, 'label is required').max(TASK_FIELD_LABEL_MAX)
 
+/** A task field's name, checked on its own when a field is renamed. */
+export const taskFieldLabelSchema = fieldLabel
+
 export const taskFieldConfigSchema = z
   .object({
     options: z
@@ -206,12 +209,17 @@ export const taskFieldConfigSchema = z
   })
   .default({ options: [] })
 
-export const newTaskFieldSchema = z.object({
-  workspaceId: z.string().min(1),
-  label: fieldLabel,
-  type: taskFieldTypeSchema,
-  config: taskFieldConfigSchema,
-})
+export const newTaskFieldSchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    clientId: z.string().min(1).nullable().default(null),
+    projectId: z.string().min(1).nullable().default(null),
+    label: fieldLabel,
+    type: taskFieldTypeSchema,
+    config: taskFieldConfigSchema,
+  })
+  // A field belongs to one place: its workspace, one client or one project.
+  .refine((f) => !(f.clientId && f.projectId), 'a field belongs to a client or a project, not both')
 
 /** A value as v1 stores it: the text, or the option id. */
 export const taskFieldValueSchema = z.string()

@@ -342,6 +342,9 @@ const en = {
   taskFields: {
     title: 'Task fields',
     intro: 'Fields every task in this workspace shows in its details, under Fields.',
+    introClient: 'Fields the tasks of this client’s projects show, after the workspace’s fields.',
+    introProject:
+      'Fields only this project’s tasks show, after the workspace’s and the client’s fields.',
     type: {
       text: 'Text',
       textarea: 'Multi-line text',
@@ -2198,6 +2201,10 @@ const de: typeof en = {
     title: 'Aufgabenfelder',
     intro:
       'Felder, die jede Aufgabe in diesem Arbeitsbereich in ihren Details zeigt, unter Felder.',
+    introClient:
+      'Felder, die die Aufgaben der Projekte dieses Kunden zeigen, nach den Feldern des Arbeitsbereichs.',
+    introProject:
+      'Felder, die nur die Aufgaben dieses Projekts zeigen, nach den Feldern des Arbeitsbereichs und des Kunden.',
     type: {
       text: 'Text',
       textarea: 'Mehrzeiliger Text',

@@ -222,6 +222,7 @@ mod tests {
         ("workspaces", &["in_daily_total"]),
         ("projects", &["default_task_type"]),
         ("tasks", &["task_type"]),
+        ("task_fields", &["client_id", "project_id"]),
     ];
 
     #[test]

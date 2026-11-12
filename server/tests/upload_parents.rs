@@ -8,7 +8,7 @@ mod common;
 
 use common::tree::{client_put, project_put, task_put, workspace_put};
 use common::unique_user_id;
-use common::upload::{applied, new_id, patch, statuses, Harness};
+use common::upload::{applied, new_id, patch, put, statuses, Harness};
 use serde_json::{json, Value};
 
 fn missing_parent() -> Value {
@@ -158,4 +158,101 @@ async fn another_users_row_is_no_parent() {
     assert_eq!(results, vec![missing_parent()]);
     assert_eq!(again, vec![missing_parent()]);
     assert!(h.row("tasks", &task).await.is_none());
+}
+
+/// A task field of a client or a project must name one this user has: the
+/// field would otherwise show nowhere, and every device would fail its
+/// foreign-key check on it.
+#[tokio::test]
+async fn a_task_field_of_a_missing_client_or_project_is_409() {
+    let h = Harness::start().await;
+    let device = h.device(&unique_user_id("field-scope"), "desktop");
+    let (client, project) = (new_id("client"), new_id("project"));
+    let field = |op_id: i64, id: &str, scope: Value| {
+        let mut data = json!({
+            "workspace_id": device.workspace,
+            "label": "Guest",
+            "type": "text",
+            "config": "{}",
+            "sort_order": 0,
+            "created_at": "2026-11-11T10:00:00.000Z",
+            "updated_at": "2026-11-11T10:00:00.000Z",
+        });
+        data.as_object_mut()
+            .unwrap()
+            .extend(scope.as_object().unwrap().clone());
+        put(op_id, "task_fields", id, data)
+    };
+    let (of_missing_project, of_missing_client, of_project, of_client) = (
+        new_id("field"),
+        new_id("field"),
+        new_id("field"),
+        new_id("field"),
+    );
+
+    let results = h
+        .upload_ok(
+            &device,
+            json!([
+                field(
+                    1,
+                    &of_missing_project,
+                    json!({ "project_id": new_id("gone") })
+                ),
+                field(
+                    2,
+                    &of_missing_client,
+                    json!({ "client_id": new_id("gone") })
+                ),
+                client_put(3, &client, &device.workspace),
+                project_put(4, &project, &device.workspace, Some(&client)),
+                field(5, &of_project, json!({ "project_id": project })),
+                field(6, &of_client, json!({ "client_id": client })),
+            ]),
+        )
+        .await;
+
+    assert_eq!(results[0], missing_parent());
+    assert_eq!(results[1], missing_parent());
+    assert_eq!(statuses(&results[2..]), ["applied"; 4]);
+    let kept = h.row("task_fields", &of_project).await.expect("kept");
+    assert_eq!(kept["project_id"], json!(project));
+    let kept = h.row("task_fields", &of_client).await.expect("kept");
+    assert_eq!(kept["client_id"], json!(client));
+
+    // A field never belongs to a client and a project at once: not by a PUT,
+    // and not by a PATCH that gives a client's field a project too.
+    let of_both = new_id("field");
+    let results = h
+        .upload_ok(
+            &device,
+            json!([
+                field(
+                    7,
+                    &of_both,
+                    json!({ "client_id": client, "project_id": project })
+                ),
+                patch(
+                    8,
+                    "task_fields",
+                    &of_client,
+                    json!({ "project_id": project })
+                ),
+                patch(
+                    9,
+                    "task_fields",
+                    &of_project,
+                    json!({ "project_id": new_id("gone") })
+                ),
+            ]),
+        )
+        .await;
+    assert_eq!(results[0]["status"], json!("rejected"));
+    assert_eq!(results[0]["code"], json!(400));
+    assert_eq!(results[1]["status"], json!("rejected"));
+    assert_eq!(results[1]["code"], json!(400));
+    assert_eq!(results[2], missing_parent());
+    assert!(h.row("task_fields", &of_both).await.is_none());
+    let unchanged = h.row("task_fields", &of_client).await.expect("kept");
+    assert_eq!(unchanged["project_id"], Value::Null);
 }

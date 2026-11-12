@@ -14,7 +14,7 @@ export { ApiError, type AccessTokenSource, type ApiErrorKind } from './apiClient
 const DELETE_ALL_CONFIRM = 'delete all my data'
 
 /** The upload protocol this build speaks. Any other is answered `426`. */
-export const PROTOCOL = 12
+export const PROTOCOL = 13
 
 /** The upload's own limit: the API gives `POST /sync/upload` 120 s. */
 const UPLOAD_TIMEOUT_MS = 120_000
