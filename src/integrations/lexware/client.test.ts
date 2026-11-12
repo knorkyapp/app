@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
 import { LEXWARE_BASE, lexwareConfiguration, lexwareRequest, verifyToken } from './client'
 import { InvoiceApiError } from '@/integrations/invoicing/types'

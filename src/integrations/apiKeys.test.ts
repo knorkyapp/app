@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { AccountApi } from './accountApi'
 import { createApiKey, listApiKeys, revokeApiKey } from './apiKeys'

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { countItems, overLimit, planRules, type PlanItems } from './planRules'
 import { NO_LIMITS } from './accountAnswer'

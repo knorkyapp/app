@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import type { Task } from '@/domain/types'
 import { DONE_INLINE_MONTHS, doneDate, isWithinMonths, paginate, sortDoneTasks } from './doneTasks'

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import { effectiveRateCents, effectiveCurrency } from './rate'
 import type { EntryMeta } from './types'

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
 import { createRateGate } from './gate'
 import { fetchTaxRequirement, refusedBy, taxRequirementOf } from './profile'

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import identity from './app-identity.json'
 import { APP_NAME, APP_SLUG, buildEnvName, settingKey } from './app'

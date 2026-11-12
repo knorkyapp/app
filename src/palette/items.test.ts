@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { Client, Project, Task } from '@/domain/types'
 import type { TaskLink } from '@/storage/Repository'

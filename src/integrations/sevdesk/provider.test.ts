@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
 import { createRateGate } from '@/integrations/lexware/gate'
 import type { InvoiceDraft } from '@/integrations/invoicing/types'

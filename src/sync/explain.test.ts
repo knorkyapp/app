@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import { explain } from './explain'
 import { offView, type SyncStatusView } from './status'

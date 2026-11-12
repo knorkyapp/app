@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect, vi } from 'vitest'
 import type { AbstractPowerSyncDatabase } from '@powersync/common'
 import { createPowerSyncExecutor } from './powersyncExecutor'

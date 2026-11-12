@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import type { Rejection } from '@/sync/rejections'
 import { groupRejections } from './rejectionGroups'

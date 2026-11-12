@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import type { Repository } from '@/storage/Repository'
