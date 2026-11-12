@@ -86,6 +86,36 @@ const SHARE_RESET = [
   { ...SIGNED_IN, value: null },
 ]
 
+const GUEST_SHARE = 'ProjectShareCard.vue'
+const GUEST_SHARE_ROUTE = '/project/$project/edit'
+const guestLink = (over) => ({
+  id: 'g1',
+  projectId: 'p1',
+  guestName: 'Maximiliane Musterfrau-Schneidereit',
+  url: 'https://app.example.com/share#knp_' + 'Ab3dEf6hIj9lMn2pQr5tUv8xYz1bCd4fGh7jKl0n',
+  createdAt: minutesAgo(60 * 24 * 3),
+  lastViewedAt: minutesAgo(60),
+  ...over,
+})
+const GUEST_SHARE_READY = [
+  { wait: 800 },
+  { target: GUEST_SHARE, key: 'state', value: 'ready' },
+  {
+    target: GUEST_SHARE,
+    key: 'links',
+    value: [
+      guestLink(),
+      guestLink({ id: 'g2', guestName: 'Ben', lastViewedAt: null }),
+      guestLink({ id: 'g3', guestName: 'Alt', url: null }),
+    ],
+  },
+]
+const GUEST_SHARE_RESET = [
+  { target: GUEST_SHARE, key: 'links', value: [] },
+  { target: GUEST_SHARE, key: 'problem', value: null },
+  { ...SIGNED_IN, value: null },
+]
+
 const SYNC_STUCK = {
   target: 'store:sync',
   key: 'status',
@@ -702,5 +732,27 @@ export const STATES = [
     signsIn: true,
     set: [SIGNED_IN, ...SHARE_READY, { target: SHARE, key: 'revoking', value: shareLink() }],
     reset: [{ target: SHARE, key: 'revoking', value: null }, ...SHARE_RESET],
+  },
+  {
+    name: 'guest links: list',
+    route: GUEST_SHARE_ROUTE,
+    signsIn: true,
+    set: [
+      SIGNED_IN,
+      ...GUEST_SHARE_READY,
+      { target: GUEST_SHARE, key: 'problem', value: 'Das konnte nicht gespeichert werden.' },
+    ],
+    reset: GUEST_SHARE_RESET,
+  },
+  {
+    name: 'guest links: turn off',
+    route: GUEST_SHARE_ROUTE,
+    signsIn: true,
+    set: [
+      SIGNED_IN,
+      ...GUEST_SHARE_READY,
+      { target: GUEST_SHARE, key: 'revoking', value: guestLink() },
+    ],
+    reset: [{ target: GUEST_SHARE, key: 'revoking', value: null }, ...GUEST_SHARE_RESET],
   },
 ]
