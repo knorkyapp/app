@@ -9,7 +9,8 @@ import type { TaskLink } from '@/storage/Repository'
 
 // A task card's middle: the title, renamed in place, over the tag line.
 const props = defineProps<{
-  task: Task
+  /** Only what the title shows: a guest's to-do (GuestTaskCard) has no more. */
+  task: Pick<Task, 'title' | 'billable'>
   issue?: TaskLink | null
   tags?: Tag[]
   /** Struck through: done, or on its way to done (TaskCard's hold). */

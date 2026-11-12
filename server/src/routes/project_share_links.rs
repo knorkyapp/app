@@ -5,7 +5,7 @@
 //!
 //! - `GET` lists the links; `402` without the feature.
 //! - `POST` with `{"project_id", "guest_name", "field_label"}` makes a link.
-//!   `field_label` names the project's "Guest" task field, in the owner's
+//!   `field_label` names the project's "Author" task field, in the owner's
 //!   language, when the link is the first to need one. `400` for a bad value,
 //!   `402` without the feature, `404` for a project the user does not have,
 //!   `409` when the project has `MAX_PER_PROJECT` links.

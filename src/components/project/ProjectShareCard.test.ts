@@ -83,7 +83,7 @@ describe('ProjectShareCard', () => {
     await flushPromises()
     const post = sent.find((s) => s.method === 'POST')!
     expect(post.path).toBe('/account/project-share-links')
-    expect(post.body).toEqual({ project_id: 'p1', guest_name: 'Ben', field_label: 'Gast' })
+    expect(post.body).toEqual({ project_id: 'p1', guest_name: 'Ben', field_label: 'Autor' })
     expect(names(wrapper)).toEqual(['Anna', 'Ben'])
     wrapper.unmount()
   })
