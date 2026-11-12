@@ -5,6 +5,16 @@
 `pnpm test`, `pnpm lint` and `pnpm build` must all pass. For changes under
 `src-tauri/` or `server/`, `cargo test` in that crate must pass too.
 
+While working, `pnpm test:changed` runs only the tests that what changed
+since `origin/main` can affect. The full `pnpm test` still runs before a
+change is done.
+
+## Tests without a page
+
+Most test time goes into building jsdom (the fake browser) for each file. A
+test file that never touches a page, an element, an event or
+`localStorage` starts with `// @vitest-environment node`.
+
 ## Component size
 
 `vue/max-lines-per-block` (`.eslintrc.cjs`) caps each block of a `.vue` file:

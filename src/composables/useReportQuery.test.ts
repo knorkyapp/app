@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import { queryFromRoute, routeQueryFrom, presetRange, REPORT_QUERY_KEYS } from './useReportQuery'
 import { localDateKey } from '@/utils/contributions'

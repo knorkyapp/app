@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { canAccessRepo, createGithubProvider, listRepos, verifyToken } from './githubProvider'
 import { IssueApiError } from './types'

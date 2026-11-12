@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import type { TimeEntry } from '@/domain/types'
 import { planTrackedTimeEdit } from './trackedTimeEdit'

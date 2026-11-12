@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import { isFreshUpdateMarker, UPDATE_MARKER_MAX_AGE_SECONDS } from './updateMarker'
 

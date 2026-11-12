@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import { computeDashboardTotals, computeEarnedCents, type EntryOwner } from './clientStats'
 import type { TimeEntry } from '@/domain/types'

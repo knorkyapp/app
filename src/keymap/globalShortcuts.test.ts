@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect, vi } from 'vitest'
 import { toAccelerator, syncGlobalShortcuts, type GlobalShortcutApi } from './globalShortcuts'
 import { resolveKeymap } from './resolve'

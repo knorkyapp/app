@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { ANNOUNCE_DELAY_MS, announce, announcements } from './announcer'
 

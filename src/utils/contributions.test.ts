@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import { localDateKey, contributionLevel, dailyTotalsMs, buildWeeks } from './contributions'
 import type { TimeEntry } from '@/domain/types'
