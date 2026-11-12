@@ -55,8 +55,15 @@ struct State {
     /// for a one-press resume, so it is a pause, not a stop.
     pause: HICON,
     added: bool,
+    /// The last state the frontend sent, so a new button starts in it.
+    running: bool,
     taskbar_created_msg: u32,
 }
+
+/// Emitted to the frontend when Windows created the taskbar button again
+/// (the window was shown after hiding to the tray, or Explorer restarted).
+/// A new button has neither the buttons nor the overlay icon of the old one.
+pub const TASKBAR_BUTTON_CREATED: &str = "taskbar-button-created";
 
 /// Install the thumbnail-toolbar support on the given window. Call once, on the UI thread.
 pub fn setup(window: &WebviewWindow) {
@@ -78,6 +85,7 @@ pub fn setup(window: &WebviewWindow) {
         play,
         pause,
         added: false,
+        running: false,
         taskbar_created_msg,
     });
     let refdata = Box::into_raw(state) as usize;
@@ -106,7 +114,11 @@ unsafe extern "system" fn subclass_proc(
     let state = &mut *(refdata as *mut State);
 
     if msg == state.taskbar_created_msg {
-        add_buttons(state);
+        // the old button's toolbar went with it
+        state.added = false;
+        let running = state.running;
+        update_buttons(state, running);
+        let _ = state.app.emit(TASKBAR_BUTTON_CREATED, ());
         return 0;
     }
     if msg == WM_THUMB_UPDATE {
@@ -171,6 +183,7 @@ unsafe fn add_buttons(state: &mut State) {
 }
 
 unsafe fn update_buttons(state: &mut State, running: bool) {
+    state.running = running;
     if !state.added {
         add_buttons(state);
     }

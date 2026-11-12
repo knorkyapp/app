@@ -5,6 +5,8 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+- The running badge on the taskbar icon comes back when you open the window
+  from the tray. Before, only the tray icon showed it.
 - Ctrl+K opens a palette that finds tasks, projects, clients and commands.
   Enter on a task starts its timer, Alt+Enter opens it. Ctrl+Shift+F opens the
   same palette.
