@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT COALESCE(MAX(sort_order) + 1, 0) AS \"n!\" FROM task_fields\n           WHERE user_id = $1 AND workspace_id = $2 AND client_id IS NULL\n             AND project_id = $3 AND deleted_at IS NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "0488f08b55c38ae83904c8b02b73efa435a183f65ae6916c6126daab61bb950d"
+}

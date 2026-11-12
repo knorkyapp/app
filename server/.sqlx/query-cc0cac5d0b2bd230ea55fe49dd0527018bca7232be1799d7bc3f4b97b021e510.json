@@ -1,0 +1,107 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO project_share_links (id, user_id, project_id, guest_name, field_id,\n                                          token_hash, token_nonce, token_sealed)\n         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)\n         RETURNING id, project_id, guest_name, token_nonce, token_sealed, created_at,\n                   last_viewed_at",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "project_share_links",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "project_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "project_share_links",
+            "name": "project_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "guest_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "project_share_links",
+            "name": "guest_name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "token_nonce",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "project_share_links",
+            "name": "token_nonce"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "token_sealed",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "project_share_links",
+            "name": "token_sealed"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "project_share_links",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "last_viewed_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "project_share_links",
+            "name": "last_viewed_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Bytea",
+        "Bytea",
+        "Bytea"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "cc0cac5d0b2bd230ea55fe49dd0527018bca7232be1799d7bc3f4b97b021e510"
+}

@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT l.field_id FROM project_share_links l\n         JOIN task_fields f ON f.id = l.field_id AND f.user_id = l.user_id\n          AND f.project_id = l.project_id AND f.deleted_at IS NULL\n         WHERE l.user_id = $1 AND l.project_id = $2\n         ORDER BY l.created_at, l.id LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "field_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "project_share_links",
+            "name": "field_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "dd3be198d1710c5ffb3b6cebf68323607a46994ca3a2a30205e8e1ff839e3b0e"
+}

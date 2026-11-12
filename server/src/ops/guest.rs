@@ -1,0 +1,203 @@
+//! What a guest's project link can read and do: the project's to-dos, a new
+//! to-do, and done or open again. Never a timed task, never a rename or a
+//! delete. Every write is the owner's, made through `tasks` as the guest
+//! link's pseudo-device ([`Channel::Guest`]), so the app's rules, the plan's
+//! limits and sync all hold.
+
+use chrono::Utc;
+use serde::Serialize;
+use serde_json::{json, Value};
+use sqlx::PgPool;
+
+use super::channel::Channel;
+use super::clock::iso;
+use super::error::OpError;
+use super::tasks;
+use super::writes::Writer;
+use crate::capabilities::Capabilities;
+use crate::project_share_links::Found;
+use crate::schema::Columns;
+
+/// The most to-dos the page lists, done ones last.
+const LIST_MAX: i64 = 500;
+
+/// The only kind of task a guest sees or adds.
+const TODO: &str = "todo";
+
+/// The project as the guest's page shows it.
+#[derive(Debug, Serialize)]
+pub struct GuestView {
+    pub project: String,
+    pub color: String,
+    pub guest: String,
+    pub tasks: Vec<GuestTask>,
+}
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+pub struct GuestTask {
+    pub id: String,
+    pub title: String,
+    pub done: bool,
+}
+
+/// The link's project's name and colour; `None` when it is deleted or
+/// archived, and the link does not work.
+pub async fn open_project(
+    pool: &PgPool,
+    link: &Found,
+) -> Result<Option<(String, String)>, sqlx::Error> {
+    let project = sqlx::query!(
+        "SELECT name, color FROM projects
+         WHERE user_id = $1 AND id = $2 AND deleted_at IS NULL AND archived = 0",
+        link.user_id,
+        link.project_id,
+    )
+    .fetch_optional(pool)
+    .await?;
+    Ok(project.map(|p| (p.name, p.color)))
+}
+
+/// The link's project and its top-level to-dos, open ones first; `None` when
+/// the project is deleted or archived.
+pub async fn view(pool: &PgPool, link: &Found) -> Result<Option<GuestView>, sqlx::Error> {
+    let Some((name, color)) = open_project(pool, link).await? else {
+        return Ok(None);
+    };
+    let rows = sqlx::query!(
+        "SELECT id, title, done FROM tasks
+         WHERE user_id = $1 AND project_id = $2 AND deleted_at IS NULL
+           AND task_type = $3 AND parent_id IS NULL
+         ORDER BY done, sort_order, created_at, id
+         LIMIT $4",
+        link.user_id,
+        link.project_id,
+        TODO,
+        LIST_MAX,
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(Some(GuestView {
+        project: name,
+        color,
+        guest: link.guest_name.clone(),
+        tasks: rows
+            .into_iter()
+            .map(|r| GuestTask {
+                id: r.id,
+                title: r.title,
+                done: r.done != 0,
+            })
+            .collect(),
+    }))
+}
+
+/// A new to-do on top of the link's project, with the guest's name in the
+/// link's field while that field is still one of the project's.
+pub async fn add(
+    pool: &PgPool,
+    (columns, default): (&Columns, &Capabilities),
+    link: &Found,
+    title: &str,
+) -> Result<GuestTask, OpError> {
+    let made = tasks::create(
+        pool,
+        columns,
+        default,
+        &link.user_id,
+        Channel::Guest,
+        &link.project_id,
+        title,
+        None,
+        None,
+        Some(TODO),
+    )
+    .await?;
+    let task = &made["task"];
+    let id = task["id"].as_str().unwrap_or_default().to_string();
+    let title = task["title"].as_str().unwrap_or_default().to_string();
+    if let Err(err) = sign(pool, (columns, default), link, &id).await {
+        // the to-do is there; only the guest's name on it is missing
+        tracing::warn!(error = %err.sentence(), "guest link: could not sign a to-do");
+    }
+    Ok(GuestTask {
+        id,
+        title,
+        done: false,
+    })
+}
+
+/// Writes the guest's name into the link's field of to-do `task_id`.
+async fn sign(
+    pool: &PgPool,
+    (columns, default): (&Columns, &Capabilities),
+    link: &Found,
+    task_id: &str,
+) -> Result<(), OpError> {
+    let mut tx = pool.begin().await?;
+    let live = sqlx::query_scalar!(
+        "SELECT id FROM task_fields
+         WHERE user_id = $1 AND id = $2 AND project_id = $3 AND deleted_at IS NULL",
+        link.user_id,
+        link.field_id,
+        link.project_id,
+    )
+    .fetch_optional(&mut *tx)
+    .await?;
+    if live.is_none() {
+        return Ok(());
+    }
+    let now = iso(Utc::now());
+    let mut writer = Writer::new(&link.user_id, Channel::Guest, columns, default);
+    writer
+        .put(
+            &mut tx,
+            "task_field_values",
+            &format!("{task_id}:{}", link.field_id),
+            json!({
+                "task_id": task_id,
+                "field_id": link.field_id,
+                "value": Value::String(link.guest_name.clone()).to_string(),
+                "created_at": now,
+                "updated_at": now,
+                "deleted_at": null,
+            }),
+        )
+        .await?;
+    tx.commit().await?;
+    Ok(())
+}
+
+/// Marks a to-do of the link's project done or open again.
+pub async fn set_done(
+    pool: &PgPool,
+    (columns, default): (&Columns, &Capabilities),
+    link: &Found,
+    task_id: &str,
+    done: bool,
+) -> Result<(), OpError> {
+    let todo = sqlx::query_scalar!(
+        "SELECT id FROM tasks
+         WHERE user_id = $1 AND id = $2 AND project_id = $3 AND deleted_at IS NULL
+           AND task_type = $4",
+        link.user_id,
+        task_id,
+        link.project_id,
+        TODO,
+    )
+    .fetch_optional(pool)
+    .await?;
+    if todo.is_none() {
+        return Err(OpError::NotFound("task"));
+    }
+    tasks::set_done(
+        pool,
+        columns,
+        default,
+        &link.user_id,
+        Channel::Guest,
+        task_id,
+        done,
+    )
+    .await?;
+    Ok(())
+}
