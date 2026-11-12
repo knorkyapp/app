@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM project_share_links s WHERE s.user_id = $1 AND NOT EXISTS (\n             SELECT 1 FROM projects p\n             WHERE p.user_id = s.user_id AND p.id = s.project_id AND p.deleted_at IS NULL)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "27f0c79242881e9a09e79d733b12b8102631db63862d0bdd9ba5beadd1c786ef"
+}

@@ -166,7 +166,8 @@ fn not_ours(started_by: Option<Channel>) -> &'static str {
         Some(Channel::Assistant) => {
             "This break was started by the AI assistant; resume what it stopped with start_timer."
         }
-        None => {
+        // a guest link starts no breaks; read as an app's if one ever did
+        Some(Channel::Guest) | None => {
             "This break was started in an app; that app resumes what it stopped. Start timers with start_timer."
         }
     }

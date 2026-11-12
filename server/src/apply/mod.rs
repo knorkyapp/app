@@ -192,6 +192,10 @@ async fn run(
                 // a deleted client's link stops working with it
                 crate::share_links::forget_deleted_clients(conn, ctx.user_id).await?;
             }
+            if matches!(adjusted.table, "projects" | "clients" | "workspaces") {
+                // and a deleted project's guest links with it
+                crate::project_share_links::forget_deleted_projects(conn, ctx.user_id).await?;
+            }
             if deletes_task {
                 let parent = current
                     .as_ref()

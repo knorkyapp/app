@@ -50,8 +50,8 @@ use tower_http::trace::TraceLayer;
 use tracing::Span;
 
 use crate::routes::{
-    account, account_data, api_keys, health, history, integrations, internal, share_links,
-    share_view, status, sync_token, upload,
+    account, account_data, api_keys, guest_view, health, history, integrations, internal,
+    project_share_links, share_links, share_view, status, sync_token, upload,
 };
 use crate::AppState;
 
@@ -123,6 +123,17 @@ pub fn router(state: AppState) -> Router {
             put(share_links::update).delete(share_links::revoke),
         )
         .route("/share", get(share_view::view))
+        .route(
+            "/account/project-share-links",
+            get(project_share_links::list).post(project_share_links::create),
+        )
+        .route(
+            "/account/project-share-links/{id}",
+            delete(project_share_links::revoke),
+        )
+        .route("/share/project", get(guest_view::view))
+        .route("/share/project/tasks", post(guest_view::add))
+        .route("/share/project/tasks/{id}/done", put(guest_view::set_done))
         .route("/sync/status", get(status::status))
         .route("/sync/token", get(sync_token::token))
         .route("/sync/history", get(history::history))
