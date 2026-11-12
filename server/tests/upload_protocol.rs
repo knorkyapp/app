@@ -60,9 +60,10 @@ async fn a_protocol_outside_the_range_is_426_with_the_range() {
     for (version, error) in [
         ("4", "unsupported sync protocol; update the app"),
         ("11", "unsupported sync protocol; update the app"),
+        ("12", "unsupported sync protocol; update the app"),
         ("four", "unsupported sync protocol; update the app"),
         (
-            "13",
+            "14",
             "the sync server is older than the app; update the server",
         ),
     ] {
@@ -71,17 +72,18 @@ async fn a_protocol_outside_the_range_is_426_with_the_range() {
         let body: Value = response.json().await.expect("a JSON body");
         assert_eq!(
             body,
-            json!({ "error": error, "minProtocol": 12, "protocol": 12 }),
+            json!({ "error": error, "minProtocol": 13, "protocol": 13 }),
             "{version}"
         );
     }
 }
 
-/// Protocol 12 is the oldest the server takes: from it on the app knows the
-/// account's plan and its refusals.
+/// Protocol 13 is the oldest the server takes: from it on the app knows the
+/// account's plan and its refusals, and that a task field can belong to a
+/// client or a project.
 #[tokio::test]
-async fn protocol_12_is_accepted() {
-    assert_eq!(upload_with("12").await.status(), StatusCode::OK);
+async fn protocol_13_is_accepted() {
+    assert_eq!(upload_with("13").await.status(), StatusCode::OK);
 }
 
 /// A build before protocol 12 does not know the account's plan: it would show

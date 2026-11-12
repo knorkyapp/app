@@ -64,6 +64,22 @@ describe('Edit client page', () => {
     ).toBe('🚀')
   })
 
+  it('adds a task field that belongs to this client', async () => {
+    const wrapper = await mountAt(clientId, pinia)
+    const card = wrapper.find('[data-test="client-fields"]')
+    expect(card.text()).toContain('this client’s projects')
+    await card.find('[data-test="field-add-label"]').setValue('PO number')
+    await card.find('[data-test="field-add"]').trigger('click')
+    await flushPromises()
+    const [field] = await (await getRepository()).listAllTaskFields()
+    expect(field).toMatchObject({
+      label: 'PO number',
+      workspaceId: 'w1',
+      clientId,
+      projectId: null,
+    })
+  })
+
   it('save is disabled until a field changes', async () => {
     const wrapper = await mountAt(clientId, pinia)
     const save = wrapper.find('[data-test="client-save"]')

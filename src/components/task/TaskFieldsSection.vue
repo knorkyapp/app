@@ -12,7 +12,7 @@ import TaskRateField from '@/components/task/TaskRateField.vue'
 import TaskCustomFields from '@/components/task/TaskCustomFields.vue'
 
 // The task's fields beyond its title and description: its hourly rate, and
-// the task fields its workspace defines. Closed until asked for, since most
+// the task fields its workspace, client and project define. Closed until asked for, since most
 // tasks keep what they inherit; the toggle says how many fields hold a value,
 // so a filled one is not hidden by that. Its toggle looks like the change
 // history's.
@@ -30,8 +30,9 @@ onMounted(() => void taskFields.loadAll())
 const open = ref(false)
 const revision = ref(0)
 
-const workspaceId = computed(() => projects.lookup.get(props.task.projectId)?.workspaceId ?? '')
-const fields = computed(() => taskFields.forWorkspace(workspaceId.value))
+const project = computed(() => projects.lookup.get(props.task.projectId) ?? null)
+const workspaceId = computed(() => project.value?.workspaceId ?? '')
+const fields = computed(() => (project.value ? taskFields.forProject(project.value) : []))
 // values of removed fields stay stored, but are neither shown nor counted
 const filled = computed(() => fields.value.filter((f) => values.value.has(f.id)).length)
 

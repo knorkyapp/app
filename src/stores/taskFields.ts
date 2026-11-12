@@ -1,17 +1,25 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { getRepository } from '@/storage'
-import type { NewTaskField, TaskField } from '@/domain/types'
+import type { NewTaskField, Project, TaskField } from '@/domain/types'
 import { createLogger } from '@/utils/log'
 
 const log = createLogger('task-fields')
 
+/** Where a field belongs: a workspace, or one of its clients or projects. */
+export interface FieldPlace {
+  workspaceId: string
+  clientId?: string | null
+  projectId?: string | null
+}
+
 /**
- * Every workspace's task fields: the definitions, not the values. Each
- * mutation reloads the list; a refused one is rethrown for the caller to show.
+ * Every task field, of workspaces, clients and projects: the definitions, not
+ * the values. Each mutation reloads the list; a refused one is rethrown for
+ * the caller to show.
  */
 export const useTaskFieldsStore = defineStore('taskFields', () => {
-  const allItems = ref<TaskField[]>([]) // by workspace, then order
+  const allItems = ref<TaskField[]>([]) // by workspace, then order within each place
   const lookup = ref<Map<string, TaskField>>(new Map())
 
   // Called from many places without waiting (on mount, after sync): a failed
@@ -26,9 +34,32 @@ export const useTaskFieldsStore = defineStore('taskFields', () => {
     }
   }
 
-  /** The workspace's fields, in their order. */
+  /** The fields of exactly this place, in their order. */
+  function forPlace(place: FieldPlace): TaskField[] {
+    const clientId = place.clientId ?? null
+    const projectId = place.projectId ?? null
+    return allItems.value.filter(
+      (f) =>
+        f.workspaceId === place.workspaceId && f.clientId === clientId && f.projectId === projectId,
+    )
+  }
+
+  /** The workspace's own fields: those every task in it shows. */
   function forWorkspace(workspaceId: string): TaskField[] {
-    return allItems.value.filter((f) => f.workspaceId === workspaceId)
+    return forPlace({ workspaceId })
+  }
+
+  /**
+   * What a task in `project` shows: its workspace's fields, then its client's,
+   * then the project's own.
+   */
+  function forProject(project: Pick<Project, 'id' | 'workspaceId' | 'clientId'>): TaskField[] {
+    const { workspaceId } = project
+    return [
+      ...forPlace({ workspaceId }),
+      ...(project.clientId ? forPlace({ workspaceId, clientId: project.clientId }) : []),
+      ...forPlace({ workspaceId, projectId: project.id }),
+    ]
   }
 
   async function create(input: NewTaskField): Promise<TaskField> {
@@ -53,5 +84,16 @@ export const useTaskFieldsStore = defineStore('taskFields', () => {
     await loadAll()
   }
 
-  return { allItems, lookup, loadAll, forWorkspace, create, update, move, remove }
+  return {
+    allItems,
+    lookup,
+    loadAll,
+    forPlace,
+    forWorkspace,
+    forProject,
+    create,
+    update,
+    move,
+    remove,
+  }
 })

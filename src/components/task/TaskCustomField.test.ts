@@ -8,6 +8,8 @@ function field(type: TaskFieldType, options: { id: string; label: string }[] = [
   return {
     id: 'f1',
     workspaceId: 'w1',
+    clientId: null,
+    projectId: null,
     label: 'Ticket',
     type,
     config: { options },

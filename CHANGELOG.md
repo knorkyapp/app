@@ -30,6 +30,10 @@ use it. Each release's notes are also its text on the releases page.
   right of its name. Buttons in settings are smaller, and the account page is
   tidier: "Email and password" leads to the login page, and searching
   settings for "password" finds it.
+- Clients and projects can have their own task fields, next to the
+  workspace's. A task shows its workspace's fields, then its client's, then its
+  project's. Add them on the client's or the project's page, under "Task
+  fields". Older versions of the app pause sync until they are updated.
 
 ## 0.8.0 — 2026-11-09
 
