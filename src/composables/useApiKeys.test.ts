@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
 import type { AccountApi } from '@/integrations/accountApi'
 import { ApiError } from '@/sync/apiClient'

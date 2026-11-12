@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
 import { createDraftInvoice, invoiceStatus, invoiceUrl } from './invoices'
 import { createRateGate } from './gate'

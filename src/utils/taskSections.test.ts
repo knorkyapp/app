@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import type { Task } from '@/domain/types'
 import { NOT_STARTED_KEY, sectionRows, type DateBucket } from './taskSections'

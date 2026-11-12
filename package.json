@@ -21,6 +21,7 @@
     "build:release": "node scripts/release/build-release.mjs",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:changed": "vitest run --changed origin/main",
     "test:watch": "vitest",
     "lint": "eslint . --ext .ts,.vue",
     "format": "prettier --write .",

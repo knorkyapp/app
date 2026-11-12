@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import { createTestSqlRepository } from '@/storage/sql/testing/testRepository'
 import { decodeCompleteBackup } from '@/backup/completeBackup'

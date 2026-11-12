@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import { DUMP_TABLES, type TableData, type TableDump } from '@/storage/sql/tableDump'
 import {
