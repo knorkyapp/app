@@ -11,6 +11,7 @@ import EditorHeader from '@/components/editor/EditorHeader.vue'
 import DangerZone from '@/components/danger/DangerZone.vue'
 import DangerRow from '@/components/danger/DangerRow.vue'
 import WorkspaceFieldsCard from '@/components/workspace/WorkspaceFieldsCard.vue'
+import ProjectShareCard from '@/components/project/ProjectShareCard.vue'
 
 const route = useRoute('/project/[id]/edit')
 const router = useRouter()
@@ -129,6 +130,7 @@ async function archive() {
         :workspace-id="project.workspaceId"
         :project-id="id"
       />
+      <ProjectShareCard :key="`share-${id}`" :project-id="id" />
 
       <DangerZone>
         <DangerRow

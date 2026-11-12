@@ -223,6 +223,20 @@ const en = {
     noGoals: 'No monthly goals are set.',
     footer: 'Read-only view, made with {app}.',
     homepage: '{app} website',
+    guest: {
+      hello: 'Hello {name}',
+      intro: 'Add to-dos for this project and tick them off when they are done.',
+      newTodo: 'New to-do',
+      newTodoPlaceholder: 'What needs doing?',
+      add: 'Add',
+      open: 'To do',
+      done: 'Done',
+      none: 'No to-dos yet.',
+      markDone: 'Mark “{title}” as done',
+      markOpen: 'Mark “{title}” as not done',
+      saveFailed: 'That was not saved. Check your connection and try again.',
+      footer: 'Made with {app}.',
+    },
   },
   client: {
     share: {
@@ -719,6 +733,24 @@ const en = {
     stopGroup: "Stop this group's timers",
   },
   project: {
+    share: {
+      title: 'Share with guests',
+      intro:
+        'A guest link shows this project’s to-dos. The guest can add to-dos and tick them done, without an account. Each to-do they add carries their name in the “Guest” field.',
+      guestName: 'Guest’s name',
+      guestNamePlaceholder: 'For example: Anna',
+      guestNameHint: 'The guest sees this name and cannot change it.',
+      fieldLabel: 'Guest',
+      create: 'Create link',
+      copy: 'Copy the link for {name}',
+      preview: 'See what your guest sees',
+      revokeFor: 'Turn off the link for {name}',
+      revokeMessage: 'The link for {name} stops working at once. The to-dos {name} added stay.',
+      full: 'This project has {max} guest links, the most it can have. Turn one off to make a new one.',
+      private:
+        'A guest sees only this project’s to-dos: never timed tasks, notes, time, rates or your other projects.',
+      error: 'Could not load the guest links.',
+    },
     name: 'Name',
     namePlaceholder: 'Project name',
     color: 'Color',
@@ -2085,6 +2117,21 @@ const de: typeof en = {
     noGoals: 'Es sind keine Monatsziele festgelegt.',
     footer: 'Nur zum Ansehen, erstellt mit {app}.',
     homepage: 'Website von {app}',
+    guest: {
+      hello: 'Hallo {name}',
+      intro: 'Füge To-dos für dieses Projekt hinzu und hake sie ab, wenn sie erledigt sind.',
+      newTodo: 'Neues To-do',
+      newTodoPlaceholder: 'Was ist zu tun?',
+      add: 'Hinzufügen',
+      open: 'Offen',
+      done: 'Erledigt',
+      none: 'Noch keine To-dos.',
+      markDone: '„{title}“ als erledigt markieren',
+      markOpen: '„{title}“ als nicht erledigt markieren',
+      saveFailed:
+        'Das wurde nicht gespeichert. Prüfe deine Verbindung und versuche es noch einmal.',
+      footer: 'Erstellt mit {app}.',
+    },
   },
   client: {
     share: {
@@ -2576,6 +2623,25 @@ const de: typeof en = {
     stopGroup: 'Die Timer dieser Gruppe stoppen',
   },
   project: {
+    share: {
+      title: 'Mit Gästen teilen',
+      intro:
+        'Ein Gast-Link zeigt die To-dos dieses Projekts. Der Gast kann To-dos hinzufügen und abhaken, ohne Konto. Jedes To-do, das er hinzufügt, trägt seinen Namen im Feld „Gast“.',
+      guestName: 'Name des Gasts',
+      guestNamePlaceholder: 'Zum Beispiel: Anna',
+      guestNameHint: 'Der Gast sieht diesen Namen und kann ihn nicht ändern.',
+      fieldLabel: 'Gast',
+      create: 'Link erstellen',
+      copy: 'Link für {name} kopieren',
+      preview: 'Ansehen, was dein Gast sieht',
+      revokeFor: 'Link für {name} abschalten',
+      revokeMessage:
+        'Der Link für {name} funktioniert sofort nicht mehr. Die To-dos, die {name} hinzugefügt hat, bleiben.',
+      full: 'Dieses Projekt hat {max} Gast-Links, mehr geht nicht. Schalte einen ab, um einen neuen zu erstellen.',
+      private:
+        'Ein Gast sieht nur die To-dos dieses Projekts: nie Aufgaben mit Zeiterfassung, Notizen, Zeiten, Stundensätze oder deine anderen Projekte.',
+      error: 'Die Gast-Links konnten nicht geladen werden.',
+    },
     name: 'Name',
     namePlaceholder: 'Projektname',
     color: 'Farbe',

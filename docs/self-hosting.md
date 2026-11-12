@@ -234,7 +234,7 @@ whose addresses are built in (`src/config/hosted.ts`). A build with only some
 of them offers only "use my own server", because a half-configured build
 fails later and much less clearly.
 
-Client share links need such a build. A link opens the `/share` page of the
+Client and project share links need such a build. A link opens the `/share` page of the
 web app your server lists first in `CORS_ALLOWED_ORIGINS`, and that page asks
 the API address the web app was built with. The hosted web app asks the
 hosted server, so it cannot show your server's links.

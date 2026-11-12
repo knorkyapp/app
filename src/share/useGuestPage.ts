@@ -1,0 +1,116 @@
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { hostedConfig } from '@/config/hosted'
+import { createLogger } from '@/utils/log'
+import { REFRESH_MS, type SharePageState } from './useSharePage'
+
+const log = createLogger('guest-page')
+
+/** The prefix of a project link's token; a client link's is `kns_`. */
+export const GUEST_TOKEN_PREFIX = 'knp_'
+
+export interface GuestTask {
+  id: string
+  title: string
+  done: boolean
+}
+
+/** What `GET /share/project` answers. */
+export interface GuestView {
+  project: string
+  color: string
+  guest: string
+  tasks: GuestTask[]
+}
+
+/** Open to-dos first, as the server sends them; a changed one moves. */
+function ordered(tasks: GuestTask[]): GuestTask[] {
+  return [...tasks.filter((t) => !t.done), ...tasks.filter((t) => t.done)]
+}
+
+/**
+ * The guest's page: the project's to-dos, adding one and ticking one. The
+ * token is what follows the `#` in the address and goes only in the calls'
+ * header. A failed write throws, for the page to say so; a link that stopped
+ * working turns the page into the "does not work" notice. `fetchImpl` is
+ * injectable for tests.
+ */
+export function useGuestPage(fetchImpl: typeof fetch = (...args) => fetch(...args)) {
+  const state = ref<SharePageState>('loading')
+  const view = ref<GuestView | null>(null)
+  const token = window.location.hash.slice(1)
+  const base = hostedConfig()?.apiUrl
+  let timer: ReturnType<typeof setInterval> | undefined
+
+  function stop(): void {
+    clearInterval(timer)
+    timer = undefined
+  }
+
+  function gone(): void {
+    state.value = 'gone'
+    view.value = null
+    stop()
+  }
+
+  async function call(path: string, init: RequestInit = {}): Promise<Response | null> {
+    if (!token || !base) {
+      gone()
+      return null
+    }
+    const headers: Record<string, string> = { Authorization: `Bearer ${token}` }
+    if (init.body) headers['Content-Type'] = 'application/json'
+    const answer = await fetchImpl(`${base}${path}`, { ...init, headers })
+    if (answer.status === 404 && path === '/share/project') {
+      gone()
+      return null
+    }
+    if (!answer.ok) throw new Error(`status ${answer.status}`)
+    return answer
+  }
+
+  async function load(): Promise<void> {
+    try {
+      const answer = await call('/share/project')
+      if (!answer) return
+      const shown = (await answer.json()) as GuestView
+      view.value = { ...shown, tasks: ordered(shown.tasks) }
+      state.value = 'ready'
+    } catch (err) {
+      log.warn('could not load the page', String(err))
+      // what the page already shows stays; a refresh tries again
+      if (!view.value) state.value = 'failed'
+    }
+  }
+
+  /** Adds a to-do on top of the open ones. Throws when it was not saved. */
+  async function add(title: string): Promise<void> {
+    const answer = await call('/share/project/tasks', {
+      method: 'POST',
+      body: JSON.stringify({ title }),
+    })
+    if (!answer || !view.value) return
+    const { task } = (await answer.json()) as { task: GuestTask }
+    view.value = { ...view.value, tasks: [task, ...view.value.tasks] }
+  }
+
+  /** Ticks a to-do done or open again. Throws when it was not saved. */
+  async function setDone(id: string, done: boolean): Promise<void> {
+    const answer = await call(`/share/project/tasks/${encodeURIComponent(id)}/done`, {
+      method: 'PUT',
+      body: JSON.stringify({ done }),
+    })
+    if (!answer || !view.value) return
+    const tasks = view.value.tasks.map((t) => (t.id === id ? { ...t, done } : t))
+    view.value = { ...view.value, tasks: ordered(tasks) }
+  }
+
+  onMounted(() => {
+    void load()
+    timer = setInterval(() => {
+      if (!document.hidden) void load()
+    }, REFRESH_MS)
+  })
+  onBeforeUnmount(stop)
+
+  return { state, view, load, add, setDone }
+}
