@@ -5,6 +5,8 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+## 0.9.0 — 2026-11-12
+
 - A project can now have guest links. Each link names one guest, who sees the
   project's to-dos, adds new ones, renames them and ticks them done, without
   an account. Every to-do a guest adds is yours and carries their name in the
