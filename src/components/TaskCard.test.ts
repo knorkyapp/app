@@ -5,7 +5,6 @@ import { DONE_FOLD_MS, DONE_HOLD_MS } from '@/utils/doneTransition'
 import { __resetIsPhone, PHONE_MAX_WIDTH } from '@/composables/useIsPhone'
 import { drag } from '@/composables/testing/pointer'
 import TaskCard from './TaskCard.vue'
-import TASK_CARD_SOURCE from './TaskCard.vue?raw'
 import type { Tag, Task } from '@/domain/types'
 
 beforeEach(() => setActivePinia(createPinia()))
@@ -378,9 +377,16 @@ describe('TaskCard of a to-do', () => {
 })
 
 describe('TaskCard focus ring', () => {
-  // jsdom computes no scoped styles, so the rule is read from the source
+  // jsdom computes no scoped styles, so the rule is read from the card's
+  // shared styles (task/cardBase.css)
   it('draws the keyboard focus with the shared focus-ring token', () => {
-    const rule = /\.task:focus-visible\s*\{([^}]*)\}/.exec(TASK_CARD_SOURCE)?.[1] ?? ''
+    const { readFileSync } = (
+      globalThis as unknown as {
+        process: { getBuiltinModule(id: 'node:fs'): { readFileSync(p: string, e: 'utf8'): string } }
+      }
+    ).process.getBuiltinModule('node:fs')
+    const css = readFileSync('src/components/task/cardBase.css', 'utf8')
+    const rule = /\.task:focus-visible\s*\{([^}]*)\}/.exec(css)?.[1] ?? ''
     expect(rule).toContain('var(--focus-ring)')
   })
 })

@@ -28,7 +28,7 @@ function ordered(tasks: GuestTask[]): GuestTask[] {
 }
 
 /**
- * The guest's page: the project's to-dos, adding one and ticking one. The
+ * The guest's page: the project's to-dos, adding, renaming and ticking one. The
  * token is what follows the `#` in the address and goes only in the calls'
  * header. A failed write throws, for the page to say so; a link that stopped
  * working turns the page into the "does not work" notice. `fetchImpl` is
@@ -93,6 +93,18 @@ export function useGuestPage(fetchImpl: typeof fetch = (...args) => fetch(...arg
     view.value = { ...view.value, tasks: [task, ...view.value.tasks] }
   }
 
+  /** A to-do's new title, as the server stored it. Throws when it was not saved. */
+  async function rename(id: string, title: string): Promise<void> {
+    const answer = await call(`/share/project/tasks/${encodeURIComponent(id)}/title`, {
+      method: 'PUT',
+      body: JSON.stringify({ title }),
+    })
+    if (!answer || !view.value) return
+    const { task } = (await answer.json()) as { task: { title: string } }
+    const tasks = view.value.tasks.map((t) => (t.id === id ? { ...t, title: task.title } : t))
+    view.value = { ...view.value, tasks }
+  }
+
   /** Ticks a to-do done or open again. Throws when it was not saved. */
   async function setDone(id: string, done: boolean): Promise<void> {
     const answer = await call(`/share/project/tasks/${encodeURIComponent(id)}/done`, {
@@ -112,5 +124,5 @@ export function useGuestPage(fetchImpl: typeof fetch = (...args) => fetch(...arg
   })
   onBeforeUnmount(stop)
 
-  return { state, view, load, add, setDone }
+  return { state, view, load, add, rename, setDone }
 }

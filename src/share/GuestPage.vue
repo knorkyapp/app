@@ -10,7 +10,7 @@ import { useGuestPage, type GuestTask } from './useGuestPage'
 // add one, and a checkbox on each. The guest's name is set by the link; the
 // page only greets them with it.
 const { t } = useI18n()
-const { state, view, load, add, setDone } = useGuestPage()
+const { state, view, load, add, rename, setDone } = useGuestPage()
 
 const title = ref('')
 const adding = ref(false)
@@ -39,18 +39,22 @@ async function submit(): Promise<void> {
   }
 }
 
-async function toggle(task: GuestTask): Promise<void> {
+/** Runs a change of one to-do, one at a time per to-do; a failure says so. */
+async function change(task: GuestTask, work: () => Promise<void>): Promise<void> {
   if (busy.value.has(task.id)) return
   busy.value = new Set([...busy.value, task.id])
   problem.value = null
   try {
-    await setDone(task.id, !task.done)
+    await work()
   } catch {
     problem.value = t('share.guest.saveFailed')
   } finally {
     busy.value = new Set([...busy.value].filter((id) => id !== task.id))
   }
 }
+
+const toggle = (task: GuestTask) => change(task, () => setDone(task.id, !task.done))
+const retitle = (task: GuestTask, title: string) => change(task, () => rename(task.id, title))
 </script>
 
 <template>
@@ -110,6 +114,7 @@ async function toggle(task: GuestTask): Promise<void> {
         :busy="busy"
         test="guest-open"
         @toggle="toggle"
+        @rename="retitle"
       />
       <GuestTodos
         :title="$t('share.guest.done')"
@@ -117,6 +122,7 @@ async function toggle(task: GuestTask): Promise<void> {
         :busy="busy"
         test="guest-done"
         @toggle="toggle"
+        @rename="retitle"
       />
 
       <p class="muted foot">{{ $t('share.guest.footer', { app: APP_NAME }) }}</p>

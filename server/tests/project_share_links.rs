@@ -1,7 +1,7 @@
 //! Project share links: the owner makes a link for a named guest, and the
 //! guest sees the project's to-dos, adds new ones and ticks them done without
 //! an account. Every task is the owner's, and the guest's name lands in the
-//! project's "Guest" task field.
+//! project's "Author" task field.
 
 mod common;
 
@@ -116,7 +116,7 @@ impl Guest {
     }
 
     async fn create_as(&self, token: &str, project: &str, guest: &str) -> (StatusCode, Value) {
-        let body = json!({"project_id": project, "guest_name": guest, "field_label": "Guest"});
+        let body = json!({"project_id": project, "guest_name": guest, "field_label": "Author"});
         self.send(Method::POST, LINKS, token, Some(&body)).await
     }
 
@@ -143,6 +143,12 @@ impl Guest {
     async fn tick(&self, token: &str, task: &str, done: bool) -> StatusCode {
         let path = format!("/share/project/tasks/{task}/done");
         let body = json!({ "done": done });
+        self.send(Method::PUT, &path, token, Some(&body)).await.0
+    }
+
+    async fn rename(&self, token: &str, task: &str, title: &str) -> StatusCode {
+        let path = format!("/share/project/tasks/{task}/title");
+        let body = json!({ "title": title });
         self.send(Method::PUT, &path, token, Some(&body)).await.0
     }
 
@@ -194,7 +200,7 @@ async fn the_first_link_makes_the_guest_field_and_later_links_share_it() {
     g.link("Ben").await;
     let fields = g.fields().await;
     assert_eq!(fields.len(), 1, "{fields:?}");
-    assert_eq!(fields[0]["label"], "Guest");
+    assert_eq!(fields[0]["label"], "Author");
     assert_eq!(fields[0]["type"], "text");
     assert_eq!(fields[0]["client_id"], Value::Null);
     // written through the apps' write path, so it syncs and says who made it
@@ -294,6 +300,37 @@ async fn a_guest_ticks_the_projects_todos_and_nothing_else() {
         );
         if let Some(row) = g.h.row("tasks", task).await {
             assert_eq!(row["done"], 0, "{task}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_guest_renames_the_projects_todos_and_nothing_else() {
+    let g = Guest::start("guest-rename").await;
+    let link = g.link("Anna").await;
+    assert_eq!(
+        g.rename(&link.token, &g.todo, "  Buy compost ").await,
+        StatusCode::OK
+    );
+    let task = g.h.row("tasks", &g.todo).await.unwrap();
+    assert_eq!(task["title"], "Buy compost");
+    assert_eq!(
+        g.h.log("tasks", &g.todo).await.last().unwrap()["device_id"],
+        "guest-link"
+    );
+
+    assert_eq!(
+        g.rename(&link.token, &g.todo, "   ").await,
+        StatusCode::BAD_REQUEST
+    );
+    for task in [&g.timed, &g.other_todo, &new_id("nothing")] {
+        assert_eq!(
+            g.rename(&link.token, task, "Taken over").await,
+            StatusCode::NOT_FOUND,
+            "{task}"
+        );
+        if let Some(row) = g.h.row("tasks", task).await {
+            assert_ne!(row["title"], "Taken over", "{task}");
         }
     }
 }

@@ -13,7 +13,7 @@ import ProjectShareLinkItem from './ProjectShareLinkItem.vue'
 
 // A project's page in the app: links for guests, each with the guest's name.
 // A guest sees the project's to-dos, adds new ones and ticks them done,
-// without an account; their name goes into the project's "Guest" field.
+// without an account; their name goes into the project's "Author" field.
 // Signed out there is nothing here: only a synced account's data is on the
 // server.
 const props = defineProps<{ projectId: string }>()
