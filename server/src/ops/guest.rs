@@ -15,7 +15,7 @@ use super::error::OpError;
 use super::tasks;
 use super::writes::Writer;
 use crate::capabilities::Capabilities;
-use crate::project_share_links::Found;
+use crate::project_share_links::{guest_field, Found};
 use crate::schema::Columns;
 
 /// The most to-dos the page lists, done ones last.
@@ -126,7 +126,9 @@ pub async fn add(
     })
 }
 
-/// Writes the guest's name into the link's field of to-do `task_id`.
+/// Writes the guest's name into to-do `task_id`: into the link's field while
+/// it is still one of the project's, else into the field a newer link made
+/// after the owner deleted it; nowhere when the project has none.
 async fn sign(
     pool: &PgPool,
     (columns, default): (&Columns, &Capabilities),
@@ -134,7 +136,7 @@ async fn sign(
     task_id: &str,
 ) -> Result<(), OpError> {
     let mut tx = pool.begin().await?;
-    let live = sqlx::query_scalar!(
+    let own = sqlx::query_scalar!(
         "SELECT id FROM task_fields
          WHERE user_id = $1 AND id = $2 AND project_id = $3 AND deleted_at IS NULL",
         link.user_id,
@@ -143,19 +145,23 @@ async fn sign(
     )
     .fetch_optional(&mut *tx)
     .await?;
-    if live.is_none() {
-        return Ok(());
-    }
+    let field = match own {
+        Some(id) => id,
+        None => match guest_field(&mut tx, &link.user_id, &link.project_id).await? {
+            Some(id) => id,
+            None => return Ok(()),
+        },
+    };
     let now = iso(Utc::now());
     let mut writer = Writer::new(&link.user_id, Channel::Guest, columns, default);
     writer
         .put(
             &mut tx,
             "task_field_values",
-            &format!("{task_id}:{}", link.field_id),
+            &format!("{task_id}:{field}"),
             json!({
                 "task_id": task_id,
-                "field_id": link.field_id,
+                "field_id": field,
                 "value": Value::String(link.guest_name.clone()).to_string(),
                 "created_at": now,
                 "updated_at": now,
