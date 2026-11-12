@@ -219,4 +219,40 @@ async fn a_task_field_of_a_missing_client_or_project_is_409() {
     assert_eq!(kept["project_id"], json!(project));
     let kept = h.row("task_fields", &of_client).await.expect("kept");
     assert_eq!(kept["client_id"], json!(client));
+
+    // A field never belongs to a client and a project at once: not by a PUT,
+    // and not by a PATCH that gives a client's field a project too.
+    let of_both = new_id("field");
+    let results = h
+        .upload_ok(
+            &device,
+            json!([
+                field(
+                    7,
+                    &of_both,
+                    json!({ "client_id": client, "project_id": project })
+                ),
+                patch(
+                    8,
+                    "task_fields",
+                    &of_client,
+                    json!({ "project_id": project })
+                ),
+                patch(
+                    9,
+                    "task_fields",
+                    &of_project,
+                    json!({ "project_id": new_id("gone") })
+                ),
+            ]),
+        )
+        .await;
+    assert_eq!(results[0]["status"], json!("rejected"));
+    assert_eq!(results[0]["code"], json!(400));
+    assert_eq!(results[1]["status"], json!("rejected"));
+    assert_eq!(results[1]["code"], json!(400));
+    assert_eq!(results[2], missing_parent());
+    assert!(h.row("task_fields", &of_both).await.is_none());
+    let unchanged = h.row("task_fields", &of_client).await.expect("kept");
+    assert_eq!(unchanged["project_id"], Value::Null);
 }

@@ -19,7 +19,7 @@ export interface FieldPlace {
  * the caller to show.
  */
 export const useTaskFieldsStore = defineStore('taskFields', () => {
-  const allItems = ref<TaskField[]>([]) // by workspace, then order
+  const allItems = ref<TaskField[]>([]) // by workspace, then order within each place
   const lookup = ref<Map<string, TaskField>>(new Map())
 
   // Called from many places without waiting (on mount, after sync): a failed

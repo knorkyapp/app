@@ -226,8 +226,8 @@ export async function setTaskFieldValue(
  * The tasks with a text or multi-line field whose value holds `query`, for
  * the task search. A selection holds an option id, nothing a person types, and
  * a removed field's values are shown nowhere, so neither is searched; nor is
- * the value of a client's or project's field on a task that has since moved
- * away from it, which the task no longer shows. Matched
+ * the value of a workspace's, client's or project's field on a task that has
+ * since moved away from it, which the task no longer shows. Matched
  * here, not in SQL: SQLite's LOWER knows no umlauts, LIKE reads % and _ as
  * wildcards, and the stored value is JSON, not the text itself.
  */
@@ -240,6 +240,7 @@ export async function taskIdsWithFieldText(ctx: SqlContext, query: string): Prom
      JOIN tasks t ON t.id = v.task_id
      JOIN projects p ON p.id = t.project_id
      WHERE v.deleted_at IS NULL AND f.deleted_at IS NULL AND f.type IN ('text', 'textarea')
+       AND f.workspace_id = p.workspace_id
        AND (f.project_id IS NULL OR f.project_id = p.id)
        AND (f.client_id IS NULL OR f.client_id IS p.client_id)`,
   )

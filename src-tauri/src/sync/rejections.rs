@@ -441,7 +441,7 @@ pub fn withdraw_conflicts(
 
 /// `(table, foreign-key column, parent table)` for every foreign key the
 /// schema declares between synced tables (`src/storage/schema.sql`).
-const FOREIGN_KEYS: [(&str, &str, &str); 18] = [
+const FOREIGN_KEYS: [(&str, &str, &str); 20] = [
     ("clients", "workspace_id", "workspaces"),
     ("client_goals", "client_id", "clients"),
     ("projects", "workspace_id", "workspaces"),
@@ -454,6 +454,8 @@ const FOREIGN_KEYS: [(&str, &str, &str); 18] = [
     ("task_tags", "task_id", "tasks"),
     ("task_tags", "tag_id", "tags"),
     ("task_fields", "workspace_id", "workspaces"),
+    ("task_fields", "client_id", "clients"),
+    ("task_fields", "project_id", "projects"),
     ("task_field_values", "task_id", "tasks"),
     ("task_field_values", "field_id", "task_fields"),
     ("saved_views", "workspace_id", "workspaces"),
@@ -570,6 +572,36 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let opened = db::open(dir.path().join("z.db")).await.unwrap();
         (dir, opened)
+    }
+
+    #[tokio::test]
+    async fn the_foreign_keys_are_every_one_the_schema_declares() {
+        let (_dir, opened) = open_db().await;
+        let conn = opened.db.writer().await.unwrap();
+        let mut declared: Vec<(String, String, String)> = Vec::new();
+        for table in crate::sync::schema::SYNCED_TABLES {
+            let mut stmt = conn
+                .prepare("SELECT \"from\", \"table\" FROM pragma_foreign_key_list(?1)")
+                .unwrap();
+            let keys = stmt
+                .query_map([table], |r| {
+                    Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+                })
+                .unwrap();
+            for key in keys {
+                let (column, parent) = key.unwrap();
+                if crate::sync::schema::SYNCED_TABLES.contains(&parent.as_str()) {
+                    declared.push((table.to_string(), column, parent));
+                }
+            }
+        }
+        let mut listed: Vec<(String, String, String)> = FOREIGN_KEYS
+            .iter()
+            .map(|(t, c, p)| (t.to_string(), c.to_string(), p.to_string()))
+            .collect();
+        declared.sort();
+        listed.sort();
+        assert_eq!(listed, declared);
     }
 
     /// A workspace with a rate, so a snapshot shows a non-default value.
