@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import type { Break } from '@/domain/types'
 import { breakMsInRange } from './breakTime'

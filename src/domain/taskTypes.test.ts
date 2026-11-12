@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_TASK_TYPE, TASK_TYPES, isTaskType, tracksTime } from './taskTypes'
 

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import { createMemoryAdapter } from './memoryAdapter'
 import type { Clock, IdGen } from './Repository'

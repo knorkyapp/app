@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import { ISSUES_PANEL_ID, PANEL_REGISTRY, resolvePanel } from './registry'
 

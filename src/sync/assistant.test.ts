@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { API_DEVICE_ID, ASSISTANT_DEVICE_ID, changeAuthorKey, elsewhereLabelKey } from './assistant'
 

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import { filterEntries } from './filter'
 import { buildMetaIndex } from './meta'

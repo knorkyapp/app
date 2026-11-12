@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import type { DatabaseSync } from 'node:sqlite'
 import { openFakePowerSync } from './testing/fakePowerSync'

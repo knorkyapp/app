@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import type { ChangeRecord } from '@/sync/api'
 import { fieldValueRecords } from './fieldValueHistory'

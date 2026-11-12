@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import { fetchLinearStatuses, LINEAR_BATCH } from './linearStatuses'
 import type { LinearAccess } from './linearAccess'

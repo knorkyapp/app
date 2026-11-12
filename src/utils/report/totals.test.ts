@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import { accumulate } from './totals'
 import { buildMetaIndex } from './meta'

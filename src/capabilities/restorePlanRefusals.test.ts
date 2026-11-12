@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
 import type { Rejection } from '@/sync/rejections'
 import { planRefusalsToRestore, restorePlanRefusals } from './restorePlanRefusals'

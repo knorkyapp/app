@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import type { Client, Project, Tag, Task, TimeEntry } from '@/domain/types'
 import { createTestSqlRepository } from '@/storage/sql/testing/testRepository'

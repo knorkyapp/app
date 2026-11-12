@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import { i18n, LOCALES } from '@/i18n'
 import {

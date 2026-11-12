@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect, vi } from 'vitest'
 import { IssueApiError, type IssueDetail, type IssueProvider } from '@/integrations/issues/types'
 import { createIssueLinkResolver } from './issueLinkResolver'

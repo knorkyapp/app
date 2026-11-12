@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { InvoiceDraft } from '@/integrations/invoicing/types'
 import { offeredProviders, providerFor } from '@/integrations/invoicing/registry'

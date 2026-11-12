@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import serverCases from '../../server/tests/fixtures/editable-set.json'
 import {

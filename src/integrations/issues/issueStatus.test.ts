@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import { githubState, githubStatus, linearStatus } from './issueStatus'
 

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import { buildMonthReport, type TaskMeta } from './monthReport'
 import type { TimeEntry } from '@/domain/types'
