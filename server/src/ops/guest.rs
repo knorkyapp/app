@@ -1,6 +1,6 @@
 //! What a guest's project link can read and do: the project's to-dos, a new
-//! to-do, and done or open again. Never a timed task, never a rename or a
-//! delete. Every write is the owner's, made through `tasks` as the guest
+//! to-do, a to-do's new title, and done or open again. Never a timed task,
+//! never a delete. Every write is the owner's, made through `tasks` as the guest
 //! link's pseudo-device ([`Channel::Guest`]), so the app's rules, the plan's
 //! limits and sync all hold.
 
@@ -173,14 +173,8 @@ async fn sign(
     Ok(())
 }
 
-/// Marks a to-do of the link's project done or open again.
-pub async fn set_done(
-    pool: &PgPool,
-    (columns, default): (&Columns, &Capabilities),
-    link: &Found,
-    task_id: &str,
-    done: bool,
-) -> Result<(), OpError> {
+/// `Ok` when `task_id` is a live to-do of the link's project.
+async fn own_todo(pool: &PgPool, link: &Found, task_id: &str) -> Result<(), OpError> {
     let todo = sqlx::query_scalar!(
         "SELECT id FROM tasks
          WHERE user_id = $1 AND id = $2 AND project_id = $3 AND deleted_at IS NULL
@@ -192,9 +186,43 @@ pub async fn set_done(
     )
     .fetch_optional(pool)
     .await?;
-    if todo.is_none() {
-        return Err(OpError::NotFound("task"));
-    }
+    todo.map(|_| ()).ok_or(OpError::NotFound("task"))
+}
+
+/// A new title for a to-do of the link's project.
+pub async fn rename(
+    pool: &PgPool,
+    (columns, default): (&Columns, &Capabilities),
+    link: &Found,
+    task_id: &str,
+    title: &str,
+) -> Result<String, OpError> {
+    own_todo(pool, link, task_id).await?;
+    let renamed = tasks::rename(
+        pool,
+        columns,
+        default,
+        &link.user_id,
+        Channel::Guest,
+        task_id,
+        title,
+    )
+    .await?;
+    Ok(renamed["task"]["title"]
+        .as_str()
+        .unwrap_or_default()
+        .to_string())
+}
+
+/// Marks a to-do of the link's project done or open again.
+pub async fn set_done(
+    pool: &PgPool,
+    (columns, default): (&Columns, &Capabilities),
+    link: &Found,
+    task_id: &str,
+    done: bool,
+) -> Result<(), OpError> {
+    own_todo(pool, link, task_id).await?;
     tasks::set_done(
         pool,
         columns,

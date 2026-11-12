@@ -134,6 +134,7 @@ pub fn router(state: AppState) -> Router {
         .route("/share/project", get(guest_view::view))
         .route("/share/project/tasks", post(guest_view::add))
         .route("/share/project/tasks/{id}/done", put(guest_view::set_done))
+        .route("/share/project/tasks/{id}/title", put(guest_view::rename))
         .route("/sync/status", get(status::status))
         .route("/sync/token", get(sync_token::token))
         .route("/sync/history", get(history::history))

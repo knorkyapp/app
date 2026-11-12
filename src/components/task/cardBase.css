@@ -1,0 +1,75 @@
+/* The look every task card shares: a row of one fixed height between two
+   full-height lanes (lane.css), with the title's rename pencil and the done
+   lane's tick brought forward on hover or focus. TaskCard (the app's list) and
+   GuestTaskCard (a guest's to-dos) both use it; each adds its own states. */
+/* the list moves the focus between cards with the arrow keys (useTaskListKeys) */
+.task:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+/* the title's rename pencil (TaskTitle) shows with the card's hover or focus */
+.task:hover :deep(.rename),
+.task:focus-within :deep(.rename) {
+  opacity: 1;
+}
+/* One fixed height for every card: the title, and under it the tag line when
+   there is one (TaskTitle) — without it the title sits in the middle. Nothing
+   inside may wrap, except the rename editor, which grows the row by `--grow`
+   (set from JS, so the height has two real endpoints and can be animated) and
+   gives it back on exit. */
+.task {
+  --c: var(--primary); /* project color, overridden inline */
+  --row-h: 48px;
+  /* A lane's width (lane.css). A group head's play sits one lane in, after the
+     group's own, so a child indented one lane per level has its play right
+     below the head's. */
+  --lane-w: 44px;
+  --row-gap: var(--space-2);
+  --grow: 0px;
+  position: relative;
+  height: calc(var(--row-h) + var(--grow));
+  margin-left: calc(var(--depth, 0) * var(--lane-w));
+  padding: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  /* transition: in task/cardSwipe.css, with the swipe's */
+}
+/* No horizontal padding: a full-height lane sits flush to either edge, clipped
+   to the card's rounded corners here rather than by the card, which leaves the
+   card free to show the group's fold chip on its bottom border. */
+.card-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--row-gap);
+  /* the whole card, whatever layout the list gives the card itself */
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+  border-radius: calc(var(--radius) - 1px);
+}
+.task:hover {
+  border-color: color-mix(in srgb, var(--c) 35%, var(--border));
+}
+/* The lanes are targets of their own: hovering one lifts the card's border but
+   not its surface, so only the lane itself lights up. */
+.task:hover:not(:has(.lane:hover)) {
+  background: var(--surface-hover);
+}
+/* the done lane's ghosted tick comes forward with the card */
+.task:hover :deep(.done-lane svg),
+.task:focus-within :deep(.done-lane svg) {
+  opacity: 1;
+}
+/* a phone: a shorter row, and narrower strips leave the title the room */
+@media (max-width: 640px) {
+  .task {
+    --row-h: 44px;
+    --lane-w: 36px;
+    --row-gap: var(--space-1);
+  }
+}

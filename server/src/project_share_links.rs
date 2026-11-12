@@ -2,7 +2,7 @@
 //! sees its to-dos, adds new ones and ticks them done without an account.
 //! Each link names its guest. Tasks a guest adds are the owner's, written
 //! through the apps' own write path (`crate::ops::guest`), with the guest's
-//! name in a "Guest" task field of the project.
+//! name in an "Author" task field of the project.
 //!
 //! A token is `knp_` and 40 random letters and digits: never a client link's
 //! `kns_`, nor an API key. Like a client link's, it is matched by its SHA-256

@@ -20,12 +20,16 @@ function answer(status: number, body?: unknown) {
   return { ok: status < 400, status, json: async () => body } as Response
 }
 
-/** The server: the view, a new task echoing its title, and done or open. */
+/** The server: the view, a new task echoing its title, a rename, and done or open. */
 function server() {
   fetchMock.mockImplementation(async (_url: string, init: RequestInit) => {
     if (init.method === 'POST') {
       const { title } = JSON.parse(String(init.body)) as { title: string }
       return answer(200, { task: { id: 'new', title, done: false } })
+    }
+    if (init.method === 'PUT' && _url.endsWith('/title')) {
+      const { title } = JSON.parse(String(init.body)) as { title: string }
+      return answer(200, { task: { title: title.trim() } })
     }
     if (init.method === 'PUT') return answer(200, {})
     return answer(200, VIEW)
@@ -39,7 +43,7 @@ async function mountPage() {
 }
 
 const titles = (wrapper: ReturnType<typeof mount>, list: string) =>
-  wrapper.findAll(`[data-test="${list}"] [data-test="guest-todo-title"]`).map((t) => t.text())
+  wrapper.findAll(`[data-test="${list}"] [data-test="task-title"]`).map((t) => t.text())
 
 describe('GuestPage', () => {
   beforeEach(() => {
@@ -82,9 +86,9 @@ describe('GuestPage', () => {
   it('ticks a to-do done and moves it to the done list', async () => {
     server()
     const wrapper = await mountPage()
-    const check = wrapper.get('[data-test="guest-open"] [data-test="guest-todo-check"]')
-    expect(check.attributes('aria-label')).toBe('Mark “Buy soil” as done')
-    await check.trigger('change')
+    const done = wrapper.get('[data-test="guest-open"] [data-test="done"]')
+    expect(done.attributes('aria-label')).toBe('Mark done')
+    await done.trigger('click')
     await flushPromises()
     const put = fetchMock.mock.calls.find(([, init]) => init.method === 'PUT')!
     expect(put[0]).toMatch(/\/share\/project\/tasks\/t1\/done$/)
@@ -93,11 +97,25 @@ describe('GuestPage', () => {
     expect(titles(wrapper, 'guest-done')).toEqual(['Buy soil', 'Plant roses'])
   })
 
+  it('renames a to-do from its pencil, and keeps the name the server stored', async () => {
+    server()
+    const wrapper = await mountPage()
+    await wrapper.get('[data-test="guest-open"] [data-test="rename-task"]').trigger('click')
+    const field = wrapper.get('[data-test="edit-title"]')
+    await field.setValue('  Buy compost ')
+    await field.trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    const put = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/title'))!
+    expect(put[0]).toMatch(/\/share\/project\/tasks\/t1\/title$/)
+    expect(JSON.parse(put[1].body)).toEqual({ title: 'Buy compost' })
+    expect(titles(wrapper, 'guest-open')).toEqual(['Buy compost'])
+  })
+
   it('says so when a change was not saved, and keeps the list as it was', async () => {
     server()
     const wrapper = await mountPage()
     fetchMock.mockResolvedValue(answer(500, {}))
-    await wrapper.get('[data-test="guest-open"] [data-test="guest-todo-check"]').trigger('change')
+    await wrapper.get('[data-test="guest-open"] [data-test="done"]').trigger('click')
     await flushPromises()
     expect(wrapper.get('[data-test="guest-problem"]').text()).toContain('not saved')
     expect(titles(wrapper, 'guest-open')).toEqual(['Buy soil'])
