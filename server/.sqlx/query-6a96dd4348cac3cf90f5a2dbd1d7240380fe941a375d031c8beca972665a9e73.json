@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE project_share_links SET last_viewed_at = now()\n         WHERE id = $1 AND (last_viewed_at IS NULL OR last_viewed_at < now() - interval '1 minute')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6a96dd4348cac3cf90f5a2dbd1d7240380fe941a375d031c8beca972665a9e73"
+}

@@ -1,0 +1,76 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, user_id, project_id, guest_name, field_id\n         FROM project_share_links WHERE token_hash = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "project_share_links",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "user_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "project_share_links",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "project_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "project_share_links",
+            "name": "project_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "guest_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "project_share_links",
+            "name": "guest_name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "field_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "project_share_links",
+            "name": "field_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "97f5943e65e3a6e477d5aa649bbad4e6a778b9ac1d5e398d069cc617646d176e"
+}
