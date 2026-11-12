@@ -272,7 +272,9 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
   const taskFields = createMemoryTaskFields(clock, ids, (taskId) => {
     const task = tasks.get(taskId)
     const project = task ? projects.get(task.projectId) : undefined
-    return project ? { projectId: project.id, clientId: project.clientId } : null
+    return project
+      ? { workspaceId: project.workspaceId, projectId: project.id, clientId: project.clientId }
+      : null
   })
   const agentWork = new Map<string, StoredAgentWork>()
 

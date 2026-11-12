@@ -211,9 +211,9 @@ export interface Repository {
   // soft delete (the row survives so sync can express it); drops its task_tags rows
   deleteTag(id: string): Promise<void>
 
-  // task fields: a workspace's task template, and each task's values
+  // task fields: the task templates of a workspace, a client or a project, and each task's values
   listAllTaskFields(): Promise<TaskField[]> // not deleted; by workspace, then order
-  createTaskField(input: NewTaskField): Promise<TaskField> // after the workspace's last field
+  createTaskField(input: NewTaskField): Promise<TaskField> // after the last field of its place
   // Same baseline contract as `updateTask`. Label and options only: the type is fixed.
   updateTaskField(field: TaskField, baseline: TaskField): Promise<TaskField>
   // swaps with the neighbour in its workspace; nothing at either end

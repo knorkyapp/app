@@ -28,7 +28,9 @@ export interface MemoryTaskFields {
 }
 
 /** Where a task sits, for which client's and project's fields it shows. */
-export type TaskPlace = (taskId: string) => { projectId: string; clientId: string | null } | null
+export type TaskPlace = (
+  taskId: string,
+) => { workspaceId: string; projectId: string; clientId: string | null } | null
 
 /** Same workspace, client and project: the fields one place numbers. */
 const samePlace = (a: TaskField, b: TaskField) =>
@@ -141,6 +143,7 @@ export function createMemoryTaskFields(
           field?.deletedAt === null &&
           (field.type === 'text' || field.type === 'textarea') &&
           place !== null &&
+          field.workspaceId === place.workspaceId &&
           (field.projectId === null || field.projectId === place.projectId) &&
           (field.clientId === null || field.clientId === place.clientId) &&
           v.value.toLowerCase().includes(q)
