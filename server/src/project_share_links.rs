@@ -198,8 +198,8 @@ pub async fn create(
 }
 
 /// The live field of the project's oldest link whose field is still a live
-/// field of the project, if any.
-async fn guest_field(
+/// field of the project, if any: where a guest's name goes.
+pub(crate) async fn guest_field(
     conn: &mut PgConnection,
     user: &str,
     project_id: &str,

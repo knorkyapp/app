@@ -257,6 +257,27 @@ async fn a_todo_is_still_added_once_the_owner_deleted_the_guest_field() {
 }
 
 #[tokio::test]
+async fn an_older_link_signs_into_the_field_a_newer_link_made() {
+    let g = Guest::start("guest-new-field").await;
+    let old = g.link("Anna").await;
+    let first = g.fields().await[0]["id"].as_str().unwrap().to_string();
+    g.h.upload_ok(&g.device, json!([delete(1, "task_fields", &first)]))
+        .await;
+    g.link("Ben").await;
+    let fields = g.fields().await;
+    assert_eq!(fields.len(), 1, "{fields:?}");
+    let second = fields[0]["id"].as_str().unwrap().to_string();
+    assert_ne!(first, second);
+
+    let (_, answer) = g.add(&old.token, "Prune").await;
+    let id = answer["task"]["id"].as_str().unwrap();
+    let value =
+        g.h.row("task_field_values", &format!("{id}:{second}"))
+            .await;
+    assert_eq!(value.expect("Anna's name")["value"], "\"Anna\"");
+}
+
+#[tokio::test]
 async fn a_guest_ticks_the_projects_todos_and_nothing_else() {
     let g = Guest::start("guest-tick").await;
     let link = g.link("Anna").await;
