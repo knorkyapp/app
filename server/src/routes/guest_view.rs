@@ -5,8 +5,11 @@
 //!   and its to-dos (`crate::ops::guest`).
 //! - `POST /share/project/tasks` with `{"title"}`: a new to-do; `400` for a
 //!   bad title.
-//! - `PUT /share/project/tasks/{id}/done` with `{"done": true|false}`; `404`
-//!   for a task that is not a to-do of the project.
+//! - `PUT /share/project/tasks/{id}/title` with `{"title"}`: a to-do's new
+//!   title; `400` for a bad title.
+//! - `PUT /share/project/tasks/{id}/done` with `{"done": true|false}`.
+//!
+//! Both answer `404` for a task that is not a to-do of the project.
 //!
 //! Every link that does not work answers the same `404`: unknown, revoked,
 //! for a deleted or archived project, or of an account whose plan has no
@@ -202,6 +205,39 @@ pub async fn set_done(
             StatusCode::OK,
             json!({ "task": { "id": task_id, "done": done } }),
         ),
+        Err(err) => op_error(err),
+    }
+}
+
+pub async fn rename(
+    State(state): State<AppState>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    Path(task_id): Path<String>,
+    body: Bytes,
+) -> Response {
+    let link = match link(&state, peer, &headers).await {
+        Ok(link) => link,
+        Err(refused) => return refused,
+    };
+    let Some(title) = object(&body).and_then(|b| b.get("title")?.as_str().map(str::to_string))
+    else {
+        return error(StatusCode::BAD_REQUEST, "title is required");
+    };
+    match guest::open_project(&state.pool, &link).await {
+        Ok(Some(_)) => {}
+        Ok(None) => return gone(),
+        Err(err) => return internal(&err),
+    }
+    let env = (&*state.columns, &*state.default_capabilities);
+    match guest::rename(&state.pool, env, &link, &task_id, &title).await {
+        Ok(title) => answer(
+            StatusCode::OK,
+            json!({ "task": { "id": task_id, "title": title } }),
+        ),
+        Err(OpError::Refused(sentence)) if sentence.starts_with("The title") => {
+            error(StatusCode::BAD_REQUEST, &sentence)
+        }
         Err(err) => op_error(err),
     }
 }
