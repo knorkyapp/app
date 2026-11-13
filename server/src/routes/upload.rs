@@ -27,7 +27,7 @@ use crate::AppState;
 
 /// The newest upload protocol this service speaks. A client sending a newer
 /// one gets `426` and pauses sync until the server is updated.
-pub const PROTOCOL_VERSION: &str = "13";
+pub const PROTOCOL_VERSION: &str = "14";
 
 /// The oldest upload protocol this service still takes. Raise it only for a
 /// change an older app cannot live with, such as a renamed or dropped
@@ -46,6 +46,8 @@ pub const PROTOCOL_VERSION: &str = "13";
 /// Protocol 13: a task field can belong to a client or a project. Builds
 /// before it read every field as the whole workspace's and would show a
 /// project's field on every task; they are told to update instead.
+///
+/// Protocol 14 only added a task's `due_date`, so it needs no raise.
 pub const MIN_PROTOCOL: u32 = 13;
 
 /// [`PROTOCOL_VERSION`] as a number.
