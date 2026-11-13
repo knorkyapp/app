@@ -93,6 +93,19 @@ pub fn routes() -> Vec<Route> {
             handler: || patch(writes::patch_task),
         },
         Route {
+            method: "DELETE",
+            path: "/tasks/{task_id}",
+            tools: &["delete_task"],
+            summary: "Delete a task or to-do for good, in every app. A task that holds tracked time or a running timer is refused.",
+            answer: "The task that was deleted.",
+            input: Input::Query(schema::<DeleteTask>),
+            example: || {
+                json!({"deleted": {"id": "t1", "title": "Buy nappies", "project_id": "p1",
+                        "project": "Home", "task_type": "todo"}})
+            },
+            handler: || delete(writes::delete_task),
+        },
+        Route {
             method: "GET",
             path: "/timers",
             tools: &["get_running_timers"],
