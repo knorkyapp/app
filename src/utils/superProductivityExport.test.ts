@@ -112,7 +112,12 @@ async function seed(): Promise<{ repo: Repository; workspaceId: string }> {
     color: '#66bb6a',
   })
   const nav = await repo.createTask({ projectId: site.id, title: 'Nav bar' })
-  const auth = await repo.createTask({ projectId: api.id, title: 'Auth', estimateMinutes: 90 })
+  const auth = await repo.createTask({
+    projectId: api.id,
+    title: 'Auth',
+    estimateMinutes: 90,
+    dueDate: '2026-06-20',
+  })
   await repo.setTaskDone(auth.id, true)
 
   // two entries on one local day for the same task, plus one on another day
@@ -190,6 +195,9 @@ describe('buildSuperProductivityBackup', () => {
     expect(auth.isDone).toBe(true)
     expect(auth.timeEstimate).toBe(90 * 60_000)
     expect(auth.doneOn).toBeGreaterThan(0)
+    // SP's own key for the day a task is due; a task without one gets none
+    expect(auth.dueDay).toBe('2026-06-20')
+    expect('dueDay' in nav).toBe(false)
   })
 
   it('records the work-day clock span per project', async () => {
@@ -269,6 +277,7 @@ describe('buildSuperProductivityBackup', () => {
           billable: true,
           done: false,
           taskType: 'timed',
+          dueDate: null,
           notes: '',
           tagIds: [],
           sortOrder: 0,

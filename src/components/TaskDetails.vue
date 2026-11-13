@@ -30,6 +30,7 @@ import TagPicker from '@/components/TagPicker.vue'
 import { tracksTime } from '@/domain/taskTypes'
 import TaskTimeField from '@/components/task/TaskTimeField.vue'
 import TaskDeleteButton from '@/components/task/TaskDeleteButton.vue'
+import TaskDueDateField from '@/components/task/TaskDueDateField.vue'
 import TaskFieldsSection from '@/components/task/TaskFieldsSection.vue'
 import TaskAgentWork from '@/components/task/TaskAgentWork.vue'
 import { refreshAfterTimeEdit } from '@/composables/refreshAfterTimeEdit'
@@ -231,6 +232,7 @@ async function onTagsChange(tagIds: string[]) {
     <!-- the task's dates sit with its time, near the top -->
     <div class="time-block">
       <TaskTimeField v-if="timed" :ms="todayMs" @edit="editingTime = true" />
+      <TaskDueDateField :task="task" />
       <dl class="meta">
         <dt>{{ $t('taskInfo.created') }}</dt>
         <dd data-test="drawer-created">

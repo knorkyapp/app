@@ -94,6 +94,8 @@ export interface Task {
   done: boolean
   /** 'timed' or 'todo', fixed at creation. A string: see `tracksTime` for unknown values. */
   taskType: string
+  /** The day it is due, YYYY-MM-DD in the user's own calendar; null without one. */
+  dueDate: string | null
   notes: string
   /**
    * Tag ids carried by this task. Entries inherit them.
@@ -254,6 +256,8 @@ export interface NewTask {
   billable?: boolean
   /** Left out, the project's default type applies. */
   taskType?: TaskType
+  /** YYYY-MM-DD; left out, no due date. */
+  dueDate?: string | null
   notes?: string
   tagIds?: string[]
 }

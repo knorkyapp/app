@@ -2,7 +2,7 @@
 
 import type { NewTask, Task, TaskFilter } from '@/domain/types'
 import { z } from 'zod'
-import { newTaskSchema } from '@/domain/schemas'
+import { dueDateSchema, newTaskSchema } from '@/domain/schemas'
 import { DEFAULT_TASK_TYPE, tracksTime } from '@/domain/taskTypes'
 import { TaskHoldsNoTimeError } from '../taskTypeErrors'
 import type { SqlRow, SqlTx, SqlValue } from './executor'
@@ -30,6 +30,7 @@ function mapTask(row: SqlRow): Task {
     billable: bool(row, 'billable'),
     done: bool(row, 'done'),
     taskType: str(row, 'task_type'),
+    dueDate: optStr(row, 'due_date'),
     notes: str(row, 'notes'),
     // task_tags is a separate table: callers fill this in afterwards.
     tagIds: [],
@@ -182,8 +183,8 @@ export async function insertTask(ctx: SqlContext, tx: SqlTx, t: ValidTask): Prom
   const now = ctx.clock.nowIso()
   await tx.savepoint(async (sp) => {
     await sp.run(
-      `INSERT INTO tasks (id, project_id, title, estimate_minutes, billable, done, notes, sort_order, hourly_rate_cents, task_type, created_at, updated_at, deleted_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6, ?7, ?8, ?10, ?9, ?9, NULL)`,
+      `INSERT INTO tasks (id, project_id, title, estimate_minutes, billable, done, notes, sort_order, hourly_rate_cents, task_type, due_date, created_at, updated_at, deleted_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6, ?7, ?8, ?10, ?11, ?9, ?9, NULL)`,
       [
         id,
         t.projectId,
@@ -195,6 +196,7 @@ export async function insertTask(ctx: SqlContext, tx: SqlTx, t: ValidTask): Prom
         rate,
         now,
         taskType,
+        t.dueDate,
       ],
     )
     await replaceTaskTags(sp, id, t.tagIds)
@@ -229,6 +231,9 @@ function saveTask(ctx: SqlContext, tx: SqlTx, t: Task, baseline: Task): Promise<
     set.set('notes', t.notes, baseline.notes)
     set.set('sort_order', t.sortOrder, baseline.sortOrder)
     set.set('hourly_rate_cents', t.hourlyRateCents, baseline.hourlyRateCents)
+    if (t.dueDate !== baseline.dueDate) {
+      set.set('due_date', dueDateSchema.nullable().parse(t.dueDate), baseline.dueDate)
+    }
 
     // Skip the tag table entirely when the caller did not touch the list, so
     // an unchanged save writes nothing there either. Order does not count.
