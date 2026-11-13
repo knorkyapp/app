@@ -47,8 +47,8 @@ those in the app.
 
 ## What you need
 
-Two values, both in the app under **Settings → Account → Connect an AI
-assistant**, each with a copy button:
+Two values, both in the app under **Settings → Account → AI & API → Connect
+an AI assistant**, each with a copy button:
 
 - **MCP address** — where Claude connects, e.g. `https://api.knorky.com/mcp`.
   The app reads it from the server, so it is always the exact one.
