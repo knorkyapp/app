@@ -113,6 +113,10 @@ about an hour. Whether Claude can renew it by itself depends on how it asked
 the login server; if it cannot, it sends you to the login page again when the
 hour is up, and signing in again is all it takes.
 
+So for a server, a bot or a cron job without a browser, MCP is the wrong fit:
+use the [REST API](rest-api.md) with an API key. It does not expire after an
+hour and needs no browser.
+
 ## Timers Claude starts
 
 - They show in every app as running, marked **Started by your AI assistant**,
