@@ -47,7 +47,7 @@ pub fn routes(state: &AppState) -> Router<AppState> {
         .method_not_allowed_fallback(|| async {
             error::refusal(
                 axum::http::StatusCode::METHOD_NOT_ALLOWED,
-                "this address does not take that method; openapi.json lists what each one takes (tasks cannot be deleted yet: mark them done)",
+                "this address does not take that method; openapi.json lists what each one takes",
             )
         });
     Router::new()

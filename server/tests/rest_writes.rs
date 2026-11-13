@@ -252,6 +252,23 @@ async fn entries_are_added_corrected_and_deleted() {
 }
 
 #[tokio::test]
+async fn a_task_is_deleted_and_then_not_found() {
+    let a = Api::start().await;
+    let path = format!("/api/v1/tasks/{}", a.c.done);
+
+    let typo = a
+        .call(Method::DELETE, &format!("{path}?forse=true"), None)
+        .await;
+    assert_eq!(typo.status, StatusCode::BAD_REQUEST, "{}", typo.json);
+    let deleted = a.ok(Method::DELETE, &path, None).await;
+    assert_eq!(deleted["deleted"]["id"], a.c.done.as_str(), "{deleted}");
+    assert_eq!(deleted["deleted"]["title"], "Old invoice", "{deleted}");
+    let again = a.call(Method::DELETE, &path, None).await;
+    assert_eq!(again.status, StatusCode::NOT_FOUND, "{}", again.json);
+    assert_eq!(a.server_devices().await, ["api"]);
+}
+
+#[tokio::test]
 async fn a_working_day_is_set() {
     let a = Api::start().await;
 

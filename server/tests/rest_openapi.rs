@@ -45,7 +45,7 @@ async fn every_mcp_tool_has_a_rest_route() {
         .iter()
         .map(|tool| tool["name"].as_str().unwrap().to_string())
         .collect();
-    assert_eq!(tools.len(), 21, "{tools:?}");
+    assert_eq!(tools.len(), 22, "{tools:?}");
 
     let covered: BTreeSet<String> = table::routes()
         .iter()

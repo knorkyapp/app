@@ -217,7 +217,7 @@ async fn a_method_a_path_does_not_take_answers_405_with_an_error() {
     let key = h.key(&user).await;
 
     let answer = h
-        .send(&key, reqwest::Method::DELETE, "/api/v1/tasks/t1", None)
+        .send(&key, reqwest::Method::PUT, "/api/v1/tasks/t1", None)
         .await;
     assert_eq!(answer.status, StatusCode::METHOD_NOT_ALLOWED);
     assert!(answer.json["error"].is_string(), "{}", answer.json);

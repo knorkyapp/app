@@ -77,6 +77,17 @@ impl<'a> Writer<'a> {
         self.apply(conn, "PATCH", table, id, data).await
     }
 
+    /// A `DELETE` of the row: gone for good on every device, as the app's
+    /// own delete. What still names it is cleaned up by the cascade.
+    pub async fn delete(
+        &mut self,
+        conn: &mut PgConnection,
+        table: &str,
+        id: &str,
+    ) -> Result<(), OpError> {
+        self.apply(conn, "DELETE", table, id, Value::Null).await
+    }
+
     async fn apply(
         &mut self,
         conn: &mut PgConnection,
