@@ -117,6 +117,19 @@ So for a server, a bot or a cron job without a browser, MCP is the wrong fit:
 use the [REST API](rest-api.md) with an API key. It does not expire after an
 hour and needs no browser.
 
+An API key (`kny_…`) does not work for MCP, and an MCP sign-in does not work
+for the REST API: they are two separate ways in.
+
+### Your own MCP client
+
+- Ask for `openid offline_access` with `prompt=consent`: the token answer then
+  holds a refresh token, and the client renews the sign-in itself, without a
+  browser. Only the first sign-in needs one.
+- Send `resource` (the MCP address) on the token request too, not only when
+  signing in; otherwise the token is not valid for MCP.
+- The login server has no dynamic client registration: use the Client ID
+  from the app.
+
 ## Timers Claude starts
 
 - They show in every app as running, marked **Started by your AI assistant**,
