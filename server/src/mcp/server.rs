@@ -54,7 +54,7 @@ fn respond(outcome: Outcome) -> Result<CallToolResult, McpError> {
     }
 }
 
-#[tool_router]
+#[tool_router(vis = "pub(crate)")]
 impl Tools {
     #[tool(
         description = "List the user's clients (id, name, archived), ordered by name. Archived clients only when include_archived is true.",
@@ -89,7 +89,7 @@ impl Tools {
     }
 
     #[tool(
-        description = "List the user's tasks with their project and client, whether each is running, its estimate, the time tracked on it in all, and the Linear / GitHub issues it is linked to. Defaults to open tasks, at most 50. Pass issue (e.g. LIN-123 or owner/repo#42) to find the tasks linked to an issue; an issue may be linked to several tasks.",
+        description = "List the user's tasks with their project and client, whether each is running, its estimate, the time tracked on it in all, and the Linear / GitHub issues it is linked to. Defaults to open tasks, at most 50. Pass issue (e.g. LIN-123 or owner/repo#42) to find the tasks linked to an issue; an issue may be linked to several tasks. Pass task_type todo for the to-dos only, or timed for the tasks that hold time.",
         annotations(read_only_hint = true, open_world_hint = false)
     )]
     async fn list_tasks(
@@ -606,7 +606,7 @@ impl Tools {
     }
 }
 
-const INSTRUCTIONS: &str = "Time tracking: clients and their monthly goals, projects, tasks and their linked issues, timers, breaks, tracked time and its corrections, earnings and invoices, and the working days of the signed-in user. Ids come from the list tools. Times are ISO 8601; durations are given in minutes and as h:mm, money in cents of the client's currency.";
+const INSTRUCTIONS: &str = "Time tracking and to-dos: clients and their monthly goals, projects, tasks and their linked issues, timers, breaks, tracked time and its corrections, earnings and invoices, and the working days of the signed-in user. A task is timed (it holds tracked time) or a to-do (a checklist item without time, ticked off with set_task_done); its type is set when it is created and never changes. Ids come from the list tools. Times are ISO 8601; durations are given in minutes and as h:mm, money in cents of the client's currency.";
 
 #[tool_handler]
 #[prompt_handler]

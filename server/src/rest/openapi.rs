@@ -10,6 +10,7 @@ use serde_json::{json, Map, Value};
 
 use super::table::{routes, Input, Route};
 use super::BASE;
+use crate::mcp::server::Tools;
 
 /// `T`'s JSON schema with every part inlined, as the document embeds it.
 pub fn schema<T: JsonSchema>() -> Value {
@@ -79,6 +80,24 @@ fn error(description: &str) -> Value {
     })
 }
 
+/// What a route does, in the words of the MCP tools it does the work of: a
+/// REST reader gets the whole description, not a pointer to tools documented
+/// nowhere else. The tool names follow, for whoever uses both.
+fn description(route: &Route) -> String {
+    let tools = Tools::tool_router().list_all();
+    let texts: Vec<String> = route
+        .tools
+        .iter()
+        .filter_map(|name| tools.iter().find(|tool| tool.name == *name))
+        .filter_map(|tool| tool.description.as_deref().map(str::to_string))
+        .collect();
+    format!(
+        "{}\n\nThe same as the MCP tool {}.",
+        texts.join("\n\n"),
+        route.tools.join(" and ")
+    )
+}
+
 fn operation(route: &Route) -> Value {
     let in_path = path_params(route.path);
     let mut parameters: Vec<Value> = in_path
@@ -89,13 +108,7 @@ fn operation(route: &Route) -> Value {
         .collect();
     let mut op = Map::new();
     op.insert("summary".into(), json!(route.summary));
-    op.insert(
-        "description".into(),
-        json!(format!(
-            "Does what the MCP tool {} does.",
-            route.tools.join(" and ")
-        )),
-    );
+    op.insert("description".into(), json!(description(route)));
     match &route.input {
         Input::Nothing => {}
         Input::Query(schema) => parameters.extend(query_params(&without(schema(), &in_path))),
@@ -148,14 +161,14 @@ pub fn document() -> Value {
         "info": {
             "title": "Time tracking REST API",
             "version": "1",
-            "description": "Clients, projects, tasks, timers, breaks, time entries, reports and working days of the account the key belongs to. Times are ISO 8601; durations in minutes and as h:mm; money in cents of the client's currency.",
+            "description": "Clients, projects, tasks and to-dos, timers, breaks, time entries, reports and working days of the account the key belongs to. A task is timed (it holds tracked time) or a to-do (a checklist item without time); its type is set when it is created and never changes. Times are ISO 8601; durations in minutes and as h:mm; money in cents of the client's currency.",
         },
         "servers": [{"url": BASE}],
         "security": [{"bearer": []}],
         "paths": paths,
         "components": {
             "securitySchemes": {
-                "bearer": {"type": "http", "scheme": "bearer", "description": "An API key (kny_…) from Settings → Account."},
+                "bearer": {"type": "http", "scheme": "bearer", "description": "An API key (kny_…) from Settings → Account → AI & API."},
             },
             "schemas": {
                 "Error": {
