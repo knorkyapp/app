@@ -213,7 +213,8 @@ the apps, but need an API resource and an application of their own.
    `HOSTED_MCP_CLIENT_ID` in `src/config/hosted.ts`. Without a client ID, or
    without `MCP_RESOURCE` on the server, the app does not show that block.
 
-**Refresh tokens.** Logto gives a Native application a refresh token only
+**Refresh tokens.** The MCP server lists `openid` and `offline_access` in its metadata
+(`/.well-known/oauth-protected-resource/mcp`). Logto gives a Native application a refresh token only
 when the client asks for `offline_access` together with `prompt=consent`, as
 OpenID Connect requires. A client that leaves out the consent prompt gets an
 access token alone and has to sign the user in again when it expires.

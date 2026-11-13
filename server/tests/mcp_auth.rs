@@ -53,7 +53,11 @@ async fn the_metadata_names_the_resource_and_the_issuer() {
             "{path}"
         );
         assert_eq!(doc["bearer_methods_supported"], json!(["header"]), "{path}");
-        assert_eq!(doc["scopes_supported"], json!(["openid"]), "{path}");
+        assert_eq!(
+            doc["scopes_supported"],
+            json!(["openid", "offline_access"]),
+            "{path}"
+        );
     }
 }
 
