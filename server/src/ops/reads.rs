@@ -89,6 +89,8 @@ pub struct TaskFilter {
     pub search: Option<String>,
     /// An issue the task is linked to, as [`issue_matches`] reads it.
     pub issue: Option<String>,
+    /// `Some("timed")` or `Some("todo")` only, `None` both.
+    pub task_type: Option<String>,
     pub limit: i64,
 }
 
@@ -271,6 +273,7 @@ pub async fn tasks<'e>(
              AND ($2::text IS NULL OR t.project_id = $2)
              AND ($3::bigint IS NULL OR t.done = $3)
              AND ($4::text IS NULL OR t.title ILIKE '%' || $4 || '%' ESCAPE '\')
+             AND ($7::text IS NULL OR t.task_type = $7)
              AND ($6::text[] IS NULL OR EXISTS (
                    SELECT 1 FROM task_links l WHERE l.user_id = $1 AND l.task_id = t.id
                      AND (lower(l.identifier) = ANY($6) OR lower(l.external_id) = ANY($6)
@@ -283,6 +286,7 @@ pub async fn tasks<'e>(
         search.as_deref(),
         filter.limit,
         issue.as_deref(),
+        filter.task_type.as_deref(),
     )
     .fetch_all(db)
     .await?;

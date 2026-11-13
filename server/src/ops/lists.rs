@@ -9,6 +9,7 @@ use super::args::{ListClients, ListProjects, ListTasks};
 use super::clock::{self, hm, minutes};
 use super::error::OpError;
 use super::reads::{self, TaskFilter};
+use crate::task_types;
 
 /// The most tasks `list_tasks` returns, and how many when not told.
 const TASK_LIMIT_MAX: i64 = 200;
@@ -27,6 +28,13 @@ fn task_filter(args: ListTasks) -> Result<TaskFilter, OpError> {
             ))
         }
     };
+    if let Some(kind) = args.task_type.as_deref() {
+        if !task_types::KNOWN.contains(&kind) {
+            return Err(OpError::Refused(
+                "task_type must be timed or todo.".to_string(),
+            ));
+        }
+    }
     let limit = args.limit.unwrap_or(TASK_LIMIT_DEFAULT);
     if !(1..=TASK_LIMIT_MAX).contains(&limit) {
         return Err(OpError::Refused(format!(
@@ -38,6 +46,7 @@ fn task_filter(args: ListTasks) -> Result<TaskFilter, OpError> {
         done,
         search: args.search,
         issue: args.issue.filter(|i| !i.trim().is_empty()),
+        task_type: args.task_type,
         limit,
     })
 }
