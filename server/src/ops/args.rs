@@ -35,6 +35,9 @@ pub struct ListTasks {
     /// Only tasks linked to this issue: its key (LIN-123, repo#42,
     /// owner/repo#42) or URL, case-insensitive.
     pub issue: Option<String>,
+    /// Only tasks of this type: "timed" (they hold tracked time) or "todo"
+    /// (checklist items without time); default both.
+    pub task_type: Option<String>,
     /// At most this many tasks, 1–200; default 50.
     pub limit: Option<i64>,
 }

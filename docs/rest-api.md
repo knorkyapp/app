@@ -45,8 +45,8 @@ there. The parameter names and rules are those of the MCP tools.
 | ------------------------------- | ----------------------------------------------------------------------------------------- |
 | `GET /clients`                  | the clients (`include_archived`)                                                          |
 | `GET /projects`                 | the projects (`client_id`, `include_archived`)                                            |
-| `GET /tasks`                    | tasks (`project_id`, `status`, `search`, `issue`, `limit`)                                |
-| `POST /tasks`                   | a new task (`project_id`, `title`, `notes`, `link`)                                       |
+| `GET /tasks`                    | tasks (`project_id`, `status`, `search`, `issue`, `task_type`, `limit`)                   |
+| `POST /tasks`                   | a new task or to-do (`project_id`, `title`, `notes`, `link`, `task_type`)                 |
 | `PATCH /tasks/{task_id}`        | rename (`title`), mark done or open (`done`), or both                                     |
 | `GET /timers`                   | what runs now, and the running break                                                      |
 | `POST /timers`                  | start a timer (`task_id`, `note`, `mode`: `split`, the default, or `only`)                |
@@ -150,6 +150,9 @@ status and `{"error": "<a sentence>"}`:
   assistant.
 - Missing or wrong keys are limited per address.
 - A request body is at most 4 MiB, and a request may take 30 seconds.
+- A task is timed (it holds tracked time) or a to-do (a checklist item without
+  time): `task_type`, set when it is created (default: the project's type) and
+  never changed later. Time on a to-do is refused. There are no due dates.
 
 ## Running your own server
 

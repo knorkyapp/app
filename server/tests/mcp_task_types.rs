@@ -145,6 +145,43 @@ async fn list_tasks_returns_task_type() {
 }
 
 #[tokio::test]
+async fn list_tasks_filters_by_task_type() {
+    let h = McpHarness::start().await;
+    let user = unique_user_id("mcp");
+    let c = seed_catalog(&h, &user).await;
+    let todo = add_todo(&h, &c, "Send the invoice").await;
+    let token = h.token(&user);
+    let ids = |answer: &common::mcp::ToolAnswer| -> Vec<String> {
+        answer
+            .json
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| t["id"].as_str().unwrap().to_string())
+            .collect()
+    };
+
+    let todos = h
+        .call(&token, "list_tasks", json!({"task_type": "todo"}))
+        .await;
+    assert!(!todos.is_error, "{}", todos.text);
+    assert_eq!(ids(&todos), vec![todo.clone()]);
+
+    let timed = h
+        .call(&token, "list_tasks", json!({"task_type": "timed"}))
+        .await;
+    assert!(!timed.is_error, "{}", timed.text);
+    assert!(ids(&timed).contains(&c.open));
+    assert!(!ids(&timed).contains(&todo));
+
+    let bad = h
+        .call(&token, "list_tasks", json!({"task_type": "later-kind"}))
+        .await;
+    assert!(bad.is_error);
+    assert_eq!(bad.text, "task_type must be timed or todo.");
+}
+
+#[tokio::test]
 async fn start_timer_on_todo_refused_with_message() {
     let h = McpHarness::start().await;
     let user = unique_user_id("mcp");

@@ -151,3 +151,34 @@ async fn every_documented_route_is_served() {
         );
     }
 }
+
+#[tokio::test]
+async fn each_call_is_described_in_its_own_words_not_by_a_pointer_to_mcp() {
+    let h = RestHarness::start().await;
+    let doc = h
+        .raw(None, Method::GET, "/api/v1/openapi.json", None)
+        .await
+        .json;
+
+    for route in table::routes() {
+        let op = &doc["paths"][route.path][route.method.to_lowercase()];
+        let description = op["description"].as_str().unwrap_or_default();
+        assert!(
+            description.len() > 40 && !description.starts_with("Does what"),
+            "{} {} has its own description: {description:?}",
+            route.method,
+            route.path
+        );
+    }
+    let tasks = doc["paths"]["/tasks"]["get"]["description"]
+        .as_str()
+        .unwrap();
+    assert!(tasks.contains("task_type"), "{tasks}");
+    let params = doc["paths"]["/tasks"]["get"]["parameters"]
+        .as_array()
+        .unwrap();
+    assert!(
+        params.iter().any(|p| p["name"] == "task_type"),
+        "{params:?}"
+    );
+}
