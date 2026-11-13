@@ -38,6 +38,9 @@ pub struct ListTasks {
     /// Only tasks of this type: "timed" (they hold tracked time) or "todo"
     /// (checklist items without time); default both.
     pub task_type: Option<String>,
+    /// Only tasks due on or before this day (YYYY-MM-DD); pass today for
+    /// the ones overdue or due today. Tasks without a due date are left out.
+    pub due_by: Option<String>,
     /// At most this many tasks, 1–200; default 50.
     pub limit: Option<i64>,
 }
@@ -55,6 +58,8 @@ pub struct CreateTask {
     /// "timed" (holds tracked time) or "todo" (a checklist item that holds
     /// none and cannot change later); default the project's default type.
     pub task_type: Option<String>,
+    /// The day it is due, YYYY-MM-DD in the user's calendar; default none.
+    pub due_date: Option<String>,
 }
 
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
@@ -156,4 +161,13 @@ pub struct DeleteTask {
     /// The task to delete (an id from list_tasks). It must hold no tracked
     /// time and no running timer.
     pub task_id: String,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct SetDueDate {
+    /// The task to date (an id from list_tasks).
+    pub task_id: String,
+    /// The day it is due, YYYY-MM-DD in the user's calendar; null or left
+    /// out clears the date.
+    pub due_date: Option<String>,
 }

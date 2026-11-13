@@ -23,14 +23,17 @@ type Answer = Result<Json<Value>, RestError>;
 
 const CHANNEL: Channel = Channel::Api;
 
-/// `PATCH /tasks/{task_id}`: a new title, done or open again, or both
-/// (title first).
+/// `PATCH /tasks/{task_id}`: a new title, done or open again, a due date,
+/// or several (in that order).
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
 pub struct TaskPatch {
     /// The new title, 1–500 characters.
     pub title: Option<String>,
     /// true marks the task done (stopping its timer), false open again.
     pub done: Option<bool>,
+    /// The day it is due, YYYY-MM-DD in your calendar; null clears it.
+    /// Left out, the date stays as it is.
+    pub due_date: Option<String>,
 }
 
 /// `create_task`.
@@ -51,6 +54,7 @@ pub async fn create_task(
         args.notes.as_deref(),
         args.link.as_ref(),
         args.task_type.as_deref(),
+        args.due_date.as_deref(),
     )
     .await?;
     Ok(Json(answer))
@@ -63,10 +67,12 @@ pub async fn patch_task(
     Path(task_id): Path<String>,
     Body(body): Body,
 ) -> Answer {
+    // null clears the date, so "given" is the key being there at all
+    let dates = body.get("due_date").is_some();
     let patch: TaskPatch = parse(body)?;
-    if patch.title.is_none() && patch.done.is_none() {
+    if patch.title.is_none() && patch.done.is_none() && !dates {
         return Err(RestError::BadRequest(
-            "give title, done or both".to_string(),
+            "give title, done, due_date or several".to_string(),
         ));
     }
     let (pool, columns, default) = (&state.pool, &state.columns, &state.default_capabilities);
@@ -76,6 +82,10 @@ pub async fn patch_task(
     }
     if let Some(done) = patch.done {
         answer = tasks::set_done(pool, columns, default, &user, CHANNEL, &task_id, done).await?;
+    }
+    if dates {
+        let day = patch.due_date.as_deref();
+        answer = tasks::set_due_date(pool, columns, default, &user, CHANNEL, &task_id, day).await?;
     }
     Ok(Json(answer))
 }
