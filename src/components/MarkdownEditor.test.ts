@@ -61,6 +61,19 @@ describe('MarkdownEditor', () => {
     expect(wrapper.find('[data-test="md-input"]').exists()).toBe(true)
   })
 
+  // Above the box, the toolbar pushed everything under the field down by its
+  // own height on every click. Inside it, under the text, the box keeps its size.
+  it('keeps the toolbar inside the box, under the text, so clicking moves nothing', async () => {
+    const { wrapper } = mountEditor('')
+    const { el } = await edit(wrapper)
+    const box = wrapper.find('.md-box').element
+    const toolbar = wrapper.find('[data-test="md-toolbar"]').element
+    expect(box.contains(el) && box.contains(toolbar)).toBe(true)
+    expect(el.compareDocumentPosition(toolbar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // the browser's two-row default would be taller than the room left for it
+    expect(el.getAttribute('rows')).toBe('1')
+  })
+
   it('wraps the selection from the toolbar', async () => {
     const { wrapper, model } = mountEditor('hello')
     await edit(wrapper, 0, 5)

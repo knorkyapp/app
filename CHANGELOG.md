@@ -9,6 +9,9 @@ use it. Each release's notes are also its text on the releases page.
   then says "Due today", "Due tomorrow", a weekday or a date, and "Overdue"
   once the day has passed. A date does not move the task in its list. Due
   dates also come along when you import from or export to Super Productivity.
+- The task details are tidier: the tracked time, the due date and the created
+  date line up as a small table, and clicking into the description no longer
+  pushes everything under it down.
 
 ## 0.9.0 — 2026-11-12
 
