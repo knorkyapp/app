@@ -14,9 +14,11 @@ pub async fn protected_resource(State(state): State<AppState>) -> Json<Value> {
         "authorization_servers": [state.oidc_issuer],
         "bearer_methods_supported": ["header"],
         // v1 has no permissions: the audience alone scopes the token. But a
-        // client asks for the scopes listed here (and adds `offline_access`
-        // only to a non-empty list), and Logto refuses a request with no
-        // scope it grants: `openid` is the one it always grants.
-        "scopes_supported": ["openid"],
+        // client asks for the scopes listed here, and Logto refuses a request
+        // with no scope it grants: `openid` is the one it always grants.
+        // `offline_access` lets a client that also asks for consent get a
+        // refresh token and stay signed in without a browser; one that does
+        // not ask for consent gets an access token alone, as before.
+        "scopes_supported": ["openid", "offline_access"],
     }))
 }
