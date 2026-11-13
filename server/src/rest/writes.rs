@@ -10,7 +10,7 @@ use serde_json::{Map, Value};
 
 use super::auth::RestUser;
 use super::error::RestError;
-use super::extract::{merged, parse, Body, Query};
+use super::extract::{merged, only_known, parse, Body, Query};
 use crate::ops::args::{
     AddEntryArgs, AgentWorkReport, CreateTask, DeleteEntryArgs, EndBreak, SetWorkingDay,
     StartBreak, StartTimer, StopTimer, UpdateEntryArgs,
@@ -223,6 +223,7 @@ pub async fn delete_entry(
     Path(entry_id): Path<String>,
     Query(query): Query<HashMap<String, String>>,
 ) -> Answer {
+    only_known::<DeleteEntryArgs>(query.keys().map(String::as_str), &["entry_id"])?;
     let query: Map<String, Value> = query
         .into_iter()
         .map(|(name, value)| (name, Value::String(value)))

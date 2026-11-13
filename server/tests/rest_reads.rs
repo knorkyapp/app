@@ -189,3 +189,58 @@ async fn a_refused_argument_is_422() {
     assert_eq!(answer.status, StatusCode::UNPROCESSABLE_ENTITY);
     assert_eq!(answer.json["error"], "status must be open, done or all.");
 }
+
+#[tokio::test]
+async fn an_unknown_query_parameter_is_refused_by_name_not_ignored() {
+    let h = RestHarness::start().await;
+    let user = unique_user_id("rest-reads");
+    seed_catalog(&h.mcp, &user).await;
+    let key = h.key(&user).await;
+
+    let typo = h.get(&key, "/api/v1/tasks?tasktype=todo").await;
+    assert_eq!(typo.status, StatusCode::BAD_REQUEST, "{}", typo.json);
+    let message = typo.json["error"].as_str().unwrap();
+    assert!(message.contains("tasktype"), "{message}");
+    assert!(
+        message.contains("task_type"),
+        "names the known ones: {message}"
+    );
+
+    let known = h.get(&key, "/api/v1/tasks?task_type=todo&status=all").await;
+    assert_eq!(known.status, StatusCode::OK, "{}", known.json);
+}
+
+#[tokio::test]
+async fn a_method_a_path_does_not_take_answers_405_with_an_error() {
+    let h = RestHarness::start().await;
+    let user = unique_user_id("rest-reads");
+    let key = h.key(&user).await;
+
+    let answer = h
+        .send(&key, reqwest::Method::DELETE, "/api/v1/tasks/t1", None)
+        .await;
+    assert_eq!(answer.status, StatusCode::METHOD_NOT_ALLOWED);
+    assert!(answer.json["error"].is_string(), "{}", answer.json);
+}
+
+#[tokio::test]
+async fn deleting_an_entry_refuses_an_unknown_query_parameter_too() {
+    let h = RestHarness::start().await;
+    let user = unique_user_id("rest-reads");
+    let key = h.key(&user).await;
+
+    let answer = h
+        .send(
+            &key,
+            reqwest::Method::DELETE,
+            "/api/v1/entries/e1?timezon=Europe/Berlin",
+            None,
+        )
+        .await;
+    assert_eq!(answer.status, StatusCode::BAD_REQUEST, "{}", answer.json);
+    let message = answer.json["error"].as_str().unwrap();
+    assert!(
+        message.contains("timezon") && message.contains("timezone"),
+        "{message}"
+    );
+}
