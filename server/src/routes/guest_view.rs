@@ -85,28 +85,34 @@ fn op_error(err: OpError) -> Response {
 }
 
 /// The link the headers' token opens and may use now, or the answer instead.
-async fn link(state: &AppState, peer: SocketAddr, headers: &HeaderMap) -> Result<Found, Response> {
+/// The answer is boxed: a `Response` is too large to return by value in an
+/// `Err` (clippy's `result_large_err`).
+async fn link(
+    state: &AppState,
+    peer: SocketAddr,
+    headers: &HeaderMap,
+) -> Result<Found, Box<Response>> {
     // an address over its limit is refused before its token is looked at
     let ip = client_ip(headers, peer, state.trust_proxy_header);
     if state.limits.address_blocked(ip) {
-        return Err(too_many());
+        return Err(Box::new(too_many()));
     }
     let found = match working_link(state, headers).await {
         Ok(found) => found,
-        Err(err) => return Err(internal(&err)),
+        Err(err) => return Err(Box::new(internal(&err))),
     };
     let Some(link) = found else {
-        return Err(if state.limits.address_allowed(ip) {
+        return Err(Box::new(if state.limits.address_allowed(ip) {
             gone()
         } else {
             too_many()
-        });
+        }));
     };
     if !state
         .limits
         .user_allowed(&format!("guest-link:{}", link.id))
     {
-        return Err(too_many());
+        return Err(Box::new(too_many()));
     }
     Ok(link)
 }
@@ -136,7 +142,7 @@ pub async fn view(
 ) -> Response {
     let link = match link(&state, peer, &headers).await {
         Ok(link) => link,
-        Err(refused) => return refused,
+        Err(refused) => return *refused,
     };
     let view = match guest::view(&state.pool, &link).await {
         Ok(Some(view)) => view,
@@ -158,7 +164,7 @@ pub async fn add(
 ) -> Response {
     let link = match link(&state, peer, &headers).await {
         Ok(link) => link,
-        Err(refused) => return refused,
+        Err(refused) => return *refused,
     };
     let Some(title) = object(&body).and_then(|b| b.get("title")?.as_str().map(str::to_string))
     else {
@@ -189,7 +195,7 @@ pub async fn set_done(
 ) -> Response {
     let link = match link(&state, peer, &headers).await {
         Ok(link) => link,
-        Err(refused) => return refused,
+        Err(refused) => return *refused,
     };
     let Some(done) = object(&body).and_then(|b| b.get("done")?.as_bool()) else {
         return error(StatusCode::BAD_REQUEST, "done must be true or false");
@@ -218,7 +224,7 @@ pub async fn rename(
 ) -> Response {
     let link = match link(&state, peer, &headers).await {
         Ok(link) => link,
-        Err(refused) => return refused,
+        Err(refused) => return *refused,
     };
     let Some(title) = object(&body).and_then(|b| b.get("title")?.as_str().map(str::to_string))
     else {
