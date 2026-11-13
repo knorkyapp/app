@@ -134,15 +134,15 @@ it stopped.
 A success is `200` with the operation's JSON as the body. A failure has a
 status and `{"error": "<a sentence>"}`:
 
-| Status | Means                                                                 |
-| ------ | --------------------------------------------------------------------- |
-| 400    | The arguments are malformed; the sentence names the parameter.        |
-| 401    | No key, a wrong or revoked one, or `this API key has expired`.        |
-| 402    | `needs a paid plan`: the plan has no API, or a plan limit refused it. |
-| 404    | No such id in your account (another user's ids read the same).        |
-| 422    | The operation refused the arguments, and says why.                    |
-| 429    | Too many requests: slow down.                                         |
-| 500    | The server failed; try again.                                         |
+| Status | Means                                                                          |
+| ------ | ------------------------------------------------------------------------------ |
+| 400    | The arguments are malformed, or a parameter is unknown; the sentence names it. |
+| 401    | No key, a wrong or revoked one, or `this API key has expired`.                 |
+| 402    | `needs a paid plan`: the plan has no API, or a plan limit refused it.          |
+| 404    | No such id in your account (another user's ids read the same).                 |
+| 422    | The operation refused the arguments, and says why.                             |
+| 429    | Too many requests: slow down.                                                  |
+| 500    | The server failed; try again.                                                  |
 
 ## Limits
 
