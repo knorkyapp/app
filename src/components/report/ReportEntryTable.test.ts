@@ -68,6 +68,7 @@ function task(): Task {
     billable: true,
     done: false,
     taskType: 'timed',
+    dueDate: null,
     notes: '',
     tagIds: [] as string[],
     sortOrder: 0,

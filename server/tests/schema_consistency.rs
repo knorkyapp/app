@@ -233,9 +233,9 @@ const CLIENT_SOURCE: &str = include_str!(concat!(
 /// `column_fingerprint`. Bumping `PROTOCOL_VERSION`/`PROTOCOL` for an
 /// unrelated reason does not need this updated; adding, renaming or
 /// removing a synced column does.
-const EXPECTED_PROTOCOL: &str = "13";
+const EXPECTED_PROTOCOL: &str = "14";
 const EXPECTED_COLUMN_FINGERPRINT: &str =
-    "9d3f17945584541cc0fc96f92ae51de867e28b849e180467a128d284cdb80fa3";
+    "ab27c8eb06f1e476700b74acf7ace8b8a1afdaa7a2bff79c044d2a405568b5b7";
 
 /// The sorted `table:column` pairs across the seventeen synced tables, hashed —
 /// changes whenever a synced column is added, renamed or removed, and only

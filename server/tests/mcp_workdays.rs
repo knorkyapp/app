@@ -273,6 +273,7 @@ async fn reads_are_marked_read_only_and_only_deleting_an_entry_is_destructive() 
         "update_time_entry",
         "delete_time_entry",
         "delete_task",
+        "set_due_date",
     ] {
         assert_eq!(hint(write, "readOnlyHint"), false, "{write}");
     }

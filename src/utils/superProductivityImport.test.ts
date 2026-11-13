@@ -54,6 +54,7 @@ const raw = {
           title: 'Build UI',
           projectId: 'p1',
           isDone: false,
+          dueDay: '2026-11-14',
           timeSpentOnDay: { '2026-04-22': 3_600_000 },
           // SP keeps only the provider's own key — no identifier, no url
           issueType: 'LINEAR',
@@ -71,6 +72,8 @@ const raw = {
             title: 'Old bug',
             projectId: 'p1',
             isDone: true,
+            // not a day: dropped, the task is still imported
+            dueDay: '2025-02-30',
             timeSpentOnDay: { '2025-08-07': 1_800_000, '2025-08-08': 0 },
           },
         },
@@ -93,8 +96,8 @@ describe('parseSuperProductivity', () => {
     ])
 
     expect(plan.tasks).toEqual([
-      { key: 't1', projectKey: 's1', title: 'Build UI', done: false },
-      { key: 't2', projectKey: 'fallback:p1', title: 'Old bug', done: true },
+      { key: 't1', projectKey: 's1', title: 'Build UI', done: false, dueDate: '2026-11-14' },
+      { key: 't2', projectKey: 'fallback:p1', title: 'Old bug', done: true, dueDate: null },
     ])
 
     // one entry per day with ms>0 (the 0ms day is skipped), 1h => start+1h

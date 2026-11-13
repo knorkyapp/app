@@ -27,6 +27,7 @@ import type {
 import {
   breakEditSchema,
   dayKeySchema,
+  dueDateSchema,
   entryEditSchema,
   newClientSchema,
   newEntrySchema,
@@ -83,6 +84,7 @@ const TASK_DIFF_FIELDS = [
   'title',
   'estimateMinutes',
   'billable',
+  'dueDate',
   'done',
   'notes',
   'sortOrder',
@@ -921,6 +923,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
         billable: v.billable,
         done: false,
         taskType: v.taskType ?? project.defaultTaskType,
+        dueDate: v.dueDate,
         notes: v.notes,
         tagIds,
         sortOrder: topOrder,
@@ -941,6 +944,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
     async updateTask(task: Task, baseline: Task) {
       const current = tasks.get(task.id)
       if (!current || current.deletedAt !== null) throw new Error(`task ${task.id} not found`)
+      if (task.dueDate !== baseline.dueDate) dueDateSchema.nullable().parse(task.dueDate)
       let changed = false
       const patch: Partial<Task> = {}
       for (const key of TASK_DIFF_FIELDS) {
