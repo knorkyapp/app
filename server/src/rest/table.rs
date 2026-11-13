@@ -60,7 +60,7 @@ pub fn routes() -> Vec<Route> {
             method: "GET",
             path: "/tasks",
             tools: &["list_tasks"],
-            summary: "List tasks with their project, client, running state, estimate, tracked time and linked issues. Open tasks by default, at most 50.",
+            summary: "List tasks with their type (timed or to-do), project, client, running state, estimate, tracked time and linked issues. Open tasks by default, at most 50.",
             answer: "The tasks, newest first.",
             input: Input::Query(schema::<ListTasks>),
             example: || {
