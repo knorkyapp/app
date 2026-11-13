@@ -150,3 +150,10 @@ pub struct SetTaskDone {
     /// true marks it done, false open again.
     pub done: bool,
 }
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct DeleteTask {
+    /// The task to delete (an id from list_tasks). It must hold no tracked
+    /// time and no running timer.
+    pub task_id: String,
+}

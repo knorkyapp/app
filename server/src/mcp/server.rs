@@ -372,6 +372,36 @@ impl Tools {
     }
 
     #[tool(
+        description = "Delete a task or to-do for good, in every app, as deleting it in the app does: its tags and issue links go with it, and its subtasks move up to where it was. Confirm with the user first. A task that holds tracked time or a running timer is refused: to keep the time, mark it done with set_task_done instead.",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = true,
+            idempotent_hint = false,
+            open_world_hint = false
+        )
+    )]
+    async fn delete_task(
+        &self,
+        Parameters(args): Parameters<DeleteTask>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        let user = match self.caller(&ctx).await {
+            Ok(user) => user,
+            Err(answer) => return answer,
+        };
+        let outcome = tasks::delete(
+            &self.pool,
+            &self.columns,
+            &self.default_capabilities,
+            &user,
+            Channel::Assistant,
+            &args.task_id,
+        )
+        .await;
+        respond(outcome)
+    }
+
+    #[tool(
         description = "Tracked time between two dates (inclusive, YYYY-MM-DD) in the user's IANA time zone (e.g. Europe/Berlin — always pass the user's zone). An entry counts on the day it started, as in the app. Group by task, project (default), client or day.",
         annotations(read_only_hint = true, open_world_hint = false)
     )]

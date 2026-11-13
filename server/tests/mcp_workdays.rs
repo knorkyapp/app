@@ -272,12 +272,16 @@ async fn reads_are_marked_read_only_and_only_deleting_an_entry_is_destructive() 
         "add_time_entry",
         "update_time_entry",
         "delete_time_entry",
+        "delete_task",
     ] {
         assert_eq!(hint(write, "readOnlyHint"), false, "{write}");
     }
     for tool in tools {
         // clients ask before a destructive call: only a delete is one
-        let destructive = tool["name"] == "delete_time_entry";
+        let destructive = matches!(
+            tool["name"].as_str(),
+            Some("delete_time_entry" | "delete_task")
+        );
         assert_eq!(
             tool["annotations"]["destructiveHint"] == true,
             destructive,

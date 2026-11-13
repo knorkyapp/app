@@ -12,8 +12,8 @@ use super::auth::RestUser;
 use super::error::RestError;
 use super::extract::{merged, only_known, parse, Body, Query};
 use crate::ops::args::{
-    AddEntryArgs, AgentWorkReport, CreateTask, DeleteEntryArgs, EndBreak, SetWorkingDay,
-    StartBreak, StartTimer, StopTimer, UpdateEntryArgs,
+    AddEntryArgs, AgentWorkReport, CreateTask, DeleteEntryArgs, DeleteTask, EndBreak,
+    SetWorkingDay, StartBreak, StartTimer, StopTimer, UpdateEntryArgs,
 };
 use crate::ops::channel::Channel;
 use crate::ops::{agent_work, breaks, clock, entries, tasks, timers, workdays};
@@ -77,6 +77,26 @@ pub async fn patch_task(
     if let Some(done) = patch.done {
         answer = tasks::set_done(pool, columns, default, &user, CHANNEL, &task_id, done).await?;
     }
+    Ok(Json(answer))
+}
+
+/// `delete_task`; it takes no query parameters.
+pub async fn delete_task(
+    State(state): State<AppState>,
+    Extension(RestUser(user)): Extension<RestUser>,
+    Path(task_id): Path<String>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Answer {
+    only_known::<DeleteTask>(query.keys().map(String::as_str), &["task_id"])?;
+    let answer = tasks::delete(
+        &state.pool,
+        &state.columns,
+        &state.default_capabilities,
+        &user,
+        CHANNEL,
+        &task_id,
+    )
+    .await?;
     Ok(Json(answer))
 }
 
