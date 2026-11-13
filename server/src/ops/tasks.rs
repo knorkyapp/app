@@ -31,6 +31,18 @@ fn valid_notes(notes: Option<&str>) -> Result<String, OpError> {
     Ok(notes.to_string())
 }
 
+/// `day` as a due date: a real calendar day written YYYY-MM-DD, or refused.
+pub fn valid_due_date(day: &str) -> Result<String, OpError> {
+    let day = day.trim();
+    let real = day.len() == 10 && chrono::NaiveDate::parse_from_str(day, "%Y-%m-%d").is_ok();
+    if !real {
+        return Err(OpError::Refused(
+            "A due date must be a real day written YYYY-MM-DD, e.g. 2026-11-14.".to_string(),
+        ));
+    }
+    Ok(day.to_string())
+}
+
 /// `title` trimmed, or refused when that leaves nothing or too much.
 fn valid_title(title: &str) -> Result<String, OpError> {
     let title = title.trim();
@@ -157,9 +169,11 @@ pub async fn create(
     notes: Option<&str>,
     link: Option<&NewLink>,
     task_type: Option<&str>,
+    due_date: Option<&str>,
 ) -> Result<Value, OpError> {
     let title = valid_title(title)?;
     let notes = valid_notes(notes)?;
+    let due_date = due_date.map(valid_due_date).transpose()?;
     if let Some(kind) = task_type {
         if !task_types::KNOWN.contains(&kind) {
             return Err(OpError::Refused(format!(
@@ -215,6 +229,7 @@ pub async fn create(
                 "billable": 1,
                 "done": 0,
                 "task_type": task_type,
+                "due_date": due_date,
                 "notes": notes,
                 "sort_order": sort_order,
                 "hourly_rate_cents": rate,
@@ -266,6 +281,9 @@ pub async fn create(
         "project_id": project.id,
         "project": project.name,
     });
+    if let Some(day) = &due_date {
+        task["due_date"] = json!(day);
+    }
     if let Some(link) = link {
         task["link"] = json!({
             "source": link.source,
@@ -322,6 +340,35 @@ pub async fn rename(
         .await?;
     tx.commit().await?;
     Ok(json!({"task": {"id": task.id, "title": title}}))
+}
+
+/// Sets or, with `None`, clears the due date of a live task of `user`.
+pub async fn set_due_date(
+    pool: &PgPool,
+    columns: &Columns,
+    default: &Capabilities,
+    user: &str,
+    channel: Channel,
+    task_id: &str,
+    due_date: Option<&str>,
+) -> Result<Value, OpError> {
+    let due_date = due_date.map(valid_due_date).transpose()?;
+    let mut tx = pool.begin().await?;
+    let task = reads::task(&mut *tx, user, task_id)
+        .await?
+        .ok_or(OpError::NotFound("task"))?;
+    let now = iso(Utc::now());
+    let mut writer = Writer::new(user, channel, columns, default);
+    writer
+        .patch(
+            &mut tx,
+            "tasks",
+            &task.id,
+            json!({"due_date": due_date, "updated_at": now}),
+        )
+        .await?;
+    tx.commit().await?;
+    Ok(json!({"task": {"id": task.id, "title": task.title, "due_date": due_date}}))
 }
 
 /// Marks a task of `user` done or open again. Done stops its running
@@ -426,7 +473,25 @@ pub async fn set_done_flag(
 
 #[cfg(test)]
 mod tests {
-    use super::{also_linked_warning, delete_refusal, valid_link, valid_title, NewLink};
+    use super::{
+        also_linked_warning, delete_refusal, valid_due_date, valid_link, valid_title, NewLink,
+    };
+
+    #[test]
+    fn a_due_date_is_a_real_day_written_yyyy_mm_dd() {
+        assert_eq!(valid_due_date(" 2026-11-14 ").unwrap(), "2026-11-14");
+        assert_eq!(valid_due_date("2028-02-29").unwrap(), "2028-02-29");
+        for bad in [
+            "2026-02-30",
+            "2026-1-14",
+            "14.11.2026",
+            "2026-11-14T10:00",
+            "",
+            "+2026-11-14",
+        ] {
+            assert!(valid_due_date(bad).is_err(), "{bad}");
+        }
+    }
 
     #[test]
     fn only_a_task_without_time_or_a_running_timer_may_be_deleted() {

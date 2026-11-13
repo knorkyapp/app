@@ -102,7 +102,10 @@ async fn patch_with_neither_title_nor_done_is_400() {
         .await;
 
     assert_eq!(answer.status, StatusCode::BAD_REQUEST);
-    assert_eq!(answer.json["error"], "give title, done or both");
+    assert_eq!(
+        answer.json["error"],
+        "give title, done, due_date or several"
+    );
 }
 
 #[tokio::test]
@@ -266,6 +269,38 @@ async fn a_task_is_deleted_and_then_not_found() {
     let again = a.call(Method::DELETE, &path, None).await;
     assert_eq!(again.status, StatusCode::NOT_FOUND, "{}", again.json);
     assert_eq!(a.server_devices().await, ["api"]);
+}
+
+#[tokio::test]
+async fn a_due_date_is_set_kept_when_left_out_and_cleared_with_null() {
+    let a = Api::start().await;
+    let path = format!("/api/v1/tasks/{}", a.c.open);
+
+    let set = a
+        .ok(
+            Method::PATCH,
+            &path,
+            Some(json!({"due_date": "2026-11-14"})),
+        )
+        .await;
+    assert_eq!(set["task"]["due_date"], "2026-11-14", "{set}");
+    a.ok(Method::PATCH, &path, Some(json!({"title": "Renamed"})))
+        .await;
+    assert_eq!(
+        a.h.mcp.inner.row("tasks", &a.c.open).await.unwrap()["due_date"],
+        "2026-11-14",
+        "a patch without due_date keeps it"
+    );
+    let bad = a
+        .call(Method::PATCH, &path, Some(json!({"due_date": "tomorrow"})))
+        .await;
+    assert_eq!(bad.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", bad.json);
+    a.ok(Method::PATCH, &path, Some(json!({"due_date": null})))
+        .await;
+    assert_eq!(
+        a.h.mcp.inner.row("tasks", &a.c.open).await.unwrap()["due_date"],
+        Value::Null
+    );
 }
 
 #[tokio::test]

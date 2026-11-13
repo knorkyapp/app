@@ -60,7 +60,7 @@ pub fn routes() -> Vec<Route> {
             method: "GET",
             path: "/tasks",
             tools: &["list_tasks"],
-            summary: "List tasks with their type (timed or to-do), project, client, running state, estimate, tracked time and linked issues. Open tasks by default, at most 50.",
+            summary: "List tasks with their type (timed or to-do), due date, project, client, running state, estimate, tracked time and linked issues. Open tasks by default, at most 50.",
             answer: "The tasks, newest first.",
             input: Input::Query(schema::<ListTasks>),
             example: || {
@@ -83,8 +83,8 @@ pub fn routes() -> Vec<Route> {
         Route {
             method: "PATCH",
             path: "/tasks/{task_id}",
-            tools: &["rename_task", "set_task_done"],
-            summary: "Rename a task, mark it done (stopping its timer) or open again, or both; the title goes first.",
+            tools: &["rename_task", "set_task_done", "set_due_date"],
+            summary: "Rename a task, mark it done (stopping its timer) or open again, or set or clear its due date; several at once go in that order.",
             answer: "The task as the last change left it, and any timer that marking it done stopped.",
             input: Input::Body(schema::<writes::TaskPatch>),
             example: || {
