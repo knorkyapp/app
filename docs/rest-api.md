@@ -13,7 +13,7 @@ service, the paid plans; see [capabilities.md](capabilities.md), feature
 
 ## Make a key
 
-In the app, **Settings → Account → API keys**:
+In the app, **Settings → Account → AI & API → API keys**:
 
 1. Give the key a name you will recognise, such as "Zapier".
 2. Pick how long it lasts: 30 days, 90 days (the default), 1 year or never.
