@@ -316,7 +316,10 @@ async function onTagsChange(tagIds: string[]) {
   flex-direction: column;
   gap: var(--space-4);
 }
+/* the click-to-rename box has its own padding and border; pulled out by
+   them, the title's text starts on the drawer's edge like everything else */
 .details-title {
+  margin-inline: calc(-1 * (var(--space-2) + 1px));
   font-weight: 600;
 }
 .badges {
@@ -374,10 +377,30 @@ async function onTagsChange(tagIds: string[]) {
   background: var(--surface-hover);
   color: var(--text-muted);
 }
+/* The task's facts as one table: the labels in a column, the values in
+   another. Each field gives up its own box (display: contents), so its label
+   and its value become cells here. Rows are one control high, so a plain
+   value lines up with the ones you can click. */
 .time-block {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  grid-auto-rows: minmax(32px, auto);
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+}
+.time-block > .time-field,
+.time-block > .due-field,
+.time-block > .meta {
+  display: contents;
+}
+.time-block :deep(.time-control),
+.time-block :deep(.due-value) {
+  justify-self: start;
+}
+/* a plain value starts where the text of a clickable one does: after its
+   padding and its border */
+.time-block > .meta dd {
+  padding-inline-start: calc(var(--space-2) + 1px);
 }
 /* an open task no agent worked on has nothing left in the lower list */
 .meta:empty {

@@ -176,7 +176,22 @@ function onKeydown(event: KeyboardEvent) {
 
 <template>
   <div class="md-editor">
-    <template v-if="editing">
+    <!-- The toolbar sits inside the box, under the text: the box keeps the
+         size it had at rest, so clicking into it moves nothing below. -->
+    <div v-if="editing" class="md-box">
+      <textarea
+        ref="area"
+        v-focus-end
+        class="md-input"
+        rows="1"
+        data-test="md-input"
+        :value="value"
+        :aria-label="props.label"
+        :placeholder="props.placeholder"
+        @input="onInput"
+        @keydown="onKeydown"
+        @blur="commit"
+      ></textarea>
       <div class="md-toolbar" data-test="md-toolbar">
         <button
           v-for="tool in tools"
@@ -192,19 +207,7 @@ function onKeydown(event: KeyboardEvent) {
           <component :is="tool.icon" :size="15" />
         </button>
       </div>
-      <textarea
-        ref="area"
-        v-focus-end
-        class="md-input"
-        data-test="md-input"
-        :value="value"
-        :aria-label="props.label"
-        :placeholder="props.placeholder"
-        @input="onInput"
-        @keydown="onKeydown"
-        @blur="commit"
-      ></textarea>
-    </template>
+    </div>
 
     <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -- focusable (tabindex 0) and Enter or Space start editing; the click is the mouse route -->
     <div
@@ -238,6 +241,7 @@ function onKeydown(event: KeyboardEvent) {
 
 <style scoped>
 .md-editor {
+  --md-toolbar-h: 33px; /* a 28px tool, 2px above and below, its 1px rule */
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
@@ -265,16 +269,31 @@ function onKeydown(event: KeyboardEvent) {
 .md-empty {
   color: var(--text-muted);
 }
-/* textarea is not covered by the base input rule in tokens.css, so the border,
-   fill and focus ring are set here rather than inherited */
-.md-input {
-  width: 100%;
+/* The editing box: the rest view's box with the focus colour. It holds the
+   textarea and, under it, the toolbar. */
+.md-box {
+  display: flex;
+  flex-direction: column;
   min-height: 5.5rem;
-  font: inherit;
-  padding: var(--space-2);
   border: 1px solid var(--primary);
   border-radius: var(--radius-sm);
+  outline: 2px solid var(--primary-soft);
   background: var(--bg);
+}
+/* textarea is not covered by the base input rule in tokens.css; the box
+   above draws its border and ring */
+.md-input {
+  display: block;
+  width: 100%;
+  /* the rest view's height, less the box's border and the toolbar's row.
+     rows="1" keeps the browser's two-row default from beating it when
+     autoGrow measures the text. */
+  min-height: calc(5.5rem - 2px - var(--md-toolbar-h));
+  font: inherit;
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  background: transparent;
   color: var(--text);
   resize: vertical;
   overflow-wrap: anywhere;
@@ -286,6 +305,9 @@ function onKeydown(event: KeyboardEvent) {
   display: flex;
   flex-wrap: wrap;
   gap: 2px;
+  min-height: var(--md-toolbar-h);
+  padding: 2px var(--space-1);
+  border-top: 1px solid var(--border);
 }
 /* flat icon buttons: the base button style is a filled primary, which would put
    eight of them above a field nobody came here to look at */
