@@ -208,7 +208,7 @@ the apps, but need an API resource and an application of their own.
    tell Claude Code users to pass `--callback-port 33418`.
 
 4. Copy its **App ID**. Users paste it into Claude as the client ID, and the
-   app shows it under Settings → Account → Connect an AI assistant. Build the
+   app shows it under Settings → Account → AI & API → Connect an AI assistant. Build the
    app with it in `VITE_KNORKY_MCP_CLIENT_ID`; the hosted service has it in
    `HOSTED_MCP_CLIENT_ID` in `src/config/hosted.ts`. Without a client ID, or
    without `MCP_RESOURCE` on the server, the app does not show that block.

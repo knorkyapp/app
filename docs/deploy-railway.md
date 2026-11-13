@@ -184,8 +184,8 @@ Or per install: **Settings → Account → Use my own server**.
 
 The client ID AI assistants sign in with is separate and optional:
 `VITE_KNORKY_MCP_CLIENT_ID` at build time, otherwise `HOSTED_MCP_CLIENT_ID`
-in `src/config/hosted.ts`. Without one, Settings → Account shows no "Connect
-an AI assistant" block; the endpoint itself still works for anyone who has
+in `src/config/hosted.ts`. Without one, Settings → Account → AI & API shows no
+"Connect an AI assistant" block; the endpoint itself still works for anyone who has
 the ID.
 
 ## Adding the web app to a running deployment
@@ -242,8 +242,8 @@ order:
 4. **The app: put the App ID into `HOSTED_MCP_CLIENT_ID`** in
    `src/config/hosted.ts` and push to `main`. The web app rebuilds; desktop
    installs show the block from their next release.
-5. **Check it:** in the web app, signed in, Settings → Account shows the MCP
-   address and client ID. Add them in claude.ai as a custom connector (see
+5. **Check it:** in the web app, signed in, Settings → Account → AI & API shows the
+   MCP address and client ID. Add them in claude.ai as a custom connector (see
    [ai-assistant.md](ai-assistant.md)), sign in, and ask Claude to start a
    timer: it must show as running, _Started by your AI assistant_, in the
    web app within seconds.
