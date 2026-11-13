@@ -221,7 +221,7 @@ mod tests {
         ("clients", &["sevdesk_contact_id", "easybill_customer_id"]),
         ("workspaces", &["in_daily_total"]),
         ("projects", &["default_task_type"]),
-        ("tasks", &["task_type"]),
+        ("tasks", &["task_type", "due_date"]),
         ("task_fields", &["client_id", "project_id"]),
     ];
 

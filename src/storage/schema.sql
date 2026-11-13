@@ -94,7 +94,9 @@ CREATE TABLE IF NOT EXISTS tasks (
   deleted_at        TEXT,
   _extra            TEXT,
   -- after `_extra`: migration 13 adds it to an existing table (see there)
-  task_type         TEXT NOT NULL DEFAULT 'timed'
+  task_type         TEXT NOT NULL DEFAULT 'timed',
+  -- the day it is due, YYYY-MM-DD; migration 16 adds it after `task_type`
+  due_date          TEXT
 );
 
 CREATE TABLE IF NOT EXISTS time_entries (

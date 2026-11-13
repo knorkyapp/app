@@ -433,6 +433,13 @@ field on every task of the workspace, so `MIN_PROTOCOL` became 13. On the
 desktop the columns follow `_extra`, for the reason given for the invoice
 contacts above.
 
+Since server migration 0027, desktop migration 16 and protocol 14, a task holds
+`due_date`: the day it is due as `YYYY-MM-DD`, in the user's own calendar with
+no time of day or zone, or none. The apps, the API and MCP accept only real
+dates; sync stores the text as it comes, as it does a color. On the desktop the
+column follows `_extra`, for the reason given for the invoice contacts above.
+A build before protocol 14 neither shows nor clears a due date.
+
 Since server migration 0017, desktop migration 10 and protocol 8, `agent_work`
 records what coding agents (Claude Code, Codex, ...) did: one row per agent
 session, day and task, with working time (`work_ms`), `turns` and token counts.

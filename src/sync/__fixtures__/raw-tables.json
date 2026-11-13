@@ -174,14 +174,15 @@
       "created_at",
       "updated_at",
       "deleted_at",
-      "task_type"
+      "task_type",
+      "due_date"
     ],
     "local_only": false,
     "insert_only": false,
     "ignore_empty_update": true,
     "include_metadata": false,
     "put": {
-      "sql": "INSERT INTO tasks (id, project_id, parent_id, title, estimate_minutes, billable, done, notes, sort_order, hourly_rate_cents, created_at, updated_at, deleted_at, task_type, _extra) VALUES (?, ?, ?, ?, ?, COALESCE(?, 1), COALESCE(?, 0), COALESCE(?, ''), COALESCE(?, 0), ?, ?, ?, ?, COALESCE(?, 'timed'), ?) ON CONFLICT(id) DO UPDATE SET project_id = excluded.project_id, parent_id = excluded.parent_id, title = excluded.title, estimate_minutes = excluded.estimate_minutes, billable = excluded.billable, done = excluded.done, notes = excluded.notes, sort_order = excluded.sort_order, hourly_rate_cents = excluded.hourly_rate_cents, created_at = excluded.created_at, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at, task_type = excluded.task_type, _extra = excluded._extra",
+      "sql": "INSERT INTO tasks (id, project_id, parent_id, title, estimate_minutes, billable, done, notes, sort_order, hourly_rate_cents, created_at, updated_at, deleted_at, task_type, due_date, _extra) VALUES (?, ?, ?, ?, ?, COALESCE(?, 1), COALESCE(?, 0), COALESCE(?, ''), COALESCE(?, 0), ?, ?, ?, ?, COALESCE(?, 'timed'), ?, ?) ON CONFLICT(id) DO UPDATE SET project_id = excluded.project_id, parent_id = excluded.parent_id, title = excluded.title, estimate_minutes = excluded.estimate_minutes, billable = excluded.billable, done = excluded.done, notes = excluded.notes, sort_order = excluded.sort_order, hourly_rate_cents = excluded.hourly_rate_cents, created_at = excluded.created_at, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at, task_type = excluded.task_type, due_date = excluded.due_date, _extra = excluded._extra",
       "params": [
         "Id",
         { "Column": "project_id" },
@@ -197,6 +198,7 @@
         { "Column": "updated_at" },
         { "Column": "deleted_at" },
         { "Column": "task_type" },
+        { "Column": "due_date" },
         "Rest"
       ]
     },
