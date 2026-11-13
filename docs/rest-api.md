@@ -48,6 +48,7 @@ there. The parameter names and rules are those of the MCP tools.
 | `GET /tasks`                    | tasks (`project_id`, `status`, `search`, `issue`, `task_type`, `limit`)                   |
 | `POST /tasks`                   | a new task or to-do (`project_id`, `title`, `notes`, `link`, `task_type`)                 |
 | `PATCH /tasks/{task_id}`        | rename (`title`), mark done or open (`done`), or both                                     |
+| `DELETE /tasks/{task_id}`       | delete a task with no tracked time and no running timer                                   |
 | `GET /timers`                   | what runs now, and the running break                                                      |
 | `POST /timers`                  | start a timer (`task_id`, `note`, `mode`: `split`, the default, or `only`)                |
 | `POST /timers/{task_id}/stop`   | stop a task's timer (`note`)                                                              |

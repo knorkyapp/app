@@ -1,4 +1,4 @@
-//! The task writes: create, rename, done/open. Each tool call is one
+//! The task writes: create, rename, done/open, delete. Each tool call is one
 //! transaction; an error drops it, so nothing of a refused call is kept.
 
 use chrono::Utc;
@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use sqlx::{PgConnection, PgPool};
 
 use super::channel::Channel;
-use super::clock::{iso, new_id};
+use super::clock::{hm, iso, new_id};
 use super::error::OpError;
 use super::writes::Writer;
 use super::{clock, reads, timers};
@@ -356,6 +356,55 @@ pub async fn set_done(
     }))
 }
 
+/// Deletes a task of `user` for good, in every app, as the app's delete
+/// does: its tags, issue links and field values go with it, and its
+/// subtasks move up to where it was. A task that holds tracked time or a
+/// running timer is refused: an AI or a script should not take the user's
+/// time with it by accident. Its entries are deleted first, or the task in
+/// the app.
+pub async fn delete(
+    pool: &PgPool,
+    columns: &Columns,
+    default: &Capabilities,
+    user: &str,
+    channel: Channel,
+    task_id: &str,
+) -> Result<Value, OpError> {
+    let mut tx = pool.begin().await?;
+    // no timer starts on it while it goes
+    timers::lock_running(&mut tx, user).await?;
+    let task = reads::task(&mut *tx, user, task_id)
+        .await?
+        .ok_or(OpError::NotFound("task"))?;
+    if let Some(reason) = delete_refusal(task.running, task.finished_ms) {
+        return Err(OpError::Refused(reason));
+    }
+    let mut writer = Writer::new(user, channel, columns, default);
+    writer.delete(&mut tx, "tasks", &task.id).await?;
+    tx.commit().await?;
+    Ok(json!({"deleted": {
+        "id": task.id,
+        "title": task.title,
+        "project_id": task.project_id,
+        "project": task.project,
+        "task_type": task.task_type,
+    }}))
+}
+
+/// Why a task with a running timer or `finished_ms` of tracked time is not
+/// deleted; none when it holds no time.
+fn delete_refusal(running: bool, finished_ms: i64) -> Option<String> {
+    if running {
+        return Some("A timer is running on that task; stop it first.".to_string());
+    }
+    (finished_ms > 0).then(|| {
+        format!(
+            "That task holds {} of tracked time. Delete its entries first (delete_time_entry), or delete the task in the app; to keep the time, mark it done instead.",
+            hm(finished_ms)
+        )
+    })
+}
+
 /// The bare PATCH marking a task done or open again. The caller has
 /// already confirmed the task is the user's, and owns the transaction.
 pub async fn set_done_flag(
@@ -377,7 +426,14 @@ pub async fn set_done_flag(
 
 #[cfg(test)]
 mod tests {
-    use super::{also_linked_warning, valid_link, valid_title, NewLink};
+    use super::{also_linked_warning, delete_refusal, valid_link, valid_title, NewLink};
+
+    #[test]
+    fn only_a_task_without_time_or_a_running_timer_may_be_deleted() {
+        assert_eq!(delete_refusal(false, 0), None);
+        assert!(delete_refusal(true, 0).unwrap().contains("running"));
+        assert!(delete_refusal(false, 65 * 60_000).unwrap().contains("1:05"));
+    }
 
     #[test]
     fn the_warning_names_every_other_task_holding_the_issue() {
