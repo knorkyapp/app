@@ -21,6 +21,7 @@ function makeTask(over: Partial<Task> = {}): Task {
     billable: true,
     done: false,
     taskType: 'timed',
+    dueDate: null,
     notes: '',
     tagIds: [],
     sortOrder: 0,

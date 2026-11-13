@@ -619,6 +619,35 @@ export function repositoryContract(name: string, createRepo: RepositoryFactory):
       expect(timed.taskType).toBe('timed')
     })
 
+    it('a due date is stored at creation, changed, cleared and kept by other edits', async () => {
+      const workspaceId = await seedWorkspace(repo)
+      const p = await repo.createProject({ workspaceId, name: 'P', color: '#00ff00' })
+      const plain = await repo.createTask({ projectId: p.id, title: 'plain' })
+      expect(plain.dueDate).toBeNull()
+      const t = await repo.createTask({ projectId: p.id, title: 'x', dueDate: '2026-11-14' })
+      expect(t.dueDate).toBe('2026-11-14')
+      const moved = await repo.updateTask({ ...t, dueDate: '2026-11-21' }, t)
+      expect(moved.dueDate).toBe('2026-11-21')
+      const renamed = await repo.updateTask({ ...moved, title: 'y' }, moved)
+      expect(renamed.dueDate).toBe('2026-11-21')
+      const cleared = await repo.updateTask({ ...renamed, dueDate: null }, renamed)
+      expect(cleared.dueDate).toBeNull()
+      expect(
+        (await repo.listTasks({ projectId: p.id })).find((x) => x.id === t.id)!.dueDate,
+      ).toBeNull()
+    })
+
+    it('a due date that is not a real day is refused', async () => {
+      const workspaceId = await seedWorkspace(repo)
+      const p = await repo.createProject({ workspaceId, name: 'P', color: '#00ff00' })
+      await expect(
+        repo.createTask({ projectId: p.id, title: 'x', dueDate: '2026-02-30' }),
+      ).rejects.toThrow()
+      const t = await repo.createTask({ projectId: p.id, title: 'x' })
+      await expect(repo.updateTask({ ...t, dueDate: 'Friday' }, t)).rejects.toThrow()
+      expect((await repo.listTasks({ projectId: p.id }))[0]!.dueDate).toBeNull()
+    })
+
     it('updateTask leaves the type alone', async () => {
       const workspaceId = await seedWorkspace(repo)
       const p = await repo.createProject({ workspaceId, name: 'P', color: '#00ff00' })

@@ -7,6 +7,7 @@ import {
   TAX_TYPES,
   type TaskFieldConfig,
 } from './types'
+import { isDueDate } from '@/utils/dueDate'
 
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'color must be a #rrggbb hex value')
 const isoDateTime = z.iso.datetime({ error: 'must be ISO-8601 UTC' })
@@ -62,6 +63,11 @@ export const newProjectSchema = z.object({
   defaultTaskType: z.enum(['timed', 'todo']).optional(),
 })
 
+/** A task's due date: a real day written YYYY-MM-DD. */
+export const dueDateSchema = z
+  .string()
+  .refine(isDueDate, 'due date must be a day written YYYY-MM-DD')
+
 export const newTaskSchema = z.object({
   projectId: z.string().min(1, 'projectId is required'),
   title: z.string().trim().min(1, 'title is required'),
@@ -69,6 +75,7 @@ export const newTaskSchema = z.object({
   billable: z.boolean().default(true),
   // Optional so storage can fall back to the project's default type.
   taskType: z.enum(['timed', 'todo']).optional(),
+  dueDate: dueDateSchema.nullable().default(null),
   notes: z.string().default(''),
 })
 
