@@ -13,6 +13,7 @@ function task(id: string, updatedAt: string): Task {
     billable: true,
     done: true,
     taskType: 'timed',
+    dueDate: null,
     notes: '',
     tagIds: [],
     sortOrder: 0,

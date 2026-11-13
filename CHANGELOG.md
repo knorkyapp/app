@@ -5,6 +5,11 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+- A task or to-do can have a due date. Set it in the task's details. The card
+  then says "Due today", "Due tomorrow", a weekday or a date, and "Overdue"
+  once the day has passed. A date does not move the task in its list. Due
+  dates also come along when you import from or export to Super Productivity.
+
 ## 0.9.0 — 2026-11-12
 
 - A project can now have guest links. Each link names one guest, who sees the

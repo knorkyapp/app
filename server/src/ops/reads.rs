@@ -40,6 +40,8 @@ pub struct TaskRow {
     pub done: bool,
     /// "timed" or "todo" (a newer app may write others).
     pub task_type: String,
+    /// The day it is due, YYYY-MM-DD; none without a date.
+    pub due_date: Option<String>,
     pub parent_id: Option<String>,
     pub running: bool,
     pub estimate_minutes: Option<i64>,
@@ -91,6 +93,8 @@ pub struct TaskFilter {
     pub issue: Option<String>,
     /// `Some("timed")` or `Some("todo")` only, `None` both.
     pub task_type: Option<String>,
+    /// Only tasks due on or before this day (YYYY-MM-DD).
+    pub due_by: Option<String>,
     pub limit: i64,
 }
 
@@ -260,7 +264,7 @@ pub async fn tasks<'e>(
     let done = filter.done.map(i64::from);
     let rows = sqlx::query!(
         r#"SELECT t.id, t.title, t.project_id, p.name AS "project!", c.name AS "client?",
-                  t.done, t.task_type, t.parent_id, t.estimate_minutes,
+                  t.done, t.task_type, t.due_date, t.parent_id, t.estimate_minutes,
                   EXISTS (SELECT 1 FROM time_entries e WHERE e.user_id = $1 AND e.task_id = t.id
                           AND e.end_time IS NULL AND e.deleted_at IS NULL) AS "running!",
                   (SELECT COALESCE(sum(e.duration_ms), 0)::bigint FROM time_entries e
@@ -274,6 +278,7 @@ pub async fn tasks<'e>(
              AND ($3::bigint IS NULL OR t.done = $3)
              AND ($4::text IS NULL OR t.title ILIKE '%' || $4 || '%' ESCAPE '\')
              AND ($7::text IS NULL OR t.task_type = $7)
+             AND ($8::text IS NULL OR t.due_date <= $8)
              AND ($6::text[] IS NULL OR EXISTS (
                    SELECT 1 FROM task_links l WHERE l.user_id = $1 AND l.task_id = t.id
                      AND (lower(l.identifier) = ANY($6) OR lower(l.external_id) = ANY($6)
@@ -287,6 +292,7 @@ pub async fn tasks<'e>(
         filter.limit,
         issue.as_deref(),
         filter.task_type.as_deref(),
+        filter.due_by.as_deref(),
     )
     .fetch_all(db)
     .await?;
@@ -300,6 +306,7 @@ pub async fn tasks<'e>(
             client: r.client,
             done: r.done != 0,
             task_type: r.task_type,
+            due_date: r.due_date,
             parent_id: r.parent_id,
             running: r.running,
             estimate_minutes: r.estimate_minutes,
@@ -316,7 +323,7 @@ pub async fn task<'e>(
 ) -> Result<Option<TaskRow>, sqlx::Error> {
     let row = sqlx::query!(
         r#"SELECT t.id, t.title, t.project_id, p.name AS "project!", c.name AS "client?",
-                  t.done, t.task_type, t.parent_id, t.estimate_minutes,
+                  t.done, t.task_type, t.due_date, t.parent_id, t.estimate_minutes,
                   EXISTS (SELECT 1 FROM time_entries e WHERE e.user_id = $1 AND e.task_id = t.id
                           AND e.end_time IS NULL AND e.deleted_at IS NULL) AS "running!",
                   (SELECT COALESCE(sum(e.duration_ms), 0)::bigint FROM time_entries e
@@ -339,6 +346,7 @@ pub async fn task<'e>(
         client: r.client,
         done: r.done != 0,
         task_type: r.task_type,
+        due_date: r.due_date,
         parent_id: r.parent_id,
         running: r.running,
         estimate_minutes: r.estimate_minutes,

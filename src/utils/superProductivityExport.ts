@@ -251,6 +251,7 @@ export function buildSuperProductivityBackup(
       projectId: spProjectId,
       title: t.title.trim() || 'Untitled',
       isDone: t.done,
+      ...(t.dueDate ? { dueDay: t.dueDate } : {}),
       ...(t.done ? { doneOn: msOrZero(t.updatedAt) || nowMs } : {}),
       notes: t.notes ?? '',
       timeSpentOnDay,

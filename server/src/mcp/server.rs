@@ -89,7 +89,7 @@ impl Tools {
     }
 
     #[tool(
-        description = "List the user's tasks with their project and client, whether each is running, its estimate, the time tracked on it in all, and the Linear / GitHub issues it is linked to. Defaults to open tasks, at most 50. Pass issue (e.g. LIN-123 or owner/repo#42) to find the tasks linked to an issue; an issue may be linked to several tasks. Pass task_type todo for the to-dos only, or timed for the tasks that hold time.",
+        description = "List the user's tasks with their project and client, whether each is running, its estimate, the time tracked on it in all, and the Linear / GitHub issues it is linked to. Defaults to open tasks, at most 50. Pass issue (e.g. LIN-123 or owner/repo#42) to find the tasks linked to an issue; an issue may be linked to several tasks. Pass task_type todo for the to-dos only, or timed for the tasks that hold time. Each task has its due_date (YYYY-MM-DD) or null; pass due_by (a day, e.g. today in the user's zone) for the tasks overdue or due by then.",
         annotations(read_only_hint = true, open_world_hint = false)
     )]
     async fn list_tasks(
@@ -105,7 +105,7 @@ impl Tools {
     }
 
     #[tool(
-        description = "Create a task at the top of a project, optionally linked to the Linear or GitHub issue it is for (an issue may be linked to several tasks: check list_tasks with issue first, to work on a task that already holds it). Answers with a warning naming the other tasks when other tasks hold the issue too. Task type: timed (the default of the project) holds tracked time; todo is a checklist item that holds none, and cannot be changed later. Returns the new task's id.",
+        description = "Create a task at the top of a project, optionally linked to the Linear or GitHub issue it is for (an issue may be linked to several tasks: check list_tasks with issue first, to work on a task that already holds it). Answers with a warning naming the other tasks when other tasks hold the issue too. Task type: timed (the default of the project) holds tracked time; todo is a checklist item that holds none, and cannot be changed later. Give due_date (YYYY-MM-DD) for the day it is due. Returns the new task's id.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,
@@ -133,6 +133,7 @@ impl Tools {
             args.notes.as_deref(),
             args.link.as_ref(),
             args.task_type.as_deref(),
+            args.due_date.as_deref(),
         )
         .await;
         respond(outcome)
@@ -366,6 +367,37 @@ impl Tools {
             Channel::Assistant,
             &args.task_id,
             args.done,
+        )
+        .await;
+        respond(outcome)
+    }
+
+    #[tool(
+        description = "Set the day a task or to-do is due (YYYY-MM-DD, in the user's calendar: work out \"Friday\" from today in the user's zone), or clear it with due_date null. A due date does not move the task in the app's list.",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn set_due_date(
+        &self,
+        Parameters(args): Parameters<SetDueDate>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        let user = match self.caller(&ctx).await {
+            Ok(user) => user,
+            Err(answer) => return answer,
+        };
+        let outcome = tasks::set_due_date(
+            &self.pool,
+            &self.columns,
+            &self.default_capabilities,
+            &user,
+            Channel::Assistant,
+            &args.task_id,
+            args.due_date.as_deref(),
         )
         .await;
         respond(outcome)
@@ -636,7 +668,7 @@ impl Tools {
     }
 }
 
-const INSTRUCTIONS: &str = "Time tracking and to-dos: clients and their monthly goals, projects, tasks and their linked issues, timers, breaks, tracked time and its corrections, earnings and invoices, and the working days of the signed-in user. A task is timed (it holds tracked time) or a to-do (a checklist item without time, ticked off with set_task_done); its type is set when it is created and never changes. Ids come from the list tools. Times are ISO 8601; durations are given in minutes and as h:mm, money in cents of the client's currency.";
+const INSTRUCTIONS: &str = "Time tracking and to-dos: clients and their monthly goals, projects, tasks and their linked issues, timers, breaks, tracked time and its corrections, earnings and invoices, and the working days of the signed-in user. A task is timed (it holds tracked time) or a to-do (a checklist item without time, ticked off with set_task_done); its type is set when it is created and never changes. Any task may have a due date: a day (YYYY-MM-DD) in the user's calendar, without a time. Ids come from the list tools. Times are ISO 8601; durations are given in minutes and as h:mm, money in cents of the client's currency.";
 
 #[tool_handler]
 #[prompt_handler]

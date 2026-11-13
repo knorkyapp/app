@@ -13,6 +13,7 @@
 import type { IssueSource, Repository } from '@/storage/Repository'
 import { applyImportPlan, type ImportCheck } from './applyImportPlan'
 import { breakEditSchema } from '@/domain/schemas'
+import { isDueDate } from '@/utils/dueDate'
 
 const DEFAULT_COLOR = '#3257e8'
 const ENTRY_START_HOUR = '09:00:00' // synthesized local start time for day totals
@@ -39,6 +40,8 @@ interface SpTask {
   title?: string
   projectId?: string
   isDone?: boolean
+  /** The day it is due, YYYY-MM-DD (SP's dueDay). */
+  dueDay?: string | null
   timeSpentOnDay?: Record<string, number>
   // set on tasks SP created from an issue provider
   issueType?: string
@@ -73,6 +76,8 @@ export interface PlannedTask {
   projectKey: string
   title: string
   done: boolean
+  /** A real day YYYY-MM-DD, or null: anything else SP holds there is dropped. */
+  dueDate: string | null
 }
 /**
  * An issue a task came from. SP keeps only the provider's opaque key (a UUID for
@@ -278,6 +283,7 @@ export function parseSuperProductivity(raw: unknown): ImportPlan {
       projectKey,
       title: (t.title ?? '').trim() || 'Untitled',
       done: !!t.isDone,
+      dueDate: typeof t.dueDay === 'string' && isDueDate(t.dueDay) ? t.dueDay : null,
     })
 
     // two SP tasks for one issue both keep it: an issue may be linked to several tasks

@@ -9,6 +9,7 @@ use super::args::{ListClients, ListProjects, ListTasks};
 use super::clock::{self, hm, minutes};
 use super::error::OpError;
 use super::reads::{self, TaskFilter};
+use super::tasks;
 use crate::task_types;
 
 /// The most tasks `list_tasks` returns, and how many when not told.
@@ -35,6 +36,11 @@ fn task_filter(args: ListTasks) -> Result<TaskFilter, OpError> {
             ));
         }
     }
+    let due_by = args
+        .due_by
+        .as_deref()
+        .map(tasks::valid_due_date)
+        .transpose()?;
     let limit = args.limit.unwrap_or(TASK_LIMIT_DEFAULT);
     if !(1..=TASK_LIMIT_MAX).contains(&limit) {
         return Err(OpError::Refused(format!(
@@ -47,6 +53,7 @@ fn task_filter(args: ListTasks) -> Result<TaskFilter, OpError> {
         search: args.search,
         issue: args.issue.filter(|i| !i.trim().is_empty()),
         task_type: args.task_type,
+        due_by,
         limit,
     })
 }

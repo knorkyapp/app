@@ -6,6 +6,7 @@ import { __resetIsPhone, PHONE_MAX_WIDTH } from '@/composables/useIsPhone'
 import { drag } from '@/composables/testing/pointer'
 import TaskCard from './TaskCard.vue'
 import type { Tag, Task } from '@/domain/types'
+import { localDay } from '@/utils/dueDate'
 
 beforeEach(() => setActivePinia(createPinia()))
 
@@ -19,6 +20,7 @@ function makeTask(over: Partial<Task> = {}): Task {
     billable: true,
     done: false,
     taskType: 'timed',
+    dueDate: null,
     notes: '',
     tagIds: [],
     sortOrder: 0,
@@ -411,5 +413,13 @@ describe('TaskCard name for a screen reader', () => {
     expect(card().attributes('aria-label')).toBe('(unnamed task)')
     await wrapper.setProps({ running: true })
     expect(card().attributes('aria-label')).toBe('(unnamed task), running')
+  })
+})
+
+describe('TaskCard due date', () => {
+  it('shows the due date on the line under the title, and nothing without one', () => {
+    const dated = mountCard({ task: makeTask({ dueDate: localDay() }) })
+    expect(dated.find('[data-test="task-due"]').text()).toBe('Due today')
+    expect(mountCard().find('[data-test="task-due"]').exists()).toBe(false)
   })
 })

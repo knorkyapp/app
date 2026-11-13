@@ -4,13 +4,14 @@ import { Pencil } from '@lucide/vue'
 import { fitEditor } from '@/utils/editorFit'
 import { firstLine, isCommitEnter } from '@/utils/textarea'
 import IssueBadge from '@/components/IssueBadge.vue'
+import TaskDueBadge from '@/components/task/TaskDueBadge.vue'
 import type { Tag, Task } from '@/domain/types'
 import type { TaskLink } from '@/storage/Repository'
 
 // A task card's middle: the title, renamed in place, over the tag line.
 const props = defineProps<{
   /** Only what the title shows: a guest's to-do (GuestTaskCard) has no more. */
-  task: Pick<Task, 'title' | 'billable'>
+  task: Pick<Task, 'title' | 'billable'> & Partial<Pick<Task, 'dueDate' | 'done'>>
   issue?: TaskLink | null
   tags?: Tag[]
   /** Struck through: done, or on its way to done (TaskCard's hold). */
@@ -27,9 +28,10 @@ const emit = defineEmits<{
   /** Extra height the card takes on so the whole title fits while edited. */
   grow: [px: number]
 }>()
-/** Anything for the line under the title: non-billable, an issue, tags. */
+/** Anything for the line under the title: a due date, non-billable, an issue, tags. */
 const hasMeta = computed(
-  () => !props.task.billable || !!props.issue || (props.tags?.length ?? 0) > 0,
+  () =>
+    !!props.task.dueDate || !props.task.billable || !!props.issue || (props.tags?.length ?? 0) > 0,
 )
 
 /** Renaming, from the pencil or F2 (TaskCard); the card does not drag meanwhile. */
@@ -149,6 +151,7 @@ function onEditKeydown(e: KeyboardEvent) {
     <!-- Only with something in it: the card's height is fixed either way, so a
          card without it centres its title instead of leaving an empty line. -->
     <div v-if="hasMeta" class="task-meta" data-test="task-meta">
+      <TaskDueBadge v-if="task.dueDate" :day="task.dueDate" :done="!!task.done" />
       <span v-if="!task.billable" class="chip">{{ $t('tasks.nonBillable') }}</span>
       <IssueBadge v-if="issue" :link="issue" />
       <span

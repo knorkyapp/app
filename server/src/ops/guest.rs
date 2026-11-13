@@ -110,6 +110,7 @@ pub async fn add(
         None,
         None,
         Some(TODO),
+        None,
     )
     .await?;
     let task = &made["task"];

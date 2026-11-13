@@ -145,6 +145,8 @@ function showValue(column: string, value: unknown): string {
     if (column === 'estimate_minutes') return fmt.duration(value * 60_000)
     if (column === 'duration_ms') return fmt.duration(value)
   }
+  if (column === 'due_date' && typeof value === 'string')
+    return formatDate(`${value}T00:00`, settings.dateFormat, settings.locale)
   if (column.endsWith('_at') && typeof value === 'string')
     return `${formatDate(value, settings.dateFormat, settings.locale)} ${fmt.time(value)}`
   const s = typeof value === 'string' ? value : JSON.stringify(value)
