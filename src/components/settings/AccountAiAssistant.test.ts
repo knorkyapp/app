@@ -6,9 +6,11 @@ import { signedOutBackend } from '@/platform/testing/signedOutBackend'
 import AccountAiAssistant from './AccountAiAssistant.vue'
 
 let clientId = 'mcp-app'
+let deviceClientId = ''
 vi.mock('@/config/hosted', async (original) => ({
   ...(await original<typeof import('@/config/hosted')>()),
   mcpClientId: () => clientId,
+  mcpDeviceClientId: () => deviceClientId,
 }))
 
 const ADDRESS = 'https://api.example.test/mcp'
@@ -25,6 +27,7 @@ describe('AccountAiAssistant', () => {
 
   beforeEach(() => {
     clientId = 'mcp-app'
+    deviceClientId = ''
     writeText = vi.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
   })
@@ -56,6 +59,29 @@ describe('AccountAiAssistant', () => {
     expect(block.text()).toContain('Settings → Connectors → Add custom connector')
   })
 
+  it('shows no ID without a browser while the build has none', async () => {
+    const wrapper = await mountWith(ADDRESS)
+    expect(wrapper.find('[data-test="ai-device"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('without a browser')
+  })
+
+  it('shows the ID without a browser, and copies it exactly', async () => {
+    deviceClientId = 'mcp-device'
+    const wrapper = await mountWith(ADDRESS)
+    const device = wrapper.find('[data-test="ai-device"]')
+
+    expect(device.find('dt').text()).toBe('Client ID without a browser')
+    expect(device.find('code').text()).toBe('mcp-device')
+    expect(wrapper.text()).toContain('you confirm the code on any device')
+
+    const copy = wrapper.find('[data-test="ai-copy-device-client-id"]')
+    await copy.trigger('click')
+    await flushPromises()
+    expect(writeText).toHaveBeenLastCalledWith('mcp-device')
+    expect(copy.text()).toBe('Copied')
+    expect(wrapper.find('[data-test="ai-copy-client-id"]').text()).toBe('Copy')
+  })
+
   it('copies each value exactly, and says so', async () => {
     const wrapper = await mountWith(ADDRESS)
     const address = wrapper.find('[data-test="ai-copy-address"]')
@@ -80,5 +106,13 @@ describe('AccountAiAssistant', () => {
     expect(wrapper.find('h3').text()).toBe('KI-Assistenten verbinden')
     expect(wrapper.find('[data-test="ai-copy-address"]').text()).toBe('Kopieren')
     expect(wrapper.text()).toContain('MCP-Adresse')
+  })
+
+  it('names the ID without a browser in German', async () => {
+    i18n.global.locale.value = 'de'
+    deviceClientId = 'mcp-device'
+    const wrapper = await mountWith(ADDRESS)
+    expect(wrapper.find('[data-test="ai-device"] dt').text()).toBe('Client-ID ohne Browser')
+    expect(wrapper.text()).toContain('auf einem beliebigen Gerät')
   })
 })

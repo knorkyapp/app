@@ -204,6 +204,22 @@ addresses, then checks, each step printed as PASS or FAIL:
 - `initialize`, `tools/list`, `list_projects` and `get_running_timers` work
   with that token, and `/sync/status` on both APIs refuses it.
 
+### Checking the MCP sign-in without a browser
+
+```sh
+node scripts/sync-pair/mcp-device-check.mjs
+```
+
+Same API as above. It creates (once) a device-flow application "AI
+assistants without a browser (test)" and signs the test user in with the
+device flow; a headless browser plays the person who confirms the code. It
+checks that the browser sign-in application refuses the device flow, that
+the token endpoint answers `authorization_pending` until the code is
+confirmed, that the first access token is a JWT for the MCP address and a
+refresh token comes with it, that a refresh with `resource` brings another
+one, and that `list_projects` works with it. Whether the old refresh token
+still works after a refresh is printed as INFO.
+
 It exits non-zero if any step fails. A worktree has no `.env` and no compose
 stack of its own: `COMPOSE_DIR` names the checkout that runs it.
 

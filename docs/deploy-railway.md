@@ -186,7 +186,9 @@ The client ID AI assistants sign in with is separate and optional:
 `VITE_KNORKY_MCP_CLIENT_ID` at build time, otherwise `HOSTED_MCP_CLIENT_ID`
 in `src/config/hosted.ts`. Without one, Settings → Account → AI & API shows no
 "Connect an AI assistant" block; the endpoint itself still works for anyone who has
-the ID.
+the ID. The client ID for signing in without a browser works the same way:
+`VITE_KNORKY_MCP_DEVICE_CLIENT_ID`, otherwise `HOSTED_MCP_DEVICE_CLIENT_ID`;
+without one, that line is left out.
 
 ## Adding the web app to a running deployment
 
@@ -239,6 +241,10 @@ order:
    `http://localhost:33418/callback`. Note its App ID.
 3. **api: `MCP_RESOURCE`** in the api's `env` in the file, and apply. Check
    it with the two `curl` lines under "Deploy and check".
+   Optionally also an **Input-limited app / CLI** application,
+   `AI assistants without a browser`, for clients that sign in with the
+   device flow; its App ID goes into `HOSTED_MCP_DEVICE_CLIENT_ID`. See step 5
+   under "AI assistants (MCP)" in [logto-setup.md](logto-setup.md).
 4. **The app: put the App ID into `HOSTED_MCP_CLIENT_ID`** in
    `src/config/hosted.ts` and push to `main`. The web app rebuilds; desktop
    installs show the block from their next release.
