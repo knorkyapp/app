@@ -303,6 +303,62 @@ async fn a_due_date_is_set_kept_when_left_out_and_cleared_with_null() {
     );
 }
 
+/// A script that reuses a write's answer sees "no date" as `null`, the
+/// same shape `GET /tasks` has, never a missing field; and each answer is
+/// the task as it is after every change in the body.
+#[tokio::test]
+async fn every_task_write_answers_with_the_due_date_and_done_null_when_unset() {
+    let a = Api::start().await;
+
+    let created = a
+        .ok(
+            Method::POST,
+            "/api/v1/tasks",
+            Some(json!({"project_id": a.c.website, "title": "No date"})),
+        )
+        .await;
+    let task = &created["task"];
+    assert_eq!(task.get("due_date"), Some(&Value::Null), "{created}");
+    assert_eq!(task["done"], false, "{created}");
+
+    let path = format!("/api/v1/tasks/{}", task["id"].as_str().unwrap());
+    let renamed = a
+        .ok(Method::PATCH, &path, Some(json!({"title": "Renamed"})))
+        .await;
+    assert_eq!(
+        renamed["task"].get("due_date"),
+        Some(&Value::Null),
+        "{renamed}"
+    );
+    assert_eq!(renamed["task"]["done"], false, "{renamed}");
+
+    let both = a
+        .ok(
+            Method::PATCH,
+            &path,
+            Some(json!({"done": true, "title": "Both"})),
+        )
+        .await;
+    assert_eq!(both["task"]["title"], "Both", "{both}");
+    assert_eq!(both["task"]["done"], true, "{both}");
+    assert_eq!(both["task"].get("due_date"), Some(&Value::Null), "{both}");
+
+    let dated = a
+        .ok(
+            Method::PATCH,
+            &path,
+            Some(json!({"due_date": "2026-11-20"})),
+        )
+        .await;
+    assert_eq!(dated["task"]["done"], true, "{dated}");
+    assert_eq!(dated["task"]["title"], "Both", "{dated}");
+
+    let reopened = a
+        .ok(Method::PATCH, &path, Some(json!({"done": false})))
+        .await;
+    assert_eq!(reopened["task"]["due_date"], "2026-11-20", "{reopened}");
+}
+
 #[tokio::test]
 async fn a_working_day_is_set() {
     let a = Api::start().await;
