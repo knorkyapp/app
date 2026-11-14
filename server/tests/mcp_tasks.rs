@@ -64,7 +64,7 @@ async fn create_task_writes_the_row_the_app_writes() {
     let id = answer.json["task"]["id"].as_str().expect("a task id");
     assert_eq!(
         answer.json,
-        json!({"task": {"id": id, "title": "New thing", "project_id": project, "project": "Rated"}})
+        json!({"task": {"id": id, "title": "New thing", "project_id": project, "project": "Rated", "done": false, "due_date": null}})
     );
     let row = h.inner.row("tasks", id).await.expect("the new task");
     assert_eq!(row["title"], "New thing");
@@ -249,7 +249,7 @@ async fn rename_task_changes_only_the_title() {
     assert!(!answer.is_error, "{}", answer.text);
     assert_eq!(
         answer.json,
-        json!({"task": {"id": c.open, "title": "Send invoice"}})
+        json!({"task": {"id": c.open, "title": "Send invoice", "done": false, "due_date": null}})
     );
     let after = h.inner.row("tasks", &c.open).await.unwrap();
     assert_eq!(after["title"], "Send invoice");
