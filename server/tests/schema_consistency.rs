@@ -1,7 +1,8 @@
 //! The Postgres mirror, the app's `schema.sql`, the `powersync` publication
 //! and the sync rules must all agree on the same seventeen tables and columns.
-//! Nothing at runtime checks this — these two tests, plus the version-skew
-//! guard below, are the check.
+//! Nothing at runtime checks this — these tests, plus the version-skew
+//! guard below, are the check. The sync rules are also checked to send each
+//! user only their own rows.
 
 use std::collections::{HashMap, HashSet};
 
@@ -68,13 +69,7 @@ async fn publication_rules_and_tables_name_the_same_seventeen(pool: PgPool) {
     .into_iter()
     .collect();
 
-    let sync_config_path = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../docker/powersync/sync-config.yaml"
-    );
-    let sync_config = std::fs::read_to_string(sync_config_path)
-        .unwrap_or_else(|err| panic!("reading {sync_config_path}: {err}"));
-    let rule_tables = extract_from_tables(&sync_config);
+    let rule_tables = extract_from_tables(SYNC_CONFIG);
 
     let declared_tables: HashSet<String> = SYNCED_TABLES
         .iter()
@@ -89,6 +84,74 @@ async fn publication_rules_and_tables_name_the_same_seventeen(pool: PgPool) {
         rule_tables, declared_tables,
         "docker/powersync/sync-config.yaml and schema::SYNCED_TABLES name different tables"
     );
+}
+
+const SYNC_CONFIG: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../docker/powersync/sync-config.yaml"
+));
+
+/// The sync rules are the only thing that decides which rows reach a device,
+/// and PowerSync applies whatever they say. So every query must have exactly
+/// the one shape that keeps a user to their own rows: a query without the
+/// filter, with a changed one, or written any other way fails here.
+#[test]
+fn every_sync_rule_sends_only_the_signed_in_users_rows() {
+    assert_eq!(unscoped_rule_lines(SYNC_CONFIG), Vec::<String>::new());
+}
+
+/// The check itself refuses what it must: a missing or weakened filter, a
+/// query spread over lines, a table the server does not sync, and the legacy
+/// bucket format with its own parameter queries.
+#[test]
+fn the_sync_rule_check_refuses_every_other_shape() {
+    let refused = [
+        "      - SELECT * FROM tasks",
+        "      - SELECT * FROM tasks WHERE user_id = auth.user_id() OR true",
+        "      - SELECT * FROM tasks WHERE workspace_id IN (SELECT id FROM workspaces)",
+        "      - select * from tasks where user_id = auth.user_id()",
+        "      - SELECT * FROM users WHERE user_id = auth.user_id()",
+        "      - >\n        SELECT * FROM tasks\n        WHERE user_id = auth.user_id()",
+        "bucket_definitions:\n  all:\n    parameters: SELECT request.user_id() AS id",
+        "    with:\n      mine: SELECT id FROM workspaces WHERE user_id = auth.user_id()",
+    ];
+    for yaml in refused {
+        assert!(
+            !unscoped_rule_lines(yaml).is_empty(),
+            "the check let this through:\n{yaml}"
+        );
+    }
+    let comment = "# SELECT * FROM tasks without a filter, in a comment";
+    assert!(unscoped_rule_lines(comment).is_empty());
+}
+
+/// The lines of the sync rules that are not, exactly,
+/// `- SELECT * FROM <synced table> WHERE user_id = auth.user_id()`, among
+/// those that could select rows at all. Comments are ignored.
+fn unscoped_rule_lines(yaml: &str) -> Vec<String> {
+    const RISKY: [&str; 7] = [
+        "select",
+        "from",
+        "where",
+        "auth.",
+        "with:",
+        "parameters",
+        "bucket_definitions",
+    ];
+    yaml.lines()
+        .map(|line| line.split('#').next().unwrap_or("").trim())
+        .filter(|line| {
+            let lower = line.to_lowercase();
+            RISKY.iter().any(|word| lower.contains(word)) || *line == "- >" || *line == "- |"
+        })
+        .filter(|line| {
+            let table = line
+                .strip_prefix("- SELECT * FROM ")
+                .and_then(|rest| rest.strip_suffix(" WHERE user_id = auth.user_id()"));
+            !table.is_some_and(|t| SYNCED_TABLES.contains(&t))
+        })
+        .map(str::to_string)
+        .collect()
 }
 
 /// Every table name following a `FROM` in the sync rules' `SELECT` queries.
