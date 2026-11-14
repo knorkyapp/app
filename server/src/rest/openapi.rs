@@ -168,7 +168,7 @@ pub fn document() -> Value {
         "paths": paths,
         "components": {
             "securitySchemes": {
-                "bearer": {"type": "http", "scheme": "bearer", "description": "An API key (kny_…) from Settings → Account → AI & API."},
+                "bearer": {"type": "http", "scheme": "bearer", "description": "An API key (kny_…) from Settings → Account → API keys."},
             },
             "schemas": {
                 "Error": {
