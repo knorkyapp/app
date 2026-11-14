@@ -83,12 +83,13 @@ function selfHosted() {
  */
 async function mountPage({
   withoutRejections = false,
-  page = 'account' as 'account' | 'sync' | 'api',
+  page = 'account' as 'account' | 'sync' | 'ai' | 'api',
 } = {}) {
   setActivePinia(createPinia())
   const pages = {
     account: () => import('./account.vue'),
     sync: () => import('./sync.vue'),
+    ai: () => import('./ai.vue'),
     api: () => import('./api.vue'),
   }
   const AccountSettings = (await pages[page]()).default
@@ -330,7 +331,7 @@ describe('Settings › Account', () => {
     expect(wrapper.find('[data-test="api-keys"]').exists()).toBe(false)
   })
 
-  it.each(['sync', 'api'] as const)('asks to sign in first on the %s page', async (page) => {
+  it.each(['sync', 'ai', 'api'] as const)('asks to sign in first on the %s page', async (page) => {
     const wrapper = await mountPage({ page })
 
     expect(wrapper.find('[data-test="sign-in-first"]').exists()).toBe(true)
@@ -342,21 +343,38 @@ describe('Settings › Account', () => {
     answers.sync_mcp_resource = 'https://api.example.com/mcp'
     mcpClientId = 'mcp-app'
     mcpDeviceClientId = 'mcp-device'
-    const wrapper = await mountPage({ page: 'api' })
+    const wrapper = await mountPage({ page: 'ai' })
 
     const block = wrapper.find('[data-test="ai-assistant"]')
     expect(block.exists()).toBe(true)
     expect(block.findAll('code').map((c) => c.text())).toEqual([
       'https://api.example.com/mcp',
       'mcp-app',
+      'https://api.example.com/mcp',
       'mcp-device',
     ])
+    expect(wrapper.find('[data-test="api-keys"]').exists()).toBe(false)
+  })
+
+  it('keeps the AI assistant off the API keys page, and the keys off the AI page', async () => {
+    answers.auth_status = SIGNED_IN
+    answers.sync_mcp_resource = 'https://api.example.com/mcp'
+    mcpClientId = 'mcp-app'
+    const keys = await mountPage({ page: 'api' })
+
+    expect(keys.find('h2').text()).toBe('API keys')
+    expect(keys.find('[data-test="api-keys"]').exists()).toBe(true)
+    expect(keys.find('[data-test="ai-assistant"]').exists()).toBe(false)
+    expect(calls.map((c) => c.cmd)).not.toContain('sync_mcp_resource')
+
+    const ai = await mountPage({ page: 'ai' })
+    expect(ai.find('h2').text()).toBe('AI assistants')
   })
 
   it('shows no AI assistant block when the server has no MCP', async () => {
     answers.auth_status = SIGNED_IN
     mcpClientId = 'mcp-app'
-    const wrapper = await mountPage({ page: 'api' })
+    const wrapper = await mountPage({ page: 'ai' })
 
     expect(calls.map((c) => c.cmd)).toContain('sync_mcp_resource')
     expect(wrapper.find('[data-test="ai-assistant"]').exists()).toBe(false)
@@ -364,7 +382,7 @@ describe('Settings › Account', () => {
 
   it('does not ask for the MCP address while signed out', async () => {
     mcpClientId = 'mcp-app'
-    const wrapper = await mountPage({ page: 'api' })
+    const wrapper = await mountPage({ page: 'ai' })
 
     expect(calls.map((c) => c.cmd)).not.toContain('sync_mcp_resource')
     expect(wrapper.find('[data-test="ai-assistant"]').exists()).toBe(false)

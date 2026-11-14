@@ -1,74 +1,65 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
 import { useAiAssistantConnect } from '@/composables/useAiAssistantConnect'
-import { useCopyFeedback } from '@/composables/useCopyFeedback'
+import AiConnectValue from './AiConnectValue.vue'
 
-// Settings → AI & API while signed in: what to paste into an AI assistant's
-// connector dialog. Shows nothing unless the server offers MCP and the build
-// knows the client ID. The ID for signing in without a browser shows only
-// when the build knows that one too.
-const { address, clientId, deviceClientId, visible, load } = useAiAssistantConnect()
-const addressCopy = useCopyFeedback()
-const clientIdCopy = useCopyFeedback()
-const deviceIdCopy = useCopyFeedback()
+// Settings → Account → AI assistants while signed in: what to paste into an
+// AI client, grouped by the kind of client, so each group holds everything
+// that client needs. Claude signs in in a browser; your own bot without a
+// browser signs in with a code, through a client ID of its own, shown only
+// when the build knows one. When the server offers no MCP, says so.
+const { address, clientId, deviceClientId, visible, loaded, load } = useAiAssistantConnect()
 
 onMounted(load)
 </script>
 
 <template>
   <div v-if="visible && address" class="ai-assistant" data-test="ai-assistant">
-    <h3>{{ $t('settings.aiAssistant') }}</h3>
-    <p class="muted hint">{{ $t('settings.aiAssistantIntro') }}</p>
-    <dl>
-      <dt>{{ $t('settings.aiAssistantAddress') }}</dt>
-      <dd>
-        <code>{{ address }}</code>
-        <button type="button" data-test="ai-copy-address" @click="addressCopy.copy(address)">
-          {{
-            addressCopy.copied.value
-              ? $t('settings.aiAssistantCopied')
-              : $t('settings.aiAssistantCopy')
-          }}
-        </button>
-      </dd>
-      <dt>{{ $t('settings.aiAssistantClientId') }}</dt>
-      <dd>
-        <code>{{ clientId }}</code>
-        <button type="button" data-test="ai-copy-client-id" @click="clientIdCopy.copy(clientId)">
-          {{
-            clientIdCopy.copied.value
-              ? $t('settings.aiAssistantCopied')
-              : $t('settings.aiAssistantCopy')
-          }}
-        </button>
-      </dd>
-    </dl>
-    <p class="muted hint">{{ $t('settings.aiAssistantHowTo') }}</p>
-    <dl v-if="deviceClientId" data-test="ai-device">
-      <dt>{{ $t('settings.aiAssistantDeviceClientId') }}</dt>
-      <dd>
-        <code>{{ deviceClientId }}</code>
-        <button
-          type="button"
-          data-test="ai-copy-device-client-id"
-          @click="deviceIdCopy.copy(deviceClientId)"
-        >
-          {{
-            deviceIdCopy.copied.value
-              ? $t('settings.aiAssistantCopied')
-              : $t('settings.aiAssistantCopy')
-          }}
-        </button>
-      </dd>
-    </dl>
-    <p v-if="deviceClientId" class="muted hint">{{ $t('settings.aiAssistantDeviceHowTo') }}</p>
+    <section data-test="ai-claude">
+      <h3>{{ $t('settings.aiAssistantClaude') }}</h3>
+      <p class="muted hint">{{ $t('settings.aiAssistantIntro') }}</p>
+      <dl>
+        <AiConnectValue
+          :label="$t('settings.aiAssistantAddress')"
+          :value="address"
+          copy-test="ai-copy-address"
+        />
+        <AiConnectValue
+          :label="$t('settings.aiAssistantClientId')"
+          :value="clientId"
+          copy-test="ai-copy-client-id"
+        />
+      </dl>
+      <p class="muted hint">{{ $t('settings.aiAssistantHowTo') }}</p>
+    </section>
+    <section v-if="deviceClientId" data-test="ai-device">
+      <h3>{{ $t('settings.aiAssistantDevice') }}</h3>
+      <p class="muted hint">{{ $t('settings.aiAssistantDeviceHowTo') }}</p>
+      <dl>
+        <AiConnectValue
+          :label="$t('settings.aiAssistantAddress')"
+          :value="address"
+          copy-test="ai-copy-device-address"
+        />
+        <AiConnectValue
+          :label="$t('settings.aiAssistantClientId')"
+          :value="deviceClientId"
+          copy-test="ai-copy-device-client-id"
+        />
+      </dl>
+    </section>
   </div>
+  <p v-else-if="loaded" class="muted hint" data-test="ai-unavailable">
+    {{ $t('settings.aiAssistantUnavailable') }}
+  </p>
 </template>
 
 <style scoped>
 .ai-assistant {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
   max-width: 620px;
-  margin-top: var(--space-3);
 }
 h3 {
   margin: 0 0 var(--space-1);
@@ -80,27 +71,5 @@ h3 {
 }
 dl {
   margin: var(--space-2) 0;
-}
-dt {
-  font-weight: 500;
-  margin-top: var(--space-2);
-}
-dd {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin: var(--space-1) 0 0;
-}
-code {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-  background: var(--surface-hover);
-  user-select: all;
-}
-button {
-  flex: none;
 }
 </style>
