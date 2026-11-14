@@ -5,10 +5,12 @@ import { useCopyFeedback } from '@/composables/useCopyFeedback'
 
 // Settings → AI & API while signed in: what to paste into an AI assistant's
 // connector dialog. Shows nothing unless the server offers MCP and the build
-// knows the client ID.
-const { address, clientId, visible, load } = useAiAssistantConnect()
+// knows the client ID. The ID for signing in without a browser shows only
+// when the build knows that one too.
+const { address, clientId, deviceClientId, visible, load } = useAiAssistantConnect()
 const addressCopy = useCopyFeedback()
 const clientIdCopy = useCopyFeedback()
+const deviceIdCopy = useCopyFeedback()
 
 onMounted(load)
 </script>
@@ -42,6 +44,24 @@ onMounted(load)
       </dd>
     </dl>
     <p class="muted hint">{{ $t('settings.aiAssistantHowTo') }}</p>
+    <dl v-if="deviceClientId" data-test="ai-device">
+      <dt>{{ $t('settings.aiAssistantDeviceClientId') }}</dt>
+      <dd>
+        <code>{{ deviceClientId }}</code>
+        <button
+          type="button"
+          data-test="ai-copy-device-client-id"
+          @click="deviceIdCopy.copy(deviceClientId)"
+        >
+          {{
+            deviceIdCopy.copied.value
+              ? $t('settings.aiAssistantCopied')
+              : $t('settings.aiAssistantCopy')
+          }}
+        </button>
+      </dd>
+    </dl>
+    <p v-if="deviceClientId" class="muted hint">{{ $t('settings.aiAssistantDeviceHowTo') }}</p>
   </div>
 </template>
 

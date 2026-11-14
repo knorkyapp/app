@@ -57,6 +57,9 @@ an AI assistant**, each with a copy button:
 - **Client ID** — tells the login server that Claude is asking. It is not a
   secret.
 
+A third value, **Client ID without a browser**, is for your own bot or a
+server: see [Without a browser](#without-a-browser).
+
 The block shows only while you are signed in, and only when your server
 offers it. If you do not see it, your server has the AI assistant switched
 off, or (on the hosted service) it is not available yet.
@@ -115,9 +118,9 @@ about an hour. Whether Claude can renew it by itself depends on how it asked
 the login server; if it cannot, it sends you to the login page again when the
 hour is up, and signing in again is all it takes.
 
-So for a server, a bot or a cron job without a browser, MCP is the wrong fit:
-use the [REST API](rest-api.md) with an API key. It does not expire after an
-hour and needs no browser.
+A server or a bot without a browser signs in another way: see
+[Without a browser](#without-a-browser). A cron job that runs a fixed script
+is better served by the [REST API](rest-api.md) with an API key.
 
 An API key (`kny_…`) does not work for MCP, and an MCP sign-in does not work
 for the REST API: they are two separate ways in.
@@ -131,6 +134,55 @@ for the REST API: they are two separate ways in.
   signing in; otherwise the token is not valid for MCP.
 - The login server has no dynamic client registration: use the Client ID
   from the app.
+
+### Without a browser
+
+For a bot or a server that runs on its own, with no browser to sign in with.
+It signs in with the device flow (RFC 8628): the client shows a short code,
+and you confirm it on any device, your phone included. No return address, no
+port to keep free, and ten minutes to confirm.
+
+It uses its own client ID, **Client ID without a browser** in the app. The
+login server allows the device flow only for that one, and the browser
+sign-in only for the other.
+
+1. Ask for a code. `$AUTH` is the login server (`https://auth.knorky.com` on
+   the hosted service), `$MCP` the MCP address:
+
+   ```sh
+   curl -X POST "$AUTH/oidc/device/auth" \
+     --data-urlencode client_id=<Client ID without a browser> \
+     --data-urlencode "scope=openid offline_access" \
+     --data-urlencode resource=$MCP
+   ```
+
+   The answer holds `device_code`, `user_code`, `verification_uri` and
+   `verification_uri_complete` (the same page with the code filled in).
+
+2. Show the user the page and the code. They open it, sign in with their
+   account, and confirm.
+
+3. Meanwhile, ask for the tokens every 5 seconds, with `resource` again:
+
+   ```sh
+   curl -X POST "$AUTH/oidc/token" \
+     --data-urlencode client_id=<Client ID without a browser> \
+     --data-urlencode grant_type=urn:ietf:params:oauth:grant-type:device_code \
+     --data-urlencode device_code=<device_code> \
+     --data-urlencode resource=$MCP
+   ```
+
+   Until the user confirms, the answer is `authorization_pending`. Then it
+   holds an `access_token` for MCP and a `refresh_token`. Without `resource`
+   here, the access token is not valid for MCP.
+
+4. When the access token expires (after an hour), get a new one with
+   `grant_type=refresh_token`, the refresh token and `resource` again. Each
+   answer brings a new refresh token: keep the latest one.
+
+The user confirms once. After that the client renews the sign-in itself, for
+as long as it keeps its refresh token. The refresh token is as strong as the
+user's own sign-in, so store it like a password.
 
 ## Timers Claude starts
 

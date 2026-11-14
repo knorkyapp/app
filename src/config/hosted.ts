@@ -78,6 +78,23 @@ export function mcpClientId(): string {
 }
 
 /**
+ * The hosted Logto application for MCP clients without a browser (a bot on a
+ * server): it signs in with the device flow, where the user confirms a short
+ * code on any device. Logto allows the device flow only on an application of
+ * its own, so this is a second ID. Empty hides it in Settings → AI & API.
+ */
+export const HOSTED_MCP_DEVICE_CLIENT_ID = '6cw6v344eqddc2s80kzwp'
+
+/**
+ * The client ID for signing in to the MCP server without a browser: the
+ * build's own (`VITE_<SLUG>_MCP_DEVICE_CLIENT_ID`), otherwise the hosted one.
+ * Not a secret: the application is public.
+ */
+export function mcpDeviceClientId(): string {
+  return read(buildEnvName('MCP_DEVICE_CLIENT_ID')) || HOSTED_MCP_DEVICE_CLIENT_ID
+}
+
+/**
  * The OAuth resource indicator (RFC 8707) for a data server, which is simply
  * its address.
  *
