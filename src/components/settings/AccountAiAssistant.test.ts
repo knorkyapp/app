@@ -36,24 +36,29 @@ describe('AccountAiAssistant', () => {
     i18n.global.locale.value = 'en'
   })
 
-  it('renders nothing when the server runs without MCP', async () => {
+  it('says so when the server runs without MCP', async () => {
     const wrapper = await mountWith(null)
     expect(wrapper.find('[data-test="ai-assistant"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="ai-unavailable"]').text()).toBe(
+      'Your server does not offer a connection for AI assistants.',
+    )
   })
 
-  it('renders nothing when the build knows no client ID', async () => {
+  it('says so when the build knows no client ID', async () => {
     clientId = ''
     const wrapper = await mountWith(ADDRESS)
     expect(wrapper.find('[data-test="ai-assistant"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="ai-unavailable"]').exists()).toBe(true)
   })
 
-  it('shows the address and the client ID, and how to use them', async () => {
+  it('shows the address and the client ID for Claude, and how to use them', async () => {
     const wrapper = await mountWith(ADDRESS)
-    const block = wrapper.find('[data-test="ai-assistant"]')
+    const block = wrapper.find('[data-test="ai-claude"]')
 
-    expect(block.find('h3').text()).toBe('Connect an AI assistant')
+    expect(block.find('h3').text()).toBe('Claude')
     const codes = block.findAll('code').map((c) => c.text())
     expect(codes).toEqual([ADDRESS, 'mcp-app'])
+    expect(wrapper.find('[data-test="ai-unavailable"]').exists()).toBe(false)
     expect(block.text()).toContain('MCP address')
     expect(block.text()).toContain('Client ID')
     expect(block.text()).toContain('Settings → Connectors → Add custom connector')
@@ -65,14 +70,17 @@ describe('AccountAiAssistant', () => {
     expect(wrapper.text()).not.toContain('without a browser')
   })
 
-  it('shows the ID without a browser, and copies it exactly', async () => {
+  it('groups everything a bot without a browser needs, and copies its ID exactly', async () => {
     deviceClientId = 'mcp-device'
     const wrapper = await mountWith(ADDRESS)
     const device = wrapper.find('[data-test="ai-device"]')
 
-    expect(device.find('dt').text()).toBe('Client ID without a browser')
-    expect(device.find('code').text()).toBe('mcp-device')
-    expect(wrapper.text()).toContain('you confirm the code on any device')
+    expect(device.find('h3').text()).toBe('Your own bot, without a browser')
+    expect(device.findAll('code').map((c) => c.text())).toEqual([ADDRESS, 'mcp-device'])
+    expect(device.text()).toContain('you confirm the code on any device')
+    // Claude's group keeps only Claude's ID: the two are never mixed.
+    const claude = wrapper.find('[data-test="ai-claude"]')
+    expect(claude.findAll('code').map((c) => c.text())).toEqual([ADDRESS, 'mcp-app'])
 
     const copy = wrapper.find('[data-test="ai-copy-device-client-id"]')
     await copy.trigger('click')
@@ -103,7 +111,7 @@ describe('AccountAiAssistant', () => {
   it('speaks German', async () => {
     i18n.global.locale.value = 'de'
     const wrapper = await mountWith(ADDRESS)
-    expect(wrapper.find('h3').text()).toBe('KI-Assistenten verbinden')
+    expect(wrapper.find('h3').text()).toBe('Claude')
     expect(wrapper.find('[data-test="ai-copy-address"]').text()).toBe('Kopieren')
     expect(wrapper.text()).toContain('MCP-Adresse')
   })
@@ -112,7 +120,7 @@ describe('AccountAiAssistant', () => {
     i18n.global.locale.value = 'de'
     deviceClientId = 'mcp-device'
     const wrapper = await mountWith(ADDRESS)
-    expect(wrapper.find('[data-test="ai-device"] dt').text()).toBe('Client-ID ohne Browser')
+    expect(wrapper.find('[data-test="ai-device"] h3').text()).toBe('Eigener Bot, ohne Browser')
     expect(wrapper.text()).toContain('auf einem beliebigen Gerät')
   })
 })

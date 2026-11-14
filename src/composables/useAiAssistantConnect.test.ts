@@ -34,11 +34,13 @@ describe('useAiAssistantConnect', () => {
     expect(ai.visible.value).toBe(true)
   })
 
-  it('stays hidden when the server runs without MCP', async () => {
+  it('stays hidden when the server runs without MCP, and says it has checked', async () => {
     backend(async () => null)
     const ai = useAiAssistantConnect()
+    expect(ai.loaded.value).toBe(false)
     await ai.load()
     expect(ai.visible.value).toBe(false)
+    expect(ai.loaded.value).toBe(true)
   })
 
   it('stays hidden when the build knows no client ID, and does not ask', async () => {

@@ -16,7 +16,7 @@ const log = createLogger('api-keys')
 export type ApiKeysState = 'loading' | 'ready' | 'paid-plan' | 'error' | 'signed-out'
 
 /**
- * Settings → AI & API's API keys: the list, making a key (shown once) and
+ * Settings → Account → API keys: the list, making a key (shown once) and
  * revoking one. `client` is injectable for tests.
  */
 export function useApiKeys(client: () => Promise<AccountApi | null> = accountApi) {

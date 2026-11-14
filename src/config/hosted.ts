@@ -63,7 +63,7 @@ export function hostedConfig(): HostedConfig | null {
 /**
  * The hosted Logto application AI assistants (Claude's custom connector) sign
  * in with. Empty until that application exists in production: the owner fills
- * its id in here after creating it. While empty, Settings → AI & API shows no
+ * its id in here after creating it. While empty, Settings → Account → AI assistants shows no
  * "Connect an AI assistant" block on hosted builds.
  */
 export const HOSTED_MCP_CLIENT_ID = 'zk1dhz74qjnvy3ff7c6ly'
@@ -81,7 +81,7 @@ export function mcpClientId(): string {
  * The hosted Logto application for MCP clients without a browser (a bot on a
  * server): it signs in with the device flow, where the user confirms a short
  * code on any device. Logto allows the device flow only on an application of
- * its own, so this is a second ID. Empty hides it in Settings → AI & API.
+ * its own, so this is a second ID. Empty hides it in Settings → Account → AI assistants.
  */
 export const HOSTED_MCP_DEVICE_CLIENT_ID = '6cw6v344eqddc2s80kzwp'
 

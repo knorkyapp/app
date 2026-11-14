@@ -413,10 +413,10 @@ export const SETTING_ENTRIES: SettingEntry[] = [
   },
   {
     id: 'ai-assistant',
-    sectionId: 'api',
+    sectionId: 'ai',
     labelKey: 'settings.aiAssistant',
     descKey: 'settings.aiAssistantIntro',
-    keywords: ['MCP', 'Claude', 'ChatGPT', 'KI', 'AI'],
+    keywords: ['MCP', 'Claude', 'ChatGPT', 'KI', 'AI', 'Client ID', 'Client-ID', 'Bot'],
   },
   {
     id: 'api-keys',
