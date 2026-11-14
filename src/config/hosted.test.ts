@@ -2,8 +2,10 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import {
   HOSTED_MCP_CLIENT_ID,
+  HOSTED_MCP_DEVICE_CLIENT_ID,
   hostedConfig,
   mcpClientId,
+  mcpDeviceClientId,
   posthogConfig,
   resourceFor,
 } from './hosted'
@@ -118,6 +120,19 @@ describe('the AI assistant client ID', () => {
   it('falls back to the hosted one when the build supplied none', () => {
     vi.stubEnv(buildEnvName('MCP_CLIENT_ID'), '')
     expect(mcpClientId()).toBe(HOSTED_MCP_CLIENT_ID)
+  })
+
+  it('reads the one without a browser from its own variable', () => {
+    vi.stubEnv(buildEnvName('MCP_CLIENT_ID'), 'mcp-app')
+    vi.stubEnv(buildEnvName('MCP_DEVICE_CLIENT_ID'), ' mcp-device ')
+    expect(mcpDeviceClientId()).toBe('mcp-device')
+    expect(mcpClientId()).toBe('mcp-app')
+  })
+
+  it('falls back to the hosted one without a browser, never to the other ID', () => {
+    vi.stubEnv(buildEnvName('MCP_CLIENT_ID'), 'mcp-app')
+    vi.stubEnv(buildEnvName('MCP_DEVICE_CLIENT_ID'), '')
+    expect(mcpDeviceClientId()).toBe(HOSTED_MCP_DEVICE_CLIENT_ID)
   })
 })
 

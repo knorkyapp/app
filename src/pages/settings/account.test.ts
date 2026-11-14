@@ -40,12 +40,14 @@ const HOSTED = {
 }
 let hosted: typeof HOSTED | null = HOSTED
 let mcpClientId = ''
+let mcpDeviceClientId = ''
 // Only the build-time lookup is faked; `resourceFor` is pure and keeps its
 // real behaviour.
 vi.mock('@/config/hosted', async (original) => ({
   ...(await original<typeof import('@/config/hosted')>()),
   hostedConfig: () => hosted,
   mcpClientId: () => mcpClientId,
+  mcpDeviceClientId: () => mcpDeviceClientId,
 }))
 
 const stored: Record<string, unknown> = {}
@@ -123,6 +125,7 @@ describe('Settings › Account', () => {
     tauri = true
     hosted = HOSTED
     mcpClientId = ''
+    mcpDeviceClientId = ''
     for (const key of Object.keys(stored)) delete stored[key]
   })
 
@@ -338,6 +341,7 @@ describe('Settings › Account', () => {
     answers.auth_status = SIGNED_IN
     answers.sync_mcp_resource = 'https://api.example.com/mcp'
     mcpClientId = 'mcp-app'
+    mcpDeviceClientId = 'mcp-device'
     const wrapper = await mountPage({ page: 'api' })
 
     const block = wrapper.find('[data-test="ai-assistant"]')
@@ -345,6 +349,7 @@ describe('Settings › Account', () => {
     expect(block.findAll('code').map((c) => c.text())).toEqual([
       'https://api.example.com/mcp',
       'mcp-app',
+      'mcp-device',
     ])
   })
 
