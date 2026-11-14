@@ -146,6 +146,32 @@ export async function ensureMcp(env, resource) {
   return { clientId }
 }
 
+/**
+ * The device-flow application (RFC 8628) for MCP clients without a browser:
+ * a Native one with `isDeviceFlow`, which Logto lets set only at creation,
+ * so an existing application of that name without it is an error, not
+ * something to repair.
+ */
+export async function ensureMcpDevice(env) {
+  const token = await managementToken(env)
+  const name = 'AI assistants without a browser (test)'
+  const apps = await api(env, token, 'GET', `/applications?search=${encodeURIComponent(name)}`)
+  const found = apps.find((a) => a.name === name && a.type === 'Native')
+  if (found) {
+    if (!found.customClientMetadata?.isDeviceFlow) {
+      throw new Error(`"${name}" exists without device flow: delete it in Logto`)
+    }
+    return { clientId: found.id }
+  }
+  const created = await api(env, token, 'POST', '/applications', {
+    name,
+    type: 'Native',
+    oidcClientMetadata: { redirectUris: [], postLogoutRedirectUris: [] },
+    customClientMetadata: { isDeviceFlow: true },
+  })
+  return { clientId: created.id }
+}
+
 /** Claude's (web, desktop, mobile) return address, then Claude Code's. */
 export const MCP_REDIRECT_URIS = [
   'https://claude.ai/api/mcp/auth_callback',

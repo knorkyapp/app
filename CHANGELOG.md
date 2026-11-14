@@ -5,6 +5,10 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+- Settings → Account → AI & API can show a second client ID, "Client ID
+  without a browser". With it, your own bot or a server signs in to the AI
+  assistant connection by showing a short code that you confirm on your phone
+  or any other device.
 - A task or to-do can have a due date. Set it in the task's details. The card
   then says "Due today", "Due tomorrow", a weekday or a date, and "Overdue"
   once the day has passed. A date does not move the task in its list. Due

@@ -213,6 +213,20 @@ the apps, but need an API resource and an application of their own.
    `HOSTED_MCP_CLIENT_ID` in `src/config/hosted.ts`. Without a client ID, or
    without `MCP_RESOURCE` on the server, the app does not show that block.
 
+5. Optional, for MCP clients without a browser (a bot on a server):
+   **Applications → Create application → Input-limited app / CLI.** Name it
+   `AI assistants without a browser`. It is a Native application that signs
+   in with the device flow (RFC 8628) only. Logto sets that when the
+   application is created and never changes it later, which is why it is a
+   second application and not a setting of the first. It needs no redirect
+   URIs. Build the app with its App ID in `VITE_KNORKY_MCP_DEVICE_CLIENT_ID`;
+   the hosted service has it in `HOSTED_MCP_DEVICE_CLIENT_ID` in
+   `src/config/hosted.ts`. The app then shows it under Connect an AI
+   assistant as **Client ID without a browser**. The MCP server needs no
+   change: it accepts any token for its resource, whichever application
+   asked. Needs Logto 1.38 or later; `scripts/sync-pair/mcp-device-check.mjs`
+   checks the whole sign-in against the local Logto.
+
 **Refresh tokens.** The MCP server lists `openid` and `offline_access` in its metadata
 (`/.well-known/oauth-protected-resource/mcp`). Logto gives a Native application a refresh token only
 when the client asks for `offline_access` together with `prompt=consent`, as
@@ -222,6 +236,12 @@ Logto's "Always issue Refresh Token" does not help here: Logto applies it to
 traditional web applications only, not to Native ones (checked against Logto
 1.43 with `scripts/sync-pair/mcp-check.mjs`). To let users sign in less
 often, raise the MCP resource's access token expiration time.
+
+The device-flow application gets a refresh token for `offline_access` alone,
+without a consent prompt. Its client must send `resource` with the device
+code at the token endpoint too: with `resource` only on the device
+authorization request, the first access token is opaque and `/mcp` refuses
+it (checked against Logto 1.43).
 
 Self-hosted Logto has no dynamic client registration and no Client ID
 Metadata Documents (CIMD), which is why one application is registered by

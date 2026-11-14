@@ -1119,6 +1119,9 @@ const en = {
     aiAssistantClientId: 'Client ID',
     aiAssistantHowTo:
       'In Claude, open Settings → Connectors → Add custom connector. Paste the MCP address, then open Advanced settings and paste the client ID.',
+    aiAssistantDeviceClientId: 'Client ID without a browser',
+    aiAssistantDeviceHowTo:
+      'For your own bot or a server without a browser. It signs in with this ID and shows a short code; you confirm the code on any device.',
     aiAssistantCopy: 'Copy',
     aiAssistantCopied: 'Copied',
     apiKeys: {
@@ -3033,6 +3036,9 @@ const de: typeof en = {
     aiAssistantClientId: 'Client-ID',
     aiAssistantHowTo:
       'Öffne in Claude Einstellungen → Konnektoren → Benutzerdefinierten Konnektor hinzufügen. Füge die MCP-Adresse ein, öffne dann die erweiterten Einstellungen und füge die Client-ID ein.',
+    aiAssistantDeviceClientId: 'Client-ID ohne Browser',
+    aiAssistantDeviceHowTo:
+      'Für deinen eigenen Bot oder einen Server ohne Browser. Er meldet sich mit dieser ID an und zeigt einen kurzen Code; den bestätigst du auf einem beliebigen Gerät.',
     aiAssistantCopy: 'Kopieren',
     aiAssistantCopied: 'Kopiert',
     apiKeys: {
