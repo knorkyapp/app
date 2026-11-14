@@ -280,10 +280,9 @@ pub async fn create(
         "title": title,
         "project_id": project.id,
         "project": project.name,
+        "done": false,
+        "due_date": due_date,
     });
-    if let Some(day) = &due_date {
-        task["due_date"] = json!(day);
-    }
     if let Some(link) = link {
         task["link"] = json!({
             "source": link.source,
@@ -339,7 +338,9 @@ pub async fn rename(
         )
         .await?;
     tx.commit().await?;
-    Ok(json!({"task": {"id": task.id, "title": title}}))
+    Ok(
+        json!({"task": {"id": task.id, "title": title, "done": task.done, "due_date": task.due_date}}),
+    )
 }
 
 /// Sets or, with `None`, clears the due date of a live task of `user`.
@@ -368,7 +369,9 @@ pub async fn set_due_date(
         )
         .await?;
     tx.commit().await?;
-    Ok(json!({"task": {"id": task.id, "title": task.title, "due_date": due_date}}))
+    Ok(
+        json!({"task": {"id": task.id, "title": task.title, "done": task.done, "due_date": due_date}}),
+    )
 }
 
 /// Marks a task of `user` done or open again. Done stops its running
@@ -398,7 +401,7 @@ pub async fn set_done(
     set_done_flag(&mut tx, &mut writer, &task.id, done, &iso(now)).await?;
     tx.commit().await?;
     Ok(json!({
-        "task": {"id": task.id, "title": task.title, "done": done},
+        "task": {"id": task.id, "title": task.title, "done": done, "due_date": task.due_date},
         "stopped": timers::stopped_json(&stopped),
     }))
 }

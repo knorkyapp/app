@@ -64,7 +64,7 @@ pub fn routes() -> Vec<Route> {
             answer: "The tasks, newest first.",
             input: Input::Query(schema::<ListTasks>),
             example: || {
-                json!([{"id": "t1", "title": "Write invoice", "done": false, "task_type": "timed", "running": false,
+                json!([{"id": "t1", "title": "Write invoice", "done": false, "task_type": "timed", "due_date": null, "running": false,
                         "project_id": "p1", "project": "Website", "client": "Acme",
                         "tracked_minutes": 90, "tracked_seconds": 5400, "tracked_hm": "1:30", "links": []}])
             },
@@ -75,9 +75,9 @@ pub fn routes() -> Vec<Route> {
             path: "/tasks",
             tools: &["create_task"],
             summary: "Create a task at the top of a project, optionally linked to a Linear or GitHub issue.",
-            answer: "The new task.",
+            answer: "The new task; due_date is null when it has none.",
             input: Input::Body(schema::<CreateTask>),
-            example: || json!({"task": {"id": "t2", "title": "Fix the footer"}}),
+            example: || json!({"task": {"id": "t2", "title": "Fix the footer", "project_id": "p1", "project": "Website", "done": false, "due_date": null}}),
             handler: || post(writes::create_task),
         },
         Route {
@@ -85,10 +85,10 @@ pub fn routes() -> Vec<Route> {
             path: "/tasks/{task_id}",
             tools: &["rename_task", "set_task_done", "set_due_date"],
             summary: "Rename a task, mark it done (stopping its timer) or open again, or set or clear its due date; several at once go in that order.",
-            answer: "The task as the last change left it, and any timer that marking it done stopped.",
+            answer: "The task as the last change left it (title, done, due_date: null when it has none), and any timer that marking it done stopped.",
             input: Input::Body(schema::<writes::TaskPatch>),
             example: || {
-                json!({"task": {"id": "t1", "title": "Write invoice", "done": true}, "stopped": []})
+                json!({"task": {"id": "t1", "title": "Write invoice", "done": true, "due_date": "2026-10-31"}, "stopped": []})
             },
             handler: || patch(writes::patch_task),
         },
