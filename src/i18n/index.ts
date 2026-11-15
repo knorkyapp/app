@@ -237,6 +237,10 @@ const en = {
       done: 'Done',
       none: 'No to-dos yet.',
       saveFailed: 'That was not saved. Check your connection and try again.',
+      details: 'Details of {task}',
+      noDescription: 'No description.',
+      detailsFailed: 'The details could not load. Check your connection and try again.',
+      detailsGone: 'This to-do is no longer on the list.',
       footer: 'Made with {app}.',
     },
   },
@@ -744,7 +748,7 @@ const en = {
     share: {
       title: 'Share with guests',
       intro:
-        'A guest link shows this project’s to-dos. The guest can add, rename and tick off to-dos, without an account. Each to-do they add carries their name in the “Author” field.',
+        'A guest link shows this project’s to-dos. The guest can add, rename and tick off to-dos, without an account, and sees each to-do’s description and dates. Each to-do they add carries their name in the “Author” field.',
       guestName: 'Guest’s name',
       guestNamePlaceholder: 'For example: Anna',
       guestNameHint: 'The guest sees this name and cannot change it.',
@@ -2148,6 +2152,11 @@ const de: typeof en = {
       none: 'Noch keine To-dos.',
       saveFailed:
         'Das wurde nicht gespeichert. Prüfe deine Verbindung und versuche es noch einmal.',
+      details: 'Details zu {task}',
+      noDescription: 'Keine Beschreibung.',
+      detailsFailed:
+        'Die Details konnten nicht geladen werden. Prüfe deine Verbindung und versuche es noch einmal.',
+      detailsGone: 'Dieses To-do steht nicht mehr auf der Liste.',
       footer: 'Erstellt mit {app}.',
     },
   },
@@ -2650,7 +2659,7 @@ const de: typeof en = {
     share: {
       title: 'Mit Gästen teilen',
       intro:
-        'Ein Gast-Link zeigt die To-dos dieses Projekts. Der Gast kann To-dos hinzufügen, umbenennen und abhaken, ohne Konto. Jedes To-do, das er hinzufügt, trägt seinen Namen im Feld „Autor“.',
+        'Ein Gast-Link zeigt die To-dos dieses Projekts. Der Gast kann To-dos hinzufügen, umbenennen und abhaken, ohne Konto, und sieht die Beschreibung und die Daten jedes To-dos. Jedes To-do, das er hinzufügt, trägt seinen Namen im Feld „Autor“.',
       guestName: 'Name des Gasts',
       guestNamePlaceholder: 'Zum Beispiel: Anna',
       guestNameHint: 'Der Gast sieht diesen Namen und kann ihn nicht ändern.',

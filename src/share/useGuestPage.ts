@@ -14,6 +14,34 @@ export interface GuestTask {
   done: boolean
 }
 
+/** One to-do with its description and dates: `GET /share/project/tasks/{id}`. */
+export interface GuestTaskDetails extends GuestTask {
+  /** Markdown; empty when there is none. */
+  notes: string
+  /** A day, `YYYY-MM-DD`. */
+  dueDate: string | null
+  createdAt: string
+  /** Null while the to-do is open. */
+  completedAt: string | null
+}
+
+/** The server's details answer, as it names things. */
+interface DetailsWire {
+  task: GuestTask & {
+    notes: string
+    due_date: string | null
+    created_at: string
+    completed_at: string | null
+  }
+}
+
+/** A call the server answered with an error; `status` says which. */
+export class GuestCallError extends Error {
+  constructor(readonly status: number) {
+    super(`status ${status}`)
+  }
+}
+
 /** What `GET /share/project` answers. */
 export interface GuestView {
   project: string
@@ -28,7 +56,8 @@ function ordered(tasks: GuestTask[]): GuestTask[] {
 }
 
 /**
- * The guest's page: the project's to-dos, adding, renaming and ticking one. The
+ * The guest's page: the project's to-dos, one to-do's details, adding,
+ * renaming and ticking one. The
  * token is what follows the `#` in the address and goes only in the calls'
  * header. A failed write throws, for the page to say so; a link that stopped
  * working turns the page into the "does not work" notice. `fetchImpl` is
@@ -64,7 +93,7 @@ export function useGuestPage(fetchImpl: typeof fetch = (...args) => fetch(...arg
       gone()
       return null
     }
-    if (!answer.ok) throw new Error(`status ${answer.status}`)
+    if (!answer.ok) throw new GuestCallError(answer.status)
     return answer
   }
 
@@ -79,6 +108,26 @@ export function useGuestPage(fetchImpl: typeof fetch = (...args) => fetch(...arg
       log.warn('could not load the page', String(err))
       // what the page already shows stays; a refresh tries again
       if (!view.value) state.value = 'failed'
+    }
+  }
+
+  /**
+   * One listed to-do's description and dates, asked for when the guest opens
+   * it rather than with every refresh of the list. Throws a `GuestCallError`
+   * with 404 when it is no longer on the list; null when the link is gone.
+   */
+  async function details(id: string): Promise<GuestTaskDetails | null> {
+    const answer = await call(`/share/project/tasks/${encodeURIComponent(id)}`)
+    if (!answer) return null
+    const { task } = (await answer.json()) as DetailsWire
+    return {
+      id: task.id,
+      title: task.title,
+      done: task.done,
+      notes: task.notes,
+      dueDate: task.due_date,
+      createdAt: task.created_at,
+      completedAt: task.completed_at,
     }
   }
 
@@ -124,5 +173,5 @@ export function useGuestPage(fetchImpl: typeof fetch = (...args) => fetch(...arg
   })
   onBeforeUnmount(stop)
 
-  return { state, view, load, add, rename, setDone }
+  return { state, view, load, details, add, rename, setDone }
 }
