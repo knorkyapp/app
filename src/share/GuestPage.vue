@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { APP_NAME } from '@/config/app'
 import ShareBrand from './ShareBrand.vue'
@@ -7,10 +7,14 @@ import GuestTodos from './GuestTodos.vue'
 import { useGuestPage, type GuestTask } from './useGuestPage'
 
 // What a guest sees from a project link: the project's to-dos, a field to
-// add one, and a checkbox on each. The guest's name is set by the link; the
-// page only greets them with it.
+// add one, and a checkbox on each; a to-do opens its details, read only. The
+// guest's name is set by the link; the page only greets them with it.
+// loaded when a to-do is first opened: it brings the Markdown renderer along
+const GuestTaskDetails = defineAsyncComponent(() => import('./GuestTaskDetails.vue'))
 const { t } = useI18n()
-const { state, view, load, add, rename, setDone } = useGuestPage()
+const { state, view, load, details, add, rename, setDone } = useGuestPage()
+/** The to-do whose details are open. */
+const opened = ref<GuestTask | null>(null)
 
 const title = ref('')
 const adding = ref(false)
@@ -115,6 +119,7 @@ const retitle = (task: GuestTask, title: string) => change(task, () => rename(ta
         test="guest-open"
         @toggle="toggle"
         @rename="retitle"
+        @open="opened = $event"
       />
       <GuestTodos
         :title="$t('share.guest.done')"
@@ -123,9 +128,17 @@ const retitle = (task: GuestTask, title: string) => change(task, () => rename(ta
         test="guest-done"
         @toggle="toggle"
         @rename="retitle"
+        @open="opened = $event"
       />
 
       <p class="muted foot">{{ $t('share.guest.footer', { app: APP_NAME }) }}</p>
+      <GuestTaskDetails
+        v-if="opened"
+        :key="opened.id"
+        :task="opened"
+        :load="details"
+        @close="opened = null"
+      />
     </template>
   </main>
 </template>
