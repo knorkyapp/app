@@ -868,7 +868,8 @@ const en = {
       data: 'Data',
       integrations: 'Integrations',
       sync: 'Sync',
-      api: 'AI & API',
+      ai: 'AI assistants',
+      api: 'API keys',
     },
     search: {
       // kept short so it is not clipped in the narrow tree pane; `label` carries
@@ -1105,7 +1106,8 @@ const en = {
     accountSigningInDesc: 'Finish signing in in your browser, then come back here.',
     accountVia: 'Signed in via {server}.',
     syncIntro: 'Keeps your data the same on every device where you are signed in.',
-    apiIntro: 'Let an AI assistant or your own scripts work with your data. Needs a paid plan.',
+    aiIntro: 'Let Claude or your own bot work with your data through MCP. Needs a paid plan.',
+    apiIntro: 'Let your own scripts work with your data through the REST API. Needs a paid plan.',
     signInFirst: 'Sign in first to use this.',
     signInFirstLink: 'Go to Account',
     accountProfile: 'Profile',
@@ -1119,9 +1121,11 @@ const en = {
     aiAssistantClientId: 'Client ID',
     aiAssistantHowTo:
       'In Claude, open Settings → Connectors → Add custom connector. Paste the MCP address, then open Advanced settings and paste the client ID.',
-    aiAssistantDeviceClientId: 'Client ID without a browser',
+    aiAssistantClaude: 'Claude',
+    aiAssistantDevice: 'Your own bot, without a browser',
     aiAssistantDeviceHowTo:
-      'For your own bot or a server without a browser. It signs in with this ID and shows a short code; you confirm the code on any device.',
+      'For a bot or a server with no browser to sign in with. It signs in with this client ID and shows a short code; you confirm the code on any device.',
+    aiAssistantUnavailable: 'Your server does not offer a connection for AI assistants.',
     aiAssistantCopy: 'Copy',
     aiAssistantCopied: 'Copied',
     apiKeys: {
@@ -2780,7 +2784,8 @@ const de: typeof en = {
       data: 'Daten',
       integrations: 'Integrationen',
       sync: 'Synchronisierung',
-      api: 'KI & API',
+      ai: 'KI-Assistenten',
+      api: 'API-Schlüssel',
     },
     search: {
       placeholder: 'Suchen…',
@@ -3021,8 +3026,10 @@ const de: typeof en = {
     accountSigningInDesc: 'Schließe die Anmeldung im Browser ab und komm dann hierher zurück.',
     accountVia: 'Angemeldet über {server}.',
     syncIntro: 'Hält deine Daten auf jedem Gerät gleich, auf dem du angemeldet bist.',
+    aiIntro:
+      'Lass Claude oder deinen eigenen Bot über MCP mit deinen Daten arbeiten. Braucht einen bezahlten Tarif.',
     apiIntro:
-      'Lass einen KI-Assistenten oder deine eigenen Skripte mit deinen Daten arbeiten. Braucht einen bezahlten Tarif.',
+      'Lass deine eigenen Skripte über die REST-API mit deinen Daten arbeiten. Braucht einen bezahlten Tarif.',
     signInFirst: 'Melde dich zuerst an, um das zu nutzen.',
     signInFirstLink: 'Zum Konto',
     accountProfile: 'Profil',
@@ -3036,9 +3043,11 @@ const de: typeof en = {
     aiAssistantClientId: 'Client-ID',
     aiAssistantHowTo:
       'Öffne in Claude Einstellungen → Konnektoren → Benutzerdefinierten Konnektor hinzufügen. Füge die MCP-Adresse ein, öffne dann die erweiterten Einstellungen und füge die Client-ID ein.',
-    aiAssistantDeviceClientId: 'Client-ID ohne Browser',
+    aiAssistantClaude: 'Claude',
+    aiAssistantDevice: 'Eigener Bot, ohne Browser',
     aiAssistantDeviceHowTo:
-      'Für deinen eigenen Bot oder einen Server ohne Browser. Er meldet sich mit dieser ID an und zeigt einen kurzen Code; den bestätigst du auf einem beliebigen Gerät.',
+      'Für einen Bot oder Server, der keinen Browser zum Anmelden hat. Er meldet sich mit dieser Client-ID an und zeigt einen kurzen Code; den bestätigst du auf einem beliebigen Gerät.',
+    aiAssistantUnavailable: 'Dein Server bietet keine Verbindung für KI-Assistenten an.',
     aiAssistantCopy: 'Kopieren',
     aiAssistantCopied: 'Kopiert',
     apiKeys: {

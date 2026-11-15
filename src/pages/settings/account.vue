@@ -7,7 +7,7 @@ import AccountSignedIn from '@/components/settings/AccountSignedIn.vue'
 import LegalLinks from '@/components/settings/LegalLinks.vue'
 
 // Settings → Account: who is signed in, signing in and out, and the dialogs
-// those can raise. Sync and AI & API are pages of their own under this one.
+// those can raise. Sync, AI assistants and API keys are pages of their own under this one.
 const account = useAccountStore()
 const ownServer = ref<InstanceType<typeof AccountOwnServer> | null>(null)
 

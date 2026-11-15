@@ -121,6 +121,7 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | '/settings/'
       | '/settings/account'
+      | '/settings/ai'
       | '/settings/api'
       | '/settings/appearance'
       | '/settings/backup'
@@ -150,6 +151,13 @@ declare module 'vue-router/auto-routes' {
     '/settings/account': RouteRecordInfo<
       '/settings/account',
       '/settings/account',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/settings/ai': RouteRecordInfo<
+      '/settings/ai',
+      '/settings/ai',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -404,6 +412,7 @@ declare module 'vue-router/auto-routes' {
         | '/settings'
         | '/settings/'
         | '/settings/account'
+        | '/settings/ai'
         | '/settings/api'
         | '/settings/appearance'
         | '/settings/backup'
@@ -434,6 +443,12 @@ declare module 'vue-router/auto-routes' {
     'src/pages/settings/account.vue': {
       routes:
         | '/settings/account'
+      views:
+        | never
+    }
+    'src/pages/settings/ai.vue': {
+      routes:
+        | '/settings/ai'
       views:
         | never
     }

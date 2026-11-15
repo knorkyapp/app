@@ -64,6 +64,7 @@ function routesFor(ids) {
   const settings = [
     'general',
     'account',
+    'ai',
     'api',
     'appearance',
     'backup',

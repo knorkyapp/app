@@ -49,16 +49,16 @@ those in the app.
 
 ## What you need
 
-Two values, both in the app under **Settings → Account → AI & API → Connect
-an AI assistant**, each with a copy button:
+Two values, both in the app under **Settings → Account → AI assistants →
+Claude**, each with a copy button:
 
 - **MCP address** — where Claude connects, e.g. `https://api.knorky.com/mcp`.
   The app reads it from the server, so it is always the exact one.
 - **Client ID** — tells the login server that Claude is asking. It is not a
   secret.
 
-A third value, **Client ID without a browser**, is for your own bot or a
-server: see [Without a browser](#without-a-browser).
+The group below it, **Your own bot, without a browser**, has the same address
+and a client ID of its own: see [Without a browser](#without-a-browser).
 
 The block shows only while you are signed in, and only when your server
 offers it. If you do not see it, your server has the AI assistant switched
@@ -142,7 +142,8 @@ It signs in with the device flow (RFC 8628): the client shows a short code,
 and you confirm it on any device, your phone included. No return address, no
 port to keep free, and ten minutes to confirm.
 
-It uses its own client ID, **Client ID without a browser** in the app. The
+It uses its own client ID: the one in the app under **Settings → Account →
+AI assistants → Your own bot, without a browser**. The
 login server allows the device flow only for that one, and the browser
 sign-in only for the other.
 
@@ -151,7 +152,7 @@ sign-in only for the other.
 
    ```sh
    curl -X POST "$AUTH/oidc/device/auth" \
-     --data-urlencode client_id=<Client ID without a browser> \
+     --data-urlencode client_id=<the bot's client ID> \
      --data-urlencode "scope=openid offline_access" \
      --data-urlencode resource=$MCP
    ```
@@ -166,7 +167,7 @@ sign-in only for the other.
 
    ```sh
    curl -X POST "$AUTH/oidc/token" \
-     --data-urlencode client_id=<Client ID without a browser> \
+     --data-urlencode client_id=<the bot's client ID> \
      --data-urlencode grant_type=urn:ietf:params:oauth:grant-type:device_code \
      --data-urlencode device_code=<device_code> \
      --data-urlencode resource=$MCP
