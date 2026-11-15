@@ -238,7 +238,7 @@ describe('AccountApiKeys', () => {
     i18n.global.locale.value = 'de'
     const wrapper = await mountBlock()
 
-    expect(wrapper.text()).toContain('API-Schlüssel')
+    expect(wrapper.text()).toContain('mit einem dieser Schlüssel')
     expect(wrapper.text()).not.toMatch(/settings\.|apiKeys\./)
   })
 })

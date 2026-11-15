@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
 import { useAccountStore } from '@/stores/account'
-import AccountAiAssistant from '@/components/settings/AccountAiAssistant.vue'
 import AccountApiKeys from '@/components/settings/AccountApiKeys.vue'
 import SignInFirst from '@/components/settings/SignInFirst.vue'
 
-// Settings → Account → AI & API: connecting an AI assistant, and the keys
-// scripts call the REST API with. Both need an account on a paid plan.
+// Settings → Account → API keys: the keys scripts call the REST API with.
+// Needs an account on a paid plan. Connecting an AI assistant is its own
+// page (ai.vue): a key is a lasting password for a script, an AI client
+// signs in for a short time, and the two are separate ways in.
 const account = useAccountStore()
 
 onMounted(() => account.load())
@@ -16,10 +17,7 @@ onMounted(() => account.load())
   <section class="section stack">
     <h2>{{ $t('settings.nav.api') }}</h2>
     <p class="muted intro">{{ $t('settings.apiIntro') }}</p>
-    <template v-if="account.signedIn">
-      <AccountAiAssistant />
-      <AccountApiKeys />
-    </template>
+    <AccountApiKeys v-if="account.signedIn" />
     <SignInFirst v-else />
   </section>
 </template>

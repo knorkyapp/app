@@ -9,7 +9,7 @@ import ApiKeyCreatedDialog from './ApiKeyCreatedDialog.vue'
 import ApiKeyMeta from './ApiKeyMeta.vue'
 import ApiKeyNewForm from './ApiKeyNewForm.vue'
 
-// Settings → AI & API while signed in: the keys scripts call the REST API
+// Settings → Account → API keys while signed in: the keys scripts call the REST API
 // with. A new key is shown once, in a dialog; the list has only its first
 // characters. On a plan without the API, a short note instead.
 const { t } = useI18n()
@@ -50,7 +50,6 @@ onMounted(api.load)
 
 <template>
   <div v-if="state !== 'signed-out'" class="api-keys" data-test="api-keys">
-    <h3>{{ $t('settings.apiKeys.title') }}</h3>
     <p v-if="state === 'loading'" class="muted hint">{{ $t('settings.apiKeys.loading') }}</p>
     <p v-else-if="state === 'paid-plan'" class="muted hint" data-test="api-keys-paid-plan">
       {{ $t('settings.apiKeys.paidPlan') }}
@@ -123,10 +122,6 @@ onMounted(api.load)
 .api-keys {
   max-width: 620px;
   margin-top: var(--space-4);
-}
-h3 {
-  margin: 0 0 var(--space-1);
-  font-size: 1rem;
 }
 .hint {
   margin: 0;

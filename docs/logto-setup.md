@@ -208,7 +208,7 @@ the apps, but need an API resource and an application of their own.
    tell Claude Code users to pass `--callback-port 33418`.
 
 4. Copy its **App ID**. Users paste it into Claude as the client ID, and the
-   app shows it under Settings → Account → AI & API → Connect an AI assistant. Build the
+   app shows it under Settings → Account → AI assistants → Claude. Build the
    app with it in `VITE_KNORKY_MCP_CLIENT_ID`; the hosted service has it in
    `HOSTED_MCP_CLIENT_ID` in `src/config/hosted.ts`. Without a client ID, or
    without `MCP_RESOURCE` on the server, the app does not show that block.
@@ -221,8 +221,8 @@ the apps, but need an API resource and an application of their own.
    second application and not a setting of the first. It needs no redirect
    URIs. Build the app with its App ID in `VITE_KNORKY_MCP_DEVICE_CLIENT_ID`;
    the hosted service has it in `HOSTED_MCP_DEVICE_CLIENT_ID` in
-   `src/config/hosted.ts`. The app then shows it under Connect an AI
-   assistant as **Client ID without a browser**. The MCP server needs no
+   `src/config/hosted.ts`. The app then shows it under AI assistants, in the group
+   **Your own bot, without a browser**. The MCP server needs no
    change: it accepts any token for its resource, whichever application
    asked. Needs Logto 1.38 or later; `scripts/sync-pair/mcp-device-check.mjs`
    checks the whole sign-in against the local Logto.
