@@ -7,6 +7,7 @@ defineProps<{ title: string; tasks: GuestTask[]; busy: Set<string>; test: string
 const emit = defineEmits<{
   toggle: [task: GuestTask]
   rename: [task: GuestTask, title: string]
+  open: [task: GuestTask]
 }>()
 </script>
 
@@ -21,6 +22,7 @@ const emit = defineEmits<{
         :busy="busy.has(task.id)"
         @toggle="emit('toggle', task)"
         @rename="emit('rename', task, $event)"
+        @open="emit('open', task)"
       />
     </ul>
   </section>

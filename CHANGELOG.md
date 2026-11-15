@@ -5,6 +5,9 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+- Guests with a project link can open a to-do to read its description, its
+  due date, and when it was created and completed. They can only read these
+  details; they cannot change them.
 - "AI & API" in Settings → Account is now two pages: **AI assistants**, with
   what Claude needs to connect, and **API keys**. The AI assistants page also
   has a group for your own bot or a server without a browser: it signs in by

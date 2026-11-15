@@ -308,6 +308,7 @@ async function onTagsChange(tagIds: string[]) {
   </div>
 </template>
 
+<style scoped src="./task/statusBadge.css"></style>
 <style scoped>
 .task-details {
   flex: 1 1 auto;
@@ -348,34 +349,13 @@ async function onTagsChange(tagIds: string[]) {
 .badges :deep(.pull-offer) {
   flex: 1 1 100%;
 }
-/* clear at-a-glance done/open status */
-.status-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  border-radius: 999px;
-  font-weight: 600;
-}
-/* One row, one shape: the status and the issue take the tag chips' box
-   (TagPicker's .tag-chip), so every pill in the row is the same height. */
-.badges .status-badge,
+/* One row, one shape: the issue takes the status pill's box (statusBadge.css),
+   the tag chips' too, so every pill in the row is the same height. */
 .badges :deep(.issue-badge) {
   padding: var(--space-1) var(--space-3);
-  border: 1px solid transparent;
+  border: 1px solid var(--border);
   font-size: 0.82rem;
   line-height: 1.5;
-}
-.badges :deep(.issue-badge) {
-  border-color: var(--border);
-}
-.status-badge.is-done {
-  background: color-mix(in srgb, var(--success) 18%, var(--surface));
-  /* toward the text colour: 4.5:1 on its own tint */
-  color: color-mix(in srgb, var(--success) 60%, var(--text));
-}
-.status-badge.is-open {
-  background: var(--surface-hover);
-  color: var(--text-muted);
 }
 /* The task's facts as one table: the labels in a column, the values in
    another. Each field gives up its own box (display: contents), so its label

@@ -32,6 +32,17 @@ function server() {
       return answer(200, { task: { title: title.trim() } })
     }
     if (init.method === 'PUT') return answer(200, {})
+    if (_url.endsWith('/share/project/tasks/t1')) {
+      return answer(200, {
+        task: {
+          ...VIEW.tasks[0],
+          notes: 'Peat-free',
+          due_date: null,
+          created_at: '2026-11-01T08:00:00.000Z',
+          completed_at: null,
+        },
+      })
+    }
     return answer(200, VIEW)
   })
 }
@@ -119,6 +130,43 @@ describe('GuestPage', () => {
     await flushPromises()
     expect(wrapper.get('[data-test="guest-problem"]').text()).toContain('not saved')
     expect(titles(wrapper, 'guest-open')).toEqual(['Buy soil'])
+  })
+
+  it('opens a to-do from its button or a click on the card, read only', async () => {
+    server()
+    const wrapper = mount(GuestPage, { attachTo: document.body })
+    await flushPromises()
+
+    await wrapper.get('[data-test="guest-open"] [data-test="guest-open-details"]').trigger('click')
+    await vi.dynamicImportSettled()
+    await flushPromises()
+    const [url, init] = fetchMock.mock.calls.at(-1)!
+    expect(url).toMatch(/\/share\/project\/tasks\/t1$/)
+    expect(init.method).toBeUndefined()
+    expect(init.headers.Authorization).toBe('Bearer knp_token')
+    const dialog = document.querySelector('[data-test="guest-details"]')
+    expect(dialog?.textContent).toContain('Peat-free')
+    // read only: nothing in it to type into or tick
+    expect(dialog?.querySelector('input, textarea, [contenteditable]')).toBeNull()
+    ;(document.querySelector('[data-test="guest-details-close"]') as HTMLButtonElement).click()
+    await flushPromises()
+    expect(document.querySelector('[data-test="guest-details"]')).toBeNull()
+
+    // the card itself opens it too
+    await wrapper.get('[data-test="guest-open"] [data-test="guest-todo"]').trigger('click')
+    await flushPromises()
+    expect(document.querySelector('[data-test="guest-details"]')).not.toBeNull()
+    ;(document.querySelector('[data-test="guest-details-close"]') as HTMLButtonElement).click()
+    await flushPromises()
+
+    // but not from its pencil, which renames, nor while the title is edited
+    await wrapper.get('[data-test="guest-open"] [data-test="rename-task"]').trigger('click')
+    await wrapper.get('[data-test="guest-open"] [data-test="guest-todo"]').trigger('click')
+    await flushPromises()
+    expect(document.querySelector('[data-test="guest-details"]')).toBeNull()
+    expect(wrapper.find('[data-test="edit-title"]').exists()).toBe(true)
+    wrapper.unmount()
+    document.body.innerHTML = ''
   })
 
   it('says the link does not work when the server does not know it', async () => {

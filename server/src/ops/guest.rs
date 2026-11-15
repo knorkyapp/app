@@ -1,5 +1,5 @@
-//! What a guest's project link can read and do: the project's to-dos, a new
-//! to-do, a to-do's new title, and done or open again. Never a timed task,
+//! What a guest's project link can read and do: the project's to-dos, one
+//! to-do's details, a new to-do, a to-do's new title, and done or open again. Never a timed task,
 //! never a delete. Every write is the owner's, made through `tasks` as the guest
 //! link's pseudo-device ([`Channel::Guest`]), so the app's rules, the plan's
 //! limits and sync all hold.
@@ -38,6 +38,24 @@ pub struct GuestTask {
     pub id: String,
     pub title: String,
     pub done: bool,
+}
+
+/// One to-do as the guest's details window shows it: what the list has, and
+/// its description and dates. Nothing else of the task: no time, rate,
+/// tags, history, issue links or other task fields.
+#[derive(Debug, Serialize, PartialEq, Eq)]
+pub struct GuestTaskDetails {
+    pub id: String,
+    pub title: String,
+    pub done: bool,
+    /// The description, as Markdown; empty when there is none.
+    pub notes: String,
+    /// A day (`YYYY-MM-DD`), or `None`.
+    pub due_date: Option<String>,
+    pub created_at: String,
+    /// When it was ticked done, as the app shows it: a to-do holds no time,
+    /// so its last change. `None` while it is open.
+    pub completed_at: Option<String>,
 }
 
 /// The link's project's name and colour; `None` when it is deleted or
@@ -89,6 +107,38 @@ pub async fn view(pool: &PgPool, link: &Found) -> Result<Option<GuestView>, sqlx
             })
             .collect(),
     }))
+}
+
+/// One of the to-dos the guest's list shows: a live, top-level to-do of the
+/// link's project. Any other task is "not found", the same as one that does
+/// not exist.
+pub async fn details(
+    pool: &PgPool,
+    link: &Found,
+    task_id: &str,
+) -> Result<GuestTaskDetails, OpError> {
+    let row = sqlx::query!(
+        "SELECT id, title, done, notes, due_date, created_at, updated_at FROM tasks
+         WHERE user_id = $1 AND id = $2 AND project_id = $3 AND deleted_at IS NULL
+           AND task_type = $4 AND parent_id IS NULL",
+        link.user_id,
+        task_id,
+        link.project_id,
+        TODO,
+    )
+    .fetch_optional(pool)
+    .await?
+    .ok_or(OpError::NotFound("task"))?;
+    let done = row.done != 0;
+    Ok(GuestTaskDetails {
+        id: row.id,
+        title: row.title,
+        done,
+        notes: row.notes,
+        due_date: row.due_date,
+        created_at: row.created_at,
+        completed_at: done.then_some(row.updated_at),
+    })
 }
 
 /// A new to-do on top of the link's project, with the guest's name in the

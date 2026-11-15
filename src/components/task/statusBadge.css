@@ -1,0 +1,23 @@
+/* A task's open/done pill: TaskDetails (the app's task panel) and
+   GuestTaskDetails (a guest's to-do window) both show it. Same height as the
+   tag chips (TagPicker's .tag-chip), so it lines up in a row of them. */
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.status-badge.is-done {
+  background: color-mix(in srgb, var(--success) 18%, var(--surface));
+  /* toward the text colour: 4.5:1 on its own tint */
+  color: color-mix(in srgb, var(--success) 60%, var(--text));
+}
+.status-badge.is-open {
+  background: var(--surface-hover);
+  color: var(--text-muted);
+}
