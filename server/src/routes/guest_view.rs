@@ -3,13 +3,16 @@
 //!
 //! - `GET /share/project`: the project's name and colour, the guest's name,
 //!   and its to-dos (`crate::ops::guest`).
+//! - `GET /share/project/tasks/{id}`: one listed to-do with its description
+//!   and dates, for the guest's details window.
 //! - `POST /share/project/tasks` with `{"title"}`: a new to-do; `400` for a
 //!   bad title.
 //! - `PUT /share/project/tasks/{id}/title` with `{"title"}`: a to-do's new
 //!   title; `400` for a bad title.
 //! - `PUT /share/project/tasks/{id}/done` with `{"done": true|false}`.
 //!
-//! Both answer `404` for a task that is not a to-do of the project.
+//! Each answers `404` for a task that is not a to-do of the project; the
+//! details, for one that is not on the guest's list.
 //!
 //! Every link that does not work answers the same `404`: unknown, revoked,
 //! for a deleted or archived project, or of an account whose plan has no
@@ -154,6 +157,27 @@ pub async fn view(
         tracing::warn!(error = %err, "guest page: could not note the view");
     }
     answer(StatusCode::OK, json!(view))
+}
+
+pub async fn details(
+    State(state): State<AppState>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    Path(task_id): Path<String>,
+) -> Response {
+    let link = match link(&state, peer, &headers).await {
+        Ok(link) => link,
+        Err(refused) => return *refused,
+    };
+    match guest::open_project(&state.pool, &link).await {
+        Ok(Some(_)) => {}
+        Ok(None) => return gone(),
+        Err(err) => return internal(&err),
+    }
+    match guest::details(&state.pool, &link, &task_id).await {
+        Ok(task) => answer(StatusCode::OK, json!({ "task": task })),
+        Err(err) => op_error(err),
+    }
 }
 
 pub async fn add(

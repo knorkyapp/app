@@ -24,6 +24,7 @@ struct Guest {
     other_project: String,
     todo: String,
     timed: String,
+    sub: String,
     other_todo: String,
 }
 
@@ -90,6 +91,7 @@ impl Guest {
             other_project,
             todo,
             timed,
+            sub,
             other_todo,
         }
     }
@@ -138,6 +140,11 @@ impl Guest {
         let body = json!({ "title": title });
         self.send(Method::POST, "/share/project/tasks", token, Some(&body))
             .await
+    }
+
+    async fn details(&self, token: &str, task: &str) -> (StatusCode, Value) {
+        let path = format!("/share/project/tasks/{task}");
+        self.send(Method::GET, &path, token, None).await
     }
 
     async fn tick(&self, token: &str, task: &str, done: bool) -> StatusCode {
@@ -281,6 +288,66 @@ async fn an_older_link_signs_into_the_field_a_newer_link_made() {
         g.h.row("task_field_values", &format!("{id}:{second}"))
             .await;
     assert_eq!(value.expect("Anna's name")["value"], "\"Anna\"");
+}
+
+#[tokio::test]
+async fn a_guest_opens_a_listed_todo_with_its_description_and_dates_only() {
+    let g = Guest::start("guest-details").await;
+    let link = g.link("Anna").await;
+    g.h.upload_ok(
+        &g.device,
+        json!([patch(
+            1,
+            "tasks",
+            &g.todo,
+            json!({"due_date": "2020-02-03"})
+        )]),
+    )
+    .await;
+
+    let (status, body) = g.details(&link.token, &g.todo).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(
+        body["task"],
+        json!({
+            "id": g.todo,
+            "title": "Buy soil",
+            "done": false,
+            "notes": "SECRET-NOTE",
+            "due_date": "2020-02-03",
+            "created_at": T,
+            "completed_at": null,
+        })
+    );
+    for word in [&g.user, &link.id] {
+        assert!(!body.to_string().contains(word.as_str()), "{word} leaked");
+    }
+
+    // ticked done, it says since when
+    assert_eq!(g.tick(&link.token, &g.todo, true).await, StatusCode::OK);
+    let (_, body) = g.details(&link.token, &g.todo).await;
+    let stored = g.h.row("tasks", &g.todo).await.unwrap();
+    assert_eq!(body["task"]["done"], true);
+    assert_eq!(body["task"]["completed_at"], stored["updated_at"]);
+
+    // only what the list shows: no timed task, sub-to-do, other project's
+    // to-do, or made-up id
+    for task in [&g.timed, &g.sub, &g.other_todo, &new_id("nothing")] {
+        let (status, body) = g.details(&link.token, task).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{task}: {body}");
+        assert!(!body.to_string().contains("SECRET-NOTE"), "{task}");
+    }
+
+    // a link that stopped working shows no details either
+    g.h.upload_ok(
+        &g.device,
+        json!([patch(2, "projects", &g.project, json!({"archived": 1}))]),
+    )
+    .await;
+    assert_eq!(
+        g.details(&link.token, &g.todo).await.0,
+        StatusCode::NOT_FOUND
+    );
 }
 
 #[tokio::test]
