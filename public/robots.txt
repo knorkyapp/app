@@ -1,0 +1,5 @@
+# The web app is not for search results: every answer carries
+# `X-Robots-Tag: noindex` (deploy/railway/web/Caddyfile). Visiting stays
+# allowed, so search engines read that header and drop pages they listed.
+User-agent: *
+Allow: /
