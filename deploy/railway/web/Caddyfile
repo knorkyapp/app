@@ -11,7 +11,12 @@
 	# The same isolation headers the dev server sends (vite.config.ts): the
 	# SQLite WASM PowerSync runs in the browser expects a cross-origin
 	# isolated page.
+	# X-Robots-Tag: no page of the app belongs in search results. They are
+	# private or the demo, and every path answers with the app, so a search
+	# engine following a link lists empty shells. public/robots.txt still
+	# lets it visit: a page it may not visit never shows it this header.
 	header {
+		X-Robots-Tag "noindex, nofollow"
 		Cross-Origin-Opener-Policy same-origin
 		Cross-Origin-Embedder-Policy require-corp
 		X-Content-Type-Options nosniff
