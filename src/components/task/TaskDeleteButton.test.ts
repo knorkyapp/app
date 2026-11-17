@@ -36,7 +36,7 @@ describe('TaskDeleteButton', () => {
     const dialog = w.get('[data-test="confirm-dialog"]').text()
     expect(dialog).toContain('Delete this task for good?')
     expect(dialog).toContain('“Build login” and its 1h 30m of tracked time')
-    expect(w.get('[data-test="confirm-ok"]').classes()).toContain('danger-btn')
+    expect(w.get('[data-test="confirm-ok"]').classes()).toContain('base-btn--danger')
     w.unmount()
   })
 

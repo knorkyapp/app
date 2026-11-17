@@ -11,6 +11,7 @@ import { useIsPhone } from '@/composables/useIsPhone'
 import SyncPendingDialog from '@/components/SyncPendingDialog.vue'
 import SyncPanel from '@/components/sync/SyncPanel.vue'
 import { useUiStore } from '@/stores/ui'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 /**
  * Sync in the status bar, whenever signed in: one icon for the status, its
@@ -64,8 +65,8 @@ const title = computed(() => {
 
 <template>
   <span v-if="visible && label" class="sync" data-test="sync-indicator">
-    <button
-      type="button"
+    <BaseButton
+      variant="plain"
       class="sb-item sync-label"
       :class="label.tone"
       :title="title"
@@ -76,10 +77,10 @@ const title = computed(() => {
       @click="ui.openSyncPanel()"
     >
       <component :is="icon" :size="14" :class="{ spin: label.tone === 'busy' }" />
-    </button>
-    <button
+    </BaseButton>
+    <BaseButton
       v-if="stuck"
-      type="button"
+      variant="plain"
       class="sb-item sync-action"
       data-test="sync-resync"
       :title="$t('sync.resyncFromServer')"
@@ -87,7 +88,7 @@ const title = computed(() => {
       @click="sync.resync()"
     >
       {{ isPhone ? $t('sync.resyncShort') : $t('sync.resyncFromServer') }}
-    </button>
+    </BaseButton>
     <RouterLink
       v-if="rejections > 0"
       to="/settings/sync#sync-rejections"

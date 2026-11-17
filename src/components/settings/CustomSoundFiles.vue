@@ -7,6 +7,7 @@ import {
   MAX_CUSTOM_SOUNDS,
 } from '@/sound/customSound'
 import type { CustomSoundEntry, CustomSoundFileIssue } from '@/composables/useCustomSound'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // The own files of one moment: each to play or remove, and a button to add more.
 const props = defineProps<{
@@ -37,29 +38,35 @@ const full = computed(() => props.files.length >= MAX_CUSTOM_SOUNDS)
     </p>
     <ul v-else class="files">
       <li v-for="f in files" :key="f.id" :data-test="`${id}-file`">
-        <button
-          class="ghost play"
+        <BaseButton
+          variant="ghost"
+          class="play"
           :data-test="`${id}-play`"
           :title="$t('settings.customSound.play', { name: f.name })"
           :aria-label="$t('settings.customSound.play', { name: f.name })"
           @click="emit('play', f.id)"
         >
           <Play :size="14" />
-        </button>
+        </BaseButton>
         <span class="file" :data-test="`${id}-name`">{{ f.name }}</span>
-        <button
-          class="ghost"
+        <BaseButton
+          variant="ghost"
           :data-test="`${id}-remove`"
           :aria-label="$t('settings.customSound.removeNamed', { name: f.name })"
           @click="emit('remove', f.id)"
         >
           {{ $t('settings.customSound.remove') }}
-        </button>
+        </BaseButton>
       </li>
     </ul>
-    <button :data-test="`${id}-choose`" :disabled="busy || full" @click="emit('choose')">
+    <BaseButton
+      variant="primary"
+      :data-test="`${id}-choose`"
+      :disabled="busy || full"
+      @click="emit('choose')"
+    >
       {{ $t(files.length ? 'settings.customSound.add' : 'settings.customSound.choose') }}
-    </button>
+    </BaseButton>
     <p v-for="(i, n) in issues" :key="n" class="error" role="alert" :data-test="`${id}-issue`">
       {{
         $t('settings.customSound.fileIssue', {

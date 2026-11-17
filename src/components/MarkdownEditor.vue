@@ -26,6 +26,7 @@ import {
   type LinePrefix,
   type MdSelection,
 } from '@/utils/markdownEdit'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 /**
  * A markdown field that reads as its result.
@@ -193,10 +194,10 @@ function onKeydown(event: KeyboardEvent) {
         @blur="commit"
       ></textarea>
       <div class="md-toolbar" data-test="md-toolbar">
-        <button
+        <BaseButton
           v-for="tool in tools"
           :key="tool.key"
-          type="button"
+          variant="plain"
           class="md-tool"
           :title="tool.title"
           :aria-label="tool.title"
@@ -205,7 +206,7 @@ function onKeydown(event: KeyboardEvent) {
           @click="tool.run()"
         >
           <component :is="tool.icon" :size="15" />
-        </button>
+        </BaseButton>
       </div>
     </div>
 

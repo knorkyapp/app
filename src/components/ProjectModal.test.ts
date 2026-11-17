@@ -56,7 +56,7 @@ describe('ProjectModal', () => {
 
   it('emits close on Cancel', async () => {
     const wrapper = mountAttached(ProjectModal)
-    await wrapper.find('button.secondary').trigger('click')
+    await wrapper.find('[data-test="project-cancel"]').trigger('click')
     expect(wrapper.emitted('close')).toHaveLength(1)
   })
 
@@ -94,7 +94,7 @@ describe('ProjectModal, keyboard', () => {
 
   it('keeps Tab inside: from Cancel it comes round to the name field', async () => {
     const wrapper = await openFrom(document.createElement('button'))
-    const cancel = wrapper.get('button.secondary').element as HTMLElement
+    const cancel = wrapper.get('[data-test="project-cancel"]').element as HTMLElement
     cancel.focus()
     pressTab(cancel)
     expect(document.activeElement).toBe(wrapper.get('[data-test="project-name-input"]').element)

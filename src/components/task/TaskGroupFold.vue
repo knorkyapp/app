@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ChevronDown, ChevronRight } from '@lucide/vue'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // Folds a group head's children away, and says how many there are: a small
 // chip centred on the card's bottom border, half over the card and half below
@@ -11,8 +12,8 @@ const emit = defineEmits<{ toggle: [] }>()
 
 <template>
   <AppTooltip :label="collapsed ? $t('tasks.expandGroup') : $t('tasks.collapseGroup')">
-    <button
-      type="button"
+    <BaseButton
+      variant="plain"
       class="fold"
       data-test="collapse-group"
       :aria-label="collapsed ? $t('tasks.expandGroup') : $t('tasks.collapseGroup')"
@@ -22,7 +23,7 @@ const emit = defineEmits<{ toggle: [] }>()
       <span class="count">{{ count }}</span>
       <ChevronRight v-if="collapsed" :size="14" />
       <ChevronDown v-else :size="14" />
-    </button>
+    </BaseButton>
   </AppTooltip>
 </template>
 

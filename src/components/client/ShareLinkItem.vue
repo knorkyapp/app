@@ -6,6 +6,7 @@ import type { ShareChoices, ShareLink } from '@/integrations/shareLinks'
 import { useSettingsStore } from '@/stores/settings'
 import { formatDate } from '@/utils/datetime'
 import ShareLinkForm from './ShareLinkForm.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // One of a client's share links: its name, what its page shows, its address,
 // and when it was last opened. Editing turns the row into the form; the
@@ -70,24 +71,12 @@ const lastViewed = computed(() =>
         <template v-else>{{ $t('client.share.neverViewed') }}</template>
       </span>
       <div class="actions">
-        <button
-          type="button"
-          class="secondary"
-          :disabled="busy"
-          data-test="share-link-edit"
-          @click="emit('edit')"
-        >
+        <BaseButton :disabled="busy" data-test="share-link-edit" @click="emit('edit')">
           {{ $t('common.edit') }}
-        </button>
-        <button
-          type="button"
-          class="secondary"
-          :disabled="busy"
-          data-test="share-link-revoke"
-          @click="emit('revoke')"
-        >
+        </BaseButton>
+        <BaseButton :disabled="busy" data-test="share-link-revoke" @click="emit('revoke')">
           {{ $t('client.share.revoke') }}
-        </button>
+        </BaseButton>
       </div>
     </template>
   </li>

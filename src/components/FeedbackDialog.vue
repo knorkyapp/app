@@ -8,6 +8,7 @@ import { useAccountStore } from '@/stores/account'
 import { useSettingsStore } from '@/stores/settings'
 import { useToastsStore } from '@/stores/toasts'
 import { buildFeedback, FEEDBACK_MAX_LENGTH, FeedbackError, sendFeedback } from '@/feedback/send'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // A message to the people making the app. Signed in, it goes with the
 // account's name and email unless the user ticks "anonymously"; signed out,
@@ -63,8 +64,8 @@ async function send() {
     <form class="stack" @submit.prevent="send">
       <header class="head">
         <DialogTitle as="h2" class="title">{{ $t('feedback.title') }}</DialogTitle>
-        <button
-          type="button"
+        <BaseButton
+          variant="plain"
           class="icon"
           :title="$t('common.close')"
           :aria-label="$t('common.close')"
@@ -72,7 +73,7 @@ async function send() {
           @click="emit('close')"
         >
           <X :size="18" />
-        </button>
+        </BaseButton>
       </header>
 
       <label class="field">
@@ -99,12 +100,12 @@ async function send() {
       </p>
 
       <div class="actions">
-        <button type="button" class="secondary" data-test="feedback-cancel" @click="emit('close')">
+        <BaseButton data-test="feedback-cancel" @click="emit('close')">
           {{ $t('common.cancel') }}
-        </button>
-        <button type="submit" :disabled="!canSend" data-test="feedback-send">
+        </BaseButton>
+        <BaseButton variant="primary" type="submit" :disabled="!canSend" data-test="feedback-send">
           {{ sending ? $t('feedback.sending') : $t('feedback.send') }}
-        </button>
+        </BaseButton>
       </div>
     </form>
   </AppDialog>

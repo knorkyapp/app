@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { ChevronDown, Check } from '@lucide/vue'
 import { PopoverRoot, PopoverTrigger } from 'reka-ui'
 import AppPopoverContent from '@/components/ui/AppPopoverContent.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 export interface PillOption {
   id: string
@@ -73,8 +74,8 @@ function onListKey(event: KeyboardEvent) {
   <div class="pill-select">
     <PopoverRoot v-model:open="open">
       <PopoverTrigger as-child>
-        <button
-          type="button"
+        <BaseButton
+          variant="plain"
           class="trigger"
           :class="{ open }"
           :data-test="testid"
@@ -86,7 +87,7 @@ function onListKey(event: KeyboardEvent) {
             {{ selected?.label ?? placeholder }}
           </span>
           <ChevronDown class="chev" :size="12" />
-        </button>
+        </BaseButton>
       </PopoverTrigger>
 
       <AppPopoverContent class="pill-popover" :side-offset="6" @open-auto-focus="focusChosen">
@@ -98,10 +99,10 @@ function onListKey(event: KeyboardEvent) {
           :aria-label="label ?? placeholder"
           @keydown="onListKey"
         >
-          <button
+          <BaseButton
             v-for="o in options"
             :key="o.id"
-            type="button"
+            variant="plain"
             class="item"
             :class="{ sel: o.id === modelValue }"
             role="option"
@@ -114,7 +115,7 @@ function onListKey(event: KeyboardEvent) {
             <span v-if="o.color" class="dot" :style="{ background: o.color }" />
             <span class="item-label">{{ o.label }}</span>
             <Check v-if="o.id === modelValue" class="tick" :size="15" />
-          </button>
+          </BaseButton>
         </div>
       </AppPopoverContent>
     </PopoverRoot>

@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { Plus, Pencil } from '@lucide/vue'
 import { useWorkspacesStore } from '@/stores/workspaces'
 import { useClientsStore } from '@/stores/clients'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const router = useRouter()
 // Settings → Workspaces: every workspace, archived ones too, and where a new one
@@ -35,10 +36,14 @@ function open(id: string) {
   <section class="section stack">
     <div class="head">
       <h2>{{ $t('nav.workspaces') }}</h2>
-      <button data-test="add-workspace" @click="router.push('/workspaces/new')">
+      <BaseButton
+        variant="primary"
+        data-test="add-workspace"
+        @click="router.push('/workspaces/new')"
+      >
         <Plus :size="16" />
         {{ $t('workspace.new') }}
-      </button>
+      </BaseButton>
     </div>
 
     <p v-if="list.length === 0" class="card muted" data-test="workspaces-empty">
@@ -62,7 +67,8 @@ function open(id: string) {
             {{ clientCountByWorkspace.get(w.id) ?? 0 }} {{ $t('workspace.clients') }}
           </span>
         </div>
-        <button
+        <BaseButton
+          variant="plain"
           class="edit-btn"
           :data-test="`edit-workspace-${w.id}`"
           :title="$t('workspace.edit')"
@@ -70,7 +76,7 @@ function open(id: string) {
           @click.stop="open(w.id)"
         >
           <Pencil :size="15" />
-        </button>
+        </BaseButton>
       </li>
     </ul>
   </section>

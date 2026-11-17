@@ -39,8 +39,19 @@ module.exports = {
     'vuejs-accessibility/role-has-required-aria-props': 'error',
     'vuejs-accessibility/tabindex-no-positive': 'error',
     'vuejs-accessibility/no-redundant-roles': 'error',
+    // every button is a BaseButton: one look, one size scale, type="button"
+    // unless it says otherwise (src/components/ui/BaseButton.vue)
+    'vue/no-restricted-html-elements': [
+      'error',
+      { element: 'button', message: 'Use BaseButton (src/components/ui/BaseButton.vue).' },
+    ],
   },
   overrides: [
+    {
+      // the one place that draws the <button> itself
+      files: ['src/components/ui/BaseButton.vue'],
+      rules: { 'vue/no-restricted-html-elements': 'off' },
+    },
     {
       // unplugin-vue-router derives routes from file paths, so page components
       // are named by their URL segment — settings.vue, index.vue, [month].vue.

@@ -8,6 +8,7 @@ import { needsResync } from '@/utils/syncErrors'
 import SettingRow from '@/components/settings/SettingRow.vue'
 import SyncRejections from '@/components/SyncRejections.vue'
 import SyncStatusDot from '@/components/SyncStatusDot.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // Settings → Sync while signed in: the status and its details, turning sync
 // on, a resync from the server, and the changes the server refused.
@@ -39,28 +40,23 @@ const syncDetail = computed(() => {
         {{ syncDetail.translated ? $t(syncDetail.text) : syncDetail.text }}
       </p>
       <p>
-        <button
-          type="button"
-          class="secondary"
-          data-test="sync-open-details"
-          @click="ui.openSyncPanel()"
-        >
+        <BaseButton data-test="sync-open-details" @click="ui.openSyncPanel()">
           {{ $t('syncPanel.open') }}
-        </button>
+        </BaseButton>
       </p>
     </template>
     <template v-else>
       <p class="sync-label">{{ $t('sync.off') }}</p>
       <p class="muted hint">{{ $t('sync.turnOnDesc') }}</p>
       <p class="primary-action">
-        <button
-          type="button"
+        <BaseButton
+          variant="primary"
           data-test="sync-turn-on"
           :disabled="account.busy"
           @click="account.turnOnSync()"
         >
           {{ $t('sync.turnOn') }}
-        </button>
+        </BaseButton>
       </p>
     </template>
   </div>
@@ -71,15 +67,9 @@ const syncDetail = computed(() => {
     desc-key="sync.resyncFromServerDesc"
     as="div"
   >
-    <button
-      type="button"
-      class="secondary"
-      data-test="sync-resync"
-      :disabled="sync.resyncBusy"
-      @click="sync.resync()"
-    >
+    <BaseButton data-test="sync-resync" :disabled="sync.resyncBusy" @click="sync.resync()">
       {{ $t('sync.resyncFromServer') }}
-    </button>
+    </BaseButton>
   </SettingRow>
   <p v-if="sync.resyncError" class="error" data-test="sync-resync-error">
     {{ sync.resyncError }}

@@ -18,6 +18,7 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import AddTimeForm from '@/components/task/AddTimeForm.vue'
 import { clockNow } from '@/utils/clock'
 import { usePlanStore } from '@/stores/plan'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // Newest-first list of a task's time entries (parent owns loading).
 const props = defineProps<{ taskId: string; entries: TimeEntry[] }>()
@@ -167,7 +168,8 @@ async function retime(row: DayRow | EntryRow, targetMs: number): Promise<void> {
         <span v-if="entries.length" class="history-total" data-test="history-total">
           {{ fmt.duration(totalMs, { seconds: true }) }}
         </span>
-        <button
+        <BaseButton
+          variant="plain"
           class="icon"
           data-test="history-add"
           :title="$t('taskInfo.addTime')"
@@ -176,16 +178,17 @@ async function retime(row: DayRow | EntryRow, targetMs: number): Promise<void> {
           @click="adding = !adding"
         >
           <Plus :size="16" />
-        </button>
-        <button
+        </BaseButton>
+        <BaseButton
           v-if="entries.length"
+          variant="plain"
           class="icon group-toggle"
           data-test="history-toggle"
           :title="grouped ? $t('taskInfo.showAllEntries') : $t('taskInfo.groupByDay')"
           @click="grouped = !grouped"
         >
           <component :is="grouped ? List : CalendarDays" :size="16" />
-        </button>
+        </BaseButton>
       </div>
     </div>
 
@@ -214,8 +217,9 @@ async function retime(row: DayRow | EntryRow, targetMs: number): Promise<void> {
               :title="$t('taskInfo.editDuration')"
               @save="retime(row, $event)"
             />
-            <button
+            <BaseButton
               v-if="!row.running"
+              variant="plain"
               class="icon delete"
               data-test="history-delete"
               :title="$t('taskInfo.deleteDay')"
@@ -223,7 +227,7 @@ async function retime(row: DayRow | EntryRow, targetMs: number): Promise<void> {
               @click="deleting = row"
             >
               <Trash2 :size="14" />
-            </button>
+            </BaseButton>
           </span>
         </li>
         <li v-else class="entry" data-test="history-entry">
@@ -257,7 +261,8 @@ async function retime(row: DayRow | EntryRow, targetMs: number): Promise<void> {
               :title="$t('taskInfo.editDuration')"
               @save="retime(row, $event)"
             />
-            <button
+            <BaseButton
+              variant="plain"
               class="icon delete"
               data-test="history-delete"
               :title="$t('taskInfo.deleteEntry')"
@@ -265,7 +270,7 @@ async function retime(row: DayRow | EntryRow, targetMs: number): Promise<void> {
               @click="deleting = row"
             >
               <Trash2 :size="14" />
-            </button>
+            </BaseButton>
           </span>
         </li>
       </template>

@@ -4,6 +4,7 @@ import { DialogTitle } from 'reka-ui'
 import AppDialog from '@/components/ui/AppDialog.vue'
 import { ALERT_LAYER } from '@/components/ui/layers'
 import { useSyncStore } from '@/stores/sync'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 /**
  * The guard in front of anything that stops sync while changes still wait
@@ -67,36 +68,35 @@ const forceKey = computed(() => `sync.pending.${props.action}Force`)
     </p>
 
     <div class="actions">
-      <button type="button" class="secondary" data-test="pending-cancel" @click="emit('cancel')">
+      <BaseButton data-test="pending-cancel" @click="emit('cancel')">
         {{ $t('common.cancel') }}
-      </button>
-      <button
-        type="button"
-        class="outline"
+      </BaseButton>
+      <BaseButton
+        variant="outline"
         data-test="pending-force"
         :disabled="busy"
         @click="emit('force')"
       >
         {{ $t(forceKey) }}
-      </button>
-      <button
+      </BaseButton>
+      <BaseButton
         v-if="!waiting"
-        type="button"
+        variant="primary"
         data-test="pending-upload-first"
         :disabled="busy"
         @click="waiting = true"
       >
         {{ $t('sync.pending.uploadFirst') }}
-      </button>
-      <button
+      </BaseButton>
+      <BaseButton
         v-else
-        type="button"
+        variant="primary"
         data-test="pending-proceed"
         :disabled="busy || live > 0"
         @click="emit('proceed')"
       >
         {{ $t(proceedKey) }}
-      </button>
+      </BaseButton>
     </div>
   </AppDialog>
 </template>

@@ -4,6 +4,7 @@ import { DEFAULT_COLOR } from '@/config/colors'
 import ColorSwatches from '@/components/ColorSwatches.vue'
 import { DialogTitle } from 'reka-ui'
 import AppDialog from '@/components/ui/AppDialog.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const props = defineProps<{
   initialName?: string
@@ -40,12 +41,12 @@ function submit() {
         <ColorSwatches v-model="color" />
       </div>
       <div class="choices">
-        <button type="button" data-test="project-create" @click="submit">
+        <BaseButton variant="primary" data-test="project-create" @click="submit">
           {{ submitLabel ?? $t('common.create') }}
-        </button>
-        <button type="button" class="secondary" @click="emit('close')">
+        </BaseButton>
+        <BaseButton data-test="project-cancel" @click="emit('close')">
           {{ $t('common.cancel') }}
-        </button>
+        </BaseButton>
       </div>
     </form>
   </AppDialog>

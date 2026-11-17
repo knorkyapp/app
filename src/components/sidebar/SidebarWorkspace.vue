@@ -9,6 +9,7 @@ import { entityGlyph } from '@/utils/glyph'
 import WorkspaceMenu from '@/components/WorkspaceMenu.vue'
 import SidebarSavedViews from '@/components/SidebarSavedViews.vue'
 import SidebarEntityRow from './SidebarEntityRow.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // One workspace in the sidebar: its head (a click selects and folds it; drag,
 // menu) and, while unfolded, its clients, loose projects and saved views.
@@ -44,8 +45,8 @@ function pickAndFold(): void {
     >
       <!-- a button of its own: the menu beside it is a button too, and one
            cannot sit inside the other. Enter and Space click it natively. -->
-      <button
-        type="button"
+      <BaseButton
+        variant="plain"
         class="ws-main"
         :data-test="`workspace-link-${workspace.id}`"
         :aria-expanded="!tree.isCollapsed(workspace.id)"
@@ -62,7 +63,7 @@ function pickAndFold(): void {
             />
           </span>
         </span>
-      </button>
+      </BaseButton>
       <div class="ws-actions">
         <WorkspaceMenu
           :workspace-id="workspace.id"
@@ -107,24 +108,24 @@ function pickAndFold(): void {
         <div class="empty-hint label" :data-test="`workspace-empty-${workspace.id}`">
           <p class="muted empty-text">{{ $t('workspace.emptyClients') }}</p>
           <div class="empty-add">
-            <button
-              type="button"
+            <BaseButton
+              variant="plain"
               class="add-chip"
               :title="$t('workspace.newProject')"
               :data-test="`empty-add-project-${workspace.id}`"
               @click="emit('add-project')"
             >
               <Plus :size="12" />{{ $t('workspace.emptyAddProject') }}
-            </button>
-            <button
-              type="button"
+            </BaseButton>
+            <BaseButton
+              variant="plain"
               class="add-chip"
               :title="$t('workspace.newClient')"
               :data-test="`empty-add-client-${workspace.id}`"
               @click="nav.addClientTo(workspace.id)"
             >
               <Plus :size="12" />{{ $t('workspace.emptyAddClient') }}
-            </button>
+            </BaseButton>
           </div>
         </div>
       </template>

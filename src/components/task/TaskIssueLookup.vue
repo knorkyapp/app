@@ -9,6 +9,7 @@ import { useIssueStateLabel } from '@/composables/useIssueStateLabel'
 import type { LookupState } from '@/integrations/issues/useIssueLookup'
 import type { TaskLink } from '@/storage/Repository'
 import IssueBadge from '@/components/IssueBadge.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // Under the new task's title: what the lookup of the issue the title names has
 // found — the badge the card will carry, a choice between several, or why
@@ -72,35 +73,35 @@ const lookupNote = computed(() => {
 
     <!-- the badge the card will carry; clicking it creates the task now -->
     <div v-else-if="lookup.kind === 'found' && badgeLink" class="issue-line">
-      <button
-        type="button"
+      <BaseButton
+        variant="plain"
         class="badge-btn"
         data-test="task-issue-match"
         :title="$t('task.createLinked', { reference: badgeLink.identifier })"
         @click="emit('create', lookup.issue)"
       >
         <IssueBadge :link="badgeLink" static />
-      </button>
+      </BaseButton>
       <span v-if="tabHint" class="issue-hint muted">{{ $t('task.tabToTakeTitle') }}</span>
-      <button
-        type="button"
+      <BaseButton
+        variant="plain"
         class="issue-dismiss"
         data-test="task-issue-dismiss"
         :title="$t('task.dontLink', { reference: `#${reference ?? ''}` })"
         @click="emit('dismiss')"
       >
         <X :size="14" />
-      </button>
+      </BaseButton>
     </div>
 
     <!-- one number, several repositories: the choice is the user's, and
          the choice creates the task right away -->
     <div v-else-if="lookup.kind === 'choose'" class="issue-choices" data-test="task-issue-choices">
       <span class="issue-pick">{{ $t('taskInfo.connectPick') }}</span>
-      <button
+      <BaseButton
         v-for="(candidate, i) in lookup.candidates"
         :key="candidate.externalId"
-        type="button"
+        variant="plain"
         class="issue-line choice"
         data-test="task-issue-choice"
         @click="emit('create', candidate)"
@@ -109,7 +110,7 @@ const lookupNote = computed(() => {
         <span class="issue-ident">{{ candidate.identifier }}</span>
         <span class="issue-text" :title="candidate.title">{{ candidate.title }}</span>
         <span v-if="candidateStates[i]" class="issue-state">{{ candidateStates[i] }}</span>
-      </button>
+      </BaseButton>
     </div>
 
     <div v-else class="issue-line muted" data-test="task-issue-note">

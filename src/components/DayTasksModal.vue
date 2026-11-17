@@ -7,6 +7,7 @@ import { useFormat } from '@/composables/useFormat'
 import AppDialog from '@/components/ui/AppDialog.vue'
 import type { DayNode } from '@/utils/activityTree'
 import type { DayTaskRow } from '@/composables/useDashboardStats'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const props = defineProps<{ day: DayNode; rows: DayTaskRow[] }>()
 const emit = defineEmits<{ select: [string]; close: [] }>()
@@ -29,7 +30,8 @@ const dateLabel = computed(() =>
       <DialogTitle as="h2" class="title">
         {{ dateLabel }} <span class="total">· {{ fmt.duration(day.ms) }}</span>
       </DialogTitle>
-      <button
+      <BaseButton
+        variant="plain"
         class="icon"
         :title="$t('common.close')"
         :aria-label="$t('common.close')"
@@ -37,7 +39,7 @@ const dateLabel = computed(() =>
         @click="emit('close')"
       >
         <X :size="18" />
-      </button>
+      </BaseButton>
     </header>
 
     <p v-if="rows.length === 0" class="muted" data-test="day-tasks-empty">
@@ -45,10 +47,15 @@ const dateLabel = computed(() =>
     </p>
     <ul v-else class="task-list">
       <li v-for="row in rows" :key="row.taskId">
-        <button class="task-row" data-test="day-task-row" @click="emit('select', row.taskId)">
+        <BaseButton
+          variant="plain"
+          class="task-row"
+          data-test="day-task-row"
+          @click="emit('select', row.taskId)"
+        >
           <span class="task-title">{{ row.title }}</span>
           <span class="task-total">{{ fmt.duration(row.ms) }}</span>
-        </button>
+        </BaseButton>
       </li>
     </ul>
   </AppDialog>

@@ -8,6 +8,7 @@ import InvoiceLinesTable from './InvoiceLinesTable.vue'
 import InvoiceDateField from './InvoiceDateField.vue'
 import type { ProviderId } from '@/integrations/invoicing/types'
 import InvoiceProviderChoice from './InvoiceProviderChoice.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // One client's month as a draft invoice in an invoicing tool: what blocks it, the lines
 // it would have, and the send. The invoice page around it names the client
@@ -116,14 +117,14 @@ const {
       <p v-if="previous && !finished" class="notice warn" data-test="invoice-already">
         <AlertTriangle :size="15" />
         {{ $t('invoice.alreadyExported', { date: previous.createdAt.slice(0, 10) }) }}
-        <button
-          type="button"
+        <BaseButton
+          variant="plain"
           class="linkish"
           data-test="invoice-open-existing"
           @click="openInProvider"
         >
           {{ $t('invoice.openExisting') }}
-        </button>
+        </BaseButton>
       </p>
 
       <InvoiceProviderChoice
@@ -191,29 +192,29 @@ const {
           {{ $t('invoice.confirmAgain') }}
         </label>
         <span class="spacer" />
-        <button type="button" data-test="invoice-close" @click="emit('close')">
+        <BaseButton variant="primary" data-test="invoice-close" @click="emit('close')">
           {{ finished ? $t('common.close') : $t('common.cancel') }}
-        </button>
-        <button
+        </BaseButton>
+        <BaseButton
           v-if="sentInvoiceId"
-          type="button"
+          variant="plain"
           class="cta"
           data-test="invoice-open"
           @click="openInProvider"
         >
           <ExternalLink :size="14" />
           {{ $t('invoice.openIn', named) }}
-        </button>
-        <button
+        </BaseButton>
+        <BaseButton
           v-else-if="!createdUnverifiable"
-          type="button"
+          variant="plain"
           class="cta"
           data-test="invoice-send"
           :disabled="!canSend"
           @click="send"
         >
           {{ busy ? $t('invoice.sending') : $t('invoice.createDraft') }}
-        </button>
+        </BaseButton>
       </footer>
     </template>
   </div>

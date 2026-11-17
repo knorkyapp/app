@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Search, X } from '@lucide/vue'
 import { useSettingsSearch } from '@/composables/useSettingsSearch'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const { query, active } = useSettingsSearch()
 </script>
@@ -16,16 +17,16 @@ const { query, active } = useSettingsSearch()
       :aria-label="$t('settings.search.label')"
       @keyup.escape="query = ''"
     />
-    <button
+    <BaseButton
       v-if="active"
+      variant="plain"
       class="clear"
-      type="button"
       data-test="settings-search-clear"
       :aria-label="$t('settings.search.clear')"
       @click="query = ''"
     >
       <X :size="14" />
-    </button>
+    </BaseButton>
   </div>
 </template>
 

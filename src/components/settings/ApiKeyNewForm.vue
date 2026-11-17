@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import type { ExpiryDays } from '@/integrations/apiKeys'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // The "New key" form of Settings → Account → API keys: a name and how long
 // the key lasts, 90 days unless the user picks otherwise.
@@ -49,9 +50,14 @@ function submit(): void {
           </option>
         </select>
       </label>
-      <button type="submit" :disabled="!ready || busy" data-test="api-key-create">
+      <BaseButton
+        variant="primary"
+        type="submit"
+        :disabled="!ready || busy"
+        data-test="api-key-create"
+      >
         {{ $t('settings.apiKeys.create') }}
-      </button>
+      </BaseButton>
     </div>
   </form>
 </template>

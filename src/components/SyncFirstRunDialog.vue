@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { DialogTitle } from 'reka-ui'
 import AppDialog from '@/components/ui/AppDialog.vue'
 import { ALERT_LAYER } from '@/components/ui/layers'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 /**
  * The first-sync question: this device and the account both hold data.
@@ -37,37 +38,34 @@ const confirming = ref(false)
       <p v-else class="muted">{{ $t('sync.firstRun.intro') }}</p>
 
       <div class="choices">
-        <button
+        <BaseButton
           v-if="!switchedFrom"
-          type="button"
-          class="secondary choice"
+          class="choice"
           data-test="firstrun-upload"
           :disabled="busy"
           @click="emit('choose', 'upload')"
         >
           <span class="choice-label">{{ $t('sync.firstRun.upload') }}</span>
           <span class="choice-desc">{{ $t('sync.firstRun.uploadDesc') }}</span>
-        </button>
-        <button
-          type="button"
-          class="secondary choice"
+        </BaseButton>
+        <BaseButton
+          class="choice"
           data-test="firstrun-discard"
           :disabled="busy"
           @click="confirming = true"
         >
           <span class="choice-label">{{ $t('sync.firstRun.discard') }}</span>
           <span class="choice-desc">{{ $t('sync.firstRun.discardDesc') }}</span>
-        </button>
-        <button
-          type="button"
-          class="secondary choice"
+        </BaseButton>
+        <BaseButton
+          class="choice"
           data-test="firstrun-cancel"
           :disabled="busy"
           @click="emit('choose', null)"
         >
           <span class="choice-label">{{ $t('sync.firstRun.cancel') }}</span>
           <span class="choice-desc">{{ $t('sync.firstRun.cancelDesc') }}</span>
-        </button>
+        </BaseButton>
       </div>
     </template>
 
@@ -75,24 +73,18 @@ const confirming = ref(false)
       <DialogTitle as="h2">{{ $t('sync.firstRun.confirmTitle') }}</DialogTitle>
       <p class="muted">{{ $t('sync.firstRun.confirmMessage') }}</p>
       <div class="actions">
-        <button
-          type="button"
-          class="secondary"
-          data-test="firstrun-back"
-          :disabled="busy"
-          @click="confirming = false"
-        >
+        <BaseButton data-test="firstrun-back" :disabled="busy" @click="confirming = false">
           {{ $t('sync.firstRun.back') }}
-        </button>
-        <button
-          type="button"
+        </BaseButton>
+        <BaseButton
+          variant="plain"
           class="danger"
           data-test="firstrun-confirm"
           :disabled="busy"
           @click="emit('choose', 'discard')"
         >
           {{ $t('sync.firstRun.confirmDiscard') }}
-        </button>
+        </BaseButton>
       </div>
     </template>
   </AppDialog>

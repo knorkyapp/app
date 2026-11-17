@@ -20,6 +20,7 @@ import LinkRefusalNote from '@/components/issues/LinkRefusalNote.vue'
 import IssuePullOffer from '@/components/issues/IssuePullOffer.vue'
 import type { Task } from '@/domain/types'
 import { isPlanLimitError } from '@/capabilities/planLimitError'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 /**
  * The offer to connect a hand-written task to the issue its title names —
@@ -202,9 +203,9 @@ async function attach(issue: ExternalIssue): Promise<void> {
 
 <template>
   <div class="issue-connect">
-    <button
+    <BaseButton
       v-if="titleOffer"
-      type="button"
+      variant="plain"
       class="connect"
       data-test="issue-connect"
       :disabled="busy"
@@ -216,7 +217,7 @@ async function attach(issue: ExternalIssue): Promise<void> {
           ? $t('taskInfo.connecting', { name })
           : $t('taskInfo.connectIssue', { reference: label, name })
       }}</span>
-    </button>
+    </BaseButton>
     <IssueIdForm
       v-else
       :key="formKey"
@@ -230,17 +231,17 @@ async function attach(issue: ExternalIssue): Promise<void> {
          for them would silently link the wrong issue. -->
     <div v-if="candidates.length" class="candidates" data-test="issue-connect-choices">
       <span class="lbl">{{ $t('taskInfo.connectPick') }}</span>
-      <button
+      <BaseButton
         v-for="candidate in candidates"
         :key="candidate.externalId"
-        type="button"
+        variant="plain"
         class="candidate"
         data-test="issue-connect-choice"
         @click="attach(candidate)"
       >
         <span class="ident">{{ candidate.identifier }}</span>
         <span class="candidate-title">{{ candidate.title }}</span>
-      </button>
+      </BaseButton>
     </div>
 
     <LinkRefusalNote

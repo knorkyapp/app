@@ -2,6 +2,7 @@
 import { nextTick, ref } from 'vue'
 import { formatHoursMinutesSeconds, parseDurationInput } from '@/utils/duration'
 import { useFormat } from '@/composables/useFormat'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // A duration that turns into a text field when clicked. Enter (or clicking
 // away) commits, Escape cancels. The owner does the storing.
@@ -62,9 +63,9 @@ function commit(fromBlur = false) {
     @keydown.esc.stop.prevent="cancel"
     @blur="commit(true)"
   />
-  <button
+  <BaseButton
     v-else
-    type="button"
+    variant="plain"
     class="entry-dur dur-button"
     :class="{ strong }"
     :title="title"
@@ -72,7 +73,7 @@ function commit(fromBlur = false) {
     @click="begin"
   >
     {{ fmt.duration(ms, { seconds: true }) }}
-  </button>
+  </BaseButton>
 </template>
 
 <style scoped>

@@ -11,6 +11,7 @@ import EditorHeader from '@/components/editor/EditorHeader.vue'
 import DangerZone from '@/components/danger/DangerZone.vue'
 import DangerRow from '@/components/danger/DangerRow.vue'
 import WorkspaceFieldsCard from '@/components/workspace/WorkspaceFieldsCard.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const route = useRoute('/workspace/[id]/edit')
 const router = useRouter()
@@ -100,16 +101,16 @@ async function remove() {
 <template>
   <section class="page stack">
     <EditorHeader :title="$t('workspace.edit')" :saved="justSaved && !canSave">
-      <button
+      <BaseButton
         v-if="workspace"
-        type="button"
+        variant="plain"
         class="cta"
         data-test="workspace-save"
         :disabled="!canSave"
         @click="form?.submit()"
       >
         {{ $t('common.save') }}
-      </button>
+      </BaseButton>
     </EditorHeader>
 
     <p v-if="wasDeleted" class="card muted" data-test="workspace-deleted">
@@ -138,24 +139,17 @@ async function remove() {
           :title="isArchived ? $t('common.delete') : $t('common.archive')"
           :hint="isArchived ? $t('workspace.deleteHint') : $t('workspace.archiveHint')"
         >
-          <button
+          <BaseButton
             v-if="!isArchived"
-            type="button"
-            class="danger-btn"
+            variant="danger"
             data-test="workspace-archive"
             @click="archive"
           >
             {{ $t('common.archive') }}
-          </button>
-          <button
-            v-else
-            type="button"
-            class="danger-btn"
-            data-test="workspace-delete"
-            @click="remove"
-          >
+          </BaseButton>
+          <BaseButton v-else variant="danger" data-test="workspace-delete" @click="remove">
             {{ $t('common.delete') }}
-          </button>
+          </BaseButton>
         </DangerRow>
       </DangerZone>
     </template>

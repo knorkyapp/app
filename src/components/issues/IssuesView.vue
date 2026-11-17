@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, inject, onMounted, onUnmounted, ref, watch, watchEffect } from 'vue'
+import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { usePanelBack } from '@/panels/panelBack'
+import { usePanelBackWhile } from '@/panels/panelBack'
 import { useProjectsStore } from '@/stores/projects'
 import { useTaskLinksStore } from '@/stores/taskLinks'
 import { integrationsRevision } from '@/integrations/revision'
@@ -30,6 +30,7 @@ import IssueDetailPane from './IssueDetailPane.vue'
 import LinkRefusalNote from './LinkRefusalNote.vue'
 import ProjectSelect from './ProjectSelect.vue'
 import SourceSwitch from './SourceSwitch.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const { t } = useI18n()
 const projects = useProjectsStore()
@@ -187,13 +188,9 @@ const detailMessage = computed(() =>
 // The way back out of a single issue is drawn by whatever frames this view —
 // the panel header, or the full-screen page's — so it sits at the top with the
 // title rather than taking a row of its own above the issue.
-const panelBack = usePanelBack()
-watchEffect(() => {
-  panelBack.value = openIssueId.value ? { label: t('issues.backToList'), go: closeDetail } : null
-})
-onUnmounted(() => {
-  panelBack.value = null
-})
+usePanelBackWhile(() =>
+  openIssueId.value ? { label: t('issues.backToList'), go: closeDetail } : null,
+)
 
 const hasProjects = computed(() => projects.items.length > 0)
 
@@ -291,14 +288,13 @@ const visibleSuggestions = computed(() =>
 
           <p v-if="suggestMessage" class="error" data-test="issue-suggest-error">
             {{ suggestMessage }}
-            <button
-              type="button"
-              class="ghost"
+            <BaseButton
+              variant="outline"
               data-test="issue-suggest-retry"
               @click="loadSuggestions()"
             >
               {{ $t('issues.retry') }}
-            </button>
+            </BaseButton>
           </p>
           <p v-else-if="suggestLoading" class="muted" data-test="issue-suggest-loading">…</p>
           <p
@@ -326,9 +322,9 @@ const visibleSuggestions = computed(() =>
         <template v-else>
           <p v-if="message" class="error" data-test="issue-error">
             {{ message }}
-            <button type="button" class="ghost" data-test="issue-retry" @click="search(query)">
+            <BaseButton variant="outline" data-test="issue-retry" @click="search(query)">
               {{ $t('issues.retry') }}
-            </button>
+            </BaseButton>
           </p>
           <p v-else-if="loading" class="muted" data-test="issue-loading">…</p>
           <p v-else-if="!pending && results.length === 0" class="muted" data-test="issue-empty">
@@ -376,11 +372,6 @@ const visibleSuggestions = computed(() =>
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   overflow: hidden;
-}
-.ghost {
-  background: transparent;
-  border-color: var(--border);
-  color: var(--text-muted);
 }
 /* wraps: the panel is usable down to 280px, where three filters never fit on one row */
 .filters {

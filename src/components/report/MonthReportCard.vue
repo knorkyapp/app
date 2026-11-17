@@ -4,6 +4,7 @@ import CopyButton from '@/components/CopyButton.vue'
 import MonthReportTaskCell from './MonthReportTaskCell.vue'
 import { useFormat } from '@/composables/useFormat'
 import type { ClientReport } from '@/utils/monthReport'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // One client's card in the month report: its tasks with time worked and the
 // amount earned, and the total. The page owns the time format (`formatWorked`,
@@ -25,16 +26,16 @@ const fmt = useFormat()
         <span class="dot" :style="{ background: report.clientColor }" />
         {{ report.clientName }}
       </h2>
-      <button
+      <BaseButton
         v-if="canInvoice"
-        type="button"
+        variant="plain"
         class="invoice-btn"
         data-test="create-invoice"
         @click="emit('invoice')"
       >
         <FileText :size="15" />
         {{ $t('invoice.createInvoice') }}
-      </button>
+      </BaseButton>
     </div>
     <table class="report">
       <thead>
@@ -42,8 +43,8 @@ const fmt = useFormat()
           <th class="pos">#</th>
           <th class="task">{{ $t('report.task') }}</th>
           <th class="num">
-            <button
-              type="button"
+            <BaseButton
+              variant="plain"
               class="col-toggle"
               :title="$t('report.cycleFormat')"
               data-test="worked-header"
@@ -51,7 +52,7 @@ const fmt = useFormat()
             >
               {{ $t('report.worked') }}
               <Repeat class="toggle-icon" :size="12" />
-            </button>
+            </BaseButton>
           </th>
           <th class="num">{{ $t('report.amount') }}</th>
         </tr>

@@ -5,6 +5,7 @@ import TaskTodoLane from '@/components/task/TaskTodoLane.vue'
 import TaskTitle from '@/components/task/TaskTitle.vue'
 import TaskDoneLane from '@/components/task/TaskDoneLane.vue'
 import type { GuestTask } from './useGuestPage'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // A guest's to-do, drawn like a to-do card in the app (TaskCard): the to-do
 // mark, the title renamed in place from its pencil, and the done lane. Only
@@ -48,8 +49,8 @@ function onCardClick(event: MouseEvent): void {
         @rename="emit('rename', $event)"
         @grow="grow = $event"
       />
-      <button
-        type="button"
+      <BaseButton
+        variant="plain"
         class="open"
         :title="$t('share.guest.details', { task: task.title })"
         :aria-label="$t('share.guest.details', { task: task.title })"
@@ -57,7 +58,7 @@ function onCardClick(event: MouseEvent): void {
         @click="emit('open')"
       >
         <PanelTopOpen :size="15" />
-      </button>
+      </BaseButton>
       <TaskDoneLane :done="task.done" :leaving="busy" @click="emit('toggle')" />
     </div>
   </li>

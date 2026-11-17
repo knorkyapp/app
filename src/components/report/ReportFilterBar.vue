@@ -7,6 +7,7 @@ import { useProjectsStore } from '@/stores/projects'
 import { useTasksStore } from '@/stores/tasks'
 import { useTagsStore } from '@/stores/tags'
 import type { EntryQuery } from '@/domain/types'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 /** Every keystroke would otherwise write straight to the URL and trigger a
  *  round trip through the whole report pipeline; debouncing the *emit* (the
@@ -165,14 +166,14 @@ function clearAll() {
 
       <label class="field">
         <span class="field-label">{{ $t('report.filters.task') }}</span>
-        <button
-          type="button"
+        <BaseButton
+          variant="plain"
           class="picker-btn"
           data-test="filter-task"
           @click="pickingTask = true"
         >
           {{ $t('report.filters.selectTask') }}
-        </button>
+        </BaseButton>
       </label>
 
       <label class="field">
@@ -217,65 +218,65 @@ function clearAll() {
         <span>{{ $t('report.filters.archived') }}</span>
       </label>
 
-      <button
+      <BaseButton
         v-if="hasActiveFilters"
-        type="button"
-        class="ghost outline clear-btn"
+        variant="ghost"
+        class="clear-btn"
         data-test="filters-clear"
         @click="clearAll"
       >
         {{ $t('report.filters.clear') }}
-      </button>
+      </BaseButton>
     </div>
 
     <div v-if="anyChips" class="chips">
       <span v-for="c in clientChips" :key="`client-${c.id}`" class="chip">
         {{ c.label }}
-        <button
-          type="button"
+        <BaseButton
+          variant="plain"
           class="chip-remove"
           :data-test="`chip-remove-client-${c.id}`"
           :aria-label="c.label"
           @click="removeClient(c.id)"
         >
           <X :size="12" />
-        </button>
+        </BaseButton>
       </span>
       <span v-for="p in projectChips" :key="`project-${p.id}`" class="chip">
         {{ p.label }}
-        <button
-          type="button"
+        <BaseButton
+          variant="plain"
           class="chip-remove"
           :data-test="`chip-remove-project-${p.id}`"
           :aria-label="p.label"
           @click="removeProject(p.id)"
         >
           <X :size="12" />
-        </button>
+        </BaseButton>
       </span>
       <span v-for="task in taskChips" :key="`task-${task.id}`" class="chip">
         {{ task.label }}
-        <button
-          type="button"
+        <BaseButton
+          variant="plain"
           class="chip-remove"
           :data-test="`chip-remove-task-${task.id}`"
           :aria-label="task.label"
           @click="removeTask(task.id)"
         >
           <X :size="12" />
-        </button>
+        </BaseButton>
       </span>
       <span v-for="g in tagChips" :key="`tag-${g.id}`" class="chip">
         {{ g.label }}
-        <button
-          type="button"
+        <BaseButton
+          variant="plain"
           class="chip-remove"
           :data-test="`chip-remove-tag-${g.id}`"
           :aria-label="g.label"
           @click="removeTag(g.id)"
         >
           <X :size="12" />
-        </button>
+        </BaseButton>
       </span>
     </div>
 

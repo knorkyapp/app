@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 /**
  * Which goal the work-goal card is measuring against — a pill segmented
@@ -17,10 +18,10 @@ const emit = defineEmits<{ select: [id: string] }>()
 
 <template>
   <div class="goal-switch" role="group" :aria-label="$t('goal.goalPick')" data-test="goal-pick">
-    <button
+    <BaseButton
       v-for="g in choices"
       :key="g.id"
-      type="button"
+      variant="plain"
       :data-test="`goal-pick-${g.id}`"
       :class="{ active: g.id === activeId }"
       :aria-pressed="g.id === activeId"
@@ -30,7 +31,7 @@ const emit = defineEmits<{ select: [id: string] }>()
     >
       <component :is="g.icon" v-if="g.icon" class="choice-icon" :size="12" :stroke-width="2.25" />
       <template v-else>{{ g.name }}</template>
-    </button>
+    </BaseButton>
   </div>
 </template>
 

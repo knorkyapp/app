@@ -4,6 +4,7 @@ import { APP_NAME } from '@/config/app'
 import ShareBrand from './ShareBrand.vue'
 import ShareReport from './ShareReport.vue'
 import { useSharePage } from './useSharePage'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // What a client sees: the sections the link shows, and only those. Who is
 // being worked on for them now; the month's tasks and time, with amounts when
@@ -27,9 +28,9 @@ watch(view, (v) => {
     </div>
     <div v-else-if="state === 'failed'" class="card notice" data-test="share-failed">
       <p>{{ $t('share.failed') }}</p>
-      <button type="button" class="secondary" data-test="share-retry" @click="load()">
+      <BaseButton data-test="share-retry" @click="load()">
         {{ $t('share.retry') }}
-      </button>
+      </BaseButton>
     </div>
 
     <template v-else-if="view">

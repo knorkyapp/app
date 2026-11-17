@@ -11,6 +11,7 @@ import { clockNow } from '@/utils/clock'
 import { DialogTitle } from 'reka-ui'
 import AppDialog from '@/components/ui/AppDialog.vue'
 import { usePlanStore } from '@/stores/plan'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // `showHistory`: false where the task's history is already on the page behind it.
 const props = withDefaults(defineProps<{ task: Task; showHistory?: boolean }>(), {
@@ -48,7 +49,7 @@ const running = computed(() => history.value.some((e) => e.endTime === null))
 // The history, and with it whether the timer runs, comes in after opening: a
 // field shut while it holds the cursor would drop the focus out of the
 // dialog, so it moves to the close button.
-const closeButton = ref<HTMLButtonElement | null>(null)
+const closeButton = ref<InstanceType<typeof BaseButton> | null>(null)
 watch(running, (now) => {
   const field = todayForm.value?.querySelector('input')
   if (now && field && document.activeElement === field) closeButton.value?.focus()
@@ -127,8 +128,9 @@ async function apply() {
   >
     <header class="head">
       <DialogTitle as="h2" class="title">{{ $t('editTime.title') }} — {{ task.title }}</DialogTitle>
-      <button
+      <BaseButton
         ref="closeButton"
+        variant="plain"
         class="icon"
         :title="$t('common.close')"
         :aria-label="$t('common.close')"
@@ -136,15 +138,21 @@ async function apply() {
         @click="emit('close')"
       >
         <X :size="18" />
-      </button>
+      </BaseButton>
     </header>
 
     <form ref="todayForm" class="today" @submit.prevent="apply">
       <div class="time-inputs">
         <DurationInput v-model="target" :label="$t('editTime.today')" :disabled="running" />
-        <button type="submit" class="apply" data-test="edit-apply" :disabled="!canApply">
+        <BaseButton
+          variant="plain"
+          type="submit"
+          class="apply"
+          data-test="edit-apply"
+          :disabled="!canApply"
+        >
           {{ $t('editTime.apply') }}
-        </button>
+        </BaseButton>
       </div>
       <p v-if="running" class="muted hint" data-test="edit-running-hint">
         {{ $t('editTime.runningHint') }}

@@ -6,6 +6,7 @@ import { isTauri } from '@/storage'
 import SettingRow from '@/components/settings/SettingRow.vue'
 import { APP_NAME } from '@/config/app'
 import { SETTINGS_TREE } from '@/settings/tree'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const desktop = isTauri()
 const { t } = useI18n()
@@ -71,9 +72,9 @@ onMounted(loadDbPath)
       desc-key="settings.dataLocationDesc"
       as="div"
     >
-      <button v-if="desktop" class="secondary" data-test="change-db" @click="changeDbFolder">
+      <BaseButton v-if="desktop" data-test="change-db" @click="changeDbFolder">
         {{ $t('settings.changeFolder') }}
-      </button>
+      </BaseButton>
     </SettingRow>
 
     <template v-if="!desktop">

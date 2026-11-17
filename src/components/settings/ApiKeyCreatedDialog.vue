@@ -4,6 +4,7 @@ import { DialogTitle } from 'reka-ui'
 import AppDialog from '@/components/ui/AppDialog.vue'
 import { ALERT_LAYER } from '@/components/ui/layers'
 import { useCopyFeedback } from '@/composables/useCopyFeedback'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // The one time a new API key is shown: with a copy button and the warning
 // that it will not be shown again. Closing it forgets the key, so only Escape
@@ -12,7 +13,7 @@ defineProps<{ apiKey: string }>()
 const emit = defineEmits<{ close: [] }>()
 
 const copy = useCopyFeedback()
-const copyButton = ref<HTMLButtonElement | null>(null)
+const copyButton = ref<InstanceType<typeof BaseButton> | null>(null)
 </script>
 
 <template>
@@ -28,18 +29,12 @@ const copyButton = ref<HTMLButtonElement | null>(null)
     <p class="muted">{{ $t('settings.apiKeys.createdWarning') }}</p>
     <code data-test="api-key-value">{{ apiKey }}</code>
     <div class="actions">
-      <button
-        ref="copyButton"
-        type="button"
-        class="secondary"
-        data-test="api-key-copy"
-        @click="copy.copy(apiKey)"
-      >
+      <BaseButton ref="copyButton" data-test="api-key-copy" @click="copy.copy(apiKey)">
         {{ copy.copied.value ? $t('settings.apiKeys.copied') : $t('settings.apiKeys.copy') }}
-      </button>
-      <button type="button" data-test="api-key-created-close" @click="emit('close')">
+      </BaseButton>
+      <BaseButton variant="primary" data-test="api-key-created-close" @click="emit('close')">
         {{ $t('settings.apiKeys.done') }}
-      </button>
+      </BaseButton>
     </div>
   </AppDialog>
 </template>

@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { TASK_FIELD_LABEL_MAX, TASK_FIELD_TYPES, type TaskFieldType } from '@/domain/types'
 import { useTaskFieldsStore, type FieldPlace } from '@/stores/taskFields'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // A new task field for a workspace, client or project: a name and a type.
 // The type cannot change later, so it is chosen here.
@@ -48,7 +49,9 @@ async function add() {
           {{ $t(`taskFields.type.${ty}`) }}
         </option>
       </select>
-      <button type="button" data-test="field-add" @click="add">{{ $t('taskFields.add') }}</button>
+      <BaseButton variant="primary" data-test="field-add" @click="add">{{
+        $t('taskFields.add')
+      }}</BaseButton>
     </div>
     <p v-if="error" class="error" data-test="field-add-error">{{ error }}</p>
   </div>

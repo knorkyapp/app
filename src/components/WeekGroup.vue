@@ -4,6 +4,7 @@ import { ChevronRight } from '@lucide/vue'
 import { useFormat } from '@/composables/useFormat'
 import type { WeekNode, DayNode } from '@/utils/activityTree'
 import DayRow from './DayRow.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const props = defineProps<{
   week: WeekNode
@@ -18,8 +19,8 @@ const open = computed(() => props.isOpen(props.week.key))
 
 <template>
   <div class="week-group">
-    <button
-      type="button"
+    <BaseButton
+      variant="plain"
       class="row header"
       :class="{ open }"
       :aria-expanded="open"
@@ -29,7 +30,7 @@ const open = computed(() => props.isOpen(props.week.key))
       <ChevronRight class="chevron" :size="14" />
       <span class="label">{{ $t('dashboard.weekNumber', { n: week.isoWeek }) }}</span>
       <span class="total">{{ fmt.duration(week.ms) }}</span>
-    </button>
+    </BaseButton>
     <div v-if="open" class="days">
       <DayRow v-for="day in week.days" :key="day.key" :day="day" :on-day-click="onDayClick" />
     </div>

@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { ArrowRight, ChevronRight } from '@lucide/vue'
 import TaskListCard from './TaskListCard.vue'
 import type { TaskGroup } from '@/composables/useTaskGroups'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // A project's done tasks, folded under a "Done" pill: the recent ones under
 // date headings, and a link to the Done page for the rest. The pill is a
@@ -18,8 +19,8 @@ const listId = useId()
 <template>
   <div class="done-section" :class="{ open }" data-test="done-section">
     <div class="done-summary">
-      <button
-        type="button"
+      <BaseButton
+        variant="plain"
         class="done-pill"
         data-test="done-toggle"
         :aria-expanded="open"
@@ -29,9 +30,9 @@ const listId = useId()
         <ChevronRight class="chev" :size="16" aria-hidden="true" />
         <span class="done-label">{{ $t('tasks.done') }}</span>
         <span class="done-count">{{ group.done.length }}</span>
-      </button>
-      <button
-        type="button"
+      </BaseButton>
+      <BaseButton
+        variant="plain"
         class="done-open"
         data-test="done-open-page"
         :title="$t('tasks.allDone')"
@@ -39,7 +40,7 @@ const listId = useId()
         @click="router.push(`/done?project=${group.project.id}`)"
       >
         <ArrowRight :size="14" aria-hidden="true" />
-      </button>
+      </BaseButton>
     </div>
     <div v-show="open" :id="listId">
       <ul class="cards done-list">

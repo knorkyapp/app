@@ -7,6 +7,7 @@ import CommandPalette from '@/components/palette/CommandPalette.vue'
 import { PICKER_LAYER } from '@/components/ui/layers'
 import { useUiStore } from '@/stores/ui'
 import { useShortcut } from '@/composables/useShortcut'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // ui.searchOpen is the single source of truth for whether the palette is
 // open, so the toolbar button and the palette.open / search.open commands
@@ -19,7 +20,8 @@ const palette = ref<InstanceType<typeof CommandPalette> | null>(null)
 <template>
   <div class="search">
     <AppTooltip :label="$t('search.title')" :shortcut="shortcut.text.value">
-      <button
+      <BaseButton
+        variant="plain"
         class="icon-btn"
         data-test="open-search"
         :aria-label="$t('search.title')"
@@ -27,7 +29,7 @@ const palette = ref<InstanceType<typeof CommandPalette> | null>(null)
         @click="ui.openSearch()"
       >
         <Search :size="18" />
-      </button>
+      </BaseButton>
     </AppTooltip>
 
     <!-- data-palette: the keymap lets Ctrl+K act in this dialog only (to swallow a repeat) -->

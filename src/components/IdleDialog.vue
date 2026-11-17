@@ -7,6 +7,7 @@ import AppDialog from '@/components/ui/AppDialog.vue'
 import { useFormat } from '@/composables/useFormat'
 import { useSettingsStore } from '@/stores/settings'
 import { dayWord, LONG_AWAY_SECONDS } from '@/composables/idle'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // Asks what the user did while away, not what the app should do: each answer
 // names what happened, and the line under it says what that does to the timer.
@@ -28,7 +29,7 @@ const settings = useSettingsStore()
 
 const choices = ref<HTMLElement | null>(null)
 // the cursor starts on the suggested answer
-const firstFocus = () => choices.value?.querySelector<HTMLElement>('.choice:not(.secondary)')
+const firstFocus = () => choices.value?.querySelector<HTMLElement>('.choice:not(.muted)')
 
 const awayLabel = computed(() => fmt.duration(props.awaySeconds * 1000))
 const title = computed(() => (props.reason === 'closed' ? 'idle.closedTitle' : 'idle.away'))
@@ -109,12 +110,12 @@ function answer(id: Answer) {
     </div>
     <p class="question">{{ $t('idle.question') }}</p>
     <div ref="choices" class="choices">
-      <button
+      <BaseButton
         v-for="a in answers"
         :key="a.id"
-        type="button"
+        variant="plain"
         class="choice"
-        :class="[`tone-${a.id}`, { secondary: a.id !== suggested }]"
+        :class="[`tone-${a.id}`, { muted: a.id !== suggested }]"
         :data-test="`idle-${a.id}`"
         @click="answer(a.id)"
       >
@@ -123,7 +124,7 @@ function answer(id: Answer) {
           <span class="choice-label">{{ a.label }}</span>
           <span class="choice-result" data-test="idle-result">{{ a.result }}</span>
         </span>
-      </button>
+      </BaseButton>
     </div>
   </AppDialog>
 </template>
@@ -167,7 +168,7 @@ function answer(id: Answer) {
   background: color-mix(in srgb, var(--tone) 22%, var(--surface));
   border-color: var(--tone);
 }
-.choice.secondary {
+.choice.muted {
   background: color-mix(in srgb, var(--tone) 9%, var(--surface));
   border-color: color-mix(in srgb, var(--tone) 35%, var(--surface));
 }

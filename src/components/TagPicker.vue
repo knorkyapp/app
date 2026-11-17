@@ -5,6 +5,7 @@ import { PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { useTagsStore } from '@/stores/tags'
 import TagCreateForm from '@/components/TagCreateForm.vue'
 import AppPopoverContent from '@/components/ui/AppPopoverContent.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // Controlled: this component never fetches on its own and never mutates the
 // prop it is given. It only reads whatever `tagsStore.allItems` already holds
@@ -59,7 +60,7 @@ function remove(id: string) {
 }
 // The form goes when it is done or cancelled, and the focus with it: it comes
 // back to the "New tag" button that opened the form, not to the page.
-const createOpen = ref<HTMLButtonElement | null>(null)
+const createOpen = ref<InstanceType<typeof BaseButton> | null>(null)
 async function closeForm(): Promise<void> {
   creating.value = false
   await nextTick()
@@ -84,8 +85,8 @@ function onCreated(id: string) {
       >
         <span class="dot" />
         {{ tag.name }}
-        <button
-          type="button"
+        <BaseButton
+          variant="plain"
           class="remove"
           :data-test="`tag-remove-${tag.id}`"
           :aria-label="$t('tags.remove', { name: tag.name })"
@@ -93,27 +94,27 @@ function onCreated(id: string) {
           @click="remove(tag.id)"
         >
           <X :size="12" />
-        </button>
+        </BaseButton>
       </span>
       <PopoverTrigger v-if="workspaceId" as-child>
-        <button
-          type="button"
+        <BaseButton
+          variant="plain"
           class="tag-chip add-chip"
           :class="{ open: picking }"
           data-test="tag-add-open"
         >
           <Plus :size="13" />
           {{ $t('tags.add') }}
-        </button>
+        </BaseButton>
       </PopoverTrigger>
     </div>
 
     <AppPopoverContent :side-offset="6">
       <div class="tag-options" data-test="tag-options">
-        <button
+        <BaseButton
           v-for="tag in availableTags"
           :key="tag.id"
-          type="button"
+          variant="plain"
           class="tag-chip option"
           :style="{ '--c': tag.color }"
           :data-test="`tag-option-${tag.id}`"
@@ -121,7 +122,7 @@ function onCreated(id: string) {
         >
           <span class="dot" />
           {{ tag.name }}
-        </button>
+        </BaseButton>
         <p
           v-if="!workspaceTags.length && !creating"
           class="muted empty"
@@ -129,17 +130,17 @@ function onCreated(id: string) {
         >
           {{ $t('tags.empty') }}
         </p>
-        <button
+        <BaseButton
           v-if="!creating"
           ref="createOpen"
-          type="button"
+          variant="plain"
           class="tag-chip add-chip"
           data-test="tag-create-open"
           @click="creating = true"
         >
           <Plus :size="13" />
           {{ $t('tags.new') }}
-        </button>
+        </BaseButton>
         <TagCreateForm
           v-else
           :workspace-id="workspaceId"

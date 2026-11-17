@@ -5,6 +5,7 @@ import AccountDialogs from '@/components/settings/AccountDialogs.vue'
 import AccountOwnServer from '@/components/settings/AccountOwnServer.vue'
 import AccountSignedIn from '@/components/settings/AccountSignedIn.vue'
 import LegalLinks from '@/components/settings/LegalLinks.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // Settings → Account: who is signed in, signing in and out, and the dialogs
 // those can raise. Sync, AI assistants and API keys are pages of their own under this one.
@@ -43,40 +44,42 @@ function openAdvanced() {
         <RouterLink to="/settings/danger" data-test="account-switched-delete">
           {{ $t('settings.accountSwitchedDelete') }}
         </RouterLink>
-        <button type="button" data-test="account-switched-ack" @click="account.acknowledgeSwitch()">
+        <BaseButton
+          variant="primary"
+          data-test="account-switched-ack"
+          @click="account.acknowledgeSwitch()"
+        >
           {{ $t('settings.accountSwitchedAck') }}
-        </button>
+        </BaseButton>
       </p>
     </div>
 
     <p v-if="account.error" class="error" data-test="account-error">
       {{ account.error }}
-      <button type="button" class="link" @click="account.dismissError()">×</button>
+      <BaseButton variant="plain" class="link" @click="account.dismissError()">×</BaseButton>
     </p>
 
     <!-- Signed out: sign in, or create an account (the login server opens on
          its registration page), and nothing to fill in. -->
     <template v-if="!account.signedIn">
       <p class="primary-action">
-        <button
-          type="button"
+        <BaseButton
+          variant="plain"
           class="primary"
           data-test="sync-sign-in"
           :disabled="!account.configured || account.busy"
           @click="account.signIn()"
         >
           {{ account.busy ? $t('settings.accountSigningIn') : $t('settings.accountSignIn') }}
-        </button>
-        <button
+        </BaseButton>
+        <BaseButton
           v-if="!account.busy"
-          type="button"
-          class="secondary"
           data-test="sync-register"
           :disabled="!account.configured"
           @click="account.signIn('register')"
         >
           {{ $t('settings.accountRegister') }}
-        </button>
+        </BaseButton>
       </p>
       <p class="muted hint" data-test="sync-hint">
         <template v-if="account.busy">{{ $t('settings.accountSigningInDesc') }}</template>
@@ -96,14 +99,14 @@ function openAdvanced() {
         <template v-else>{{ $t('settings.accountNotConfigured') }}</template>
       </p>
       <p v-if="!account.configured && !account.busy" class="muted hint">
-        <button
-          type="button"
-          class="ghost inline"
+        <BaseButton
+          variant="ghost"
+          class="inline"
           data-test="sync-open-advanced"
           @click="openAdvanced()"
         >
           {{ $t('settings.accountOwnServer') }}
-        </button>
+        </BaseButton>
       </p>
     </template>
 

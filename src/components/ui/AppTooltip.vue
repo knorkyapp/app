@@ -15,7 +15,7 @@ import { focusArrivesWithoutTab, watchFocusOrigin } from './focusOrigin'
 // Tooltip), after a short delay. Wrap the one button or link in it:
 //
 //   <AppTooltip :label="$t('nav.settings')">
-//     <button :aria-label="$t('nav.settings')">…</button>
+//     <BaseButton icon :aria-label="$t('nav.settings')">…</BaseButton>
 //   </AppTooltip>
 //
 // The button keeps its own `aria-label`: that is its name. The tooltip only

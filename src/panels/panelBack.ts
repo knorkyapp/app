@@ -1,4 +1,4 @@
-import { inject, provide, ref, type InjectionKey, type Ref } from 'vue'
+import { inject, onUnmounted, provide, ref, watchEffect, type InjectionKey, type Ref } from 'vue'
 
 /**
  * A back control, published by panel content and drawn by whatever frames it.
@@ -38,4 +38,18 @@ export function providePanelBack(): Ref<PanelBack | null> {
  */
 export function usePanelBack(): Ref<PanelBack | null> {
   return inject(KEY, null) ?? ref<PanelBack | null>(null)
+}
+
+/**
+ * Publishes `entry` while the content is mounted, and takes it back down on
+ * unmount, so a closed panel leaves no way back in its host header.
+ */
+export function usePanelBackWhile(entry: () => PanelBack | null): void {
+  const back = usePanelBack()
+  watchEffect(() => {
+    back.value = entry()
+  })
+  onUnmounted(() => {
+    back.value = null
+  })
 }

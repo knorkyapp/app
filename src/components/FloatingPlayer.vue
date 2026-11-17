@@ -11,6 +11,7 @@ import { useScrollFold } from '@/composables/useScrollFold'
 import RunningSheet from '@/components/player/RunningSheet.vue'
 import RunningDots from '@/components/player/RunningDots.vue'
 import BreakButton from '@/components/BreakButton.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // The phone's timer: a bar floating at the foot of the screen, with the
 // play/pause button and the task it acts on — the same task and the same action
@@ -90,8 +91,8 @@ watch(fold.folded, async (folded) => {
   >
     <div ref="root" class="bar">
       <AppTooltip :label="$t('top.expandPlayer')">
-        <button
-          type="button"
+        <BaseButton
+          variant="plain"
           class="expand"
           data-test="floating-player-expand"
           :aria-label="$t('top.expandPlayer')"
@@ -100,11 +101,11 @@ watch(fold.folded, async (folded) => {
           @click="fold.unfold()"
         >
           <ChevronLeft :size="20" aria-hidden="true" />
-        </button>
+        </BaseButton>
       </AppTooltip>
       <AppTooltip :label="$t(label)">
-        <button
-          type="button"
+        <BaseButton
+          variant="plain"
           class="toggle"
           data-test="floating-player-toggle"
           :aria-label="$t(label)"
@@ -128,12 +129,12 @@ watch(fold.folded, async (folded) => {
               stroke-linejoin="round"
             />
           </svg>
-        </button>
+        </BaseButton>
       </AppTooltip>
       <!-- folded away while the page scrolls; inert so it is not tabbed into -->
       <div ref="rest" class="rest" :inert="fold.folded.value || undefined">
-        <button
-          type="button"
+        <BaseButton
+          variant="plain"
           class="name"
           data-test="floating-player-name"
           :title="title"
@@ -141,7 +142,7 @@ watch(fold.folded, async (folded) => {
           @click="sheetOpen = true"
         >
           {{ title }}
-        </button>
+        </BaseButton>
         <!-- the title bar's coffee cup, which floats here with the player -->
         <BreakButton />
       </div>

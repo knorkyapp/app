@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { ChevronLeft, ChevronRight } from '@lucide/vue'
 import { formatClockHM } from '@/utils/duration'
 import { stepMonth, type ShareReport } from './useSharePage'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // The month on the share page: its tasks and time when the link shows the
 // month, its goals when the link shows goals, and the way to other months.
@@ -43,9 +44,8 @@ function go(by: number): void {
 <template>
   <section class="card report">
     <div class="month-row">
-      <button
-        type="button"
-        class="secondary step"
+      <BaseButton
+        class="step"
         data-test="share-previous"
         :aria-label="$t('share.previousMonth')"
         :title="$t('share.previousMonth')"
@@ -53,11 +53,10 @@ function go(by: number): void {
         @click="go(-1)"
       >
         <ChevronLeft :size="16" />
-      </button>
+      </BaseButton>
       <h2 data-test="share-month">{{ monthLabel }}</h2>
-      <button
-        type="button"
-        class="secondary step"
+      <BaseButton
+        class="step"
         data-test="share-next"
         :aria-label="$t('share.nextMonth')"
         :title="$t('share.nextMonth')"
@@ -65,7 +64,7 @@ function go(by: number): void {
         @click="go(1)"
       >
         <ChevronRight :size="16" />
-      </button>
+      </BaseButton>
     </div>
 
     <template v-if="report.tasks">

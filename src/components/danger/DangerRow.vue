@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // One destructive action: what it does, then its red button (the slot,
-// `class="danger-btn"`) under the text, as every settings row has its control
+// a BaseButton with variant="danger") under the text, as every settings row has its control
 // (SettingRow). Rows that follow each other get a hairline between them.
 defineProps<{ title: string; hint?: string }>()
 </script>
@@ -36,14 +36,9 @@ defineProps<{ title: string; hint?: string }>()
   font-size: 0.85rem;
   margin: var(--space-1) 0 0;
 }
-.danger-row :slotted(.danger-btn) {
-  padding: var(--space-1) var(--space-3);
-  font-size: 0.875rem;
-}
-
 /* phone: the width of PHONE_MAX_WIDTH (src/composables/useIsPhone.ts) */
 @media (max-width: 640px) {
-  .danger-row :slotted(.danger-btn) {
+  .danger-row :slotted(.base-btn--danger) {
     min-height: 44px;
   }
 }

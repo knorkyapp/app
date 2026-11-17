@@ -19,6 +19,7 @@ import TaskDrawer from '@/components/TaskDrawer.vue'
 import { isTauri } from '@/storage'
 import MonthReportCard from '@/components/report/MonthReportCard.vue'
 import type { ClientReport } from '@/utils/monthReport'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const route = useRoute('/reports/[month]')
 const router = useRouter()
@@ -150,17 +151,22 @@ function openInvoice(c: ClientReport) {
             <input v-model="showProjects" type="checkbox" data-test="toggle-projects" />
             {{ $t('report.showProject') }}
           </label>
-          <button type="button" class="csv-btn" data-test="copy-csv" @click="copyCsv">
+          <BaseButton variant="plain" class="csv-btn" data-test="copy-csv" @click="copyCsv">
             <component :is="csvCopied ? Check : Copy" :size="15" />
             {{ csvCopied ? $t('report.csvCopied') : $t('report.copyCsv') }}
-          </button>
+          </BaseButton>
         </template>
         <!-- always offered, including on an empty month: the flexible report is
              where you go to widen the range when this one shows nothing -->
-        <button type="button" class="csv-btn" data-test="open-flexible" @click="openFlexibleReport">
+        <BaseButton
+          variant="plain"
+          class="csv-btn"
+          data-test="open-flexible"
+          @click="openFlexibleReport"
+        >
           <SlidersHorizontal :size="15" />
           {{ $t('report.openFlexible') }}
-        </button>
+        </BaseButton>
       </div>
     </header>
 

@@ -7,6 +7,7 @@ import IssueBadge from '@/components/IssueBadge.vue'
 import TaskDueBadge from '@/components/task/TaskDueBadge.vue'
 import type { Tag, Task } from '@/domain/types'
 import type { TaskLink } from '@/storage/Repository'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // A task card's middle: the title, renamed in place, over the tag line.
 const props = defineProps<{
@@ -39,7 +40,7 @@ const editing = defineModel<boolean>('editing', { default: false })
 
 const editTitle = ref('')
 const editEl = ref<HTMLTextAreaElement | null>(null)
-const pencil = ref<HTMLButtonElement | null>(null)
+const pencil = ref<InstanceType<typeof BaseButton> | null>(null)
 // sync: the draft is in place before the editor renders with it
 watch(
   editing,
@@ -134,10 +135,10 @@ function onEditKeydown(e: KeyboardEvent) {
       <span class="task-title" :class="{ struck }" data-test="task-title" :title="task.title">{{
         firstLine(task.title)
       }}</span>
-      <button
+      <BaseButton
         v-if="renamable"
         ref="pencil"
-        type="button"
+        variant="plain"
         class="rename"
         data-test="rename-task"
         :title="$t('tasks.renameTask')"
@@ -145,7 +146,7 @@ function onEditKeydown(e: KeyboardEvent) {
         @click="beginEdit"
       >
         <Pencil :size="13" />
-      </button>
+      </BaseButton>
     </div>
 
     <!-- Only with something in it: the card's height is fixed either way, so a

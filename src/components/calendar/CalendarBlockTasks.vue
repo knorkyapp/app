@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { useFormat } from '@/composables/useFormat'
 import type { BlockTask } from '@/utils/calendarEvents'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // The tasks of a calendar block that holds several, opened from a click on
 // it: each with its time in the block, and a click opens that task.
@@ -65,8 +66,8 @@ onBeforeUnmount(() => {
       <p class="head muted">{{ range }}</p>
       <ul>
         <li v-for="t in tasks" :key="t.taskId">
-          <button
-            type="button"
+          <BaseButton
+            variant="plain"
             class="row"
             :style="t.color ? { '--blk-color': t.color } : undefined"
             data-test="block-task"
@@ -74,7 +75,7 @@ onBeforeUnmount(() => {
           >
             <span class="name">{{ t.title }}</span>
             <span class="ms">{{ fmt.duration(t.ms) }}</span>
-          </button>
+          </BaseButton>
         </li>
       </ul>
     </div>
