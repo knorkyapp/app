@@ -130,7 +130,8 @@ async function apply() {
       <DialogTitle as="h2" class="title">{{ $t('editTime.title') }} — {{ task.title }}</DialogTitle>
       <BaseButton
         ref="closeButton"
-        variant="plain"
+        variant="ghost"
+        icon
         class="icon"
         :title="$t('common.close')"
         :aria-label="$t('common.close')"
@@ -145,7 +146,7 @@ async function apply() {
       <div class="time-inputs">
         <DurationInput v-model="target" :label="$t('editTime.today')" :disabled="running" />
         <BaseButton
-          variant="plain"
+          variant="primary"
           type="submit"
           class="apply"
           data-test="edit-apply"
@@ -180,24 +181,6 @@ async function apply() {
   min-width: 0;
   margin: 0;
   word-break: break-word;
-}
-.icon {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  border-radius: 50%;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.icon:hover {
-  background: var(--surface-hover);
-  color: var(--text);
 }
 .today {
   display: flex;

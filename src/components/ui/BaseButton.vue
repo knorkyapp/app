@@ -90,6 +90,7 @@ defineExpose({
   gap: 4px;
 }
 .base-btn--icon {
+  flex: none;
   width: 32px;
   padding: 0;
 }

@@ -103,7 +103,7 @@ async function remove() {
     <EditorHeader :title="$t('workspace.edit')" :saved="justSaved && !canSave">
       <BaseButton
         v-if="workspace"
-        variant="plain"
+        variant="primary"
         class="cta"
         data-test="workspace-save"
         :disabled="!canSave"

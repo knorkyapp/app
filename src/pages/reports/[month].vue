@@ -151,7 +151,7 @@ function openInvoice(c: ClientReport) {
             <input v-model="showProjects" type="checkbox" data-test="toggle-projects" />
             {{ $t('report.showProject') }}
           </label>
-          <BaseButton variant="plain" class="csv-btn" data-test="copy-csv" @click="copyCsv">
+          <BaseButton variant="secondary" class="csv-btn" data-test="copy-csv" @click="copyCsv">
             <component :is="csvCopied ? Check : Copy" :size="15" />
             {{ csvCopied ? $t('report.csvCopied') : $t('report.copyCsv') }}
           </BaseButton>
@@ -159,7 +159,7 @@ function openInvoice(c: ClientReport) {
         <!-- always offered, including on an empty month: the flexible report is
              where you go to widen the range when this one shows nothing -->
         <BaseButton
-          variant="plain"
+          variant="secondary"
           class="csv-btn"
           data-test="open-flexible"
           @click="openFlexibleReport"
@@ -227,22 +227,7 @@ function openInvoice(c: ClientReport) {
   white-space: nowrap;
 }
 .csv-btn {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-4);
-  background: var(--surface);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  font: inherit;
-  font-size: 0.85rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-.csv-btn:hover {
-  background: var(--surface-hover);
 }
 /* Phone (PHONE_MAX_WIDTH): the title and the actions shared one line, so the
    month ran into the client name and the buttons ran off the screen. The

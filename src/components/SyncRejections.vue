@@ -127,7 +127,8 @@ function restoreError(e: unknown): string {
           <CopyButton :text="row.details" :label="$t('sync.rejections.copy')" />
           <BaseButton
             v-if="row.planRefused && plan.limited && plan.upgradeUrl"
-            variant="plain"
+            variant="primary"
+            size="sm"
             class="small"
             data-test="rejection-upgrade"
             @click="upgrade"
@@ -136,7 +137,8 @@ function restoreError(e: unknown): string {
           </BaseButton>
           <BaseButton
             v-else-if="row.restorable"
-            variant="plain"
+            variant="primary"
+            size="sm"
             class="small"
             data-test="rejection-restore"
             :disabled="restoring !== null"
@@ -204,9 +206,5 @@ ul {
   align-items: center;
   gap: var(--space-1);
   margin-left: auto;
-}
-button.small {
-  padding: var(--space-1) var(--space-2);
-  font-size: 0.8rem;
 }
 </style>

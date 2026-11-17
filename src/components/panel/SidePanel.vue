@@ -115,7 +115,9 @@ function goFullScreen(): void {
       <header class="panel-head">
         <BaseButton
           v-if="back"
-          variant="plain"
+          variant="ghost"
+          size="sm"
+          icon
           class="icon"
           data-test="panel-back"
           :title="back.label"
@@ -126,7 +128,9 @@ function goFullScreen(): void {
         </BaseButton>
         <span class="panel-title">{{ $t(def.titleKey) }}</span>
         <BaseButton
-          variant="plain"
+          variant="ghost"
+          size="sm"
+          icon
           class="icon"
           data-test="panel-full"
           :title="$t('panel.fullScreen')"
@@ -136,7 +140,9 @@ function goFullScreen(): void {
           <Maximize2 :size="14" />
         </BaseButton>
         <BaseButton
-          variant="plain"
+          variant="ghost"
+          size="sm"
+          icon
           class="icon"
           data-test="panel-close"
           :title="$t('panel.close')"
@@ -216,24 +222,6 @@ function goFullScreen(): void {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 600;
-}
-.icon {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.icon:hover {
-  background: var(--surface-hover);
-  color: var(--text);
 }
 .panel-scroll {
   flex: 1;

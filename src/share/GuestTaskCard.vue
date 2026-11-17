@@ -50,7 +50,9 @@ function onCardClick(event: MouseEvent): void {
         @grow="grow = $event"
       />
       <BaseButton
-        variant="plain"
+        variant="ghost"
+        size="sm"
+        icon
         class="open"
         :title="$t('share.guest.details', { task: task.title })"
         :aria-label="$t('share.guest.details', { task: task.title })"
@@ -75,24 +77,7 @@ function onCardClick(event: MouseEvent): void {
 }
 /* A phone has no hover to bring the pencil and the tick forward: they stay. */
 .open {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
   opacity: 0;
-  transition: opacity 0.12s ease;
-}
-.open:hover {
-  background: color-mix(in srgb, var(--text) 7%, transparent);
-  color: var(--text);
 }
 .task:hover .open,
 .task:focus-within .open {

@@ -57,7 +57,9 @@ function add() {
         @keydown.enter="($event.target as HTMLInputElement).blur()"
       />
       <BaseButton
-        variant="plain"
+        variant="ghost"
+        size="sm"
+        icon
         class="icon"
         data-test="option-remove"
         :title="$t('taskFields.removeOption', { name: o.label })"
@@ -78,7 +80,9 @@ function add() {
         @keydown.enter="add"
       />
       <BaseButton
-        variant="plain"
+        variant="ghost"
+        size="sm"
+        icon
         class="icon"
         data-test="option-add"
         :title="$t('taskFields.addOption')"
@@ -114,16 +118,5 @@ function add() {
 }
 .option button {
   flex: none;
-}
-.icon {
-  display: inline-flex;
-  padding: var(--space-1);
-  border: 0;
-  background: none;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.icon:hover {
-  color: var(--text);
 }
 </style>

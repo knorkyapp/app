@@ -167,7 +167,8 @@ function clearAll() {
       <label class="field">
         <span class="field-label">{{ $t('report.filters.task') }}</span>
         <BaseButton
-          variant="plain"
+          variant="secondary"
+          size="sm"
           class="picker-btn"
           data-test="filter-task"
           @click="pickingTask = true"
@@ -293,17 +294,7 @@ function clearAll() {
 /* Sized like the selects beside it so the row still reads as one set of
    controls, despite this one opening a modal rather than a dropdown. */
 .picker-btn {
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  cursor: pointer;
   text-align: left;
-}
-.picker-btn:hover {
-  background: var(--surface-hover);
 }
 .filter-bar {
   display: flex;

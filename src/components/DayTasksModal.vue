@@ -31,7 +31,8 @@ const dateLabel = computed(() =>
         {{ dateLabel }} <span class="total">· {{ fmt.duration(day.ms) }}</span>
       </DialogTitle>
       <BaseButton
-        variant="plain"
+        variant="ghost"
+        icon
         class="icon"
         :title="$t('common.close')"
         :aria-label="$t('common.close')"
@@ -78,24 +79,6 @@ const dateLabel = computed(() =>
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
   font-weight: 400;
-}
-.icon {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  border-radius: 50%;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.icon:hover {
-  background: var(--surface-hover);
-  color: var(--text);
 }
 .task-list {
   list-style: none;

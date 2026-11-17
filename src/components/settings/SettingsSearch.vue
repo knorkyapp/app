@@ -19,8 +19,9 @@ const { query, active } = useSettingsSearch()
     />
     <BaseButton
       v-if="active"
-      variant="plain"
-      class="clear"
+      variant="ghost"
+      size="sm"
+      icon
       data-test="settings-search-clear"
       :aria-label="$t('settings.search.clear')"
       @click="query = ''"
@@ -61,21 +62,5 @@ const { query, active } = useSettingsSearch()
 /* the native search clear button would duplicate ours */
 .field input::-webkit-search-cancel-button {
   display: none;
-}
-.clear {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  padding: 2px;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.clear:hover {
-  background: var(--surface-hover);
-  color: var(--text);
 }
 </style>

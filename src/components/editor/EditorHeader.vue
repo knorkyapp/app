@@ -74,8 +74,6 @@ defineProps<{ title: string; subtitle?: string; saved?: boolean }>()
 }
 .head-actions :slotted(.cta) {
   flex: 0 0 auto;
-  padding: var(--space-3) var(--space-6);
-  font-size: 0.9rem;
   white-space: nowrap;
   transition:
     transform 0.1s ease,

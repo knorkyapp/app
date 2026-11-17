@@ -6,6 +6,7 @@ import AccountOwnServer from '@/components/settings/AccountOwnServer.vue'
 import AccountSignedIn from '@/components/settings/AccountSignedIn.vue'
 import LegalLinks from '@/components/settings/LegalLinks.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import { X } from '@lucide/vue'
 
 // Settings → Account: who is signed in, signing in and out, and the dialogs
 // those can raise. Sync, AI assistants and API keys are pages of their own under this one.
@@ -56,7 +57,17 @@ function openAdvanced() {
 
     <p v-if="account.error" class="error" data-test="account-error">
       {{ account.error }}
-      <BaseButton variant="plain" class="link" @click="account.dismissError()">×</BaseButton>
+      <BaseButton
+        variant="ghost"
+        size="sm"
+        icon
+        :aria-label="$t('common.close')"
+        :title="$t('common.close')"
+        data-test="account-error-dismiss"
+        @click="account.dismissError()"
+      >
+        <X :size="14" />
+      </BaseButton>
     </p>
 
     <!-- Signed out: sign in, or create an account (the login server opens on
@@ -64,8 +75,7 @@ function openAdvanced() {
     <template v-if="!account.signedIn">
       <p class="primary-action">
         <BaseButton
-          variant="plain"
-          class="primary"
+          variant="primary"
           data-test="sync-sign-in"
           :disabled="!account.configured || account.busy"
           @click="account.signIn()"
@@ -182,12 +192,5 @@ button.inline {
 }
 button.inline:hover {
   color: var(--text);
-}
-.link {
-  background: none;
-  border: 0;
-  cursor: pointer;
-  color: inherit;
-  padding: 0 var(--space-1);
 }
 </style>

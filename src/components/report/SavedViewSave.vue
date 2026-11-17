@@ -40,7 +40,8 @@ defineExpose({
         @keydown.enter.prevent="save"
       />
       <BaseButton
-        variant="plain"
+        variant="primary"
+        size="sm"
         class="save-btn"
         :disabled="!canSave"
         data-test="view-save"
@@ -82,12 +83,7 @@ defineExpose({
   font-size: 0.9rem;
 }
 .save-btn {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
   gap: var(--space-1);
-  padding: var(--space-2) var(--space-3);
-  font-size: 0.85rem;
 }
 .save-btn:disabled {
   opacity: 0.45;

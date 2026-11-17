@@ -35,7 +35,7 @@ async function save(payload: WorkspaceFormPayload) {
   <section class="page stack">
     <EditorHeader :title="$t('workspace.new')" :subtitle="$t('workspace.newSubtitle')">
       <BaseButton
-        variant="plain"
+        variant="primary"
         class="cta"
         data-test="workspace-create"
         :disabled="!canSave"

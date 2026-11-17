@@ -60,7 +60,9 @@ function onChange() {
       />
       <BaseButton
         v-if="task.dueDate"
-        variant="plain"
+        variant="ghost"
+        size="sm"
+        icon
         class="due-clear"
         data-test="task-due-clear"
         :title="$t('taskInfo.clearDueDate')"
@@ -128,28 +130,6 @@ function onChange() {
 }
 /* a quiet round icon button, like the drawer's own close button; the base
    button style is a filled primary, far too loud for taking a date away */
-.due-clear {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  transition:
-    background 0.12s ease,
-    color 0.12s ease;
-}
-.due-clear:hover {
-  background: var(--surface-hover);
-  color: var(--text);
-  filter: none;
-}
 .due-clear:active {
   transform: scale(0.92);
 }

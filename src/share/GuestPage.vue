@@ -99,7 +99,7 @@ const retitle = (task: GuestTask, title: string) => change(task, () => rename(ta
             data-test="guest-new"
           />
           <BaseButton
-            variant="plain"
+            variant="primary"
             type="submit"
             class="cta"
             :disabled="!title.trim() || adding"

@@ -42,7 +42,8 @@ const label = computed(() =>
         <span class="total">{{ fmt.duration(month.ms) }}</span>
       </BaseButton>
       <BaseButton
-        variant="plain"
+        variant="ghost"
+        icon
         class="report-btn"
         :title="$t('dashboard.monthReport')"
         :aria-label="$t('dashboard.monthReport')"
@@ -88,24 +89,6 @@ const label = computed(() =>
 }
 .row:hover {
   background: color-mix(in srgb, var(--text) 5%, transparent);
-}
-.report-btn {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  background: none;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.report-btn:hover {
-  background: var(--surface-hover);
-  color: var(--text);
 }
 .label {
   font-weight: 600;

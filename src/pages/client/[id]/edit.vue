@@ -145,7 +145,7 @@ async function remove() {
     <EditorHeader :title="$t('client.edit')" :saved="justSaved && !canSave">
       <BaseButton
         v-if="client"
-        variant="plain"
+        variant="primary"
         class="cta"
         data-test="client-save"
         :disabled="!canSave"

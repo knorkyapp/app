@@ -85,7 +85,7 @@ async function notNow(): Promise<void> {
       </BaseButton>
       <BaseButton
         v-if="unread"
-        variant="plain"
+        variant="primary"
         class="primary"
         data-test="plan-over-retry"
         :disabled="working"
@@ -97,7 +97,12 @@ async function notNow(): Promise<void> {
         <BaseButton data-test="plan-over-upgraded" :disabled="working" @click="upgraded">
           {{ $t('plan.upgraded') }}
         </BaseButton>
-        <BaseButton variant="plain" class="primary" data-test="plan-over-upgrade" @click="upgrade">
+        <BaseButton
+          variant="primary"
+          class="primary"
+          data-test="plan-over-upgrade"
+          @click="upgrade"
+        >
           {{ $t('plan.upgrade') }}
         </BaseButton>
       </template>

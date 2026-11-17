@@ -134,7 +134,9 @@ async function onAlongside(): Promise<void> {
     <div class="right">
       <AppTooltip v-if="canTrackAlongside" :label="$t('task.trackAlongside')">
         <BaseButton
-          variant="plain"
+          variant="ghost"
+          size="sm"
+          icon
           class="alongside"
           data-test="player-alongside"
           :aria-label="$t('task.trackAlongside')"
@@ -216,24 +218,6 @@ async function onAlongside(): Promise<void> {
 }
 .alongside {
   align-self: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transition:
-    background 0.12s ease,
-    color 0.12s ease;
-}
-.alongside:hover {
-  background: var(--surface-hover);
-  color: var(--text);
 }
 .session {
   display: inline-flex;

@@ -125,7 +125,8 @@ function edit(e: Event, id: string) {
           <span class="tracked-lbl muted">{{ $t('client.tracked') }}</span>
         </div>
         <BaseButton
-          variant="plain"
+          variant="outline"
+          icon
           class="edit-btn"
           :data-test="`edit-client-${c.id}`"
           :title="$t('client.edit')"
@@ -227,26 +228,5 @@ function edit(e: Event, id: string) {
   font-size: 0.72rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-}
-.edit-btn {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--text-muted);
-  cursor: pointer;
-  transition:
-    background 0.12s ease,
-    color 0.12s ease;
-}
-.edit-btn:hover {
-  background: var(--surface-hover);
-  color: var(--text);
 }
 </style>

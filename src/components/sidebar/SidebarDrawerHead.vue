@@ -15,7 +15,8 @@ const ui = useUiStore()
     <AppBrand class="brand" />
     <AppTooltip :label="$t('nav.closeMenu')">
       <BaseButton
-        variant="plain"
+        variant="ghost"
+        icon
         class="close"
         data-test="sidebar-close"
         :aria-label="$t('nav.closeMenu')"
@@ -37,22 +38,5 @@ const ui = useUiStore()
   height: 30px;
   /* on the rows' edge (--row-inset, AppSidebar) */
   margin-left: var(--row-inset);
-}
-.close {
-  width: 34px;
-  height: 34px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.close:hover {
-  background: var(--surface-hover);
-  color: var(--text);
 }
 </style>

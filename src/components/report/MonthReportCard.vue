@@ -28,7 +28,7 @@ const fmt = useFormat()
       </h2>
       <BaseButton
         v-if="canInvoice"
-        variant="plain"
+        variant="secondary"
         class="invoice-btn"
         data-test="create-invoice"
         @click="emit('invoice')"
@@ -124,17 +124,7 @@ const fmt = useFormat()
   flex: none;
 }
 .invoice-btn {
-  display: inline-flex;
-  align-items: center;
   gap: var(--space-2);
-  background: var(--surface);
-  color: var(--text);
-  border-color: var(--border);
-  font-size: 0.85rem;
-}
-.invoice-btn:hover {
-  background: var(--surface-hover);
-  filter: none;
 }
 .report {
   width: 100%;

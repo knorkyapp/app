@@ -65,7 +65,9 @@ function remove() {
       />
       <div class="actions">
         <BaseButton
-          variant="plain"
+          variant="ghost"
+          size="sm"
+          icon
           class="icon"
           data-test="field-up"
           :disabled="first"
@@ -76,7 +78,9 @@ function remove() {
           <ChevronUp :size="16" />
         </BaseButton>
         <BaseButton
-          variant="plain"
+          variant="ghost"
+          size="sm"
+          icon
           class="icon"
           data-test="field-down"
           :disabled="last"
@@ -87,7 +91,9 @@ function remove() {
           <ChevronDown :size="16" />
         </BaseButton>
         <BaseButton
-          variant="plain"
+          variant="ghost"
+          size="sm"
+          icon
           class="icon danger"
           data-test="field-delete"
           :title="$t('taskFields.deleteAria', { name: field.label })"
@@ -141,17 +147,6 @@ function remove() {
 .actions {
   display: flex;
   flex: none;
-}
-.icon {
-  display: inline-flex;
-  padding: var(--space-1);
-  border: 0;
-  background: none;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.icon:hover:not(:disabled) {
-  color: var(--text);
 }
 .icon:disabled {
   opacity: 0.35;

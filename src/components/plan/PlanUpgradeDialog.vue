@@ -78,7 +78,7 @@ async function upgraded(): Promise<void> {
       </BaseButton>
       <BaseButton
         v-if="plan.upgradeUrl"
-        variant="plain"
+        variant="primary"
         class="primary"
         data-test="plan-upgrade-open"
         @click="upgrade"

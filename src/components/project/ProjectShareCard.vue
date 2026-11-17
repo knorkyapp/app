@@ -107,7 +107,7 @@ onMounted(share.load)
             data-test="project-share-guest"
           />
           <BaseButton
-            variant="plain"
+            variant="primary"
             type="submit"
             class="cta"
             :disabled="!canCreate"

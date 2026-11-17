@@ -56,7 +56,9 @@ function confirm() {
         @keydown.escape.stop.prevent="emit('cancelRename')"
       />
       <BaseButton
-        variant="plain"
+        variant="ghost"
+        size="sm"
+        icon
         class="row-action confirm"
         data-test="view-rename-save"
         :title="$t('common.save')"
@@ -66,7 +68,9 @@ function confirm() {
         <Check :size="14" />
       </BaseButton>
       <BaseButton
-        variant="plain"
+        variant="ghost"
+        size="sm"
+        icon
         class="row-action"
         data-test="view-rename-cancel"
         :title="$t('common.cancel')"
@@ -83,7 +87,9 @@ function confirm() {
         <span class="row-text">{{ view.name }}</span>
       </BaseButton>
       <BaseButton
-        variant="plain"
+        variant="ghost"
+        size="sm"
+        icon
         class="row-action"
         data-test="view-rename-start"
         :title="$t('report.views.rename')"
@@ -93,7 +99,9 @@ function confirm() {
         <Pencil :size="14" />
       </BaseButton>
       <BaseButton
-        variant="plain"
+        variant="ghost"
+        size="sm"
+        icon
         class="row-action danger"
         data-test="view-delete"
         :title="$t('report.views.delete')"
@@ -157,32 +165,12 @@ function confirm() {
    stay dim until the row is hovered or one of them has focus, so a list of ten
    views doesn't read as a wall of icons. */
 .row-action {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-muted);
   opacity: 0;
-  transition:
-    opacity 0.12s ease,
-    background 0.12s ease,
-    color 0.12s ease;
 }
 .row:hover .row-action,
 .row:focus-within .row-action,
 .renaming .row-action {
   opacity: 1;
-}
-.row-action:hover {
-  filter: none;
-  background: var(--surface);
-  color: var(--text);
 }
 .row-action:focus-visible {
   opacity: 1;

@@ -44,7 +44,9 @@ watch(
 <template>
   <div class="filter-box" :class="{ open: shown }">
     <BaseButton
-      variant="plain"
+      variant="ghost"
+      size="sm"
+      icon
       class="filter-toggle"
       data-test="task-filter-open"
       :title="$t('tasks.filter')"
@@ -107,27 +109,6 @@ watch(
 }
 .filter-box.open:focus-within {
   border-color: var(--primary);
-}
-.filter-toggle {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  transition:
-    background 0.12s ease,
-    color 0.12s ease;
-}
-.filter-toggle:hover {
-  background: var(--surface-hover);
-  color: var(--text);
 }
 .filter-box input {
   flex: 1 1 auto;

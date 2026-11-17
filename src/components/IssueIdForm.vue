@@ -63,7 +63,8 @@ function submit(): void {
       @keydown.esc.prevent="close"
     />
     <BaseButton
-      variant="plain"
+      variant="primary"
+      size="sm"
       type="submit"
       class="link-submit"
       data-test="issue-link-submit"
@@ -72,7 +73,9 @@ function submit(): void {
       {{ $t('taskInfo.linkIssueSubmit') }}
     </BaseButton>
     <BaseButton
-      variant="plain"
+      variant="ghost"
+      size="sm"
+      icon
       class="link-cancel"
       data-test="issue-link-cancel"
       :aria-label="$t('common.cancel')"
@@ -116,21 +119,5 @@ function submit(): void {
 .issue-id-input {
   flex: 1 1 auto;
   min-width: 0;
-}
-.link-submit {
-  flex: none;
-}
-.link-cancel {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  padding: var(--space-1);
-  background: transparent;
-  color: var(--text-muted);
-}
-.link-cancel:hover {
-  color: var(--text);
-  background: var(--surface-hover);
-  filter: none;
 }
 </style>

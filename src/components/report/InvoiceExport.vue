@@ -197,7 +197,7 @@ const {
         </BaseButton>
         <BaseButton
           v-if="sentInvoiceId"
-          variant="plain"
+          variant="primary"
           class="cta"
           data-test="invoice-open"
           @click="openInProvider"
@@ -207,7 +207,7 @@ const {
         </BaseButton>
         <BaseButton
           v-else-if="!createdUnverifiable"
-          variant="plain"
+          variant="primary"
           class="cta"
           data-test="invoice-send"
           :disabled="!canSend"

@@ -69,8 +69,9 @@ async function run() {
           $t('invoice.contactConnectTitle', { provider: provider.name })
         }}</DialogTitle>
         <BaseButton
-          variant="plain"
-          class="icon"
+          variant="ghost"
+          size="sm"
+          icon
           :data-test="`${provider.id}-search-close`"
           :title="$t('common.close')"
           :aria-label="$t('common.close')"
@@ -160,22 +161,6 @@ async function run() {
   flex: 1 1 auto;
   margin: 0;
   font-size: 1rem;
-}
-.icon {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
-}
-.icon:hover {
-  background: var(--surface-hover);
-  color: var(--text);
 }
 .search {
   display: flex;

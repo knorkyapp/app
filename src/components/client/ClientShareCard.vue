@@ -133,7 +133,7 @@ onMounted(share.load)
       </p>
       <BaseButton
         v-else
-        variant="plain"
+        variant="primary"
         class="cta"
         data-test="client-share-new"
         :disabled="busy"
