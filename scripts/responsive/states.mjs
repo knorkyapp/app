@@ -706,6 +706,30 @@ export const STATES = [
     reset: [{ target: 'store:update', key: 'view', value: { state: 'idle' } }],
   },
   {
+    // the month plan's own time of a day, with time already tracked on it
+    name: 'goal: own time of a day',
+    route: '/',
+    set: [
+      { target: 'index.vue', key: 'goalExpanded', value: true },
+      { wait: 400 },
+      {
+        target: 'MonthGoalGrid.vue',
+        key: 'editing',
+        value: {
+          dateKey: new Date().toISOString().slice(0, 10),
+          isWorking: true,
+          ownMs: 240 * 60_000,
+          shareMs: 240 * 60_000,
+          trackedMs: 95 * 60_000,
+        },
+      },
+    ],
+    reset: [
+      { target: 'MonthGoalGrid.vue', key: 'editing', value: null },
+      { target: 'index.vue', key: 'goalExpanded', value: false },
+    ],
+  },
+  {
     name: 'share links: list',
     route: SHARE_ROUTE,
     signsIn: true,

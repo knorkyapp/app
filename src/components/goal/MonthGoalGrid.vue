@@ -66,6 +66,12 @@ const cells = computed(() => {
     day: 'numeric',
     month: 'numeric',
   })
+  // the pencil's name says which day it edits: "Set own time for Monday 2 November"
+  const dayName = new Intl.DateTimeFormat(settings.locale, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  })
   return props.days.map((d) => {
     const started = d.isPast || d.isToday
     // only today shows two numbers: what is still to do leads, because that is
@@ -91,7 +97,8 @@ const cells = computed(() => {
     if (!d.isWorking) parts.push(t('goal.dayOff'))
     if (won) parts.push(t('goal.dayShareMet'))
 
-    return { ...d, amount, sub, won, title: parts.join(' · ') }
+    const editLabel = t('goal.dayEdit', { day: dayName.format(new Date(`${d.dateKey}T00:00`)) })
+    return { ...d, amount, sub, won, title: parts.join(' · '), editLabel }
   })
 })
 </script>
@@ -111,7 +118,8 @@ const cells = computed(() => {
       v-if="editing"
       :date-key="editing.dateKey"
       :own-minutes="editing.ownMs === null ? null : Math.round(editing.ownMs / 60_000)"
-      :plan-ms="editing.isWorking ? (editing.ownMs ?? editing.planMs) : null"
+      :start-ms="editing.shareMs"
+      :tracked-ms="editing.trackedMs"
       @save="saveOwnTime"
       @cancel="editing = null"
     />
@@ -123,6 +131,13 @@ const cells = computed(() => {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   gap: var(--space-1);
+}
+/* a cell: the day (MonthGoalDay) and its pencil, placed over its corner;
+   a grid of one, so the day fills the cell */
+.pace-grid :deep(.day-slot) {
+  position: relative;
+  display: grid;
+  min-width: 0;
 }
 .grid-weekday {
   font-size: 0.62rem;

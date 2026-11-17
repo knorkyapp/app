@@ -19,6 +19,12 @@ use it. Each release's notes are also its text on the releases page.
 - The task details are tidier: the tracked time, the due date and the created
   date line up as a small table, and clicking into the description no longer
   pushes everything under it down.
+- A day's own time in the month plan is easier to set. A pencil appears on a
+  day when you point at it. The window now has a slider and − and + buttons
+  that change the time by 5 minutes. For a day with time already tracked, it
+  shows that time and what is still to work. Opening today no longer starts
+  from what is left of the day, which used to cut its own time short when
+  saved.
 
 ## 0.9.0 — 2026-11-12
 
