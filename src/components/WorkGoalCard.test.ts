@@ -197,8 +197,11 @@ describe('WorkGoalCard', () => {
     it('starts the 1st in its own weekday column', () => {
       const w = mountCard(base)
       const first = days()[0]
+      // the column sits on the day's slot, which holds the day and its pencil
       const cell = w.find(`[data-test="goal-month-day-${first.dateKey}"]`)
-      expect(cell.attributes('style')).toContain(`grid-column-start: ${first.weekday + 1}`)
+      expect(cell.element.parentElement?.getAttribute('style')).toContain(
+        `grid-column-start: ${first.weekday + 1}`,
+      )
     })
 
     it('rotates the weekday header and the first-day column with the week start', () => {
@@ -210,7 +213,7 @@ describe('WorkGoalCard', () => {
         new Date(2024, 0, 7),
       )
       expect(headers[0]).toBe(sunName)
-      const first = w.findAll('[data-test="goal-month-grid"] .pace-cell')[0]
+      const first = w.findAll('[data-test="goal-month-grid"] .day-slot')[0]
       const today = new Date()
       const firstOfMonth = new Date(today.getFullYear(), today.getMonth(), 1)
       expect(first.attributes('style')).toContain(`grid-column-start: ${firstOfMonth.getDay() + 1}`)
