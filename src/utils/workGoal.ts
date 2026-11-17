@@ -230,6 +230,12 @@ export interface MonthPlanDay extends MonthDay {
   /** The own time the user set for this working day; null when the plan
    *  spreads the goal over it. */
   ownMs: number | null
+  /**
+   * The whole day's share, before anything tracked on it is taken off: its
+   * own time, or else today's share as the day began, a future day's spread,
+   * or a past day's norm. null for a day that is not a working day.
+   */
+  shareMs: number | null
   /** How the tracked time compares to the day's norm: its own time, or
    *  `normPerDayMs`; days already under way. */
   tier: DayGoalTier
@@ -333,12 +339,16 @@ export function monthPlan(
     const ownMs = ownOf(d)
     const trackedMs = daily?.get(d.dateKey) ?? 0
     const planMs = d.isPast || !onDuty ? null : d.isToday ? todayLeftMs : (ownMs ?? perDayMs)
+    const shareMs = !onDuty
+      ? null
+      : (ownMs ?? (d.isToday ? startShareMs : d.isPast ? normPerDayMs : perDayMs))
     return {
       ...d,
       isWorking: onDuty,
       trackedMs,
       planMs,
       ownMs,
+      shareMs,
       // Only a day that has started gets a verdict; one still ahead has
       // nothing to compare. Today qualifies — it has hours on it already,
       // even though it also still has a share to do.

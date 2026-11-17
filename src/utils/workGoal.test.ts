@@ -533,6 +533,26 @@ describe('monthPlan with own times', () => {
     expect(plan.normPerDayMs).toBeCloseTo((29 * H) / 22, 0)
   })
 
+  it('gives each working day its whole share, before what is tracked on it', () => {
+    // 20 h missing over the 10 days from today on: 2 h each. Today has 3 h
+    // on it already, so 0 is left of it, but its whole share stays 2 h.
+    const daily = new Map([
+      ['2026-07-01', 1 * H],
+      ['2026-07-20', 3 * H],
+    ])
+    const own = new Map([['2026-07-22', 5 * H]])
+    const plan = monthPlan(13 * H, goal(1800), all, daily, now, now, own)
+    expect(at(plan, '2026-07-20').planMs).toBe(0)
+    // 20 h, less the 5 h set for the 22nd, over today and the 8 other days
+    expect(at(plan, '2026-07-20').shareMs).toBeCloseTo((15 * H) / 9, 0)
+    expect(at(plan, '2026-07-22').shareMs).toBe(5 * H)
+    expect(at(plan, '2026-07-21').shareMs).toBe(plan.perDayMs)
+    // a past day: the month's norm
+    expect(at(plan, '2026-07-01').shareMs).toBe(plan.normPerDayMs)
+    // a weekend day is no working day
+    expect(at(plan, '2026-07-25').shareMs).toBeNull()
+  })
+
   it('leaves the plan as it was without own times', () => {
     const plain = monthPlan(10 * H, goal(1800), all, undefined, now)
     const none = monthPlan(10 * H, goal(1800), all, undefined, now, now, new Map())
