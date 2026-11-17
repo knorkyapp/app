@@ -2,12 +2,20 @@
 import { CircleCheck, Pin } from '@lucide/vue'
 import { useLongPress } from '@/composables/useLongPress'
 import type { MonthPlanDay } from '@/utils/workGoal'
+import DayEditButton from './DayEditButton.vue'
 
 // One day of the month plan's calendar: its number, what it holds, a tap that
-// counts it as a working day or not, and a long press or right-click that
-// sets its own time.
+// counts it as a working day or not, and a long press, a right-click or the
+// pencil that shows on hover, which set its own time. The pencil is a button
+// of its own beside the day's, since a button cannot hold another.
 defineProps<{
-  day: MonthPlanDay & { amount: string; sub: string | null; won: boolean; title: string }
+  day: MonthPlanDay & {
+    amount: string
+    sub: string | null
+    won: boolean
+    title: string
+    editLabel: string
+  }
   /** The grid column of the month's first day; the rest flow on from it. */
   column?: number
 }>()
@@ -20,39 +28,41 @@ const press = useLongPress(
 </script>
 
 <template>
-  <button
-    type="button"
-    class="day-card pace-cell"
-    :class="[
-      day.isPast ? `tier-${day.tier}` : null,
-      { today: day.isToday, off: !day.isWorking, past: day.isPast },
-    ]"
-    :data-test="`goal-month-day-${day.dateKey}`"
-    :title="day.title"
-    :aria-pressed="day.isWorking"
-    :style="column ? { gridColumnStart: column } : undefined"
-    @pointerdown="press.onPointerdown"
-    @pointermove="press.onPointermove"
-    @pointerup="press.onPointerup"
-    @pointercancel="press.onPointercancel"
-    @pointerleave="press.onPointerleave"
-    @contextmenu="press.onContextmenu"
-    @click="press.onClick"
-  >
-    <span class="pace-day-head">
-      <span class="pace-day-num">{{ day.dayOfMonth }}</span>
-    </span>
-    <!-- this day carried its share of the month; the tint says the same
+  <div class="day-slot" :style="column ? { gridColumnStart: column } : undefined">
+    <button
+      type="button"
+      class="day-card pace-cell"
+      :class="[
+        day.isPast ? `tier-${day.tier}` : null,
+        { today: day.isToday, off: !day.isWorking, past: day.isPast },
+      ]"
+      :data-test="`goal-month-day-${day.dateKey}`"
+      :title="day.title"
+      :aria-pressed="day.isWorking"
+      @pointerdown="press.onPointerdown"
+      @pointermove="press.onPointermove"
+      @pointerup="press.onPointerup"
+      @pointercancel="press.onPointercancel"
+      @pointerleave="press.onPointerleave"
+      @contextmenu="press.onContextmenu"
+      @click="press.onClick"
+    >
+      <span class="pace-day-head">
+        <span class="pace-day-num">{{ day.dayOfMonth }}</span>
+      </span>
+      <!-- this day carried its share of the month; the tint says the same
          thing, and colour alone should never have to. It sits in the
          corner, out of the numbers' way, so it costs the cell no room. -->
-    <CircleCheck v-if="day.won" class="day-won" :size="14" data-test="goal-month-won" />
-    <!-- an own time: the plan asks this day for exactly what the user set -->
-    <Pin v-if="day.ownMs !== null" class="day-own" :size="10" data-test="goal-month-own" />
-    <span class="day-time" :class="{ 'day-today': day.isToday }">{{ day.amount }}</span>
-    <!-- always rendered, blank unless today: three line boxes on every
+      <CircleCheck v-if="day.won" class="day-won" :size="14" data-test="goal-month-won" />
+      <!-- an own time: the plan asks this day for exactly what the user set -->
+      <Pin v-if="day.ownMs !== null" class="day-own" :size="10" data-test="goal-month-own" />
+      <span class="day-time" :class="{ 'day-today': day.isToday }">{{ day.amount }}</span>
+      <!-- always rendered, blank unless today: three line boxes on every
          cell is what keeps the rows the same height -->
-    <span class="day-sub" data-test="goal-month-sub">{{ day.sub ?? '' }}</span>
-  </button>
+      <span class="day-sub" data-test="goal-month-sub">{{ day.sub ?? '' }}</span>
+    </button>
+    <DayEditButton :label="day.editLabel" :date-key="day.dateKey" @edit="emit('edit')" />
+  </div>
 </template>
 
 <style scoped>

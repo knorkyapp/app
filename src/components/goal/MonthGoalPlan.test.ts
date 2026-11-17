@@ -289,6 +289,32 @@ describe('MonthGoalPlan, own time of a day', () => {
     )
   })
 
+  it('opens from the pencil too, without switching the day', async () => {
+    const w = await openNovember()
+    await w.find('[data-test="goal-month-edit-2026-11-02"]').trigger('click')
+    expect(w.find('[data-test="day-time-dialog"]').exists()).toBe(true)
+    expect(useWorkingDaysStore().workingDaysOf('2026-11').has('2026-11-02')).toBe(true)
+  })
+
+  it('names the pencil after its day', async () => {
+    const w = await openNovember()
+    expect(w.find('[data-test="goal-month-edit-2026-11-02"]').attributes('aria-label')).toBe(
+      'Set own time for Monday, November 2',
+    )
+  })
+
+  it('starts today from its whole share, not from what is left of it', async () => {
+    // Mon 5 Oct: 5 h tracked today, 60 h over the 20 days from today on is
+    // 3 h a day. Today's 3 h are covered, but its own time is still 3 h.
+    vi.setSystemTime(new Date(2026, 9, 5, 10, 0))
+    const w = mountPlan()
+    await day(w, '2026-10-05').trigger('contextmenu')
+    const field = w.find('[data-test="day-time-dialog"] input').element as HTMLInputElement
+    expect(field.value).toBe('3h 0m')
+    expect(w.find('[data-test="day-time-tracked"]').text()).toBe('5h 0m')
+    expect(w.find('[data-test="day-time-left"]').text()).toBe('0m')
+  })
+
   it('gives the day the time typed, and spreads the rest over the others', async () => {
     const w = await openNovember()
     await setOwnTime(w, '2026-11-02', '10')
