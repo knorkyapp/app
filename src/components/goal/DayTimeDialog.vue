@@ -21,6 +21,8 @@ const props = defineProps<{
   startMs: number | null
   /** What is already tracked on the day, in ms. */
   trackedMs: number
+  /** The day is over: nothing is left to work on it. */
+  isPast: boolean
 }>()
 const emit = defineEmits<{ save: [minutes: number | null]; cancel: [] }>()
 
@@ -31,8 +33,12 @@ const fmt = useFormat()
 const form = ref<HTMLFormElement | null>(null)
 const ms = ref<number | null>(props.ownMinutes === null ? props.startMs : props.ownMinutes * 60_000)
 
-// a working day is rarely longer than 12 h; a longer time widens the slider
-const sliderMaxMs = computed(() => Math.min(MAX_MS, Math.max(12 * 3_600_000, ms.value ?? 0)))
+// a working day is rarely longer than 12 h; a longer time widens the track,
+// with an hour to spare so the knob is not stuck at its end
+const HOUR = 3_600_000
+const trackMs = computed(() =>
+  Math.min(MAX_MS, Math.max(12 * HOUR, Math.ceil((ms.value ?? 0) / HOUR) * HOUR + HOUR)),
+)
 
 // what the day still asks once its tracked time is taken off; shown only for
 // a day that has time on it, where the two can differ
@@ -70,13 +76,18 @@ function save() {
           :max-ms="MAX_MS"
           autofocus
         />
-        <DurationStepSlider v-model="ms" :max-ms="sliderMaxMs" :label="$t('goal.dayTimeLabel')" />
+        <DurationStepSlider
+          v-model="ms"
+          :track-ms="trackMs"
+          :limit-ms="MAX_MS"
+          :label="$t('goal.dayTimeSlider')"
+        />
         <dl v-if="trackedMs > 0" class="tally" data-test="day-time-tally">
           <div>
             <dt>{{ $t('goal.dayTimeTracked') }}</dt>
             <dd data-test="day-time-tracked">{{ fmt.duration(trackedMs) }}</dd>
           </div>
-          <div class="left">
+          <div v-if="!isPast" class="left">
             <dt>{{ $t('goal.dayTimeLeft') }}</dt>
             <dd data-test="day-time-left">{{ leftMs === null ? '–' : fmt.duration(leftMs) }}</dd>
           </div>
@@ -113,6 +124,7 @@ h2 {
   margin: 0;
 }
 .actions {
+  margin-top: var(--space-1);
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;

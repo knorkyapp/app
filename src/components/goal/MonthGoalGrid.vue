@@ -118,8 +118,9 @@ const cells = computed(() => {
       v-if="editing"
       :date-key="editing.dateKey"
       :own-minutes="editing.ownMs === null ? null : Math.round(editing.ownMs / 60_000)"
-      :start-ms="editing.shareMs"
+      :start-ms="editing.shareMs === null ? null : Math.round(editing.shareMs / 60_000) * 60_000"
       :tracked-ms="editing.trackedMs"
+      :is-past="editing.isPast"
       @save="saveOwnTime"
       @cancel="editing = null"
     />

@@ -13,11 +13,23 @@ cleanUpAfterEach()
 
 beforeEach(() => setActivePinia(createPinia()))
 
-async function openFrom(opener: HTMLElement, ownMinutes: number | null = 90, trackedMs = 0) {
+async function openFrom(
+  opener: HTMLElement,
+  ownMinutes: number | null = 90,
+  trackedMs = 0,
+  more: { startMs?: number | null; isPast?: boolean } = {},
+) {
   document.body.appendChild(opener)
   opener.focus()
   const wrapper = mountAttached(DayTimeDialog, {
-    props: { dateKey: '2026-10-05', ownMinutes, startMs: 2 * 3_600_000, trackedMs },
+    props: {
+      dateKey: '2026-10-05',
+      ownMinutes,
+      startMs: 2 * 3_600_000,
+      trackedMs,
+      isPast: false,
+      ...more,
+    },
     global: { stubs: { teleport: true } },
   })
   await settle()
@@ -25,14 +37,6 @@ async function openFrom(opener: HTMLElement, ownMinutes: number | null = 90, tra
 }
 
 const box = () => document.querySelector('[data-test="day-time-dialog"]')!
-
-/** A click on a button, which takes the focus from the time field first, as a
- *  real click does: the field shows a new value only once it has lost it. */
-async function press(wrapper: Awaited<ReturnType<typeof openFrom>>, test: string) {
-  const button = wrapper.get(`[data-test="${test}"]`)
-  ;(button.element as HTMLElement).focus()
-  await button.trigger('click')
-}
 
 describe('DayTimeDialog', () => {
   it('is a dialog named by the day, with the cursor in the time field', async () => {
@@ -52,9 +56,12 @@ describe('DayTimeDialog', () => {
 
   it('takes 5 minutes off or adds them with the buttons beside the slider', async () => {
     const wrapper = await openFrom(document.createElement('button'))
-    await press(wrapper, 'day-time-more')
-    await press(wrapper, 'day-time-more')
-    await press(wrapper, 'day-time-less')
+    // a plain click, which leaves the focus in the field as Safari does: the
+    // button takes it, so the field shows the new time
+    const click = (test: string) => wrapper.get(`[data-test="${test}"]`).trigger('click')
+    await click('day-time-more')
+    await click('day-time-more')
+    await click('day-time-less')
     await settle()
     expect((wrapper.get('[data-test="duration-field"]').element as HTMLInputElement).value).toBe(
       '1h 35m',
@@ -69,8 +76,40 @@ describe('DayTimeDialog', () => {
     expect(range.attributes('step')).toBe(String(5 * 60_000))
     await wrapper.get('[data-test="day-time-more"]').trigger('click')
     await wrapper.get('[data-test="day-time-dialog"]').trigger('submit')
-    // 1h 33m + 5 min lands on 1h 40m, not 1h 38m
-    expect(wrapper.emitted('save')?.[0]).toEqual([100])
+    // 1h 33m goes to the next mark, 1h 35m
+    expect(wrapper.emitted('save')?.[0]).toEqual([95])
+  })
+
+  it('steps down from an odd time to the mark below', async () => {
+    const wrapper = await openFrom(document.createElement('button'), 93)
+    await wrapper.get('[data-test="day-time-less"]').trigger('click')
+    await wrapper.get('[data-test="day-time-dialog"]').trigger('submit')
+    expect(wrapper.emitted('save')?.[0]).toEqual([90])
+  })
+
+  it('steps on past 12 hours, up to the 24 the field allows', async () => {
+    const wrapper = await openFrom(document.createElement('button'), 13 * 60)
+    const more = wrapper.get('[data-test="day-time-more"]')
+    expect(more.attributes('disabled')).toBeUndefined()
+    await more.trigger('click')
+    await wrapper.get('[data-test="day-time-dialog"]').trigger('submit')
+    expect(wrapper.emitted('save')?.[0]).toEqual([13 * 60 + 5])
+    // the track reaches past the time, so the knob is not stuck at its end
+    expect(Number(wrapper.get('[data-test="day-time-range"]').attributes('max'))).toBeGreaterThan(
+      (13 * 60 + 5) * 60_000,
+    )
+  })
+
+  it('starts an empty field at 5 minutes with +, and cannot go lower', async () => {
+    const wrapper = await openFrom(document.createElement('button'), null, 0, { startMs: null })
+    expect(wrapper.get('[data-test="day-time-save"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-test="day-time-less"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-test="day-time-range"]').attributes('aria-valuetext')).toBe(
+      'No time entered',
+    )
+    await wrapper.get('[data-test="day-time-more"]').trigger('click')
+    await wrapper.get('[data-test="day-time-dialog"]').trigger('submit')
+    expect(wrapper.emitted('save')?.[0]).toEqual([5])
   })
 
   it('shows what is tracked on the day, and what that leaves to work', async () => {
@@ -80,6 +119,14 @@ describe('DayTimeDialog', () => {
     // the whole day's time changes, the tracked part stays
     await wrapper.get('[data-test="day-time-more"]').trigger('click')
     expect(wrapper.get('[data-test="day-time-left"]').text()).toBe('2h 35m')
+  })
+
+  it('shows only what was tracked on a day gone by, nothing still to work', async () => {
+    const wrapper = await openFrom(document.createElement('button'), 240, 90 * 60_000, {
+      isPast: true,
+    })
+    expect(wrapper.get('[data-test="day-time-tracked"]').text()).toBe('1h 30m')
+    expect(wrapper.find('[data-test="day-time-left"]').exists()).toBe(false)
   })
 
   it('leaves the tally out on a day with nothing tracked', async () => {

@@ -41,7 +41,8 @@ const emit = defineEmits<{ edit: [] }>()
     width: 18px;
     height: 18px;
     padding: 0;
-    border: 1px solid var(--border);
+    /* 3:1 against a tinted cell, not only against the plain surface */
+    border: 1px solid color-mix(in srgb, var(--text) 30%, var(--border));
     border-radius: var(--radius-sm);
     background: var(--surface);
     color: var(--text);
@@ -50,7 +51,9 @@ const emit = defineEmits<{ edit: [] }>()
     pointer-events: none;
     transition: opacity 0.12s ease;
   }
-  .day-slot:hover .day-edit {
+  /* also while the focus is on it: the dialog gives it back on closing */
+  .day-slot:hover .day-edit,
+  .day-edit:focus {
     opacity: 1;
     pointer-events: auto;
   }
