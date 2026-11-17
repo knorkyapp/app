@@ -40,7 +40,8 @@ function openPage() {
       <h2>{{ $t('syncPanel.title') }}</h2>
       <SyncModeSwitch />
       <BaseButton
-        variant="plain"
+        variant="ghost"
+        icon
         class="icon"
         :title="$t('syncPanel.openPage')"
         :aria-label="$t('syncPanel.openPage')"
@@ -50,7 +51,8 @@ function openPage() {
         <SquareArrowOutUpRight :size="16" />
       </BaseButton>
       <BaseButton
-        variant="plain"
+        variant="ghost"
+        icon
         class="icon"
         :title="$t('common.close')"
         :aria-label="$t('common.close')"
@@ -84,23 +86,5 @@ h2 {
   margin: 0;
   flex: 1 1 auto;
   font-size: 1.15rem;
-}
-.icon {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.icon:hover {
-  background: var(--surface-hover);
-  color: var(--text);
 }
 </style>

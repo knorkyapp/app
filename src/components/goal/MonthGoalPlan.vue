@@ -111,7 +111,9 @@ const swipe = useSwipe(swipeArea, () => ({
       <span class="month-nav">
         <span class="goal-title">{{ $t('goal.monthLabel') }}</span>
         <BaseButton
-          variant="plain"
+          variant="ghost"
+          size="sm"
+          icon
           class="nav-btn"
           :disabled="!nav.canBack.value"
           :aria-label="$t('goal.monthBack')"
@@ -122,7 +124,9 @@ const swipe = useSwipe(swipeArea, () => ({
           <ChevronLeft :size="14" />
         </BaseButton>
         <BaseButton
-          variant="plain"
+          variant="ghost"
+          size="sm"
+          icon
           class="nav-btn"
           :disabled="!nav.canForward.value"
           :aria-label="$t('goal.monthForward')"
@@ -133,7 +137,9 @@ const swipe = useSwipe(swipeArea, () => ({
           <ChevronRight :size="14" />
         </BaseButton>
         <BaseButton
-          variant="plain"
+          variant="ghost"
+          size="sm"
+          icon
           class="nav-btn"
           :disabled="nav.isCurrent.value"
           :aria-label="$t('goal.monthToCurrent')"
@@ -201,23 +207,6 @@ const swipe = useSwipe(swipeArea, () => ({
   margin-left: var(--space-1);
 }
 /* the arrows shed the global button fill: an icon, with a hover surface */
-.nav-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.nav-btn:hover:not(:disabled) {
-  background: var(--surface-hover);
-  color: var(--text);
-}
 .nav-btn:disabled {
   opacity: 0.35;
   cursor: default;

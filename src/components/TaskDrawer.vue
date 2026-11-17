@@ -34,7 +34,8 @@ function openFull() {
   >
     <header class="drawer-head">
       <BaseButton
-        variant="plain"
+        variant="ghost"
+        icon
         class="icon"
         :title="$t('taskInfo.openFull')"
         :aria-label="$t('taskInfo.openFull')"
@@ -44,7 +45,8 @@ function openFull() {
         <SquareArrowOutUpRight :size="16" />
       </BaseButton>
       <BaseButton
-        variant="plain"
+        variant="ghost"
+        icon
         class="icon"
         :title="$t('common.close')"
         :aria-label="$t('common.close')"
@@ -65,28 +67,6 @@ function openFull() {
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-1);
-}
-.icon {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  border-radius: 50%;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  transition:
-    background 0.12s ease,
-    color 0.12s ease,
-    transform 0.05s ease;
-}
-.icon:hover {
-  background: var(--surface-hover);
-  color: var(--text);
 }
 .icon:active {
   transform: scale(0.9);

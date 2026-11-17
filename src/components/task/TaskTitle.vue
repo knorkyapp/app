@@ -138,7 +138,9 @@ function onEditKeydown(e: KeyboardEvent) {
       <BaseButton
         v-if="renamable"
         ref="pencil"
-        variant="plain"
+        variant="ghost"
+        size="sm"
+        icon
         class="rename"
         data-test="rename-task"
         :title="$t('tasks.renameTask')"
@@ -207,24 +209,7 @@ function onEditKeydown(e: KeyboardEvent) {
    the focus (TaskCard owns that rule: the card's state is its own). Hidden by
    opacity, not removed, so the row never shifts and Tab still reaches it. */
 .rename {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
   opacity: 0;
-  transition: opacity 0.12s ease;
-}
-.rename:hover {
-  background: color-mix(in srgb, var(--text) 7%, transparent);
-  color: var(--text);
 }
 .task-title.struck {
   text-decoration: line-through;

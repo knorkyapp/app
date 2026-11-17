@@ -98,8 +98,9 @@ function addTyped(): void {
       <header class="head">
         <DialogTitle as="h2">{{ $t('integrations.repositoriesChoose') }}</DialogTitle>
         <BaseButton
-          variant="plain"
-          class="icon"
+          variant="ghost"
+          size="sm"
+          icon
           data-test="repo-picker-close"
           :title="$t('common.close')"
           :aria-label="$t('common.close')"
@@ -206,24 +207,6 @@ function addTyped(): void {
   flex: 1 1 auto;
   margin: 0;
   font-size: 1rem;
-}
-.icon {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.icon:hover {
-  background: var(--surface-hover);
-  color: var(--text);
 }
 .options {
   flex: 1 1 auto;

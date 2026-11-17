@@ -84,7 +84,9 @@ const lookupNote = computed(() => {
       </BaseButton>
       <span v-if="tabHint" class="issue-hint muted">{{ $t('task.tabToTakeTitle') }}</span>
       <BaseButton
-        variant="plain"
+        variant="ghost"
+        size="sm"
+        icon
         class="issue-dismiss"
         data-test="task-issue-dismiss"
         :title="$t('task.dontLink', { reference: `#${reference ?? ''}` })"
@@ -193,23 +195,7 @@ const lookupNote = computed(() => {
   text-overflow: ellipsis;
 }
 .issue-dismiss {
-  flex: none;
   margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.issue-dismiss:hover {
-  background: color-mix(in srgb, var(--text) 10%, transparent);
-  color: var(--text);
 }
 .issue-choices {
   display: flex;

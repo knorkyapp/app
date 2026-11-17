@@ -169,7 +169,8 @@ async function retime(row: DayRow | EntryRow, targetMs: number): Promise<void> {
           {{ fmt.duration(totalMs, { seconds: true }) }}
         </span>
         <BaseButton
-          variant="plain"
+          variant="ghost"
+          icon
           class="icon"
           data-test="history-add"
           :title="$t('taskInfo.addTime')"
@@ -181,7 +182,8 @@ async function retime(row: DayRow | EntryRow, targetMs: number): Promise<void> {
         </BaseButton>
         <BaseButton
           v-if="entries.length"
-          variant="plain"
+          variant="ghost"
+          icon
           class="icon group-toggle"
           data-test="history-toggle"
           :title="grouped ? $t('taskInfo.showAllEntries') : $t('taskInfo.groupByDay')"
@@ -219,7 +221,8 @@ async function retime(row: DayRow | EntryRow, targetMs: number): Promise<void> {
             />
             <BaseButton
               v-if="!row.running"
-              variant="plain"
+              variant="ghost"
+              icon
               class="icon delete"
               data-test="history-delete"
               :title="$t('taskInfo.deleteDay')"
@@ -262,7 +265,8 @@ async function retime(row: DayRow | EntryRow, targetMs: number): Promise<void> {
               @save="retime(row, $event)"
             />
             <BaseButton
-              variant="plain"
+              variant="ghost"
+              icon
               class="icon delete"
               data-test="history-delete"
               :title="$t('taskInfo.deleteEntry')"
@@ -315,26 +319,6 @@ async function retime(row: DayRow | EntryRow, targetMs: number): Promise<void> {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--primary);
-}
-.icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border-radius: 50%;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  transition:
-    background 0.12s ease,
-    color 0.12s ease;
-}
-.icon:hover {
-  background: var(--surface-hover);
-  color: var(--text);
 }
 .icon.delete {
   width: 26px;

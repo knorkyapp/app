@@ -30,7 +30,9 @@ const toasts = useToastsStore()
             {{ t.actionLabel }}
           </BaseButton>
           <BaseButton
-            variant="plain"
+            variant="ghost"
+            size="sm"
+            icon
             class="toast-close"
             :title="$t('common.close')"
             :aria-label="$t('common.close')"
@@ -104,27 +106,6 @@ const toasts = useToastsStore()
 }
 .toast-action:hover {
   filter: brightness(0.96);
-}
-.toast-close {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  transition:
-    background 0.12s ease,
-    color 0.12s ease;
-}
-.toast-close:hover {
-  background: var(--surface-hover);
-  color: var(--text);
 }
 
 /* auto-hide countdown bar; pauses while the toast is hovered */

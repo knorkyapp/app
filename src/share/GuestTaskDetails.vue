@@ -65,7 +65,8 @@ const due = computed(() => {
     <header class="head">
       <DialogTitle class="title" data-test="guest-details-title">{{ title }}</DialogTitle>
       <BaseButton
-        variant="plain"
+        variant="ghost"
+        icon
         class="close"
         :title="$t('common.close')"
         :aria-label="$t('common.close')"
@@ -139,24 +140,6 @@ const due = computed(() => {
   margin: 0;
   font-size: 1.15rem;
   overflow-wrap: anywhere;
-}
-.close {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.close:hover {
-  background: var(--surface-hover);
-  color: var(--text);
 }
 p {
   margin: 0;

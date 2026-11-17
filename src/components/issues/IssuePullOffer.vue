@@ -60,7 +60,9 @@ async function link(pull: ExternalIssue): Promise<void> {
     <div class="head">
       <span class="lbl">{{ $t('taskInfo.pullOffer') }}</span>
       <BaseButton
-        variant="plain"
+        variant="ghost"
+        size="sm"
+        icon
         class="dismiss"
         data-test="issue-pull-dismiss"
         :aria-label="$t('taskInfo.pullOfferDismiss')"
@@ -102,18 +104,6 @@ async function link(pull: ExternalIssue): Promise<void> {
 .lbl {
   font-size: 0.85rem;
   color: var(--text-muted);
-}
-.dismiss {
-  display: inline-flex;
-  align-items: center;
-  padding: var(--space-1);
-  background: transparent;
-  color: var(--text-muted);
-}
-.dismiss:hover {
-  color: var(--text);
-  background: var(--surface-hover);
-  filter: none;
 }
 /* the same row IssueConnect shows for "which one is it?" */
 .candidate {

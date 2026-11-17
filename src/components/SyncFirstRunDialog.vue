@@ -77,7 +77,7 @@ const confirming = ref(false)
           {{ $t('sync.firstRun.back') }}
         </BaseButton>
         <BaseButton
-          variant="plain"
+          variant="danger"
           class="danger"
           data-test="firstrun-confirm"
           :disabled="busy"
@@ -121,10 +121,5 @@ p {
   display: flex;
   justify-content: flex-end;
   gap: var(--space-2);
-}
-button.danger {
-  background: var(--danger);
-  border-color: var(--danger);
-  color: var(--on-danger);
 }
 </style>

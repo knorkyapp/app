@@ -198,7 +198,9 @@ function submit() {
           />
         </div>
         <BaseButton
-          variant="plain"
+          variant="ghost"
+          size="sm"
+          icon
           class="close"
           data-test="task-close"
           :title="$t('common.close')"
@@ -225,7 +227,7 @@ function submit() {
         <TaskTypeControl v-if="!timedOnly" v-model="taskType" name="task-type" />
         <span class="hint">{{ $t('task.enterToCreate') }}</span>
         <BaseButton
-          variant="plain"
+          variant="primary"
           class="create"
           data-test="task-create"
           :disabled="!canCreate"
@@ -302,27 +304,6 @@ function submit() {
   outline: none;
   box-shadow: 0 0 0 3px var(--primary-soft);
 }
-.close {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  transition:
-    background 0.12s ease,
-    color 0.12s ease;
-}
-.close:hover {
-  background: var(--surface-hover);
-  color: var(--text);
-}
 
 .footer {
   display: flex;
@@ -338,11 +319,6 @@ function submit() {
   text-align: right;
   font-size: 0.78rem;
   color: var(--text-muted);
-}
-.create {
-  padding: var(--space-2) var(--space-4);
-  font-size: 0.9rem;
-  border-radius: var(--radius);
 }
 .create:disabled {
   opacity: 0.45;

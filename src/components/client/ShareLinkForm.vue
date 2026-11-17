@@ -110,7 +110,7 @@ function submit(): void {
 
     <div class="actions">
       <BaseButton
-        variant="plain"
+        variant="primary"
         type="submit"
         class="cta"
         :disabled="!ready || busy"

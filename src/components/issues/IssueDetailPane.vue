@@ -47,7 +47,8 @@ const emit = defineEmits<{ retry: []; add: []; open: [] }>()
       <template v-if="!linkedTaskId">
         <ProjectSelect v-model="projectId" :projects="projects" />
         <BaseButton
-          variant="plain"
+          variant="primary"
+          size="sm"
           class="add-btn"
           data-test="detail-add"
           :disabled="adding || projectId === ''"
@@ -107,11 +108,7 @@ const emit = defineEmits<{ retry: []; add: []; open: [] }>()
   color: var(--success);
 }
 .add-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   gap: var(--space-2);
-  font-size: 0.85rem;
 }
 .add-btn:disabled {
   opacity: 0.5;

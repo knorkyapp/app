@@ -47,7 +47,9 @@ const view = useViewStore()
       </BaseButton>
       <BaseButton
         v-if="view.selectedProjectId === p.id && !isDefaultProject(p)"
-        variant="plain"
+        variant="outline"
+        size="sm"
+        icon
         class="tab-edit"
         :data-test="`edit-project-${p.id}`"
         :title="$t('tasks.editProject')"
@@ -129,24 +131,6 @@ const view = useViewStore()
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-}
-.tab-edit {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 50%;
-  background: var(--surface);
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.tab-edit:hover {
-  color: var(--primary);
-  border-color: var(--primary);
-  background: var(--primary-soft);
 }
 /* An action wearing the row's geometry. The dashed outline is what keeps it
    from reading as one more project to select, and it firms up on hover. */

@@ -47,7 +47,7 @@ async function save(payload: ClientFormPayload) {
   <section class="page stack">
     <EditorHeader :title="$t('client.new')" :subtitle="$t('client.newSubtitle')">
       <BaseButton
-        variant="plain"
+        variant="primary"
         class="cta"
         data-test="client-create"
         :disabled="!canSave"

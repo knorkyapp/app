@@ -97,7 +97,7 @@ async function archive() {
     <EditorHeader :title="$t('project.edit')" :saved="justSaved && !canSave">
       <BaseButton
         v-if="project"
-        variant="plain"
+        variant="primary"
         class="cta"
         data-test="project-save"
         :disabled="!canSave"
