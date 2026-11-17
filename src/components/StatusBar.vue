@@ -7,6 +7,7 @@ import Breadcrumbs from '@/components/Breadcrumbs.vue'
 import SyncIndicator from '@/components/SyncIndicator.vue'
 import UpdateIndicator from '@/components/UpdateIndicator.vue'
 import StatusBarMore from '@/components/StatusBarMore.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const ui = useUiStore()
 const mode = useSidebarMode()
@@ -18,7 +19,8 @@ const crumbs = useBreadcrumbsStore()
 
 <template>
   <footer class="statusbar">
-    <button
+    <BaseButton
+      variant="plain"
       class="sb-item"
       data-test="toggle-sidebar"
       :title="sidebarShut() ? $t('nav.expand') : $t('nav.collapse')"
@@ -26,7 +28,7 @@ const crumbs = useBreadcrumbsStore()
       @click="mode.toggle()"
     >
       <component :is="sidebarShut() ? PanelLeftOpen : PanelLeftClose" :size="14" />
-    </button>
+    </BaseButton>
 
     <!-- where you are, published by whichever page is on screen -->
     <Breadcrumbs v-if="crumbs.items.length" :items="crumbs.items" class="sb-crumbs" />

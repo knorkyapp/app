@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { Plus } from '@lucide/vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // The views menu's last part: keep the report on screen under a new name.
 // Apart from the list above it, because it acts on the report, not on a row.
@@ -38,8 +39,8 @@ defineExpose({
         :placeholder="$t('report.views.namePlaceholder')"
         @keydown.enter.prevent="save"
       />
-      <button
-        type="button"
+      <BaseButton
+        variant="plain"
         class="save-btn"
         :disabled="!canSave"
         data-test="view-save"
@@ -48,7 +49,7 @@ defineExpose({
       >
         <Plus :size="14" aria-hidden="true" />
         {{ $t('report.views.saveAs') }}
-      </button>
+      </BaseButton>
     </div>
   </div>
 </template>

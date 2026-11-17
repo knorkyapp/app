@@ -5,6 +5,7 @@ import { ChevronRight } from '@lucide/vue'
 import { SETTINGS_TREE, trailForPath, type SettingNode } from '@/settings/tree'
 import { useSettingsSearch } from '@/composables/useSettingsSearch'
 import { isTauri } from '@/storage'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -104,10 +105,10 @@ function onKeydown(event: KeyboardEvent, node: SettingNode, index: number) {
                ArrowRight/ArrowLeft on it fold the branch. A button of its own
                in the tree would be a stop that is no item of it. A press never
                focuses it: focus on a hidden element would be lost to a reader. -->
-          <button
+          <BaseButton
             v-if="node.children?.length"
+            variant="plain"
             class="twisty"
-            type="button"
             tabindex="-1"
             aria-hidden="true"
             data-test="tree-toggle"
@@ -117,13 +118,13 @@ function onKeydown(event: KeyboardEvent, node: SettingNode, index: number) {
             @click="toggle(node)"
           >
             <ChevronRight :size="14" :class="{ open: isExpanded(node) }" />
-          </button>
+          </BaseButton>
           <span v-else class="twisty-spacer" aria-hidden="true" />
-          <button
+          <BaseButton
             :ref="(el) => registerButton(el, flat.indexOf(node))"
+            variant="plain"
             class="node"
             :class="{ active: isActive(node) }"
-            type="button"
             role="treeitem"
             :aria-selected="isActive(node)"
             :aria-expanded="node.children?.length ? isExpanded(node) : undefined"
@@ -133,18 +134,18 @@ function onKeydown(event: KeyboardEvent, node: SettingNode, index: number) {
             @keydown="onKeydown($event, node, flat.indexOf(node))"
           >
             {{ $t(node.labelKey) }}
-          </button>
+          </BaseButton>
         </div>
 
         <ul v-if="isExpanded(node)" class="level children" role="group">
           <li v-for="child in childrenOf(node)" :key="child.id" role="none">
             <div class="node-line">
               <span class="twisty-spacer" aria-hidden="true" />
-              <button
+              <BaseButton
                 :ref="(el) => registerButton(el, flat.indexOf(child))"
+                variant="plain"
                 class="node"
                 :class="{ active: isActive(child) }"
-                type="button"
                 role="treeitem"
                 :aria-selected="isActive(child)"
                 data-test="tree-node"
@@ -153,7 +154,7 @@ function onKeydown(event: KeyboardEvent, node: SettingNode, index: number) {
                 @keydown="onKeydown($event, child, flat.indexOf(child))"
               >
                 {{ $t(child.labelKey) }}
-              </button>
+              </BaseButton>
             </div>
           </li>
         </ul>

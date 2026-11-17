@@ -326,7 +326,11 @@ select:focus {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
-button {
+/* A bare <button>: a BaseButton with variant="plain" (the screen styles it)
+   and the few buttons Reka draws itself (tabs, toggles). Every other button
+   takes its look from BaseButton (src/components/ui/BaseButton.vue).
+   :where() gives these rules no weight, so any class wins over them. */
+:where(button) {
   font: inherit;
   font-weight: 600;
   padding: var(--space-2) var(--space-4);
@@ -336,62 +340,19 @@ button {
   color: var(--on-primary);
   cursor: pointer;
 }
-button:hover {
+:where(button:hover) {
   filter: brightness(1.05);
 }
 /* A disabled button must not look like a working one, or pressing it reads as
-   the app being broken rather than as the control being off. Applies to every
-   variant below, which all inherit this. */
-button:disabled {
+   the app being broken rather than as the control being off. */
+:where(button:disabled) {
   opacity: 0.5;
   cursor: not-allowed;
 }
-button:disabled:hover {
+:where(button:disabled:hover) {
   filter: none;
 }
-button.secondary {
-  background: var(--surface);
-  color: var(--text);
-  border-color: var(--border);
-}
-/* a button that leads with an icon: icon and label on one line, centred */
-button.with-icon {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-button.ghost {
-  background: transparent;
-  color: var(--text-muted);
-  border-color: transparent;
-  padding: var(--space-1) var(--space-2);
-}
-button.ghost:hover {
-  color: var(--danger);
-}
-/* A destructive action: delete, archive, wipe. Red, and kept apart from the
-   page's other buttons (see DangerRow). */
-button.danger-btn {
-  background: var(--danger);
-  color: var(--on-danger);
-  border-color: var(--danger);
-  transition:
-    filter 0.12s ease,
-    opacity 0.12s ease;
-}
-button.danger-btn:hover:not(:disabled) {
-  filter: brightness(1.08);
-}
-/* outline: no fill, just a bordered outline (vs. secondary's surface fill) */
-button.outline {
-  background: transparent;
-  color: var(--text);
-  border-color: var(--border);
-}
-button.outline:hover {
-  background: var(--surface-hover);
-  filter: none;
-}
+
 /* Identity badge: a coloured disc carrying an entity's glyph. Global rather than
    sidebar-scoped so a client looks the same wherever it is named — the sidebar
    row and the page header show one badge, not two lookalikes. */

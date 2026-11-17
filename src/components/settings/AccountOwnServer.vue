@@ -2,6 +2,7 @@
 import { onMounted, ref, watch } from 'vue'
 import { useAccountStore, type SelfHostedConfig } from '@/stores/account'
 import SettingRow from '@/components/settings/SettingRow.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // Settings → Account, signed out: the disclosure for people running their own
 // server — the switch to it and its three addresses.
@@ -110,9 +111,9 @@ async function save() {
       </SettingRow>
 
       <SettingRow id="sync-save" label-key="settings.accountSave" as="div">
-        <button type="button" data-test="sync-save" @click="save()">
+        <BaseButton variant="primary" data-test="sync-save" @click="save()">
           {{ saved ? $t('settings.accountSaved') : $t('settings.accountSave') }}
-        </button>
+        </BaseButton>
       </SettingRow>
     </template>
   </details>

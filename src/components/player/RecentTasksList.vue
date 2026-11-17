@@ -6,6 +6,7 @@ import { useTasksStore } from '@/stores/tasks'
 import { useTaskTotal } from '@/composables/useTaskTotal'
 import { useFormat } from '@/composables/useFormat'
 import { useOfferedTask } from '@/composables/useOfferedTask'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // The lower half of the player's popup: recent tasks not running now, laid
 // out like the task list — play · name (opens the task) · track-alongside
@@ -59,7 +60,8 @@ async function trackAlongside(taskId: string) {
 <template>
   <ul v-if="rows.length" class="recent-list">
     <li v-for="rt in rows" :key="rt.id">
-      <button
+      <BaseButton
+        variant="plain"
         class="pop-btn"
         data-test="recent-toggle"
         :title="$t('tasks.startTimer')"
@@ -74,16 +76,18 @@ async function trackAlongside(taskId: string) {
             stroke-linejoin="round"
           />
         </svg>
-      </button>
-      <button
+      </BaseButton>
+      <BaseButton
+        variant="plain"
         class="pop-name"
         data-test="recent-name"
         :title="$t('top.openTask')"
         @click="emit('open', rt.id)"
       >
         {{ rt.title }}
-      </button>
-      <button
+      </BaseButton>
+      <BaseButton
+        variant="plain"
         class="pop-btn"
         data-test="recent-alongside"
         :style="!anyRunning ? { visibility: 'hidden' } : {}"
@@ -92,7 +96,7 @@ async function trackAlongside(taskId: string) {
         @click="trackAlongside(rt.id)"
       >
         <Plus :size="14" />
-      </button>
+      </BaseButton>
       <span class="pop-total" data-test="recent-total" :title="$t('tasks.totalTracked')">
         <span class="sigma">Σ</span>{{ fmt.duration(rt.total) }}
       </span>

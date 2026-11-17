@@ -7,6 +7,7 @@ import { previewCustomSound, previewSound } from '@/sound/soundEffects'
 import { useCustomSound } from '@/composables/useCustomSound'
 import SettingRow from './SettingRow.vue'
 import CustomSoundFiles from './CustomSoundFiles.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const props = defineProps<{
   event: SoundEvent
@@ -64,8 +65,9 @@ async function remove(id: string) {
   <div class="sound-setting">
     <!-- a div, not a label: the row holds a button besides the select -->
     <SettingRow :id="id" :label-key="labelKey" :desc-key="descKey" as="div">
-      <button
-        class="ghost preview"
+      <BaseButton
+        variant="ghost"
+        class="preview"
         :data-test="`${id}-preview`"
         :title="$t('settings.soundPreview')"
         :aria-label="$t('settings.soundPreview')"
@@ -73,7 +75,7 @@ async function remove(id: string) {
         @click="preview"
       >
         <Play :size="15" />
-      </button>
+      </BaseButton>
       <select v-model="choice" :data-test="id" :aria-label="$t(labelKey)" @change="onPick">
         <option :value="SOUND_OFF">{{ $t('settings.sounds.off') }}</option>
         <option v-for="s in SOUNDS" :key="s" :value="s">{{ $t(`settings.sounds.${s}`) }}</option>

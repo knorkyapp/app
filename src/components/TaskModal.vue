@@ -17,6 +17,7 @@ import TaskTitleInput from './task/TaskTitleInput.vue'
 import TaskTypeControl from './task/TaskTypeControl.vue'
 import SelectPill from './SelectPill.vue'
 import AppDialog from './ui/AppDialog.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const props = defineProps<{
   clients: Client[]
@@ -196,15 +197,15 @@ function submit() {
             @blur="newName.trim() === '' && cancelCreating('project')"
           />
         </div>
-        <button
-          type="button"
+        <BaseButton
+          variant="plain"
           class="close"
           data-test="task-close"
           :title="$t('common.close')"
           @click="emit('close')"
         >
           <X :size="16" />
-        </button>
+        </BaseButton>
       </div>
 
       <TaskTitleInput ref="titleField" v-model="title" :ghost="ghost" @keydown="onTitleKeydown" />
@@ -223,15 +224,15 @@ function submit() {
       <div class="footer">
         <TaskTypeControl v-if="!timedOnly" v-model="taskType" name="task-type" />
         <span class="hint">{{ $t('task.enterToCreate') }}</span>
-        <button
-          type="button"
+        <BaseButton
+          variant="plain"
           class="create"
           data-test="task-create"
           :disabled="!canCreate"
           @click="submit"
         >
           {{ $t('common.create') }}
-        </button>
+        </BaseButton>
       </div>
     </div>
   </AppDialog>

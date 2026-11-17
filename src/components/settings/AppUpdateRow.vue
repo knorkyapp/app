@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useUpdateStore } from '@/stores/update'
 import SettingRow from '@/components/settings/SettingRow.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // Desktop only (the page shows it under isTauri): the running version, a
 // check on request, the download of an announced version, and the restart
@@ -27,26 +28,24 @@ const result = computed(() => {
       <span class="muted" data-test="update-version">
         {{ $t('update.version', { version: updates.currentVersion ?? '…' }) }}
       </span>
-      <button
+      <BaseButton
         v-if="updates.view.state === 'ready'"
-        type="button"
+        variant="primary"
         data-test="update-restart"
         @click="updates.install()"
       >
         {{ $t('update.restart') }}
-      </button>
-      <button
+      </BaseButton>
+      <BaseButton
         v-if="updates.view.state === 'available'"
-        type="button"
+        variant="primary"
         data-test="update-download"
         @click="updates.download()"
       >
         {{ $t('update.download') }}
-      </button>
-      <button
+      </BaseButton>
+      <BaseButton
         v-if="updates.view.state !== 'ready'"
-        type="button"
-        class="secondary"
         data-test="update-check"
         :disabled="
           updates.checking || (updates.view.state !== 'idle' && updates.view.state !== 'available')
@@ -54,7 +53,7 @@ const result = computed(() => {
         @click="updates.check(true)"
       >
         {{ updates.checking ? $t('update.checking') : $t('update.check') }}
-      </button>
+      </BaseButton>
       <span v-if="result" class="muted small" role="status" data-test="update-result">
         {{ result }}
       </span>

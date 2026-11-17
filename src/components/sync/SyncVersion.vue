@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useSettingsStore } from '@/stores/settings'
 import { APP_VERSION } from '@/config/version'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // The app's version at the foot of the sync details. Clicked seven times in
 // a row, it unlocks expert mode and turns it on, as a phone's build number
@@ -38,9 +39,9 @@ function click() {
 
 <template>
   <footer class="version">
-    <button type="button" class="tap" data-test="sync-version" @click="click">
+    <BaseButton variant="plain" class="tap" data-test="sync-version" @click="click">
       {{ $t('syncPanel.version', { version: APP_VERSION }) }}
-    </button>
+    </BaseButton>
     <p
       v-if="clicks > 0 && (unlocked || left <= SHOW_FROM)"
       class="note"

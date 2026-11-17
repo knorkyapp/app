@@ -9,6 +9,7 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import TagColorSwatches from '@/components/TagColorSwatches.vue'
 import { useTagCreate } from '@/composables/useTagCreate'
 import type { Tag } from '@/domain/types'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const { t } = useI18n()
 const tags = useTagsStore()
@@ -87,9 +88,9 @@ async function confirmDelete() {
         :placeholder="$t('tags.namePlaceholder')"
         @keyup.enter="createTag"
       />
-      <button type="button" data-test="tag-create" @click="createTag">
+      <BaseButton variant="primary" data-test="tag-create" @click="createTag">
         {{ $t('tags.add') }}
-      </button>
+      </BaseButton>
     </div>
     <p v-if="formError" class="error" data-test="tag-error">{{ formError }}</p>
 
@@ -102,22 +103,20 @@ async function confirmDelete() {
       >
         <span class="dot" :style="{ background: tag.color }" />
         <span class="tag-name">{{ tag.name }}</span>
-        <button
-          type="button"
-          class="secondary"
+        <BaseButton
           :data-test="tag.archived ? `tag-unarchive-${tag.id}` : `tag-archive-${tag.id}`"
           @click="toggleArchive(tag)"
         >
           {{ tag.archived ? $t('tags.unarchive') : $t('tags.archive') }}
-        </button>
-        <button
-          type="button"
-          class="ghost danger-text-btn"
+        </BaseButton>
+        <BaseButton
+          variant="ghost"
+          class="danger-text-btn"
           :data-test="`tag-delete-${tag.id}`"
           @click="askDelete(tag)"
         >
           {{ $t('tags.delete') }}
-        </button>
+        </BaseButton>
       </li>
     </ul>
     <p v-else class="muted" data-test="tags-empty">{{ $t('tags.empty') }}</p>

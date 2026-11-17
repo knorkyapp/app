@@ -10,6 +10,7 @@ import { useToastsStore } from '@/stores/toasts'
 import { useWorkspacesStore } from '@/stores/workspaces'
 import { effectiveCurrency } from '@/utils/report/rate'
 import { isPlanLimitError } from '@/capabilities/planLimitError'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // The task's own hourly rate. A task takes its project's or client's rate when
 // it is created (storage/sql/tasks.ts), so a later change there leaves the
@@ -114,15 +115,15 @@ const differs = computed(
         {{
           $t(`taskInfo.rateFrom.${inherited.from}`, { rate: fmt.money(inherited.cents, currency) })
         }}
-        <button
+        <BaseButton
           v-if="differs"
-          type="button"
+          variant="plain"
           class="link"
           data-test="task-rate-use-default"
           @click="save(inherited.cents)"
         >
           {{ $t('taskInfo.rateUseDefault') }}
-        </button>
+        </BaseButton>
       </template>
       <template v-else>{{ $t('taskInfo.rateNone') }}</template>
     </p>

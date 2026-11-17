@@ -8,6 +8,7 @@ import {
   toWholeMinutes,
   type DurationProblem,
 } from '@/utils/durationInput'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // One free-text field for worked time, on every device (docs/duration-input.md).
 // v-model holds whole minutes, in ms, or null while the text is empty or not a
@@ -142,8 +143,8 @@ function clear() {
         @keydown.up="step($event, 1)"
         @keydown.down="step($event, -1)"
       />
-      <button
-        type="button"
+      <BaseButton
+        variant="plain"
         class="keyboard"
         :aria-label="fullKeyboard ? $t('durationInput.keypad') : $t('durationInput.keyboard')"
         :disabled="disabled"
@@ -151,7 +152,7 @@ function clear() {
         @click="switchKeyboard"
       >
         {{ fullKeyboard ? '123' : 'ABC' }}
-      </button>
+      </BaseButton>
       <span :id="`${id}-said`" class="said" aria-live="polite" data-test="duration-said">
         {{ understood }}
       </span>
@@ -159,26 +160,26 @@ function clear() {
     <p v-if="error" :id="`${id}-hint`" class="error" data-test="duration-error">{{ error }}</p>
     <p v-else :id="`${id}-hint`" class="hint">{{ $t('durationInput.hint') }}</p>
     <div class="chips">
-      <button
+      <BaseButton
         v-for="ms in CHIPS"
         :key="ms"
-        type="button"
+        variant="plain"
         class="chip"
         :disabled="disabled"
         data-test="duration-chip"
         @click="add(ms)"
       >
         +{{ spoken(ms) }}
-      </button>
-      <button
-        type="button"
+      </BaseButton>
+      <BaseButton
+        variant="plain"
         class="chip"
         :disabled="disabled"
         data-test="duration-clear"
         @click="clear"
       >
         {{ $t('durationInput.clear') }}
-      </button>
+      </BaseButton>
     </div>
   </div>
 </template>

@@ -14,6 +14,7 @@ import { useFormat } from '@/composables/useFormat'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
 import { isDefaultProject } from '@/domain/defaultProject'
 import type { TimeEntry } from '@/domain/types'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -85,10 +86,10 @@ function edit(e: Event, id: string) {
   <section class="page stack">
     <div class="head">
       <h1>{{ $t('nav.clients') }}</h1>
-      <button data-test="add-client" @click="router.push('/clients/new')">
+      <BaseButton variant="primary" data-test="add-client" @click="router.push('/clients/new')">
         <Plus :size="16" />
         {{ $t('client.add') }}
-      </button>
+      </BaseButton>
     </div>
 
     <p v-if="list.length === 0" class="card muted" data-test="clients-empty">
@@ -107,14 +108,14 @@ function edit(e: Event, id: string) {
       >
         <span class="dot" :style="{ background: c.color }">{{ c.icon }}</span>
         <div class="meta">
-          <button
-            type="button"
+          <BaseButton
+            variant="plain"
             class="name"
             :data-test="`open-client-${c.id}`"
             @click.stop="open(c.id)"
           >
             {{ c.name }}
-          </button>
+          </BaseButton>
           <span class="sub muted">
             {{ $t('client.projects', projectCountByClient.get(c.id) ?? 0) }}
           </span>
@@ -123,7 +124,8 @@ function edit(e: Event, id: string) {
           <span class="tracked-val">{{ fmt.duration(trackedByClient.get(c.id) ?? 0) }}</span>
           <span class="tracked-lbl muted">{{ $t('client.tracked') }}</span>
         </div>
-        <button
+        <BaseButton
+          variant="plain"
           class="edit-btn"
           :data-test="`edit-client-${c.id}`"
           :title="$t('client.edit')"
@@ -131,7 +133,7 @@ function edit(e: Event, id: string) {
           @click="edit($event, c.id)"
         >
           <Pencil :size="15" />
-        </button>
+        </BaseButton>
       </li>
     </ul>
   </section>

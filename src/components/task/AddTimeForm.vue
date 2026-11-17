@@ -8,6 +8,7 @@ import { manualEntryRange } from '@/utils/manualEntry'
 import DurationInput from '@/components/DurationInput.vue'
 import { clockNow } from '@/utils/clock'
 import { usePlanStore } from '@/stores/plan'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // Time worked without the timer, added for any day: the day and how long.
 // Where on that day's clock it lands is manualEntryRange's call.
@@ -61,12 +62,17 @@ async function add() {
       autofocus
     />
     <div class="actions">
-      <button type="button" class="secondary" data-test="add-time-cancel" @click="emit('cancel')">
+      <BaseButton data-test="add-time-cancel" @click="emit('cancel')">
         {{ $t('common.cancel') }}
-      </button>
-      <button type="submit" :disabled="saving || !range" data-test="add-time-save">
+      </BaseButton>
+      <BaseButton
+        variant="primary"
+        type="submit"
+        :disabled="saving || !range"
+        data-test="add-time-save"
+      >
         {{ $t('taskInfo.addTime') }}
-      </button>
+      </BaseButton>
     </div>
   </form>
 </template>

@@ -5,6 +5,7 @@ import { APP_NAME } from '@/config/app'
 import ShareBrand from './ShareBrand.vue'
 import GuestTodos from './GuestTodos.vue'
 import { useGuestPage, type GuestTask } from './useGuestPage'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // What a guest sees from a project link: the project's to-dos, a field to
 // add one, and a checkbox on each; a to-do opens its details, read only. The
@@ -71,9 +72,9 @@ const retitle = (task: GuestTask, title: string) => change(task, () => rename(ta
     </div>
     <div v-else-if="state === 'failed'" class="card notice" data-test="share-failed">
       <p>{{ $t('share.failed') }}</p>
-      <button type="button" class="secondary" data-test="share-retry" @click="load()">
+      <BaseButton data-test="share-retry" @click="load()">
         {{ $t('share.retry') }}
-      </button>
+      </BaseButton>
     </div>
 
     <template v-else-if="view">
@@ -97,14 +98,15 @@ const retitle = (task: GuestTask, title: string) => change(task, () => rename(ta
             :placeholder="$t('share.guest.newTodoPlaceholder')"
             data-test="guest-new"
           />
-          <button
+          <BaseButton
+            variant="plain"
             type="submit"
             class="cta"
             :disabled="!title.trim() || adding"
             data-test="guest-add"
           >
             {{ $t('share.guest.add') }}
-          </button>
+          </BaseButton>
         </div>
         <p v-if="problem" class="error" role="alert" data-test="guest-problem">{{ problem }}</p>
       </form>

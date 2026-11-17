@@ -10,6 +10,7 @@ import SyncFacts from './SyncFacts.vue'
 import SyncQueueTable from './SyncQueueTable.vue'
 import SyncTimeline from './SyncTimeline.vue'
 import SyncServerCheck from './SyncServerCheck.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // Every detail the app knows about sync on this device, for developers:
 // read again every few seconds while it is open.
@@ -34,14 +35,14 @@ function copyReport() {
   <div class="expert" data-test="sync-expert">
     <p class="hint">{{ $t('syncPanel.expertHint') }}</p>
     <div class="tools">
-      <button class="with-icon" data-test="sync-copy" @click="copyReport">
+      <BaseButton variant="primary" data-test="sync-copy" @click="copyReport">
         <component :is="copied ? Check : Copy" :size="15" aria-hidden="true" />
         {{ copied ? $t('syncPanel.copied') : $t('syncPanel.copy') }}
-      </button>
-      <button class="secondary with-icon" data-test="sync-refresh" @click="refresh">
+      </BaseButton>
+      <BaseButton data-test="sync-refresh" @click="refresh">
         <RefreshCw :size="15" aria-hidden="true" />
         {{ $t('syncPanel.refresh') }}
-      </button>
+      </BaseButton>
     </div>
     <p class="hint small">{{ $t('syncPanel.copyHint') }}</p>
 

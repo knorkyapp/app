@@ -113,7 +113,7 @@ describe('IdleDialog', () => {
   })
 
   const primary = (w: ReturnType<typeof mountAttached>) =>
-    w.findAll('.choice:not(.secondary)').map((b) => b.attributes('data-test'))
+    w.findAll('.choice:not(.muted)').map((b) => b.attributes('data-test'))
 
   it('suggests a break after a short spell, and not working after hours away', () => {
     withBreaks()

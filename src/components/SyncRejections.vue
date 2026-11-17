@@ -17,6 +17,7 @@ import { createLogger } from '@/utils/log'
 import { usePlanStore } from '@/stores/plan'
 import { PLAN_REFUSED } from '@/capabilities/restorePlanRefusals'
 import { openExternal } from '@/utils/openExternal'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const log = createLogger('sync')
 
@@ -124,33 +125,33 @@ function restoreError(e: unknown): string {
         </div>
         <span class="row-actions">
           <CopyButton :text="row.details" :label="$t('sync.rejections.copy')" />
-          <button
+          <BaseButton
             v-if="row.planRefused && plan.limited && plan.upgradeUrl"
-            type="button"
+            variant="plain"
             class="small"
             data-test="rejection-upgrade"
             @click="upgrade"
           >
             {{ $t('plan.upgrade') }}
-          </button>
-          <button
+          </BaseButton>
+          <BaseButton
             v-else-if="row.restorable"
-            type="button"
+            variant="plain"
             class="small"
             data-test="rejection-restore"
             :disabled="restoring !== null"
             @click="restore(row.id)"
           >
             {{ $t('sync.rejections.restore') }}
-          </button>
-          <button
-            type="button"
-            class="outline small"
+          </BaseButton>
+          <BaseButton
+            variant="outline"
+            class="small"
             data-test="rejection-dismiss"
             @click="dismiss(row.ids)"
           >
             {{ $t('sync.rejections.dismiss') }}
-          </button>
+          </BaseButton>
         </span>
       </li>
     </ul>

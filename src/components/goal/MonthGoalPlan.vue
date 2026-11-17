@@ -13,6 +13,7 @@ import MonthGoalGrid from './MonthGoalGrid.vue'
 import MonthGoalStats from './MonthGoalStats.vue'
 import GoalHoursSlider from './GoalHoursSlider.vue'
 import type { ClientGoal } from '@/domain/types'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // The expanded card's month: one heading that says which month and which
 // goal, the numbers that answer "where am I", then the calendar they came
@@ -109,8 +110,8 @@ const swipe = useSwipe(swipeArea, () => ({
     <div class="sec-head">
       <span class="month-nav">
         <span class="goal-title">{{ $t('goal.monthLabel') }}</span>
-        <button
-          type="button"
+        <BaseButton
+          variant="plain"
           class="nav-btn"
           :disabled="!nav.canBack.value"
           :aria-label="$t('goal.monthBack')"
@@ -119,9 +120,9 @@ const swipe = useSwipe(swipeArea, () => ({
           @click="nav.back"
         >
           <ChevronLeft :size="14" />
-        </button>
-        <button
-          type="button"
+        </BaseButton>
+        <BaseButton
+          variant="plain"
           class="nav-btn"
           :disabled="!nav.canForward.value"
           :aria-label="$t('goal.monthForward')"
@@ -130,9 +131,9 @@ const swipe = useSwipe(swipeArea, () => ({
           @click="nav.forward"
         >
           <ChevronRight :size="14" />
-        </button>
-        <button
-          type="button"
+        </BaseButton>
+        <BaseButton
+          variant="plain"
           class="nav-btn"
           :disabled="nav.isCurrent.value"
           :aria-label="$t('goal.monthToCurrent')"
@@ -141,7 +142,7 @@ const swipe = useSwipe(swipeArea, () => ({
           @click="nav.toCurrent"
         >
           <ChevronsRight :size="14" />
-        </button>
+        </BaseButton>
         <span class="sec-month" data-test="goal-month-name" aria-live="polite">{{
           monthTitle
         }}</span>

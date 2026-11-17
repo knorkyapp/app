@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { usePlanStore } from '@/stores/plan'
 import { openExternal } from '@/utils/openExternal'
 import SettingRow from '@/components/settings/SettingRow.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // Settings → Account: the account's plan as the server names it, with the
 // way to change it. Limited, that is the upgrade page; otherwise managing the
@@ -32,24 +33,17 @@ const link = computed(() =>
     <span class="plan-name" data-test="account-plan-name">{{
       plan.label ?? $t('plan.unnamed')
     }}</span>
-    <button
-      type="button"
-      class="secondary"
-      data-test="account-plan-check"
-      :disabled="plan.checking"
-      @click="plan.check()"
-    >
+    <BaseButton data-test="account-plan-check" :disabled="plan.checking" @click="plan.check()">
       {{ $t('plan.checkAgain') }}
-    </button>
-    <button
+    </BaseButton>
+    <BaseButton
       v-if="link"
-      type="button"
-      :class="{ secondary: !link.primary }"
+      :variant="link.primary ? 'primary' : 'secondary'"
       data-test="account-plan-link"
       @click="openExternal(link.url)"
     >
       {{ $t(link.key) }}
-    </button>
+    </BaseButton>
   </SettingRow>
 </template>
 

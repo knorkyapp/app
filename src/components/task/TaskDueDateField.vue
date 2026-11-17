@@ -7,6 +7,7 @@ import { useTasksStore } from '@/stores/tasks'
 import { useToastsStore } from '@/stores/toasts'
 import { isDueDate } from '@/utils/dueDate'
 import { isPlanLimitError } from '@/capabilities/planLimitError'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // The day a task is due, in its details: the browser's own date picker, and
 // a button that takes the date away. A date does not move the task in a list.
@@ -57,9 +58,9 @@ function onChange() {
         data-test="task-due-date"
         @change="onChange"
       />
-      <button
+      <BaseButton
         v-if="task.dueDate"
-        type="button"
+        variant="plain"
         class="due-clear"
         data-test="task-due-clear"
         :title="$t('taskInfo.clearDueDate')"
@@ -67,7 +68,7 @@ function onChange() {
         @click="save(null)"
       >
         <X :size="14" />
-      </button>
+      </BaseButton>
     </span>
   </div>
 </template>

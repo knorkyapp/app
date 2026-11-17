@@ -3,6 +3,7 @@ import { nextTick, onMounted, ref } from 'vue'
 import { Check, X } from '@lucide/vue'
 import { useTagCreate } from '@/composables/useTagCreate'
 import TagColorSwatches from '@/components/TagColorSwatches.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // Makes a tag from the task side. Settings owns the tag list, but a tag is
 // almost always wanted while looking at the task that needs it, and walking to
@@ -50,8 +51,8 @@ async function submitCreate() {
            the narrow drawer, where the words pushed the name onto a line of
            its own. Their names stay, for the tooltip and screen readers. -->
       <div class="actions">
-        <button
-          type="button"
+        <BaseButton
+          variant="plain"
           class="icon-btn confirm"
           data-test="tag-create-submit"
           :disabled="saving"
@@ -60,17 +61,17 @@ async function submitCreate() {
           @click="submitCreate"
         >
           <Check :size="16" :stroke-width="2.5" />
-        </button>
-        <button
-          type="button"
-          class="icon-btn ghost"
+        </BaseButton>
+        <BaseButton
+          variant="ghost"
+          class="icon-btn"
           data-test="tag-create-cancel"
           :aria-label="$t('common.cancel')"
           :title="$t('common.cancel')"
           @click="emit('cancel')"
         >
           <X :size="16" />
-        </button>
+        </BaseButton>
       </div>
     </div>
     <p v-if="createError" class="error" data-test="tag-create-error">{{ createError }}</p>

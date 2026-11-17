@@ -5,6 +5,7 @@ import { useViewStore } from '@/stores/view'
 import { computed } from 'vue'
 import type { Project } from '@/domain/types'
 import { isDefaultProject } from '@/domain/defaultProject'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // The tasks page's project pills: "All" and one per project of the scope, a
 // button to add a project, and the in-page filter at the end of the row.
@@ -22,20 +23,20 @@ const view = useViewStore()
 
 <template>
   <div class="tabs">
-    <button
-      type="button"
+    <BaseButton
+      variant="plain"
       class="tab"
       :class="{ active: view.selectedProjectId === 'all' }"
       :aria-pressed="view.selectedProjectId === 'all'"
       @click="view.selectProject('all')"
     >
       {{ $t('common.all') }}
-    </button>
+    </BaseButton>
     <!-- The pencil is the pill's sibling, not its child: a button inside a
          button cannot be reached by keyboard or read by a screen reader. -->
     <span v-for="p in pills" :key="p.id" class="tab-group">
-      <button
-        type="button"
+      <BaseButton
+        variant="plain"
         class="tab"
         :class="{ active: view.selectedProjectId === p.id }"
         :aria-pressed="view.selectedProjectId === p.id"
@@ -43,10 +44,10 @@ const view = useViewStore()
       >
         <span class="dot" :style="{ background: p.color }" />
         <span class="tab-name">{{ isDefaultProject(p) ? $t('task.noProject') : p.name }}</span>
-      </button>
-      <button
+      </BaseButton>
+      <BaseButton
         v-if="view.selectedProjectId === p.id && !isDefaultProject(p)"
-        type="button"
+        variant="plain"
         class="tab-edit"
         :data-test="`edit-project-${p.id}`"
         :title="$t('tasks.editProject')"
@@ -54,14 +55,15 @@ const view = useViewStore()
         @click="emit('edit-project', p)"
       >
         <Pencil :size="13" />
-      </button>
+      </BaseButton>
     </span>
 
     <!-- Adding a project extends this very list, so it sits at its end and
          wraps along with it. Dashed, not solid: the pills beside it are
          filters you select, this one is an action. -->
-    <button
+    <BaseButton
       v-if="view.selectedClientId"
+      variant="plain"
       class="tab-add"
       data-test="add-project"
       :title="$t('tasks.newProject')"
@@ -70,7 +72,7 @@ const view = useViewStore()
     >
       <Plus :size="14" />
       {{ $t('tasks.addProject') }}
-    </button>
+    </BaseButton>
 
     <!-- At the end of the project pills: the filter narrows what those pills
          scope, so it belongs on their row. -->

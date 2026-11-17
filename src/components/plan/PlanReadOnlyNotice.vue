@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { usePlanStore } from '@/stores/plan'
 import { useViewStore } from '@/stores/view'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 /**
  * Says so when what is open is read-only on the account's plan (moment 3 of
@@ -32,15 +33,13 @@ const readOnly = computed(() => {
       <strong>{{ $t('plan.readOnly') }}</strong>
       <span class="muted">{{ $t('plan.readOnlyHint') }}</span>
     </div>
-    <button
+    <BaseButton
       v-if="plan.upgradeUrl"
-      type="button"
-      class="secondary"
       data-test="plan-read-only-upgrade"
       @click="plan.askUpgrade('read-only')"
     >
       {{ $t('plan.upgrade') }}
-    </button>
+    </BaseButton>
   </div>
 </template>
 

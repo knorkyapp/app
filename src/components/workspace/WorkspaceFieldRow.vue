@@ -7,6 +7,7 @@ import { useTaskFieldsStore } from '@/stores/taskFields'
 import { useToastsStore } from '@/stores/toasts'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import FieldOptionsEditor from './FieldOptionsEditor.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // One of the workspace's task fields: its name (saved when left), its type
 // (fixed once made, so shown, not offered), its place in the order, and for
@@ -63,8 +64,8 @@ function remove() {
         @keydown.enter="($event.target as HTMLInputElement).blur()"
       />
       <div class="actions">
-        <button
-          type="button"
+        <BaseButton
+          variant="plain"
           class="icon"
           data-test="field-up"
           :disabled="first"
@@ -73,9 +74,9 @@ function remove() {
           @click="attempt(() => store.move(field.id, 'up'))"
         >
           <ChevronUp :size="16" />
-        </button>
-        <button
-          type="button"
+        </BaseButton>
+        <BaseButton
+          variant="plain"
           class="icon"
           data-test="field-down"
           :disabled="last"
@@ -84,9 +85,9 @@ function remove() {
           @click="attempt(() => store.move(field.id, 'down'))"
         >
           <ChevronDown :size="16" />
-        </button>
-        <button
-          type="button"
+        </BaseButton>
+        <BaseButton
+          variant="plain"
           class="icon danger"
           data-test="field-delete"
           :title="$t('taskFields.deleteAria', { name: field.label })"
@@ -94,7 +95,7 @@ function remove() {
           @click="confirming = true"
         >
           <Trash2 :size="15" />
-        </button>
+        </BaseButton>
       </div>
     </div>
     <span class="type" data-test="field-type">{{ $t(`taskFields.type.${field.type}`) }}</span>

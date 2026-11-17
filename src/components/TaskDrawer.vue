@@ -5,6 +5,7 @@ import type { Task } from '@/domain/types'
 import TaskDetails from '@/components/TaskDetails.vue'
 import AppSheet from '@/components/ui/AppSheet.vue'
 import { useBackCloses } from '@/composables/useBackCloses'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const props = defineProps<{ task: Task }>()
 // `timeChanged`: time was added, edited or deleted in the drawer, so a page
@@ -32,7 +33,8 @@ function openFull() {
     @close="emit('close')"
   >
     <header class="drawer-head">
-      <button
+      <BaseButton
+        variant="plain"
         class="icon"
         :title="$t('taskInfo.openFull')"
         :aria-label="$t('taskInfo.openFull')"
@@ -40,8 +42,9 @@ function openFull() {
         @click="openFull"
       >
         <SquareArrowOutUpRight :size="16" />
-      </button>
-      <button
+      </BaseButton>
+      <BaseButton
+        variant="plain"
         class="icon"
         :title="$t('common.close')"
         :aria-label="$t('common.close')"
@@ -49,7 +52,7 @@ function openFull() {
         @click="emit('close')"
       >
         <X :size="18" />
-      </button>
+      </BaseButton>
     </header>
 
     <TaskDetails :task="task" @deleted="emit('close')" @time-changed="emit('timeChanged')" />

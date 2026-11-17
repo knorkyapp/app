@@ -22,6 +22,7 @@ import { refreshAfterTimeEdit } from '@/composables/refreshAfterTimeEdit'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
 import type { DayNode } from '@/utils/activityTree'
 import ReportsSkeleton from '@/components/reports/ReportsSkeleton.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // What to add up: a workspace, client and/or project, or everything.
 const props = defineProps<{ scope: ReportScope }>()
@@ -164,14 +165,14 @@ clients.loadAll()
             :daily-ms="daily"
             @add-time="openAddTime"
           />
-          <button
-            type="button"
+          <BaseButton
+            variant="plain"
             class="text-link full-cal-link"
             data-test="open-full-calendar"
             @click="goFullCalendar"
           >
             {{ $t('dashboard.fullCalendar') }}
-          </button>
+          </BaseButton>
         </TabsContent>
       </TabsRoot>
 
@@ -181,9 +182,14 @@ clients.loadAll()
       <div class="card stack">
         <div class="activity-head">
           <h2 class="activity-title">{{ $t('dashboard.breakdown') }}</h2>
-          <button type="button" class="text-link" data-test="open-detailed" @click="openDetailed">
+          <BaseButton
+            variant="plain"
+            class="text-link"
+            data-test="open-detailed"
+            @click="openDetailed"
+          >
             {{ $t('reports.detailed') }}
-          </button>
+          </BaseButton>
         </div>
         <ActivityBreakdown
           :daily="daily"

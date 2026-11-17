@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useSettingsStore } from '@/stores/settings'
 import { useFormat } from '@/composables/useFormat'
 import type { DayNode } from '@/utils/activityTree'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const props = defineProps<{ day: DayNode; onDayClick: (day: DayNode) => void }>()
 const settings = useSettingsStore()
@@ -16,10 +17,10 @@ const label = computed(() => {
 </script>
 
 <template>
-  <button type="button" class="day-row" data-test="day-row" @click="onDayClick(day)">
+  <BaseButton variant="plain" class="day-row" data-test="day-row" @click="onDayClick(day)">
     <span class="label">{{ label }}</span>
     <span class="total" data-test="day-total">{{ fmt.duration(day.ms) }}</span>
-  </button>
+  </BaseButton>
 </template>
 
 <style scoped>

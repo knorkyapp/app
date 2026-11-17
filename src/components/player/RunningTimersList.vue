@@ -6,6 +6,7 @@ import { useTimerControls } from '@/composables/useTimerControls'
 import ElsewhereMark from './ElsewhereMark.vue'
 import LiveClock from '@/components/LiveClock.vue'
 import StopIcon from '@/components/icons/StopIcon.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // The upper half of the player's popup: each running timer with its clock
 // and a stop, then Stop all when there is more than one. The recent tasks
@@ -43,12 +44,15 @@ async function stopEverything() {
     </p>
     <ul>
       <li v-for="e in timer.runningEntries" :key="e.id">
-        <button class="pop-name" @click="emit('open', e.taskId)">{{ titleFor(e.taskId) }}</button>
+        <BaseButton variant="plain" class="pop-name" @click="emit('open', e.taskId)">{{
+          titleFor(e.taskId)
+        }}</BaseButton>
         <ElsewhereMark v-if="runsElsewhere(e)" :entry="e" />
         <span class="pop-clock"><LiveClock :ms="timer.liveCreditedFor(e.id, now)" /></span>
         <!-- Stop works from any device on purpose (see timer store's stop());
              only writing the duration is owner-only, so no edit control lives here. -->
-        <button
+        <BaseButton
+          variant="plain"
           class="pop-btn"
           data-test="running-stop"
           :title="$t('top.stopTimer')"
@@ -56,17 +60,18 @@ async function stopEverything() {
           @click="stopOne(e.id)"
         >
           <StopIcon :size="18" />
-        </button>
+        </BaseButton>
       </li>
     </ul>
-    <button
+    <BaseButton
       v-if="timer.runningEntries.length > 1"
+      variant="plain"
       class="stop-all"
       data-test="stop-all"
       @click="stopEverything"
     >
       {{ $t('top.stopAll') }}
-    </button>
+    </BaseButton>
   </div>
 </template>
 

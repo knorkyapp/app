@@ -7,6 +7,7 @@ import SyncPendingDialog from '@/components/SyncPendingDialog.vue'
 import DangerRow from '@/components/danger/DangerRow.vue'
 import { useAccountStore } from '@/stores/account'
 import { deleteAccountData, WaitingChangesError } from '@/composables/useAccountDataWipe'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const { t } = useI18n()
 // Signed in, this device's data is the account's: deleting it means deleting
@@ -100,14 +101,14 @@ async function rebuildDatabase(force = false) {
       :title="accountWide ? $t('settings.dropAccountData') : $t('settings.dropAllData')"
       :hint="accountWide ? $t('settings.dropAccountDataDesc') : $t('settings.dropAllDataDesc')"
     >
-      <button
+      <BaseButton
         v-if="!confirmingWipe"
-        class="danger-btn"
+        variant="danger"
         data-test="drop-data"
         @click="confirmingWipe = true"
       >
         {{ accountWide ? $t('settings.dropAccountData') : $t('settings.dropAllData') }}
-      </button>
+      </BaseButton>
     </DangerRow>
 
     <div v-if="confirmingWipe" class="confirm stack">
@@ -123,17 +124,17 @@ async function rebuildDatabase(force = false) {
       </label>
       <p v-if="wipeError" class="muted small wipe-error" data-test="drop-error">{{ wipeError }}</p>
       <div class="row confirm-actions">
-        <button class="secondary" data-test="drop-cancel" @click="cancelWipe">
+        <BaseButton data-test="drop-cancel" @click="cancelWipe">
           {{ $t('common.cancel') }}
-        </button>
-        <button
-          class="danger-btn"
+        </BaseButton>
+        <BaseButton
+          variant="danger"
           data-test="drop-confirm"
           :disabled="!canWipe || wiping"
           @click="dropAllData"
         >
           {{ $t('settings.confirmDrop') }}
-        </button>
+        </BaseButton>
       </div>
     </div>
 
@@ -145,30 +146,30 @@ async function rebuildDatabase(force = false) {
       :title="$t('settings.rebuildDb')"
       :hint="$t('settings.rebuildDbDesc')"
     >
-      <button
+      <BaseButton
         v-if="!confirmingRebuild"
-        class="danger-btn"
+        variant="danger"
         data-test="rebuild-db"
         @click="confirmingRebuild = true"
       >
         {{ $t('settings.rebuildDb') }}
-      </button>
+      </BaseButton>
     </DangerRow>
 
     <div v-if="isDev && confirmingRebuild" class="confirm stack">
       <p class="muted small">{{ $t('settings.rebuildDbConfirm') }}</p>
       <div class="row confirm-actions">
-        <button class="secondary" data-test="rebuild-cancel" @click="confirmingRebuild = false">
+        <BaseButton data-test="rebuild-cancel" @click="confirmingRebuild = false">
           {{ $t('common.cancel') }}
-        </button>
-        <button
-          class="danger-btn"
+        </BaseButton>
+        <BaseButton
+          variant="danger"
           data-test="rebuild-confirm"
           :disabled="rebuilding"
           @click="rebuildDatabase()"
         >
           {{ $t('settings.rebuildDb') }}
-        </button>
+        </BaseButton>
       </div>
       <p v-if="rebuildError" class="muted small wipe-error" data-test="rebuild-error">
         {{ rebuildError }}

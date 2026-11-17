@@ -5,6 +5,7 @@ import { useSettingsStore } from '@/stores/settings'
 import { useFormat } from '@/composables/useFormat'
 import type { MonthNode, DayNode } from '@/utils/activityTree'
 import WeekGroup from './WeekGroup.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const props = defineProps<{
   month: MonthNode
@@ -29,8 +30,8 @@ const label = computed(() =>
 <template>
   <div class="month-group">
     <div class="header" :class="{ open }">
-      <button
-        type="button"
+      <BaseButton
+        variant="plain"
         class="row toggle"
         :aria-expanded="open"
         data-test="month-header"
@@ -39,9 +40,9 @@ const label = computed(() =>
         <ChevronRight class="chevron" :size="16" />
         <span class="label">{{ label }}</span>
         <span class="total">{{ fmt.duration(month.ms) }}</span>
-      </button>
-      <button
-        type="button"
+      </BaseButton>
+      <BaseButton
+        variant="plain"
         class="report-btn"
         :title="$t('dashboard.monthReport')"
         :aria-label="$t('dashboard.monthReport')"
@@ -49,7 +50,7 @@ const label = computed(() =>
         @click="onMonthReport(month.key)"
       >
         <Table :size="15" />
-      </button>
+      </BaseButton>
     </div>
     <div v-if="open" class="weeks">
       <WeekGroup

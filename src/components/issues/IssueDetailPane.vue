@@ -6,6 +6,7 @@ import type { LinkRefusal } from '@/composables/useLinkRefusal'
 import IssueDetailView from './IssueDetail.vue'
 import LinkRefusalNote from './LinkRefusalNote.vue'
 import ProjectSelect from './ProjectSelect.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 /** One issue in the Issues panel: what can be done with it, then the issue. */
 defineProps<{
@@ -27,9 +28,9 @@ const emit = defineEmits<{ retry: []; add: []; open: [] }>()
 <template>
   <p v-if="errorMessage" class="error" data-test="issue-detail-error">
     {{ errorMessage }}
-    <button type="button" class="ghost" data-test="issue-detail-retry" @click="emit('retry')">
+    <BaseButton variant="outline" data-test="issue-detail-retry" @click="emit('retry')">
       {{ $t('issues.retry') }}
-    </button>
+    </BaseButton>
   </p>
   <p v-else-if="loading" class="muted" data-test="issue-detail-loading">…</p>
   <p v-else-if="missing" class="muted" data-test="issue-detail-missing">
@@ -45,8 +46,8 @@ const emit = defineEmits<{ retry: []; add: []; open: [] }>()
            has nowhere to put a second copy -->
       <template v-if="!linkedTaskId">
         <ProjectSelect v-model="projectId" :projects="projects" />
-        <button
-          type="button"
+        <BaseButton
+          variant="plain"
           class="add-btn"
           data-test="detail-add"
           :disabled="adding || projectId === ''"
@@ -55,7 +56,7 @@ const emit = defineEmits<{ retry: []; add: []; open: [] }>()
         >
           <Plus :size="15" />
           {{ $t('issues.addToTasks') }}
-        </button>
+        </BaseButton>
       </template>
 
       <!-- already tracked: say so, and offer the task rather than a second copy -->
@@ -64,9 +65,9 @@ const emit = defineEmits<{ retry: []; add: []; open: [] }>()
           <Check :size="14" />
           {{ $t('issues.alreadyAdded') }}
         </span>
-        <button type="button" class="secondary" data-test="detail-open-task" @click="emit('open')">
+        <BaseButton data-test="detail-open-task" @click="emit('open')">
           {{ $t('issues.openTask') }}
-        </button>
+        </BaseButton>
       </div>
     </div>
 
@@ -83,11 +84,6 @@ const emit = defineEmits<{ retry: []; add: []; open: [] }>()
 </template>
 
 <style scoped>
-.ghost {
-  background: transparent;
-  border-color: var(--border);
-  color: var(--text-muted);
-}
 /* Destination and Add — one row, above the issue. Aligned to the bottom so the
    button lines up with the select rather than with the label stacked over it;
    wraps rather than squeezing at the panel's 280px minimum. */

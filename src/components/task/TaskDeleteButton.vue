@@ -9,6 +9,7 @@ import { useTasksStore } from '@/stores/tasks'
 import { useTimerStore } from '@/stores/timer'
 import { useToastsStore } from '@/stores/toasts'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // Deleting a task for good, after asking: its tracked time goes with it, on
 // every device, and the question says how much. A timer running on it, here
@@ -59,16 +60,16 @@ async function confirm() {
 </script>
 
 <template>
-  <button
-    type="button"
-    class="ghost delete"
+  <BaseButton
+    variant="ghost"
+    class="delete"
     data-test="task-delete"
     :disabled="busy"
     @click="asking = true"
   >
     <Trash2 :size="14" />
     {{ $t('taskInfo.delete') }}
-  </button>
+  </BaseButton>
   <ConfirmDialog
     v-if="asking"
     danger

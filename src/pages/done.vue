@@ -14,6 +14,7 @@ import { useFormat } from '@/composables/useFormat'
 import { CheckCheck } from '@lucide/vue'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
 import type { Task } from '@/domain/types'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const PAGE_SIZE = 50
 
@@ -223,9 +224,14 @@ function clearFilters() {
               @click="openTask(task)"
             >
               <td>
-                <button class="title-btn" data-test="done-title" @click.stop="openTask(task)">
+                <BaseButton
+                  variant="plain"
+                  class="title-btn"
+                  data-test="done-title"
+                  @click.stop="openTask(task)"
+                >
                   {{ task.title }}
-                </button>
+                </BaseButton>
               </td>
               <td v-if="showProjectColumn" class="ctx" data-test="done-project-cell">
                 {{ projectNameFor(task) }}
@@ -241,20 +247,19 @@ function clearFilters() {
         <CheckCheck :size="28" class="empty-icon" aria-hidden="true" />
         <p class="muted">{{ $t('tasks.doneEmpty') }}</p>
         <!-- only offer the reset when a filter is actually narrowing the view -->
-        <button v-if="filtered" class="secondary" data-test="done-clear" @click="clearFilters">
+        <BaseButton v-if="filtered" data-test="done-clear" @click="clearFilters">
           {{ $t('tasks.allDone') }}
-        </button>
+        </BaseButton>
       </div>
 
       <nav v-if="pageData.total > 0" class="pager" data-test="done-pager">
-        <button
-          class="secondary"
+        <BaseButton
           data-test="done-prev"
           :disabled="pageData.page <= 1"
           @click="goPage(pageData.page - 1)"
         >
           ‹ {{ $t('tasks.donePrev') }}
-        </button>
+        </BaseButton>
         <span class="muted" data-test="done-position">
           {{
             $t('tasks.donePosition', {
@@ -264,14 +269,13 @@ function clearFilters() {
             })
           }}
         </span>
-        <button
-          class="secondary"
+        <BaseButton
           data-test="done-next"
           :disabled="pageData.page >= pageData.pageCount"
           @click="goPage(pageData.page + 1)"
         >
           {{ $t('tasks.doneNext') }} ›
-        </button>
+        </BaseButton>
       </nav>
     </div>
   </section>

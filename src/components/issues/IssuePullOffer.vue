@@ -6,6 +6,7 @@ import { useTaskLinksStore } from '@/stores/taskLinks'
 import { useLinkRefusal } from '@/composables/useLinkRefusal'
 import LinkRefusalNote from '@/components/issues/LinkRefusalNote.vue'
 import { isPlanLimitError } from '@/capabilities/planLimitError'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 /**
  * Right after a GitHub issue is linked: the pull requests that mention it, to
@@ -58,8 +59,8 @@ async function link(pull: ExternalIssue): Promise<void> {
   <div v-if="pulls.length" class="pull-offer" data-test="issue-pull-offer">
     <div class="head">
       <span class="lbl">{{ $t('taskInfo.pullOffer') }}</span>
-      <button
-        type="button"
+      <BaseButton
+        variant="plain"
         class="dismiss"
         data-test="issue-pull-dismiss"
         :aria-label="$t('taskInfo.pullOfferDismiss')"
@@ -67,19 +68,19 @@ async function link(pull: ExternalIssue): Promise<void> {
         @click="emit('done')"
       >
         <X :size="14" />
-      </button>
+      </BaseButton>
     </div>
-    <button
+    <BaseButton
       v-for="pull in pulls"
       :key="pull.externalId"
-      type="button"
+      variant="plain"
       class="candidate"
       data-test="issue-pull-choice"
       @click="link(pull)"
     >
       <span class="ident">{{ pull.identifier }}</span>
       <span class="candidate-title">{{ pull.title }}</span>
-    </button>
+    </BaseButton>
     <LinkRefusalNote v-if="message" :message="message" :task-id="holderId" />
   </div>
 </template>

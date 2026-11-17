@@ -7,6 +7,7 @@ import { MAX_LINKS_PER_CLIENT, type ShareChoices, type ShareLink } from '@/integ
 import { ApiError } from '@/sync/apiClient'
 import ShareLinkForm from './ShareLinkForm.vue'
 import ShareLinkItem from './ShareLinkItem.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // A client's page in the app: the links that show them parts of their work
 // without an account, each with its own name and sections. Signed out there
@@ -97,9 +98,9 @@ onMounted(share.load)
     </p>
     <p v-else-if="state === 'error'" class="hint" data-test="client-share-error">
       {{ $t('client.share.error') }}
-      <button type="button" class="secondary" data-test="client-share-retry" @click="share.load">
+      <BaseButton data-test="client-share-retry" @click="share.load">
         {{ $t('client.share.retry') }}
-      </button>
+      </BaseButton>
     </p>
 
     <template v-else>
@@ -130,16 +131,16 @@ onMounted(share.load)
       <p v-else-if="full" class="muted hint" data-test="client-share-full">
         {{ $t('client.share.full', { max: MAX_LINKS_PER_CLIENT }) }}
       </p>
-      <button
+      <BaseButton
         v-else
-        type="button"
+        variant="plain"
         class="cta"
         data-test="client-share-new"
         :disabled="busy"
         @click="startAdding"
       >
         {{ $t('client.share.newLink') }}
-      </button>
+      </BaseButton>
 
       <p class="muted hint">{{ $t('client.share.private') }}</p>
       <p v-if="problem" class="error hint" role="alert" data-test="client-share-problem">

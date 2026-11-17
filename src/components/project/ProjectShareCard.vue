@@ -10,6 +10,7 @@ import {
 } from '@/integrations/projectShareLinks'
 import { ApiError } from '@/sync/apiClient'
 import ProjectShareLinkItem from './ProjectShareLinkItem.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // A project's page in the app: links for guests, each with the guest's name.
 // A guest sees the project's to-dos, adds new ones and ticks them done,
@@ -71,9 +72,9 @@ onMounted(share.load)
     </p>
     <p v-else-if="state === 'error'" class="hint" data-test="project-share-error">
       {{ $t('project.share.error') }}
-      <button type="button" class="secondary" data-test="project-share-retry" @click="share.load">
+      <BaseButton data-test="project-share-retry" @click="share.load">
         {{ $t('client.share.retry') }}
-      </button>
+      </BaseButton>
     </p>
 
     <template v-else>
@@ -105,9 +106,15 @@ onMounted(share.load)
             :placeholder="$t('project.share.guestNamePlaceholder')"
             data-test="project-share-guest"
           />
-          <button type="submit" class="cta" :disabled="!canCreate" data-test="project-share-create">
+          <BaseButton
+            variant="plain"
+            type="submit"
+            class="cta"
+            :disabled="!canCreate"
+            data-test="project-share-create"
+          >
             {{ $t('project.share.create') }}
-          </button>
+          </BaseButton>
         </div>
         <span class="muted hint">{{ $t('project.share.guestNameHint') }}</span>
       </form>

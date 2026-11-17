@@ -7,6 +7,7 @@ import { useViewStore } from '@/stores/view'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
 import WorkspaceForm, { type WorkspaceFormPayload } from '@/components/WorkspaceForm.vue'
 import EditorHeader from '@/components/editor/EditorHeader.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const router = useRouter()
 const { t } = useI18n()
@@ -33,15 +34,15 @@ async function save(payload: WorkspaceFormPayload) {
 <template>
   <section class="page stack">
     <EditorHeader :title="$t('workspace.new')" :subtitle="$t('workspace.newSubtitle')">
-      <button
-        type="button"
+      <BaseButton
+        variant="plain"
         class="cta"
         data-test="workspace-create"
         :disabled="!canSave"
         @click="form?.submit()"
       >
         {{ $t('workspace.add') }}
-      </button>
+      </BaseButton>
     </EditorHeader>
 
     <div class="card form-card">

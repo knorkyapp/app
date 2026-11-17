@@ -2,6 +2,7 @@
 import { useRouter } from 'vue-router'
 import type { TaskField } from '@/domain/types'
 import TaskCustomField from '@/components/task/TaskCustomField.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // The task fields of a task's workspace, client and project, in that order.
 // A task with none shows only a way to set them up — no text about what is missing.
@@ -28,15 +29,15 @@ const router = useRouter()
       :value="values.get(f.id) ?? null"
       @save="(value) => emit('save', f.id, value)"
     />
-    <button
+    <BaseButton
       v-if="fields.length === 0 && workspaceId"
-      type="button"
+      variant="plain"
       class="set-up"
       data-test="task-fields-set-up"
       @click="router.push(`/workspace/${workspaceId}/edit`)"
     >
       {{ $t('taskInfo.fieldsSetUp') }}
-    </button>
+    </BaseButton>
   </div>
 </template>
 

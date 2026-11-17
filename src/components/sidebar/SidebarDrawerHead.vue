@@ -3,6 +3,7 @@ import AppTooltip from '@/components/ui/AppTooltip.vue'
 import { X } from '@lucide/vue'
 import { useUiStore } from '@/stores/ui'
 import AppBrand from '@/components/AppBrand.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // The top of the sidebar while it is a phone's slide-in panel: the wordmark on
 // the left, a close button on the right.
@@ -13,15 +14,15 @@ const ui = useUiStore()
   <div class="drawer-head" data-test="sidebar-drawer-head">
     <AppBrand class="brand" />
     <AppTooltip :label="$t('nav.closeMenu')">
-      <button
-        type="button"
+      <BaseButton
+        variant="plain"
         class="close"
         data-test="sidebar-close"
         :aria-label="$t('nav.closeMenu')"
         @click="ui.closeDrawer()"
       >
         <X :size="20" />
-      </button>
+      </BaseButton>
     </AppTooltip>
   </div>
 </template>

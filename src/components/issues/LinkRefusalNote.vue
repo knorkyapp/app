@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useLinkRefusal } from '@/composables/useLinkRefusal'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 /** A failed add or link, said inline; or, as a `warning`, a link that worked
  *  on an issue other tasks hold too. With the way to that other task, when
@@ -12,15 +13,15 @@ const { openTask } = useLinkRefusal()
 <template>
   <p :class="warning ? 'warning' : 'error'" :role="warning ? 'status' : undefined">
     {{ message }}
-    <button
+    <BaseButton
       v-if="taskId"
-      type="button"
+      variant="plain"
       class="open"
       data-test="link-refusal-open"
       @click="openTask(taskId)"
     >
       {{ $t('issues.openTask') }}
-    </button>
+    </BaseButton>
   </p>
 </template>
 

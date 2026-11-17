@@ -5,6 +5,7 @@ import { DialogTitle } from 'reka-ui'
 import AppDialog from '@/components/ui/AppDialog.vue'
 import { ALERT_LAYER } from '@/components/ui/layers'
 import type { KeyPlace } from '@/integrations/tokenVault'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // Asked on the desktop while signed in, before a new token is stored: on this
 // device only, or in the account, where every signed-in device and the web
@@ -13,7 +14,7 @@ import type { KeyPlace } from '@/integrations/tokenVault'
 // cancels; a click on the backdrop does not, as before.
 const emit = defineEmits<{ choose: [place: KeyPlace]; cancel: [] }>()
 
-const first = ref<HTMLButtonElement | null>(null)
+const first = ref<InstanceType<typeof BaseButton> | null>(null)
 </script>
 
 <template>
@@ -29,9 +30,9 @@ const first = ref<HTMLButtonElement | null>(null)
     <DialogTitle as="h2">{{ $t('integrations.place.title') }}</DialogTitle>
     <p class="muted">{{ $t('integrations.place.intro') }}</p>
 
-    <button
+    <BaseButton
       ref="first"
-      type="button"
+      variant="plain"
       class="option"
       data-test="token-place-device"
       @click="emit('choose', 'device')"
@@ -41,9 +42,9 @@ const first = ref<HTMLButtonElement | null>(null)
         <strong>{{ $t('integrations.place.device') }}</strong>
         <span class="muted">{{ $t('integrations.place.deviceDesc') }}</span>
       </span>
-    </button>
-    <button
-      type="button"
+    </BaseButton>
+    <BaseButton
+      variant="plain"
       class="option"
       data-test="token-place-account"
       @click="emit('choose', 'account')"
@@ -53,17 +54,12 @@ const first = ref<HTMLButtonElement | null>(null)
         <strong>{{ $t('integrations.place.account') }}</strong>
         <span class="muted">{{ $t('integrations.place.accountDesc') }}</span>
       </span>
-    </button>
+    </BaseButton>
 
     <div class="actions">
-      <button
-        type="button"
-        class="secondary"
-        data-test="token-place-cancel"
-        @click="emit('cancel')"
-      >
+      <BaseButton data-test="token-place-cancel" @click="emit('cancel')">
         {{ $t('common.cancel') }}
-      </button>
+      </BaseButton>
     </div>
   </AppDialog>
 </template>

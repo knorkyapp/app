@@ -7,6 +7,7 @@ import { useTaskScope } from '@/composables/useTaskScope'
 import type { DashboardStats } from '@/utils/clientStats'
 import type { Project } from '@/domain/types'
 import { scopeOfView, scopeToQuery } from '@/utils/reportScope'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // The tasks page's header: who you are looking at (badge + name), the one
 // number that qualifies it, and what you can do about it.
@@ -49,8 +50,9 @@ function openClientSettings() {
           </a>
           <template v-else>{{ scopeHeading }}</template>
         </h2>
-        <button
+        <BaseButton
           v-if="view.selectedClientId"
+          variant="plain"
           class="quiet scope-edit"
           :title="$t('client.settings')"
           :aria-label="$t('client.settings')"
@@ -58,9 +60,10 @@ function openClientSettings() {
           @click="openClientSettings"
         >
           <Pencil :size="15" />
-        </button>
-        <button
+        </BaseButton>
+        <BaseButton
           v-else-if="looseProject"
+          variant="plain"
           class="quiet scope-edit"
           :title="$t('tasks.editProject')"
           :aria-label="$t('tasks.editProject')"
@@ -68,20 +71,21 @@ function openClientSettings() {
           @click="emit('edit-project', looseProject)"
         >
           <Pencil :size="15" />
-        </button>
+        </BaseButton>
       </div>
       <StatsBar v-if="view.selectedClientId" class="scope-stats" :stats="stats" />
     </div>
     <div class="scopebar-actions">
-      <button
+      <BaseButton
         v-if="view.selectedClientId || looseProject"
+        variant="plain"
         class="quiet action-btn"
         data-test="scope-reports"
         @click="openReports"
       >
         <ChartColumn :size="15" />
         {{ $t('nav.reports') }}
-      </button>
+      </BaseButton>
     </div>
   </header>
 </template>

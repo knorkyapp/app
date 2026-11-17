@@ -6,6 +6,7 @@ import { accountCenterUrl } from '@/auth/accountCenter'
 import { isTauri } from '@/storage'
 import SettingRow from '@/components/settings/SettingRow.vue'
 import AccountPlanRow from '@/components/settings/AccountPlanRow.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // Settings → Account while signed in: which server (only for an own server;
 // the official service needs no address), the profile page there, the plan,
@@ -31,14 +32,9 @@ const profileUrl = computed(() => accountCenterUrl(account.effective.loginUrl))
     desc-key="settings.accountLoginDesc"
     as="div"
   >
-    <button
-      type="button"
-      class="secondary"
-      data-test="account-profile"
-      @click="openExternal(profileUrl)"
-    >
+    <BaseButton data-test="account-profile" @click="openExternal(profileUrl)">
       {{ $t('settings.accountLoginOpen') }}
-    </button>
+    </BaseButton>
   </SettingRow>
   <AccountPlanRow />
   <SettingRow
@@ -47,15 +43,9 @@ const profileUrl = computed(() => accountCenterUrl(account.effective.loginUrl))
     :desc-key="signOutDescKey"
     as="div"
   >
-    <button
-      type="button"
-      class="secondary"
-      data-test="sync-sign-out"
-      :disabled="account.busy"
-      @click="account.signOut()"
-    >
+    <BaseButton data-test="sync-sign-out" :disabled="account.busy" @click="account.signOut()">
       {{ $t('settings.accountSignOut') }}
-    </button>
+    </BaseButton>
   </SettingRow>
 </template>
 

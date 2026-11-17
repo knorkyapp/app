@@ -7,6 +7,7 @@ import { useUiStore } from '@/stores/ui'
 import { formatBindingText } from '@/keymap/format'
 import { bindingsForCommand } from '@/keymap/resolve'
 import { formatStroke, isMacPlatform, strokeFromEvent, type Stroke } from '@/keymap/stroke'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const props = defineProps<{ commands: { id: string; labelKey: string }[] }>()
 
@@ -185,26 +186,24 @@ function label(keys: string | null): string {
             {{ row.source ? $t(`keymap.source${row.source === 'user' ? 'User' : 'Default'}`) : '' }}
           </td>
           <td class="actions">
-            <button
-              class="secondary"
-              :data-test="`keymap-record-${row.id}`"
-              @click="startRecording(row.id)"
-            >
+            <BaseButton :data-test="`keymap-record-${row.id}`" @click="startRecording(row.id)">
               {{ $t('keymap.record') }}
-            </button>
-            <button class="secondary" :data-test="`keymap-clear-${row.id}`" @click="clear(row.id)">
+            </BaseButton>
+            <BaseButton :data-test="`keymap-clear-${row.id}`" @click="clear(row.id)">
               {{ $t('keymap.clear') }}
-            </button>
+            </BaseButton>
           </td>
         </tr>
       </tbody>
     </table>
 
     <div class="foot">
-      <button data-test="keymap-reset" @click="resetAll">{{ $t('keymap.reset') }}</button>
-      <button v-if="desktop" data-test="keymap-open-file" @click="openFile">
+      <BaseButton variant="primary" data-test="keymap-reset" @click="resetAll">{{
+        $t('keymap.reset')
+      }}</BaseButton>
+      <BaseButton v-if="desktop" variant="primary" data-test="keymap-open-file" @click="openFile">
         {{ $t('keymap.openFile') }}
-      </button>
+      </BaseButton>
     </div>
   </section>
 </template>

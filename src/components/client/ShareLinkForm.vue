@@ -6,6 +6,7 @@ import {
   type ShareChoices,
   type ShareSection,
 } from '@/integrations/shareLinks'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // Making or changing a share link: its name, the sections its page shows,
 // amounts in the month, and the first month. Nothing is sent until "save";
@@ -108,12 +109,18 @@ function submit(): void {
     </label>
 
     <div class="actions">
-      <button type="submit" class="cta" :disabled="!ready || busy" data-test="share-form-save">
+      <BaseButton
+        variant="plain"
+        type="submit"
+        class="cta"
+        :disabled="!ready || busy"
+        data-test="share-form-save"
+      >
         {{ submitLabel }}
-      </button>
-      <button type="button" class="secondary" data-test="share-form-cancel" @click="emit('cancel')">
+      </BaseButton>
+      <BaseButton data-test="share-form-cancel" @click="emit('cancel')">
         {{ $t('common.cancel') }}
-      </button>
+      </BaseButton>
     </div>
   </form>
 </template>
