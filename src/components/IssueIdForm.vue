@@ -3,6 +3,7 @@ import { nextTick, ref } from 'vue'
 import { X } from '@lucide/vue'
 import { SOURCE_LOGOS } from '@/components/icons/sourceLogo'
 import { parseIssueInput, type TypedIssueReference } from '@/integrations/issues/issueReference'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 /**
  * "Link" for a task whose title names no issue: a chip until it is taken,
@@ -38,9 +39,9 @@ function submit(): void {
 </script>
 
 <template>
-  <button
+  <BaseButton
     v-if="!open"
-    type="button"
+    variant="plain"
     class="connect"
     data-test="issue-link-start"
     :aria-label="$t('taskInfo.linkIssue')"
@@ -49,7 +50,7 @@ function submit(): void {
   >
     <component :is="logo" v-for="(logo, s) in SOURCE_LOGOS" :key="s" />
     <span>{{ $t('taskInfo.linkIssueShort') }}</span>
-  </button>
+  </BaseButton>
   <form v-else class="issue-id-form" data-test="issue-link-form" @submit.prevent="submit">
     <input
       ref="input"
@@ -61,11 +62,20 @@ function submit(): void {
       :disabled="busy"
       @keydown.esc.prevent="close"
     />
-    <button type="submit" class="link-submit" data-test="issue-link-submit" :disabled="busy">
+    <BaseButton
+      variant="primary"
+      size="sm"
+      type="submit"
+      class="link-submit"
+      data-test="issue-link-submit"
+      :disabled="busy"
+    >
       {{ $t('taskInfo.linkIssueSubmit') }}
-    </button>
-    <button
-      type="button"
+    </BaseButton>
+    <BaseButton
+      variant="ghost"
+      size="sm"
+      icon
       class="link-cancel"
       data-test="issue-link-cancel"
       :aria-label="$t('common.cancel')"
@@ -73,7 +83,7 @@ function submit(): void {
       @click="close"
     >
       <X :size="14" />
-    </button>
+    </BaseButton>
   </form>
 </template>
 
@@ -109,21 +119,5 @@ function submit(): void {
 .issue-id-input {
   flex: 1 1 auto;
   min-width: 0;
-}
-.link-submit {
-  flex: none;
-}
-.link-cancel {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  padding: var(--space-1);
-  background: transparent;
-  color: var(--text-muted);
-}
-.link-cancel:hover {
-  color: var(--text);
-  background: var(--surface-hover);
-  filter: none;
 }
 </style>

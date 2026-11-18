@@ -7,6 +7,7 @@ import IssueBadge from '@/components/IssueBadge.vue'
 import TaskDueBadge from '@/components/task/TaskDueBadge.vue'
 import type { Tag, Task } from '@/domain/types'
 import type { TaskLink } from '@/storage/Repository'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // A task card's middle: the title, renamed in place, over the tag line.
 const props = defineProps<{
@@ -39,7 +40,7 @@ const editing = defineModel<boolean>('editing', { default: false })
 
 const editTitle = ref('')
 const editEl = ref<HTMLTextAreaElement | null>(null)
-const pencil = ref<HTMLButtonElement | null>(null)
+const pencil = ref<InstanceType<typeof BaseButton> | null>(null)
 // sync: the draft is in place before the editor renders with it
 watch(
   editing,
@@ -134,10 +135,12 @@ function onEditKeydown(e: KeyboardEvent) {
       <span class="task-title" :class="{ struck }" data-test="task-title" :title="task.title">{{
         firstLine(task.title)
       }}</span>
-      <button
+      <BaseButton
         v-if="renamable"
         ref="pencil"
-        type="button"
+        variant="ghost"
+        size="sm"
+        icon
         class="rename"
         data-test="rename-task"
         :title="$t('tasks.renameTask')"
@@ -145,7 +148,7 @@ function onEditKeydown(e: KeyboardEvent) {
         @click="beginEdit"
       >
         <Pencil :size="13" />
-      </button>
+      </BaseButton>
     </div>
 
     <!-- Only with something in it: the card's height is fixed either way, so a
@@ -206,24 +209,7 @@ function onEditKeydown(e: KeyboardEvent) {
    the focus (TaskCard owns that rule: the card's state is its own). Hidden by
    opacity, not removed, so the row never shifts and Tab still reaches it. */
 .rename {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
   opacity: 0;
-  transition: opacity 0.12s ease;
-}
-.rename:hover {
-  background: color-mix(in srgb, var(--text) 7%, transparent);
-  color: var(--text);
 }
 .task-title.struck {
   text-decoration: line-through;

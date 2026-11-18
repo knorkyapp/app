@@ -6,6 +6,7 @@ import { useSettingsStore } from '@/stores/settings'
 import { routeQueryFrom } from '@/composables/useReportQuery'
 import { useSidebarMode } from '@/composables/useSidebarMode'
 import type { SavedView } from '@/domain/types'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // A saved view under the workspace it belongs to — the same place its clients
 // and loose projects hang, because that is what it is scoped to.
@@ -49,9 +50,9 @@ function target(view: SavedView) {
     :class="{ narrow: mode.collapsed.value }"
     data-test="sidebar-views"
   >
-    <button
+    <BaseButton
       v-if="!mode.collapsed.value"
-      type="button"
+      variant="plain"
       class="group-head"
       :aria-expanded="!collapsed"
       :data-test="`sidebar-views-toggle-${workspaceId}`"
@@ -60,7 +61,7 @@ function target(view: SavedView) {
       <ChevronRight class="chevron" :class="{ open: !collapsed }" :size="12" aria-hidden="true" />
       <span class="group-name">{{ $t('report.views.short') }}</span>
       <span class="count">{{ views.length }}</span>
-    </button>
+    </BaseButton>
 
     <div v-if="!collapsed" class="view-rows">
       <RouterLink

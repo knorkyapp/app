@@ -17,6 +17,7 @@ import SidebarFeedback from '@/components/SidebarFeedback.vue'
 import SidebarDrawerHead from './SidebarDrawerHead.vue'
 import SidebarWorkspace from './SidebarWorkspace.vue'
 import SidebarResizeHandle from './SidebarResizeHandle.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // The left sidebar: the dashboard link, the workspaces with their clients,
 // the account at its foot, and the seam that sets its width. On a phone it is
@@ -94,15 +95,15 @@ useBackCloses(
       <template v-else-if="tree.workspaces.value.length === 0">
         <!-- no "+" up here any more: new workspaces are made in Settings and
              a workspace's "…" menu, and with none at all, right here -->
-        <button
-          type="button"
-          class="ghost empty-hint label new-ws"
+        <BaseButton
+          variant="ghost"
+          class="empty-hint label new-ws"
           data-test="sidebar-new-workspace"
           @click="router.push('/workspaces/new')"
         >
           <Plus :size="14" />
           {{ $t('workspace.new') }}
-        </button>
+        </BaseButton>
       </template>
       <template v-else>
         <SidebarWorkspace

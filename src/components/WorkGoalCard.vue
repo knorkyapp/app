@@ -7,6 +7,7 @@ import WeekGoal from '@/components/goal/WeekGoal.vue'
 import MonthGoalRow from '@/components/goal/MonthGoalRow.vue'
 import MonthGoalPlan from '@/components/goal/MonthGoalPlan.vue'
 import type { ClientGoal } from '@/domain/types'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // A client's work goals. Collapsed: the month against the goal picked, then
 // the week. Expanded: the week, then the month's plan to reach that goal. The
@@ -65,9 +66,9 @@ const choice = useWorkGoalChoice(
         />
       </template>
     </div>
-    <button
+    <BaseButton
       v-if="toggleable"
-      type="button"
+      variant="plain"
       class="goal-toggle"
       :data-test="compact ? 'goal-expand' : 'goal-collapse'"
       :aria-expanded="!compact"
@@ -77,7 +78,7 @@ const choice = useWorkGoalChoice(
     >
       <ChevronDown v-if="compact" :size="14" />
       <ChevronUp v-else :size="14" />
-    </button>
+    </BaseButton>
   </div>
 </template>
 

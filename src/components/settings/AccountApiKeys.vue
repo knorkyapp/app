@@ -8,6 +8,7 @@ import { ApiError } from '@/sync/apiClient'
 import ApiKeyCreatedDialog from './ApiKeyCreatedDialog.vue'
 import ApiKeyMeta from './ApiKeyMeta.vue'
 import ApiKeyNewForm from './ApiKeyNewForm.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // Settings → Account → API keys while signed in: the keys scripts call the REST API
 // with. A new key is shown once, in a dialog; the list has only its first
@@ -56,9 +57,9 @@ onMounted(api.load)
     </p>
     <p v-else-if="state === 'error'" class="hint" data-test="api-keys-error">
       {{ $t('settings.apiKeys.error') }}
-      <button type="button" class="secondary" data-test="api-keys-retry" @click="api.load">
+      <BaseButton data-test="api-keys-retry" @click="api.load">
         {{ $t('settings.apiKeys.retry') }}
-      </button>
+      </BaseButton>
     </p>
     <template v-else>
       <p class="muted hint">{{ $t('settings.apiKeys.intro') }}</p>
@@ -86,15 +87,9 @@ onMounted(api.load)
             <code>kny_{{ key.prefix }}…</code>
             <ApiKeyMeta :api-key="key" />
           </div>
-          <button
-            type="button"
-            class="secondary"
-            :disabled="busy"
-            data-test="api-key-revoke"
-            @click="revoking = key"
-          >
+          <BaseButton :disabled="busy" data-test="api-key-revoke" @click="revoking = key">
             {{ $t('settings.apiKeys.revoke') }}
-          </button>
+          </BaseButton>
         </li>
       </ul>
       <p v-if="revokeError" class="error hint" role="alert" data-test="api-key-revoke-error">

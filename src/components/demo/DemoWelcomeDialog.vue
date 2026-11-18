@@ -5,6 +5,7 @@ import AppDialog from '@/components/ui/AppDialog.vue'
 import { useDemoMode } from '@/composables/useDemoMode'
 import { useAccountStore } from '@/stores/account'
 import AppWordmark from '@/components/AppWordmark.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // The first thing the signed-out web app shows: sign in or create an account to
 // keep your data, or try it out — empty or with demo data — knowing that
@@ -13,7 +14,7 @@ import AppWordmark from '@/components/AppWordmark.vue'
 const { tryOut, tryWithDemo, signIn } = useDemoMode()
 const account = useAccountStore()
 
-const registerBtn = ref<HTMLButtonElement | null>(null)
+const registerBtn = ref<InstanceType<typeof BaseButton> | null>(null)
 </script>
 
 <template>
@@ -28,39 +29,32 @@ const registerBtn = ref<HTMLButtonElement | null>(null)
     <DialogTitle as="h2">{{ $t('demo.welcomeTitle') }}</DialogTitle>
     <p>{{ $t('demo.welcomeText') }}</p>
     <div class="actions">
-      <button
+      <BaseButton
         ref="registerBtn"
-        type="button"
+        variant="primary"
         data-test="demo-welcome-register"
         :disabled="account.busy"
         @click="signIn('register')"
       >
         {{ $t('demo.register') }}
-      </button>
-      <button
-        type="button"
-        class="secondary"
+      </BaseButton>
+      <BaseButton
         data-test="demo-welcome-sign-in"
         :disabled="account.busy"
         @click="signIn('sign-in')"
       >
         {{ $t('demo.signIn') }}
-      </button>
+      </BaseButton>
     </div>
     <div class="try">
       <p class="muted">{{ $t('demo.welcomeTryText') }}</p>
       <div class="try-actions">
-        <button
-          type="button"
-          class="outline"
-          data-test="demo-welcome-try-demo"
-          @click="tryWithDemo()"
-        >
+        <BaseButton variant="outline" data-test="demo-welcome-try-demo" @click="tryWithDemo()">
           {{ $t('demo.tryWithDemo') }}
-        </button>
-        <button type="button" class="outline" data-test="demo-welcome-try" @click="tryOut()">
+        </BaseButton>
+        <BaseButton variant="outline" data-test="demo-welcome-try" @click="tryOut()">
           {{ $t('demo.tryOut') }}
-        </button>
+        </BaseButton>
       </div>
     </div>
   </AppDialog>

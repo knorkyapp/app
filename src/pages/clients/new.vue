@@ -10,6 +10,7 @@ import { useLeaveGuard } from '@/composables/useLeaveGuard'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import ClientForm, { type ClientFormPayload } from '@/components/ClientForm.vue'
 import EditorHeader from '@/components/editor/EditorHeader.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const router = useRouter()
 const { t } = useI18n()
@@ -45,15 +46,15 @@ async function save(payload: ClientFormPayload) {
 <template>
   <section class="page stack">
     <EditorHeader :title="$t('client.new')" :subtitle="$t('client.newSubtitle')">
-      <button
-        type="button"
+      <BaseButton
+        variant="primary"
         class="cta"
         data-test="client-create"
         :disabled="!canSave"
         @click="form?.submit()"
       >
         {{ $t('client.add') }}
-      </button>
+      </BaseButton>
     </EditorHeader>
 
     <div class="card form-card">

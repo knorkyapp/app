@@ -8,6 +8,7 @@ import type { LimitedKind } from '@/capabilities/planRules'
 import { useAccountStore } from '@/stores/account'
 import { usePlanStore } from '@/stores/plan'
 import { openExternal } from '@/utils/openExternal'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 /**
  * Right after signing in, before anything is uploaded: this device holds
@@ -79,38 +80,31 @@ async function notNow(): Promise<void> {
     <p v-if="stillLimited" class="muted" role="status">{{ $t('plan.stillLimited') }}</p>
     <p v-if="failed" class="error" role="alert" data-test="plan-over-failed">{{ failed }}</p>
     <div class="actions">
-      <button
-        type="button"
-        class="secondary"
-        data-test="plan-over-not-now"
-        :disabled="working"
-        @click="notNow"
-      >
+      <BaseButton data-test="plan-over-not-now" :disabled="working" @click="notNow">
         {{ $t('plan.overLimitNotNow') }}
-      </button>
-      <button
+      </BaseButton>
+      <BaseButton
         v-if="unread"
-        type="button"
+        variant="primary"
         class="primary"
         data-test="plan-over-retry"
         :disabled="working"
         @click="upgraded"
       >
         {{ $t('plan.retry') }}
-      </button>
+      </BaseButton>
       <template v-else-if="plan.upgradeUrl">
-        <button
-          type="button"
-          class="secondary"
-          data-test="plan-over-upgraded"
-          :disabled="working"
-          @click="upgraded"
-        >
+        <BaseButton data-test="plan-over-upgraded" :disabled="working" @click="upgraded">
           {{ $t('plan.upgraded') }}
-        </button>
-        <button type="button" class="primary" data-test="plan-over-upgrade" @click="upgrade">
+        </BaseButton>
+        <BaseButton
+          variant="primary"
+          class="primary"
+          data-test="plan-over-upgrade"
+          @click="upgrade"
+        >
           {{ $t('plan.upgrade') }}
-        </button>
+        </BaseButton>
       </template>
     </div>
   </AppDialog>

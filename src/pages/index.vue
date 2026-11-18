@@ -39,6 +39,7 @@ import { useNewLooseProject } from '@/composables/useNewLooseProject'
 import { restoreScope } from '@/composables/useScopeRestore'
 import type { Task, Project } from '@/domain/types'
 import { defaultProjectId } from '@/domain/defaultProject'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // The tasks page: the selected client's (or loose project's) open tasks per
 // project, with its header, project pills and the dialogs its cards open.
@@ -238,28 +239,28 @@ useTaskListKeys(pageEl)
       >
         <p class="muted">{{ $t('tasks.startHint') }}</p>
         <div class="start-actions">
-          <button data-test="start-new-project" @click="openCreateProject">
+          <BaseButton variant="primary" data-test="start-new-project" @click="openCreateProject">
             {{ $t('tasks.newProject') }}
-          </button>
-          <button
-            class="secondary"
-            data-test="start-new-client"
-            @click="router.push('/clients/new')"
-          >
+          </BaseButton>
+          <BaseButton data-test="start-new-client" @click="router.push('/clients/new')">
             {{ $t('tasks.newClient') }}
-          </button>
+          </BaseButton>
         </div>
       </div>
       <!-- a client's tasks need no project: a task is the first thing offered -->
       <div v-else-if="scopedProjects.length === 0" class="card stack empty-projects">
         <p class="muted">{{ $t('tasks.clientEmpty') }}</p>
         <div class="start-actions">
-          <button data-test="empty-add-task" @click="openCreateTask(clientNoProjectId)">
+          <BaseButton
+            variant="primary"
+            data-test="empty-add-task"
+            @click="openCreateTask(clientNoProjectId)"
+          >
             {{ $t('task.new') }}
-          </button>
-          <button class="secondary" data-test="empty-add-project" @click="openCreateProject">
+          </BaseButton>
+          <BaseButton data-test="empty-add-project" @click="openCreateProject">
             {{ $t('tasks.newProject') }}
-          </button>
+          </BaseButton>
         </div>
       </div>
       <p

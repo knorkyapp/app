@@ -13,6 +13,7 @@ import { useIssueStateLabel } from '@/composables/useIssueStateLabel'
 import { linkStatusRecords } from '@/utils/linkStatusHistory'
 import { fieldValueRecords, type HistoryLine, type LinedRecord } from '@/utils/fieldValueHistory'
 import type { IssueSource } from '@/storage/Repository'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // A row's change history as the server saw it, read on demand. `ignored`
 // entries are left out: the server dropped them without effect (a stale or
@@ -194,8 +195,8 @@ const rows = computed<Row[]>(() =>
 
 <template>
   <div v-if="visible" class="change-history" data-test="change-history">
-    <button
-      type="button"
+    <BaseButton
+      variant="plain"
       class="toggle"
       :class="{ open }"
       :aria-expanded="open"
@@ -204,7 +205,7 @@ const rows = computed<Row[]>(() =>
     >
       <ChevronRight class="chevron" :size="16" />
       <span>{{ $t('changeHistory.title') }}</span>
-    </button>
+    </BaseButton>
     <template v-if="open">
       <p v-if="offline" class="note" data-test="change-history-offline">
         {{ $t('changeHistory.needsConnection') }}

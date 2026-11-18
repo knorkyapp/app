@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { Settings } from '@lucide/vue'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // One client or loose project in the sidebar: a row that selects it, and a
 // cog beside it that opens its settings. Only client rows can be dragged.
@@ -49,7 +50,8 @@ const dragHandlers = computed(() =>
 
 <template>
   <div class="custrow" :class="{ active, archived, dragging, 'drag-over': dragOver }">
-    <button
+    <BaseButton
+      variant="plain"
       class="custlink"
       :title="name"
       :draggable="draggable ? 'true' : undefined"
@@ -59,7 +61,7 @@ const dragHandlers = computed(() =>
     >
       <span class="dot" :style="{ background: color }">{{ glyph }}</span>
       <span class="custname label">{{ name }}</span>
-    </button>
+    </BaseButton>
     <AppTooltip :label="settingsLabel">
       <RouterLink
         class="cog"

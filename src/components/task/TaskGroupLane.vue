@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import AppTooltip from '@/components/ui/AppTooltip.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 // The play/stop strip leading a group head, before the head's own: the same
 // lane as TaskTransportLane, its glyph a list beside the play, for "the whole
 // group". Stop (the stop disc) once the whole group runs: those timers end, the
@@ -10,8 +11,8 @@ const emit = defineEmits<{ play: [] }>()
 
 <template>
   <AppTooltip :label="running ? $t('tasks.stopGroup') : $t('tasks.startGroup')">
-    <button
-      type="button"
+    <BaseButton
+      variant="plain"
       class="lane group-lane"
       :class="{ running }"
       :data-test="running ? 'stop-group' : 'start-group'"
@@ -39,7 +40,7 @@ const emit = defineEmits<{ play: [] }>()
           stroke-linejoin="round"
         />
       </svg>
-    </button>
+    </BaseButton>
   </AppTooltip>
 </template>
 

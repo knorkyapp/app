@@ -4,6 +4,7 @@ import CopyButton from '@/components/CopyButton.vue'
 import type { ProjectShareLink } from '@/integrations/projectShareLinks'
 import { useSettingsStore } from '@/stores/settings'
 import { formatDate } from '@/utils/datetime'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // One guest link of a project: who it is for, its address, and when the
 // guest last opened it.
@@ -37,15 +38,9 @@ const lastViewed = computed(() =>
       </template>
       <template v-else>{{ $t('client.share.neverViewed') }}</template>
     </span>
-    <button
-      type="button"
-      class="secondary"
-      :disabled="busy"
-      data-test="guest-link-revoke"
-      @click="emit('revoke')"
-    >
+    <BaseButton :disabled="busy" data-test="guest-link-revoke" @click="emit('revoke')">
       {{ $t('project.share.revokeFor', { name: link.guestName }) }}
-    </button>
+    </BaseButton>
   </li>
 </template>
 

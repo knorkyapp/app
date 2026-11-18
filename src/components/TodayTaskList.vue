@@ -2,6 +2,7 @@
 import { CircleCheck } from '@lucide/vue'
 import { useFormat } from '@/composables/useFormat'
 import type { TodayRow } from '@/composables/useTodayByClient'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // Tasks in the day's breakdown. A row is a button; what a click does is the owner's.
 defineProps<{ rows: TodayRow[] }>()
@@ -12,7 +13,8 @@ const fmt = useFormat()
 <template>
   <ul>
     <li v-for="r in rows" :key="r.taskId">
-      <button
+      <BaseButton
+        variant="plain"
         class="row"
         :class="{ done: r.done }"
         data-test="today-task"
@@ -23,7 +25,7 @@ const fmt = useFormat()
         <CircleCheck v-if="r.done" class="td-check" :size="14" :aria-label="$t('tasks.done')" />
         <span class="td-name">{{ r.title }}</span>
         <span class="td-time">{{ fmt.duration(r.ms) }}</span>
-      </button>
+      </BaseButton>
     </li>
   </ul>
 </template>

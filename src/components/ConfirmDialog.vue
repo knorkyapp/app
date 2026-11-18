@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import AppAlertDialog from '@/components/ui/AppAlertDialog.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const props = defineProps<{
   title: string
@@ -13,8 +14,8 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ confirm: []; cancel: [] }>()
 
-const okBtn = ref<HTMLButtonElement | null>(null)
-const cancelBtn = ref<HTMLButtonElement | null>(null)
+const okBtn = ref<InstanceType<typeof BaseButton> | null>(null)
+const cancelBtn = ref<InstanceType<typeof BaseButton> | null>(null)
 const safeButton = () => (props.danger ? cancelBtn : okBtn).value
 </script>
 
@@ -28,24 +29,17 @@ const safeButton = () => (props.danger ? cancelBtn : okBtn).value
     @cancel="emit('cancel')"
   >
     <template #actions>
-      <button
-        ref="cancelBtn"
-        type="button"
-        class="secondary"
-        data-test="confirm-cancel"
-        @click="emit('cancel')"
-      >
+      <BaseButton ref="cancelBtn" data-test="confirm-cancel" @click="emit('cancel')">
         {{ cancelLabel ?? $t('common.cancel') }}
-      </button>
-      <button
+      </BaseButton>
+      <BaseButton
         ref="okBtn"
-        type="button"
-        :class="{ 'danger-btn': danger }"
+        :variant="danger ? 'danger' : 'primary'"
         data-test="confirm-ok"
         @click="emit('confirm')"
       >
         {{ confirmLabel }}
-      </button>
+      </BaseButton>
     </template>
   </AppAlertDialog>
 </template>

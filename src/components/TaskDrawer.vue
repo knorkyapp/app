@@ -5,6 +5,7 @@ import type { Task } from '@/domain/types'
 import TaskDetails from '@/components/TaskDetails.vue'
 import AppSheet from '@/components/ui/AppSheet.vue'
 import { useBackCloses } from '@/composables/useBackCloses'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const props = defineProps<{ task: Task }>()
 // `timeChanged`: time was added, edited or deleted in the drawer, so a page
@@ -32,7 +33,9 @@ function openFull() {
     @close="emit('close')"
   >
     <header class="drawer-head">
-      <button
+      <BaseButton
+        variant="ghost"
+        icon
         class="icon"
         :title="$t('taskInfo.openFull')"
         :aria-label="$t('taskInfo.openFull')"
@@ -40,8 +43,10 @@ function openFull() {
         @click="openFull"
       >
         <SquareArrowOutUpRight :size="16" />
-      </button>
-      <button
+      </BaseButton>
+      <BaseButton
+        variant="ghost"
+        icon
         class="icon"
         :title="$t('common.close')"
         :aria-label="$t('common.close')"
@@ -49,7 +54,7 @@ function openFull() {
         @click="emit('close')"
       >
         <X :size="18" />
-      </button>
+      </BaseButton>
     </header>
 
     <TaskDetails :task="task" @deleted="emit('close')" @time-changed="emit('timeChanged')" />
@@ -62,28 +67,6 @@ function openFull() {
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-1);
-}
-.icon {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  border-radius: 50%;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  transition:
-    background 0.12s ease,
-    color 0.12s ease,
-    transform 0.05s ease;
-}
-.icon:hover {
-  background: var(--surface-hover);
-  color: var(--text);
 }
 .icon:active {
   transform: scale(0.9);

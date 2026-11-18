@@ -7,6 +7,7 @@ import { DEFAULT_COLOR } from '@/config/colors'
 import ColorSwatches from '@/components/ColorSwatches.vue'
 import IdentityPreview from '@/components/IdentityPreview.vue'
 import InDailyTotalField from '@/components/InDailyTotalField.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 export interface WorkspaceFormPayload {
   name: string
@@ -113,16 +114,16 @@ defineExpose({ submit })
           data-test="workspace-icon-input"
           :aria-label="$t('workspace.icon')"
         />
-        <button
+        <BaseButton
           v-if="emojiPanel"
-          type="button"
+          variant="plain"
           class="emoji-btn"
           data-test="emoji-pick"
           :title="$t('workspace.iconHint')"
           @click="openEmojiPicker"
         >
           <Smile :size="18" />
-        </button>
+        </BaseButton>
         <input
           v-model="name"
           v-focus
@@ -161,7 +162,7 @@ defineExpose({ submit })
     <InDailyTotalField v-model="inDailyTotal" />
 
     <!-- enables Enter-to-submit; visible actions live in the parent -->
-    <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true" />
+    <BaseButton variant="plain" type="submit" class="sr-only" tabindex="-1" aria-hidden="true" />
   </form>
 </template>
 

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Pencil } from '@lucide/vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // The pencil over a month-plan day's corner, which opens the day's own time.
 // Only with a mouse, and only while it is over the day (`.day-slot`): on a
@@ -12,8 +13,8 @@ const emit = defineEmits<{ edit: [] }>()
 </script>
 
 <template>
-  <button
-    type="button"
+  <BaseButton
+    variant="plain"
     class="day-edit"
     tabindex="-1"
     :aria-label="label"
@@ -22,7 +23,7 @@ const emit = defineEmits<{ edit: [] }>()
     @click="emit('edit')"
   >
     <Pencil :size="11" />
-  </button>
+  </BaseButton>
 </template>
 
 <style scoped>

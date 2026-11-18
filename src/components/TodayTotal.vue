@@ -14,6 +14,7 @@ import { useLoadedOpen } from '@/composables/useLoadedOpen'
 import LiveClock from '@/components/LiveClock.vue'
 import TodayBreakdown from '@/components/TodayBreakdown.vue'
 import TaskDrawer from '@/components/TaskDrawer.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // The day's total in the title bar: "Work today" and a live clock, with the
 // breakdown per client and task behind a click. Lives beside the search icon rather than
@@ -65,12 +66,12 @@ function pick(row: TodayRow) {
   <div class="today" :class="{ running: timer.runningEntries.length > 0, open }">
     <PopoverRoot :open="open" @update:open="setOpen">
       <PopoverTrigger as-child>
-        <button class="total" data-test="today-total" :title="$t('top.today')">
+        <BaseButton variant="plain" class="total" data-test="today-total" :title="$t('top.today')">
           <span v-if="!compact" class="label" data-test="today-label">
             {{ $t('top.workToday') }}
           </span>
           <LiveClock :ms="countedMs" />
-        </button>
+        </BaseButton>
       </PopoverTrigger>
       <TodayBreakdown :total-ms="countedMs" :sections="shownSections" @pick="pick" />
     </PopoverRoot>

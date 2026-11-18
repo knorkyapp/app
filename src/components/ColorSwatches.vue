@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Check } from '@lucide/vue'
 import { COLOR_PRESETS } from '@/config/colors'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // The row of preset colours the forms pick from.
 const color = defineModel<string>({ required: true })
@@ -8,10 +9,10 @@ const color = defineModel<string>({ required: true })
 
 <template>
   <div class="swatches">
-    <button
+    <BaseButton
       v-for="c in COLOR_PRESETS"
       :key="c"
-      type="button"
+      variant="plain"
       class="swatch-btn"
       :class="{ sel: color === c }"
       :style="{ background: c }"
@@ -21,7 +22,7 @@ const color = defineModel<string>({ required: true })
       @click="color = c"
     >
       <Check v-if="color === c" :size="16" :stroke-width="3" class="swatch-check" />
-    </button>
+    </BaseButton>
   </div>
 </template>
 

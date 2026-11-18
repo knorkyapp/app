@@ -14,6 +14,7 @@ import { issueErrorMessage } from '@/integrations/issues/errorMessage'
 import { IssueApiError, SOURCE_NAME } from '@/integrations/issues/types'
 import SettingRow from '@/components/settings/SettingRow.vue'
 import RepoPickerModal from '@/components/settings/RepoPickerModal.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // GitHub's search needs a scope — without one it would answer from all of
 // GitHub, which is a different feature than "my repositories". Rather than ask
@@ -153,15 +154,9 @@ async function add(fullName: string): Promise<void> {
     as="div"
     layout="stacked"
   >
-    <button
-      type="button"
-      class="secondary"
-      data-test="github-repos-open"
-      :disabled="!hasToken"
-      @click="picking = true"
-    >
+    <BaseButton data-test="github-repos-open" :disabled="!hasToken" @click="picking = true">
       {{ $t('integrations.repositoriesChoose') }}
-    </button>
+    </BaseButton>
   </SettingRow>
 
   <div class="scope">
@@ -172,8 +167,8 @@ async function add(fullName: string): Promise<void> {
     <ul v-if="selected.length" class="chips" data-test="github-repos-selected">
       <li v-for="repo in selected" :key="repo" class="chip" data-test="github-repo-chip">
         {{ repo }}
-        <button
-          type="button"
+        <BaseButton
+          variant="plain"
           class="chip-remove"
           data-test="github-repo-remove"
           :title="$t('integrations.repositoriesRemove', { repo })"
@@ -181,7 +176,7 @@ async function add(fullName: string): Promise<void> {
           @click="toggle(repo)"
         >
           <X :size="12" />
-        </button>
+        </BaseButton>
       </li>
     </ul>
 

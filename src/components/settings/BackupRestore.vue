@@ -8,6 +8,7 @@ import { useSettingsStore } from '@/stores/settings'
 import { useFormat } from '@/composables/useFormat'
 import { formatDate } from '@/utils/datetime'
 import SettingsCard from '@/components/settings/SettingsCard.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // Restoring a complete backup (.json.gz) over all data. Desktop only, and only
 // signed out: signed in, a restore would replace the data on every device.
@@ -46,19 +47,14 @@ function onPicked(event: Event): void {
     desc-key="settings.restoreDesc"
   >
     <template #action>
-      <button
-        class="secondary with-icon"
-        data-test="restore-choose"
-        :disabled="account.signedIn || busy"
-        @click="pick"
-      >
+      <BaseButton data-test="restore-choose" :disabled="account.signedIn || busy" @click="pick">
         <FileUp :size="15" />
         {{
           restore.phase.value === 'reading'
             ? $t('settings.restoreReading')
             : $t('settings.restoreChoose')
         }}
-      </button>
+      </BaseButton>
       <input
         ref="picker"
         type="file"
@@ -102,16 +98,15 @@ function onPicked(event: Event): void {
         }}
       </p>
       <div class="row actions">
-        <button
-          class="secondary"
+        <BaseButton
           data-test="restore-cancel"
           :disabled="restore.phase.value === 'restoring'"
           @click="restore.cancel"
         >
           {{ $t('common.cancel') }}
-        </button>
-        <button
-          class="danger-btn with-icon"
+        </BaseButton>
+        <BaseButton
+          variant="danger"
           data-test="restore-confirm"
           :disabled="restore.phase.value === 'restoring'"
           @click="restore.confirm"
@@ -122,7 +117,7 @@ function onPicked(event: Event): void {
               ? $t('settings.restoreRunning')
               : $t('settings.restoreConfirm')
           }}
-        </button>
+        </BaseButton>
       </div>
     </div>
 

@@ -17,6 +17,7 @@ import StopIcon from '@/components/icons/StopIcon.vue'
 import AppSheet from '@/components/ui/AppSheet.vue'
 import { SHEET_LAYER } from '@/components/ui/layers'
 import { clockNow } from '@/utils/clock'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // The phone's running timers, in a sheet the floating bar opens: the task it
 // shows and every one tracked alongside it (the cards' plus button), each with
@@ -104,18 +105,18 @@ const swipe = useSwipe(head, { down: () => emit('close') })
     <ul v-if="timer.runningEntries.length" class="rows">
       <li v-for="e in timer.runningEntries" :key="e.id" class="row" data-test="running-row">
         <span class="dot" :style="{ background: colorFor(e.taskId) }" />
-        <button
-          type="button"
+        <BaseButton
+          variant="plain"
           class="row-name"
           :title="$t('top.openTask')"
           @click="openTask(e.taskId)"
         >
           {{ titleFor(e.taskId) }}
           <ElsewhereMark v-if="runsElsewhere(e)" :entry="e" />
-        </button>
+        </BaseButton>
         <LiveClock class="row-clock" :ms="timer.liveCreditedFor(e.id, now)" />
-        <button
-          type="button"
+        <BaseButton
+          variant="plain"
           class="row-stop"
           data-test="running-stop"
           :title="$t('top.stopTimer')"
@@ -123,20 +124,25 @@ const swipe = useSwipe(head, { down: () => emit('close') })
           @click="stopOne(e.id)"
         >
           <StopIcon :size="24" />
-        </button>
+        </BaseButton>
       </li>
     </ul>
     <ul v-else-if="paused" class="rows">
       <li v-for="id in controls.resumeIds" :key="id" class="row" data-test="paused-row">
         <span class="dot hollow" :style="{ borderColor: colorFor(id) }" />
-        <button type="button" class="row-name" :title="$t('top.openTask')" @click="openTask(id)">
+        <BaseButton
+          variant="plain"
+          class="row-name"
+          :title="$t('top.openTask')"
+          @click="openTask(id)"
+        >
           {{ titleFor(id) }}
-        </button>
+        </BaseButton>
         <span class="row-total" :title="$t('tasks.totalTracked')">
           <span class="sigma">Σ</span>{{ fmt.duration(taskTotalMs(id, now)) }}
         </span>
-        <button
-          type="button"
+        <BaseButton
+          variant="plain"
           class="row-play"
           data-test="paused-play"
           :title="$t('tasks.startTimer')"
@@ -151,28 +157,28 @@ const swipe = useSwipe(head, { down: () => emit('close') })
               stroke-linejoin="round"
             />
           </svg>
-        </button>
+        </BaseButton>
       </li>
     </ul>
     <p v-else class="hint">{{ $t('top.noTimer') }}</p>
-    <button
+    <BaseButton
       v-if="controls.anyRunning && timer.runningEntries.length > 1"
-      type="button"
+      variant="plain"
       class="stop-all"
       data-test="running-stop-all"
       @click="stopAll"
     >
       {{ $t('top.stopAll') }}
-    </button>
-    <button
+    </BaseButton>
+    <BaseButton
       v-if="paused && controls.resumeIds.length > 1"
-      type="button"
+      variant="plain"
       class="stop-all"
       data-test="paused-resume-all"
       @click="resumeAll"
     >
       {{ $t('top.resumeAll') }}
-    </button>
+    </BaseButton>
   </AppSheet>
 </template>
 

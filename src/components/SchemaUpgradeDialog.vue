@@ -5,6 +5,7 @@ import AppDialog from '@/components/ui/AppDialog.vue'
 import { ALERT_LAYER } from '@/components/ui/layers'
 import { useI18n } from 'vue-i18n'
 import { useSchemaUpgradeStore } from '@/stores/schemaUpgrade'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // In front of the app while the changes still waiting to upload go to the
 // server, before the database here is rebuilt for a new schema. Nothing to
@@ -46,17 +47,12 @@ const keep = computed(() => t('sync.upgrade.keep'))
         {{ $t('sync.upgrade.keepHint', { keep }) }}
       </p>
       <div class="actions">
-        <button
-          type="button"
-          class="outline"
-          data-test="upgrade-keep"
-          @click="upgrade.answer('keep')"
-        >
+        <BaseButton variant="outline" data-test="upgrade-keep" @click="upgrade.answer('keep')">
           {{ keep }}
-        </button>
-        <button type="button" data-test="upgrade-retry" @click="upgrade.answer('retry')">
+        </BaseButton>
+        <BaseButton variant="primary" data-test="upgrade-retry" @click="upgrade.answer('retry')">
           {{ $t('sync.upgrade.retry') }}
-        </button>
+        </BaseButton>
       </div>
     </template>
   </AppDialog>

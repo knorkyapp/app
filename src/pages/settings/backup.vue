@@ -21,6 +21,7 @@ import SettingsCard from '@/components/settings/SettingsCard.vue'
 import BackupRestore from '@/components/settings/BackupRestore.vue'
 import EntriesCsvExport from '@/components/settings/EntriesCsvExport.vue'
 import { BACKUP_STRATEGIES } from '@/utils/backupStrategies'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const { t } = useI18n()
 const backup = useBackupStore()
@@ -91,15 +92,10 @@ async function chooseFolder() {
         desc-key="settings.backupFolderDesc"
         as="div"
       >
-        <button
-          v-if="desktop"
-          class="secondary with-icon"
-          data-test="backup-choose-folder"
-          @click="chooseFolder"
-        >
+        <BaseButton v-if="desktop" data-test="backup-choose-folder" @click="chooseFolder">
           <FolderOpen :size="15" />
           {{ $t('settings.changeFolder') }}
-        </button>
+        </BaseButton>
       </SettingRow>
       <div v-if="desktop" class="path" :class="{ empty: !backup.folder }">
         <Folder :size="14" class="path-icon" />
@@ -148,15 +144,15 @@ async function chooseFolder() {
             </p>
           </div>
         </div>
-        <button
-          class="with-icon"
+        <BaseButton
+          variant="primary"
           data-test="backup-now"
           :disabled="!backup.canRun || backup.running"
           @click="backup.runBackup()"
         >
           <Save :size="15" />
           {{ backup.running ? $t('settings.backupRunning') : $t('settings.backupNow') }}
-        </button>
+        </BaseButton>
       </template>
     </SettingsCard>
 

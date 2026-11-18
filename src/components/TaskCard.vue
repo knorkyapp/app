@@ -18,6 +18,7 @@ import { tracksTime } from '@/domain/taskTypes'
 import type { Tag, Task } from '@/domain/types'
 import type { TaskLink } from '@/storage/Repository'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const props = defineProps<{
   task: Task
@@ -240,7 +241,8 @@ function onF2(e: KeyboardEvent) {
         @edit="emit('edit-time')"
       />
       <AppTooltip v-if="timed" :label="$t('task.trackAlongside')">
-        <button
+        <BaseButton
+          variant="plain"
           class="icon track-alongside"
           :class="{ unavailable: !canTrackAlongside }"
           data-test="track-alongside"
@@ -250,11 +252,11 @@ function onF2(e: KeyboardEvent) {
           @click.stop="emit('trackAlongside', task.id)"
         >
           <Plus :size="15" />
-        </button>
+        </BaseButton>
       </AppTooltip>
       <AppTooltip v-if="task.parentId && !task.done" :label="$t('tasks.removeFromGroup')">
-        <button
-          type="button"
+        <BaseButton
+          variant="plain"
           class="icon ungroup-btn"
           data-test="ungroup"
           :aria-label="$t('tasks.removeFromGroup')"
@@ -280,7 +282,7 @@ function onF2(e: KeyboardEvent) {
               stroke-linejoin="round"
             />
           </svg>
-        </button>
+        </BaseButton>
       </AppTooltip>
       <TaskDoneLane :done="task.done" :leaving="leaving" @click="onDoneClick" />
     </div>

@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useFormat } from '@/composables/useFormat'
 import { useProjectsStore } from '@/stores/projects'
 import type { RangeSummary } from '@/utils/calendarSummary'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // What the week, day or month on the calendar adds up to: the time worked,
 // against the goal when the calendar shows one client with a goal, the money
@@ -84,8 +85,8 @@ const shares = computed(() => {
       </div>
       <div v-if="summary.earned.length" class="figure">
         <span class="label muted">{{ t('calendar.earned') }}</span>
-        <button
-          type="button"
+        <BaseButton
+          variant="plain"
           class="value earned"
           :class="{ hidden: !showEarned }"
           :aria-pressed="showEarned"
@@ -95,7 +96,7 @@ const shares = computed(() => {
           @click="showEarned = !showEarned"
         >
           <span :aria-hidden="!showEarned">{{ earnedShown }}</span>
-        </button>
+        </BaseButton>
       </div>
     </div>
 

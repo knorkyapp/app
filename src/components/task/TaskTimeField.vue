@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Pencil } from '@lucide/vue'
 import { useFormat } from '@/composables/useFormat'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // The headline number of a time tracker in the task details, and the way to
 // correct it. The owner opens the editor on `edit`.
@@ -23,8 +24,8 @@ const label = computed(() => `${t('taskInfo.timeTrackedToday')}: ${fmt.duration(
        discoverable without dressing the value up as a button. -->
   <div class="time-field">
     <span class="lbl">{{ $t('taskInfo.timeTrackedToday') }}</span>
-    <button
-      type="button"
+    <BaseButton
+      variant="plain"
       class="time-control"
       data-test="task-total"
       :title="$t('tasks.editTime')"
@@ -33,7 +34,7 @@ const label = computed(() => `${t('taskInfo.timeTrackedToday')}: ${fmt.duration(
     >
       <span class="time-value">{{ fmt.duration(ms) }}</span>
       <Pencil class="time-pencil" :size="14" />
-    </button>
+    </BaseButton>
   </div>
 </template>
 

@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { DownloadCloud } from '@lucide/vue'
 import { useUpdateStore } from '@/stores/update'
 import { useIsPhone } from '@/composables/useIsPhone'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // A new desktop version, at the bottom of the window: announced (click to
 // download), downloading, ready (click to restart into it), installing.
@@ -45,8 +46,9 @@ const item = computed(() => {
 </script>
 
 <template>
-  <button
+  <BaseButton
     v-if="item"
+    variant="plain"
     class="update"
     data-test="update-status"
     :data-state="updates.view.state"
@@ -57,7 +59,7 @@ const item = computed(() => {
   >
     <DownloadCloud :size="14" aria-hidden="true" />
     {{ item.text }}
-  </button>
+  </BaseButton>
 </template>
 
 <style scoped>

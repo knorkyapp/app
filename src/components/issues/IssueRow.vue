@@ -5,6 +5,7 @@ import { Check, GitPullRequest, Plus } from '@lucide/vue'
 import { issueLocation } from '@/panels/issueLocation'
 import type { ExternalIssue } from '@/integrations/issues/types'
 import { useIssueStateLabel } from '@/composables/useIssueStateLabel'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // One issue in a list, with its Add / already-added control. Shared by the
 // suggested and search lists so the two can never drift apart.
@@ -36,8 +37,8 @@ function show(): void {
 
 <template>
   <li class="row" data-test="issue-row">
-    <button
-      type="button"
+    <BaseButton
+      variant="plain"
       class="row-open"
       data-test="issue-show"
       :title="$t('issues.showDetail')"
@@ -54,22 +55,22 @@ function show(): void {
       />
       <span class="ident">{{ issue.identifier }}</span>
       <span class="title">{{ issue.title }}</span>
-    </button>
+    </BaseButton>
     <span v-if="state" class="state muted">{{ state }}</span>
-    <button
+    <BaseButton
       v-if="linkedTaskId"
-      type="button"
-      class="ghost row-btn"
+      variant="outline"
+      class="row-btn"
       data-test="issue-added"
       :title="$t('issues.openTask')"
       :aria-label="$t('issues.openTask')"
       @click="emit('open', linkedTaskId)"
     >
       <Check :size="15" />
-    </button>
-    <button
+    </BaseButton>
+    <BaseButton
       v-else
-      type="button"
+      variant="plain"
       class="row-btn"
       data-test="issue-add"
       :title="$t('issues.add')"
@@ -78,7 +79,7 @@ function show(): void {
       @click="emit('add')"
     >
       <Plus :size="15" />
-    </button>
+    </BaseButton>
   </li>
 </template>
 
@@ -137,11 +138,6 @@ function show(): void {
 .state {
   flex: none;
   font-size: 0.8rem;
-}
-.ghost {
-  background: transparent;
-  border-color: var(--border);
-  color: var(--text-muted);
 }
 /* square icon buttons: the row has to stay legible at the panel's 280px
    minimum, where a text label would crowd out the issue title */

@@ -54,6 +54,17 @@ Log through `createLogger('<area>')` (`src/utils/log.ts`), never bare
 the messages also land in the app's log file, next to the Rust side's. Never
 log a secret: no token, key, or whole API response.
 
+## Buttons
+
+Every button is a `BaseButton` (`src/components/ui/BaseButton.vue`), never a
+bare `<button>`; ESLint refuses one. Pick its look with `variant`
+(`primary`, `secondary` (the default), `outline`, `ghost`, `danger`), its
+size with `size` (`md`, `sm`), and add `icon` for a square, icon-only
+button. It is `type="button"` unless it says `type="submit"`.
+`variant="plain"` draws no look: the screen styles the button itself (a list
+row, a swatch). Many buttons are still `plain` from the move to BaseButton;
+give one a real variant when you work on its screen.
+
 ## Keyboard and screen readers
 
 Every action is a real `<button>` or link, never a clickable `div`, `span` or

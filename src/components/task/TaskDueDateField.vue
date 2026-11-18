@@ -7,6 +7,7 @@ import { useTasksStore } from '@/stores/tasks'
 import { useToastsStore } from '@/stores/toasts'
 import { isDueDate } from '@/utils/dueDate'
 import { isPlanLimitError } from '@/capabilities/planLimitError'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // The day a task is due, in its details: the browser's own date picker, and
 // a button that takes the date away. A date does not move the task in a list.
@@ -57,9 +58,11 @@ function onChange() {
         data-test="task-due-date"
         @change="onChange"
       />
-      <button
+      <BaseButton
         v-if="task.dueDate"
-        type="button"
+        variant="ghost"
+        size="sm"
+        icon
         class="due-clear"
         data-test="task-due-clear"
         :title="$t('taskInfo.clearDueDate')"
@@ -67,7 +70,7 @@ function onChange() {
         @click="save(null)"
       >
         <X :size="14" />
-      </button>
+      </BaseButton>
     </span>
   </div>
 </template>
@@ -127,28 +130,6 @@ function onChange() {
 }
 /* a quiet round icon button, like the drawer's own close button; the base
    button style is a filled primary, far too loud for taking a date away */
-.due-clear {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  transition:
-    background 0.12s ease,
-    color 0.12s ease;
-}
-.due-clear:hover {
-  background: var(--surface-hover);
-  color: var(--text);
-  filter: none;
-}
 .due-clear:active {
   transform: scale(0.92);
 }

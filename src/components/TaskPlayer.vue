@@ -18,6 +18,7 @@ import TaskTransportLane from '@/components/task/TaskTransportLane.vue'
 import TaskTitleEdit from '@/components/task/TaskTitleEdit.vue'
 import { tracksTime } from '@/domain/taskTypes'
 import { clockNow } from '@/utils/clock'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const props = defineProps<{ task: Task }>()
 
@@ -104,15 +105,15 @@ async function onAlongside(): Promise<void> {
          the same in both places; the round button is NowPlaying's alone. A
          done task gets a reopen lane in its slot; ▶ returns once it is open. -->
     <AppTooltip v-if="task.done" :label="$t('tasks.markNotDone')">
-      <button
-        type="button"
+      <BaseButton
+        variant="plain"
         class="lane reopen"
         data-test="player-reopen"
         :aria-label="$t('tasks.markNotDone')"
         @click="onReopen"
       >
         <RotateCcw :size="18" />
-      </button>
+      </BaseButton>
     </AppTooltip>
     <TaskTransportLane
       v-else-if="timed"
@@ -132,15 +133,17 @@ async function onAlongside(): Promise<void> {
 
     <div class="right">
       <AppTooltip v-if="canTrackAlongside" :label="$t('task.trackAlongside')">
-        <button
-          type="button"
+        <BaseButton
+          variant="ghost"
+          size="sm"
+          icon
           class="alongside"
           data-test="player-alongside"
           :aria-label="$t('task.trackAlongside')"
           @click="onAlongside"
         >
           <Plus :size="16" />
-        </button>
+        </BaseButton>
       </AppTooltip>
       <ElsewhereMark v-if="elsewhere && entry" :entry="entry" />
       <!-- only while there is a session to show: a stopped task's 0 says nothing
@@ -215,24 +218,6 @@ async function onAlongside(): Promise<void> {
 }
 .alongside {
   align-self: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transition:
-    background 0.12s ease,
-    color 0.12s ease;
-}
-.alongside:hover {
-  background: var(--surface-hover);
-  color: var(--text);
 }
 .session {
   display: inline-flex;

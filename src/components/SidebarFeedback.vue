@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { MessageSquare } from '@lucide/vue'
 import FeedbackDialog from '@/components/FeedbackDialog.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // "Send feedback", just above the account at the foot of the sidebar. Open to
 // everyone, signed in or not; the dialog says what goes with the message.
@@ -11,8 +12,8 @@ const open = ref(false)
 </script>
 
 <template>
-  <button
-    type="button"
+  <BaseButton
+    variant="plain"
     class="feedback"
     :class="{ collapsed }"
     :title="$t('feedback.open')"
@@ -22,7 +23,7 @@ const open = ref(false)
   >
     <MessageSquare :size="16" />
     <span v-if="!collapsed" class="label">{{ $t('feedback.open') }}</span>
-  </button>
+  </BaseButton>
   <Teleport to="body">
     <FeedbackDialog v-if="open" @close="open = false" />
   </Teleport>

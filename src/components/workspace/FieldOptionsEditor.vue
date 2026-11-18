@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { Plus, X } from '@lucide/vue'
 import { TASK_FIELD_LABEL_MAX, type TaskFieldOption } from '@/domain/types'
 import { uuid } from '@/utils/uuid'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // A selection field's options: rename one where it stands, remove one, add
 // one at the end. Every change hands the whole new list up. An option keeps
@@ -55,8 +56,10 @@ function add() {
         @blur="rename(o, $event)"
         @keydown.enter="($event.target as HTMLInputElement).blur()"
       />
-      <button
-        type="button"
+      <BaseButton
+        variant="ghost"
+        size="sm"
+        icon
         class="icon"
         data-test="option-remove"
         :title="$t('taskFields.removeOption', { name: o.label })"
@@ -64,7 +67,7 @@ function add() {
         @click="remove(o.id)"
       >
         <X :size="14" />
-      </button>
+      </BaseButton>
     </div>
     <div class="option">
       <input
@@ -76,8 +79,10 @@ function add() {
         :aria-label="$t('taskFields.optionPlaceholder')"
         @keydown.enter="add"
       />
-      <button
-        type="button"
+      <BaseButton
+        variant="ghost"
+        size="sm"
+        icon
         class="icon"
         data-test="option-add"
         :title="$t('taskFields.addOption')"
@@ -85,7 +90,7 @@ function add() {
         @click="add"
       >
         <Plus :size="14" />
-      </button>
+      </BaseButton>
     </div>
   </div>
 </template>
@@ -113,16 +118,5 @@ function add() {
 }
 .option button {
   flex: none;
-}
-.icon {
-  display: inline-flex;
-  padding: var(--space-1);
-  border: 0;
-  background: none;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.icon:hover {
-  color: var(--text);
 }
 </style>

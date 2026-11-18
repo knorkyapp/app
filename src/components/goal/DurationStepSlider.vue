@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Minus, Plus } from '@lucide/vue'
 import { useFormat } from '@/composables/useFormat'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // A duration on a slider, in 5-minute steps, with a button either side that
 // goes to the 5-minute mark below or above. It shares its v-model (ms, or
@@ -58,9 +59,8 @@ function onInput(e: Event) {
 
 <template>
   <div class="step-slider" data-test="day-time-slider">
-    <button
-      type="button"
-      class="secondary step"
+    <BaseButton
+      class="step"
       :aria-label="$t('goal.dayTimeLess')"
       :title="$t('goal.dayTimeLess')"
       :disabled="!canLess"
@@ -68,7 +68,7 @@ function onInput(e: Event) {
       @click="less"
     >
       <Minus :size="14" />
-    </button>
+    </BaseButton>
     <input
       type="range"
       :min="STEP_MS"
@@ -80,9 +80,8 @@ function onInput(e: Event) {
       data-test="day-time-range"
       @input="onInput"
     />
-    <button
-      type="button"
-      class="secondary step"
+    <BaseButton
+      class="step"
       :aria-label="$t('goal.dayTimeMore')"
       :title="$t('goal.dayTimeMore')"
       :disabled="!canMore"
@@ -90,7 +89,7 @@ function onInput(e: Event) {
       @click="more"
     >
       <Plus :size="14" />
-    </button>
+    </BaseButton>
   </div>
 </template>
 

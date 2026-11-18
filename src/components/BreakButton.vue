@@ -9,6 +9,7 @@ import { useBreakToggle } from '@/composables/useBreakToggle'
 import { useShortcut } from '@/composables/useShortcut'
 import { useElapsed } from '@/composables/useElapsed'
 import { useFormat } from '@/composables/useFormat'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // A coffee cup in the title bar: starts a break, which stops this device's
 // timers, and while one runs shows how long, and ends it, starting again
@@ -37,8 +38,8 @@ const { busy, toggle } = useBreakToggle()
 
 <template>
   <AppTooltip v-if="shown" :label="label" :shortcut="shortcut.text.value">
-    <button
-      type="button"
+    <BaseButton
+      variant="plain"
       class="break-btn"
       :class="{ running }"
       data-test="break-button"
@@ -52,7 +53,7 @@ const { busy, toggle } = useBreakToggle()
       <span v-if="running" class="elapsed" data-test="break-elapsed">
         {{ fmt.duration(elapsedMs) }}
       </span>
-    </button>
+    </BaseButton>
   </AppTooltip>
 </template>
 

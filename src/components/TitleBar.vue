@@ -35,6 +35,7 @@ import AppTooltip from '@/components/ui/AppTooltip.vue'
 import { useShortcut } from '@/composables/useShortcut'
 import { useAccountStore } from '@/stores/account'
 import { isDefaultProject } from '@/domain/defaultProject'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const { t } = useI18n()
 const addTaskShortcut = useShortcut('task.new')
@@ -126,7 +127,8 @@ onMounted(async () => {
          logo, which leads back to the client or project last worked in -->
     <div ref="leftEl" class="tb-left" data-tauri-drag-region>
       <AppTooltip v-if="sidebarMode.isPhone.value" :label="$t('nav.menu')">
-        <button
+        <BaseButton
+          variant="plain"
           class="tb-icon-btn"
           data-test="open-sidebar"
           :aria-label="$t('nav.menu')"
@@ -134,7 +136,7 @@ onMounted(async () => {
           @click="sidebarMode.toggle()"
         >
           <Menu :size="20" />
-        </button>
+        </BaseButton>
       </AppTooltip>
       <AppMenu v-else-if="desktop" />
       <AppTooltip :label="$t('top.backToWork')">
@@ -183,7 +185,8 @@ onMounted(async () => {
       <!-- with the player floating, the cup goes with it -->
       <BreakButton v-if="inBar" />
       <AppTooltip :label="addTaskLabel" :shortcut="addTaskShortcut.text.value">
-        <button
+        <BaseButton
+          variant="plain"
           class="tb-icon-btn"
           data-test="open-add-task"
           :disabled="!canAddTask"
@@ -192,7 +195,7 @@ onMounted(async () => {
           @click="openTaskModal"
         >
           <ListPlus :size="20" />
-        </button>
+        </BaseButton>
       </AppTooltip>
 
       <UserMenu v-if="sidebarMode.isPhone.value && account.signedIn" />

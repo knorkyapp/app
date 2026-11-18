@@ -12,6 +12,7 @@ import { createIssueLinkResolver } from '@/utils/issueLinkResolver'
 import { createLinearProvider } from '@/integrations/issues/linearProvider'
 import { createGithubProvider } from '@/integrations/issues/githubProvider'
 import SettingRow from '@/components/settings/SettingRow.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const view = useViewStore()
 // The backup page exists on desktop only (src/settings/tree.ts).
@@ -113,14 +114,9 @@ function reload() {
       desc-key="settings.importDesc"
       as="div"
     >
-      <button
-        class="secondary"
-        data-test="import-choose"
-        :disabled="importing"
-        @click="importFile?.click()"
-      >
+      <BaseButton data-test="import-choose" :disabled="importing" @click="importFile?.click()">
         {{ importing ? $t('settings.importing') : $t('settings.importChoose') }}
-      </button>
+      </BaseButton>
     </SettingRow>
 
     <p v-if="importError" class="error" data-test="import-error">
@@ -136,9 +132,9 @@ function reload() {
       <p v-if="linksPending" class="muted" data-test="import-links-pending">
         {{ $t('settings.importLinksPending', { count: linksPending }) }}
       </p>
-      <button class="secondary" data-test="import-continue" @click="reload()">
+      <BaseButton data-test="import-continue" @click="reload()">
         {{ $t('settings.importContinue') }}
-      </button>
+      </BaseButton>
     </div>
 
     <!-- full-window freeze while an import runs; the app reloads when it finishes -->

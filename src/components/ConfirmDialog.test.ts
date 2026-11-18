@@ -88,7 +88,7 @@ describe('ConfirmDialog, danger', () => {
   it('puts the focus on OK for an ordinary question', async () => {
     const w = await mountIt()
     expect(document.activeElement).toBe(w.get('[data-test="confirm-ok"]').element)
-    expect(w.get('[data-test="confirm-ok"]').classes()).not.toContain('danger-btn')
+    expect(w.get('[data-test="confirm-ok"]').classes()).not.toContain('base-btn--danger')
   })
 
   it('makes OK red and puts the focus on Cancel, so Enter does not do it', async () => {
@@ -99,6 +99,6 @@ describe('ConfirmDialog, danger', () => {
       danger: true,
     })
     expect(document.activeElement).toBe(w.get('[data-test="confirm-cancel"]').element)
-    expect(w.get('[data-test="confirm-ok"]').classes()).toContain('danger-btn')
+    expect(w.get('[data-test="confirm-ok"]').classes()).toContain('base-btn--danger')
   })
 })

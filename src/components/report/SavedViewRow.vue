@@ -2,6 +2,7 @@
 import { nextTick, ref, watch } from 'vue'
 import { Check, Pencil, Trash2, X } from '@lucide/vue'
 import type { SavedView } from '@/domain/types'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // One saved view in the report's views menu: its name, which applies it, and
 // its rename and delete buttons. Renamed in place; Escape in the name field
@@ -54,8 +55,10 @@ function confirm() {
         @keydown.enter.prevent="confirm"
         @keydown.escape.stop.prevent="emit('cancelRename')"
       />
-      <button
-        type="button"
+      <BaseButton
+        variant="ghost"
+        size="sm"
+        icon
         class="row-action confirm"
         data-test="view-rename-save"
         :title="$t('common.save')"
@@ -63,9 +66,11 @@ function confirm() {
         @click="confirm"
       >
         <Check :size="14" />
-      </button>
-      <button
-        type="button"
+      </BaseButton>
+      <BaseButton
+        variant="ghost"
+        size="sm"
+        icon
         class="row-action"
         data-test="view-rename-cancel"
         :title="$t('common.cancel')"
@@ -73,16 +78,18 @@ function confirm() {
         @click="emit('cancelRename')"
       >
         <X :size="14" />
-      </button>
+      </BaseButton>
     </div>
 
     <div v-else class="row" :class="{ active }">
-      <button type="button" class="row-name" data-test="saved-view" @click="emit('apply')">
+      <BaseButton variant="plain" class="row-name" data-test="saved-view" @click="emit('apply')">
         <Check v-if="active" :size="13" class="tick" aria-hidden="true" />
         <span class="row-text">{{ view.name }}</span>
-      </button>
-      <button
-        type="button"
+      </BaseButton>
+      <BaseButton
+        variant="ghost"
+        size="sm"
+        icon
         class="row-action"
         data-test="view-rename-start"
         :title="$t('report.views.rename')"
@@ -90,9 +97,11 @@ function confirm() {
         @click="emit('startRename')"
       >
         <Pencil :size="14" />
-      </button>
-      <button
-        type="button"
+      </BaseButton>
+      <BaseButton
+        variant="ghost"
+        size="sm"
+        icon
         class="row-action danger"
         data-test="view-delete"
         :title="$t('report.views.delete')"
@@ -100,7 +109,7 @@ function confirm() {
         @click="emit('delete')"
       >
         <Trash2 :size="14" />
-      </button>
+      </BaseButton>
     </div>
   </li>
 </template>
@@ -156,32 +165,12 @@ function confirm() {
    stay dim until the row is hovered or one of them has focus, so a list of ten
    views doesn't read as a wall of icons. */
 .row-action {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-muted);
   opacity: 0;
-  transition:
-    opacity 0.12s ease,
-    background 0.12s ease,
-    color 0.12s ease;
 }
 .row:hover .row-action,
 .row:focus-within .row-action,
 .renaming .row-action {
   opacity: 1;
-}
-.row-action:hover {
-  filter: none;
-  background: var(--surface);
-  color: var(--text);
 }
 .row-action:focus-visible {
   opacity: 1;

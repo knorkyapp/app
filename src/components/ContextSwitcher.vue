@@ -11,6 +11,7 @@ import LoadingHint from '@/components/LoadingHint.vue'
 import ProjectModal from '@/components/ProjectModal.vue'
 import AppDropdownContent from '@/components/ui/AppDropdownContent.vue'
 import type { Project } from '@/domain/types'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // The phone title bar, next to the menu button: the client being worked on (or
 // the project, when it has no client), and a list to switch to another client
@@ -75,8 +76,8 @@ const labelTitle = computed(() => {
       <!-- two buttons, like GitHub: the name opens what is picked, the arrow the
            list; with nothing picked the name has nowhere to go, so it opens the list -->
       <div ref="anchor" class="current">
-        <button
-          type="button"
+        <BaseButton
+          variant="plain"
           class="label"
           data-test="context-label"
           :title="labelTitle"
@@ -84,7 +85,7 @@ const labelTitle = computed(() => {
         >
           <span v-if="switcher.label.value" class="name">{{ switcher.label.value }}</span>
           <span v-else class="placeholder">{{ placeholder }}</span>
-        </button>
+        </BaseButton>
         <DropdownMenuTrigger
           class="toggle"
           data-test="context-toggle"
