@@ -47,9 +47,7 @@ const view = useViewStore()
       </BaseButton>
       <BaseButton
         v-if="view.selectedProjectId === p.id && !isDefaultProject(p)"
-        variant="outline"
-        size="sm"
-        icon
+        variant="plain"
         class="tab-edit"
         :data-test="`edit-project-${p.id}`"
         :title="$t('tasks.editProject')"
@@ -131,6 +129,40 @@ const view = useViewStore()
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
+}
+/* the pencil: a circle as tall as the pill beside it, in the pills' frame */
+.tab-edit {
+  display: inline-flex;
+  flex: none;
+  /* a pill is 30px tall: its text line plus padding and frame */
+  width: 30px;
+  height: 30px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-muted);
+  cursor: pointer;
+  filter: none;
+  transition:
+    background 0.12s ease,
+    color 0.12s ease,
+    border-color 0.12s ease;
+}
+.tab-edit:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--primary) 35%, var(--border));
+  filter: none;
+}
+/* a thumb's size on a touch screen, as every BaseButton has */
+@media (pointer: coarse) {
+  .tab-edit {
+    min-width: 40px;
+    min-height: 40px;
+  }
 }
 /* An action wearing the row's geometry. The dashed outline is what keeps it
    from reading as one more project to select, and it firms up on hover. */
