@@ -69,7 +69,7 @@ defineExpose({
   padding: 6px var(--space-3);
   text-align: center;
   border: 1px solid transparent;
-  border-radius: var(--radius-sm);
+  border-radius: 2px;
   font: inherit;
   font-size: 14px;
   font-weight: 500;
@@ -105,50 +105,70 @@ defineExpose({
   cursor: not-allowed;
 }
 
-/* the brand button: a glossy 2000s pill (a shine on the top half, a bevel
-   light on top) that sits on a solid ledge and presses down into it */
-.base-btn--primary {
-  --ledge: color-mix(in srgb, var(--primary) 62%, #000);
-  border-color: var(--ledge);
-  border-radius: 999px;
-  background-color: var(--primary);
-  background-image: linear-gradient(
-    rgb(255 255 255 / 0.38),
-    rgb(255 255 255 / 0.12) 50%,
-    rgb(255 255 255 / 0) 50%,
-    rgb(255 255 255 / 0.1)
-  );
-  color: var(--on-primary);
-  font-weight: 600;
-  text-shadow: 0 1px 0 rgb(0 0 0 / 0.18);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.55),
-    0 2px 0 var(--ledge),
-    0 3px 8px -2px color-mix(in srgb, var(--primary) 55%, transparent);
+/* primary, secondary and outline share a Win98 bevel: a light top-left edge
+   and a dark bottom-right edge. Primary and secondary also stand on a solid
+   ledge down and to the right; outline is the quiet one, without it. A click
+   turns the bevel inside out, as on Win98, and presses a button with a
+   ledge down into it. */
+.base-btn--secondary,
+.base-btn--outline {
+  --bevel-hi: color-mix(in srgb, var(--surface) 70%, #fff);
+  --bevel-lo: color-mix(in srgb, var(--surface) 88%, #000);
+  background: var(--surface);
+  border-color: color-mix(in srgb, var(--border) 80%, var(--text));
+  color: var(--text);
 }
-.base-btn--primary:hover:not(:disabled) {
-  background-color: color-mix(in srgb, var(--primary) 88%, #fff);
-}
-.base-btn--primary:active:not(:disabled) {
-  transform: translateY(2px);
+.base-btn--primary,
+.base-btn--secondary,
+.base-btn--outline,
+/* with keyboard focus the ring stands in for the ledge: the two would touch */
+.base-btn--primary:focus-visible,
+.base-btn--secondary:focus-visible {
   box-shadow:
-    inset 0 1px 2px rgb(0 0 0 / 0.2),
-    0 0 0 var(--ledge);
+    inset 1px 1px 0 var(--bevel-hi),
+    inset -1px -1px 0 var(--bevel-lo);
+}
+.base-btn--primary:not(:focus-visible),
+.base-btn--secondary:not(:focus-visible) {
+  box-shadow:
+    inset 1px 1px 0 var(--bevel-hi),
+    inset -1px -1px 0 var(--bevel-lo),
+    2px 2px 0 var(--ledge),
+    2px 3px 6px -2px var(--glow);
+}
+.base-btn--primary:active:not(:disabled),
+.base-btn--secondary:active:not(:disabled),
+.base-btn--outline:active:not(:disabled) {
+  box-shadow:
+    inset 1px 1px 0 var(--bevel-lo),
+    inset -1px -1px 0 var(--bevel-hi);
+}
+.base-btn--primary:active:not(:disabled),
+.base-btn--secondary:active:not(:disabled) {
+  transform: translate(2px, 2px);
 }
 @media (prefers-reduced-motion: reduce) {
-  .base-btn--primary:active:not(:disabled) {
+  .base-btn--primary:active:not(:disabled),
+  .base-btn--secondary:active:not(:disabled) {
     transform: none;
   }
 }
-.base-btn--secondary {
-  background: var(--surface);
-  border-color: var(--border);
-  color: var(--text);
+.base-btn--primary {
+  --ledge: color-mix(in srgb, var(--primary) 62%, #000);
+  --bevel-hi: color-mix(in srgb, var(--primary) 55%, #fff);
+  --bevel-lo: color-mix(in srgb, var(--primary) 80%, #000);
+  --glow: color-mix(in srgb, var(--primary) 50%, transparent);
+  background: var(--primary);
+  border-color: var(--ledge);
+  color: var(--on-primary);
+  font-weight: 600;
 }
-.base-btn--outline {
-  background: transparent;
-  border-color: var(--border);
-  color: var(--text);
+.base-btn--primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--primary) 90%, #fff);
+}
+.base-btn--secondary {
+  --ledge: color-mix(in srgb, var(--border) 55%, #000);
+  --glow: rgb(0 0 0 / 0.12);
 }
 .base-btn--ghost {
   background: transparent;
