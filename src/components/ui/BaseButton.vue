@@ -65,7 +65,8 @@ defineExpose({
   min-height: 32px;
   max-width: 100%;
   /* a long label wraps on a narrow screen rather than pushing past its edge */
-  padding: 4px var(--space-3);
+  /* side padding is twice the top and bottom */
+  padding: 6px var(--space-3);
   text-align: center;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
@@ -78,14 +79,16 @@ defineExpose({
   transition:
     background-color 0.12s ease,
     border-color 0.12s ease,
-    color 0.12s ease;
+    color 0.12s ease,
+    box-shadow 0.12s ease,
+    transform 0.12s ease;
 }
 .base-btn > svg {
   flex: none;
 }
 .base-btn--sm {
   min-height: 26px;
-  padding: 2px var(--space-2);
+  padding: var(--space-1) var(--space-2);
   font-size: 13px;
   gap: 4px;
 }
@@ -102,14 +105,40 @@ defineExpose({
   cursor: not-allowed;
 }
 
+/* the brand button: a glossy 2000s pill (a shine on the top half, a bevel
+   light on top) that sits on a solid ledge and presses down into it */
 .base-btn--primary {
-  background: var(--primary);
-  border-color: var(--primary);
+  --ledge: color-mix(in srgb, var(--primary) 62%, #000);
+  border-color: var(--ledge);
+  border-radius: 999px;
+  background-color: var(--primary);
+  background-image: linear-gradient(
+    rgb(255 255 255 / 0.38),
+    rgb(255 255 255 / 0.12) 50%,
+    rgb(255 255 255 / 0) 50%,
+    rgb(255 255 255 / 0.1)
+  );
   color: var(--on-primary);
+  font-weight: 600;
+  text-shadow: 0 1px 0 rgb(0 0 0 / 0.18);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.55),
+    0 2px 0 var(--ledge),
+    0 3px 8px -2px color-mix(in srgb, var(--primary) 55%, transparent);
 }
 .base-btn--primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--primary) 88%, var(--text));
-  border-color: color-mix(in srgb, var(--primary) 88%, var(--text));
+  background-color: color-mix(in srgb, var(--primary) 88%, #fff);
+}
+.base-btn--primary:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 1px 2px rgb(0 0 0 / 0.2),
+    0 0 0 var(--ledge);
+}
+@media (prefers-reduced-motion: reduce) {
+  .base-btn--primary:active:not(:disabled) {
+    transform: none;
+  }
 }
 .base-btn--secondary {
   background: var(--surface);

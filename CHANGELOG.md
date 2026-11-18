@@ -7,7 +7,8 @@ use it. Each release's notes are also its text on the releases page.
 
 - Buttons are smaller and more even across the app: one height, one font
   size, and a quieter hover. On a touch screen they stay big enough for a
-  finger.
+  finger. The main button of each screen is a glossy, rounded pill in your
+  accent colour that presses down when you click it.
 - Guests with a project link can open a to-do to read its description, its
   due date, and when it was created and completed. They can only read these
   details; they cannot change them.
