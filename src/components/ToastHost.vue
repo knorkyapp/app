@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { X } from '@lucide/vue'
 import { useToastsStore } from '@/stores/toasts'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const toasts = useToastsStore()
 </script>
@@ -19,24 +20,26 @@ const toasts = useToastsStore()
       >
         <div class="toast-row">
           <span class="toast-msg">{{ t.message }}</span>
-          <button
+          <BaseButton
             v-if="t.actionLabel"
-            type="button"
+            variant="plain"
             class="toast-action"
             data-test="toast-action"
             @click="toasts.runAction(t.id)"
           >
             {{ t.actionLabel }}
-          </button>
-          <button
-            type="button"
+          </BaseButton>
+          <BaseButton
+            variant="ghost"
+            size="sm"
+            icon
             class="toast-close"
             :title="$t('common.close')"
             :aria-label="$t('common.close')"
             @click="toasts.dismiss(t.id)"
           >
             <X :size="15" />
-          </button>
+          </BaseButton>
         </div>
         <span
           v-if="t.duration > 0"
@@ -103,27 +106,6 @@ const toasts = useToastsStore()
 }
 .toast-action:hover {
   filter: brightness(0.96);
-}
-.toast-close {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  transition:
-    background 0.12s ease,
-    color 0.12s ease;
-}
-.toast-close:hover {
-  background: var(--surface-hover);
-  color: var(--text);
 }
 
 /* auto-hide countdown bar; pauses while the toast is hovered */

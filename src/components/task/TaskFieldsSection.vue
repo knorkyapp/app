@@ -10,6 +10,7 @@ import { useTaskFieldValues } from '@/composables/useTaskFieldValues'
 import { tracksTime } from '@/domain/taskTypes'
 import TaskRateField from '@/components/task/TaskRateField.vue'
 import TaskCustomFields from '@/components/task/TaskCustomFields.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // The task's fields beyond its title and description: its hourly rate, and
 // the task fields its workspace, client and project define. Closed until asked for, since most
@@ -49,8 +50,8 @@ async function save(fieldId: string, value: string | null) {
 
 <template>
   <section class="task-fields" data-test="task-fields">
-    <button
-      type="button"
+    <BaseButton
+      variant="plain"
       class="toggle"
       :class="{ open }"
       :aria-expanded="open"
@@ -59,7 +60,7 @@ async function save(fieldId: string, value: string | null) {
     >
       <ChevronRight class="chevron" :size="16" />
       <span>{{ filled ? $t('taskInfo.fieldsCount', { n: filled }) : $t('taskInfo.fields') }}</span>
-    </button>
+    </BaseButton>
     <div v-if="open" class="body">
       <TaskRateField v-if="tracksTime(task.taskType)" :task="task" />
       <TaskCustomFields

@@ -12,6 +12,7 @@ import DangerZone from '@/components/danger/DangerZone.vue'
 import DangerRow from '@/components/danger/DangerRow.vue'
 import WorkspaceFieldsCard from '@/components/workspace/WorkspaceFieldsCard.vue'
 import ProjectShareCard from '@/components/project/ProjectShareCard.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const route = useRoute('/project/[id]/edit')
 const router = useRouter()
@@ -94,16 +95,16 @@ async function archive() {
 <template>
   <section class="page stack">
     <EditorHeader :title="$t('project.edit')" :saved="justSaved && !canSave">
-      <button
+      <BaseButton
         v-if="project"
-        type="button"
+        variant="primary"
         class="cta"
         data-test="project-save"
         :disabled="!canSave"
         @click="form?.submit()"
       >
         {{ $t('common.save') }}
-      </button>
+      </BaseButton>
     </EditorHeader>
 
     <p v-if="wasDeleted" class="card muted" data-test="project-deleted">
@@ -137,15 +138,14 @@ async function archive() {
           :title="$t('common.archive')"
           :hint="isArchived ? $t('project.archivedHint') : $t('project.archiveHint')"
         >
-          <button
+          <BaseButton
             v-if="!isArchived"
-            type="button"
-            class="danger-btn"
+            variant="danger"
             data-test="project-archive"
             @click="archive"
           >
             {{ $t('common.archive') }}
-          </button>
+          </BaseButton>
         </DangerRow>
       </DangerZone>
     </template>

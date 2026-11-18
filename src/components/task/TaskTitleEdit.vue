@@ -3,6 +3,7 @@ import { ref, watch } from 'vue'
 import type { Task } from '@/domain/types'
 import { useTasksStore } from '@/stores/tasks'
 import { autoGrow, isCommitEnter, vFocusEnd } from '@/utils/textarea'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // A task's name, renamed by clicking it: plain text until clicked, then an
 // auto-growing field. Enter or leaving saves; Shift+Enter breaks the line;
@@ -59,16 +60,16 @@ async function save() {
       @keydown="onKeydown"
       @keydown.escape.stop.prevent="editing = false"
     ></textarea>
-    <button
+    <BaseButton
       v-else
-      type="button"
+      variant="plain"
       class="title-text"
       :data-test="testId"
       :title="$t('tasks.clickToRename')"
       @click="begin"
     >
       {{ task.title }}
-    </button>
+    </BaseButton>
   </div>
 </template>
 

@@ -2,6 +2,7 @@
 import { CircleDot, SlidersHorizontal } from '@lucide/vue'
 import { ISSUES_PANEL_ID, REPORT_PANEL_ID } from '@/panels/registry'
 import { usePanelToggle } from '@/composables/usePanelToggle'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // The buttons that open the side panels, stacked in the right rail on a wide
 // screen; a phone has them in the status bar's "more" menu (StatusBarMore).
@@ -12,8 +13,8 @@ const { openPanel, toggle } = usePanelToggle()
 
 <template>
   <div class="panel-buttons">
-    <button
-      type="button"
+    <BaseButton
+      variant="plain"
       class="pb-item"
       :class="{ active: openPanel === ISSUES_PANEL_ID }"
       data-test="rightbar-issues"
@@ -23,9 +24,9 @@ const { openPanel, toggle } = usePanelToggle()
       @click="toggle(ISSUES_PANEL_ID)"
     >
       <CircleDot :size="16" />
-    </button>
-    <button
-      type="button"
+    </BaseButton>
+    <BaseButton
+      variant="plain"
       class="pb-item"
       :class="{ active: openPanel === REPORT_PANEL_ID }"
       data-test="rightbar-report"
@@ -35,7 +36,7 @@ const { openPanel, toggle } = usePanelToggle()
       @click="toggle(REPORT_PANEL_ID)"
     >
       <SlidersHorizontal :size="16" />
-    </button>
+    </BaseButton>
   </div>
 </template>
 

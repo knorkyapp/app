@@ -8,6 +8,7 @@ import { openExternal } from '@/utils/openExternal'
 import type { TokenCheck } from '@/integrations/issues/types'
 import SettingRow from '@/components/settings/SettingRow.vue'
 import TokenPlaceDialog from '@/components/settings/TokenPlaceDialog.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // One provider's credential: enter, verify, store, remove. Both integrations
 // need exactly this, and a second hand-written copy is how the two would drift
@@ -207,16 +208,23 @@ async function remove(): Promise<void> {
   </a>
 
   <div class="actions" :data-test="`${account}-actions`">
-    <button
+    <BaseButton
+      variant="primary"
       :disabled="!canAct"
       :data-test="`${account}-save`"
       @click="hasStored ? test() : startSave()"
     >
       {{ $t(actionKey) }}
-    </button>
-    <button v-if="hasStored" class="ghost" :data-test="`${account}-remove`" @click="remove">
+    </BaseButton>
+    <BaseButton
+      v-if="hasStored"
+      variant="outline"
+      class="remove"
+      :data-test="`${account}-remove`"
+      @click="remove"
+    >
       {{ $t('integrations.remove') }}
-    </button>
+    </BaseButton>
   </div>
 
   <p v-if="ok" class="ok" :data-test="`${account}-ok`">{{ ok }}</p>
@@ -266,13 +274,8 @@ async function remove(): Promise<void> {
 /* Subordinate to the action beside it, and destructive: same footprint, but it
    never competes for the eye, and it turns dangerous on approach rather than
    sitting there red. */
-.ghost {
-  background: transparent;
-  border-color: var(--border);
-  color: var(--text-muted);
-}
-.ghost:hover:not(:disabled) {
-  filter: none;
+/* removing a stored token: it warns in red before the click */
+.remove:hover:not(:disabled) {
   border-color: var(--danger);
   color: var(--danger);
 }

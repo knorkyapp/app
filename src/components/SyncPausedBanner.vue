@@ -5,6 +5,7 @@ import { useAccountStore } from '@/stores/account'
 import { useSyncStore } from '@/stores/sync'
 import { useUiStore } from '@/stores/ui'
 import { isTauri } from '@/storage'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // Across the app while the sync server refuses this build's protocol: every
 // change made meanwhile stays on this device, and one line in the status bar
@@ -33,14 +34,9 @@ const web = !isTauri()
       <span data-test="sync-paused-waiting">{{ $t('sync.pausedBanner.waiting', pending) }}</span>
     </span>
     <span class="actions">
-      <button
-        type="button"
-        class="secondary"
-        data-test="sync-paused-details"
-        @click="ui.openSyncPanel()"
-      >
+      <BaseButton data-test="sync-paused-details" @click="ui.openSyncPanel()">
         {{ $t('sync.pausedBanner.details') }}
-      </button>
+      </BaseButton>
     </span>
   </div>
 </template>

@@ -11,6 +11,7 @@ import { clockNow } from '@/utils/clock'
 import { backupDatePart } from '@/utils/backupFile'
 import SettingsCard from '@/components/settings/SettingsCard.vue'
 import { createLogger } from '@/utils/log'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const log = createLogger('csv')
 
@@ -48,15 +49,10 @@ async function exportCsv(): Promise<void> {
     desc-key="settings.exportCsvDesc"
   >
     <template #action>
-      <button
-        class="secondary with-icon"
-        data-test="export-csv"
-        :disabled="busy"
-        @click="exportCsv"
-      >
+      <BaseButton data-test="export-csv" :disabled="busy" @click="exportCsv">
         <Download :size="15" />
         {{ busy ? $t('settings.exportCsvRunning') : $t('settings.exportCsvButton') }}
-      </button>
+      </BaseButton>
     </template>
     <p v-if="error" class="error inset" role="alert" data-test="export-csv-error">{{ error }}</p>
   </SettingsCard>

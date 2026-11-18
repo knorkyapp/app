@@ -8,6 +8,7 @@ import type { RangePreset, ReportMode } from '@/composables/useReportQuery'
 import { localDateStartToIso } from '@/utils/datetime'
 import { useFormat } from '@/composables/useFormat'
 import { clockNow } from '@/utils/clock'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // Controlled: range / dimensions / mode are owned by the page (and, through it,
 // the URL). This component only ever proposes replacements via emit — it never
@@ -205,35 +206,35 @@ function setMode(mode: ReportMode) {
       </label>
 
       <div class="mode-toggle" role="group">
-        <button
-          type="button"
+        <BaseButton
+          variant="plain"
           class="mode-btn"
           :class="{ active: mode === 'overview' }"
           data-test="mode-overview"
           @click="setMode('overview')"
         >
           {{ $t('report.overview') }}
-        </button>
-        <button
-          type="button"
+        </BaseButton>
+        <BaseButton
+          variant="plain"
           class="mode-btn"
           :class="{ active: mode === 'detailed' }"
           data-test="mode-detailed"
           @click="setMode('detailed')"
         >
           {{ $t('report.detailed') }}
-        </button>
+        </BaseButton>
       </div>
 
-      <button
-        type="button"
-        class="outline export-btn"
+      <BaseButton
+        variant="outline"
+        class="export-btn"
         data-test="report-export"
         @click="emit('export')"
       >
         <Download :size="15" />
         {{ $t('report.export') }}
-      </button>
+      </BaseButton>
     </div>
   </div>
 </template>

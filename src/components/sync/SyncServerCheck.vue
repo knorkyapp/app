@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { Activity, UserRoundCheck } from '@lucide/vue'
 import { useServerCheck } from '@/composables/useServerCheck'
 import { useAccountStore } from '@/stores/account'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // "Test server": does the data server answer, how fast, and does this
 // device's clock agree with it. "Reload account": ask the login server about
@@ -24,24 +25,18 @@ const clockSeconds = computed(() => {
 <template>
   <div v-if="account.signedIn" class="check" data-test="sync-check">
     <div class="buttons">
-      <button
-        class="secondary with-icon"
-        data-test="sync-check-run"
-        :disabled="checking"
-        @click="check"
-      >
+      <BaseButton data-test="sync-check-run" :disabled="checking" @click="check">
         <Activity :size="15" aria-hidden="true" />
         {{ checking ? $t('syncPanel.check.running') : $t('syncPanel.check.run') }}
-      </button>
-      <button
-        class="secondary with-icon"
+      </BaseButton>
+      <BaseButton
         data-test="sync-reload-account"
         :disabled="account.busy"
         @click="account.refresh()"
       >
         <UserRoundCheck :size="15" aria-hidden="true" />
         {{ $t('syncPanel.check.reloadAccount') }}
-      </button>
+      </BaseButton>
     </div>
     <div v-if="result" class="result" :class="{ bad: !result.reachable }" aria-live="polite">
       <template v-if="result.reachable">

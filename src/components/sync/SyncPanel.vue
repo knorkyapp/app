@@ -8,6 +8,7 @@ import SyncOverview from './SyncOverview.vue'
 import SyncExpert from './SyncExpert.vue'
 import SyncModeSwitch from './SyncModeSwitch.vue'
 import SyncVersion from './SyncVersion.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // Everything about sync, opened from the sync button in the status bar: in
 // plain words by default, every raw detail in expert mode. The mode is
@@ -38,7 +39,9 @@ function openPage() {
     <header class="head">
       <h2>{{ $t('syncPanel.title') }}</h2>
       <SyncModeSwitch />
-      <button
+      <BaseButton
+        variant="ghost"
+        icon
         class="icon"
         :title="$t('syncPanel.openPage')"
         :aria-label="$t('syncPanel.openPage')"
@@ -46,8 +49,10 @@ function openPage() {
         @click="openPage"
       >
         <SquareArrowOutUpRight :size="16" />
-      </button>
-      <button
+      </BaseButton>
+      <BaseButton
+        variant="ghost"
+        icon
         class="icon"
         :title="$t('common.close')"
         :aria-label="$t('common.close')"
@@ -55,7 +60,7 @@ function openPage() {
         @click="emit('close')"
       >
         <X :size="18" />
-      </button>
+      </BaseButton>
     </header>
     <SyncExpert v-if="settings.syncExpertMode" />
     <!-- a link inside closes the panel; the router hands it the panel's history entry -->
@@ -81,23 +86,5 @@ h2 {
   margin: 0;
   flex: 1 1 auto;
   font-size: 1.15rem;
-}
-.icon {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.icon:hover {
-  background: var(--surface-hover);
-  color: var(--text);
 }
 </style>

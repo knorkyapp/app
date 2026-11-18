@@ -3,6 +3,7 @@ import TaskListCard from './TaskListCard.vue'
 import DoneSection from './DoneSection.vue'
 import type { TaskGroup } from '@/composables/useTaskGroups'
 import { isDefaultProject } from '@/domain/defaultProject'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // One project's block on the tasks page: its open tasks under last-worked
 // headings, and its done ones folded away below them.
@@ -39,9 +40,13 @@ const emit = defineEmits<{ 'add-task': [projectId: string] }>()
       </template>
       <li v-if="group.rows.length === 0 && group.done.length === 0" class="empty-tasks">
         <span class="muted">{{ $t('tasks.noTasksYet') }}</span>
-        <button data-test="empty-add-task" @click="emit('add-task', group.project.id)">
+        <BaseButton
+          variant="primary"
+          data-test="empty-add-task"
+          @click="emit('add-task', group.project.id)"
+        >
           {{ $t('task.new') }}
-        </button>
+        </BaseButton>
       </li>
     </ul>
 

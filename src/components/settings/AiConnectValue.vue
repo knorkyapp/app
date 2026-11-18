@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useCopyFeedback } from '@/composables/useCopyFeedback'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // One value to paste into an AI client, with its name and a copy button.
 // Used inside a <dl>; `copyTest` names the button for tests.
@@ -11,9 +12,9 @@ const { copied, copy } = useCopyFeedback()
   <dt>{{ props.label }}</dt>
   <dd>
     <code>{{ props.value }}</code>
-    <button type="button" :data-test="props.copyTest" @click="copy(props.value)">
+    <BaseButton variant="primary" :data-test="props.copyTest" @click="copy(props.value)">
       {{ copied ? $t('settings.aiAssistantCopied') : $t('settings.aiAssistantCopy') }}
-    </button>
+    </BaseButton>
   </dd>
 </template>
 

@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { Check, Pipette } from '@lucide/vue'
 import { TAG_COLOR_PRESETS } from '@/utils/colors'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // The colours a tag is made in: the preset swatches, the same on the settings
 // page and the task side so a tag looks the same wherever it was made, and a
@@ -15,10 +16,10 @@ const isCustom = computed(() => !(TAG_COLOR_PRESETS as readonly string[]).includ
 
 <template>
   <div class="swatches">
-    <button
+    <BaseButton
       v-for="c in TAG_COLOR_PRESETS"
       :key="c"
-      type="button"
+      variant="plain"
       class="swatch-btn"
       :class="{ sel: color === c }"
       :style="{ background: c }"
@@ -28,7 +29,7 @@ const isCustom = computed(() => !(TAG_COLOR_PRESETS as readonly string[]).includ
       @click="color = c"
     >
       <Check v-if="color === c" :size="13" :stroke-width="3" class="swatch-check" />
-    </button>
+    </BaseButton>
     <!-- The native input sits invisibly over the swatch: a click on it is a
          click on the input, which is what opens the picker everywhere
          (a hidden input's .click() does not on every platform). -->

@@ -12,6 +12,7 @@ import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
 import { startOfWeek } from '@/utils/week'
 import type { TimeEntry } from '@/domain/types'
 import { tracksTime } from '@/domain/taskTypes'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const { t } = useI18n()
 const clients = useClientsStore()
@@ -247,10 +248,12 @@ onMounted(async () => {
               </div>
               <span class="dur">{{ fmt.duration(r.durationMs, { seconds: true }) }}</span>
               <div class="actions">
-                <button class="ghost" @click="startEdit(r)">{{ $t('common.edit') }}</button>
-                <button class="ghost" data-test="delete" @click="del(r.entry.id)">
+                <BaseButton variant="ghost" @click="startEdit(r)">{{
+                  $t('common.edit')
+                }}</BaseButton>
+                <BaseButton variant="ghost" data-test="delete" @click="del(r.entry.id)">
                   {{ $t('common.delete') }}
-                </button>
+                </BaseButton>
               </div>
             </div>
             <!-- edit -->
@@ -268,10 +271,10 @@ onMounted(async () => {
                 </option>
               </select>
               <input v-model="draft.note" :placeholder="$t('history.note')" />
-              <button type="submit">{{ $t('common.save') }}</button>
-              <button type="button" class="secondary" @click="cancelEdit">
+              <BaseButton variant="primary" type="submit">{{ $t('common.save') }}</BaseButton>
+              <BaseButton @click="cancelEdit">
                 {{ $t('common.cancel') }}
-              </button>
+              </BaseButton>
             </form>
           </li>
         </ul>

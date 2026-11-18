@@ -2,6 +2,7 @@
 import { TriangleAlert } from '@lucide/vue'
 import { useDemoMode } from '@/composables/useDemoMode'
 import { useAccountStore } from '@/stores/account'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // Above the page for as long as the signed-out web demo lasts: nothing here is
 // saved, and the way out is an account.
@@ -14,23 +15,21 @@ const account = useAccountStore()
     <TriangleAlert :size="16" class="icon" aria-hidden="true" />
     <span class="text">{{ $t('demo.banner') }}</span>
     <span class="actions">
-      <button
-        type="button"
-        class="secondary"
+      <BaseButton
         data-test="demo-banner-sign-in"
         :disabled="account.busy"
         @click="signIn('sign-in')"
       >
         {{ $t('demo.bannerSignIn') }}
-      </button>
-      <button
-        type="button"
+      </BaseButton>
+      <BaseButton
+        variant="primary"
         data-test="demo-banner-register"
         :disabled="account.busy"
         @click="signIn('register')"
       >
         {{ $t('demo.bannerRegister') }}
-      </button>
+      </BaseButton>
     </span>
   </div>
 </template>

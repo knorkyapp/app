@@ -17,6 +17,7 @@ import TaskTitleInput from './task/TaskTitleInput.vue'
 import TaskTypeControl from './task/TaskTypeControl.vue'
 import SelectPill from './SelectPill.vue'
 import AppDialog from './ui/AppDialog.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const props = defineProps<{
   clients: Client[]
@@ -196,15 +197,17 @@ function submit() {
             @blur="newName.trim() === '' && cancelCreating('project')"
           />
         </div>
-        <button
-          type="button"
+        <BaseButton
+          variant="ghost"
+          size="sm"
+          icon
           class="close"
           data-test="task-close"
           :title="$t('common.close')"
           @click="emit('close')"
         >
           <X :size="16" />
-        </button>
+        </BaseButton>
       </div>
 
       <TaskTitleInput ref="titleField" v-model="title" :ghost="ghost" @keydown="onTitleKeydown" />
@@ -223,15 +226,15 @@ function submit() {
       <div class="footer">
         <TaskTypeControl v-if="!timedOnly" v-model="taskType" name="task-type" />
         <span class="hint">{{ $t('task.enterToCreate') }}</span>
-        <button
-          type="button"
+        <BaseButton
+          variant="primary"
           class="create"
           data-test="task-create"
           :disabled="!canCreate"
           @click="submit"
         >
           {{ $t('common.create') }}
-        </button>
+        </BaseButton>
       </div>
     </div>
   </AppDialog>
@@ -301,27 +304,6 @@ function submit() {
   outline: none;
   box-shadow: 0 0 0 3px var(--primary-soft);
 }
-.close {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  transition:
-    background 0.12s ease,
-    color 0.12s ease;
-}
-.close:hover {
-  background: var(--surface-hover);
-  color: var(--text);
-}
 
 .footer {
   display: flex;
@@ -337,11 +319,6 @@ function submit() {
   text-align: right;
   font-size: 0.78rem;
   color: var(--text-muted);
-}
-.create {
-  padding: var(--space-2) var(--space-4);
-  font-size: 0.9rem;
-  border-radius: var(--radius);
 }
 .create:disabled {
   opacity: 0.45;

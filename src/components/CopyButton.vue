@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Copy, Check } from '@lucide/vue'
 import { useCopyFeedback } from '@/composables/useCopyFeedback'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const props = defineProps<{ text: string; label?: string }>()
 
@@ -8,8 +9,8 @@ const { copied, copy } = useCopyFeedback()
 </script>
 
 <template>
-  <button
-    type="button"
+  <BaseButton
+    variant="plain"
     class="copy"
     :title="label"
     :aria-label="label"
@@ -17,7 +18,7 @@ const { copied, copy } = useCopyFeedback()
     @click="copy(props.text)"
   >
     <component :is="copied ? Check : Copy" :size="14" />
-  </button>
+  </BaseButton>
 </template>
 
 <style scoped>

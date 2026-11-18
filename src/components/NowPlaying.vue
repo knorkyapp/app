@@ -14,6 +14,7 @@ import { useLoadedOpen } from '@/composables/useLoadedOpen'
 import PlayerPop from '@/components/player/PlayerPop.vue'
 import RunningDots from '@/components/player/RunningDots.vue'
 import { clockNow } from '@/utils/clock'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const emit = defineEmits<{ changed: [] }>()
 
@@ -47,7 +48,8 @@ const { open: popOpen, setOpen: setPop } = useLoadedOpen(() => tasks.loadTotals(
 const root = ref<HTMLElement | null>(null)
 
 // middle-ellipsis the task name so both the start and end stay visible
-const nameEl = ref<HTMLElement | null>(null)
+const nameBtn = ref<InstanceType<typeof BaseButton> | null>(null)
+const nameEl = computed(() => nameBtn.value?.el ?? null)
 const displayName = useMiddleEllipsis(
   nameEl,
   computed(() => primaryTitle.value ?? ''),
@@ -110,7 +112,8 @@ async function togglePrimary() {
           :label="controls.anyRunning ? $t('top.pauseTimer') : $t('top.startLast')"
           :shortcut="toggleShortcut.text.value"
         >
-          <button
+          <BaseButton
+            variant="plain"
             class="pp"
             data-test="toggle-timer"
             :style="{ background: settings.indicatorColor }"
@@ -135,13 +138,19 @@ async function togglePrimary() {
                 stroke-linejoin="round"
               />
             </svg>
-          </button>
+          </BaseButton>
         </AppTooltip>
 
         <PopoverTrigger as-child>
-          <button ref="nameEl" class="name" data-test="active-task" :title="primaryTitle">
+          <BaseButton
+            ref="nameBtn"
+            variant="plain"
+            class="name"
+            data-test="active-task"
+            :title="primaryTitle"
+          >
             {{ displayName }}
-          </button>
+          </BaseButton>
         </PopoverTrigger>
 
         <RunningDots :count="controls.extraCount" :paused="!controls.anyRunning" />

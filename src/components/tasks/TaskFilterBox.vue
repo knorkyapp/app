@@ -2,6 +2,7 @@
 import { nextTick, ref, watch } from 'vue'
 import { Search, X } from '@lucide/vue'
 import { useViewStore } from '@/stores/view'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // In-page filter over the open tasks. Deliberately not the global search
 // palette (TaskSearch): that one crosses every client and navigates away, while
@@ -42,7 +43,10 @@ watch(
 
 <template>
   <div class="filter-box" :class="{ open: shown }">
-    <button
+    <BaseButton
+      variant="ghost"
+      size="sm"
+      icon
       class="filter-toggle"
       data-test="task-filter-open"
       :title="$t('tasks.filter')"
@@ -50,7 +54,7 @@ watch(
       @click="open"
     >
       <Search :size="14" />
-    </button>
+    </BaseButton>
     <!-- no placeholder: a search glyph in a field that just opened under the
          pointer says what it is; the accessible name carries the wording -->
     <input
@@ -63,8 +67,9 @@ watch(
       @keyup.escape="close"
       @blur="onBlur"
     />
-    <button
+    <BaseButton
       v-if="shown"
+      variant="plain"
       class="filter-clear"
       data-test="task-filter-close"
       :title="$t('tasks.filterClear')"
@@ -72,7 +77,7 @@ watch(
       @click="close"
     >
       <X :size="14" />
-    </button>
+    </BaseButton>
   </div>
 </template>
 
@@ -104,27 +109,6 @@ watch(
 }
 .filter-box.open:focus-within {
   border-color: var(--primary);
-}
-.filter-toggle {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  transition:
-    background 0.12s ease,
-    color 0.12s ease;
-}
-.filter-toggle:hover {
-  background: var(--surface-hover);
-  color: var(--text);
 }
 .filter-box input {
   flex: 1 1 auto;

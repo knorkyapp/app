@@ -7,6 +7,7 @@ import PanelCollapseButton from '@/components/panel/PanelCollapseButton.vue'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
 import { providePanelBack } from '@/panels/panelBack'
 import { ISSUES_PANEL_ID } from '@/panels/registry'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -38,17 +39,17 @@ function collapseToPanel(): void {
 <template>
   <section class="page stack">
     <div class="head">
-      <button
+      <BaseButton
         v-if="back"
-        type="button"
-        class="ghost back"
+        variant="ghost"
+        class="back"
         data-test="issues-back"
         :title="back.label"
         :aria-label="back.label"
         @click="back.go()"
       >
         <ArrowLeft :size="16" />
-      </button>
+      </BaseButton>
       <h1>{{ $t('issues.title') }}</h1>
       <PanelCollapseButton data-test="issues-collapse" @collapse="collapseToPanel" />
     </div>

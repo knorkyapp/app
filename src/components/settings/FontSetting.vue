@@ -6,6 +6,7 @@ import { isTauri } from '@/storage'
 import { FONTS, FONT_LABELS, systemFont, systemFontName, type BuiltInFont } from '@/styles/fonts'
 import { createLogger } from '@/utils/log'
 import SettingRow from './SettingRow.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const log = createLogger('settings')
 const { t } = useI18n()
@@ -58,16 +59,14 @@ const installedOptions = computed(() => {
         </option>
       </optgroup>
     </select>
-    <button
+    <BaseButton
       v-if="isTauri() && installed === null"
-      type="button"
-      class="secondary"
       :disabled="listing"
       data-test="font-show-installed"
       @click="showInstalled"
     >
       {{ $t('settings.fontShowInstalled') }}
-    </button>
+    </BaseButton>
   </SettingRow>
   <p v-if="installed?.length === 0" class="muted font-note" data-test="font-none-installed">
     {{ $t('settings.fontNoneInstalled') }}
@@ -77,9 +76,9 @@ const installedOptions = computed(() => {
   </p>
   <p v-else-if="settings.fontStatus === 'failed'" class="font-note" data-test="font-failed">
     {{ $t('settings.fontFailed') }}
-    <button type="button" class="ghost" data-test="font-retry" @click="settings.retryFont()">
+    <BaseButton variant="ghost" data-test="font-retry" @click="settings.retryFont()">
       {{ $t('settings.fontRetry') }}
-    </button>
+    </BaseButton>
   </p>
 </template>
 

@@ -5,6 +5,7 @@ import { DialogTitle } from 'reka-ui'
 import AppDialog from '@/components/ui/AppDialog.vue'
 import { InvoiceApiError } from '@/integrations/invoicing/types'
 import type { ContactMatch, InvoiceProvider } from '@/integrations/invoicing/types'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // The search is explicit rather than debounced-as-you-type: Lexware allows two
 // requests a second across the whole key, and a keystroke-per-request search
@@ -67,16 +68,17 @@ async function run() {
         <DialogTitle as="h2">{{
           $t('invoice.contactConnectTitle', { provider: provider.name })
         }}</DialogTitle>
-        <button
-          type="button"
-          class="icon"
+        <BaseButton
+          variant="ghost"
+          size="sm"
+          icon
           :data-test="`${provider.id}-search-close`"
           :title="$t('common.close')"
           :aria-label="$t('common.close')"
           @click="emit('close')"
         >
           <X :size="16" />
-        </button>
+        </BaseButton>
       </header>
 
       <div class="search">
@@ -94,10 +96,15 @@ async function run() {
           :aria-label="$t('invoice.contactSearchPlaceholder')"
           @keydown.enter.prevent="run"
         />
-        <button type="button" :data-test="`${provider.id}-search-go`" :disabled="busy" @click="run">
+        <BaseButton
+          variant="primary"
+          :data-test="`${provider.id}-search-go`"
+          :disabled="busy"
+          @click="run"
+        >
           <Search :size="14" />
           {{ $t('invoice.contactSearch') }}
-        </button>
+        </BaseButton>
       </div>
 
       <p v-if="tooShort" class="muted msg" :data-test="`${provider.id}-too-short`">
@@ -119,8 +126,8 @@ async function run() {
 
       <ul v-if="results.length" class="options">
         <li v-for="contact in results" :key="contact.id">
-          <button
-            type="button"
+          <BaseButton
+            variant="plain"
             class="option"
             :data-test="`${provider.id}-result`"
             @click="emit('pick', contact)"
@@ -132,7 +139,7 @@ async function run() {
               </span>
             </span>
             <ChevronRight :size="16" class="go" />
-          </button>
+          </BaseButton>
         </li>
       </ul>
     </div>
@@ -154,22 +161,6 @@ async function run() {
   flex: 1 1 auto;
   margin: 0;
   font-size: 1rem;
-}
-.icon {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
-}
-.icon:hover {
-  background: var(--surface-hover);
-  color: var(--text);
 }
 .search {
   display: flex;

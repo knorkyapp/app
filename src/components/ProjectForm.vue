@@ -6,6 +6,7 @@ import { isTaskType, DEFAULT_TASK_TYPE, type TaskType } from '@/domain/taskTypes
 import TaskTypeControl from '@/components/task/TaskTypeControl.vue'
 import ColorSwatches from '@/components/ColorSwatches.vue'
 import IdentityPreview from '@/components/IdentityPreview.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 export interface ProjectFormPayload {
   name: string
@@ -123,7 +124,7 @@ defineExpose({ submit })
     </div>
 
     <!-- enables Enter-to-submit; visible actions live in the parent -->
-    <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true" />
+    <BaseButton variant="plain" type="submit" class="sr-only" tabindex="-1" aria-hidden="true" />
   </form>
 </template>
 

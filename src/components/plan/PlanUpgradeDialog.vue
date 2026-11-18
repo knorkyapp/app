@@ -6,6 +6,7 @@ import AppDialog from '@/components/ui/AppDialog.vue'
 import { ALERT_LAYER } from '@/components/ui/layers'
 import { sameLimits, usePlanStore, type UpgradeReason } from '@/stores/plan'
 import { openExternal } from '@/utils/openExternal'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 /**
  * The upgrade window: the account's plan stops something — a second
@@ -64,28 +65,26 @@ async function upgraded(): Promise<void> {
     <p v-else class="muted">{{ $t('plan.askAdmin') }}</p>
     <p v-if="stillLimited" class="muted" role="status">{{ $t('plan.stillLimited') }}</p>
     <div class="actions">
-      <button type="button" class="secondary" data-test="plan-not-now" @click="emit('close')">
+      <BaseButton data-test="plan-not-now" @click="emit('close')">
         {{ $t('plan.notNow') }}
-      </button>
-      <button
+      </BaseButton>
+      <BaseButton
         v-if="plan.upgradeUrl"
-        type="button"
-        class="secondary"
         data-test="plan-upgraded"
         :disabled="plan.checking"
         @click="upgraded"
       >
         {{ $t('plan.upgraded') }}
-      </button>
-      <button
+      </BaseButton>
+      <BaseButton
         v-if="plan.upgradeUrl"
-        type="button"
+        variant="primary"
         class="primary"
         data-test="plan-upgrade-open"
         @click="upgrade"
       >
         {{ $t('plan.upgrade') }}
-      </button>
+      </BaseButton>
     </div>
   </AppDialog>
 </template>

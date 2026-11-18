@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import CopyButton from '@/components/CopyButton.vue'
 import type { ReportTaskRow } from '@/utils/monthReport'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // The task column of a month report row: the issue id and the title, each led
 // by its own copy button, and the project below when it is shown.
@@ -16,14 +17,14 @@ const emit = defineEmits<{ open: [taskId: string] }>()
     </div>
     <div class="title-cell">
       <CopyButton :text="row.title" :label="$t('report.copyTask')" />
-      <button
-        type="button"
+      <BaseButton
+        variant="plain"
         class="task-title"
         data-test="report-task-open"
         @click="emit('open', row.taskId)"
       >
         {{ row.title }}
-      </button>
+      </BaseButton>
     </div>
     <div v-if="showProject" class="proj muted">{{ row.projectName }}</div>
   </div>

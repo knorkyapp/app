@@ -16,6 +16,7 @@ import EditorHeader from '@/components/editor/EditorHeader.vue'
 import DangerZone from '@/components/danger/DangerZone.vue'
 import DangerRow from '@/components/danger/DangerRow.vue'
 import { isPlanLimitError } from '@/capabilities/planLimitError'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const route = useRoute('/client/[id]/edit')
 const router = useRouter()
@@ -142,16 +143,16 @@ async function remove() {
 <template>
   <section class="page stack">
     <EditorHeader :title="$t('client.edit')" :saved="justSaved && !canSave">
-      <button
+      <BaseButton
         v-if="client"
-        type="button"
+        variant="primary"
         class="cta"
         data-test="client-save"
         :disabled="!canSave"
         @click="form?.submit()"
       >
         {{ $t('common.save') }}
-      </button>
+      </BaseButton>
     </EditorHeader>
 
     <p v-if="wasDeleted" class="card muted" data-test="client-deleted">
@@ -187,18 +188,17 @@ async function remove() {
           :title="isArchived ? $t('common.delete') : $t('common.archive')"
           :hint="isArchived ? $t('client.deleteHint') : $t('client.archiveHint')"
         >
-          <button
+          <BaseButton
             v-if="!isArchived"
-            type="button"
-            class="danger-btn"
+            variant="danger"
             data-test="client-archive"
             @click="archive"
           >
             {{ $t('common.archive') }}
-          </button>
-          <button v-else type="button" class="danger-btn" data-test="client-delete" @click="remove">
+          </BaseButton>
+          <BaseButton v-else variant="danger" data-test="client-delete" @click="remove">
             {{ $t('common.delete') }}
-          </button>
+          </BaseButton>
         </DangerRow>
       </DangerZone>
     </template>

@@ -9,6 +9,7 @@ import { formatDate } from '@/utils/datetime'
 import { dueDayText, dueState, localDay } from '@/utils/dueDate'
 import { createLogger } from '@/utils/log'
 import { GuestCallError, type GuestTask, type GuestTaskDetails } from './useGuestPage'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // A guest's window on one to-do, read only: its state, due date, dates and
 // description, from the server when it opens (useGuestPage's `details`).
@@ -63,8 +64,9 @@ const due = computed(() => {
   <AppDialog max-width="560px" placement="top" data-test="guest-details" @close="emit('close')">
     <header class="head">
       <DialogTitle class="title" data-test="guest-details-title">{{ title }}</DialogTitle>
-      <button
-        type="button"
+      <BaseButton
+        variant="ghost"
+        icon
         class="close"
         :title="$t('common.close')"
         :aria-label="$t('common.close')"
@@ -72,7 +74,7 @@ const due = computed(() => {
         @click="emit('close')"
       >
         <X :size="18" />
-      </button>
+      </BaseButton>
     </header>
 
     <p v-if="state === 'loading'" class="muted">{{ $t('common.loading') }}</p>
@@ -81,9 +83,9 @@ const due = computed(() => {
     </p>
     <div v-else-if="state === 'failed'" class="failed" data-test="guest-details-failed">
       <p>{{ $t('share.guest.detailsFailed') }}</p>
-      <button type="button" class="secondary" data-test="guest-details-retry" @click="fetchDetails">
+      <BaseButton data-test="guest-details-retry" @click="fetchDetails">
         {{ $t('share.retry') }}
-      </button>
+      </BaseButton>
     </div>
 
     <template v-else-if="shown">
@@ -138,24 +140,6 @@ const due = computed(() => {
   margin: 0;
   font-size: 1.15rem;
   overflow-wrap: anywhere;
-}
-.close {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.close:hover {
-  background: var(--surface-hover);
-  color: var(--text);
 }
 p {
   margin: 0;

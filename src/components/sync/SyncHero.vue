@@ -4,6 +4,7 @@ import { CloudAlert, CloudCheck, CloudOff, CloudUpload, RefreshCw } from '@lucid
 import { useSyncStore } from '@/stores/sync'
 import { useSyncStatusLabel } from '@/composables/useSyncStatusLabel'
 import { explain } from '@/sync/explain'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // The status in big: what it is, what it means, and what to do about it.
 const emit = defineEmits<{ leave: [] }>()
@@ -50,14 +51,15 @@ const icon = computed(() => {
         {{ $t(`syncPanel.advice.${explanation.advice}`) }}
       </p>
       <div v-if="explanation.action" class="actions">
-        <button
+        <BaseButton
           v-if="explanation.action === 'resync'"
+          variant="primary"
           data-test="sync-hero-resync"
           :disabled="sync.resyncBusy"
           @click="sync.resync()"
         >
           {{ $t('sync.resyncFromServer') }}
-        </button>
+        </BaseButton>
         <RouterLink
           v-else
           to="/settings/account"

@@ -7,6 +7,7 @@ import { providePanelBack } from '@/panels/panelBack'
 import { resolvePanel } from '@/panels/registry'
 import { SIDEBAR_COLLAPSED_WIDTH, useSettingsStore } from '@/stores/settings'
 import { useResizeHandle } from '@/composables/useResizeHandle'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const MIN_WIDTH = 280
 // Mirrors RightBar.vue's rail width — a sibling of the panel, not a
@@ -112,9 +113,11 @@ function goFullScreen(): void {
     />
     <div class="panel-well">
       <header class="panel-head">
-        <button
+        <BaseButton
           v-if="back"
-          type="button"
+          variant="ghost"
+          size="sm"
+          icon
           class="icon"
           data-test="panel-back"
           :title="back.label"
@@ -122,10 +125,12 @@ function goFullScreen(): void {
           @click="back.go()"
         >
           <ArrowLeft :size="14" />
-        </button>
+        </BaseButton>
         <span class="panel-title">{{ $t(def.titleKey) }}</span>
-        <button
-          type="button"
+        <BaseButton
+          variant="ghost"
+          size="sm"
+          icon
           class="icon"
           data-test="panel-full"
           :title="$t('panel.fullScreen')"
@@ -133,9 +138,11 @@ function goFullScreen(): void {
           @click="goFullScreen"
         >
           <Maximize2 :size="14" />
-        </button>
-        <button
-          type="button"
+        </BaseButton>
+        <BaseButton
+          variant="ghost"
+          size="sm"
+          icon
           class="icon"
           data-test="panel-close"
           :title="$t('panel.close')"
@@ -143,7 +150,7 @@ function goFullScreen(): void {
           @click="close"
         >
           <X :size="14" />
-        </button>
+        </BaseButton>
       </header>
 
       <div class="panel-scroll stack">
@@ -215,24 +222,6 @@ function goFullScreen(): void {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 600;
-}
-.icon {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.icon:hover {
-  background: var(--surface-hover);
-  color: var(--text);
 }
 .panel-scroll {
   flex: 1;

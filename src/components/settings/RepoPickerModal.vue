@@ -5,6 +5,7 @@ import { DialogTitle } from 'reka-ui'
 import AppDialog from '@/components/ui/AppDialog.vue'
 import { parseRepos } from '@/integrations/issues/githubRepos'
 import type { GithubRepoSummary } from '@/integrations/issues/githubProvider'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // Purely the picker: what is selected and how it is stored belong to the parent,
 // which owns both the fetch and the write. This decides what the search shows.
@@ -96,16 +97,17 @@ function addTyped(): void {
     <div class="dialog card stack">
       <header class="head">
         <DialogTitle as="h2">{{ $t('integrations.repositoriesChoose') }}</DialogTitle>
-        <button
-          type="button"
-          class="icon"
+        <BaseButton
+          variant="ghost"
+          size="sm"
+          icon
           data-test="repo-picker-close"
           :title="$t('common.close')"
           :aria-label="$t('common.close')"
           @click="emit('close')"
         >
           <X :size="16" />
-        </button>
+        </BaseButton>
       </header>
 
       <input
@@ -126,17 +128,17 @@ function addTyped(): void {
 
       <p v-if="errorMessage" class="error" data-test="repo-picker-error">
         {{ errorMessage }}
-        <button type="button" class="ghost" data-test="repo-picker-retry" @click="emit('retry')">
+        <BaseButton variant="outline" data-test="repo-picker-retry" @click="emit('retry')">
           {{ $t('integrations.retry') }}
-        </button>
+        </BaseButton>
       </p>
       <p v-else-if="loading" class="muted" data-test="repo-picker-loading">…</p>
 
       <ul v-else class="options" data-test="repo-options">
         <!-- typed something the token cannot list: offer it anyway -->
         <li v-if="addable">
-          <button
-            type="button"
+          <BaseButton
+            variant="plain"
             class="option"
             data-test="repo-add"
             :disabled="checking"
@@ -144,11 +146,11 @@ function addTyped(): void {
           >
             <Plus :size="14" />
             <span class="name">{{ $t('integrations.repositoriesAdd', { repo: typed }) }}</span>
-          </button>
+          </BaseButton>
         </li>
         <li v-for="repo in visible" :key="repo.fullName">
-          <button
-            type="button"
+          <BaseButton
+            variant="plain"
             class="option"
             :class="{ on: isSelected(repo.fullName) }"
             :aria-pressed="isSelected(repo.fullName)"
@@ -159,7 +161,7 @@ function addTyped(): void {
             <span v-else class="tick-space" />
             <span class="name">{{ repo.fullName }}</span>
             <span v-if="repo.private" class="chip tag">{{ $t('integrations.private') }}</span>
-          </button>
+          </BaseButton>
         </li>
         <li v-if="!visible.length && !addable" class="muted empty" data-test="repo-empty">
           {{
@@ -182,9 +184,9 @@ function addTyped(): void {
         <span class="muted" data-test="repo-picker-count">
           {{ $t('integrations.repositoriesSelected', { count: selected.length }) }}
         </span>
-        <button type="button" data-test="repo-picker-done" @click="emit('close')">
+        <BaseButton variant="primary" data-test="repo-picker-done" @click="emit('close')">
           {{ $t('common.close') }}
-        </button>
+        </BaseButton>
       </footer>
     </div>
   </AppDialog>
@@ -205,24 +207,6 @@ function addTyped(): void {
   flex: 1 1 auto;
   margin: 0;
   font-size: 1rem;
-}
-.icon {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.icon:hover {
-  background: var(--surface-hover);
-  color: var(--text);
 }
 .options {
   flex: 1 1 auto;
@@ -288,11 +272,6 @@ function addTyped(): void {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-}
-.ghost {
-  background: transparent;
-  border-color: var(--border);
-  color: var(--text-muted);
 }
 .error {
   margin: 0;

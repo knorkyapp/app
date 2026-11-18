@@ -3,6 +3,7 @@ import { CircleCheck, Pin } from '@lucide/vue'
 import { useLongPress } from '@/composables/useLongPress'
 import type { MonthPlanDay } from '@/utils/workGoal'
 import DayEditButton from './DayEditButton.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // One day of the month plan's calendar: its number, what it holds, a tap that
 // counts it as a working day or not, and a long press, a right-click or the
@@ -29,8 +30,8 @@ const press = useLongPress(
 
 <template>
   <div class="day-slot" :style="column ? { gridColumnStart: column } : undefined">
-    <button
-      type="button"
+    <BaseButton
+      variant="plain"
       class="day-card pace-cell"
       :class="[
         day.isPast ? `tier-${day.tier}` : null,
@@ -60,7 +61,7 @@ const press = useLongPress(
       <!-- always rendered, blank unless today: three line boxes on every
          cell is what keeps the rows the same height -->
       <span class="day-sub" data-test="goal-month-sub">{{ day.sub ?? '' }}</span>
-    </button>
+    </BaseButton>
     <DayEditButton :label="day.editLabel" :date-key="day.dateKey" @edit="emit('edit')" />
   </div>
 </template>

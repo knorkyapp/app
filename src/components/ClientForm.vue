@@ -8,6 +8,7 @@ import IdentityPreview from '@/components/IdentityPreview.vue'
 import ColorSwatches from '@/components/ColorSwatches.vue'
 import { DEFAULT_COLOR } from '@/config/colors'
 import ClientInvoicingFields from '@/components/ClientInvoicingFields.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 export interface ClientFormPayload {
   name: string
@@ -209,16 +210,16 @@ defineExpose({ submit })
           data-test="client-icon-input"
           :aria-label="$t('client.icon')"
         />
-        <button
+        <BaseButton
           v-if="emojiPanel"
-          type="button"
+          variant="plain"
           class="emoji-btn"
           data-test="emoji-pick"
           :title="$t('client.iconHint')"
           @click="openEmojiPicker"
         >
           <Smile :size="18" />
-        </button>
+        </BaseButton>
         <input
           v-model="name"
           v-focus
@@ -284,8 +285,8 @@ defineExpose({ submit })
           :aria-label="$t('client.goalHours')"
         />
         <span class="goal-unit">{{ $t('client.goalHours') }}</span>
-        <button
-          type="button"
+        <BaseButton
+          variant="plain"
           class="quiet goal-remove"
           data-test="goal-remove"
           :title="$t('client.goalRemove')"
@@ -293,18 +294,17 @@ defineExpose({ submit })
           @click="removeGoal(row.key)"
         >
           <Trash2 :size="15" />
-        </button>
+        </BaseButton>
       </div>
-      <button
+      <BaseButton
         v-if="goalRows.length < MAX_GOALS"
-        type="button"
-        class="secondary goal-add"
+        class="goal-add"
         data-test="goal-add"
         @click="addGoal"
       >
         <Plus :size="15" />
         {{ $t('client.goalAdd') }}
-      </button>
+      </BaseButton>
       <span v-if="weeklyPreview" class="preview-sub" data-test="goal-weekly-preview">
         {{ $t('client.goalWeeklyPreview', { value: weeklyPreview }) }}
       </span>
@@ -314,7 +314,7 @@ defineExpose({ submit })
     </div>
 
     <!-- enables Enter-to-submit; visible actions live in the parent -->
-    <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true" />
+    <BaseButton variant="plain" type="submit" class="sr-only" tabindex="-1" aria-hidden="true" />
   </form>
 </template>
 

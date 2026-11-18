@@ -19,6 +19,7 @@ import TaskPickerModal from '@/components/report/TaskPickerModal.vue'
 import TaskModal from '@/components/TaskModal.vue'
 import AppDialog from '@/components/ui/AppDialog.vue'
 import { usePlanStore } from '@/stores/plan'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // Time worked without the timer, added from a day in the calendar: the task
 // (picked, or made here), when it started and how long it took, each typed as
@@ -132,8 +133,9 @@ async function add() {
         <DialogTitle as="h2" class="title">{{
           $t('calendar.addTitle', { day: dayLabel })
         }}</DialogTitle>
-        <button
-          type="button"
+        <BaseButton
+          variant="ghost"
+          icon
           class="icon"
           :title="$t('common.close')"
           :aria-label="$t('common.close')"
@@ -141,29 +143,19 @@ async function add() {
           @click="emit('close')"
         >
           <X :size="18" />
-        </button>
+        </BaseButton>
       </header>
 
       <div class="task">
         <span class="lbl">{{ $t('calendar.task') }}</span>
         <div class="task-row">
-          <button
-            type="button"
-            class="task-pick secondary"
-            data-test="add-day-time-task"
-            @click="picking = true"
-          >
+          <BaseButton class="task-pick" data-test="add-day-time-task" @click="picking = true">
             <span class="task-title">{{ task?.title ?? $t('calendar.chooseTask') }}</span>
-          </button>
-          <button
-            type="button"
-            class="secondary new-task"
-            data-test="add-day-time-new-task"
-            @click="openNewTask"
-          >
+          </BaseButton>
+          <BaseButton class="new-task" data-test="add-day-time-new-task" @click="openNewTask">
             <Plus :size="14" />
             {{ $t('task.new') }}
-          </button>
+          </BaseButton>
         </div>
       </div>
 
@@ -197,17 +189,17 @@ async function add() {
       </p>
 
       <div class="actions">
-        <button
-          type="button"
-          class="secondary"
-          data-test="add-day-time-cancel"
-          @click="emit('close')"
-        >
+        <BaseButton data-test="add-day-time-cancel" @click="emit('close')">
           {{ $t('common.cancel') }}
-        </button>
-        <button type="submit" :disabled="!canSave" data-test="add-day-time-save">
+        </BaseButton>
+        <BaseButton
+          variant="primary"
+          type="submit"
+          :disabled="!canSave"
+          data-test="add-day-time-save"
+        >
           {{ $t('taskInfo.addTime') }}
-        </button>
+        </BaseButton>
       </div>
     </form>
     <TaskPickerModal
@@ -241,24 +233,6 @@ async function add() {
   min-width: 0;
   margin: 0;
   font-size: 1.05rem;
-}
-.icon {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  border-radius: 50%;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.icon:hover {
-  background: var(--surface-hover);
-  color: var(--text);
 }
 .task {
   display: flex;

@@ -13,6 +13,7 @@ import { useActiveSavedView } from '@/composables/useActiveSavedView'
 import type { EntryQuery, GroupDimension, ReportMode, SavedView } from '@/domain/types'
 import SavedViewRow from './SavedViewRow.vue'
 import SavedViewSave from './SavedViewSave.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // Controlled, like every other report control: this menu never holds an
 // applied view in its own state. It only proposes one via `apply`, and the
@@ -166,8 +167,8 @@ function keepOpenWhileAsking(event: Event) {
 <template>
   <PopoverRoot :open="open" @update:open="setOpen">
     <PopoverTrigger as-child>
-      <button
-        type="button"
+      <BaseButton
+        variant="plain"
         class="trigger"
         :class="{ applied: activeView, open }"
         data-test="views-toggle"
@@ -177,7 +178,7 @@ function keepOpenWhileAsking(event: Event) {
         <Bookmark :size="14" class="trigger-icon" aria-hidden="true" />
         <span class="trigger-label">{{ triggerLabel }}</span>
         <ChevronDown :size="14" class="caret" aria-hidden="true" />
-      </button>
+      </BaseButton>
     </PopoverTrigger>
 
     <AppPopoverContent

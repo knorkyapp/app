@@ -5,6 +5,7 @@ import { Link2, Unlink } from '@lucide/vue'
 import type { ContactMatch, InvoiceProvider } from '@/integrations/invoicing/types'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import InvoiceContactSearchModal from './InvoiceContactSearchModal.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // A linked client offers no search: there is nothing to look for until the
 // link is undone, and a live search box next to a linked customer read as if
@@ -55,29 +56,23 @@ function disconnect() {
       <span class="label" :data-test="`${provider.id}-linked`">{{
         name ?? $t('invoice.contactLinked', { provider: provider.name })
       }}</span>
-      <button
-        type="button"
-        class="secondary action"
+      <BaseButton
+        class="action"
         :data-test="`${provider.id}-clear`"
         @click="confirmingDisconnect = true"
       >
         <Unlink :size="14" />
         {{ $t('invoice.contactDisconnect') }}
-      </button>
+      </BaseButton>
     </template>
     <template v-else>
       <span class="muted label" :data-test="`${provider.id}-unlinked`">
         {{ $t('invoice.contactUnlinked', { provider: provider.name }) }}
       </span>
-      <button
-        type="button"
-        class="secondary action"
-        :data-test="`${provider.id}-connect`"
-        @click="searching = true"
-      >
+      <BaseButton class="action" :data-test="`${provider.id}-connect`" @click="searching = true">
         <Link2 :size="14" />
         {{ $t('invoice.contactConnect') }}
-      </button>
+      </BaseButton>
     </template>
 
     <InvoiceContactSearchModal

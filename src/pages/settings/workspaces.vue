@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { Plus, Pencil } from '@lucide/vue'
 import { useWorkspacesStore } from '@/stores/workspaces'
 import { useClientsStore } from '@/stores/clients'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const router = useRouter()
 // Settings → Workspaces: every workspace, archived ones too, and where a new one
@@ -35,10 +36,14 @@ function open(id: string) {
   <section class="section stack">
     <div class="head">
       <h2>{{ $t('nav.workspaces') }}</h2>
-      <button data-test="add-workspace" @click="router.push('/workspaces/new')">
+      <BaseButton
+        variant="primary"
+        data-test="add-workspace"
+        @click="router.push('/workspaces/new')"
+      >
         <Plus :size="16" />
         {{ $t('workspace.new') }}
-      </button>
+      </BaseButton>
     </div>
 
     <p v-if="list.length === 0" class="card muted" data-test="workspaces-empty">
@@ -62,15 +67,16 @@ function open(id: string) {
             {{ clientCountByWorkspace.get(w.id) ?? 0 }} {{ $t('workspace.clients') }}
           </span>
         </div>
-        <button
-          class="edit-btn"
+        <BaseButton
+          variant="outline"
+          icon
           :data-test="`edit-workspace-${w.id}`"
           :title="$t('workspace.edit')"
           :aria-label="$t('workspace.editNamed', { name: w.name })"
           @click.stop="open(w.id)"
         >
           <Pencil :size="15" />
-        </button>
+        </BaseButton>
       </li>
     </ul>
   </section>
@@ -141,26 +147,5 @@ function open(id: string) {
 }
 .sub {
   font-size: 0.78rem;
-}
-.edit-btn {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--text-muted);
-  cursor: pointer;
-  transition:
-    background 0.12s ease,
-    color 0.12s ease;
-}
-.edit-btn:hover {
-  background: var(--surface-hover);
-  color: var(--text);
 }
 </style>

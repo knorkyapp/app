@@ -6,6 +6,7 @@ import { useFormat } from '@/composables/useFormat'
 import DurationInput from '@/components/DurationInput.vue'
 import AppDialog from '@/components/ui/AppDialog.vue'
 import DurationStepSlider from './DurationStepSlider.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // A day's own time in the month plan: how long the user wants to work on it.
 // The rest of the month's goal is spread over the other working days.
@@ -93,26 +94,25 @@ function save() {
           </div>
         </dl>
         <div class="actions">
-          <button
+          <BaseButton
             v-if="ownMinutes !== null"
-            type="button"
-            class="secondary auto"
+            class="auto"
             data-test="day-time-auto"
             @click="emit('save', null)"
           >
             {{ $t('goal.dayTimeAuto') }}
-          </button>
-          <button
-            type="button"
-            class="secondary"
-            data-test="day-time-cancel"
-            @click="emit('cancel')"
-          >
+          </BaseButton>
+          <BaseButton data-test="day-time-cancel" @click="emit('cancel')">
             {{ $t('common.cancel') }}
-          </button>
-          <button type="submit" :disabled="ms === null" data-test="day-time-save">
+          </BaseButton>
+          <BaseButton
+            variant="primary"
+            type="submit"
+            :disabled="ms === null"
+            data-test="day-time-save"
+          >
             {{ $t('common.save') }}
-          </button>
+          </BaseButton>
         </div>
       </form>
     </AppDialog>
