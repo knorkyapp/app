@@ -1,20 +1,48 @@
 <script setup lang="ts">
+import { ref, useId } from 'vue'
+import { ChevronRight } from '@lucide/vue'
 import GuestTaskCard from './GuestTaskCard.vue'
 import type { GuestTask } from './useGuestPage'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 // One list of the guest's page: the open to-dos or the done ones, as cards.
-defineProps<{ title: string; tasks: GuestTask[]; busy: Set<string>; test: string }>()
+// A foldable list starts folded under a pill with its count, as the done
+// tasks do in the app (DoneSection).
+const props = defineProps<{
+  title: string
+  tasks: GuestTask[]
+  busy: Set<string>
+  test: string
+  foldable?: boolean
+}>()
 const emit = defineEmits<{
   toggle: [task: GuestTask]
   rename: [task: GuestTask, title: string]
   open: [task: GuestTask]
 }>()
+
+const shown = ref(!props.foldable)
+const listId = useId()
 </script>
 
 <template>
-  <section v-if="tasks.length" class="list" :data-test="test">
-    <h2>{{ title }}</h2>
-    <ul class="todos">
+  <section v-if="tasks.length" class="list" :class="{ shown }" :data-test="test">
+    <h2 v-if="foldable">
+      <BaseButton
+        variant="plain"
+        class="fold"
+        :aria-expanded="shown"
+        :aria-controls="listId"
+        :data-test="`${test}-fold`"
+        @click="shown = !shown"
+      >
+        <ChevronRight class="chev" :size="16" aria-hidden="true" />
+        <span>{{ title }}</span>
+        <span class="count">{{ tasks.length }}</span>
+      </BaseButton>
+    </h2>
+    <h2 v-else>{{ title }}</h2>
+    <ul v-show="shown" :id="listId" class="todos">
       <GuestTaskCard
         v-for="task in tasks"
         :key="task.id"
@@ -38,6 +66,44 @@ h2 {
   margin: 0;
   font-size: 1rem;
 }
+/* the app's Done pill: a chevron, the name and a count, all one button */
+.fold {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: calc(-1 * var(--space-2));
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-2);
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+.fold:hover {
+  background: var(--surface-hover);
+}
+.chev {
+  color: var(--text-muted);
+  transition: transform 0.18s ease;
+}
+.shown .chev {
+  transform: rotate(90deg);
+}
+.count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: var(--surface-hover);
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
 .todos {
   display: flex;
   flex-direction: column;
@@ -45,5 +111,10 @@ h2 {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chev {
+    transition: none;
+  }
 }
 </style>

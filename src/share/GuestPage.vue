@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, provide, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { APP_NAME } from '@/config/app'
 import ShareBrand from './ShareBrand.vue'
 import GuestTodos from './GuestTodos.vue'
 import { useGuestPage, type GuestTask } from './useGuestPage'
+import { DATE_LOOK } from '@/utils/dueDate'
 import BaseButton from '@/components/ui/BaseButton.vue'
 
 // What a guest sees from a project link: the project's to-dos, a field to
@@ -12,7 +13,14 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 // guest's name is set by the link; the page only greets them with it.
 // loaded when a to-do is first opened: it brings the Markdown renderer along
 const GuestTaskDetails = defineAsyncComponent(() => import('./GuestTaskDetails.vue'))
-const { t } = useI18n()
+const { t, locale } = useI18n()
+// the cards' due dates: the page's language, no settings store here
+provide(DATE_LOOK, {
+  get locale() {
+    return locale.value
+  },
+  dateFormat: 'auto',
+})
 const { state, view, load, details, add, rename, setDone } = useGuestPage()
 /** The to-do whose details are open. */
 const opened = ref<GuestTask | null>(null)
@@ -128,6 +136,7 @@ const retitle = (task: GuestTask, title: string) => change(task, () => rename(ta
         :tasks="done"
         :busy="busy"
         test="guest-done"
+        foldable
         @toggle="toggle"
         @rename="retitle"
         @open="opened = $event"
