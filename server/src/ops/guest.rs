@@ -40,6 +40,8 @@ pub struct GuestTask {
     pub done: bool,
     /// A day (`YYYY-MM-DD`), or `None`: the card shows it as in the app.
     pub due_date: Option<String>,
+    /// The shown to-do this one sits under, or `None` at the top level.
+    pub parent_id: Option<String>,
 }
 
 /// One to-do as the guest's details window shows it: what the list has, and
@@ -77,18 +79,30 @@ pub async fn open_project(
     Ok(project.map(|p| (p.name, p.color)))
 }
 
-/// The link's project and its top-level to-dos, open ones first; `None` when
+/// The link's project and its shown to-dos (top-level ones and those under them), open ones first; `None` when
 /// the project is deleted or archived.
 pub async fn view(pool: &PgPool, link: &Found) -> Result<Option<GuestView>, sqlx::Error> {
     let Some((name, color)) = open_project(pool, link).await? else {
         return Ok(None);
     };
+    // the shown to-dos: the top-level ones, and the to-dos under a shown one;
+    // a to-do under a timed task, a deleted one or another project's stays
+    // hidden with everything under it (`listed` holds the same rule)
     let rows = sqlx::query!(
-        "SELECT id, title, done, due_date FROM tasks
-         WHERE user_id = $1 AND project_id = $2 AND deleted_at IS NULL
-           AND task_type = $3 AND parent_id IS NULL
-         ORDER BY done, sort_order, created_at, id
-         LIMIT $4",
+        r#"WITH RECURSIVE shown AS (
+             SELECT id, title, done, due_date, parent_id, sort_order, created_at FROM tasks
+              WHERE user_id = $1 AND project_id = $2 AND deleted_at IS NULL
+                AND task_type = $3 AND parent_id IS NULL
+             UNION
+             SELECT t.id, t.title, t.done, t.due_date, t.parent_id, t.sort_order, t.created_at
+               FROM tasks t JOIN shown s ON t.parent_id = s.id
+              WHERE t.user_id = $1 AND t.project_id = $2 AND t.deleted_at IS NULL
+                AND t.task_type = $3
+           )
+           SELECT id AS "id!", title AS "title!", done AS "done!", due_date, parent_id
+             FROM shown
+            ORDER BY done, sort_order, created_at, id
+            LIMIT $4"#,
         link.user_id,
         link.project_id,
         TODO,
@@ -107,23 +121,24 @@ pub async fn view(pool: &PgPool, link: &Found) -> Result<Option<GuestView>, sqlx
                 title: r.title,
                 done: r.done != 0,
                 due_date: r.due_date,
+                parent_id: r.parent_id,
             })
             .collect(),
     }))
 }
 
-/// One of the to-dos the guest's list shows: a live, top-level to-do of the
-/// link's project. Any other task is "not found", the same as one that does
-/// not exist.
+/// One of the to-dos the guest's list shows ([`listed`]). Any other task is
+/// "not found", the same as one that does not exist.
 pub async fn details(
     pool: &PgPool,
     link: &Found,
     task_id: &str,
 ) -> Result<GuestTaskDetails, OpError> {
+    listed(pool, link, task_id).await?;
     let row = sqlx::query!(
         "SELECT id, title, done, notes, due_date, created_at, updated_at FROM tasks
          WHERE user_id = $1 AND id = $2 AND project_id = $3 AND deleted_at IS NULL
-           AND task_type = $4 AND parent_id IS NULL",
+           AND task_type = $4",
         link.user_id,
         task_id,
         link.project_id,
@@ -178,6 +193,7 @@ pub async fn add(
         title,
         done: false,
         due_date: None,
+        parent_id: None,
     })
 }
 
@@ -228,20 +244,32 @@ async fn sign(
     Ok(())
 }
 
-/// `Ok` when `task_id` is a live to-do of the link's project.
-async fn own_todo(pool: &PgPool, link: &Found, task_id: &str) -> Result<(), OpError> {
-    let todo = sqlx::query_scalar!(
-        "SELECT id FROM tasks
-         WHERE user_id = $1 AND id = $2 AND project_id = $3 AND deleted_at IS NULL
-           AND task_type = $4",
+/// `Ok` when `task_id` is a to-do the guest's list shows: a live to-do of the
+/// link's project with only such to-dos above it, as `view` lists them.
+async fn listed(pool: &PgPool, link: &Found, task_id: &str) -> Result<(), OpError> {
+    let shown = sqlx::query_scalar!(
+        r#"WITH RECURSIVE shown AS (
+             SELECT id FROM tasks
+              WHERE user_id = $1 AND project_id = $2 AND deleted_at IS NULL
+                AND task_type = $3 AND parent_id IS NULL
+             UNION
+             SELECT t.id FROM tasks t JOIN shown s ON t.parent_id = s.id
+              WHERE t.user_id = $1 AND t.project_id = $2 AND t.deleted_at IS NULL
+                AND t.task_type = $3
+           )
+           SELECT EXISTS (SELECT 1 FROM shown WHERE id = $4) AS "shown!""#,
         link.user_id,
-        task_id,
         link.project_id,
         TODO,
+        task_id,
     )
-    .fetch_optional(pool)
+    .fetch_one(pool)
     .await?;
-    todo.map(|_| ()).ok_or(OpError::NotFound("task"))
+    if shown {
+        Ok(())
+    } else {
+        Err(OpError::NotFound("task"))
+    }
 }
 
 /// A new title for a to-do of the link's project.
@@ -252,7 +280,7 @@ pub async fn rename(
     task_id: &str,
     title: &str,
 ) -> Result<String, OpError> {
-    own_todo(pool, link, task_id).await?;
+    listed(pool, link, task_id).await?;
     let renamed = tasks::rename(
         pool,
         columns,
@@ -277,7 +305,7 @@ pub async fn set_done(
     task_id: &str,
     done: bool,
 ) -> Result<(), OpError> {
-    own_todo(pool, link, task_id).await?;
+    listed(pool, link, task_id).await?;
     tasks::set_done(
         pool,
         columns,

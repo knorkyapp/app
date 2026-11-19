@@ -4,7 +4,7 @@ import { cleanUpAfterEach, mountAttached, pressEscape, settle } from '@/componen
 import GuestTaskDetails from './GuestTaskDetails.vue'
 import { GuestCallError, type GuestTaskDetails as Details } from './useGuestPage'
 
-const TASK = { id: 't1', title: 'Buy soil', done: false, dueDate: null }
+const TASK = { id: 't1', title: 'Buy soil', done: false, dueDate: null, parentId: null }
 
 function details(over: Partial<Details> = {}): Details {
   return {

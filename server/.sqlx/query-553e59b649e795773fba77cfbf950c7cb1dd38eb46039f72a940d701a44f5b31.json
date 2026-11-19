@@ -1,0 +1,54 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH RECURSIVE shown AS (\n             SELECT id, title, done, due_date, parent_id, sort_order, created_at FROM tasks\n              WHERE user_id = $1 AND project_id = $2 AND deleted_at IS NULL\n                AND task_type = $3 AND parent_id IS NULL\n             UNION\n             SELECT t.id, t.title, t.done, t.due_date, t.parent_id, t.sort_order, t.created_at\n               FROM tasks t JOIN shown s ON t.parent_id = s.id\n              WHERE t.user_id = $1 AND t.project_id = $2 AND t.deleted_at IS NULL\n                AND t.task_type = $3\n           )\n           SELECT id AS \"id!\", title AS \"title!\", done AS \"done!\", due_date, parent_id\n             FROM shown\n            ORDER BY done, sort_order, created_at, id\n            LIMIT $4",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "title!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "done!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "due_date",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "parent_id",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "553e59b649e795773fba77cfbf950c7cb1dd38eb46039f72a940d701a44f5b31"
+}

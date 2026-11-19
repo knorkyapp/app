@@ -127,6 +127,7 @@ const retitle = (task: GuestTask, title: string) => change(task, () => rename(ta
         :tasks="open"
         :busy="busy"
         test="guest-open"
+        tree
         @toggle="toggle"
         @rename="retitle"
         @open="opened = $event"

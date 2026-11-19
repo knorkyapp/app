@@ -1,19 +1,23 @@
 <script setup lang="ts">
-import { ref, useId } from 'vue'
+import { computed, ref, useId } from 'vue'
 import { ChevronRight } from '@lucide/vue'
 import GuestTaskCard from './GuestTaskCard.vue'
 import type { GuestTask } from './useGuestPage'
+import { guestTree, type GuestRow } from './guestTree'
 import BaseButton from '@/components/ui/BaseButton.vue'
 
 // One list of the guest's page: the open to-dos or the done ones, as cards.
 // A foldable list starts folded under a pill with its count, as the done
-// tasks do in the app (DoneSection).
+// tasks do in the app (DoneSection). A tree list hangs to-dos under the to-do
+// they belong to, each head folding its own away; the done list stays flat,
+// as in the app.
 const props = defineProps<{
   title: string
   tasks: GuestTask[]
   busy: Set<string>
   test: string
   foldable?: boolean
+  tree?: boolean
 }>()
 const emit = defineEmits<{
   toggle: [task: GuestTask]
@@ -23,6 +27,20 @@ const emit = defineEmits<{
 
 const shown = ref(!props.foldable)
 const listId = useId()
+/** The group heads folded away on this visit. */
+const folded = ref(new Set<string>())
+
+const rows = computed<GuestRow[]>(() =>
+  props.tree
+    ? guestTree(props.tasks, folded.value)
+    : props.tasks.map((task) => ({ task, depth: 0, childCount: 0, trail: [] })),
+)
+
+function fold(id: string): void {
+  const next = new Set(folded.value)
+  if (!next.delete(id)) next.add(id)
+  folded.value = next
+}
 </script>
 
 <template>
@@ -44,13 +62,18 @@ const listId = useId()
     <h2 v-else>{{ title }}</h2>
     <ul v-show="shown" :id="listId" class="todos">
       <GuestTaskCard
-        v-for="task in tasks"
-        :key="task.id"
-        :task="task"
-        :busy="busy.has(task.id)"
-        @toggle="emit('toggle', task)"
-        @rename="emit('rename', task, $event)"
-        @open="emit('open', task)"
+        v-for="row in rows"
+        :key="row.task.id"
+        :task="row.task"
+        :busy="busy.has(row.task.id)"
+        :depth="row.depth"
+        :trail="row.trail"
+        :child-count="row.childCount"
+        :folded="folded.has(row.task.id)"
+        @toggle="emit('toggle', row.task)"
+        @rename="emit('rename', row.task, $event)"
+        @open="emit('open', row.task)"
+        @fold="fold(row.task.id)"
       />
     </ul>
   </section>

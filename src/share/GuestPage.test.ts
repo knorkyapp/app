@@ -109,6 +109,32 @@ describe('GuestPage', () => {
     expect(due[0].text()).toContain('Overdue')
   })
 
+  it('hangs a sub-to-do under its to-do, and folds it away from the head', async () => {
+    fetchMock.mockResolvedValue(
+      answer(200, {
+        ...VIEW,
+        tasks: [
+          { id: 't1', title: 'Buy soil', done: false, due_date: null, parent_id: null },
+          { id: 't3', title: 'Peat-free', done: false, due_date: null, parent_id: 't1' },
+          { id: 't4', title: 'Sow seeds', done: false, due_date: null, parent_id: null },
+        ],
+      }),
+    )
+    const wrapper = await mountPage()
+    expect(titles(wrapper, 'guest-open')).toEqual(['Buy soil', 'Peat-free', 'Sow seeds'])
+    const depth = (i: number) =>
+      wrapper.findAll('[data-test="guest-todo"]')[i].attributes('style') ?? ''
+    expect(depth(1)).toContain('--depth: 1')
+    expect(depth(2)).toContain('--depth: 0')
+
+    const fold = wrapper.get('[data-test="guest-open"] [data-test="collapse-group"]')
+    expect(fold.text()).toContain('1')
+    await fold.trigger('click')
+    expect(titles(wrapper, 'guest-open')).toEqual(['Buy soil', 'Sow seeds'])
+    await wrapper.get('[data-test="collapse-group"]').trigger('click')
+    expect(titles(wrapper, 'guest-open')).toEqual(['Buy soil', 'Peat-free', 'Sow seeds'])
+  })
+
   it('adds a to-do on top and clears the field', async () => {
     server()
     const wrapper = await mountPage()
