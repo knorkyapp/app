@@ -16,43 +16,53 @@ export interface TreeRow<T> {
   task: T
   /** Nesting level: 0 at the top. */
   depth: number
-  /** Open tasks directly under it: more than 0 makes it a group head. */
+  /** Tasks shown directly under it: more than 0 makes it a group head. */
   childCount: number
   trail: boolean[]
 }
 
 /**
- * Open tasks as render rows: depth first over the grouping tree, siblings in
- * the order `open` lists them. Grouping is by `parentId`, but a done or
- * missing ancestor is passed over: its children hang one level up instead of
- * vanishing with it. A folded head's subtree is left out.
+ * The open list's tasks as render rows: depth first over the grouping tree,
+ * siblings in the order `tasks` lists them. Open tasks are shown, and so is a
+ * done task that still holds open tasks: it stays in its place, crossed out,
+ * until the last of them is done (it is in the done list as well). Other done
+ * tasks are left out. A task whose parent is not in `tasks` hangs at the top,
+ * and so does one in a loop of parents (bad data). A folded head's subtree is
+ * left out.
  *
- * `all` is every task the parents are looked up in, done ones included. Used
- * by the tasks page (useTaskGroups) and the guest page (GuestTodos).
+ * Used by the tasks page (useTaskGroups) and the guest page (GuestTodos).
  */
 export function treeRows<T extends TreeTask>(
-  open: readonly T[],
-  all: readonly T[],
+  tasks: readonly T[],
   folded: ReadonlySet<string>,
 ): TreeRow<T>[] {
-  const byId = new Map(all.map((t) => [t.id, t]))
-  /** The nearest open ancestor, or null at the top. */
+  const byId = new Map(tasks.map((t) => [t.id, t]))
+  const parentOf = (task: T): T | undefined => (task.parentId ? byId.get(task.parentId) : undefined)
+
+  /** Its parent, or null at the top: no parent, or a loop of parents above it. */
   const anchorOf = (task: T): string | null => {
-    // a loop of parents (bad data) ends at the top instead of running forever
-    const seen = new Set<string>()
-    let up = task.parentId
-    while (up && !seen.has(up)) {
-      seen.add(up)
-      const parent = byId.get(up)
-      if (!parent) return null
-      if (!parent.done) return up
-      up = parent.parentId
+    const seen = new Set<string>([task.id])
+    for (let up = parentOf(task); up; up = parentOf(up)) {
+      if (seen.has(up.id)) return null
+      seen.add(up.id)
     }
-    return null
+    return parentOf(task)?.id ?? null
   }
+  const anchors = new Map(tasks.map((t) => [t.id, anchorOf(t)]))
+
+  // every open task, and every task above one: a done head holding open work
+  const shown = new Set<string>()
+  for (const task of tasks) {
+    if (task.done) continue
+    for (let id: string | null = task.id; id && !shown.has(id); id = anchors.get(id) ?? null) {
+      shown.add(id)
+    }
+  }
+
   const children = new Map<string | null, T[]>()
-  for (const task of open) {
-    const key = anchorOf(task)
+  for (const task of tasks) {
+    if (!shown.has(task.id)) continue
+    const key = anchors.get(task.id) ?? null
     children.set(key, [...(children.get(key) ?? []), task])
   }
   const rows: TreeRow<T>[] = []

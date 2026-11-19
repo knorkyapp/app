@@ -79,7 +79,8 @@ pub async fn open_project(
     Ok(project.map(|p| (p.name, p.color)))
 }
 
-/// The link's project and its shown to-dos (top-level ones and those under them), open ones first; `None` when
+/// The link's project and its shown to-dos (top-level ones and those under them), in the project's order (the
+/// cap keeps open ones first); `None` when
 /// the project is deleted or archived.
 pub async fn view(pool: &PgPool, link: &Found) -> Result<Option<GuestView>, sqlx::Error> {
     let Some((name, color)) = open_project(pool, link).await? else {
@@ -98,11 +99,15 @@ pub async fn view(pool: &PgPool, link: &Found) -> Result<Option<GuestView>, sqlx
                FROM tasks t JOIN shown s ON t.parent_id = s.id
               WHERE t.user_id = $1 AND t.project_id = $2 AND t.deleted_at IS NULL
                 AND t.task_type = $3
+           ),
+           -- the cap keeps the open ones first; the page gets them in the
+           -- project's own order, so a done head stays in its place (treeRows)
+           capped AS (
+             SELECT * FROM shown ORDER BY done, sort_order, created_at, id LIMIT $4
            )
            SELECT id AS "id!", title AS "title!", done AS "done!", due_date, parent_id
-             FROM shown
-            ORDER BY done, sort_order, created_at, id
-            LIMIT $4"#,
+             FROM capped
+            ORDER BY sort_order, created_at, id"#,
         link.user_id,
         link.project_id,
         TODO,

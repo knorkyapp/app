@@ -5,6 +5,9 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+- A group's head that you tick off while its sub-tasks are still open now
+  stays in its place, crossed out, so the sub-tasks keep their heading. It
+  leaves the list with the last of them, and shows in the Done list too.
 - Buttons are smaller and more even across the app: one height, one font
   size, and a quieter hover. On a touch screen they stay big enough for a
   finger. Buttons have a raised edge, a bit like old Windows

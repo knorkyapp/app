@@ -30,7 +30,6 @@ const adding = ref(false)
 const busy = ref(new Set<string>())
 const problem = ref<string | null>(null)
 
-const open = computed(() => view.value?.tasks.filter((task) => !task.done) ?? [])
 const done = computed(() => view.value?.tasks.filter((task) => task.done) ?? [])
 
 watch(view, (v) => {
@@ -124,8 +123,7 @@ const retitle = (task: GuestTask, title: string) => change(task, () => rename(ta
       </p>
       <GuestTodos
         :title="$t('share.guest.open')"
-        :tasks="open"
-        :parents="view.tasks"
+        :tasks="view.tasks"
         :busy="busy"
         test="guest-open"
         tree

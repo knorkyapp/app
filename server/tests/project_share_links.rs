@@ -213,6 +213,43 @@ async fn the_page_shows_the_projects_top_level_todos_and_nothing_else() {
 }
 
 #[tokio::test]
+async fn the_page_lists_to_dos_in_the_projects_order_done_ones_in_their_place() {
+    let g = Guest::start("guest-order").await;
+    let (head, under, after) = (new_id("task"), new_id("task"), new_id("task"));
+    let todo = |op, id: &str, parent: Option<&str>, title: &str, done: bool, order: i64| {
+        put(
+            op,
+            "tasks",
+            id,
+            json!({"project_id": g.project, "parent_id": parent, "title": title, "task_type": "todo",
+                   "done": i64::from(done), "sort_order": order, "created_at": T, "updated_at": T}),
+        )
+    };
+    g.h.upload_ok(
+        &g.device,
+        json!([
+            todo(20, &head, None, "Done head", true, -2),
+            todo(21, &under, Some(&head), "Under it", false, -1),
+            todo(22, &after, None, "After", false, 10),
+        ]),
+    )
+    .await;
+    let link = g.link("Anna").await;
+
+    let (status, page) = g.page(&link.token).await;
+    assert_eq!(status, StatusCode::OK, "{page}");
+    let titles: Vec<&str> = page["tasks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|t| t["title"].as_str())
+        .filter(|t| ["Done head", "Under it", "After"].contains(t))
+        .collect();
+    // the done head first, as the project orders it, not after the open ones
+    assert_eq!(titles, ["Done head", "Under it", "After"]);
+}
+
+#[tokio::test]
 async fn the_first_link_makes_the_guest_field_and_later_links_share_it() {
     let g = Guest::start("guest-field").await;
     g.link("Anna").await;

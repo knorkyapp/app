@@ -75,8 +75,9 @@ export function useTaskGroups(projects: Ref<Project[]>, filterQuery: Ref<string>
   }
 
   /**
-   * Open tasks of a project as render rows: the grouping tree (treeRows),
-   * siblings by sortOrder, heads folded as the view remembers them.
+   * The open list of a project as render rows: the grouping tree (treeRows),
+   * siblings by sortOrder, heads folded as the view remembers them. A done
+   * head that still holds open tasks stays in it, crossed out.
    */
   function openRows(active: Task[], all: Task[]): TaskRow[] {
     if (filtering.value) {
@@ -86,8 +87,8 @@ export function useTaskGroups(projects: Ref<Project[]>, filterQuery: Ref<string>
         .filter(matchesFilter)
         .map((task) => ({ task, depth: 0, childCount: 0, trail: [] }))
     }
-    const sorted = [...active].sort((a, b) => a.sortOrder - b.sortOrder)
-    return treeRows(sorted, all, view.collapsedGroups)
+    const sorted = [...all].sort((a, b) => a.sortOrder - b.sortOrder)
+    return treeRows(sorted, view.collapsedGroups)
   }
 
   function groupOf(p: Project, now: Date): TaskGroup {
