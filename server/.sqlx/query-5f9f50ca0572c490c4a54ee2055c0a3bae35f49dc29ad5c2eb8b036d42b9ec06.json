@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, title, done, due_date FROM tasks\n         WHERE user_id = $1 AND project_id = $2 AND deleted_at IS NULL\n           AND task_type = $3 AND parent_id IS NULL\n         ORDER BY done, sort_order, created_at, id\n         LIMIT $4",
+  "query": "SELECT id, title, done, notes, due_date, created_at, updated_at FROM tasks\n         WHERE user_id = $1 AND id = $2 AND project_id = $3 AND deleted_at IS NULL\n           AND task_type = $4",
   "describe": {
     "columns": [
       {
@@ -38,12 +38,45 @@
       },
       {
         "ordinal": 3,
+        "name": "notes",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tasks",
+            "name": "notes"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
         "name": "due_date",
         "type_info": "Text",
         "origin": {
           "Table": {
             "table": "tasks",
             "name": "due_date"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "created_at",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tasks",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "updated_at",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tasks",
+            "name": "updated_at"
           }
         }
       }
@@ -53,15 +86,18 @@
         "Text",
         "Text",
         "Text",
-        "Int8"
+        "Text"
       ]
     },
     "nullable": [
       false,
       false,
       false,
-      true
+      false,
+      true,
+      false,
+      false
     ]
   },
-  "hash": "2d32aa790cfa7323f44bffa539a27e2f54b11990e5a4be1bdb45f9a864edd2ad"
+  "hash": "5f9f50ca0572c490c4a54ee2055c0a3bae35f49dc29ad5c2eb8b036d42b9ec06"
 }

@@ -25,6 +25,8 @@ struct Guest {
     todo: String,
     timed: String,
     sub: String,
+    /// A to-do under the timed task: hidden with it.
+    hidden: String,
     other_todo: String,
 }
 
@@ -53,8 +55,9 @@ fn task(op: i64, id: &str, project: &str, title: &str, kind: &str) -> Value {
 }
 
 impl Guest {
-    /// One project with a to-do, a timed task and a sub-to-do, and another
-    /// project with a to-do of its own.
+    /// One project with a to-do, a timed task, a sub-to-do of the to-do and
+    /// a to-do under the timed task, and another project with a to-do of its
+    /// own.
     async fn start(label: &str) -> Guest {
         let mock = MockIssuer::start().await;
         let mut config = test_config(mock.base_url(), AUDIENCE, None);
@@ -65,6 +68,7 @@ impl Guest {
         let device = h.device(&user, "desk");
         let ws = device.workspace.clone();
         let (project, other_project) = (new_id("project"), new_id("project"));
+        let hidden = new_id("task");
         let (todo, timed, sub, other_todo) = (
             new_id("task"),
             new_id("task"),
@@ -80,6 +84,7 @@ impl Guest {
                 task(4, &timed, &project, "Billable design", "timed"),
                 put(5, "tasks", &sub, json!({"project_id": project, "parent_id": todo, "title": "Sub step", "task_type": "todo", "created_at": T, "updated_at": T})),
                 task(6, &other_todo, &other_project, "Other secret", "todo"),
+                put(7, "tasks", &hidden, json!({"project_id": project, "parent_id": timed, "title": "Under timed", "task_type": "todo", "created_at": T, "updated_at": T})),
             ]),
         )
         .await;
@@ -92,6 +97,7 @@ impl Guest {
             todo,
             timed,
             sub,
+            hidden,
             other_todo,
         }
     }
@@ -183,14 +189,20 @@ async fn the_page_shows_the_projects_top_level_todos_and_nothing_else() {
     assert_eq!(page["project"], "Garden");
     assert_eq!(page["color"], "#2a9d8f");
     assert_eq!(page["guest"], "Anna");
+    // the to-do and the sub-to-do under it, which says where it hangs
+    let mut tasks = page["tasks"].as_array().unwrap().clone();
+    tasks.sort_by_key(|t| t["title"].as_str().unwrap_or_default().to_string());
     assert_eq!(
-        page["tasks"],
-        json!([{"id": g.todo, "title": "Buy soil", "done": false, "due_date": null}])
+        tasks,
+        vec![
+            json!({"id": g.todo, "title": "Buy soil", "done": false, "due_date": null, "parent_id": null}),
+            json!({"id": g.sub, "title": "Sub step", "done": false, "due_date": null, "parent_id": g.todo}),
+        ]
     );
     let text = page.to_string();
     for word in [
         "Billable design",
-        "Sub step",
+        "Under timed",
         "Other secret",
         "SECRET-NOTE",
         &g.user,
@@ -333,9 +345,14 @@ async fn a_guest_opens_a_listed_todo_with_its_description_and_dates_only() {
     assert_eq!(body["task"]["done"], true);
     assert_eq!(body["task"]["completed_at"], stored["updated_at"]);
 
-    // only what the list shows: no timed task, sub-to-do, other project's
-    // to-do, or made-up id
-    for task in [&g.timed, &g.sub, &g.other_todo, &new_id("nothing")] {
+    // a listed sub-to-do opens too
+    let (status, body) = g.details(&link.token, &g.sub).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["task"]["title"], "Sub step");
+
+    // only what the list shows: no timed task, to-do under one, other
+    // project's to-do, or made-up id
+    for task in [&g.timed, &g.hidden, &g.other_todo, &new_id("nothing")] {
         let (status, body) = g.details(&link.token, task).await;
         assert_eq!(status, StatusCode::NOT_FOUND, "{task}: {body}");
         assert!(!body.to_string().contains("SECRET-NOTE"), "{task}");
@@ -361,8 +378,11 @@ async fn a_guest_ticks_the_projects_todos_and_nothing_else() {
     assert_eq!(g.h.row("tasks", &g.todo).await.unwrap()["done"], 1);
     assert_eq!(g.tick(&link.token, &g.todo, false).await, StatusCode::OK);
     assert_eq!(g.h.row("tasks", &g.todo).await.unwrap()["done"], 0);
+    assert_eq!(g.tick(&link.token, &g.sub, true).await, StatusCode::OK);
+    assert_eq!(g.h.row("tasks", &g.sub).await.unwrap()["done"], 1);
 
-    for task in [&g.timed, &g.other_todo, &new_id("nothing")] {
+    // a to-do the list does not show cannot be ticked by its id either
+    for task in [&g.timed, &g.hidden, &g.other_todo, &new_id("nothing")] {
         assert_eq!(
             g.tick(&link.token, task, true).await,
             StatusCode::NOT_FOUND,
@@ -393,7 +413,7 @@ async fn a_guest_renames_the_projects_todos_and_nothing_else() {
         g.rename(&link.token, &g.todo, "   ").await,
         StatusCode::BAD_REQUEST
     );
-    for task in [&g.timed, &g.other_todo, &new_id("nothing")] {
+    for task in [&g.timed, &g.hidden, &g.other_todo, &new_id("nothing")] {
         assert_eq!(
             g.rename(&link.token, task, "Taken over").await,
             StatusCode::NOT_FOUND,

@@ -14,6 +14,8 @@ export interface GuestTask {
   done: boolean
   /** A day, `YYYY-MM-DD`, shown on the card as in the app. */
   dueDate: string | null
+  /** The listed to-do this one sits under; null at the top. */
+  parentId: string | null
 }
 
 /** A to-do as the server names it; an older server sends no due date. */
@@ -22,10 +24,17 @@ interface TaskWire {
   title: string
   done: boolean
   due_date?: string | null
+  parent_id?: string | null
 }
 
 function fromWire(task: TaskWire): GuestTask {
-  return { id: task.id, title: task.title, done: task.done, dueDate: task.due_date ?? null }
+  return {
+    id: task.id,
+    title: task.title,
+    done: task.done,
+    dueDate: task.due_date ?? null,
+    parentId: task.parent_id ?? null,
+  }
 }
 
 /** One to-do with its description and dates: `GET /share/project/tasks/{id}`. */
