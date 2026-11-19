@@ -10,6 +10,9 @@ use it. Each release's notes are also its text on the releases page.
   finger. Buttons have a raised edge, a bit like old Windows
   buttons, and the main ones press down when you click them. All buttons
   have the same, nearly square corners.
+- A task whose group head is no longer in its project (deleted, or moved to
+  another project) no longer vanishes from the task list. It now shows at
+  the top of its project.
 - Guests with a project link can open a to-do to read its description, its
   due date, and when it was created and completed. They can only read these
   details; they cannot change them.
