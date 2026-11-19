@@ -957,6 +957,47 @@ describe('Tasks page (merged timer + tasks)', () => {
     ])
   })
 
+  it('keeps a done group head in its place, crossed out, until its last sub-task is done', async () => {
+    const repo = await getRepository()
+    const all = await repo.listTasks({ includeDone: true })
+    const projectId = all.find((t) => t.title === 'Build')!.projectId
+    const head = await repo.createTask({ projectId, title: 'Head' })
+    const build = all.find((t) => t.title === 'Build')!
+    await repo.updateTask({ ...build, parentId: head.id }, build)
+
+    const wrapper = mountAttached(Tasks, { global: { plugins: [createPinia()] } })
+    await flushPromises()
+    const openTitles = () =>
+      wrapper.findAll('ul.cards:not(.done-list) [data-test="task-title"]').map((w) => w.text())
+    const card = (title: string) =>
+      wrapper
+        .findAll('ul.cards:not(.done-list) [data-test="task-card"]')
+        .find((w) => w.find('[data-test="task-title"]').text() === title)!
+
+    // ticking the head: it stays at the top of its group, done, and its
+    // sub-task stays under it
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      await card('Head').find('[data-test="done"]').trigger('click')
+      // told at once after the hold: a head that stays does not fold shut
+      await vi.advanceTimersByTimeAsync(DONE_HOLD_MS)
+    } finally {
+      vi.useRealTimers()
+    }
+    await flushPromises()
+    expect(openTitles()).toEqual(['Head', 'Build'])
+    expect(card('Head').classes()).toContain('done')
+    expect(card('Build').attributes('style')).toContain('--depth: 1')
+    // and it is in the done list as well
+    expect(wrapper.find('.fold-count').text()).toBe('1')
+
+    // the last sub-task done: the head goes with it
+    await markDone(card('Build'))
+    expect(openTitles()).not.toContain('Head')
+    expect(openTitles()).not.toContain('Build')
+    expect(wrapper.find('.fold-count').text()).toBe('2')
+  })
+
   it('draws a group as a tree, from the head down into each sub-task', async () => {
     const repo = await getRepository()
     const all = await repo.listTasks({ includeDone: true })

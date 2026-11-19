@@ -16,9 +16,8 @@ const props = defineProps<{
   busy: Set<string>
   test: string
   foldable?: boolean
+  /** Draw `tasks` as the open list's tree (treeRows): open to-dos, and a done one only while it holds open ones. */
   tree?: boolean
-  /** Every to-do of the page, done ones too: where a tree looks parents up. */
-  parents?: GuestTask[]
 }>()
 const emit = defineEmits<{
   toggle: [task: GuestTask]
@@ -33,11 +32,7 @@ const folded = ref(new Set<string>())
 
 const rows = computed<TreeRow<GuestTask>[]>(() =>
   props.tree
-    ? treeRows(
-        props.tasks.filter((t) => !t.done),
-        props.parents ?? props.tasks,
-        folded.value,
-      )
+    ? treeRows(props.tasks, folded.value)
     : props.tasks.map((task) => ({ task, depth: 0, childCount: 0, trail: [] })),
 )
 
@@ -49,7 +44,7 @@ function fold(id: string): void {
 </script>
 
 <template>
-  <section v-if="tasks.length" class="list" :data-test="test">
+  <section v-if="rows.length" class="list" :data-test="test">
     <h2 v-if="foldable">
       <FoldPill
         :label="title"
