@@ -135,6 +135,26 @@ describe('GuestPage', () => {
     expect(titles(wrapper, 'guest-open')).toEqual(['Buy soil', 'Peat-free', 'Sow seeds'])
   })
 
+  it('hangs a to-do under a done one on the open to-do above it, as the app does', async () => {
+    fetchMock.mockResolvedValue(
+      answer(200, {
+        ...VIEW,
+        tasks: [
+          { id: 'a', title: 'Garden', done: false, due_date: null, parent_id: null },
+          { id: 'c', title: 'Water', done: false, due_date: null, parent_id: 'b' },
+          { id: 'b', title: 'Dig', done: true, due_date: null, parent_id: 'a' },
+        ],
+      }),
+    )
+    const wrapper = await mountPage()
+    expect(titles(wrapper, 'guest-open')).toEqual(['Garden', 'Water'])
+    const cards = wrapper.findAll('[data-test="guest-open"] [data-test="guest-todo"]')
+    expect(cards[1].attributes('style')).toContain('--depth: 1')
+    expect(wrapper.find('[data-test="guest-open"] [data-test="collapse-group"]').exists()).toBe(
+      true,
+    )
+  })
+
   it('adds a to-do on top and clears the field', async () => {
     server()
     const wrapper = await mountPage()

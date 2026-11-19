@@ -1496,7 +1496,7 @@ describe('Tasks page (merged timer + tasks)', () => {
     expect(link.text()).toContain('1') // one task hidden by the cutoff
     expect(link.attributes('href')).toBe(`/done?project=${projectId}`)
     // the summary count still reports every done task, hidden ones included
-    expect(wrapper.find('.done-count').text()).toBe('2')
+    expect(wrapper.find('.fold-count').text()).toBe('2')
   })
 
   it('offers a plain link when nothing is hidden by the cutoff', async () => {

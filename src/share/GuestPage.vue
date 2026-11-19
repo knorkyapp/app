@@ -125,6 +125,7 @@ const retitle = (task: GuestTask, title: string) => change(task, () => rename(ta
       <GuestTodos
         :title="$t('share.guest.open')"
         :tasks="open"
+        :parents="view.tasks"
         :busy="busy"
         test="guest-open"
         tree

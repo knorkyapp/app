@@ -20,7 +20,7 @@ const props = defineProps<{
   busy: boolean
   /** Nesting level: one lane of indent each. */
   depth?: number
-  /** One entry per level, for the tree lines (GuestRow). */
+  /** One entry per level, for the tree lines (TreeRow). */
   trail?: boolean[]
   /** Open to-dos directly under it: more than 0 makes it a group head. */
   childCount?: number
