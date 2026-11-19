@@ -19,8 +19,16 @@ const editing = ref(false)
 /** Extra height while the title is edited (TaskTitle measures it). */
 const grow = ref(0)
 
-/** TaskTitle reads only the title, and marks a non-billable task: none here. */
-const shown = () => ({ title: props.task.title, billable: true })
+/**
+ * What TaskTitle reads: the title, and the due date under it as in the app.
+ * It also marks a non-billable task: none here.
+ */
+const shown = () => ({
+  title: props.task.title,
+  billable: true,
+  dueDate: props.task.dueDate,
+  done: props.task.done,
+})
 
 /** The mouse route: a click on the card, not on one of its buttons or the editor. */
 function onCardClick(event: MouseEvent): void {

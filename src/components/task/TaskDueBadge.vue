@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, inject } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { CalendarDays } from '@lucide/vue'
 import { useSettingsStore } from '@/stores/settings'
 import { useToday } from '@/composables/useToday'
-import { dueDayText, dueState } from '@/utils/dueDate'
+import { DATE_LOOK, dueDayText, dueState } from '@/utils/dueDate'
 import { formatDate } from '@/utils/datetime'
 
 // A task's due date on its card: "Due today", "Due tomorrow", a weekday or a
@@ -13,7 +13,8 @@ import { formatDate } from '@/utils/datetime'
 const props = defineProps<{ day: string; done: boolean }>()
 
 const { t } = useI18n()
-const settings = useSettingsStore()
+// the settings store, or the look a page without it provides (DATE_LOOK)
+const settings = inject(DATE_LOOK, null) ?? useSettingsStore()
 const today = useToday()
 
 const state = computed(() => (props.done ? 'done' : dueState(props.day, today.value)))

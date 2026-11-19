@@ -12,6 +12,20 @@ export interface GuestTask {
   id: string
   title: string
   done: boolean
+  /** A day, `YYYY-MM-DD`, shown on the card as in the app. */
+  dueDate: string | null
+}
+
+/** A to-do as the server names it; an older server sends no due date. */
+interface TaskWire {
+  id: string
+  title: string
+  done: boolean
+  due_date?: string | null
+}
+
+function fromWire(task: TaskWire): GuestTask {
+  return { id: task.id, title: task.title, done: task.done, dueDate: task.due_date ?? null }
 }
 
 /** One to-do with its description and dates: `GET /share/project/tasks/{id}`. */
@@ -27,9 +41,8 @@ export interface GuestTaskDetails extends GuestTask {
 
 /** The server's details answer, as it names things. */
 interface DetailsWire {
-  task: GuestTask & {
+  task: TaskWire & {
     notes: string
-    due_date: string | null
     created_at: string
     completed_at: string | null
   }
@@ -42,13 +55,16 @@ export class GuestCallError extends Error {
   }
 }
 
-/** What `GET /share/project` answers. */
+/** What the page shows of `GET /share/project`. */
 export interface GuestView {
   project: string
   color: string
   guest: string
   tasks: GuestTask[]
 }
+
+/** What `GET /share/project` answers. */
+type ViewWire = Omit<GuestView, 'tasks'> & { tasks: TaskWire[] }
 
 /** Open to-dos first, as the server sends them; a changed one moves. */
 function ordered(tasks: GuestTask[]): GuestTask[] {
@@ -101,8 +117,8 @@ export function useGuestPage(fetchImpl: typeof fetch = (...args) => fetch(...arg
     try {
       const answer = await call('/share/project')
       if (!answer) return
-      const shown = (await answer.json()) as GuestView
-      view.value = { ...shown, tasks: ordered(shown.tasks) }
+      const shown = (await answer.json()) as ViewWire
+      view.value = { ...shown, tasks: ordered(shown.tasks.map(fromWire)) }
       state.value = 'ready'
     } catch (err) {
       log.warn('could not load the page', String(err))
@@ -121,11 +137,8 @@ export function useGuestPage(fetchImpl: typeof fetch = (...args) => fetch(...arg
     if (!answer) return null
     const { task } = (await answer.json()) as DetailsWire
     return {
-      id: task.id,
-      title: task.title,
-      done: task.done,
+      ...fromWire(task),
       notes: task.notes,
-      dueDate: task.due_date,
       createdAt: task.created_at,
       completedAt: task.completed_at,
     }
@@ -138,8 +151,8 @@ export function useGuestPage(fetchImpl: typeof fetch = (...args) => fetch(...arg
       body: JSON.stringify({ title }),
     })
     if (!answer || !view.value) return
-    const { task } = (await answer.json()) as { task: GuestTask }
-    view.value = { ...view.value, tasks: [task, ...view.value.tasks] }
+    const { task } = (await answer.json()) as { task: TaskWire }
+    view.value = { ...view.value, tasks: [fromWire(task), ...view.value.tasks] }
   }
 
   /** A to-do's new title, as the server stored it. Throws when it was not saved. */

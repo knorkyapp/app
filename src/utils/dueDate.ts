@@ -1,6 +1,8 @@
 // A task's due date: a day in the user's own calendar, written YYYY-MM-DD,
 // with no time of day and no time zone. "Today" is the device's local day.
+import type { InjectionKey } from 'vue'
 import { clockNow } from '@/utils/clock'
+import type { DateFormat } from '@/utils/datetime'
 
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/
 
@@ -61,3 +63,15 @@ export function dueDayText(day: string, locale: string, today: string = localDay
     ...(sameYear ? {} : { year: 'numeric' }),
   }).format(date)
 }
+
+/** How a page writes dates: its language and date format. */
+export interface DateLook {
+  readonly locale: string
+  readonly dateFormat: DateFormat
+}
+
+/**
+ * Provided by a page without the app's settings (the guest page), so a due
+ * badge writes dates the page's way instead of reading the settings store.
+ */
+export const DATE_LOOK: InjectionKey<DateLook> = Symbol('date-look')

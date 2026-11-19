@@ -185,7 +185,7 @@ async fn the_page_shows_the_projects_top_level_todos_and_nothing_else() {
     assert_eq!(page["guest"], "Anna");
     assert_eq!(
         page["tasks"],
-        json!([{"id": g.todo, "title": "Buy soil", "done": false}])
+        json!([{"id": g.todo, "title": "Buy soil", "done": false, "due_date": null}])
     );
     let text = page.to_string();
     for word in [
@@ -322,6 +322,9 @@ async fn a_guest_opens_a_listed_todo_with_its_description_and_dates_only() {
     for word in [&g.user, &link.id] {
         assert!(!body.to_string().contains(word.as_str()), "{word} leaked");
     }
+    // the list carries the due date too, for the card
+    let (_, page) = g.page(&link.token).await;
+    assert_eq!(page["tasks"][0]["due_date"], "2020-02-03");
 
     // ticked done, it says since when
     assert_eq!(g.tick(&link.token, &g.todo, true).await, StatusCode::OK);

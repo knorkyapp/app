@@ -38,6 +38,8 @@ pub struct GuestTask {
     pub id: String,
     pub title: String,
     pub done: bool,
+    /// A day (`YYYY-MM-DD`), or `None`: the card shows it as in the app.
+    pub due_date: Option<String>,
 }
 
 /// One to-do as the guest's details window shows it: what the list has, and
@@ -82,7 +84,7 @@ pub async fn view(pool: &PgPool, link: &Found) -> Result<Option<GuestView>, sqlx
         return Ok(None);
     };
     let rows = sqlx::query!(
-        "SELECT id, title, done FROM tasks
+        "SELECT id, title, done, due_date FROM tasks
          WHERE user_id = $1 AND project_id = $2 AND deleted_at IS NULL
            AND task_type = $3 AND parent_id IS NULL
          ORDER BY done, sort_order, created_at, id
@@ -104,6 +106,7 @@ pub async fn view(pool: &PgPool, link: &Found) -> Result<Option<GuestView>, sqlx
                 id: r.id,
                 title: r.title,
                 done: r.done != 0,
+                due_date: r.due_date,
             })
             .collect(),
     }))
@@ -174,6 +177,7 @@ pub async fn add(
         id,
         title,
         done: false,
+        due_date: None,
     })
 }
 
