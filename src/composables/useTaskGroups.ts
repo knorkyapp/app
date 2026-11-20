@@ -10,15 +10,10 @@ import { DONE_INLINE_MONTHS, isWithinMonths, doneDate } from '@/utils/doneTasks'
 import { sectionRows, type DateBucket, type Section } from '@/utils/taskSections'
 import type { Project, Task } from '@/domain/types'
 import { clockNow } from '@/utils/clock'
+import { treeRows, type TreeRow } from '@/utils/taskTree'
 
-/** One open task as a render row: where it sits in the grouping tree. */
-/**
- * `trail` draws the row's tree lines, one entry per level of its depth: does
- * that level's line go on below this row? The last entry is the row's own
- * level (├ when a sibling follows, └ when not); the ones before it are the
- * ancestors' lines passing by (│ or nothing).
- */
-export type TaskRow = { task: Task; depth: number; childCount: number; trail: boolean[] }
+/** One open task as a render row: where it sits in the grouping tree (treeRows). */
+export type TaskRow = TreeRow<Task>
 
 /** Done tasks under one date heading. */
 export type DoneBucket = { key: string; label: string; tasks: Task[] }
@@ -80,12 +75,11 @@ export function useTaskGroups(projects: Ref<Project[]>, filterQuery: Ref<string>
   }
 
   /**
-   * Open tasks of a project as render rows: depth-first over the grouping tree,
-   * siblings sorted by sortOrder. Grouping is by `parentId`, but a done or
-   * missing ancestor is "transparent" — its children surface one level up instead
-   * of vanishing with it.
+   * The open list of a project as render rows: the grouping tree (treeRows),
+   * siblings by sortOrder, heads folded as the view remembers them. A done
+   * head that still holds open tasks stays in it, crossed out.
    */
-  function treeRows(active: Task[], all: Task[]): TaskRow[] {
+  function openRows(active: Task[], all: Task[]): TaskRow[] {
     if (filtering.value) {
       // A filter result speaks for itself: matches render flat so nothing hides
       // inside a subtree and the indent never implies structure the filter broke.
@@ -93,38 +87,8 @@ export function useTaskGroups(projects: Ref<Project[]>, filterQuery: Ref<string>
         .filter(matchesFilter)
         .map((task) => ({ task, depth: 0, childCount: 0, trail: [] }))
     }
-    const byId = new Map(all.map((t) => [t.id, t]))
-    /** nearest live open ancestor, or null for top level */
-    const anchorOf = (t: Task): string | null => {
-      let p = t.parentId
-      while (p) {
-        const parent = byId.get(p)
-        if (!parent || !parent.done) return p
-        p = parent.parentId
-      }
-      return null
-    }
-    const children = new Map<string | null, Task[]>()
-    for (const t of active) {
-      const key = anchorOf(t)
-      const list = children.get(key) ?? []
-      list.push(t)
-      children.set(key, list)
-    }
-    for (const list of children.values()) list.sort((a, b) => a.sortOrder - b.sortOrder)
-    const rows: TaskRow[] = []
-    const walk = (parentId: string | null, depth: number, above: boolean[]) => {
-      const siblings = children.get(parentId) ?? []
-      siblings.forEach((t, i) => {
-        // the top level hangs from nothing, so it has no line of its own
-        const trail = depth === 0 ? [] : [...above, i < siblings.length - 1]
-        rows.push({ task: t, depth, childCount: children.get(t.id)?.length ?? 0, trail })
-        // a folded head hides its whole subtree until re-expanded
-        if (!view.collapsedGroups.has(t.id)) walk(t.id, depth + 1, trail)
-      })
-    }
-    walk(null, 0, [])
-    return rows
+    const sorted = [...all].sort((a, b) => a.sortOrder - b.sortOrder)
+    return treeRows(sorted, view.collapsedGroups)
   }
 
   function groupOf(p: Project, now: Date): TaskGroup {
@@ -132,7 +96,7 @@ export function useTaskGroups(projects: Ref<Project[]>, filterQuery: Ref<string>
     const done = list.filter((t) => t.done).sort((a, b) => a.sortOrder - b.sortOrder)
     // the filter reaches the open tasks only — done ones stay as they are,
     // and the section holding them is hidden while a filter is running
-    const rows = treeRows(
+    const rows = openRows(
       list.filter((t) => !t.done),
       list,
     )

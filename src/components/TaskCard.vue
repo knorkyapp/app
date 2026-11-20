@@ -127,6 +127,9 @@ function onDoneClick() {
   if (leaving.value) return standUp() // the second click: not done after all
   leaving.value = true
   leaveTimer = setTimeout(() => {
+    // a group head stays in the list, crossed out, while it holds open tasks
+    // (treeRows): it does not fold shut, the host is told at once
+    if (props.childCount) return emit('toggle-done')
     folding.value = true
     leaveTimer = setTimeout(() => emit('toggle-done'), DONE_FOLD_MS)
   }, DONE_HOLD_MS)

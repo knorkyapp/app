@@ -2,15 +2,15 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { i18n } from '@/i18n'
 import GuestPage from './GuestPage.vue'
-import type { GuestView } from './useGuestPage'
 
-const VIEW: GuestView = {
+/** What the server sends: its names, and a due date on one to-do. */
+const VIEW = {
   project: 'Garden',
   color: '#2a9d8f',
   guest: 'Anna',
   tasks: [
-    { id: 't1', title: 'Buy soil', done: false },
-    { id: 't2', title: 'Plant roses', done: true },
+    { id: 't1', title: 'Buy soil', done: false, due_date: '2020-02-03' },
+    { id: 't2', title: 'Plant roses', done: true, due_date: null },
   ],
 }
 
@@ -25,7 +25,7 @@ function server() {
   fetchMock.mockImplementation(async (_url: string, init: RequestInit) => {
     if (init.method === 'POST') {
       const { title } = JSON.parse(String(init.body)) as { title: string }
-      return answer(200, { task: { id: 'new', title, done: false } })
+      return answer(200, { task: { id: 'new', title, done: false, due_date: null } })
     }
     if (init.method === 'PUT' && _url.endsWith('/title')) {
       const { title } = JSON.parse(String(init.body)) as { title: string }
@@ -37,7 +37,6 @@ function server() {
         task: {
           ...VIEW.tasks[0],
           notes: 'Peat-free',
-          due_date: null,
           created_at: '2026-11-01T08:00:00.000Z',
           completed_at: null,
         },
@@ -79,6 +78,84 @@ describe('GuestPage', () => {
     expect(wrapper.get('[data-test="guest-hello"]').text()).toContain('Hello Anna')
     expect(titles(wrapper, 'guest-open')).toEqual(['Buy soil'])
     expect(titles(wrapper, 'guest-done')).toEqual(['Plant roses'])
+  })
+
+  it('folds the done list under a pill with its count, as the app does', async () => {
+    server()
+    const wrapper = mount(GuestPage, { attachTo: document.body })
+    await flushPromises()
+    const fold = wrapper.get('[data-test="guest-done-fold"]')
+    const list = () => wrapper.get('[data-test="guest-done"] ul')
+    expect(fold.text()).toContain('Done')
+    expect(fold.text()).toContain('1')
+    expect(fold.attributes('aria-expanded')).toBe('false')
+    expect(list().isVisible()).toBe(false)
+    // the open list never folds
+    expect(wrapper.find('[data-test="guest-open-fold"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="guest-open"] ul').isVisible()).toBe(true)
+
+    await fold.trigger('click')
+    expect(fold.attributes('aria-expanded')).toBe('true')
+    expect(list().isVisible()).toBe(true)
+    wrapper.unmount()
+    document.body.innerHTML = ''
+  })
+
+  it('shows the due date of a to-do on its card', async () => {
+    server()
+    const wrapper = await mountPage()
+    const due = wrapper.findAll('[data-test="guest-todo"] [data-test="task-due"]')
+    expect(due).toHaveLength(1)
+    expect(due[0].text()).toContain('Overdue')
+  })
+
+  it('hangs a sub-to-do under its to-do, and folds it away from the head', async () => {
+    fetchMock.mockResolvedValue(
+      answer(200, {
+        ...VIEW,
+        tasks: [
+          { id: 't1', title: 'Buy soil', done: false, due_date: null, parent_id: null },
+          { id: 't3', title: 'Peat-free', done: false, due_date: null, parent_id: 't1' },
+          { id: 't4', title: 'Sow seeds', done: false, due_date: null, parent_id: null },
+        ],
+      }),
+    )
+    const wrapper = await mountPage()
+    expect(titles(wrapper, 'guest-open')).toEqual(['Buy soil', 'Peat-free', 'Sow seeds'])
+    const depth = (i: number) =>
+      wrapper.findAll('[data-test="guest-todo"]')[i].attributes('style') ?? ''
+    expect(depth(1)).toContain('--depth: 1')
+    expect(depth(2)).toContain('--depth: 0')
+
+    const fold = wrapper.get('[data-test="guest-open"] [data-test="collapse-group"]')
+    expect(fold.text()).toContain('1')
+    await fold.trigger('click')
+    expect(titles(wrapper, 'guest-open')).toEqual(['Buy soil', 'Sow seeds'])
+    await wrapper.get('[data-test="collapse-group"]').trigger('click')
+    expect(titles(wrapper, 'guest-open')).toEqual(['Buy soil', 'Peat-free', 'Sow seeds'])
+  })
+
+  it('keeps a done to-do in the tree, crossed out, while it holds open ones', async () => {
+    fetchMock.mockResolvedValue(
+      answer(200, {
+        ...VIEW,
+        tasks: [
+          { id: 'a', title: 'Garden', done: false, due_date: null, parent_id: null },
+          { id: 'c', title: 'Water', done: false, due_date: null, parent_id: 'b' },
+          { id: 'b', title: 'Dig', done: true, due_date: null, parent_id: 'a' },
+          { id: 'e', title: 'Rake', done: true, due_date: null, parent_id: 'a' },
+        ],
+      }),
+    )
+    const wrapper = await mountPage()
+    // Rake holds nothing open: it is only in the done list
+    expect(titles(wrapper, 'guest-open')).toEqual(['Garden', 'Dig', 'Water'])
+    const cards = wrapper.findAll('[data-test="guest-open"] [data-test="guest-todo"]')
+    expect(cards[1].classes()).toContain('done')
+    expect(cards[1].attributes('style')).toContain('--depth: 1')
+    expect(cards[2].attributes('style')).toContain('--depth: 2')
+    // and the done list has it as well
+    expect(titles(wrapper, 'guest-done')).toEqual(['Dig', 'Rake'])
   })
 
   it('adds a to-do on top and clears the field', async () => {
