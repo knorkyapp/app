@@ -37,6 +37,23 @@ describe('DurationInput', () => {
     expect(lastValue(wrapper)).toBe(90 * M)
   })
 
+  it('shows a value set from outside while it holds the cursor, but not over what is typed', async () => {
+    const { wrapper, field } = mountField({ modelValue: 0 })
+    const text = () => (field.element as HTMLInputElement).value
+    await field.trigger('focus')
+    await wrapper.setProps({ modelValue: 20 * M })
+    expect(text()).toBe('20m')
+
+    await field.setValue('1h')
+    await wrapper.setProps({ modelValue: 45 * M })
+    expect(text()).toBe('1h')
+
+    // after leaving the field, an outside value shows again
+    await field.trigger('blur')
+    await wrapper.setProps({ modelValue: 30 * M })
+    expect(text()).toBe('30m')
+  })
+
   it('rewrites the text in the format the app shows on leaving', async () => {
     useSettingsStore().durationFormat = 'clock'
     const { wrapper, field } = mountField()
