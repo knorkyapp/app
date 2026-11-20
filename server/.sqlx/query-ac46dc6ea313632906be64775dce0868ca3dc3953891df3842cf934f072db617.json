@@ -1,0 +1,54 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH RECURSIVE shown AS (\n             SELECT id, title, done, due_date, parent_id, sort_order, created_at FROM tasks\n              WHERE user_id = $1 AND project_id = $2 AND deleted_at IS NULL\n                AND task_type = $3 AND parent_id IS NULL\n             UNION\n             SELECT t.id, t.title, t.done, t.due_date, t.parent_id, t.sort_order, t.created_at\n               FROM tasks t JOIN shown s ON t.parent_id = s.id\n              WHERE t.user_id = $1 AND t.project_id = $2 AND t.deleted_at IS NULL\n                AND t.task_type = $3\n           ),\n           -- the cap keeps the open ones first; the page gets them in the\n           -- project's own order, so a done head stays in its place (treeRows)\n           capped AS (\n             SELECT * FROM shown ORDER BY done, sort_order, created_at, id LIMIT $4\n           )\n           SELECT id AS \"id!\", title AS \"title!\", done AS \"done!\", due_date, parent_id\n             FROM capped\n            ORDER BY sort_order, created_at, id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "title!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "done!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "due_date",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "parent_id",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "ac46dc6ea313632906be64775dce0868ca3dc3953891df3842cf934f072db617"
+}
