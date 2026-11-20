@@ -5,6 +5,8 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+- The "Edit time" window shows the time you worked on the task today in its
+  field again, instead of always 0.
 - A group's head that you tick off while its sub-tasks are still open now
   stays in its place, crossed out, so the sub-tasks keep their heading. It
   leaves the list with the last of them, and shows in the Done list too.
