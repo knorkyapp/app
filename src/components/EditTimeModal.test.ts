@@ -256,6 +256,28 @@ describe('EditTimeModal, keyboard', () => {
     wrapper.unmount()
   })
 
+  it("shows today's time in the field that holds the cursor, once it has loaded", async () => {
+    const repo = await getRepository()
+    const p = await repo.createProject({ name: 'Website', color: '#00ff00', workspaceId: 'w1' })
+    const task = await repo.createTask({ projectId: p.id, title: 'Build' })
+    const now = Date.now()
+    await repo.createEntry({
+      taskId: task.id,
+      startTime: new Date(now - 20 * 60_000).toISOString(),
+      endTime: new Date(now).toISOString(),
+      note: '',
+    })
+    const wrapper = mountAttached(EditTimeModal, {
+      props: { task: makeTask(task.id) },
+      attachTo: document.body,
+    })
+    await settle()
+    const field = wrapper.get('[data-test="duration-field"]').element as HTMLInputElement
+    expect(document.activeElement).toBe(field)
+    expect(field.value).toBe('20m')
+    wrapper.unmount()
+  })
+
   it('with the timer running, leaves the shut field and keeps the focus inside', async () => {
     const repo = await getRepository()
     const p = await repo.createProject({ name: 'Website', color: '#00ff00', workspaceId: 'w1' })

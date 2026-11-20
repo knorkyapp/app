@@ -36,6 +36,9 @@ const CHIPS = [15, 30, 60].map((min) => min * 60_000)
 
 const text = ref(props.modelValue === null ? '' : fmt.duration(props.modelValue))
 const focused = ref(false)
+// typed into since the field got the cursor: only then does an outside value
+// wait, so a field focused as its dialog opens still shows what loads into it
+const typing = ref(false)
 const touched = ref(false) // errors wait until the user leaves the field or presses Enter
 const fullKeyboard = ref(false) // the number keypad on a phone has no ":" or "h"
 const field = ref<HTMLInputElement | null>(null)
@@ -57,11 +60,11 @@ watch(
     if (ms !== props.modelValue) emit('update:modelValue', ms)
   },
 )
-// set from outside (the owner reset it): show it, unless the user is typing
+// set from outside (the owner loaded or reset it): show it, unless the user is typing
 watch(
   () => props.modelValue,
   (ms) => {
-    if (focused.value || ms === reading.value.ms) return
+    if (typing.value || ms === reading.value.ms) return
     text.value = ms === null ? '' : fmt.duration(ms)
   },
 )
@@ -93,6 +96,7 @@ function settle() {
 }
 function onBlur() {
   focused.value = false
+  typing.value = false
   settle()
 }
 function onEnter(e: KeyboardEvent) {
@@ -138,6 +142,7 @@ function clear() {
         :class="{ invalid: !!error }"
         data-test="duration-field"
         @focus="focused = true"
+        @input="typing = true"
         @blur="onBlur"
         @keydown.enter="onEnter"
         @keydown.up="step($event, 1)"
