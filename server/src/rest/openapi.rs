@@ -84,7 +84,7 @@ fn error(description: &str) -> Value {
 /// REST reader gets the whole description, not a pointer to tools documented
 /// nowhere else. The tool names follow, for whoever uses both.
 fn description(route: &Route) -> String {
-    let tools = Tools::tool_router().list_all();
+    let tools = Tools::all_tools().list_all();
     let texts: Vec<String> = route
         .tools
         .iter()

@@ -1,7 +1,7 @@
 //! The REST reads: each takes its arguments as query parameters and answers
 //! what the MCP tool of the same name answers.
 
-use axum::extract::State;
+use axum::extract::{Path, State};
 use axum::{Extension, Json};
 use serde_json::Value;
 
@@ -9,7 +9,8 @@ use super::auth::RestUser;
 use super::error::RestError;
 use super::extract::Query;
 use crate::ops::args::{
-    DayLogArgs, EarningsArgs, GoalProgressArgs, ListClients, ListProjects, ListTasks, TotalsArgs,
+    DayLogArgs, EarningsArgs, GetTask, GoalProgressArgs, ListClients, ListProjects, ListTasks,
+    TotalsArgs,
 };
 use crate::ops::{clock, daylog, earnings, goals, lists, timers, totals};
 use crate::AppState;
@@ -41,6 +42,17 @@ pub async fn tasks(
     Query(args): Query<ListTasks>,
 ) -> Answer {
     Ok(Json(lists::tasks(&state.pool, &user, args).await?))
+}
+
+/// `get_task`; it takes no query parameters.
+pub async fn task(
+    State(state): State<AppState>,
+    Extension(RestUser(user)): Extension<RestUser>,
+    Path(task_id): Path<String>,
+) -> Answer {
+    Ok(Json(
+        lists::task(&state.pool, &user, GetTask { task_id }).await?,
+    ))
 }
 
 /// `get_running_timers`.

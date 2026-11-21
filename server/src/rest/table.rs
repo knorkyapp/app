@@ -81,11 +81,26 @@ pub fn routes() -> Vec<Route> {
             handler: || post(writes::create_task),
         },
         Route {
+            method: "GET",
+            path: "/tasks/{task_id}",
+            tools: &["get_task"],
+            summary: "One task as GET /tasks lists it, and its notes.",
+            answer: "The task with its notes.",
+            input: Input::Nothing,
+            example: || {
+                json!({"task": {"id": "t1", "title": "Write invoice", "done": false, "task_type": "timed", "due_date": null, "running": false,
+                        "project_id": "p1", "project": "Website", "client": "Acme",
+                        "tracked_minutes": 90, "tracked_seconds": 5400, "tracked_hm": "1:30", "links": [],
+                        "notes": "Send it by Friday."}})
+            },
+            handler: || get(reads::task),
+        },
+        Route {
             method: "PATCH",
             path: "/tasks/{task_id}",
-            tools: &["rename_task", "set_task_done", "set_due_date"],
-            summary: "Rename a task, mark it done (stopping its timer) or open again, or set or clear its due date; several at once go in that order.",
-            answer: "The task as the last change left it (title, done, due_date: null when it has none), and any timer that marking it done stopped.",
+            tools: &["rename_task", "set_task_done", "set_due_date", "set_task_notes"],
+            summary: "Rename a task, mark it done (stopping its timer) or open again, set or clear its due date, or replace its notes; several at once go in that order.",
+            answer: "The task as the last change left it (title, done, due_date: null when it has none; notes when they changed), and any timer that marking it done stopped.",
             input: Input::Body(schema::<writes::TaskPatch>),
             example: || {
                 json!({"task": {"id": "t1", "title": "Write invoice", "done": true, "due_date": "2026-10-31"}, "stopped": []})
