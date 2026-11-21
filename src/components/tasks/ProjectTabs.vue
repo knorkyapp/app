@@ -128,11 +128,11 @@ const view = useViewStore()
 .tab-name {
   white-space: nowrap;
 }
-/* a pill and its pencil wrap together */
+/* a pill and its pencil wrap together, as far apart as any two pills */
 .tab-group {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 /* the pencil: a circle as tall as the pill beside it, in the pills' frame */
 .tab-edit {
