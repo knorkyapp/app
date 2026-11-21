@@ -63,6 +63,21 @@ pub struct CreateTask {
 }
 
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct GetTask {
+    /// The task (an id from list_tasks).
+    pub task_id: String,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct SetTaskNotes {
+    /// The task whose notes to replace (an id from list_tasks).
+    pub task_id: String,
+    /// The task's notes, at most 10 000 characters, replacing the ones it
+    /// has; "" clears them.
+    pub notes: String,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
 pub struct RenameTask {
     /// The task to rename (an id from list_tasks).
     pub task_id: String,

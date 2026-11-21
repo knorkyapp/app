@@ -354,6 +354,21 @@ pub async fn task<'e>(
     }))
 }
 
+/// The notes of a live task of the caller; none when there is no such task.
+pub async fn task_notes<'e>(
+    db: impl PgExecutor<'e>,
+    user_id: &str,
+    id: &str,
+) -> Result<Option<String>, sqlx::Error> {
+    sqlx::query_scalar!(
+        "SELECT notes FROM tasks WHERE user_id = $1 AND id = $2 AND deleted_at IS NULL",
+        user_id,
+        id,
+    )
+    .fetch_optional(db)
+    .await
+}
+
 /// The issue links of `task_ids`, each task's in the order they were made.
 pub async fn links<'e>(
     db: impl PgExecutor<'e>,

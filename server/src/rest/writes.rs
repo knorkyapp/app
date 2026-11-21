@@ -24,7 +24,7 @@ type Answer = Result<Json<Value>, RestError>;
 const CHANNEL: Channel = Channel::Api;
 
 /// `PATCH /tasks/{task_id}`: a new title, done or open again, a due date,
-/// or several (in that order).
+/// new notes, or several (in that order).
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
 pub struct TaskPatch {
     /// The new title, 1–500 characters.
@@ -34,6 +34,9 @@ pub struct TaskPatch {
     /// The day it is due, YYYY-MM-DD in your calendar; null clears it.
     /// Left out, the date stays as it is.
     pub due_date: Option<String>,
+    /// The task's notes, at most 10 000 characters, replacing the ones it
+    /// has; "" clears them.
+    pub notes: Option<String>,
 }
 
 /// `create_task`.
@@ -60,7 +63,7 @@ pub async fn create_task(
     Ok(Json(answer))
 }
 
-/// `rename_task` and `set_task_done`.
+/// `rename_task`, `set_task_done`, `set_due_date` and `set_task_notes`.
 pub async fn patch_task(
     State(state): State<AppState>,
     Extension(RestUser(user)): Extension<RestUser>,
@@ -70,9 +73,9 @@ pub async fn patch_task(
     // null clears the date, so "given" is the key being there at all
     let dates = body.get("due_date").is_some();
     let patch: TaskPatch = parse(body)?;
-    if patch.title.is_none() && patch.done.is_none() && !dates {
+    if patch.title.is_none() && patch.done.is_none() && !dates && patch.notes.is_none() {
         return Err(RestError::BadRequest(
-            "give title, done, due_date or several".to_string(),
+            "give title, done, due_date, notes or several".to_string(),
         ));
     }
     let (pool, columns, default) = (&state.pool, &state.columns, &state.default_capabilities);
@@ -86,6 +89,9 @@ pub async fn patch_task(
     if dates {
         let day = patch.due_date.as_deref();
         answer = tasks::set_due_date(pool, columns, default, &user, CHANNEL, &task_id, day).await?;
+    }
+    if let Some(notes) = &patch.notes {
+        answer = tasks::set_notes(pool, columns, default, &user, CHANNEL, &task_id, notes).await?;
     }
     Ok(Json(answer))
 }

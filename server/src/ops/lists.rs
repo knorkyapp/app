@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use serde_json::{json, Value};
 use sqlx::PgPool;
 
-use super::args::{ListClients, ListProjects, ListTasks};
+use super::args::{GetTask, ListClients, ListProjects, ListTasks};
 use super::clock::{self, hm, minutes};
 use super::error::OpError;
 use super::reads::{self, TaskFilter};
@@ -84,15 +84,40 @@ pub async fn tasks(pool: &PgPool, user: &str, args: ListTasks) -> Result<Value, 
     let rows: Vec<Value> = rows
         .into_iter()
         .map(|row| {
-            let ms = row.finished_ms + running.get(&row.id).copied().unwrap_or(0);
-            let mut out = json!(row);
-            out["tracked_minutes"] = json!(minutes(ms));
-            // to the second: a client that counts on between reads stays exact
-            out["tracked_seconds"] = json!(ms / 1000);
-            out["tracked_hm"] = json!(hm(ms));
-            out["links"] = json!(links.remove(&row.id).unwrap_or_default());
-            out
+            let own = links.remove(&row.id).unwrap_or_default();
+            task_json(row, &running, own)
         })
         .collect();
     Ok(json!(rows))
+}
+
+/// One task as `list_tasks` lists it, with its tracked time and links.
+fn task_json(
+    row: reads::TaskRow,
+    running: &HashMap<String, i64>,
+    links: Vec<reads::LinkRow>,
+) -> Value {
+    let ms = row.finished_ms + running.get(&row.id).copied().unwrap_or(0);
+    let mut out = json!(row);
+    out["tracked_minutes"] = json!(minutes(ms));
+    // to the second: a client that counts on between reads stays exact
+    out["tracked_seconds"] = json!(ms / 1000);
+    out["tracked_hm"] = json!(hm(ms));
+    out["links"] = json!(links);
+    out
+}
+
+/// One task as `list_tasks` lists it, and its notes.
+pub async fn task(pool: &PgPool, user: &str, args: GetTask) -> Result<Value, OpError> {
+    let row = reads::task(pool, user, &args.task_id)
+        .await?
+        .ok_or(OpError::NotFound("task"))?;
+    let notes = reads::task_notes(pool, user, &row.id)
+        .await?
+        .unwrap_or_default();
+    let running = reads::running_credit(pool, user, clock::now()).await?;
+    let links = reads::links(pool, user, std::slice::from_ref(&row.id)).await?;
+    let mut out = task_json(row, &running, links);
+    out["notes"] = json!(notes);
+    Ok(json!({ "task": out }))
 }

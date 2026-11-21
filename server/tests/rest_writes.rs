@@ -104,7 +104,7 @@ async fn patch_with_neither_title_nor_done_is_400() {
     assert_eq!(answer.status, StatusCode::BAD_REQUEST);
     assert_eq!(
         answer.json["error"],
-        "give title, done, due_date or several"
+        "give title, done, due_date, notes or several"
     );
 }
 
@@ -493,5 +493,30 @@ async fn a_coding_agents_report_is_recorded_through_the_api() {
             .await
             .unwrap();
     assert_eq!(stored, Some(20));
+    assert_eq!(a.server_devices().await, vec!["api".to_string()]);
+}
+
+#[tokio::test]
+async fn a_task_s_notes_are_read_and_replaced() {
+    let a = Api::start().await;
+    let path = format!("/api/v1/tasks/{}", a.c.open);
+
+    let patched = a
+        .ok(
+            Method::PATCH,
+            &path,
+            Some(json!({"notes": "Send it by Friday."})),
+        )
+        .await;
+    assert_eq!(patched["task"]["notes"], "Send it by Friday.", "{patched}");
+
+    let read = a.ok(Method::GET, &path, None).await;
+    assert_eq!(read["task"]["notes"], "Send it by Friday.", "{read}");
+    assert_eq!(read["task"]["title"], "Write invoice", "{read}");
+
+    let missing = a
+        .call(Method::GET, "/api/v1/tasks/no-such-task", None)
+        .await;
+    assert_eq!(missing.status, StatusCode::NOT_FOUND, "{}", missing.json);
     assert_eq!(a.server_devices().await, vec!["api".to_string()]);
 }

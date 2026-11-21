@@ -4,6 +4,7 @@
 
 pub mod answer;
 pub mod auth;
+pub mod catalog;
 pub mod metadata;
 pub mod prompts;
 pub mod server;
