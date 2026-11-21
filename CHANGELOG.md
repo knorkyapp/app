@@ -5,6 +5,10 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+- A task's details show your time next to the coding agents' time on it, as
+  bars, this month and in total, with how much the agents did against you
+  ("agents 3.2× your time"). Each agent's tokens and estimated price are
+  listed under the bars.
 - The "Edit time" window shows the time you worked on the task today in its
   field again, instead of always 0.
 - A group's head that you tick off while its sub-tasks are still open now
