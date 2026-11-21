@@ -2,7 +2,7 @@
 import { Pencil, Plus } from '@lucide/vue'
 import TaskFilterBox from './TaskFilterBox.vue'
 import { useViewStore } from '@/stores/view'
-import { computed } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import type { Project } from '@/domain/types'
 import { isDefaultProject } from '@/domain/defaultProject'
 import BaseButton from '@/components/ui/BaseButton.vue'
@@ -19,10 +19,22 @@ const emit = defineEmits<{ 'edit-project': [project: Project]; 'add-project': []
 /** What the filter field holds. */
 const query = defineModel<string>('query', { required: true })
 const view = useViewStore()
+
+// On a phone the row scrolls sideways (see the style): a project selected
+// near its edge brings itself, and the pencil it now shows, into view.
+const row = ref<HTMLElement>()
+watch(
+  () => view.selectedProjectId,
+  async () => {
+    await nextTick()
+    const group = row.value?.querySelector('.tab.active')?.closest('.tab-group')
+    group?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  },
+)
 </script>
 
 <template>
-  <div class="tabs">
+  <div ref="row" class="tabs">
     <BaseButton
       variant="plain"
       class="tab"
@@ -82,6 +94,9 @@ const view = useViewStore()
 
 <style scoped>
 .tabs {
+  /* One height for everything in the row: the pills, the pencil, "add" and
+     the filter (it reads this too). A thumb's size on a touch screen. */
+  --pill-h: 30px;
   display: flex;
   gap: var(--space-2);
   flex-wrap: wrap;
@@ -91,7 +106,8 @@ const view = useViewStore()
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-1) var(--space-4);
+  height: var(--pill-h);
+  padding: 0 var(--space-4);
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--surface);
@@ -124,19 +140,18 @@ const view = useViewStore()
 .tab-name {
   white-space: nowrap;
 }
-/* a pill and its pencil wrap together */
+/* a pill and its pencil wrap together, as far apart as any two pills */
 .tab-group {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 /* the pencil: a circle as tall as the pill beside it, in the pills' frame */
 .tab-edit {
   display: inline-flex;
   flex: none;
-  /* a pill is 30px tall: its text line plus padding and frame */
-  width: 30px;
-  height: 30px;
+  width: var(--pill-h);
+  height: var(--pill-h);
   align-items: center;
   justify-content: center;
   padding: 0;
@@ -157,11 +172,28 @@ const view = useViewStore()
   border-color: color-mix(in srgb, var(--primary) 35%, var(--border));
   filter: none;
 }
-/* a thumb's size on a touch screen, as every BaseButton has */
 @media (pointer: coarse) {
-  .tab-edit {
-    min-width: 40px;
-    min-height: 40px;
+  .tabs {
+    --pill-h: 40px;
+  }
+}
+/* On a phone the pills stay on one line and scroll sideways, so the tasks
+   start right under them however many projects there are. The padding keeps
+   a focus ring from being cut off by the scrolling box. */
+@media (max-width: 640px) {
+  .tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    margin-inline: -3px;
+    padding: 3px;
+  }
+  .tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .tabs > * {
+    flex: none;
   }
 }
 /* An action wearing the row's geometry. The dashed outline is what keeps it
@@ -170,7 +202,8 @@ const view = useViewStore()
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  padding: var(--space-1) var(--space-4);
+  height: var(--pill-h);
+  padding: 0 var(--space-4);
   border: 1px dashed var(--border);
   border-radius: 999px;
   background: transparent;
