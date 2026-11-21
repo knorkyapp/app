@@ -90,9 +90,10 @@ watch(
   align-items: center;
   gap: var(--space-1);
   margin-left: auto;
-  width: 30px;
-  height: 28px;
-  padding: 0 2px;
+  /* as tall as the pills (ProjectTabs sets --pill-h), and round while closed */
+  width: var(--pill-h, 30px);
+  height: var(--pill-h, 30px);
+  padding: 0;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--surface);
@@ -106,6 +107,16 @@ watch(
 }
 .filter-box.open {
   width: 190px;
+  padding-right: var(--space-1);
+}
+/* the closed box is all button: the search glyph fills it, frame aside */
+.filter-toggle {
+  flex: none;
+  width: calc(var(--pill-h, 30px) - 2px);
+  min-width: 0;
+  height: calc(var(--pill-h, 30px) - 2px);
+  min-height: 0;
+  border-radius: 50%;
 }
 .filter-box.open:focus-within {
   border-color: var(--primary);
