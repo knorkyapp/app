@@ -58,6 +58,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/dev/dashboard': RouteRecordInfo<
+      '/dev/dashboard',
+      '/dev/dashboard',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/done': RouteRecordInfo<
       '/done',
       '/done',
@@ -356,6 +363,12 @@ declare module 'vue-router/auto-routes' {
     'src/pages/clients/new.vue': {
       routes:
         | '/clients/new'
+      views:
+        | never
+    }
+    'src/pages/dev/dashboard.vue': {
+      routes:
+        | '/dev/dashboard'
       views:
         | never
     }

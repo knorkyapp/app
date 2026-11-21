@@ -1,0 +1,64 @@
+# Dashboard spike: agent-built widgets
+
+A time-boxed experiment for the dashboard whose widgets an AI agent writes as
+json-render specs. It answers whether the approach holds before a table, an
+API or MCP tools are built. Open it on the dev server, after the demo data:
+`http://localhost:1420/?seed`, "Try it out", then `/dev/dashboard` (the page
+is gone from a production build).
+
+## What is here
+
+| Part                                                                              | Where                                                            |
+| --------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Catalog: components, their strict Zod props, data sources                         | `src/dashboard/catalog/`                                         |
+| Validator with JSON Pointer errors, forbids `state`, actions, `$` expressions     | `catalog/validateSpec.ts`                                        |
+| JSON Schema export for the server, committed                                      | `catalog/widgetSchema.ts`, `server/dashboard/widget.schema.json` |
+| Data: range presets, the report engine per widget, chart series                   | `src/dashboard/data/`                                            |
+| Components: `Chart` (ECharts), `Metric`, `GoalCard` (wraps `WorkGoalCard`), `Row` | `src/dashboard/widgets/`                                         |
+| Frame with per-widget fallback, grid (grid-layout-plus), phone stack              | `WidgetFrame.vue`, `DashboardGrid.vue`                           |
+| Example and broken widgets, shared by the app's and the server's tests            | `src/dashboard/fixtures/`                                        |
+| Server check of the same fixtures against the schema                              | `server/tests/widget_schema.rs`                                  |
+
+## What it showed
+
+- **json-render's Vue renderer works in the app** (Vue 3.5, Zod 4). Our own
+  components get their props through `defineRegistry`; a `Renderer` inside a
+  `JSONUIProvider` draws a spec.
+- **Data-aware components work.** `Chart` and `Metric` run the report engine
+  (`buildReport`) on the local entries themselves; the spec names only a
+  range, a filter and a grouping. Nothing in a spec is data.
+- **App cards fit as adapters.** `GoalCard` is `WorkGoalCard` with the data
+  `useDashboardStats` gives it; the only change to the card is a `bare`
+  variant without its own card frame.
+- **A strict schema can be generated.** One `if`/`then` per component (not a
+  `oneOf`) makes both validators name the wrong prop: e.g.
+  `/elements/a/props/source/groupBy/0: Invalid option: expected one of …`.
+  The Rust `jsonschema` crate (0.62, draft 2020-12) refuses every broken
+  fixture at or above the path the app's validator names.
+- **Broken widgets stay contained.** An invalid spec, a component from a newer
+  catalog, or a render error shows a message in that widget only.
+- **Theme and layout:** charts take the app's colours and font and follow a
+  theme switch live; a phone stacks the widgets in one column, nothing to drag.
+
+## Learned on the way
+
+- json-render's own `catalog.jsonSchema()` and `catalog.validate()` check only
+  the component name; the strict schema here is built from each component's
+  Zod props instead.
+- `groupBy` as a union of two tuples gave the agent "matches neither form";
+  an array with `min(1).max(2)` names the wrong dimension by index.
+- Vue's SFC compiler cannot read props from a `z.infer` type, so each widget
+  takes one `config` object prop.
+- ECharts draws on a canvas, which inherits no CSS: font and colours are read
+  from the tokens and passed in.
+- The dashboard route chunk is about 260 kB gzipped, mostly ECharts; it loads
+  only with the page.
+
+## Not done, for the real build
+
+- Storage, REST and MCP tools, and the `dashboard_rev` signal.
+- One shared data load per dashboard: each widget reads its own entries now.
+- More than one currency in a money widget: it shows the largest.
+- "vs. the period before" uses a span of equal length, not the calendar month.
+- A table alternative to each chart for screen readers (there is an
+  `aria-label` summary only), and the responsive and accessibility audits.
