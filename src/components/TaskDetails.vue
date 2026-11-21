@@ -258,6 +258,8 @@ async function onTagsChange(tagIds: string[]) {
 
     <TaskHistory v-if="timed" :task-id="task.id" :entries="history" @changed="onTimeSaved" />
 
+    <TaskAgentWork :task-id="task.id" :entries="history" :timed="timed" />
+
     <dl class="meta">
       <template v-if="task.done">
         <dt>{{ $t('taskInfo.completed') }}</dt>
@@ -265,7 +267,6 @@ async function onTagsChange(tagIds: string[]) {
           {{ formatDate(completedIso, settings.dateFormat, settings.locale) }}
         </dd>
       </template>
-      <TaskAgentWork :task-id="task.id" />
     </dl>
 
     <ChangeHistory

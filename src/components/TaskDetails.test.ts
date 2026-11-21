@@ -202,7 +202,8 @@ describe('TaskDetails', () => {
     const wrapper = mountAttached(TaskDetails, { props: { task } })
     await flushPromises()
     expect(wrapper.find('[data-test="drawer-created"]').text()).toMatch(/\d{2}\/\d{2}\/\d{4}/)
-    expect(wrapper.find('[data-test="task-agent-line"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="task-agent-work"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="agent-you-time"]').exists()).toBe(false)
   })
 
   it('names the time control fully, since its visible text is only the duration', async () => {
