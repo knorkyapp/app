@@ -133,7 +133,8 @@ export function setState({ target, key, value }) {
  * Controls that lie on top of each other in the bars, setting rows and rows
  * of buttons, or that stick out of their row: an item squeezed out of its
  * place slides under its neighbour or past the card's edge without ever
- * leaving the screen, so `measure` does not see it.
+ * leaving the screen, so `measure` does not see it. Also pills of uneven
+ * height in a row of pills.
  */
 export function overlaps() {
   const SCOPES = '.titlebar, .statusbar, .setting-row, .actions'
@@ -183,6 +184,16 @@ export function overlaps() {
         const h = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top)
         if (w > 2 && h > 2) found.push(`${describe(a)} over ${describe(b)} (${Math.round(w)} px)`)
       }
+  }
+  // A row of pills reads as one strip only when every pill, pencil and the
+  // filter in it are equally tall.
+  for (const row of document.querySelectorAll('.tabs')) {
+    const pills = [...row.querySelectorAll('.tab, .tab-edit, .tab-add, .filter-box')]
+    const heights = pills
+      .map((el) => Math.round(el.getBoundingClientRect().height))
+      .filter((h) => h > 0)
+    if (Math.max(...heights) - Math.min(...heights) > 0)
+      found.push(`.tabs: pills of different heights (${[...new Set(heights)].join(', ')} px)`)
   }
   return found.slice(0, 5)
 }
