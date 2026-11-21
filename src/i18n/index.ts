@@ -32,6 +32,19 @@ const en = {
     undo: 'Undo',
     loading: 'Loading…',
   },
+  widget: {
+    // dashboard widgets: what one shows when it has nothing to draw
+    noData: 'No time tracked in this range.',
+    // a metric against the period before it; {change} is a signed percentage
+    vsPrevious: '{change} % vs. the period before',
+    noGoals: '{client} has no work goals.',
+    clientGone: 'This client no longer exists.',
+    // a widget made by a newer version of the app
+    needsUpdate: 'Update the app to see this widget.',
+    invalid: 'This widget cannot be shown: its description has errors.',
+    crashed: 'This widget could not be drawn.',
+    devTitle: 'Dashboard (preview)',
+  },
   markdown: {
     // the label on an attachment chip when the author gave no alt text
     image: 'Image',
@@ -1951,6 +1964,16 @@ const de: typeof en = {
     all: 'Alle',
     close: 'Schließen',
     loading: 'Lädt…',
+  },
+  widget: {
+    noData: 'In diesem Zeitraum wurde keine Zeit erfasst.',
+    vsPrevious: '{change} % ggü. dem Zeitraum davor',
+    noGoals: '{client} hat keine Arbeitsziele.',
+    clientGone: 'Diesen Kunden gibt es nicht mehr.',
+    needsUpdate: 'Aktualisiere die App, um dieses Widget zu sehen.',
+    invalid: 'Dieses Widget kann nicht angezeigt werden: Seine Beschreibung enthält Fehler.',
+    crashed: 'Dieses Widget konnte nicht gezeichnet werden.',
+    devTitle: 'Dashboard (Vorschau)',
   },
   markdown: {
     image: 'Bild',

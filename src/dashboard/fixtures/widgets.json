@@ -1,0 +1,102 @@
+[
+  {
+    "id": "w-earnings",
+    "title": "Earnings, last 12 months",
+    "layout": { "x": 0, "y": 0, "w": 8, "h": 4 },
+    "catalogVersion": 1,
+    "spec": {
+      "root": "chart",
+      "elements": {
+        "chart": {
+          "type": "Chart",
+          "props": {
+            "kind": "bar",
+            "measure": "amount",
+            "stacked": true,
+            "source": { "kind": "report", "range": "last12Months", "groupBy": ["month", "client"] }
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "w-goal",
+    "title": "Monthly goal",
+    "layout": { "x": 8, "y": 0, "w": 4, "h": 4 },
+    "catalogVersion": 1,
+    "spec": {
+      "root": "goal",
+      "elements": {
+        "goal": { "type": "GoalCard", "props": { "clientId": "client-1", "variant": "compact" } }
+      }
+    }
+  },
+  {
+    "id": "w-kpis",
+    "title": "This month",
+    "layout": { "x": 0, "y": 4, "w": 6, "h": 2 },
+    "catalogVersion": 1,
+    "spec": {
+      "root": "row",
+      "elements": {
+        "row": { "type": "Row", "props": {}, "children": ["hours", "money"] },
+        "hours": {
+          "type": "Metric",
+          "props": {
+            "label": "Hours",
+            "measure": "hours",
+            "compare": "previousPeriod",
+            "source": { "kind": "report", "range": "thisMonth", "groupBy": ["client"] }
+          }
+        },
+        "money": {
+          "type": "Metric",
+          "props": {
+            "label": "Earned",
+            "measure": "amount",
+            "compare": "previousPeriod",
+            "source": { "kind": "report", "range": "thisMonth", "groupBy": ["client"] }
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "w-projects",
+    "title": "Time by project, last 30 days",
+    "layout": { "x": 6, "y": 4, "w": 6, "h": 4 },
+    "catalogVersion": 1,
+    "spec": {
+      "root": "pie",
+      "elements": {
+        "pie": {
+          "type": "Chart",
+          "props": {
+            "kind": "pie",
+            "measure": "hours",
+            "source": { "kind": "report", "range": "last30Days", "groupBy": ["project"] }
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "w-days",
+    "title": "Hours per day, this month",
+    "layout": { "x": 0, "y": 6, "w": 6, "h": 3 },
+    "catalogVersion": 1,
+    "spec": {
+      "root": "line",
+      "elements": {
+        "line": {
+          "type": "Chart",
+          "props": {
+            "kind": "area",
+            "measure": "hours",
+            "source": { "kind": "report", "range": "thisMonth", "groupBy": ["date"] }
+          }
+        }
+      }
+    }
+  }
+]

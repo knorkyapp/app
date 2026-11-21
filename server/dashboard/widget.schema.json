@@ -1,0 +1,430 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Dashboard widget spec",
+  "description": "Catalog version 1. Generated from src/dashboard/catalog; do not edit.",
+  "x-catalog-version": 1,
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "root",
+    "elements"
+  ],
+  "properties": {
+    "root": {
+      "type": "string",
+      "minLength": 1
+    },
+    "elements": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 30,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "props"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "GoalCard",
+              "Chart",
+              "Metric",
+              "Row"
+            ]
+          },
+          "props": {
+            "type": "object"
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "GoalCard"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "properties": {
+                "props": {
+                  "type": "object",
+                  "properties": {
+                    "clientId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "variant": {
+                      "type": "string",
+                      "enum": [
+                        "compact",
+                        "full"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "clientId",
+                    "variant"
+                  ],
+                  "additionalProperties": false
+                },
+                "children": {
+                  "type": "array",
+                  "maxItems": 0
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "Chart"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "properties": {
+                "props": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "bar",
+                        "line",
+                        "area",
+                        "pie"
+                      ]
+                    },
+                    "measure": {
+                      "type": "string",
+                      "enum": [
+                        "hours",
+                        "billableHours",
+                        "amount",
+                        "entries"
+                      ]
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "report"
+                        },
+                        "range": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "today",
+                                "thisWeek",
+                                "lastWeek",
+                                "thisMonth",
+                                "lastMonth",
+                                "last30Days",
+                                "last3Months",
+                                "last12Months",
+                                "thisYear",
+                                "lastYear"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "from": {
+                                  "type": "string",
+                                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                                },
+                                "to": {
+                                  "type": "string",
+                                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                                }
+                              },
+                              "required": [
+                                "from",
+                                "to"
+                              ],
+                              "additionalProperties": false,
+                              "description": "Both days inclusive"
+                            }
+                          ]
+                        },
+                        "filter": {
+                          "type": "object",
+                          "properties": {
+                            "clientIds": {
+                              "maxItems": 50,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "projectIds": {
+                              "maxItems": 50,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "tagIds": {
+                              "maxItems": 50,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "billable": {
+                              "type": "boolean"
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        "groupBy": {
+                          "minItems": 1,
+                          "maxItems": 2,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "client",
+                              "project",
+                              "task",
+                              "tag",
+                              "date",
+                              "week",
+                              "month"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "range",
+                        "groupBy"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "stacked": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "measure",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                },
+                "children": {
+                  "type": "array",
+                  "maxItems": 0
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "Metric"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "properties": {
+                "props": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60
+                    },
+                    "measure": {
+                      "type": "string",
+                      "enum": [
+                        "hours",
+                        "billableHours",
+                        "amount",
+                        "entries"
+                      ]
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "report"
+                        },
+                        "range": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "today",
+                                "thisWeek",
+                                "lastWeek",
+                                "thisMonth",
+                                "lastMonth",
+                                "last30Days",
+                                "last3Months",
+                                "last12Months",
+                                "thisYear",
+                                "lastYear"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "from": {
+                                  "type": "string",
+                                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                                },
+                                "to": {
+                                  "type": "string",
+                                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                                }
+                              },
+                              "required": [
+                                "from",
+                                "to"
+                              ],
+                              "additionalProperties": false,
+                              "description": "Both days inclusive"
+                            }
+                          ]
+                        },
+                        "filter": {
+                          "type": "object",
+                          "properties": {
+                            "clientIds": {
+                              "maxItems": 50,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "projectIds": {
+                              "maxItems": 50,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "tagIds": {
+                              "maxItems": 50,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "billable": {
+                              "type": "boolean"
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        "groupBy": {
+                          "minItems": 1,
+                          "maxItems": 2,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "client",
+                              "project",
+                              "task",
+                              "tag",
+                              "date",
+                              "week",
+                              "month"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "range",
+                        "groupBy"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "compare": {
+                      "type": "string",
+                      "const": "previousPeriod"
+                    }
+                  },
+                  "required": [
+                    "label",
+                    "measure",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                },
+                "children": {
+                  "type": "array",
+                  "maxItems": 0
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "Row"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "properties": {
+                "props": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": false
+                },
+                "children": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 4
+                }
+              },
+              "required": [
+                "children"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  }
+}
