@@ -197,6 +197,12 @@ export function overlaps() {
       .filter((h) => h > 0)
     if (Math.max(...heights) - Math.min(...heights) > 0)
       found.push(`.tabs: pills of different heights (${[...new Set(heights)].join(', ')} px)`)
+    // on a phone they keep to one line, which scrolls sideways
+    if (
+      window.innerWidth <= 640 &&
+      new Set(pills.map((el) => Math.round(el.getBoundingClientRect().top))).size > 1
+    )
+      found.push('.tabs: pills wrap onto more than one line')
     // and every two neighbours on a line are as far apart as the lines are;
     // the filter is pushed to the line's end, so it is left out
     const boxes = pills

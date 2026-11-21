@@ -150,6 +150,16 @@ watch(
   background: var(--surface-hover);
   color: var(--text);
 }
+/* In the phone's scrolling row of pills the filter stays at its right edge,
+   and the pills pass under it behind a ring of the page's colour. */
+@media (max-width: 640px) {
+  .filter-box {
+    position: sticky;
+    right: 0;
+    flex: none;
+    box-shadow: 0 0 0 var(--space-2) var(--bg);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .filter-box {
     transition: none;
