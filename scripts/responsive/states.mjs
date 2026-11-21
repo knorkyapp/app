@@ -193,6 +193,14 @@ const PLAN_NONE = planWith({ workspaces: 0, clients: 0, projects: 0, tasks: null
 
 export const STATES = [
   {
+    // a selected project shows its pencil beside the pill: the row of pills
+    // must stay even with it (inPage.mjs, overlaps)
+    name: 'tasks: a project selected',
+    route: '/',
+    set: [{ target: 'store:view', key: 'selectedProjectId', value: '$project' }],
+    reset: [{ target: 'store:view', key: 'selectedProjectId', value: 'all' }],
+  },
+  {
     name: 'plan: upgrade window',
     route: '/settings/account',
     signsIn: true,
