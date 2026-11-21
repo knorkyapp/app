@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { i18n } from '@/i18n'
@@ -49,6 +49,25 @@ describe('ProjectTabs', () => {
     expect(view.selectedProjectId).toBe('p1')
     expect(wrapper.findAll('.tab')[1].attributes('aria-pressed')).toBe('true')
     expect(wrapper.findAll('.tab')[0].attributes('aria-pressed')).toBe('false')
+  })
+
+  it('a_selected_project_scrolls_itself_and_its_pencil_into_view', async () => {
+    const scrolled: Element[] = []
+    const spy = vi
+      .spyOn(HTMLElement.prototype, 'scrollIntoView' as never)
+      .mockImplementation(function (this: Element) {
+        scrolled.push(this)
+      } as never)
+    try {
+      const { wrapper, view } = mountTabs()
+      view.selectProject('p2')
+      await wrapper.vm.$nextTick()
+      await wrapper.vm.$nextTick()
+      expect(scrolled).toHaveLength(1)
+      expect(scrolled[0].contains(wrapper.find('[data-test="edit-project-p2"]').element)).toBe(true)
+    } finally {
+      spy.mockRestore()
+    }
   })
 
   it('the_edit_pencil_is_not_inside_the_pill', async () => {

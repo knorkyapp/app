@@ -2,7 +2,7 @@
 import { Pencil, Plus } from '@lucide/vue'
 import TaskFilterBox from './TaskFilterBox.vue'
 import { useViewStore } from '@/stores/view'
-import { computed } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import type { Project } from '@/domain/types'
 import { isDefaultProject } from '@/domain/defaultProject'
 import BaseButton from '@/components/ui/BaseButton.vue'
@@ -19,10 +19,22 @@ const emit = defineEmits<{ 'edit-project': [project: Project]; 'add-project': []
 /** What the filter field holds. */
 const query = defineModel<string>('query', { required: true })
 const view = useViewStore()
+
+// On a phone the row scrolls sideways (see the style): a project selected
+// near its edge brings itself, and the pencil it now shows, into view.
+const row = ref<HTMLElement>()
+watch(
+  () => view.selectedProjectId,
+  async () => {
+    await nextTick()
+    const group = row.value?.querySelector('.tab.active')?.closest('.tab-group')
+    group?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  },
+)
 </script>
 
 <template>
-  <div class="tabs">
+  <div ref="row" class="tabs">
     <BaseButton
       variant="plain"
       class="tab"
@@ -163,6 +175,25 @@ const view = useViewStore()
 @media (pointer: coarse) {
   .tabs {
     --pill-h: 40px;
+  }
+}
+/* On a phone the pills stay on one line and scroll sideways, so the tasks
+   start right under them however many projects there are. The padding keeps
+   a focus ring from being cut off by the scrolling box. */
+@media (max-width: 640px) {
+  .tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    margin-inline: -3px;
+    padding: 3px;
+  }
+  .tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .tabs > * {
+    flex: none;
   }
 }
 /* An action wearing the row's geometry. The dashed outline is what keeps it
