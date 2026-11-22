@@ -95,6 +95,8 @@ pub struct TaskFilter {
     pub task_type: Option<String>,
     /// Only tasks due on or before this day (YYYY-MM-DD).
     pub due_by: Option<String>,
+    /// One of `own`, `due`, `last_worked`, `created`, `title`.
+    pub sort: String,
     pub limit: i64,
 }
 
@@ -283,7 +285,15 @@ pub async fn tasks<'e>(
                    SELECT 1 FROM task_links l WHERE l.user_id = $1 AND l.task_id = t.id
                      AND (lower(l.identifier) = ANY($6) OR lower(l.external_id) = ANY($6)
                           OR lower(l.url) = ANY($6))))
-           ORDER BY t.sort_order, t.created_at, t.id
+           ORDER BY
+             CASE WHEN $9 = 'due' THEN t.due_date END ASC NULLS LAST,
+             CASE WHEN $9 = 'last_worked' THEN
+               (SELECT max(e.start_time) FROM time_entries e
+                WHERE e.user_id = $1 AND e.task_id = t.id AND e.deleted_at IS NULL)
+             END DESC NULLS LAST,
+             CASE WHEN $9 = 'created' THEN t.created_at END DESC,
+             CASE WHEN $9 = 'title' THEN lower(t.title) END ASC,
+             t.sort_order, t.created_at, t.id
            LIMIT $5"#,
         user_id,
         filter.project_id.as_deref(),
@@ -293,6 +303,7 @@ pub async fn tasks<'e>(
         issue.as_deref(),
         filter.task_type.as_deref(),
         filter.due_by.as_deref(),
+        filter.sort.as_str(),
     )
     .fetch_all(db)
     .await?;

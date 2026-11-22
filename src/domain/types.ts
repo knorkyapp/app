@@ -1,4 +1,5 @@
 // Entities (rows as the app sees them; camelCase, ISO-8601 UTC timestamps).
+import type { TaskGrouping, TaskSort } from '@/utils/taskOrder'
 import type { TaskType } from './taskTypes'
 
 export interface Workspace {
@@ -186,6 +187,10 @@ export interface AccountSettings {
   /** Breaks are tracked: the app shows the coffee cup, and the AI assistant
    *  and the API may start a break. Off when never set. */
   breaks_enabled: boolean
+  /** How the task lists are sorted. Own order when never set. */
+  task_sort: TaskSort
+  /** Which headings the open task lists show. Last worked when never set. */
+  task_grouping: TaskGrouping
 }
 
 export type AccountSettingName = keyof AccountSettings

@@ -201,6 +201,20 @@ export const STATES = [
     reset: [{ target: 'store:view', key: 'selectedProjectId', value: 'all' }],
   },
   {
+    // sorted by anything but the own order: the hint with its button above
+    // the list, under due-date headings
+    name: 'tasks: sorted and grouped by due date',
+    route: '/',
+    set: [
+      { target: 'store:settings', key: 'taskSort', value: 'title' },
+      { target: 'store:settings', key: 'taskGrouping', value: 'due' },
+    ],
+    reset: [
+      { target: 'store:settings', key: 'taskSort', value: 'own' },
+      { target: 'store:settings', key: 'taskGrouping', value: 'lastWorked' },
+    ],
+  },
+  {
     name: 'plan: upgrade window',
     route: '/settings/account',
     signsIn: true,

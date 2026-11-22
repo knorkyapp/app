@@ -32,7 +32,7 @@ export const NOT_STARTED_KEY = 'not-started'
  * A subtree is a top-level row plus every indented row that follows it, up to
  * the next top-level row. Rows arrive depth-first, so that is a single pass.
  */
-function subtreesOf<R extends RowLike>(rows: R[]): R[][] {
+export function subtreesOf<R extends RowLike>(rows: R[]): R[][] {
   const out: R[][] = []
   for (const row of rows) {
     if (row.depth === 0 || out.length === 0) out.push([row])

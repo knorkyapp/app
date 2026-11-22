@@ -41,6 +41,11 @@ pub struct ListTasks {
     /// Only tasks due on or before this day (YYYY-MM-DD); pass today for
     /// the ones overdue or due today. Tasks without a due date are left out.
     pub due_by: Option<String>,
+    /// The order: "own" (the user's own order, the default), "due" (soonest
+    /// due date first, tasks without one last), "last_worked" (most recently
+    /// worked first), "created" (newest first) or "title" (A–Z). Ties keep
+    /// the own order.
+    pub sort: Option<String>,
     /// At most this many tasks, 1–200; default 50.
     pub limit: Option<i64>,
 }
