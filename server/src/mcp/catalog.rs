@@ -11,7 +11,7 @@ use rmcp::{tool, tool_router, ErrorData as McpError, RoleServer};
 use super::server::{respond, Tools};
 use crate::ops::args::*;
 use crate::ops::channel::Channel;
-use crate::ops::{catalog, lists, tags, tasks};
+use crate::ops::{catalog, clients, lists, tags, tasks};
 
 impl Tools {
     /// Every tool: the time tools and the catalog's.
@@ -183,6 +183,68 @@ impl Tools {
         };
         respond(
             tags::untag_task(
+                &self.pool,
+                &self.columns,
+                &self.default_capabilities,
+                &user,
+                Channel::Assistant,
+                &args,
+            )
+            .await,
+        )
+    }
+
+    #[tool(
+        description = "Create a client: name, and optionally color, hourly_rate_cents and currency. Without workspace_id it goes in the account's only workspace. The plan's limit on clients applies.",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = false,
+            open_world_hint = false
+        )
+    )]
+    async fn create_client(
+        &self,
+        Parameters(args): Parameters<CreateClient>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        let user = match self.caller(&ctx).await {
+            Ok(user) => user,
+            Err(answer) => return answer,
+        };
+        respond(
+            clients::create(
+                &self.pool,
+                &self.columns,
+                &self.default_capabilities,
+                &user,
+                Channel::Assistant,
+                &args,
+            )
+            .await,
+        )
+    }
+
+    #[tool(
+        description = "Change a client: any of name, color, hourly_rate_cents (null clears it), currency, archived. What is left out stays as it is.",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn update_client(
+        &self,
+        Parameters(args): Parameters<UpdateClient>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        let user = match self.caller(&ctx).await {
+            Ok(user) => user,
+            Err(answer) => return answer,
+        };
+        respond(
+            clients::update(
                 &self.pool,
                 &self.columns,
                 &self.default_capabilities,

@@ -214,3 +214,45 @@ pub struct SetDueDate {
     /// out clears the date.
     pub due_date: Option<String>,
 }
+
+/// A field that tells "left out" (`None`) from "null" (`Some(None)`).
+fn given<'de, D, T>(d: D) -> Result<Option<Option<T>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: serde::Deserialize<'de>,
+{
+    serde::Deserialize::deserialize(d).map(Some)
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct CreateClient {
+    /// The client's name, 1–200 characters.
+    pub name: String,
+    /// Its colour as #rrggbb; default #3257e8.
+    pub color: Option<String>,
+    /// What an hour for it is worth, in cents of its currency; none when
+    /// left out.
+    pub hourly_rate_cents: Option<i64>,
+    /// Its currency as a three-letter code; default EUR.
+    pub currency: Option<String>,
+    /// The workspace it belongs to (an id from list_workspaces); needed
+    /// only when the account has several.
+    pub workspace_id: Option<String>,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct UpdateClient {
+    /// The client to change (an id from list_clients).
+    pub client_id: String,
+    /// A new name, 1–200 characters.
+    pub name: Option<String>,
+    /// A new colour as #rrggbb.
+    pub color: Option<String>,
+    /// A new hourly rate in cents; null clears it. Left out, it stays.
+    #[serde(default, deserialize_with = "given")]
+    pub hourly_rate_cents: Option<Option<i64>>,
+    /// A new currency as a three-letter code.
+    pub currency: Option<String>,
+    /// true archives the client, false brings it back.
+    pub archived: Option<bool>,
+}

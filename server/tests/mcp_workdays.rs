@@ -281,6 +281,8 @@ async fn reads_are_marked_read_only_and_only_deleting_an_entry_is_destructive() 
         "create_tag",
         "tag_task",
         "untag_task",
+        "create_client",
+        "update_client",
     ] {
         assert_eq!(hint(write, "readOnlyHint"), false, "{write}");
     }

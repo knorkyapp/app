@@ -315,3 +315,145 @@ async fn an_archived_tag_is_not_put_on_a_task() {
         .await;
     assert_eq!(missing.text, "No tag with that id in your account.");
 }
+
+#[tokio::test]
+async fn a_client_is_created_and_changed() {
+    let h = McpHarness::start().await;
+    let user = unique_user_id("mcp-clients");
+    let c = seed_catalog(&h, &user).await;
+    let token = h.token(&user);
+
+    let made = h
+        .call(
+            &token,
+            "create_client",
+            json!({"name": "  Globex ", "hourly_rate_cents": 9000, "currency": "usd"}),
+        )
+        .await;
+    assert!(!made.is_error, "{}", made.text);
+    let client = &made.json["client"];
+    assert_eq!(client["name"], "Globex");
+    assert_eq!(client["color"], "#3257e8");
+    assert_eq!(client["currency"], "USD");
+    assert_eq!(client["hourly_rate_cents"], 9000);
+    assert_eq!(client["workspace_id"], c.device.workspace);
+    let id = client["id"].as_str().unwrap().to_string();
+    let log = h.inner.log("clients", &id).await;
+    assert_eq!(log.last().unwrap()["device_id"], "ai-assistant");
+
+    let changed = h
+        .call(
+            &token,
+            "update_client",
+            json!({"client_id": id, "name": "Globex Inc.", "hourly_rate_cents": null}),
+        )
+        .await;
+    assert!(!changed.is_error, "{}", changed.text);
+    assert_eq!(changed.json["client"]["name"], "Globex Inc.");
+    assert_eq!(changed.json["client"]["hourly_rate_cents"], json!(null));
+    assert_eq!(changed.json["client"]["currency"], "USD", "left out, kept");
+
+    let kept = h
+        .call(
+            &token,
+            "update_client",
+            json!({"client_id": id, "color": "#00AA00"}),
+        )
+        .await;
+    assert_eq!(kept.json["client"]["name"], "Globex Inc.", "{}", kept.text);
+    assert_eq!(kept.json["client"]["color"], "#00aa00");
+
+    let archived = h
+        .call(
+            &token,
+            "update_client",
+            json!({"client_id": id, "archived": true}),
+        )
+        .await;
+    assert_eq!(
+        archived.json["client"]["archived"], true,
+        "{}",
+        archived.text
+    );
+    let listed = h.call(&token, "list_clients", json!({})).await;
+    assert!(!listed.text.contains("Globex"), "{}", listed.text);
+}
+
+#[tokio::test]
+async fn client_writes_refuse_bad_values_and_others_clients() {
+    let h = McpHarness::start().await;
+    let (a, b) = (
+        unique_user_id("mcp-clients-a"),
+        unique_user_id("mcp-clients-b"),
+    );
+    seed_catalog(&h, &a).await;
+    let theirs = seed_catalog(&h, &b).await;
+    let token = h.token(&a);
+
+    for (tool, args, sentence) in [
+        (
+            "create_client",
+            json!({"name": " "}),
+            "The client's name must be 1–200 characters.",
+        ),
+        (
+            "create_client",
+            json!({"name": "X", "color": "red"}),
+            "color must be a #rrggbb hex value, e.g. #3257e8.",
+        ),
+        (
+            "create_client",
+            json!({"name": "X", "hourly_rate_cents": -1}),
+            "hourly_rate_cents must be a whole number from 0 to 10000000.",
+        ),
+        (
+            "create_client",
+            json!({"name": "X", "currency": "EURO"}),
+            "currency must be a three-letter code, e.g. EUR.",
+        ),
+        (
+            "update_client",
+            json!({"client_id": theirs.client}),
+            "Give name, color, hourly_rate_cents, currency, archived or several.",
+        ),
+    ] {
+        let answer = h.call(&token, tool, args).await;
+        assert!(answer.is_error, "{tool}");
+        assert_eq!(answer.text, sentence);
+    }
+
+    let other = h
+        .call(
+            &token,
+            "update_client",
+            json!({"client_id": theirs.client, "name": "Mine"}),
+        )
+        .await;
+    assert!(other.is_error);
+    assert!(other.text.contains("client"), "{}", other.text);
+    assert_eq!(
+        h.inner.row("clients", &theirs.client).await.unwrap()["name"],
+        "Acme"
+    );
+}
+
+#[tokio::test]
+async fn a_client_past_the_plans_limit_needs_a_paid_plan() {
+    let h = McpHarness::start().await;
+    let user = unique_user_id("mcp-clients");
+    seed_catalog(&h, &user).await;
+    common::set_capabilities(&h.inner.pool, &user, common::free_with_api()).await;
+
+    let answer = h
+        .call(&h.token(&user), "create_client", json!({"name": "Second"}))
+        .await;
+
+    assert!(answer.is_error);
+    assert_eq!(answer.text, "The change was not saved: needs a paid plan.");
+    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM clients WHERE user_id = $1")
+        .bind(&user)
+        .fetch_one(&h.inner.pool)
+        .await
+        .unwrap();
+    assert_eq!(count, 1);
+}

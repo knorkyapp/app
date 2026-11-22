@@ -39,6 +39,19 @@ pub fn valid_color(color: Option<&str>) -> Result<String, OpError> {
     Ok(color.to_lowercase())
 }
 
+/// The highest hourly rate, in cents: 100 000.00 an hour.
+pub const RATE_MAX_CENTS: i64 = 10_000_000;
+
+/// An hourly rate in cents, 0–[`RATE_MAX_CENTS`].
+pub fn valid_rate(cents: i64) -> Result<i64, OpError> {
+    if !(0..=RATE_MAX_CENTS).contains(&cents) {
+        return Err(OpError::Refused(format!(
+            "hourly_rate_cents must be a whole number from 0 to {RATE_MAX_CENTS}."
+        )));
+    }
+    Ok(cents)
+}
+
 /// The caller's live workspaces, ordered as the app orders them.
 pub async fn workspaces(pool: &PgPool, user: &str) -> Result<Value, OpError> {
     let rows = sqlx::query!(
