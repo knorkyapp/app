@@ -80,7 +80,7 @@ async fn a_wrong_or_revoked_key_is_401() {
     let wrong = api_keys::generate().unwrap();
     assert_401(&h, Some(&format!("Bearer {wrong}")), "invalid API key").await;
 
-    let created = api_keys::create(h.pool(), &user, "gone", None)
+    let created = api_keys::create(h.pool(), &user, "gone", None, false)
         .await
         .unwrap();
     assert!(api_keys::revoke(h.pool(), &user, &created.row.id)
@@ -98,7 +98,7 @@ async fn a_wrong_or_revoked_key_is_401() {
 async fn an_expired_key_is_401_with_its_sentence() {
     let h = RestHarness::start().await;
     let user = unique_user_id("rest-auth");
-    let created = api_keys::create(h.pool(), &user, "old", Some(30))
+    let created = api_keys::create(h.pool(), &user, "old", Some(30), false)
         .await
         .unwrap();
     sqlx::query("UPDATE api_keys SET expires_at = now() - interval '1 second' WHERE id = $1")
@@ -119,7 +119,7 @@ async fn an_expired_key_is_401_with_its_sentence() {
 async fn a_key_at_its_expiry_instant_is_expired() {
     let h = RestHarness::start().await;
     let user = unique_user_id("rest-auth");
-    let created = api_keys::create(h.pool(), &user, "edge", Some(30))
+    let created = api_keys::create(h.pool(), &user, "edge", Some(30), false)
         .await
         .unwrap();
     let expires_at: chrono::DateTime<chrono::Utc> =
@@ -231,7 +231,7 @@ async fn a_key_cannot_manage_keys() {
 async fn last_used_is_written_once_a_minute() {
     let h = RestHarness::start().await;
     let user = unique_user_id("rest-auth");
-    let created = api_keys::create(h.pool(), &user, "used", None)
+    let created = api_keys::create(h.pool(), &user, "used", None, false)
         .await
         .unwrap();
     let last_used = || async {
@@ -276,7 +276,7 @@ async fn too_many_bad_keys_are_429() {
 async fn the_key_never_reaches_the_log() {
     let log = captured_log();
     let h = RestHarness::start().await;
-    let created = api_keys::create(h.pool(), &unique_user_id("rest-auth"), "quiet", None)
+    let created = api_keys::create(h.pool(), &unique_user_id("rest-auth"), "quiet", None, false)
         .await
         .unwrap();
 
@@ -321,7 +321,7 @@ async fn a_free_account_is_rate_limited_too() {
 async fn a_call_refused_for_the_plan_does_not_count_as_use() {
     let h = RestHarness::start().await;
     let user = unique_user_id("rest-auth");
-    let created = api_keys::create(h.pool(), &user, "lapsed", None)
+    let created = api_keys::create(h.pool(), &user, "lapsed", None, false)
         .await
         .unwrap();
     set_capabilities(h.pool(), &user, free()).await;
@@ -338,4 +338,68 @@ async fn a_call_refused_for_the_plan_does_not_count_as_use() {
             .await
             .unwrap();
     assert_eq!(used, None);
+}
+
+#[tokio::test]
+async fn a_read_only_key_reads_but_every_write_is_403() {
+    let h = RestHarness::start().await;
+    let user = unique_user_id("rest-auth");
+    let c = common::mcp::seed_catalog(&h.mcp, &user).await;
+    let created = api_keys::create(h.pool(), &user, "dashboard", None, true)
+        .await
+        .unwrap();
+    assert!(created.row.read_only);
+    let key = created.key;
+
+    let read = h.get(&key, PATH).await;
+    assert_eq!(read.status, StatusCode::OK, "{}", read.json);
+    let task = format!("/api/v1/tasks/{}", c.open);
+    for (method, path, body) in [
+        (
+            Method::POST,
+            "/api/v1/tasks".to_string(),
+            Some(serde_json::json!({"project_id": c.website, "title": "Nope"})),
+        ),
+        (
+            Method::PATCH,
+            task.clone(),
+            Some(serde_json::json!({"title": "Nope"})),
+        ),
+        (Method::DELETE, task.clone(), None),
+        (
+            Method::POST,
+            "/api/v1/timers".to_string(),
+            Some(serde_json::json!({"task_id": c.open})),
+        ),
+    ] {
+        let answer = h.send(&key, method.clone(), &path, body.as_ref()).await;
+        assert_eq!(answer.status, StatusCode::FORBIDDEN, "{method} {path}");
+        assert_eq!(
+            answer.json["error"],
+            "this API key is read-only; use a key that may change data"
+        );
+    }
+    let row = h.mcp.inner.row("tasks", &c.open).await.unwrap();
+    assert_eq!(row["title"], "Write invoice", "nothing changed");
+    let tasks: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM tasks WHERE user_id = $1")
+        .bind(&user)
+        .fetch_one(h.pool())
+        .await
+        .unwrap();
+    let full = h.key(&user).await;
+    let made = h
+        .send(
+            &full,
+            Method::POST,
+            "/api/v1/tasks",
+            Some(&serde_json::json!({"project_id": c.website, "title": "Yes"})),
+        )
+        .await;
+    assert_eq!(made.status, StatusCode::OK, "a full key still writes");
+    let after: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM tasks WHERE user_id = $1")
+        .bind(&user)
+        .fetch_one(h.pool())
+        .await
+        .unwrap();
+    assert_eq!(after, tasks + 1);
 }

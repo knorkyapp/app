@@ -17,7 +17,7 @@ use crate::task_types;
 /// The longest title a tool accepts, in characters.
 const TITLE_MAX_CHARS: usize = 500;
 
-/// The longest notes a new task accepts, in characters.
+/// The longest notes a task accepts, in characters.
 const NOTES_MAX_CHARS: usize = 10_000;
 
 /// `notes` as given (none is empty), or refused when too long.
@@ -341,6 +341,38 @@ pub async fn rename(
     Ok(
         json!({"task": {"id": task.id, "title": title, "done": task.done, "due_date": task.due_date}}),
     )
+}
+
+/// Replaces the notes of a live task of `user`; "" clears them.
+pub async fn set_notes(
+    pool: &PgPool,
+    columns: &Columns,
+    default: &Capabilities,
+    user: &str,
+    channel: Channel,
+    task_id: &str,
+    notes: &str,
+) -> Result<Value, OpError> {
+    let notes = valid_notes(Some(notes))?;
+    let mut tx = pool.begin().await?;
+    let task = reads::task(&mut *tx, user, task_id)
+        .await?
+        .ok_or(OpError::NotFound("task"))?;
+    let now = iso(Utc::now());
+    let mut writer = Writer::new(user, channel, columns, default);
+    writer
+        .patch(
+            &mut tx,
+            "tasks",
+            &task.id,
+            json!({"notes": notes, "updated_at": now}),
+        )
+        .await?;
+    tx.commit().await?;
+    Ok(json!({"task": {
+        "id": task.id, "title": task.title, "done": task.done,
+        "due_date": task.due_date, "notes": notes,
+    }}))
 }
 
 /// Sets or, with `None`, clears the due date of a live task of `user`.

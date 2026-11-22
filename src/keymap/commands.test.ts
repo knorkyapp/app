@@ -15,7 +15,7 @@ import { useUiStore } from '@/stores/ui'
 function deps(over: Partial<CommandDeps> = {}): CommandDeps {
   return {
     router: { push: vi.fn() },
-    settings: { sidebarCollapsed: false },
+    settings: { sidebarCollapsed: false, taskSort: 'own', taskGrouping: 'lastWorked' },
     ui: useUiStore(),
     timerControls: {
       toggle: vi.fn(async () => {}),
@@ -34,6 +34,19 @@ function deps(over: Partial<CommandDeps> = {}): CommandDeps {
 
 describe('createCommands', () => {
   beforeEach(() => setActivePinia(createPinia()))
+
+  it('sets the task list order and headings', () => {
+    const settings: CommandDeps['settings'] = {
+      sidebarCollapsed: false,
+      taskSort: 'own',
+      taskGrouping: 'lastWorked',
+    }
+    const commands = createCommands(deps({ settings }))
+    commands.get('tasks.sort.due')!.run()
+    commands.get('tasks.group.none')!.run()
+    expect(settings.taskSort).toBe('due')
+    expect(settings.taskGrouping).toBe('none')
+  })
 
   it('registers every v1 command', () => {
     const ids = [...createCommands(deps()).keys()].sort()
@@ -55,6 +68,14 @@ describe('createCommands', () => {
         'shortcuts.show',
         'sidebar.toggle',
         'task.new',
+        'tasks.group.due',
+        'tasks.group.lastWorked',
+        'tasks.group.none',
+        'tasks.sort.created',
+        'tasks.sort.due',
+        'tasks.sort.lastWorked',
+        'tasks.sort.own',
+        'tasks.sort.title',
         'timer.previous',
         'timer.stopAll',
         'timer.toggle',

@@ -32,7 +32,7 @@ impl RestHarness {
 
     /// A new key for `user`, never expiring.
     pub async fn key(&self, user: &str) -> String {
-        api_keys::create(self.pool(), user, "test", None)
+        api_keys::create(self.pool(), user, "test", None, false)
             .await
             .expect("making a test key")
             .key

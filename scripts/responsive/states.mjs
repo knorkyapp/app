@@ -41,7 +41,7 @@ const API_KEYS_READY = [
     key: 'list',
     value: [
       apiKey(),
-      apiKey({ id: 'k2', name: 'Zapier', lastUsedAt: null, expiresAt: null }),
+      apiKey({ id: 'k2', name: 'Zapier', lastUsedAt: null, expiresAt: null, readOnly: true }),
       apiKey({ id: 'k3', name: 'Old', expired: true, expiresAt: minutesAgo(60) }),
     ],
   },
@@ -192,6 +192,28 @@ const PLAN_FREE = planWith({ workspaces: 1, clients: 1, projects: 1, tasks: null
 const PLAN_NONE = planWith({ workspaces: 0, clients: 0, projects: 0, tasks: null })
 
 export const STATES = [
+  {
+    // a selected project shows its pencil beside the pill: the row of pills
+    // must stay even with it (inPage.mjs, overlaps)
+    name: 'tasks: a project selected',
+    route: '/',
+    set: [{ target: 'store:view', key: 'selectedProjectId', value: '$project' }],
+    reset: [{ target: 'store:view', key: 'selectedProjectId', value: 'all' }],
+  },
+  {
+    // sorted by anything but the own order: the hint with its button above
+    // the list, under due-date headings
+    name: 'tasks: sorted and grouped by due date',
+    route: '/',
+    set: [
+      { target: 'store:settings', key: 'taskSort', value: 'title' },
+      { target: 'store:settings', key: 'taskGrouping', value: 'due' },
+    ],
+    reset: [
+      { target: 'store:settings', key: 'taskSort', value: 'own' },
+      { target: 'store:settings', key: 'taskGrouping', value: 'lastWorked' },
+    ],
+  },
   {
     name: 'plan: upgrade window',
     route: '/settings/account',
