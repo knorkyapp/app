@@ -85,6 +85,7 @@ pub async fn create(
     let rate = args.hourly_rate_cents.map(valid_rate).transpose()?;
     let kind = valid_task_type(args.default_task_type.as_deref().unwrap_or("timed"))?;
     let mut tx = pool.begin().await?;
+    let mut writer = Writer::open(&mut tx, user, channel, columns, default).await?;
     let workspace = match &args.client_id {
         Some(client) => {
             let of_client = client_workspace(&mut tx, user, client).await?;
@@ -97,7 +98,6 @@ pub async fn create(
     };
     let id = new_id();
     let now = iso(Utc::now());
-    let mut writer = Writer::new(user, channel, columns, default);
     writer
         .put(
             &mut tx,
@@ -156,6 +156,7 @@ pub async fn update(
 ) -> Result<Value, OpError> {
     let mut set = project_patch(args)?;
     let mut tx = pool.begin().await?;
+    let mut writer = Writer::open(&mut tx, user, channel, columns, default).await?;
     // refused as not found before any write, also for another user's id
     let now = project_json(&mut tx, user, &args.project_id).await?;
     let project = &now["project"];
@@ -174,7 +175,6 @@ pub async fn update(
         }
     }
     set.insert("updated_at".into(), json!(iso(Utc::now())));
-    let mut writer = Writer::new(user, channel, columns, default);
     writer
         .patch(&mut tx, "projects", &args.project_id, Value::Object(set))
         .await?;

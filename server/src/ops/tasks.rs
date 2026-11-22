@@ -184,6 +184,7 @@ pub async fn create(
     }
     let link = link.map(valid_link).transpose()?;
     let mut tx = pool.begin().await?;
+    let mut writer = Writer::open(&mut tx, user, channel, columns, default).await?;
     let project = reads::project(&mut *tx, user, project_id)
         .await?
         .ok_or(OpError::NotFound("project"))?;
@@ -216,7 +217,6 @@ pub async fn create(
     .await?;
     let id = new_id();
     let now = iso(Utc::now());
-    let mut writer = Writer::new(user, channel, columns, default);
     writer
         .put(
             &mut tx,
@@ -324,11 +324,11 @@ pub async fn rename(
 ) -> Result<Value, OpError> {
     let title = valid_title(title)?;
     let mut tx = pool.begin().await?;
+    let mut writer = Writer::open(&mut tx, user, channel, columns, default).await?;
     let task = reads::task(&mut *tx, user, task_id)
         .await?
         .ok_or(OpError::NotFound("task"))?;
     let now = iso(Utc::now());
-    let mut writer = Writer::new(user, channel, columns, default);
     writer
         .patch(
             &mut tx,
@@ -355,11 +355,11 @@ pub async fn set_notes(
 ) -> Result<Value, OpError> {
     let notes = valid_notes(Some(notes))?;
     let mut tx = pool.begin().await?;
+    let mut writer = Writer::open(&mut tx, user, channel, columns, default).await?;
     let task = reads::task(&mut *tx, user, task_id)
         .await?
         .ok_or(OpError::NotFound("task"))?;
     let now = iso(Utc::now());
-    let mut writer = Writer::new(user, channel, columns, default);
     writer
         .patch(
             &mut tx,
@@ -387,11 +387,11 @@ pub async fn set_due_date(
 ) -> Result<Value, OpError> {
     let due_date = due_date.map(valid_due_date).transpose()?;
     let mut tx = pool.begin().await?;
+    let mut writer = Writer::open(&mut tx, user, channel, columns, default).await?;
     let task = reads::task(&mut *tx, user, task_id)
         .await?
         .ok_or(OpError::NotFound("task"))?;
     let now = iso(Utc::now());
-    let mut writer = Writer::new(user, channel, columns, default);
     writer
         .patch(
             &mut tx,
@@ -418,12 +418,12 @@ pub async fn set_done(
     done: bool,
 ) -> Result<Value, OpError> {
     let mut tx = pool.begin().await?;
+    let mut writer = Writer::open(&mut tx, user, channel, columns, default).await?;
     let running = timers::lock_running(&mut tx, user).await?;
     let now = clock::now();
     let task = reads::task(&mut *tx, user, task_id)
         .await?
         .ok_or(OpError::NotFound("task"))?;
-    let mut writer = Writer::new(user, channel, columns, default);
     timers::bank_own(&mut tx, &mut writer, &running, now).await?;
     let stopped = if done {
         timers::stop_task_in(&mut tx, &mut writer, &task.id, &running, now, None).await?
@@ -453,6 +453,7 @@ pub async fn delete(
     task_id: &str,
 ) -> Result<Value, OpError> {
     let mut tx = pool.begin().await?;
+    let mut writer = Writer::open(&mut tx, user, channel, columns, default).await?;
     // no timer starts on it while it goes
     timers::lock_running(&mut tx, user).await?;
     let task = reads::task(&mut *tx, user, task_id)
@@ -461,7 +462,6 @@ pub async fn delete(
     if let Some(reason) = delete_refusal(task.running, task.finished_ms) {
         return Err(OpError::Refused(reason));
     }
-    let mut writer = Writer::new(user, channel, columns, default);
     writer.delete(&mut tx, "tasks", &task.id).await?;
     tx.commit().await?;
     Ok(json!({"deleted": {

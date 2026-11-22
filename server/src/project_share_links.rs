@@ -146,6 +146,9 @@ pub async fn create(
 ) -> Result<LinkRow, SaveError> {
     let token = random_token(TOKEN_PREFIX).map_err(SaveError::Random)?;
     let mut tx = pool.begin().await?;
+    let mut writer = Writer::open(&mut tx, user, Channel::Guest, setup.columns, setup.default)
+        .await
+        .map_err(SaveError::Op)?;
     let workspace_id = sqlx::query_scalar!(
         "SELECT workspace_id FROM projects WHERE user_id = $1 AND id = $2 AND deleted_at IS NULL",
         user,
@@ -166,12 +169,9 @@ pub async fn create(
     }
     let field_id = match guest_field(&mut tx, user, project_id).await? {
         Some(id) => id,
-        None => {
-            let mut writer = Writer::new(user, Channel::Guest, setup.columns, setup.default);
-            new_guest_field(&mut tx, &mut writer, &workspace_id, project_id, field_label)
-                .await
-                .map_err(SaveError::Op)?
-        }
+        None => new_guest_field(&mut tx, &mut writer, &workspace_id, project_id, field_label)
+            .await
+            .map_err(SaveError::Op)?,
     };
     let id = new_id();
     let sealed = setup.sealer.seal(user, &sealed_as(&id), &token);

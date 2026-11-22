@@ -91,7 +91,9 @@ const RUNNING_SET_LOCK: i32 = 0x4d43_5054;
 /// Locking the rows alone serialises nothing while nothing runs, so two
 /// `start_timer` calls Claude issued in parallel would both see an empty set
 /// and both open an entry. Every MCP transaction that changes timers or
-/// tasks, and the banker, begins with this call.
+/// tasks, and the banker, makes this call right after opening its
+/// [`Writer`](super::writes::Writer), which takes a limited account's lock
+/// first: the same order as the apps' uploads.
 pub async fn lock_running(
     conn: &mut PgConnection,
     user: &str,
@@ -267,6 +269,7 @@ pub async fn start(
 ) -> Result<Value, OpError> {
     let note = valid_note(note)?;
     let mut tx = pool.begin().await?;
+    let mut writer = Writer::open(&mut tx, user, channel, columns, default).await?;
     let running = lock_running(&mut tx, user).await?;
     let now = clock::now();
     let task = reads::task(&mut *tx, user, task_id)
@@ -275,7 +278,6 @@ pub async fn start(
     if !tracks_time(&task.task_type) {
         return Err(OpError::Refused(TODO_HOLDS_NO_TIME.to_string()));
     }
-    let mut writer = Writer::new(user, channel, columns, default);
     bank_own(&mut tx, &mut writer, &running, now).await?;
     let stamp = iso(now);
     let break_ended = !end_breaks(&mut tx, &mut writer, now).await?.is_empty();
@@ -335,12 +337,12 @@ pub async fn stop_task(
 ) -> Result<Value, OpError> {
     let note = note.map(|n| valid_note(Some(n))).transpose()?;
     let mut tx = pool.begin().await?;
+    let mut writer = Writer::open(&mut tx, user, channel, columns, default).await?;
     let running = lock_running(&mut tx, user).await?;
     let now = clock::now();
     let task = reads::task(&mut *tx, user, task_id)
         .await?
         .ok_or(OpError::NotFound("task"))?;
-    let mut writer = Writer::new(user, channel, columns, default);
     bank_own(&mut tx, &mut writer, &running, now).await?;
     let stopped = stop_task_in(
         &mut tx,
@@ -370,9 +372,9 @@ pub async fn stop_all(
     channel: Channel,
 ) -> Result<Value, OpError> {
     let mut tx = pool.begin().await?;
+    let mut writer = Writer::open(&mut tx, user, channel, columns, default).await?;
     let running = lock_running(&mut tx, user).await?;
     let now = clock::now();
-    let mut writer = Writer::new(user, channel, columns, default);
     bank_own(&mut tx, &mut writer, &running, now).await?;
     let mut stopped = Vec::new();
     for entry in &running {

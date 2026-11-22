@@ -58,12 +58,12 @@ pub async fn start(
 ) -> Result<Value, OpError> {
     let note = valid_note(note)?;
     let mut tx = pool.begin().await?;
+    let mut writer = Writer::open(&mut tx, user, channel, columns, default).await?;
     if !breaks_enabled(&mut tx, user).await? {
         return Err(OpError::Refused(BREAKS_OFF.into()));
     }
     let running = timers::lock_running(&mut tx, user).await?;
     let now = clock::now();
-    let mut writer = Writer::new(user, channel, columns, default);
     timers::bank_own(&mut tx, &mut writer, &running, now).await?;
     let mut stopped = Vec::new();
     for entry in &running {
@@ -118,9 +118,9 @@ pub async fn end(
     resume: bool,
 ) -> Result<Value, OpError> {
     let mut tx = pool.begin().await?;
+    let mut writer = Writer::open(&mut tx, user, channel, columns, default).await?;
     let running = timers::lock_running(&mut tx, user).await?;
     let now = clock::now();
-    let mut writer = Writer::new(user, channel, columns, default);
     timers::bank_own(&mut tx, &mut writer, &running, now).await?;
     let ended = timers::end_breaks(&mut tx, &mut writer, now).await?;
     // sync can bring two running breaks; the newest is the one in force
