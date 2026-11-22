@@ -115,7 +115,7 @@ async fn list_tasks_defaults_to_open_tasks() {
         json!({"id": c.open, "title": "Write invoice", "task_type": "timed", "due_date": null, "project_id": c.website,
                "project": "Website", "client": "Acme", "done": false,
                "parent_id": null, "running": false, "estimate_minutes": null,
-               "tracked_minutes": 0, "tracked_seconds": 0, "tracked_hm": "0:00", "links": []})
+               "tracked_minutes": 0, "tracked_seconds": 0, "tracked_hm": "0:00", "links": [], "tags": []})
     );
 }
 

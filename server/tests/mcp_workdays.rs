@@ -259,6 +259,9 @@ async fn reads_are_marked_read_only_and_only_deleting_an_entry_is_destructive() 
         "get_goal_progress",
         "get_day_log",
         "get_earnings",
+        "get_task",
+        "list_workspaces",
+        "list_tags",
     ] {
         assert_eq!(hint(read, "readOnlyHint"), true, "{read}");
     }
@@ -274,6 +277,14 @@ async fn reads_are_marked_read_only_and_only_deleting_an_entry_is_destructive() 
         "delete_time_entry",
         "delete_task",
         "set_due_date",
+        "set_task_notes",
+        "create_tag",
+        "tag_task",
+        "untag_task",
+        "create_client",
+        "update_client",
+        "create_project",
+        "update_project",
     ] {
         assert_eq!(hint(write, "readOnlyHint"), false, "{write}");
     }

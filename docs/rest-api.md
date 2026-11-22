@@ -17,11 +17,16 @@ In the app, **Settings → Account → API keys**:
 
 1. Give the key a name you will recognise, such as "Zapier".
 2. Pick how long it lasts: 30 days, 90 days (the default), 1 year or never.
-3. **Create key.** The key (`kny_` and 40 letters and digits) is shown
+3. Tick **Read only** for a key that may only read, such as one for a
+   dashboard or a report.
+4. **Create key.** The key (`kny_` and 40 letters and digits) is shown
    **once**. Copy it then; the list shows only its first characters after.
 
-A key can do everything you can do with your data, except make or revoke
-keys: that needs your normal sign-in, so a leaked key cannot lock you out or
+A read-only key may only call `GET` routes: every other call is refused
+with `403` and changes nothing. The list marks such keys "read only".
+
+Any other key can do everything you can do with your data, except make or
+revoke keys: that needs your normal sign-in, so a leaked key cannot lock you out or
 make more. Revoke a key in the same list; scripts using it stop working at
 once. An account has at most 25 keys. Deleting all your data keeps them.
 
@@ -41,28 +46,36 @@ parameters, everything else as a JSON body (with
 `Content-Type: application/json`); ids that are part of the path go only
 there. The parameter names and rules are those of the MCP tools.
 
-| Route                           | Does                                                                                          |
-| ------------------------------- | --------------------------------------------------------------------------------------------- |
-| `GET /clients`                  | the clients (`include_archived`)                                                              |
-| `GET /projects`                 | the projects (`client_id`, `include_archived`)                                                |
-| `GET /tasks`                    | tasks (`project_id`, `status`, `search`, `issue`, `task_type`, `due_by`, `limit`)             |
-| `POST /tasks`                   | a new task or to-do (`project_id`, `title`, `notes`, `link`, `task_type`, `due_date`)         |
-| `PATCH /tasks/{task_id}`        | rename (`title`), mark done or open (`done`), set or clear (`null`) the due date (`due_date`) |
-| `DELETE /tasks/{task_id}`       | delete a task with no tracked time and no running timer                                       |
-| `GET /timers`                   | what runs now, and the running break                                                          |
-| `POST /timers`                  | start a timer (`task_id`, `note`, `mode`: `split`, the default, or `only`)                    |
-| `POST /timers/{task_id}/stop`   | stop a task's timer (`note`)                                                                  |
-| `POST /timers/stop`             | stop every timer                                                                              |
-| `POST /break` / `DELETE /break` | start a break (`note`; only while breaks are on) / end it (`?resume=false` to not resume)     |
-| `GET /entries`                  | the day log (`from_date`, `to_date`, `timezone`, …)                                           |
-| `POST /entries`                 | add forgotten time (`task_id`, `start`, `end` or `duration_minutes`, `timezone`)              |
-| `PATCH /entries/{entry_id}`     | correct an entry                                                                              |
-| `DELETE /entries/{entry_id}`    | delete an entry (`?timezone=`)                                                                |
-| `GET /reports/totals`           | tracked time between two dates, grouped                                                       |
-| `GET /reports/goals`            | progress against the monthly goals                                                            |
-| `GET /reports/earnings`         | money per client and month                                                                    |
-| `PUT /working-days/{date}`      | a working day or a day off (`working`), or a day's own time (`minutes`)                       |
-| `POST /agent-work`              | a coding agent's session totals on a task and day, from its add-on (see below)                |
+| Route                                             | Does                                                                                                                                         |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /workspaces`                                 | the workspaces; tags and clients belong to one                                                                                               |
+| `GET /clients`                                    | the clients (`include_archived`)                                                                                                             |
+| `POST /clients`                                   | a new client (`name`, `color`, `hourly_rate_cents`, `currency`, `workspace_id`); the plan's limit on clients applies                         |
+| `PATCH /clients/{client_id}`                      | change a client (`name`, `color`, `hourly_rate_cents`, `null` clears it, `currency`, `archived`)                                             |
+| `GET /projects`                                   | the projects (`client_id`, `include_archived`)                                                                                               |
+| `POST /projects`                                  | a new project (`name`, `client_id`, `color`, `hourly_rate_cents`, `default_task_type`, `workspace_id`); the plan's limit on projects applies |
+| `PATCH /projects/{project_id}`                    | change a project (`name`, `color`, `client_id`, `hourly_rate_cents`, `default_task_type`, `archived`; `null` clears the client or the rate)  |
+| `GET /tags` / `POST /tags`                        | the tags (`include_archived`, `workspace_id`) / a new tag (`name`, `color`, `workspace_id`)                                                  |
+| `GET /tasks`                                      | tasks (`project_id`, `status`, `search`, `issue`, `task_type`, `due_by`, `limit`)                                                            |
+| `POST /tasks`                                     | a new task or to-do (`project_id`, `title`, `notes`, `link`, `task_type`, `due_date`)                                                        |
+| `GET /tasks/{task_id}`                            | one task, with its notes                                                                                                                     |
+| `PUT /tasks/{task_id}/tags/{tag_id}` / `DELETE …` | put a tag on a task / take it off                                                                                                            |
+| `PATCH /tasks/{task_id}`                          | rename (`title`), mark done or open (`done`), set or clear (`null`) the due date (`due_date`), replace the notes (`notes`; `""` clears them) |
+| `DELETE /tasks/{task_id}`                         | delete a task with no tracked time and no running timer                                                                                      |
+| `GET /timers`                                     | what runs now, and the running break                                                                                                         |
+| `POST /timers`                                    | start a timer (`task_id`, `note`, `mode`: `split`, the default, or `only`)                                                                   |
+| `POST /timers/{task_id}/stop`                     | stop a task's timer (`note`)                                                                                                                 |
+| `POST /timers/stop`                               | stop every timer                                                                                                                             |
+| `POST /break` / `DELETE /break`                   | start a break (`note`; only while breaks are on) / end it (`?resume=false` to not resume)                                                    |
+| `GET /entries`                                    | the day log (`from_date`, `to_date`, `timezone`, …)                                                                                          |
+| `POST /entries`                                   | add forgotten time (`task_id`, `start`, `end` or `duration_minutes`, `timezone`)                                                             |
+| `PATCH /entries/{entry_id}`                       | correct an entry                                                                                                                             |
+| `DELETE /entries/{entry_id}`                      | delete an entry (`?timezone=`)                                                                                                               |
+| `GET /reports/totals`                             | tracked time between two dates, grouped                                                                                                      |
+| `GET /reports/goals`                              | progress against the monthly goals                                                                                                           |
+| `GET /reports/earnings`                           | money per client and month                                                                                                                   |
+| `PUT /working-days/{date}`                        | a working day or a day off (`working`), or a day's own time (`minutes`)                                                                      |
+| `POST /agent-work`                                | a coding agent's session totals on a task and day, from its add-on (see below)                                                               |
 
 The full description, with every parameter, is the OpenAPI document at
 `GET /api/v1/openapi.json` (no key needed). Import it into Postman,
@@ -140,6 +153,7 @@ status and `{"error": "<a sentence>"}`:
 | 400    | The arguments are malformed, or a parameter is unknown; the sentence names it. |
 | 401    | No key, a wrong or revoked one, or `this API key has expired`.                 |
 | 402    | `needs a paid plan`: the plan has no API, or a plan limit refused it.          |
+| 403    | A read-only key tried to change data.                                          |
 | 404    | No such id in your account (another user's ids read the same).                 |
 | 422    | The operation refused the arguments, and says why.                             |
 | 429    | Too many requests: slow down.                                                  |

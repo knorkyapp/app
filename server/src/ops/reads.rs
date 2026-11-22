@@ -354,6 +354,50 @@ pub async fn task<'e>(
     }))
 }
 
+/// One tag on a task, as the task lists show it.
+#[derive(Debug, Clone, Serialize)]
+pub struct TaskTagRow {
+    #[serde(skip)]
+    pub task_id: String,
+    pub id: String,
+    pub name: String,
+}
+
+/// The live tags on `task_ids`, each task's by name.
+pub async fn task_tags<'e>(
+    db: impl PgExecutor<'e>,
+    user_id: &str,
+    task_ids: &[String],
+) -> Result<Vec<TaskTagRow>, sqlx::Error> {
+    sqlx::query_as!(
+        TaskTagRow,
+        r#"SELECT tt.task_id, g.id, g.name
+           FROM task_tags tt
+           JOIN tags g ON g.id = tt.tag_id AND g.user_id = $1 AND g.deleted_at IS NULL
+           WHERE tt.user_id = $1 AND tt.task_id = ANY($2)
+           ORDER BY lower(g.name), g.id"#,
+        user_id,
+        task_ids,
+    )
+    .fetch_all(db)
+    .await
+}
+
+/// The notes of a live task of the caller; none when there is no such task.
+pub async fn task_notes<'e>(
+    db: impl PgExecutor<'e>,
+    user_id: &str,
+    id: &str,
+) -> Result<Option<String>, sqlx::Error> {
+    sqlx::query_scalar!(
+        "SELECT notes FROM tasks WHERE user_id = $1 AND id = $2 AND deleted_at IS NULL",
+        user_id,
+        id,
+    )
+    .fetch_optional(db)
+    .await
+}
+
 /// The issue links of `task_ids`, each task's in the order they were made.
 pub async fn links<'e>(
     db: impl PgExecutor<'e>,

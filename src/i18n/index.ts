@@ -1142,7 +1142,7 @@ const en = {
     apiKeys: {
       title: 'API keys',
       intro:
-        'Scripts and other tools use your data through the REST API with one of these keys. A key can do everything you can, except make or revoke keys.',
+        'Scripts and other tools use your data through the REST API with one of these keys. A key can do everything you can, except make or revoke keys. A read-only key can only read.',
       loading: 'Loading…',
       empty: 'No API keys yet.',
       paidPlan: 'API keys and the REST API are available on paid plans.',
@@ -1167,6 +1167,9 @@ const en = {
       days365: '1 year',
       never: 'Never',
       create: 'Create key',
+      readOnly: 'Read only',
+      readOnlyHint: 'A read-only key can read your data but change nothing.',
+      readOnlyBadge: 'read only',
       tooMany: 'You already have 25 API keys. Revoke one first.',
       createFailed: 'Could not create the key. Try again.',
       createdTitle: 'Your new API key',
@@ -3083,7 +3086,7 @@ const de: typeof en = {
     apiKeys: {
       title: 'API-Schlüssel',
       intro:
-        'Skripte und andere Werkzeuge nutzen deine Daten über die REST-API mit einem dieser Schlüssel. Ein Schlüssel kann alles, was du kannst, außer Schlüssel erstellen oder widerrufen.',
+        'Skripte und andere Werkzeuge nutzen deine Daten über die REST-API mit einem dieser Schlüssel. Ein Schlüssel kann alles, was du kannst, außer Schlüssel erstellen oder widerrufen. Ein Schlüssel nur zum Lesen kann nur lesen.',
       loading: 'Wird geladen…',
       empty: 'Noch keine API-Schlüssel.',
       paidPlan: 'API-Schlüssel und die REST-API gibt es in den bezahlten Tarifen.',
@@ -3109,6 +3112,9 @@ const de: typeof en = {
       days365: '1 Jahr',
       never: 'Nie',
       create: 'Schlüssel erstellen',
+      readOnly: 'Nur lesen',
+      readOnlyHint: 'Ein Schlüssel nur zum Lesen kann deine Daten lesen, aber nichts ändern.',
+      readOnlyBadge: 'nur lesen',
       tooMany: 'Du hast schon 25 API-Schlüssel. Widerrufe zuerst einen.',
       createFailed: 'Der Schlüssel konnte nicht erstellt werden. Versuch es noch einmal.',
       createdTitle: 'Dein neuer API-Schlüssel',
