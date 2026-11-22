@@ -285,3 +285,37 @@ async fn deleting_all_data_keeps_the_keys() {
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(k.rows().await, 1);
 }
+
+#[tokio::test]
+async fn a_key_can_be_made_read_only() {
+    let k = Keys::start("keys").await;
+
+    let (status, made) = k
+        .create(json!({"name": "Dashboard", "expires_in_days": null, "read_only": true}))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{made}");
+    assert_eq!(made["read_only"], true);
+    let full = k.create_ok("Script").await;
+    assert_eq!(full["read_only"], false, "left out: a full key");
+
+    let (_, body) = k.list().await;
+    let listed: Vec<(&str, bool)> = body["keys"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|key| {
+            (
+                key["name"].as_str().unwrap(),
+                key["read_only"].as_bool().unwrap(),
+            )
+        })
+        .collect();
+    assert!(listed.contains(&("Dashboard", true)), "{body}");
+    assert!(listed.contains(&("Script", false)), "{body}");
+
+    let (status, refused) = k
+        .create(json!({"name": "X", "expires_in_days": null, "read_only": "yes"}))
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(refused["error"], "read_only must be true or false");
+}

@@ -4,7 +4,8 @@
 //!
 //! - `GET` lists the keys (never a key or its hash) and the API's address;
 //!   `402` without the `api` feature.
-//! - `POST {"name", "expires_in_days": 30 | 90 | 365 | null}` makes one and
+//! - `POST {"name", "expires_in_days": 30 | 90 | 365 | null, "read_only"}`
+//!   (`read_only` optional, false when left out) makes one and
 //!   answers its row with the key itself, the only time it is shown; `400`
 //!   for a bad name or lifetime, `402` without the feature, `409` at the
 //!   limit of 25.
@@ -61,8 +62,16 @@ pub async fn list(State(state): State<AppState>, AuthUser(sub): AuthUser) -> Res
     }
 }
 
-/// The new key's name and lifetime, or what is wrong with the body.
-fn new_key(body: &[u8]) -> Result<(String, Option<i64>), String> {
+/// What a new key is to be.
+#[derive(Debug, PartialEq)]
+struct NewKey {
+    name: String,
+    days: Option<i64>,
+    read_only: bool,
+}
+
+/// The new key's name, lifetime and reach, or what is wrong with the body.
+fn new_key(body: &[u8]) -> Result<NewKey, String> {
     let body: Value =
         serde_json::from_slice(body).map_err(|_| "the body must be a JSON object".to_string())?;
     let name = body
@@ -82,7 +91,15 @@ fn new_key(body: &[u8]) -> Result<(String, Option<i64>), String> {
         ),
         None => return Err("expires_in_days must be 30, 90, 365 or null".to_string()),
     };
-    Ok((name.to_string(), days))
+    let read_only = match body.get("read_only") {
+        None => false,
+        Some(flag) => flag.as_bool().ok_or("read_only must be true or false")?,
+    };
+    Ok(NewKey {
+        name: name.to_string(),
+        days,
+        read_only,
+    })
 }
 
 pub async fn create(
@@ -90,14 +107,18 @@ pub async fn create(
     AuthUser(sub): AuthUser,
     body: Bytes,
 ) -> Response {
-    let (name, days) = match new_key(&body) {
+    let NewKey {
+        name,
+        days,
+        read_only,
+    } = match new_key(&body) {
         Ok(parsed) => parsed,
         Err(message) => return error(StatusCode::BAD_REQUEST, &message),
     };
     if let Some(refused) = paid_check(&state, &sub).await {
         return refused;
     }
-    match api_keys::create(&state.pool, &sub, &name, days).await {
+    match api_keys::create(&state.pool, &sub, &name, days, read_only).await {
         Ok(created) => Json(created).into_response(),
         Err(CreateError::TooMany) => error(
             StatusCode::CONFLICT,

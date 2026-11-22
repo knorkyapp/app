@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, user_id, expires_at FROM api_keys WHERE key_hash = $1",
+  "query": "SELECT id, user_id, expires_at, read_only FROM api_keys WHERE key_hash = $1",
   "describe": {
     "columns": [
       {
@@ -35,6 +35,17 @@
             "name": "expires_at"
           }
         }
+      },
+      {
+        "ordinal": 3,
+        "name": "read_only",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "api_keys",
+            "name": "read_only"
+          }
+        }
       }
     ],
     "parameters": {
@@ -45,8 +56,9 @@
     "nullable": [
       false,
       false,
-      true
+      true,
+      false
     ]
   },
-  "hash": "744e83f03b6697da9945f3864bcfefb80992edaef2c97287387f669f227fb62f"
+  "hash": "ac07731a343a76106863e0e661050021a7e25de94ae8ca56f23cdcd1397ed997"
 }

@@ -64,9 +64,9 @@ export function useApiKeys(client: () => Promise<AccountApi | null> = accountApi
     }
   }
 
-  async function create(name: string, days: ExpiryDays): Promise<void> {
+  async function create(name: string, days: ExpiryDays, readOnly = false): Promise<void> {
     await withBusy(async (api) => {
-      created.value = (await createApiKey(api, name, days)).key
+      created.value = (await createApiKey(api, name, days, readOnly)).key
     })
     await load()
   }

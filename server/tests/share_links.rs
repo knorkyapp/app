@@ -419,7 +419,7 @@ async fn a_client_has_at_most_ten_links() {
 async fn only_a_links_own_token_opens_the_page() {
     let s = Share::start("share-tokens").await;
     let link = s.link(&choices(&ALL, false)).await;
-    let api_key = sync_api::api_keys::create(&s.h.pool, &s.user, "test", None)
+    let api_key = sync_api::api_keys::create(&s.h.pool, &s.user, "test", None, false)
         .await
         .unwrap()
         .key;

@@ -17,11 +17,16 @@ In the app, **Settings → Account → API keys**:
 
 1. Give the key a name you will recognise, such as "Zapier".
 2. Pick how long it lasts: 30 days, 90 days (the default), 1 year or never.
-3. **Create key.** The key (`kny_` and 40 letters and digits) is shown
+3. Tick **Read only** for a key that may only read, such as one for a
+   dashboard or a report.
+4. **Create key.** The key (`kny_` and 40 letters and digits) is shown
    **once**. Copy it then; the list shows only its first characters after.
 
-A key can do everything you can do with your data, except make or revoke
-keys: that needs your normal sign-in, so a leaked key cannot lock you out or
+A read-only key may only call `GET` routes: every other call is refused
+with `403` and changes nothing. The list marks such keys "read only".
+
+Any other key can do everything you can do with your data, except make or
+revoke keys: that needs your normal sign-in, so a leaked key cannot lock you out or
 make more. Revoke a key in the same list; scripts using it stop working at
 once. An account has at most 25 keys. Deleting all your data keeps them.
 
@@ -148,6 +153,7 @@ status and `{"error": "<a sentence>"}`:
 | 400    | The arguments are malformed, or a parameter is unknown; the sentence names it. |
 | 401    | No key, a wrong or revoked one, or `this API key has expired`.                 |
 | 402    | `needs a paid plan`: the plan has no API, or a plan limit refused it.          |
+| 403    | A read-only key tried to change data.                                          |
 | 404    | No such id in your account (another user's ids read the same).                 |
 | 422    | The operation refused the arguments, and says why.                             |
 | 429    | Too many requests: slow down.                                                  |
