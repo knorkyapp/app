@@ -558,3 +558,80 @@ async fn working_days_need_no_parent_and_two_rows_may_share_a_day() {
     assert_eq!(statuses(&changed), ["applied"]);
     assert_eq!(h.row("working_days", &first).await.unwrap()["working"], 1);
 }
+
+/// A dashboard widget belongs to the account and references nothing: it is
+/// stored as sent, a patch moves it, and a delete is soft and stays.
+#[tokio::test]
+async fn dashboard_widgets_need_no_parent_and_stay_deleted() {
+    let h = Harness::start().await;
+    let user = unique_user_id("dashboard-widget");
+    let device = h.device(&user, "desktop");
+    let widget = new_id("widget");
+    let at = "2026-11-22T10:00:00.000Z";
+
+    let saved = h
+        .upload_ok(
+            &device,
+            json!([put(
+                1,
+                "dashboard_widgets",
+                &widget,
+                json!({
+                    "title": "Hours this week",
+                    "spec": "{\"root\":\"a\",\"elements\":{}}",
+                    "layout": "{\"x\":0,\"y\":0,\"w\":4,\"h\":2}",
+                    "catalog_version": 1,
+                    "created_at": at,
+                    "updated_at": at
+                })
+            )]),
+        )
+        .await;
+    assert_eq!(statuses(&saved), ["applied"], "{saved:?}");
+    let row = h.row("dashboard_widgets", &widget).await.unwrap();
+    assert_eq!(row["title"], "Hours this week");
+    assert_eq!(row["catalog_version"], 1);
+
+    let moved = h
+        .upload_ok(
+            &device,
+            json!([
+                patch(
+                    2,
+                    "dashboard_widgets",
+                    &widget,
+                    json!({
+                        "layout": "{\"x\":4,\"y\":0,\"w\":4,\"h\":2}",
+                        "updated_at": "2026-11-22T11:00:00.000Z"
+                    })
+                ),
+                patch(
+                    3,
+                    "dashboard_widgets",
+                    &widget,
+                    json!({
+                        "deleted_at": "2026-11-22T12:00:00.000Z",
+                        "updated_at": "2026-11-22T12:00:00.000Z"
+                    })
+                ),
+                patch(
+                    4,
+                    "dashboard_widgets",
+                    &widget,
+                    json!({
+                        "deleted_at": null,
+                        "updated_at": "2026-11-22T13:00:00.000Z"
+                    })
+                ),
+            ]),
+        )
+        .await;
+    assert_eq!(
+        statuses(&moved),
+        ["applied", "applied", "ignored"],
+        "{moved:?}"
+    );
+    let row = h.row("dashboard_widgets", &widget).await.unwrap();
+    assert_eq!(row["layout"], "{\"x\":4,\"y\":0,\"w\":4,\"h\":2}");
+    assert_eq!(row["deleted_at"], "2026-11-22T12:00:00.000Z");
+}

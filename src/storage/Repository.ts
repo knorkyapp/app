@@ -25,6 +25,11 @@ import type {
   AccountSettings,
   Workspace,
 } from '@/domain/types'
+import type {
+  DashboardWidget,
+  DashboardWidgetPatch,
+  NewDashboardWidget,
+} from '@/domain/dashboardWidgets'
 import { uuid } from '@/utils/uuid'
 import type { RestoreCounts, TableDump } from './sql/tableDump'
 import { clockNowIso } from '@/utils/clock'
@@ -362,6 +367,13 @@ export interface Repository {
   // null: never written, or not readable
   getAccountSetting<K extends AccountSettingName>(name: K): Promise<AccountSettings[K] | null>
   setAccountSetting<K extends AccountSettingName>(name: K, value: AccountSettings[K]): Promise<void>
+
+  // dashboard widgets — built by the AI chat (src/storage/sql/dashboardWidgets.ts)
+  listDashboardWidgets(): Promise<DashboardWidget[]> // not deleted, oldest first
+  createDashboardWidget(input: NewDashboardWidget): Promise<DashboardWidget>
+  // writes only the fields named that differ from the stored ones; refused for a deleted widget
+  updateDashboardWidget(id: string, patch: DashboardWidgetPatch): Promise<DashboardWidget>
+  deleteDashboardWidget(id: string): Promise<void> // soft delete
 
   // search
   search(query: string): Promise<SearchResult[]>

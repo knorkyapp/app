@@ -70,12 +70,12 @@ The status indicator depends on both.
 
 PowerSync does not check the rules against the database. A misspelled table
 syncs nothing, silently. `server/tests/schema_consistency.rs` asserts that the
-rules, the publication and the API's `SYNCED_TABLES` name the same seventeen
+rules, the publication and the API's `SYNCED_TABLES` name the same eighteen
 tables.
 
 ## The local database
 
-The seventeen synced tables are PowerSync **raw tables**: ordinary SQLite tables
+The eighteen synced tables are PowerSync **raw tables**: ordinary SQLite tables
 owned by the app. `src/storage/schema.sql` stays the canonical DDL, every query
 in `src/storage/sql/` runs on them unchanged, and foreign keys stay enforced. Every `REFERENCES`
 clause is `DEFERRABLE INITIALLY DEFERRED`, because downloaded rows arrive in an
@@ -83,7 +83,8 @@ order the app does not control.
 
 The synced tables, parents first: `workspaces`, `clients`, `client_goals`,
 `projects`, `tasks`, `time_entries`, `task_links`, `tags`, `task_tags`,
-`task_fields`, `task_field_values`, `saved_views`, `invoice_exports`, `breaks`, `working_days`, `agent_work`, `account_settings`. Settings in
+`task_fields`, `task_field_values`, `saved_views`, `invoice_exports`, `breaks`, `working_days`, `agent_work`, `account_settings`,
+`dashboard_widgets`. Settings in
 `settings.json` do not sync (those in `account_settings` do),
 and neither does the device id.
 
@@ -220,11 +221,11 @@ one forced refresh and one retry.
 
 ## Upload protocol
 
-The current version is 12. The server holds it in
+The current version is 15. The server holds it in
 `server/src/routes/upload.rs` (`PROTOCOL_VERSION`), the client in
 `src-tauri/src/sync/http.rs` (`PROTOCOL`). The server also takes every
-older version down to `MIN_PROTOCOL` (now 12, see the protocol-12 note
-under [Rejected changes](#rejected-changes)); see
+older version down to `MIN_PROTOCOL` (now 13, see the protocol-13 note
+under [Conflict rules](#conflict-rules)); see
 [Version skew](#version-skew).
 
 **Request.** `POST /sync/upload`
@@ -232,7 +233,7 @@ under [Rejected changes](#rejected-changes)); see
 | Header            | Value                                                                |
 | ----------------- | -------------------------------------------------------------------- |
 | `Authorization`   | `Bearer <Logto access token>`                                        |
-| `X-Sync-Protocol` | `11`                                                                 |
+| `X-Sync-Protocol` | `15`                                                                 |
 | `X-Sync-Device`   | The app's device id, the same value it writes into `owner_device_id` |
 | `X-Sync-Client`   | PowerSync's client id for this database (`powersync_client_id()`)    |
 
@@ -462,6 +463,20 @@ the one written last (`updated_at`, then `id`), and the app's next change
 writes every row of that name (`src/storage/sql/accountSettings.ts`). Breaks
 were switched on per device before: a device whose account has no
 `breaks_enabled` yet brings its old switch along, once its first sync is done.
+
+Since server migration 0029, desktop migration 17 and protocol 15,
+`dashboard_widgets` holds the dashboard's widgets, which the AI chat in the
+desktop app builds: one row per widget, with its `title`, its json-render
+`spec` as JSON, the widget catalog version the spec was written for
+(`catalog_version`), and its place in the grid (`layout`, JSON
+`{x, y, w, h}`). It belongs to the account (one dashboard per account for
+now) and references nothing, so no parent is checked and nothing cascades into
+it. Deleting a widget is soft, like every other delete. The server does not
+look at the spec; the app validates it before it shows a widget. A build
+before protocol 15 does not know the table: it downloads its rows into
+`ps_untyped`, from where the build that knows it takes them over (see
+[Schema migrations](#schema-migrations)), so `MIN_PROTOCOL` stays 13. The
+app reads and writes it through `src/storage/sql/dashboardWidgets.ts`.
 
 ### The change log
 

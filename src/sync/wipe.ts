@@ -23,6 +23,7 @@ export async function wipeData(db: SyncSql, withRejections: boolean): Promise<vo
   for (const table of [
     'agent_work',
     'account_settings',
+    'dashboard_widgets',
     'breaks',
     'working_days',
     'invoice_exports',

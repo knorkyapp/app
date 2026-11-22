@@ -16,6 +16,7 @@ import {
 import type { Limits } from '@/capabilities/editableSet'
 import { restorePlanRefusals } from '@/capabilities/restorePlanRefusals'
 import { PlanLimitError } from '@/capabilities/planLimitError'
+import { hasFeature, type Feature } from '@/capabilities/features'
 import { useAccountStore } from './account'
 import { useSyncStore } from './sync'
 import { useWorkspacesStore } from './workspaces'
@@ -95,6 +96,13 @@ export const usePlanStore = defineStore('plan', () => {
   const label = computed(() => answer.value?.capabilities.label ?? null)
   const upgradeUrl = computed(() => answer.value?.upgradeUrl ?? null)
   const manageUrl = computed(() => answer.value?.manageUrl ?? null)
+
+  /** Whether the signed-in account may use `feature`; without an answer, yes. */
+  function has(feature: Feature): boolean {
+    return hasFeature(answer.value, feature)
+  }
+  /** Whether the account may use the AI chat that builds the dashboard. */
+  const aiChat = computed(() => has('ai-chat'))
 
   // What the rules count is what the stores hold: they re-read after every
   // change of their own and every sync, so the counts never lag behind.
@@ -384,6 +392,8 @@ export const usePlanStore = defineStore('plan', () => {
     label,
     upgradeUrl,
     manageUrl,
+    has,
+    aiChat,
     rules,
     upgradeFor,
     checking,

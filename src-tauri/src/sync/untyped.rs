@@ -181,6 +181,46 @@ mod tests {
         assert!(triggers::installed(&conn).unwrap(), "the triggers are back");
     }
 
+    /// A build before protocol 15 parks the dashboard's widgets; this one
+    /// takes them over, spec and layout as the JSON text they arrived as.
+    #[tokio::test]
+    async fn parked_dashboard_widgets_are_taken_over() {
+        let dir = tempfile::tempdir().unwrap();
+        let opened = open_db(&dir).await;
+        let conn = opened.db.writer().await.unwrap();
+        let at = "2026-11-22T10:00:00.000Z";
+        park(
+            &conn,
+            "dashboard_widgets",
+            "dw1",
+            json!({ "title": "Hours", "spec": "{\"root\":\"a\"}",
+                    "layout": "{\"x\":0,\"y\":0,\"w\":4,\"h\":2}", "catalog_version": 2,
+                    "created_at": at, "updated_at": at, "deleted_at": null,
+                    "user_id": "u1" }),
+        );
+
+        assert_eq!(adopt(&conn).unwrap(), 1);
+
+        let row: (String, String, String, i64, Option<String>) = conn
+            .query_row(
+                "SELECT title, spec, layout, catalog_version, _extra
+                 FROM dashboard_widgets WHERE id = 'dw1'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+            )
+            .unwrap();
+        assert_eq!(
+            row,
+            (
+                "Hours".into(),
+                "{\"root\":\"a\"}".into(),
+                "{\"x\":0,\"y\":0,\"w\":4,\"h\":2}".into(),
+                2,
+                Some(r#"{"user_id":"u1"}"#.into())
+            )
+        );
+    }
+
     #[tokio::test]
     async fn nothing_parked_changes_nothing() {
         let dir = tempfile::tempdir().unwrap();
