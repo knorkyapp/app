@@ -281,6 +281,7 @@ pub async fn add(
     };
     check_span(start, end, now)?;
     let mut tx = pool.begin().await?;
+    let mut writer = Writer::open(&mut tx, user, channel, columns, default).await?;
     let task = reads::task(&mut *tx, user, &args.task_id)
         .await?
         .ok_or(OpError::NotFound("task"))?;
@@ -291,7 +292,6 @@ pub async fn add(
     let duration_ms =
         (clock::parse(&end).unwrap() - clock::parse(&start).unwrap()).num_milliseconds();
     let id = new_id();
-    let mut writer = Writer::new(user, channel, columns, default);
     writer
         .put(
             &mut tx,
@@ -351,6 +351,7 @@ pub async fn update(
     let new_length = args.duration_minutes.map(length).transpose()?;
 
     let mut tx = pool.begin().await?;
+    let mut writer = Writer::open(&mut tx, user, channel, columns, default).await?;
     let entry = lock_entry(&mut tx, user, &args.entry_id).await?;
     let task_id = match args.task_id.as_deref() {
         Some(id) => {
@@ -400,7 +401,6 @@ pub async fn update(
     let changed = !data.is_empty();
     if changed {
         data.insert("updated_at".into(), json!(iso(now)));
-        let mut writer = Writer::new(user, channel, columns, default);
         writer
             .patch(&mut tx, "time_entries", &entry.id, Value::Object(data))
             .await?;
@@ -437,9 +437,9 @@ pub async fn delete(
 ) -> Result<Value, OpError> {
     let tz = timezone(&args.timezone)?;
     let mut tx = pool.begin().await?;
+    let mut writer = Writer::open(&mut tx, user, channel, columns, default).await?;
     let entry = lock_entry(&mut tx, user, &args.entry_id).await?;
     let stamp = iso(now);
-    let mut writer = Writer::new(user, channel, columns, default);
     writer
         .patch(
             &mut tx,

@@ -14,35 +14,41 @@ use crate::schema::Columns;
 
 /// One tool call's writes: a client id of its own and op ids 1, 2, 3….
 /// Each op runs in a savepoint, so `conn` must be inside a transaction.
-/// The account's capabilities are read on the first write and kept, and a
-/// limited account's lock is taken then, before the first op; `default` is
-/// what an account without stored ones has.
+///
+/// Opened right after `BEGIN`, before any row lock: [`Writer::open`] reads
+/// the account's capabilities and takes a limited account's lock, as the
+/// apps' uploads do (`routes/upload.rs`). Two writes of one account then
+/// take their locks in the same order and cannot deadlock.
 pub struct Writer<'a> {
     user_id: String,
     channel: Channel,
     client_id: String,
     columns: &'a Columns,
-    default: &'a Capabilities,
-    capabilities: Option<Capabilities>,
+    capabilities: Capabilities,
     next_op_id: i64,
 }
 
 impl<'a> Writer<'a> {
-    pub fn new(
+    /// The writer of one transaction on `conn`. Reads the account's
+    /// capabilities (`default` for an account without stored ones) and takes
+    /// a limited account's lock, so call it first in the transaction.
+    pub async fn open(
+        conn: &mut PgConnection,
         user_id: &str,
         channel: Channel,
         columns: &'a Columns,
-        default: &'a Capabilities,
-    ) -> Writer<'a> {
-        Writer {
+        default: &Capabilities,
+    ) -> Result<Writer<'a>, OpError> {
+        let capabilities = store::load(conn, user_id, default).await?;
+        enforce::lock_account(conn, user_id, &capabilities).await?;
+        Ok(Writer {
             user_id: user_id.to_string(),
             channel,
             client_id: format!("{}:{}", channel.device_id(), uuid::Uuid::new_v4()),
             columns,
-            default,
-            capabilities: None,
+            capabilities,
             next_op_id: 1,
-        }
+        })
     }
 
     /// The channel every write is made through.
@@ -105,21 +111,12 @@ impl<'a> Writer<'a> {
             metadata: Value::Null,
         };
         self.next_op_id += 1;
-        let capabilities = match self.capabilities.take() {
-            Some(capabilities) => capabilities,
-            None => {
-                let loaded = store::load(conn, &self.user_id, self.default).await?;
-                enforce::lock_account(conn, &self.user_id, &loaded).await?;
-                loaded
-            }
-        };
-        let capabilities = &*self.capabilities.insert(capabilities);
         let ctx = OpContext {
             user_id: &self.user_id,
             device_id: self.channel.device_id(),
             client_id: &self.client_id,
             columns: self.columns,
-            capabilities,
+            capabilities: &self.capabilities,
         };
         match apply_op(conn, &ctx, &op).await? {
             OpResult::Applied => Ok(()),

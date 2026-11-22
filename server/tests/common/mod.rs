@@ -250,7 +250,7 @@ pub async fn run_under_account_lock<T>(
 }
 
 /// Returns once another backend waits for a lock `conn` holds.
-async fn wait_for_a_waiter(conn: &mut sqlx::PgConnection) {
+pub async fn wait_for_a_waiter(conn: &mut sqlx::PgConnection) {
     loop {
         let waiting: bool = sqlx::query_scalar(
             "SELECT EXISTS (SELECT 1 FROM pg_stat_activity \

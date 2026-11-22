@@ -24,7 +24,9 @@ async fn writes_are_logged_as_the_assistant_with_op_ids_in_order() {
     let t = "2026-10-01T08:00:00.000Z";
 
     let mut tx = h.pool.begin().await.unwrap();
-    let mut writer = Writer::new(&user, Channel::Assistant, &columns, &unlimited);
+    let mut writer = Writer::open(&mut tx, &user, Channel::Assistant, &columns, &unlimited)
+        .await
+        .unwrap();
     writer
         .put(
             &mut tx,
@@ -67,7 +69,9 @@ async fn a_refused_op_becomes_a_sentence() {
     let t = "2026-10-01T08:00:00.000Z";
 
     let mut tx = h.pool.begin().await.unwrap();
-    let mut writer = Writer::new(&user, Channel::Assistant, &columns, &unlimited);
+    let mut writer = Writer::open(&mut tx, &user, Channel::Assistant, &columns, &unlimited)
+        .await
+        .unwrap();
     let err = writer
         .put(
             &mut tx,
@@ -114,7 +118,9 @@ async fn an_assistant_write_over_the_limit_is_refused_as_a_paid_plan() {
     let t = "2026-10-01T08:00:00.000Z";
 
     let mut tx = h.pool.begin().await.unwrap();
-    let mut writer = Writer::new(&user, Channel::Assistant, &columns, &unlimited);
+    let mut writer = Writer::open(&mut tx, &user, Channel::Assistant, &columns, &unlimited)
+        .await
+        .unwrap();
     let err = writer
         .put(
             &mut tx,
@@ -146,7 +152,9 @@ async fn a_limited_writer_takes_the_account_lock_before_its_first_write() {
     // A rename counts nothing, so only the upfront lock can make it wait.
     let rename = async {
         let mut tx = h.pool.begin().await.unwrap();
-        let mut writer = Writer::new(&user, Channel::Assistant, &columns, &unlimited);
+        let mut writer = Writer::open(&mut tx, &user, Channel::Assistant, &columns, &unlimited)
+            .await
+            .unwrap();
         writer
             .patch(
                 &mut tx,
