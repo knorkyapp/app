@@ -66,7 +66,9 @@ fn says_which_prop_is_wrong() {
         .map(|e| format!("{} {e}", e.instance_path()))
         .collect();
     assert!(
-        errors.iter().any(|e| e.starts_with("/elements/a/props/source/groupBy/0 ")),
+        errors
+            .iter()
+            .any(|e| e.starts_with("/elements/a/props/source/groupBy/0 ")),
         "{errors:?}"
     );
 }
