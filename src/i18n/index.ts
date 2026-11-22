@@ -1142,7 +1142,7 @@ const en = {
     apiKeys: {
       title: 'API keys',
       intro:
-        'Scripts and other tools use your data through the REST API with one of these keys. A key can do everything you can, except make or revoke keys.',
+        'Scripts and other tools use your data through the REST API with one of these keys. A key can do everything you can, except make or revoke keys. A read-only key can only read.',
       loading: 'Loading…',
       empty: 'No API keys yet.',
       paidPlan: 'API keys and the REST API are available on paid plans.',
@@ -3086,7 +3086,7 @@ const de: typeof en = {
     apiKeys: {
       title: 'API-Schlüssel',
       intro:
-        'Skripte und andere Werkzeuge nutzen deine Daten über die REST-API mit einem dieser Schlüssel. Ein Schlüssel kann alles, was du kannst, außer Schlüssel erstellen oder widerrufen.',
+        'Skripte und andere Werkzeuge nutzen deine Daten über die REST-API mit einem dieser Schlüssel. Ein Schlüssel kann alles, was du kannst, außer Schlüssel erstellen oder widerrufen. Ein Schlüssel nur zum Lesen kann nur lesen.',
       loading: 'Wird geladen…',
       empty: 'Noch keine API-Schlüssel.',
       paidPlan: 'API-Schlüssel und die REST-API gibt es in den bezahlten Tarifen.',
