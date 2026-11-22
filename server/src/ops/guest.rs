@@ -212,6 +212,7 @@ async fn sign(
     task_id: &str,
 ) -> Result<(), OpError> {
     let mut tx = pool.begin().await?;
+    let mut writer = Writer::open(&mut tx, &link.user_id, Channel::Guest, columns, default).await?;
     let own = sqlx::query_scalar!(
         "SELECT id FROM task_fields
          WHERE user_id = $1 AND id = $2 AND project_id = $3 AND deleted_at IS NULL",
@@ -229,7 +230,6 @@ async fn sign(
         },
     };
     let now = iso(Utc::now());
-    let mut writer = Writer::new(&link.user_id, Channel::Guest, columns, default);
     writer
         .put(
             &mut tx,

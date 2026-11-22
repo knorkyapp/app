@@ -105,6 +105,7 @@ pub async fn record(
 ) -> Result<Value, OpError> {
     let mut valid = validate(report)?;
     let mut tx = pool.begin().await?;
+    let mut writer = Writer::open(&mut tx, user, channel, columns, default).await?;
     valid.project_id = owned_project(&mut tx, user, &valid).await?;
     let id = row_id(&valid);
     // a first report has no row to lock yet: two at once must not both
@@ -117,7 +118,6 @@ pub async fn record(
     .await?;
     let stored = lock_stored(&mut tx, user, &id).await?;
     let stamp = iso(clock::now());
-    let mut writer = Writer::new(user, channel, columns, default);
     let counters = match stored {
         None => {
             writer
