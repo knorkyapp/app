@@ -13,6 +13,7 @@ import { installDispatcher } from '@/keymap/dispatcher'
 import { syncGlobalShortcuts, tauriGlobalShortcutApi } from '@/keymap/globalShortcuts'
 import { keymapPersistence } from '@/keymap/persistence'
 import { isMacPlatform } from '@/keymap/stroke'
+import { useAiChatAvailability } from '@/composables/useAiChatAvailability'
 import { useBreakToggle } from '@/composables/useBreakToggle'
 import { useTimerControls } from '@/composables/useTimerControls'
 import { createLogger } from '@/utils/log'
@@ -36,6 +37,7 @@ export function useCommandRegistry(): {
   const timerControls = useTimerControls()
   const breaks = useBreakToggle()
   const desktop = isTauri()
+  const aiChat = useAiChatAvailability()
 
   const commands = createCommands({
     router: { push: (path: string) => router.push(path) },
@@ -58,6 +60,7 @@ export function useCommandRegistry(): {
       const { invoke } = await import('@tauri-apps/api/core')
       await invoke('quit_app').catch(() => {})
     },
+    aiChatShown: () => aiChat.shown.value,
     togglePanel: (id: string) => {
       const route = router.currentRoute.value
       void router.replace({

@@ -30,6 +30,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/ai-chat': RouteRecordInfo<
+      '/ai-chat',
+      '/ai-chat',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/calendar/': RouteRecordInfo<
       '/calendar/',
       '/calendar',
@@ -54,6 +61,13 @@ declare module 'vue-router/auto-routes' {
     '/clients/new': RouteRecordInfo<
       '/clients/new',
       '/clients/new',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/dashboard': RouteRecordInfo<
+      '/dashboard',
+      '/dashboard',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -342,6 +356,12 @@ declare module 'vue-router/auto-routes' {
       views:
         | never
     }
+    'src/pages/ai-chat.vue': {
+      routes:
+        | '/ai-chat'
+      views:
+        | never
+    }
     'src/pages/calendar/index.vue': {
       routes:
         | '/calendar/'
@@ -363,6 +383,12 @@ declare module 'vue-router/auto-routes' {
     'src/pages/clients/new.vue': {
       routes:
         | '/clients/new'
+      views:
+        | never
+    }
+    'src/pages/dashboard.vue': {
+      routes:
+        | '/dashboard'
       views:
         | never
     }

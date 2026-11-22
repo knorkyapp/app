@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ChartColumn, Plus } from '@lucide/vue'
+import { ChartColumn, LayoutDashboard, Plus } from '@lucide/vue'
 import { useUiStore } from '@/stores/ui'
 import { useViewStore } from '@/stores/view'
+import { useAccountStore } from '@/stores/account'
+import { usePlanStore } from '@/stores/plan'
 import { useSidebarMode } from '@/composables/useSidebarMode'
 import { useSidebarTree } from '@/composables/useSidebarTree'
 import { useDataLoading } from '@/composables/useDataLoading'
@@ -28,6 +30,9 @@ const router = useRouter()
 const route = useRoute()
 const ui = useUiStore()
 const view = useViewStore()
+// the dashboard the AI chat builds: there for an account whose plan has it
+const account = useAccountStore()
+const plan = usePlanStore()
 const mode = useSidebarMode()
 const tree = useSidebarTree()
 const loading = useDataLoading()
@@ -87,6 +92,16 @@ useBackCloses(
       <RouterLink to="/reports" class="navlink" :title="$t('nav.reports')">
         <ChartColumn :size="16" />
         <span class="label">{{ $t('nav.reports') }}</span>
+      </RouterLink>
+      <RouterLink
+        v-if="plan.aiChat && account.signedIn"
+        to="/dashboard"
+        class="navlink"
+        data-test="nav-dashboard"
+        :title="$t('aiChat.dashboard.title')"
+      >
+        <LayoutDashboard :size="16" />
+        <span class="label">{{ $t('aiChat.dashboard.title') }}</span>
       </RouterLink>
     </nav>
 
