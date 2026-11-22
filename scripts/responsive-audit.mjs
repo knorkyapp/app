@@ -89,6 +89,8 @@ function routesFor(ids) {
     '/done',
     '/history',
     '/calendar',
+    '/dashboard',
+    '/ai-chat',
     '/issues',
     '/sync',
     '/reports/detailed',
