@@ -23,6 +23,13 @@ import { settingKey } from '@/config/app'
 import { isSoundChoice, SOUND_OFF, type SoundChoice } from '@/sound/catalog'
 import type { IssueSource } from '@/storage/Repository'
 import { getRepository } from '@/storage'
+import { accountSetting } from './accountSetting'
+import {
+  DEFAULT_TASK_GROUPING,
+  DEFAULT_TASK_SORT,
+  isTaskGrouping,
+  isTaskSort,
+} from '@/utils/taskOrder'
 
 const log = createLogger('settings')
 
@@ -108,6 +115,9 @@ export const useSettingsStore = defineStore('settings', () => {
   const coarseDoneGrouping = ref(true) // done tasks grouped into broad ranges vs. granular relative dates
   // "Took a break" among the answers after time away; the account's, not the device's
   const breaksEnabled = ref(false)
+  // how every task list is sorted and grouped; the account's, not the device's
+  const taskSort = accountSetting('task_sort', isTaskSort, DEFAULT_TASK_SORT)
+  const taskGrouping = accountSetting('task_grouping', isTaskGrouping, DEFAULT_TASK_GROUPING)
   const collapsedWorkspaceIds = ref<string[]>([]) // sidebar workspace sections collapsed by the user (ids)
   // workspace ids whose saved-view group in the sidebar is folded away. Keyed by
   // workspace, not by group, because a workspace has exactly one such group.
@@ -304,6 +314,7 @@ export const useSettingsStore = defineStore('settings', () => {
     }
     accountBreaks = breaks === true
     breaksEnabled.value = accountBreaks
+    await Promise.all([taskSort.load(), taskGrouping.load()])
   }
   watch(collapsedWorkspaceIds, (v) => {
     if (isLoaded.value) void settingsPersistence.set(COLLAPSED_WORKSPACES_KEY, v)
@@ -483,6 +494,8 @@ export const useSettingsStore = defineStore('settings', () => {
     clientOrder,
     coarseDoneGrouping,
     breaksEnabled,
+    taskSort: taskSort.value,
+    taskGrouping: taskGrouping.value,
     loadAccountSettings,
     collapsedWorkspaceIds,
     collapsedViewGroupIds,

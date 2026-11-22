@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Pencil, Plus } from '@lucide/vue'
 import TaskFilterBox from './TaskFilterBox.vue'
+import TaskSortMenu from './TaskSortMenu.vue'
 import { useViewStore } from '@/stores/view'
 import { computed, nextTick, ref, watch } from 'vue'
 import type { Project } from '@/domain/types'
@@ -89,6 +90,7 @@ watch(
     <!-- At the end of the project pills: the filter narrows what those pills
          scope, so it belongs on their row. -->
     <TaskFilterBox v-if="projects.length > 0" v-model="query" />
+    <TaskSortMenu v-if="projects.length > 0" />
   </div>
 </template>
 

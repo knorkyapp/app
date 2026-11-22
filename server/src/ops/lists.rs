@@ -15,6 +15,8 @@ use crate::task_types;
 /// The most tasks `list_tasks` returns, and how many when not told.
 const TASK_LIMIT_MAX: i64 = 200;
 const TASK_LIMIT_DEFAULT: i64 = 50;
+/// The orders `list_tasks` knows; the first is the default.
+const TASK_SORTS: [&str; 5] = ["own", "due", "last_worked", "created", "title"];
 
 /// `list_tasks`'s filter from its arguments, refusing invalid values
 /// before any query.
@@ -41,6 +43,12 @@ fn task_filter(args: ListTasks) -> Result<TaskFilter, OpError> {
         .as_deref()
         .map(tasks::valid_due_date)
         .transpose()?;
+    let sort = args.sort.unwrap_or_else(|| TASK_SORTS[0].to_string());
+    if !TASK_SORTS.contains(&sort.as_str()) {
+        return Err(OpError::Refused(
+            "sort must be own, due, last_worked, created or title.".to_string(),
+        ));
+    }
     let limit = args.limit.unwrap_or(TASK_LIMIT_DEFAULT);
     if !(1..=TASK_LIMIT_MAX).contains(&limit) {
         return Err(OpError::Refused(format!(
@@ -54,6 +62,7 @@ fn task_filter(args: ListTasks) -> Result<TaskFilter, OpError> {
         issue: args.issue.filter(|i| !i.trim().is_empty()),
         task_type: args.task_type,
         due_by,
+        sort,
         limit,
     })
 }
