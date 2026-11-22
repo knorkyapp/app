@@ -95,6 +95,8 @@ pub struct TaskFilter {
     pub task_type: Option<String>,
     /// Only tasks due on or before this day (YYYY-MM-DD).
     pub due_by: Option<String>,
+    /// One of `own`, `due`, `last_worked`, `created`, `title`.
+    pub sort: String,
     pub limit: i64,
 }
 
@@ -283,7 +285,15 @@ pub async fn tasks<'e>(
                    SELECT 1 FROM task_links l WHERE l.user_id = $1 AND l.task_id = t.id
                      AND (lower(l.identifier) = ANY($6) OR lower(l.external_id) = ANY($6)
                           OR lower(l.url) = ANY($6))))
-           ORDER BY t.sort_order, t.created_at, t.id
+           ORDER BY
+             CASE WHEN $9 = 'due' THEN t.due_date END ASC NULLS LAST,
+             CASE WHEN $9 = 'last_worked' THEN
+               (SELECT max(e.start_time) FROM time_entries e
+                WHERE e.user_id = $1 AND e.task_id = t.id AND e.deleted_at IS NULL)
+             END DESC NULLS LAST,
+             CASE WHEN $9 = 'created' THEN t.created_at END DESC,
+             CASE WHEN $9 = 'title' THEN lower(t.title) END ASC,
+             t.sort_order, t.created_at, t.id
            LIMIT $5"#,
         user_id,
         filter.project_id.as_deref(),
@@ -293,6 +303,7 @@ pub async fn tasks<'e>(
         issue.as_deref(),
         filter.task_type.as_deref(),
         filter.due_by.as_deref(),
+        filter.sort.as_str(),
     )
     .fetch_all(db)
     .await?;
@@ -352,6 +363,50 @@ pub async fn task<'e>(
         estimate_minutes: r.estimate_minutes,
         finished_ms: r.finished_ms,
     }))
+}
+
+/// One tag on a task, as the task lists show it.
+#[derive(Debug, Clone, Serialize)]
+pub struct TaskTagRow {
+    #[serde(skip)]
+    pub task_id: String,
+    pub id: String,
+    pub name: String,
+}
+
+/// The live tags on `task_ids`, each task's by name.
+pub async fn task_tags<'e>(
+    db: impl PgExecutor<'e>,
+    user_id: &str,
+    task_ids: &[String],
+) -> Result<Vec<TaskTagRow>, sqlx::Error> {
+    sqlx::query_as!(
+        TaskTagRow,
+        r#"SELECT tt.task_id, g.id, g.name
+           FROM task_tags tt
+           JOIN tags g ON g.id = tt.tag_id AND g.user_id = $1 AND g.deleted_at IS NULL
+           WHERE tt.user_id = $1 AND tt.task_id = ANY($2)
+           ORDER BY lower(g.name), g.id"#,
+        user_id,
+        task_ids,
+    )
+    .fetch_all(db)
+    .await
+}
+
+/// The notes of a live task of the caller; none when there is no such task.
+pub async fn task_notes<'e>(
+    db: impl PgExecutor<'e>,
+    user_id: &str,
+    id: &str,
+) -> Result<Option<String>, sqlx::Error> {
+    sqlx::query_scalar!(
+        "SELECT notes FROM tasks WHERE user_id = $1 AND id = $2 AND deleted_at IS NULL",
+        user_id,
+        id,
+    )
+    .fetch_optional(db)
+    .await
 }
 
 /// The issue links of `task_ids`, each task's in the order they were made.

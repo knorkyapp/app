@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, name, prefix, created_at, expires_at, last_used_at FROM api_keys WHERE user_id = $1 ORDER BY created_at DESC, id",
+  "query": "SELECT id, name, prefix, created_at, expires_at, last_used_at, read_only FROM api_keys WHERE user_id = $1 ORDER BY created_at DESC, id",
   "describe": {
     "columns": [
       {
@@ -68,6 +68,17 @@
             "name": "last_used_at"
           }
         }
+      },
+      {
+        "ordinal": 6,
+        "name": "read_only",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "api_keys",
+            "name": "read_only"
+          }
+        }
       }
     ],
     "parameters": {
@@ -81,8 +92,9 @@
       false,
       false,
       true,
-      true
+      true,
+      false
     ]
   },
-  "hash": "e46d52683c19b3fa8b65e0a2d4461cb40effa24c8ff3e8b0c321d957f5357d81"
+  "hash": "6092b87482820e4ef8a7f916f39316646ea676457fe934a15a2c9fe9e572b78d"
 }

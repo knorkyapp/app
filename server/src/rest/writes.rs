@@ -12,11 +12,14 @@ use super::auth::RestUser;
 use super::error::RestError;
 use super::extract::{merged, only_known, parse, Body, Query};
 use crate::ops::args::{
-    AddEntryArgs, AgentWorkReport, CreateTask, DeleteEntryArgs, DeleteTask, EndBreak,
-    SetWorkingDay, StartBreak, StartTimer, StopTimer, UpdateEntryArgs,
+    AddEntryArgs, AgentWorkReport, CreateClient, CreateProject, CreateTag, CreateTask,
+    DeleteEntryArgs, DeleteTask, EndBreak, SetWorkingDay, StartBreak, StartTimer, StopTimer,
+    TaskTag, UpdateClient, UpdateEntryArgs, UpdateProject,
 };
 use crate::ops::channel::Channel;
-use crate::ops::{agent_work, breaks, clock, entries, tasks, timers, workdays};
+use crate::ops::{
+    agent_work, breaks, clients, clock, entries, projects, tags, tasks, timers, workdays,
+};
 use crate::AppState;
 
 type Answer = Result<Json<Value>, RestError>;
@@ -24,7 +27,7 @@ type Answer = Result<Json<Value>, RestError>;
 const CHANNEL: Channel = Channel::Api;
 
 /// `PATCH /tasks/{task_id}`: a new title, done or open again, a due date,
-/// or several (in that order).
+/// new notes, or several (in that order).
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
 pub struct TaskPatch {
     /// The new title, 1–500 characters.
@@ -34,6 +37,9 @@ pub struct TaskPatch {
     /// The day it is due, YYYY-MM-DD in your calendar; null clears it.
     /// Left out, the date stays as it is.
     pub due_date: Option<String>,
+    /// The task's notes, at most 10 000 characters, replacing the ones it
+    /// has; "" clears them.
+    pub notes: Option<String>,
 }
 
 /// `create_task`.
@@ -60,7 +66,7 @@ pub async fn create_task(
     Ok(Json(answer))
 }
 
-/// `rename_task` and `set_task_done`.
+/// `rename_task`, `set_task_done`, `set_due_date` and `set_task_notes`.
 pub async fn patch_task(
     State(state): State<AppState>,
     Extension(RestUser(user)): Extension<RestUser>,
@@ -70,9 +76,9 @@ pub async fn patch_task(
     // null clears the date, so "given" is the key being there at all
     let dates = body.get("due_date").is_some();
     let patch: TaskPatch = parse(body)?;
-    if patch.title.is_none() && patch.done.is_none() && !dates {
+    if patch.title.is_none() && patch.done.is_none() && !dates && patch.notes.is_none() {
         return Err(RestError::BadRequest(
-            "give title, done, due_date or several".to_string(),
+            "give title, done, due_date, notes or several".to_string(),
         ));
     }
     let (pool, columns, default) = (&state.pool, &state.columns, &state.default_capabilities);
@@ -86,6 +92,9 @@ pub async fn patch_task(
     if dates {
         let day = patch.due_date.as_deref();
         answer = tasks::set_due_date(pool, columns, default, &user, CHANNEL, &task_id, day).await?;
+    }
+    if let Some(notes) = &patch.notes {
+        answer = tasks::set_notes(pool, columns, default, &user, CHANNEL, &task_id, notes).await?;
     }
     Ok(Json(answer))
 }
@@ -311,4 +320,97 @@ pub async fn record_agent_work(
     )
     .await?;
     Ok(Json(answer))
+}
+
+/// `create_tag`.
+pub async fn create_tag(
+    State(state): State<AppState>,
+    Extension(RestUser(user)): Extension<RestUser>,
+    Body(body): Body,
+) -> Answer {
+    let args: CreateTag = parse(body)?;
+    let (pool, columns, default) = (&state.pool, &state.columns, &state.default_capabilities);
+    Ok(Json(
+        tags::create(pool, columns, default, &user, CHANNEL, &args).await?,
+    ))
+}
+
+/// `tag_task`: `PUT /tasks/{task_id}/tags/{tag_id}`, no body.
+pub async fn tag_task(
+    State(state): State<AppState>,
+    Extension(RestUser(user)): Extension<RestUser>,
+    Path((task_id, tag_id)): Path<(String, String)>,
+) -> Answer {
+    let args = TaskTag { task_id, tag_id };
+    let (pool, columns, default) = (&state.pool, &state.columns, &state.default_capabilities);
+    Ok(Json(
+        tags::tag_task(pool, columns, default, &user, CHANNEL, &args).await?,
+    ))
+}
+
+/// `untag_task`: `DELETE /tasks/{task_id}/tags/{tag_id}`.
+pub async fn untag_task(
+    State(state): State<AppState>,
+    Extension(RestUser(user)): Extension<RestUser>,
+    Path((task_id, tag_id)): Path<(String, String)>,
+) -> Answer {
+    let args = TaskTag { task_id, tag_id };
+    let (pool, columns, default) = (&state.pool, &state.columns, &state.default_capabilities);
+    Ok(Json(
+        tags::untag_task(pool, columns, default, &user, CHANNEL, &args).await?,
+    ))
+}
+
+/// `create_client`.
+pub async fn create_client(
+    State(state): State<AppState>,
+    Extension(RestUser(user)): Extension<RestUser>,
+    Body(body): Body,
+) -> Answer {
+    let args: CreateClient = parse(body)?;
+    let (pool, columns, default) = (&state.pool, &state.columns, &state.default_capabilities);
+    Ok(Json(
+        clients::create(pool, columns, default, &user, CHANNEL, &args).await?,
+    ))
+}
+
+/// `update_client`: the client's id comes from the path.
+pub async fn update_client(
+    State(state): State<AppState>,
+    Extension(RestUser(user)): Extension<RestUser>,
+    Path(client_id): Path<String>,
+    Body(body): Body,
+) -> Answer {
+    let args: UpdateClient = merged("client_id", &client_id, body)?;
+    let (pool, columns, default) = (&state.pool, &state.columns, &state.default_capabilities);
+    Ok(Json(
+        clients::update(pool, columns, default, &user, CHANNEL, &args).await?,
+    ))
+}
+
+/// `create_project`.
+pub async fn create_project(
+    State(state): State<AppState>,
+    Extension(RestUser(user)): Extension<RestUser>,
+    Body(body): Body,
+) -> Answer {
+    let args: CreateProject = parse(body)?;
+    let (pool, columns, default) = (&state.pool, &state.columns, &state.default_capabilities);
+    Ok(Json(
+        projects::create(pool, columns, default, &user, CHANNEL, &args).await?,
+    ))
+}
+
+/// `update_project`: the project's id comes from the path.
+pub async fn update_project(
+    State(state): State<AppState>,
+    Extension(RestUser(user)): Extension<RestUser>,
+    Path(project_id): Path<String>,
+    Body(body): Body,
+) -> Answer {
+    let args: UpdateProject = merged("project_id", &project_id, body)?;
+    let (pool, columns, default) = (&state.pool, &state.columns, &state.default_capabilities);
+    Ok(Json(
+        projects::update(pool, columns, default, &user, CHANNEL, &args).await?,
+    ))
 }

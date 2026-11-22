@@ -83,8 +83,9 @@ export function measure() {
 /**
  * Sets one piece of state: a component's setup state (`target` is its file
  * name, such as `ReportsOverview.vue`) or a Pinia store's (`store:<id>`). A
- * value of `'$task'` or `'$today'`, also as an object's field, becomes the
- * first task's id or today's date. Returns 'ok', or why it could not.
+ * value of `'$task'`, `'$project'` or `'$today'`, also as an object's field,
+ * becomes the first task's id, the first real project's id (not a client's
+ * no-project one) or today's date. Returns 'ok', or why it could not.
  */
 export function setState({ target, key, value }) {
   const app = document.querySelector('#app').__vue_app__
@@ -92,9 +93,11 @@ export function setState({ target, key, value }) {
   const resolve = (v) =>
     v === '$task'
       ? [...stores.get('tasks').lookup.values()][0]?.id
-      : v === '$today'
-        ? new Date().toLocaleDateString('sv')
-        : v
+      : v === '$project'
+        ? [...stores.get('projects').lookup.values()].find((p) => !p.id.endsWith(':no-project'))?.id
+        : v === '$today'
+          ? new Date().toLocaleDateString('sv')
+          : v
   const resolved = Array.isArray(value)
     ? value.map(resolve)
     : value && typeof value === 'object'
@@ -133,7 +136,8 @@ export function setState({ target, key, value }) {
  * Controls that lie on top of each other in the bars, setting rows and rows
  * of buttons, or that stick out of their row: an item squeezed out of its
  * place slides under its neighbour or past the card's edge without ever
- * leaving the screen, so `measure` does not see it.
+ * leaving the screen, so `measure` does not see it. Also pills of uneven
+ * height in a row of pills.
  */
 export function overlaps() {
   const SCOPES = '.titlebar, .statusbar, .setting-row, .actions'
@@ -183,6 +187,33 @@ export function overlaps() {
         const h = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top)
         if (w > 2 && h > 2) found.push(`${describe(a)} over ${describe(b)} (${Math.round(w)} px)`)
       }
+  }
+  // A row of pills reads as one strip only when every pill, pencil and the
+  // filter in it are equally tall.
+  for (const row of document.querySelectorAll('.tabs')) {
+    const pills = [...row.querySelectorAll('.tab, .tab-edit, .tab-add, .filter-box')]
+    const heights = pills
+      .map((el) => Math.round(el.getBoundingClientRect().height))
+      .filter((h) => h > 0)
+    if (Math.max(...heights) - Math.min(...heights) > 0)
+      found.push(`.tabs: pills of different heights (${[...new Set(heights)].join(', ')} px)`)
+    // on a phone they keep to one line, which scrolls sideways
+    if (
+      window.innerWidth <= 640 &&
+      new Set(pills.map((el) => Math.round(el.getBoundingClientRect().top))).size > 1
+    )
+      found.push('.tabs: pills wrap onto more than one line')
+    // and every two neighbours on a line are as far apart as the lines are;
+    // the filter is pushed to the line's end, so it is left out
+    const boxes = pills
+      .filter((el) => !el.classList.contains('filter-box'))
+      .map((el) => el.getBoundingClientRect())
+    const gaps = new Set()
+    for (let i = 1; i < boxes.length; i++) {
+      const [a, b] = [boxes[i - 1], boxes[i]]
+      gaps.add(Math.round(b.top === a.top ? b.left - a.right : b.top - a.bottom))
+    }
+    if (gaps.size > 1) found.push(`.tabs: uneven space between pills (${[...gaps].join(', ')} px)`)
   }
   return found.slice(0, 5)
 }

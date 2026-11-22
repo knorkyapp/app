@@ -12,6 +12,7 @@ import { useEntriesStore } from '@/stores/entries'
 import { useClientsStore } from '@/stores/clients'
 import { useWorkspacesStore } from '@/stores/workspaces'
 import { useViewStore } from '@/stores/view'
+import { useSettingsStore } from '@/stores/settings'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
 import ProjectModal from '@/components/ProjectModal.vue'
 import TaskModal from '@/components/TaskModal.vue'
@@ -52,6 +53,7 @@ const entries = useEntriesStore()
 const clients = useClientsStore()
 const workspaces = useWorkspacesStore()
 const view = useViewStore()
+const settings = useSettingsStore()
 const { t } = useI18n()
 const router = useRouter()
 const newLoose = useNewLooseProject()
@@ -169,6 +171,8 @@ const actions = useTaskTimerActions()
 provideTaskList({
   ...actions,
   ...useTaskDrag(),
+  // a drag sets a task's own place, which only the own order shows
+  canDrag: computed(() => settings.taskSort === 'own'),
   rename: (task: Task, title: string) => void tasks.update({ ...task, title }, task),
   info: (task: Task) => (infoTaskId.value = task.id),
   editTime: (task: Task) => (editTimeTaskId.value = task.id),
@@ -272,6 +276,22 @@ useTaskListKeys(pageEl)
       </p>
       <p v-else-if="groups.length === 0" class="card muted">{{ $t('tasks.noTasksInView') }}</p>
 
+      <p
+        v-if="settings.taskSort !== 'own' && groups.length > 0"
+        class="sorted-hint muted"
+        data-test="task-sorted-hint"
+      >
+        {{ $t('tasks.sortedHint', { sort: $t(`tasks.sort.${settings.taskSort}`) }) }}
+        <BaseButton
+          variant="ghost"
+          size="sm"
+          data-test="task-sort-own"
+          @click="settings.taskSort = 'own'"
+        >
+          {{ $t('tasks.sortOwnOrder') }}
+        </BaseButton>
+      </p>
+
       <ProjectTaskGroup
         v-for="g in groups"
         :key="g.project.id"
@@ -324,6 +344,14 @@ useTaskListKeys(pageEl)
 .empty-projects,
 .empty-start {
   align-items: flex-start;
+}
+.sorted-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: 0.85rem;
 }
 .start-actions {
   display: flex;

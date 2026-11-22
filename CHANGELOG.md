@@ -5,6 +5,16 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+- The task list can be sorted by due date, last worked, newest first or
+  title, and grouped by last worked, by due date or not at all. The new
+  button at the end of the project pills sets both, and your choice follows
+  you to every device.
+- A new API key can be read only: scripts with it, such as a dashboard, can
+  read your data but change nothing. The list of keys marks such keys.
+- A task's details show your time next to the coding agents' time on it, as
+  bars, this month and in total, with how much the agents did against you
+  ("agents 3.2× your time"). Each agent's tokens and estimated price are
+  listed under the bars.
 - The "Edit time" window shows the time you worked on the task today in its
   field again, instead of always 0.
 - A group's head that you tick off while its sub-tasks are still open now

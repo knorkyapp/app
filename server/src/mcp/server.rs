@@ -45,9 +45,9 @@ pub fn user(ctx: &RequestContext<RoleServer>) -> Result<String, McpError> {
 }
 
 /// One tool's work: its JSON answer, or why not.
-type Outcome = Result<Value, OpError>;
+pub(super) type Outcome = Result<Value, OpError>;
 
-fn respond(outcome: Outcome) -> Result<CallToolResult, McpError> {
+pub(super) fn respond(outcome: Outcome) -> Result<CallToolResult, McpError> {
     match outcome {
         Ok(value) => answer::ok(value),
         Err(err) => answer::fail(err),
@@ -656,7 +656,7 @@ impl Tools {
 impl Tools {
     /// The verified caller, if their plan has the `api` feature; otherwise
     /// the tool's answer saying why not.
-    async fn caller(
+    pub(super) async fn caller(
         &self,
         ctx: &RequestContext<RoleServer>,
     ) -> Result<String, Result<CallToolResult, McpError>> {
@@ -670,7 +670,7 @@ impl Tools {
 
 const INSTRUCTIONS: &str = "Time tracking and to-dos: clients and their monthly goals, projects, tasks and their linked issues, timers, breaks, tracked time and its corrections, earnings and invoices, and the working days of the signed-in user. A task is timed (it holds tracked time) or a to-do (a checklist item without time, ticked off with set_task_done); its type is set when it is created and never changes. Any task may have a due date: a day (YYYY-MM-DD) in the user's calendar, without a time. Ids come from the list tools. Times are ISO 8601; durations are given in minutes and as h:mm, money in cents of the client's currency.";
 
-#[tool_handler]
+#[tool_handler(router = Self::all_tools())]
 #[prompt_handler]
 impl ServerHandler for Tools {
     fn get_info(&self) -> ServerConfig {

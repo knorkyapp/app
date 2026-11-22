@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use serde_json::{json, Value};
 use sqlx::PgPool;
 
-use super::args::{ListClients, ListProjects, ListTasks};
+use super::args::{GetTask, ListClients, ListProjects, ListTasks};
 use super::clock::{self, hm, minutes};
 use super::error::OpError;
 use super::reads::{self, TaskFilter};
@@ -15,6 +15,8 @@ use crate::task_types;
 /// The most tasks `list_tasks` returns, and how many when not told.
 const TASK_LIMIT_MAX: i64 = 200;
 const TASK_LIMIT_DEFAULT: i64 = 50;
+/// The orders `list_tasks` knows; the first is the default.
+const TASK_SORTS: [&str; 5] = ["own", "due", "last_worked", "created", "title"];
 
 /// `list_tasks`'s filter from its arguments, refusing invalid values
 /// before any query.
@@ -41,6 +43,12 @@ fn task_filter(args: ListTasks) -> Result<TaskFilter, OpError> {
         .as_deref()
         .map(tasks::valid_due_date)
         .transpose()?;
+    let sort = args.sort.unwrap_or_else(|| TASK_SORTS[0].to_string());
+    if !TASK_SORTS.contains(&sort.as_str()) {
+        return Err(OpError::Refused(
+            "sort must be own, due, last_worked, created or title.".to_string(),
+        ));
+    }
     let limit = args.limit.unwrap_or(TASK_LIMIT_DEFAULT);
     if !(1..=TASK_LIMIT_MAX).contains(&limit) {
         return Err(OpError::Refused(format!(
@@ -54,6 +62,7 @@ fn task_filter(args: ListTasks) -> Result<TaskFilter, OpError> {
         issue: args.issue.filter(|i| !i.trim().is_empty()),
         task_type: args.task_type,
         due_by,
+        sort,
         limit,
     })
 }
@@ -81,18 +90,52 @@ pub async fn tasks(pool: &PgPool, user: &str, args: ListTasks) -> Result<Value, 
     for link in reads::links(pool, user, &ids).await? {
         links.entry(link.task_id.clone()).or_default().push(link);
     }
+    let mut tags: HashMap<String, Vec<reads::TaskTagRow>> = HashMap::new();
+    for tag in reads::task_tags(pool, user, &ids).await? {
+        tags.entry(tag.task_id.clone()).or_default().push(tag);
+    }
     let rows: Vec<Value> = rows
         .into_iter()
         .map(|row| {
-            let ms = row.finished_ms + running.get(&row.id).copied().unwrap_or(0);
-            let mut out = json!(row);
-            out["tracked_minutes"] = json!(minutes(ms));
-            // to the second: a client that counts on between reads stays exact
-            out["tracked_seconds"] = json!(ms / 1000);
-            out["tracked_hm"] = json!(hm(ms));
-            out["links"] = json!(links.remove(&row.id).unwrap_or_default());
-            out
+            let own_links = links.remove(&row.id).unwrap_or_default();
+            let own_tags = tags.remove(&row.id).unwrap_or_default();
+            task_json(row, &running, own_links, own_tags)
         })
         .collect();
     Ok(json!(rows))
+}
+
+/// One task as `list_tasks` lists it, with its tracked time, links and tags.
+fn task_json(
+    row: reads::TaskRow,
+    running: &HashMap<String, i64>,
+    links: Vec<reads::LinkRow>,
+    tags: Vec<reads::TaskTagRow>,
+) -> Value {
+    let ms = row.finished_ms + running.get(&row.id).copied().unwrap_or(0);
+    let mut out = json!(row);
+    out["tracked_minutes"] = json!(minutes(ms));
+    // to the second: a client that counts on between reads stays exact
+    out["tracked_seconds"] = json!(ms / 1000);
+    out["tracked_hm"] = json!(hm(ms));
+    out["links"] = json!(links);
+    out["tags"] = json!(tags);
+    out
+}
+
+/// One task as `list_tasks` lists it, and its notes.
+pub async fn task(pool: &PgPool, user: &str, args: GetTask) -> Result<Value, OpError> {
+    let row = reads::task(pool, user, &args.task_id)
+        .await?
+        .ok_or(OpError::NotFound("task"))?;
+    let notes = reads::task_notes(pool, user, &row.id)
+        .await?
+        .unwrap_or_default();
+    let running = reads::running_credit(pool, user, clock::now()).await?;
+    let ids = std::slice::from_ref(&row.id);
+    let links = reads::links(pool, user, ids).await?;
+    let tags = reads::task_tags(pool, user, ids).await?;
+    let mut out = task_json(row, &running, links, tags);
+    out["notes"] = json!(notes);
+    Ok(json!({ "task": out }))
 }
