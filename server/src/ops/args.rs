@@ -63,6 +63,34 @@ pub struct CreateTask {
 }
 
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct ListTags {
+    /// Also list archived tags; default false.
+    pub include_archived: Option<bool>,
+    /// Only the tags of this workspace (an id from list_workspaces).
+    pub workspace_id: Option<String>,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct CreateTag {
+    /// The tag's name, 1–200 characters; unique in its workspace, in any
+    /// case, archived tags included.
+    pub name: String,
+    /// Its colour as #rrggbb; default #3257e8.
+    pub color: Option<String>,
+    /// The workspace it belongs to (an id from list_workspaces); needed
+    /// only when the account has several.
+    pub workspace_id: Option<String>,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct TaskTag {
+    /// The task (an id from list_tasks).
+    pub task_id: String,
+    /// The tag (an id from list_tags), of the task's workspace.
+    pub tag_id: String,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
 pub struct GetTask {
     /// The task (an id from list_tasks).
     pub task_id: String,

@@ -12,11 +12,11 @@ use super::auth::RestUser;
 use super::error::RestError;
 use super::extract::{merged, only_known, parse, Body, Query};
 use crate::ops::args::{
-    AddEntryArgs, AgentWorkReport, CreateTask, DeleteEntryArgs, DeleteTask, EndBreak,
-    SetWorkingDay, StartBreak, StartTimer, StopTimer, UpdateEntryArgs,
+    AddEntryArgs, AgentWorkReport, CreateTag, CreateTask, DeleteEntryArgs, DeleteTask, EndBreak,
+    SetWorkingDay, StartBreak, StartTimer, StopTimer, TaskTag, UpdateEntryArgs,
 };
 use crate::ops::channel::Channel;
-use crate::ops::{agent_work, breaks, clock, entries, tasks, timers, workdays};
+use crate::ops::{agent_work, breaks, clock, entries, tags, tasks, timers, workdays};
 use crate::AppState;
 
 type Answer = Result<Json<Value>, RestError>;
@@ -317,4 +317,43 @@ pub async fn record_agent_work(
     )
     .await?;
     Ok(Json(answer))
+}
+
+/// `create_tag`.
+pub async fn create_tag(
+    State(state): State<AppState>,
+    Extension(RestUser(user)): Extension<RestUser>,
+    Body(body): Body,
+) -> Answer {
+    let args: CreateTag = parse(body)?;
+    let (pool, columns, default) = (&state.pool, &state.columns, &state.default_capabilities);
+    Ok(Json(
+        tags::create(pool, columns, default, &user, CHANNEL, &args).await?,
+    ))
+}
+
+/// `tag_task`: `PUT /tasks/{task_id}/tags/{tag_id}`, no body.
+pub async fn tag_task(
+    State(state): State<AppState>,
+    Extension(RestUser(user)): Extension<RestUser>,
+    Path((task_id, tag_id)): Path<(String, String)>,
+) -> Answer {
+    let args = TaskTag { task_id, tag_id };
+    let (pool, columns, default) = (&state.pool, &state.columns, &state.default_capabilities);
+    Ok(Json(
+        tags::tag_task(pool, columns, default, &user, CHANNEL, &args).await?,
+    ))
+}
+
+/// `untag_task`: `DELETE /tasks/{task_id}/tags/{tag_id}`.
+pub async fn untag_task(
+    State(state): State<AppState>,
+    Extension(RestUser(user)): Extension<RestUser>,
+    Path((task_id, tag_id)): Path<(String, String)>,
+) -> Answer {
+    let args = TaskTag { task_id, tag_id };
+    let (pool, columns, default) = (&state.pool, &state.columns, &state.default_capabilities);
+    Ok(Json(
+        tags::untag_task(pool, columns, default, &user, CHANNEL, &args).await?,
+    ))
 }
