@@ -5,8 +5,11 @@ import { useIsPhone } from '@/composables/useIsPhone'
 import WidgetFrame from './WidgetFrame.vue'
 import type { Widget, WidgetLayout } from './widget'
 
-const props = defineProps<{ widgets: Widget[] }>()
-const emit = defineEmits<{ move: [changes: { id: string; layout: WidgetLayout }[]] }>()
+const props = defineProps<{ widgets: Widget[]; removable?: boolean }>()
+const emit = defineEmits<{
+  move: [changes: { id: string; layout: WidgetLayout }[]]
+  remove: [id: string]
+}>()
 const phone = useIsPhone()
 
 const byId = computed(() => new Map(props.widgets.map((w) => [w.id, w])))
@@ -37,7 +40,9 @@ const stacked = computed(() =>
       v-for="w in stacked"
       :key="w.id"
       :widget="w"
+      :removable="removable"
       :style="{ height: `${w.layout.h * 80}px` }"
+      @remove="emit('remove', $event)"
     />
   </div>
   <GridLayout
@@ -50,7 +55,12 @@ const stacked = computed(() =>
     @layout-updated="onLayoutUpdated"
   >
     <template #item="{ item }">
-      <WidgetFrame v-if="byId.get(String(item.i))" :widget="byId.get(String(item.i))!" />
+      <WidgetFrame
+        v-if="byId.get(String(item.i))"
+        :widget="byId.get(String(item.i))!"
+        :removable="removable"
+        @remove="emit('remove', $event)"
+      />
     </template>
   </GridLayout>
 </template>

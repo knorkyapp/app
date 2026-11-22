@@ -54,6 +54,31 @@ is gone from a production build).
 - The dashboard route chunk is about 260 kB gzipped, mostly ECharts; it loads
   only with the page.
 
+## The AI chat (built on the spike)
+
+The dashboard now has a real page, `/dashboard`, and an AI chat in the right
+side panel that writes its widgets. Desktop only, for accounts whose plan has
+the `ai-chat` feature (docs/capabilities.md), and off until turned on in
+Settings → AI assistants.
+
+| Part                                                                      | Where                                                                 |
+| ------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Services (Claude, ChatGPT, Gemini) through the AI SDK, the user's own key | `src/ai/providers.ts`, `src/ai/chatModel.ts`                          |
+| Key in the OS keychain, checked by listing the service's models           | `src/ai/checkKey.ts`, `ProviderToken.vue`                             |
+| The model's tools: list, look up ids, create, change, delete a widget     | `src/ai/widgetTools.ts`                                               |
+| One question: up to ten model steps, refused specs go back to be fixed    | `src/ai/runChat.ts`, `src/ai/aiChatStore.ts`                          |
+| Widgets stored in the synced `dashboard_widgets` table (protocol 15)      | `src/stores/dashboard.ts`, docs/sync.md                               |
+| Panel, settings, page                                                     | `src/components/ai/`, `AiChatSettings.vue`, `src/pages/dashboard.vue` |
+
+- The requests leave from Rust (plugin-http), to the three hosts in
+  `src-tauri/capabilities/default.json` only, and follow no redirect.
+- The model gets the catalog and its JSON Schema, never the user's numbers.
+  It reads client, project and tag names through a tool when it needs them.
+- The conversation lives as long as the window; nothing of it is saved.
+- The AI SDK is in the chat panel's own chunk, loaded when it first opens.
+- The server does not check `ai-chat` on widget uploads: the feature gates
+  the chat, not the table.
+
 ## Not done, for the real build
 
 - Storage, REST and MCP tools, and the `dashboard_rev` signal.

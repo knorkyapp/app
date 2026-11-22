@@ -45,6 +45,59 @@ const en = {
     crashed: 'This widget could not be drawn.',
     devTitle: 'Dashboard (preview)',
   },
+  aiChat: {
+    title: 'AI chat',
+    ask: 'Ask the AI chat',
+    placeholder: 'For example: a bar chart of my hours per client this year',
+    send: 'Send',
+    stop: 'Stop the answer',
+    clear: 'Clear the conversation',
+    empty:
+      'Describe a widget you want on your dashboard. The chat builds it from your tracked time.',
+    thinking: 'Thinking…',
+    answered: 'The AI chat answered.',
+    openDashboard: 'Open the dashboard',
+    role: { user: 'You:', assistant: 'AI chat:', error: 'Error:' },
+    change: {
+      created: 'Added “{title}”',
+      updated: 'Changed “{title}”',
+      deleted: 'Removed “{title}”',
+    },
+    gate: {
+      desktopOnly:
+        'The AI chat is in the desktop app only, because your key stays in its keychain.',
+      notPro: 'The AI chat is part of the Pro plan.',
+      off: 'The AI chat is turned off. Turn it on and add your key in Settings.',
+      openSettings: 'Open AI settings',
+    },
+    errors: {
+      noKey: 'There is no key for this service yet. Add one in Settings → AI assistants.',
+      key: 'The service refused your key. Check it in Settings → AI assistants.',
+      model: 'The service does not know this model. Check its name in Settings → AI assistants.',
+      rateLimit:
+        'The service has too many requests right now, or your credit is used up. Try again later.',
+      service: 'The service has a problem right now. Try again later.',
+      network: 'The service could not be reached. Check your internet connection.',
+      unknown: 'The answer failed. Try again.',
+    },
+    settings: {
+      enabled: 'AI chat',
+      enabledDesc:
+        'A chat in the right sidebar that builds dashboard widgets for you. It sends your questions, and the names of your clients, projects and tags when it needs them, to the AI service you choose, with your own key.',
+      provider: 'AI service',
+      model: 'Model',
+      modelDesc: 'The model name as the service writes it. Leave it empty for the default.',
+      keyDesc:
+        'Your API key from the service. It stays in this computer’s keychain and goes only to that service.',
+    },
+    dashboard: {
+      title: 'Dashboard',
+      empty: 'Your dashboard has no widgets yet. Ask the AI chat to add some.',
+      failed: 'The dashboard could not be read. Restart the app and try again.',
+      openChat: 'Open the AI chat',
+      remove: 'Remove “{title}”',
+    },
+  },
   markdown: {
     // the label on an attachment chip when the author gave no alt text
     image: 'Image',
@@ -1397,6 +1450,7 @@ const en = {
       workspaces: 'Go to Workspaces',
       settings: 'Go to Settings',
       issues: 'Go to Issues',
+      aiChat: 'Open the AI chat',
     },
     keymap: { edit: 'Edit keymap file' },
     app: { quit: `Quit ${APP_NAME}` },
@@ -1754,6 +1808,7 @@ const en = {
       workspace: 'The workspace {name}',
       tag: 'The tag {name}',
       savedView: 'The saved view {name}',
+      dashboardWidget: 'The dashboard widget {name}',
       link: 'The link from task {task} to {source} issue {identifier}',
       linkUnknownTask: 'The link from a task not on this device to {source} issue {identifier}',
       taskTag: 'The tag {tag} on task {task}',
@@ -2023,6 +2078,61 @@ const de: typeof en = {
     invalid: 'Dieses Widget kann nicht angezeigt werden: Seine Beschreibung enthält Fehler.',
     crashed: 'Dieses Widget konnte nicht gezeichnet werden.',
     devTitle: 'Dashboard (Vorschau)',
+  },
+  aiChat: {
+    title: 'KI-Chat',
+    ask: 'Frag den KI-Chat',
+    placeholder: 'Zum Beispiel: ein Balkendiagramm meiner Stunden je Kunde in diesem Jahr',
+    send: 'Senden',
+    stop: 'Antwort abbrechen',
+    clear: 'Unterhaltung löschen',
+    empty: 'Beschreibe ein Widget für dein Dashboard. Der Chat baut es aus deiner erfassten Zeit.',
+    thinking: 'Denkt nach …',
+    answered: 'Der KI-Chat hat geantwortet.',
+    openDashboard: 'Dashboard öffnen',
+    role: { user: 'Du:', assistant: 'KI-Chat:', error: 'Fehler:' },
+    change: {
+      created: '„{title}“ hinzugefügt',
+      updated: '„{title}“ geändert',
+      deleted: '„{title}“ entfernt',
+    },
+    gate: {
+      desktopOnly:
+        'Den KI-Chat gibt es nur in der Desktop-App, weil dein Schlüssel in ihrem Schlüsselbund bleibt.',
+      notPro: 'Der KI-Chat gehört zum Pro-Tarif.',
+      off: 'Der KI-Chat ist ausgeschaltet. Schalte ihn in den Einstellungen ein und hinterlege deinen Schlüssel.',
+      openSettings: 'KI-Einstellungen öffnen',
+    },
+    errors: {
+      noKey:
+        'Für diesen Dienst ist noch kein Schlüssel hinterlegt. Füge einen unter Einstellungen → KI-Assistenten hinzu.',
+      key: 'Der Dienst hat deinen Schlüssel abgelehnt. Prüfe ihn unter Einstellungen → KI-Assistenten.',
+      model:
+        'Der Dienst kennt dieses Modell nicht. Prüfe den Namen unter Einstellungen → KI-Assistenten.',
+      rateLimit:
+        'Der Dienst hat gerade zu viele Anfragen, oder dein Guthaben ist aufgebraucht. Versuch es später noch einmal.',
+      service: 'Der Dienst hat gerade ein Problem. Versuch es später noch einmal.',
+      network: 'Der Dienst ist nicht erreichbar. Prüfe deine Internetverbindung.',
+      unknown: 'Die Antwort ist fehlgeschlagen. Versuch es noch einmal.',
+    },
+    settings: {
+      enabled: 'KI-Chat',
+      enabledDesc:
+        'Ein Chat in der rechten Seitenleiste, der Widgets für dein Dashboard baut. Er schickt deine Fragen und bei Bedarf die Namen deiner Kunden, Projekte und Tags an den KI-Dienst deiner Wahl, mit deinem eigenen Schlüssel.',
+      provider: 'KI-Dienst',
+      model: 'Modell',
+      modelDesc: 'Der Modellname, wie der Dienst ihn schreibt. Leer lassen für den Standard.',
+      keyDesc:
+        'Dein API-Schlüssel des Dienstes. Er bleibt im Schlüsselbund dieses Computers und geht nur an diesen Dienst.',
+    },
+    dashboard: {
+      title: 'Dashboard',
+      empty: 'Dein Dashboard hat noch keine Widgets. Bitte den KI-Chat, welche hinzuzufügen.',
+      failed:
+        'Das Dashboard konnte nicht gelesen werden. Starte die App neu und versuch es noch einmal.',
+      openChat: 'KI-Chat öffnen',
+      remove: '„{title}“ entfernen',
+    },
   },
   markdown: {
     image: 'Bild',
@@ -3390,6 +3500,7 @@ const de: typeof en = {
       workspaces: 'Zu Arbeitsbereichen',
       settings: 'Zu Einstellungen',
       issues: 'Zu Issues',
+      aiChat: 'KI-Chat öffnen',
     },
     keymap: { edit: 'Tastenbelegung bearbeiten' },
     app: { quit: `${APP_NAME} beenden` },
@@ -3755,6 +3866,7 @@ const de: typeof en = {
       workspace: 'Der Arbeitsbereich {name}',
       tag: 'Das Tag {name}',
       savedView: 'Die gespeicherte Ansicht {name}',
+      dashboardWidget: 'Das Dashboard-Widget {name}',
       link: 'Die Verknüpfung der Aufgabe {task} mit {source}-Issue {identifier}',
       linkUnknownTask:
         'Die Verknüpfung einer auf diesem Gerät unbekannten Aufgabe mit {source}-Issue {identifier}',

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { CircleDot, SlidersHorizontal } from '@lucide/vue'
-import { ISSUES_PANEL_ID, REPORT_PANEL_ID } from '@/panels/registry'
+import { CircleDot, SlidersHorizontal, Sparkles } from '@lucide/vue'
+import { AI_CHAT_PANEL_ID, ISSUES_PANEL_ID, REPORT_PANEL_ID } from '@/panels/registry'
+import { useAiChatAvailability } from '@/composables/useAiChatAvailability'
 import { usePanelToggle } from '@/composables/usePanelToggle'
 import BaseButton from '@/components/ui/BaseButton.vue'
 
@@ -9,6 +10,8 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 // They work in the browser too: there the issue trackers are reached through
 // the account.
 const { openPanel, toggle } = usePanelToggle()
+// the AI chat's button only once the account has it and the user turned it on
+const aiChat = useAiChatAvailability()
 </script>
 
 <template>
@@ -36,6 +39,19 @@ const { openPanel, toggle } = usePanelToggle()
       @click="toggle(REPORT_PANEL_ID)"
     >
       <SlidersHorizontal :size="16" />
+    </BaseButton>
+    <BaseButton
+      v-if="aiChat.shown.value"
+      variant="plain"
+      class="pb-item"
+      :class="{ active: openPanel === AI_CHAT_PANEL_ID }"
+      data-test="rightbar-ai-chat"
+      :title="$t('aiChat.title')"
+      :aria-label="$t('aiChat.title')"
+      :aria-pressed="openPanel === AI_CHAT_PANEL_ID"
+      @click="toggle(AI_CHAT_PANEL_ID)"
+    >
+      <Sparkles :size="16" />
     </BaseButton>
   </div>
 </template>

@@ -2,6 +2,8 @@
 import { computed, onErrorCaptured, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { JSONUIProvider, Renderer } from '@json-render/vue'
+import { X } from '@lucide/vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 import { CATALOG_VERSION } from './catalog'
 import { validateSpec } from './catalog/validateSpec'
 import { registry } from './registry'
@@ -9,7 +11,9 @@ import type { Widget } from './widget'
 import { createLogger } from '@/utils/log'
 
 const log = createLogger('dashboard')
-const props = defineProps<{ widget: Widget }>()
+// `removable`: the dashboard page lets the user remove a widget by hand
+const props = defineProps<{ widget: Widget; removable?: boolean }>()
+const emit = defineEmits<{ remove: [id: string] }>()
 const { t } = useI18n()
 
 // A stored widget may come from a newer app, an agent's mistake or an old
@@ -39,7 +43,21 @@ const issues = computed(() => (check.value.ok ? [] : check.value.issues))
 
 <template>
   <section class="card widget" :aria-label="widget.title" data-test="widget">
-    <h2 class="widget-title">{{ widget.title }}</h2>
+    <div class="widget-head">
+      <h2 class="widget-title">{{ widget.title }}</h2>
+      <BaseButton
+        v-if="removable"
+        variant="ghost"
+        size="sm"
+        icon
+        data-test="widget-remove"
+        :title="$t('aiChat.dashboard.remove', { title: widget.title })"
+        :aria-label="$t('aiChat.dashboard.remove', { title: widget.title })"
+        @click="emit('remove', widget.id)"
+      >
+        <X :size="14" />
+      </BaseButton>
+    </div>
     <div class="widget-body">
       <div v-if="problem" class="widget-problem" data-test="widget-problem">
         <p>{{ problem }}</p>
@@ -65,7 +83,18 @@ const issues = computed(() => (check.value.ok ? [] : check.value.issues))
   min-width: 0;
   overflow: hidden;
 }
+.widget-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
 .widget-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   margin: 0;
   font-size: 0.95rem;
   font-weight: 600;
