@@ -46,7 +46,8 @@ function everyTable(db: FakeSyncDb) {
      INSERT INTO breaks (id, start_time, created_at, updated_at) VALUES ('b', '2026-01-01T12:00:00.000Z', ${STAMP});
      INSERT INTO working_days (id, day, working, created_at, updated_at) VALUES ('d', '2026-01-03', 1, ${STAMP});
      INSERT INTO agent_work (id, agent, session_id, day, started_at, last_at, created_at, updated_at) VALUES ('aw:claude-code:2026-01-01:-:s', 'claude-code', 's', '2026-01-01', 'now', 'now', ${STAMP});
-     INSERT INTO account_settings (id, name, value, created_at, updated_at) VALUES ('s', 'breaks_enabled', 'true', ${STAMP});`,
+     INSERT INTO account_settings (id, name, value, created_at, updated_at) VALUES ('s', 'breaks_enabled', 'true', ${STAMP});
+     INSERT INTO dashboard_widgets (id, title, spec, layout, catalog_version, created_at, updated_at) VALUES ('dw', 'Hours', '{}', '{"x":0,"y":0,"w":4,"h":2}', 1, ${STAMP});`,
   )
 }
 
@@ -54,7 +55,7 @@ describe('the back-fill', () => {
   it('queues exactly one back-fill PUT per row, in every table, parents first', async () => {
     const db = await openFakeSyncDb()
     everyTable(db)
-    expect(await queueBackfill(db.sql, db.columns)).toBe(17)
+    expect(await queueBackfill(db.sql, db.columns)).toBe(18)
     const entries = queued(db)
     expect(entries.map((e) => e.type)).toEqual([...SYNCED_TABLES])
     expect(entries.every((e) => e.op === 'PUT' && e.metadata === 'backfill')).toBe(true)

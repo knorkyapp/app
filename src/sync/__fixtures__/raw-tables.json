@@ -596,5 +596,38 @@
     },
     "delete": { "sql": "DELETE FROM account_settings WHERE id = ?", "params": ["Id"] },
     "clear": null
+  },
+  {
+    "name": "dashboard_widgets",
+    "table_name": "dashboard_widgets",
+    "synced_columns": [
+      "title",
+      "spec",
+      "layout",
+      "catalog_version",
+      "created_at",
+      "updated_at",
+      "deleted_at"
+    ],
+    "local_only": false,
+    "insert_only": false,
+    "ignore_empty_update": true,
+    "include_metadata": false,
+    "put": {
+      "sql": "INSERT INTO dashboard_widgets (id, title, spec, layout, catalog_version, created_at, updated_at, deleted_at, _extra) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET title = excluded.title, spec = excluded.spec, layout = excluded.layout, catalog_version = excluded.catalog_version, created_at = excluded.created_at, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at, _extra = excluded._extra",
+      "params": [
+        "Id",
+        { "Column": "title" },
+        { "Column": "spec" },
+        { "Column": "layout" },
+        { "Column": "catalog_version" },
+        { "Column": "created_at" },
+        { "Column": "updated_at" },
+        { "Column": "deleted_at" },
+        "Rest"
+      ]
+    },
+    "delete": { "sql": "DELETE FROM dashboard_widgets WHERE id = ?", "params": ["Id"] },
+    "clear": null
   }
 ]

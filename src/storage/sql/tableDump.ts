@@ -32,6 +32,7 @@ export const DUMP_TABLES = [
   'working_days',
   'agent_work',
   'account_settings',
+  'dashboard_widgets',
 ] as const
 
 export type DumpTable = (typeof DUMP_TABLES)[number]

@@ -17,6 +17,7 @@ import * as taskLinks from './taskLinks'
 import * as tasks from './tasks'
 import * as workingDays from './workingDays'
 import * as accountSettings from './accountSettings'
+import * as dashboardWidgets from './dashboardWidgets'
 import * as workspaces from './workspaces'
 
 /**
@@ -132,6 +133,10 @@ export function createSqlAdapter(
     setWorkingDay: (day, working, minutes) => workingDays.setWorkingDay(ctx, day, working, minutes),
     getAccountSetting: (name) => accountSettings.getAccountSetting(ctx, name),
     setAccountSetting: (name, value) => accountSettings.setAccountSetting(ctx, name, value),
+    listDashboardWidgets: () => dashboardWidgets.listDashboardWidgets(ctx),
+    createDashboardWidget: (input) => dashboardWidgets.createDashboardWidget(ctx, input),
+    updateDashboardWidget: (id, patch) => dashboardWidgets.updateDashboardWidget(ctx, id, patch),
+    deleteDashboardWidget: (id) => dashboardWidgets.deleteDashboardWidget(ctx, id),
 
     search: (query) => search.search(ctx, query),
 

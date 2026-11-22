@@ -66,6 +66,7 @@ import { OWNER_SILENCE_MS } from './sql/entries'
 import { BACKUP_UNAVAILABLE } from './sql/tableDump'
 import { checkMinutes } from './sql/workingDays'
 import { createMemoryTaskFields } from './memoryTaskFields'
+import { createMemoryDashboardWidgets } from './memoryDashboardWidgets'
 import { defaultProjectId } from '@/domain/defaultProject'
 import { DEFAULT_TASK_TYPE, tracksTime } from '@/domain/taskTypes'
 import { TaskHoldsNoTimeError } from './taskTypeErrors'
@@ -279,6 +280,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       : null
   })
   const agentWork = new Map<string, StoredAgentWork>()
+  const dashboardWidgets = createMemoryDashboardWidgets(clock, ids)
 
   const live = <T extends { deletedAt: string | null }>(rows: Iterable<T>): T[] =>
     [...rows].filter((r) => r.deletedAt === null)
@@ -434,6 +436,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
 
   return {
     ...taskFields.methods,
+    ...dashboardWidgets.methods,
 
     // ---- agent work (read only) ----
     async listAgentWork(fromDay: string, toDay: string) {
@@ -1467,6 +1470,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       taskFields.clear()
       agentWork.clear()
       accountSettings.clear()
+      dashboardWidgets.clear()
     },
     // No schema in the in-memory store, so a "rebuild" is equivalent to a wipe.
     async rebuildDatabase() {
@@ -1480,6 +1484,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       taskFields.clear()
       agentWork.clear()
       accountSettings.clear()
+      dashboardWidgets.clear()
     },
 
     // The signed-out web demo keeps nothing, so it has nothing to back up and

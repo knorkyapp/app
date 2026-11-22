@@ -340,6 +340,22 @@ CREATE TABLE IF NOT EXISTS account_settings (
 );
 CREATE INDEX IF NOT EXISTS idx_account_settings_name ON account_settings(name);
 
+-- The dashboard's widgets, which the AI chat builds: one row per widget.
+-- `spec` is the widget's json-render spec as JSON, written against widget
+-- catalog `catalog_version`; `layout` is its place in the grid as JSON
+-- ({x, y, w, h}). One dashboard per account for now, so no parent key.
+CREATE TABLE IF NOT EXISTS dashboard_widgets (
+  id              TEXT PRIMARY KEY,
+  title           TEXT NOT NULL,
+  spec            TEXT NOT NULL,
+  layout          TEXT NOT NULL,
+  catalog_version INTEGER NOT NULL,
+  created_at      TEXT NOT NULL,
+  updated_at      TEXT NOT NULL,
+  deleted_at      TEXT,
+  _extra          TEXT
+);
+
 -- Operations the server refused permanently, recorded before the upload
 -- queue is told to forget them. After that the next checkpoint removes the
 -- change from this device (a rejected insert is deleted, a rejected edit is
