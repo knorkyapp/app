@@ -45,6 +45,7 @@ describe('API keys client', () => {
           expiresAt: null,
           lastUsedAt: '2026-10-27T09:00:00.000Z',
           expired: false,
+          readOnly: false,
         },
       ],
     })
@@ -62,7 +63,11 @@ describe('API keys client', () => {
 
     expect(sent[0].path).toBe('/account/api-keys')
     expect(sent[0].init.method).toBe('POST')
-    expect(JSON.parse(String(sent[0].init.body))).toEqual({ name: 'Zapier', expires_in_days: 90 })
+    expect(JSON.parse(String(sent[0].init.body))).toEqual({
+      name: 'Zapier',
+      expires_in_days: 90,
+      read_only: false,
+    })
     expect(created.key).toBe('kny_secret')
     expect(created.row.id).toBe('k1')
   })
@@ -73,7 +78,22 @@ describe('API keys client', () => {
     expect(JSON.parse(String(sent[0].init.body))).toEqual({
       name: 'Forever',
       expires_in_days: null,
+      read_only: false,
     })
+  })
+
+  it('asks for a read-only key, and reads one back', async () => {
+    const { api, sent } = fakeApi(JSON.stringify({ ...row, read_only: true, key: 'kny_secret' }))
+
+    const created = await createApiKey(api, 'Dashboard', 30, true)
+
+    expect(JSON.parse(String(sent[0].init.body))).toMatchObject({ read_only: true })
+    expect(created.row.readOnly).toBe(true)
+  })
+
+  it('reads a key from an older server without read_only as a full key', async () => {
+    const { api } = fakeApi(JSON.stringify({ keys: [row] }))
+    expect((await listApiKeys(api)).keys[0].readOnly).toBe(false)
   })
 
   it('revokes a key by its id', async () => {

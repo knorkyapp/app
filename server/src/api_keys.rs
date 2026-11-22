@@ -83,6 +83,8 @@ pub struct KeyRow {
     pub expires_at: Option<String>,
     pub last_used_at: Option<String>,
     pub expired: bool,
+    /// Reads only: the REST gate refuses its writes.
+    pub read_only: bool,
 }
 
 /// A key just made: its row and, this once, the key itself.
@@ -96,7 +98,11 @@ pub struct Created {
 /// What a bearer key turned out to be.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Lookup {
-    Valid { user_id: String, id: String },
+    Valid {
+        user_id: String,
+        id: String,
+        read_only: bool,
+    },
     Expired,
     Unknown,
 }
@@ -123,6 +129,7 @@ fn stamp(at: DateTime<Utc>) -> String {
 
 /// The stored times of a key.
 struct Times {
+    read_only: bool,
     created_at: DateTime<Utc>,
     expires_at: Option<DateTime<Utc>>,
     last_used_at: Option<DateTime<Utc>>,
@@ -137,13 +144,14 @@ fn row(id: String, name: String, prefix: String, times: Times, now: DateTime<Utc
         expires_at: times.expires_at.map(stamp),
         last_used_at: times.last_used_at.map(stamp),
         expired: times.expires_at.is_some_and(|at| at <= now),
+        read_only: times.read_only,
     }
 }
 
 /// Whose `key` is, as of `now`; a key at its expiry instant has expired.
 pub async fn lookup(pool: &PgPool, key: &str, now: DateTime<Utc>) -> Result<Lookup, sqlx::Error> {
     let found = sqlx::query!(
-        "SELECT id, user_id, expires_at FROM api_keys WHERE key_hash = $1",
+        "SELECT id, user_id, expires_at, read_only FROM api_keys WHERE key_hash = $1",
         &hash(key)[..],
     )
     .fetch_optional(pool)
@@ -154,6 +162,7 @@ pub async fn lookup(pool: &PgPool, key: &str, now: DateTime<Utc>) -> Result<Look
         Some(found) => Lookup::Valid {
             user_id: found.user_id,
             id: found.id,
+            read_only: found.read_only,
         },
     })
 }
@@ -174,7 +183,7 @@ pub async fn touch(pool: &PgPool, id: &str) -> Result<(), sqlx::Error> {
 pub async fn list(pool: &PgPool, user: &str) -> Result<Vec<KeyRow>, sqlx::Error> {
     let now = Utc::now();
     let rows = sqlx::query!(
-        "SELECT id, name, prefix, created_at, expires_at, last_used_at FROM api_keys \
+        "SELECT id, name, prefix, created_at, expires_at, last_used_at, read_only FROM api_keys \
          WHERE user_id = $1 ORDER BY created_at DESC, id",
         user,
     )
@@ -184,6 +193,7 @@ pub async fn list(pool: &PgPool, user: &str) -> Result<Vec<KeyRow>, sqlx::Error>
         .into_iter()
         .map(|r| {
             let times = Times {
+                read_only: r.read_only,
                 created_at: r.created_at,
                 expires_at: r.expires_at,
                 last_used_at: r.last_used_at,
@@ -194,13 +204,14 @@ pub async fn list(pool: &PgPool, user: &str) -> Result<Vec<KeyRow>, sqlx::Error>
 }
 
 /// Makes a key named `name` for `user`, expiring after `expires_in_days`
-/// (`None`: never). Counts and inserts under a per-account lock, so two
+/// (`None`: never), for reading only when `read_only`. Counts and inserts under a per-account lock, so two
 /// requests at once cannot pass the limit together.
 pub async fn create(
     pool: &PgPool,
     user: &str,
     name: &str,
     expires_in_days: Option<i64>,
+    read_only: bool,
 ) -> Result<Created, CreateError> {
     let key = generate().map_err(CreateError::Random)?;
     let now = Utc::now();
@@ -224,8 +235,8 @@ pub async fn create(
     let id = uuid::Uuid::new_v4().to_string();
     let prefix = prefix_of(&key).to_string();
     let created_at = sqlx::query_scalar!(
-        "INSERT INTO api_keys (id, user_id, name, key_hash, prefix, created_at, expires_at) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING created_at",
+        "INSERT INTO api_keys (id, user_id, name, key_hash, prefix, created_at, expires_at, read_only) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING created_at",
         id,
         user,
         name,
@@ -233,11 +244,13 @@ pub async fn create(
         prefix,
         now,
         expires_at,
+        read_only,
     )
     .fetch_one(&mut *tx)
     .await?;
     tx.commit().await?;
     let times = Times {
+        read_only,
         created_at,
         expires_at,
         last_used_at: None,

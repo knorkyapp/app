@@ -18,6 +18,8 @@ export interface ApiKey {
   expiresAt: string | null
   lastUsedAt: string | null
   expired: boolean
+  /** It may only read: the REST API refuses its writes. */
+  readOnly: boolean
 }
 
 export interface ApiKeyList {
@@ -37,6 +39,8 @@ interface KeyRow {
   expires_at: string | null
   last_used_at: string | null
   expired: boolean
+  /** Missing from a server older than read-only keys: a full key. */
+  read_only?: boolean
 }
 
 const PATH = '/account/api-keys'
@@ -50,6 +54,7 @@ function fromRow(row: KeyRow): ApiKey {
     expiresAt: row.expires_at,
     lastUsedAt: row.last_used_at,
     expired: row.expired,
+    readOnly: row.read_only ?? false,
   }
 }
 
@@ -60,17 +65,18 @@ export async function listApiKeys(api: AccountApi): Promise<ApiKeyList> {
   return { keys: answer.keys.map(fromRow), apiUrl: answer.api_url ?? null }
 }
 
-/** Makes a key; `key` is the only time it is shown. */
+/** Makes a key, for reading only when `readOnly`; `key` is the only time it is shown. */
 export async function createApiKey(
   api: AccountApi,
   name: string,
   expiresInDays: ExpiryDays,
+  readOnly = false,
 ): Promise<{ key: string; row: ApiKey }> {
   const answer = parse<KeyRow & { key: string }>(
     await api.send(PATH, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, expires_in_days: expiresInDays }),
+      body: JSON.stringify({ name, expires_in_days: expiresInDays, read_only: readOnly }),
     }),
   )
   return { key: answer.key, row: fromRow(answer) }

@@ -5,6 +5,8 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+- A new API key can be read only: scripts with it, such as a dashboard, can
+  read your data but change nothing. The list of keys marks such keys.
 - A task's details show your time next to the coding agents' time on it, as
   bars, this month and in total, with how much the agents did against you
   ("agents 3.2× your time"). Each agent's tokens and estimated price are

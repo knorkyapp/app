@@ -23,10 +23,10 @@ const revokeError = ref<string | null>(null)
 
 const openapiUrl = computed(() => (apiUrl.value ? `${apiUrl.value}/openapi.json` : null))
 
-async function create(name: string, days: ExpiryDays): Promise<void> {
+async function create(name: string, days: ExpiryDays, readOnly: boolean): Promise<void> {
   createError.value = null
   try {
-    await api.create(name, days)
+    await api.create(name, days, readOnly)
   } catch (err) {
     const tooMany = err instanceof ApiError && err.status === 409
     createError.value = t(tooMany ? 'settings.apiKeys.tooMany' : 'settings.apiKeys.createFailed')
@@ -85,6 +85,9 @@ onMounted(api.load)
           <div class="info">
             <strong>{{ key.name }}</strong>
             <code>kny_{{ key.prefix }}…</code>
+            <span v-if="key.readOnly" class="badge" data-test="api-key-read-only">
+              {{ $t('settings.apiKeys.readOnlyBadge') }}
+            </span>
             <ApiKeyMeta :api-key="key" />
           </div>
           <BaseButton :disabled="busy" data-test="api-key-revoke" @click="revoking = key">
@@ -164,6 +167,13 @@ code {
 }
 .info strong {
   overflow-wrap: anywhere;
+}
+.badge {
+  padding: 0 var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 0.75rem;
+  white-space: nowrap;
 }
 .row button {
   flex: none;
