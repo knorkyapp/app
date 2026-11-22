@@ -44,6 +44,7 @@ pub async fn set(
     let day = parsed.to_string();
     let flag = i64::from(working);
     let mut tx = pool.begin().await?;
+    let mut writer = Writer::open(&mut tx, user, channel, columns, default).await?;
     let rows = sqlx::query!(
         "SELECT id, working, minutes FROM working_days
          WHERE user_id = $1 AND day = $2 AND deleted_at IS NULL
@@ -65,7 +66,6 @@ pub async fn set(
         |r| (r.working != 0, r.minutes),
     );
     let stamp = iso(clock::now());
-    let mut writer = Writer::new(user, channel, columns, default);
     if rows.is_empty() {
         let data = json!({"day": day, "working": flag, "minutes": minutes,
                           "created_at": stamp, "updated_at": stamp, "deleted_at": null});

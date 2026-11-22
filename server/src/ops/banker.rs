@@ -101,8 +101,8 @@ pub async fn bank_user(
     now: DateTime<Utc>,
 ) -> Result<(), BankError> {
     let mut tx = pool.begin().await?;
+    let mut writer = Writer::open(&mut tx, user, channel, columns, default).await?;
     let running = lock_running(&mut tx, user).await?;
-    let mut writer = Writer::new(user, channel, columns, default);
     bank_own(&mut tx, &mut writer, &running, now).await?;
     tx.commit().await?;
     Ok(())

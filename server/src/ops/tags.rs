@@ -53,6 +53,7 @@ pub async fn create(
     let name = valid_name(&args.name, "tag")?;
     let color = valid_color(args.color.as_deref())?;
     let mut tx = pool.begin().await?;
+    let mut writer = Writer::open(&mut tx, user, channel, columns, default).await?;
     let workspace = workspace_for(&mut *tx, user, args.workspace_id.as_deref()).await?;
     let taken = sqlx::query_scalar!(
         r#"SELECT EXISTS (SELECT 1 FROM tags
@@ -71,7 +72,6 @@ pub async fn create(
     }
     let id = new_id();
     let now = iso(Utc::now());
-    let mut writer = Writer::new(user, channel, columns, default);
     writer
         .put(
             &mut tx,
@@ -142,6 +142,7 @@ pub async fn tag_task(
     args: &TaskTag,
 ) -> Result<Value, OpError> {
     let mut tx = pool.begin().await?;
+    let mut writer = Writer::open(&mut tx, user, channel, columns, default).await?;
     let (task, tag) = task_and_tag(&mut tx, user, args).await?;
     if tag.archived {
         return Err(OpError::Refused(
@@ -157,7 +158,6 @@ pub async fn tag_task(
     .fetch_one(&mut *tx)
     .await?;
     if !has {
-        let mut writer = Writer::new(user, channel, columns, default);
         writer
             .put(
                 &mut tx,
@@ -181,6 +181,7 @@ pub async fn untag_task(
     args: &TaskTag,
 ) -> Result<Value, OpError> {
     let mut tx = pool.begin().await?;
+    let mut writer = Writer::open(&mut tx, user, channel, columns, default).await?;
     let (task, tag) = task_and_tag(&mut tx, user, args).await?;
     let id = pair_id(&task.id, &tag.id);
     let has = sqlx::query_scalar!(
@@ -191,7 +192,6 @@ pub async fn untag_task(
     .fetch_one(&mut *tx)
     .await?;
     if has {
-        let mut writer = Writer::new(user, channel, columns, default);
         writer.delete(&mut tx, "task_tags", &id).await?;
     }
     tx.commit().await?;

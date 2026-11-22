@@ -61,10 +61,10 @@ pub async fn create(
     let rate = args.hourly_rate_cents.map(valid_rate).transpose()?;
     let currency = valid_currency(args.currency.as_deref())?;
     let mut tx = pool.begin().await?;
+    let mut writer = Writer::open(&mut tx, user, channel, columns, default).await?;
     let workspace = workspace_for(&mut *tx, user, args.workspace_id.as_deref()).await?;
     let id = new_id();
     let now = iso(Utc::now());
-    let mut writer = Writer::new(user, channel, columns, default);
     writer
         .put(
             &mut tx,
@@ -118,10 +118,10 @@ pub async fn update(
 ) -> Result<Value, OpError> {
     let mut set = client_patch(args)?;
     let mut tx = pool.begin().await?;
+    let mut writer = Writer::open(&mut tx, user, channel, columns, default).await?;
     // refused as not found before any write, also for another user's id
     client_json(&mut tx, user, &args.client_id).await?;
     set.insert("updated_at".into(), json!(iso(Utc::now())));
-    let mut writer = Writer::new(user, channel, columns, default);
     writer
         .patch(&mut tx, "clients", &args.client_id, Value::Object(set))
         .await?;
