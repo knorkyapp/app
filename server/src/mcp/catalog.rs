@@ -11,7 +11,7 @@ use rmcp::{tool, tool_router, ErrorData as McpError, RoleServer};
 use super::server::{respond, Tools};
 use crate::ops::args::*;
 use crate::ops::channel::Channel;
-use crate::ops::{catalog, clients, lists, tags, tasks};
+use crate::ops::{catalog, clients, lists, projects, tags, tasks};
 
 impl Tools {
     /// Every tool: the time tools and the catalog's.
@@ -245,6 +245,68 @@ impl Tools {
         };
         respond(
             clients::update(
+                &self.pool,
+                &self.columns,
+                &self.default_capabilities,
+                &user,
+                Channel::Assistant,
+                &args,
+            )
+            .await,
+        )
+    }
+
+    #[tool(
+        description = "Create a project: name, and optionally client_id, color, hourly_rate_cents and default_task_type (timed or todo). With a client it goes in the client's workspace. The plan's limit on projects applies.",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = false,
+            open_world_hint = false
+        )
+    )]
+    async fn create_project(
+        &self,
+        Parameters(args): Parameters<CreateProject>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        let user = match self.caller(&ctx).await {
+            Ok(user) => user,
+            Err(answer) => return answer,
+        };
+        respond(
+            projects::create(
+                &self.pool,
+                &self.columns,
+                &self.default_capabilities,
+                &user,
+                Channel::Assistant,
+                &args,
+            )
+            .await,
+        )
+    }
+
+    #[tool(
+        description = "Change a project: any of name, color, client_id (a client of the same workspace; null takes it off its client), hourly_rate_cents (null clears it), default_task_type, archived. What is left out stays as it is.",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn update_project(
+        &self,
+        Parameters(args): Parameters<UpdateProject>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        let user = match self.caller(&ctx).await {
+            Ok(user) => user,
+            Err(answer) => return answer,
+        };
+        respond(
+            projects::update(
                 &self.pool,
                 &self.columns,
                 &self.default_capabilities,

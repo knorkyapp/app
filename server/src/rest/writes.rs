@@ -12,12 +12,14 @@ use super::auth::RestUser;
 use super::error::RestError;
 use super::extract::{merged, only_known, parse, Body, Query};
 use crate::ops::args::{
-    AddEntryArgs, AgentWorkReport, CreateClient, CreateTag, CreateTask, DeleteEntryArgs,
-    DeleteTask, EndBreak, SetWorkingDay, StartBreak, StartTimer, StopTimer, TaskTag, UpdateClient,
-    UpdateEntryArgs,
+    AddEntryArgs, AgentWorkReport, CreateClient, CreateProject, CreateTag, CreateTask,
+    DeleteEntryArgs, DeleteTask, EndBreak, SetWorkingDay, StartBreak, StartTimer, StopTimer,
+    TaskTag, UpdateClient, UpdateEntryArgs, UpdateProject,
 };
 use crate::ops::channel::Channel;
-use crate::ops::{agent_work, breaks, clients, clock, entries, tags, tasks, timers, workdays};
+use crate::ops::{
+    agent_work, breaks, clients, clock, entries, projects, tags, tasks, timers, workdays,
+};
 use crate::AppState;
 
 type Answer = Result<Json<Value>, RestError>;
@@ -383,5 +385,32 @@ pub async fn update_client(
     let (pool, columns, default) = (&state.pool, &state.columns, &state.default_capabilities);
     Ok(Json(
         clients::update(pool, columns, default, &user, CHANNEL, &args).await?,
+    ))
+}
+
+/// `create_project`.
+pub async fn create_project(
+    State(state): State<AppState>,
+    Extension(RestUser(user)): Extension<RestUser>,
+    Body(body): Body,
+) -> Answer {
+    let args: CreateProject = parse(body)?;
+    let (pool, columns, default) = (&state.pool, &state.columns, &state.default_capabilities);
+    Ok(Json(
+        projects::create(pool, columns, default, &user, CHANNEL, &args).await?,
+    ))
+}
+
+/// `update_project`: the project's id comes from the path.
+pub async fn update_project(
+    State(state): State<AppState>,
+    Extension(RestUser(user)): Extension<RestUser>,
+    Path(project_id): Path<String>,
+    Body(body): Body,
+) -> Answer {
+    let args: UpdateProject = merged("project_id", &project_id, body)?;
+    let (pool, columns, default) = (&state.pool, &state.columns, &state.default_capabilities);
+    Ok(Json(
+        projects::update(pool, columns, default, &user, CHANNEL, &args).await?,
     ))
 }

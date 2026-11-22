@@ -48,6 +48,8 @@ there. The parameter names and rules are those of the MCP tools.
 | `POST /clients`                                   | a new client (`name`, `color`, `hourly_rate_cents`, `currency`, `workspace_id`); the plan's limit on clients applies                         |
 | `PATCH /clients/{client_id}`                      | change a client (`name`, `color`, `hourly_rate_cents`, `null` clears it, `currency`, `archived`)                                             |
 | `GET /projects`                                   | the projects (`client_id`, `include_archived`)                                                                                               |
+| `POST /projects`                                  | a new project (`name`, `client_id`, `color`, `hourly_rate_cents`, `default_task_type`, `workspace_id`); the plan's limit on projects applies |
+| `PATCH /projects/{project_id}`                    | change a project (`name`, `color`, `client_id`, `hourly_rate_cents`, `default_task_type`, `archived`; `null` clears the client or the rate)  |
 | `GET /tags` / `POST /tags`                        | the tags (`include_archived`, `workspace_id`) / a new tag (`name`, `color`, `workspace_id`)                                                  |
 | `GET /tasks`                                      | tasks (`project_id`, `status`, `search`, `issue`, `task_type`, `due_by`, `limit`)                                                            |
 | `POST /tasks`                                     | a new task or to-do (`project_id`, `title`, `notes`, `link`, `task_type`, `due_date`)                                                        |
