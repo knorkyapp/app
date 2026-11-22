@@ -56,7 +56,7 @@ there. The parameter names and rules are those of the MCP tools.
 | `POST /projects`                                  | a new project (`name`, `client_id`, `color`, `hourly_rate_cents`, `default_task_type`, `workspace_id`); the plan's limit on projects applies |
 | `PATCH /projects/{project_id}`                    | change a project (`name`, `color`, `client_id`, `hourly_rate_cents`, `default_task_type`, `archived`; `null` clears the client or the rate)  |
 | `GET /tags` / `POST /tags`                        | the tags (`include_archived`, `workspace_id`) / a new tag (`name`, `color`, `workspace_id`)                                                  |
-| `GET /tasks`                                      | tasks (`project_id`, `status`, `search`, `issue`, `task_type`, `due_by`, `limit`)                                                            |
+| `GET /tasks`                                      | tasks (`project_id`, `status`, `search`, `issue`, `task_type`, `due_by`, `sort`, `limit`)                                                    |
 | `POST /tasks`                                     | a new task or to-do (`project_id`, `title`, `notes`, `link`, `task_type`, `due_date`)                                                        |
 | `GET /tasks/{task_id}`                            | one task, with its notes                                                                                                                     |
 | `PUT /tasks/{task_id}/tags/{tag_id}` / `DELETE …` | put a tag on a task / take it off                                                                                                            |
@@ -170,6 +170,9 @@ status and `{"error": "<a sentence>"}`:
   never changed later. Time on a to-do is refused.
 - `due_date` is a day, `YYYY-MM-DD`, in your own calendar, with no time of day.
   `GET /tasks?due_by=<today>` answers what is overdue or due today.
+- `GET /tasks?sort=` takes the orders the app's task list offers: `own` (the
+  default), `due` (soonest first, tasks without a date last), `last_worked`,
+  `created` (newest first) or `title` (A–Z).
 
 ## Running your own server
 

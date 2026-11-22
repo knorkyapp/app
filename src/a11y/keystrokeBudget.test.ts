@@ -72,7 +72,7 @@ describe('keystroke budget: start a task from the palette', () => {
     const ui = useUiStore()
     const commands = createCommands({
       router,
-      settings: { sidebarCollapsed: false },
+      settings: { sidebarCollapsed: false, taskSort: 'own', taskGrouping: 'lastWorked' },
       ui,
       timerControls: { toggle: vi.fn(), stopAll: vi.fn(), startPrevious: vi.fn() },
       breaks: { toggle: vi.fn() },

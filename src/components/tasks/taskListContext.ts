@@ -12,6 +12,8 @@ export interface TaskListContext {
   parallel: Ref<boolean>
   isRunning(taskId: string): boolean
   totalMs(taskId: string): number
+  /** Dragging sets a task's place: only while the list is in its own order. */
+  canDrag: Ref<boolean>
   draggingId: Ref<string | null>
   dragOverId: Ref<string | null>
   dragZone: Ref<DropZone>

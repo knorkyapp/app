@@ -1,6 +1,7 @@
 import type { useUiStore } from '@/stores/ui'
 import type { KnownCommands } from './schema'
 import { createLogger } from '@/utils/log'
+import { TASK_GROUPINGS, TASK_SORTS, type TaskGrouping, type TaskSort } from '@/utils/taskOrder'
 
 const log = createLogger('keymap')
 
@@ -23,7 +24,7 @@ export interface Command {
 
 export interface CommandDeps {
   router: { push(path: string): unknown }
-  settings: { sidebarCollapsed: boolean }
+  settings: { sidebarCollapsed: boolean; taskSort: TaskSort; taskGrouping: TaskGrouping }
   ui: ReturnType<typeof useUiStore>
   timerControls: {
     toggle(): Promise<void>
@@ -94,6 +95,17 @@ export function createCommands(deps: CommandDeps): Map<string, Command> {
     define('sidebar.toggle', () => {
       deps.settings.sidebarCollapsed = !deps.settings.sidebarCollapsed
     }),
+    // the task list's order and headings, as the sort menu sets them
+    ...TASK_SORTS.map((sort) =>
+      define(`tasks.sort.${sort}`, () => {
+        deps.settings.taskSort = sort
+      }),
+    ),
+    ...TASK_GROUPINGS.map((grouping) =>
+      define(`tasks.group.${grouping}`, () => {
+        deps.settings.taskGrouping = grouping
+      }),
+    ),
     ...Object.entries(NAV_ROUTES).map(([id, path]) =>
       define(id, () => {
         deps.router.push(path)
