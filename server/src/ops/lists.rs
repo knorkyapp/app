@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use serde_json::{json, Value};
 use sqlx::PgPool;
 
-use super::args::{ListClients, ListProjects, ListTasks};
+use super::args::{GetTask, ListClients, ListProjects, ListTasks};
 use super::clock::{self, hm, minutes};
 use super::error::OpError;
 use super::reads::{self, TaskFilter};
@@ -81,18 +81,52 @@ pub async fn tasks(pool: &PgPool, user: &str, args: ListTasks) -> Result<Value, 
     for link in reads::links(pool, user, &ids).await? {
         links.entry(link.task_id.clone()).or_default().push(link);
     }
+    let mut tags: HashMap<String, Vec<reads::TaskTagRow>> = HashMap::new();
+    for tag in reads::task_tags(pool, user, &ids).await? {
+        tags.entry(tag.task_id.clone()).or_default().push(tag);
+    }
     let rows: Vec<Value> = rows
         .into_iter()
         .map(|row| {
-            let ms = row.finished_ms + running.get(&row.id).copied().unwrap_or(0);
-            let mut out = json!(row);
-            out["tracked_minutes"] = json!(minutes(ms));
-            // to the second: a client that counts on between reads stays exact
-            out["tracked_seconds"] = json!(ms / 1000);
-            out["tracked_hm"] = json!(hm(ms));
-            out["links"] = json!(links.remove(&row.id).unwrap_or_default());
-            out
+            let own_links = links.remove(&row.id).unwrap_or_default();
+            let own_tags = tags.remove(&row.id).unwrap_or_default();
+            task_json(row, &running, own_links, own_tags)
         })
         .collect();
     Ok(json!(rows))
+}
+
+/// One task as `list_tasks` lists it, with its tracked time, links and tags.
+fn task_json(
+    row: reads::TaskRow,
+    running: &HashMap<String, i64>,
+    links: Vec<reads::LinkRow>,
+    tags: Vec<reads::TaskTagRow>,
+) -> Value {
+    let ms = row.finished_ms + running.get(&row.id).copied().unwrap_or(0);
+    let mut out = json!(row);
+    out["tracked_minutes"] = json!(minutes(ms));
+    // to the second: a client that counts on between reads stays exact
+    out["tracked_seconds"] = json!(ms / 1000);
+    out["tracked_hm"] = json!(hm(ms));
+    out["links"] = json!(links);
+    out["tags"] = json!(tags);
+    out
+}
+
+/// One task as `list_tasks` lists it, and its notes.
+pub async fn task(pool: &PgPool, user: &str, args: GetTask) -> Result<Value, OpError> {
+    let row = reads::task(pool, user, &args.task_id)
+        .await?
+        .ok_or(OpError::NotFound("task"))?;
+    let notes = reads::task_notes(pool, user, &row.id)
+        .await?
+        .unwrap_or_default();
+    let running = reads::running_credit(pool, user, clock::now()).await?;
+    let ids = std::slice::from_ref(&row.id);
+    let links = reads::links(pool, user, ids).await?;
+    let tags = reads::task_tags(pool, user, ids).await?;
+    let mut out = task_json(row, &running, links, tags);
+    out["notes"] = json!(notes);
+    Ok(json!({ "task": out }))
 }

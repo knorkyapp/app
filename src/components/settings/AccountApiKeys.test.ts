@@ -152,6 +152,7 @@ describe('AccountApiKeys', () => {
     expect(sent.find((r) => r.method === 'POST')?.body).toEqual({
       name: 'CI',
       expires_in_days: 90,
+      read_only: false,
     })
     const dialog = document.querySelector('[data-test="api-key-created"]')
     expect(dialog?.textContent).toContain('kny_theSecret')
@@ -177,7 +178,35 @@ describe('AccountApiKeys', () => {
     expect(sent.find((r) => r.method === 'POST')?.body).toEqual({
       name: 'Forever',
       expires_in_days: null,
+      read_only: false,
     })
+  })
+
+  it('makes a read-only key and marks it in the list', async () => {
+    let made = false
+    answer = (method) => {
+      if (method === 'POST') {
+        made = true
+        return JSON.stringify({ ...key({ id: 'k9', read_only: true }), key: 'kny_x' })
+      }
+      return list(made ? [key(), key({ id: 'k9', name: 'Dashboard', read_only: true })] : [key()])
+    }
+    const wrapper = await mountBlock()
+    expect(wrapper.find('[data-test="api-key-read-only"]').exists()).toBe(true)
+    expect(wrapper.findAll('span[data-test="api-key-read-only"]')).toHaveLength(0)
+
+    await wrapper.find('[data-test="api-key-name"]').setValue('Dashboard')
+    await wrapper.find('input[data-test="api-key-read-only"]').setValue(true)
+    await wrapper.find('[data-test="api-key-new"]').trigger('submit')
+    await flushPromises()
+
+    expect(sent.find((r) => r.method === 'POST')?.body).toMatchObject({ read_only: true })
+    const badges = wrapper.findAll('span[data-test="api-key-read-only"]')
+    expect(badges).toHaveLength(1)
+    expect(badges[0].text()).toBe('read only')
+    expect(
+      (wrapper.find('input[data-test="api-key-read-only"]').element as HTMLInputElement).checked,
+    ).toBe(false)
   })
 
   it('says so when the account already has 25 keys', async () => {

@@ -41,7 +41,7 @@ const API_KEYS_READY = [
     key: 'list',
     value: [
       apiKey(),
-      apiKey({ id: 'k2', name: 'Zapier', lastUsedAt: null, expiresAt: null }),
+      apiKey({ id: 'k2', name: 'Zapier', lastUsedAt: null, expiresAt: null, readOnly: true }),
       apiKey({ id: 'k3', name: 'Old', expired: true, expiresAt: minutesAgo(60) }),
     ],
   },

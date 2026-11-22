@@ -63,6 +63,49 @@ pub struct CreateTask {
 }
 
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct ListTags {
+    /// Also list archived tags; default false.
+    pub include_archived: Option<bool>,
+    /// Only the tags of this workspace (an id from list_workspaces).
+    pub workspace_id: Option<String>,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct CreateTag {
+    /// The tag's name, 1–200 characters; unique in its workspace, in any
+    /// case, archived tags included.
+    pub name: String,
+    /// Its colour as #rrggbb; default #3257e8.
+    pub color: Option<String>,
+    /// The workspace it belongs to (an id from list_workspaces); needed
+    /// only when the account has several.
+    pub workspace_id: Option<String>,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct TaskTag {
+    /// The task (an id from list_tasks).
+    pub task_id: String,
+    /// The tag (an id from list_tags), of the task's workspace.
+    pub tag_id: String,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct GetTask {
+    /// The task (an id from list_tasks).
+    pub task_id: String,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct SetTaskNotes {
+    /// The task whose notes to replace (an id from list_tasks).
+    pub task_id: String,
+    /// The task's notes, at most 10 000 characters, replacing the ones it
+    /// has; "" clears them.
+    pub notes: String,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
 pub struct RenameTask {
     /// The task to rename (an id from list_tasks).
     pub task_id: String,
@@ -170,4 +213,86 @@ pub struct SetDueDate {
     /// The day it is due, YYYY-MM-DD in the user's calendar; null or left
     /// out clears the date.
     pub due_date: Option<String>,
+}
+
+/// A field that tells "left out" (`None`) from "null" (`Some(None)`).
+fn given<'de, D, T>(d: D) -> Result<Option<Option<T>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: serde::Deserialize<'de>,
+{
+    serde::Deserialize::deserialize(d).map(Some)
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct CreateClient {
+    /// The client's name, 1–200 characters.
+    pub name: String,
+    /// Its colour as #rrggbb; default #3257e8.
+    pub color: Option<String>,
+    /// What an hour for it is worth, in cents of its currency; none when
+    /// left out.
+    pub hourly_rate_cents: Option<i64>,
+    /// Its currency as a three-letter code; default EUR.
+    pub currency: Option<String>,
+    /// The workspace it belongs to (an id from list_workspaces); needed
+    /// only when the account has several.
+    pub workspace_id: Option<String>,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct UpdateClient {
+    /// The client to change (an id from list_clients).
+    pub client_id: String,
+    /// A new name, 1–200 characters.
+    pub name: Option<String>,
+    /// A new colour as #rrggbb.
+    pub color: Option<String>,
+    /// A new hourly rate in cents; null clears it. Left out, it stays.
+    #[serde(default, deserialize_with = "given")]
+    pub hourly_rate_cents: Option<Option<i64>>,
+    /// A new currency as a three-letter code.
+    pub currency: Option<String>,
+    /// true archives the client, false brings it back.
+    pub archived: Option<bool>,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct CreateProject {
+    /// The project's name, 1–200 characters.
+    pub name: String,
+    /// The client it is for (an id from list_clients); none when left out.
+    pub client_id: Option<String>,
+    /// Its colour as #rrggbb; default #3257e8.
+    pub color: Option<String>,
+    /// What an hour on it is worth, in cents of its client's currency;
+    /// none when left out, and then the client's rate counts.
+    pub hourly_rate_cents: Option<i64>,
+    /// The type its new tasks get when none is asked for: timed (the
+    /// default) or todo.
+    pub default_task_type: Option<String>,
+    /// The workspace it belongs to (an id from list_workspaces); needed
+    /// only for a project without a client when the account has several.
+    pub workspace_id: Option<String>,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct UpdateProject {
+    /// The project to change (an id from list_projects).
+    pub project_id: String,
+    /// A new name, 1–200 characters.
+    pub name: Option<String>,
+    /// A new colour as #rrggbb.
+    pub color: Option<String>,
+    /// Another client of the same workspace; null takes the project off
+    /// its client. Left out, it stays.
+    #[serde(default, deserialize_with = "given")]
+    pub client_id: Option<Option<String>>,
+    /// A new hourly rate in cents; null clears it. Left out, it stays.
+    #[serde(default, deserialize_with = "given")]
+    pub hourly_rate_cents: Option<Option<i64>>,
+    /// The type its new tasks get: timed or todo.
+    pub default_task_type: Option<String>,
+    /// true archives the project, false brings it back.
+    pub archived: Option<bool>,
 }

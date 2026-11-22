@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, user_id, expires_at FROM api_keys WHERE key_hash = $1",
+  "query": "SELECT id, name, archived FROM workspaces\n           WHERE user_id = $1 AND deleted_at IS NULL\n           ORDER BY sort_order, name",
   "describe": {
     "columns": [
       {
@@ -9,44 +9,44 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "api_keys",
+            "table": "workspaces",
             "name": "id"
           }
         }
       },
       {
         "ordinal": 1,
-        "name": "user_id",
+        "name": "name",
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "api_keys",
-            "name": "user_id"
+            "table": "workspaces",
+            "name": "name"
           }
         }
       },
       {
         "ordinal": 2,
-        "name": "expires_at",
-        "type_info": "Timestamptz",
+        "name": "archived",
+        "type_info": "Int8",
         "origin": {
           "Table": {
-            "table": "api_keys",
-            "name": "expires_at"
+            "table": "workspaces",
+            "name": "archived"
           }
         }
       }
     ],
     "parameters": {
       "Left": [
-        "Bytea"
+        "Text"
       ]
     },
     "nullable": [
       false,
       false,
-      true
+      false
     ]
   },
-  "hash": "744e83f03b6697da9945f3864bcfefb80992edaef2c97287387f669f227fb62f"
+  "hash": "9d89a371f7483023123f6770f13004aa392f72a8b832bebbcc677e6c51ab5ce2"
 }
