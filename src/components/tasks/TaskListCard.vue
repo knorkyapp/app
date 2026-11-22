@@ -42,7 +42,7 @@ const treeProps = computed(() => {
     collapsed: view.collapsedGroups.has(id),
     groupRunning: props.row.childCount > 0 && list.isGroupRunning(id),
     groupTimed: props.row.childCount > 0 && list.hasTimedTasks(id),
-    draggable: true,
+    draggable: list.canDrag.value,
     dragging: list.draggingId.value === id,
     dragOver: over && list.dragZone.value !== 'group',
     groupTarget: over && list.dragZone.value === 'group',

@@ -8,6 +8,7 @@ import { matchesTaskQuery } from '@/utils/taskMatch'
 import { relativeBucket, coarseBucket } from '@/utils/datetime'
 import { DONE_INLINE_MONTHS, isWithinMonths, doneDate } from '@/utils/doneTasks'
 import { sectionRows, type DateBucket, type Section } from '@/utils/taskSections'
+import { dueSectionRows, taskComparator } from '@/utils/taskOrder'
 import type { Project, Task } from '@/domain/types'
 import { clockNow } from '@/utils/clock'
 import { treeRows, type TreeRow } from '@/utils/taskTree'
@@ -32,9 +33,10 @@ export interface TaskGroup {
 }
 
 /**
- * The tasks page's list: each visible project's open tasks as a tree under
- * last-worked headings, narrowed by the in-page filter, and its done tasks
- * under date headings.
+ * The tasks page's list: each visible project's open tasks as a tree, in the
+ * chosen order and under the chosen headings (settings.taskSort and
+ * taskGrouping), narrowed by the in-page filter, and its done tasks under
+ * date headings.
  */
 export function useTaskGroups(projects: Ref<Project[]>, filterQuery: Ref<string>) {
   const tasks = useTasksStore()
@@ -76,19 +78,34 @@ export function useTaskGroups(projects: Ref<Project[]>, filterQuery: Ref<string>
 
   /**
    * The open list of a project as render rows: the grouping tree (treeRows),
-   * siblings by sortOrder, heads folded as the view remembers them. A done
+   * siblings in the chosen order, heads folded as the view remembers them. A done
    * head that still holds open tasks stays in it, crossed out.
    */
   function openRows(active: Task[], all: Task[]): TaskRow[] {
+    const order = taskComparator(settings.taskSort, tasks.lastWorked, settings.locale)
     if (filtering.value) {
       // A filter result speaks for itself: matches render flat so nothing hides
       // inside a subtree and the indent never implies structure the filter broke.
       return active
         .filter(matchesFilter)
+        .sort(order)
         .map((task) => ({ task, depth: 0, childCount: 0, trail: [] }))
     }
-    const sorted = [...all].sort((a, b) => a.sortOrder - b.sortOrder)
-    return treeRows(sorted, view.collapsedGroups)
+    return treeRows([...all].sort(order), view.collapsedGroups)
+  }
+
+  // The open list under the chosen headings. The order chosen survives
+  // inside each heading; a subtree never splits across two. "None" is one
+  // section, and a lone section renders without its heading.
+  function sectionsOf(rows: TaskRow[]): Section<TaskRow>[] {
+    switch (settings.taskGrouping) {
+      case 'none':
+        return rows.length > 0 ? [{ key: 'all', label: '', rows }] : []
+      case 'due':
+        return dueSectionRows(rows, (key) => t(`tasks.dueGroup.${key}`))
+      case 'lastWorked':
+        return sectionRows(rows, tasks.lastWorked, bucketOf, t('tasks.notStarted'))
+    }
   }
 
   function groupOf(p: Project, now: Date): TaskGroup {
@@ -110,7 +127,7 @@ export function useTaskGroups(projects: Ref<Project[]>, filterQuery: Ref<string>
       // The open list under last-worked headings, like the Done section
       // below it. The hand-made order survives inside each heading; a
       // subtree never splits across two. See sectionRows.
-      sections: sectionRows(rows, tasks.lastWorked, bucketOf, t('tasks.notStarted')),
+      sections: sectionsOf(rows),
       done,
       doneBuckets: doneBuckets(recent, now),
       olderDone: done.length - recent.length,
