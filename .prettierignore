@@ -9,3 +9,5 @@ private/
 server/.sqlx/
 .superpowers/
 .claude/skills/accessibility/
+# generated from src/dashboard/catalog; a test compares it byte for byte
+server/dashboard/widget.schema.json
