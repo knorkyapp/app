@@ -11,7 +11,7 @@ use rmcp::{tool, tool_router, ErrorData as McpError, RoleServer};
 use super::server::{respond, Tools};
 use crate::ops::args::*;
 use crate::ops::channel::Channel;
-use crate::ops::{lists, tasks};
+use crate::ops::{catalog, lists, tags, tasks};
 
 impl Tools {
     /// Every tool: the time tools and the catalog's.
@@ -42,7 +42,7 @@ impl Tools {
         description = "Replace a task's notes with new text; \"\" clears them. To add to the notes, read them with get_task first and send the whole text.",
         annotations(
             read_only_hint = false,
-            destructive_hint = true,
+            destructive_hint = false,
             idempotent_hint = true,
             open_world_hint = false
         )
@@ -67,5 +67,130 @@ impl Tools {
         )
         .await;
         respond(outcome)
+    }
+
+    #[tool(
+        description = "List the user's workspaces: id, name, archived. Tags and clients belong to a workspace; most accounts have one.",
+        annotations(read_only_hint = true, open_world_hint = false)
+    )]
+    async fn list_workspaces(
+        &self,
+        Parameters(_): Parameters<NoArguments>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        let user = match self.caller(&ctx).await {
+            Ok(user) => user,
+            Err(answer) => return answer,
+        };
+        respond(catalog::workspaces(&self.pool, &user).await)
+    }
+
+    #[tool(
+        description = "List the user's tags: id, name, color, workspace_id, archived. Archived ones only with include_archived.",
+        annotations(read_only_hint = true, open_world_hint = false)
+    )]
+    async fn list_tags(
+        &self,
+        Parameters(args): Parameters<ListTags>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        let user = match self.caller(&ctx).await {
+            Ok(user) => user,
+            Err(answer) => return answer,
+        };
+        respond(tags::list(&self.pool, &user, args).await)
+    }
+
+    #[tool(
+        description = "Create a tag. Its name must be new in its workspace, in any case, archived tags included. Without workspace_id it goes in the account's only workspace.",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = false,
+            open_world_hint = false
+        )
+    )]
+    async fn create_tag(
+        &self,
+        Parameters(args): Parameters<CreateTag>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        let user = match self.caller(&ctx).await {
+            Ok(user) => user,
+            Err(answer) => return answer,
+        };
+        respond(
+            tags::create(
+                &self.pool,
+                &self.columns,
+                &self.default_capabilities,
+                &user,
+                Channel::Assistant,
+                &args,
+            )
+            .await,
+        )
+    }
+
+    #[tool(
+        description = "Put a tag on a task. The tag must be live, not archived, and of the task's workspace. A task that has the tag already keeps it; changed says whether anything was written.",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn tag_task(
+        &self,
+        Parameters(args): Parameters<TaskTag>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        let user = match self.caller(&ctx).await {
+            Ok(user) => user,
+            Err(answer) => return answer,
+        };
+        respond(
+            tags::tag_task(
+                &self.pool,
+                &self.columns,
+                &self.default_capabilities,
+                &user,
+                Channel::Assistant,
+                &args,
+            )
+            .await,
+        )
+    }
+
+    #[tool(
+        description = "Take a tag off a task. A task without the tag stays as it is; changed says whether anything was written.",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn untag_task(
+        &self,
+        Parameters(args): Parameters<TaskTag>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        let user = match self.caller(&ctx).await {
+            Ok(user) => user,
+            Err(answer) => return answer,
+        };
+        respond(
+            tags::untag_task(
+                &self.pool,
+                &self.columns,
+                &self.default_capabilities,
+                &user,
+                Channel::Assistant,
+                &args,
+            )
+            .await,
+        )
     }
 }

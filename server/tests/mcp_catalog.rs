@@ -6,7 +6,7 @@ mod common;
 
 use common::mcp::{seed_catalog, McpHarness};
 use common::unique_user_id;
-use common::upload::new_id;
+use common::upload::{new_id, patch, put};
 use serde_json::json;
 
 #[tokio::test]
@@ -94,4 +94,224 @@ async fn get_task_refuses_a_missing_or_deleted_task() {
         assert!(answer.is_error, "{id}");
         assert_eq!(answer.text, "No task with that id in your account.");
     }
+}
+
+#[tokio::test]
+async fn a_tag_is_created_once_per_name_in_its_workspace() {
+    let h = McpHarness::start().await;
+    let user = unique_user_id("mcp-tags");
+    let c = seed_catalog(&h, &user).await;
+    let token = h.token(&user);
+
+    let workspaces = h.call(&token, "list_workspaces", json!({})).await;
+    assert!(!workspaces.is_error, "{}", workspaces.text);
+    assert_eq!(workspaces.json[0]["id"], c.device.workspace);
+
+    let made = h
+        .call(&token, "create_tag", json!({"name": " Urgent "}))
+        .await;
+    assert!(!made.is_error, "{}", made.text);
+    let tag = &made.json["tag"];
+    assert_eq!(tag["name"], "Urgent");
+    assert_eq!(tag["color"], "#3257e8");
+    assert_eq!(tag["workspace_id"], c.device.workspace);
+    let row = h
+        .inner
+        .row("tags", tag["id"].as_str().unwrap())
+        .await
+        .unwrap();
+    assert_eq!(row["name"], "Urgent");
+    assert_eq!(row["archived"], 0);
+
+    let again = h
+        .call(
+            &token,
+            "create_tag",
+            json!({"name": "urgent", "color": "#d23b3b"}),
+        )
+        .await;
+    assert!(again.is_error);
+    assert_eq!(
+        again.text,
+        "A tag named \"urgent\" already exists in that workspace (it may be archived)."
+    );
+    let bad = h
+        .call(&token, "create_tag", json!({"name": "Red", "color": "red"}))
+        .await;
+    assert!(bad.is_error);
+    assert_eq!(bad.text, "color must be a #rrggbb hex value, e.g. #3257e8.");
+
+    let listed = h.call(&token, "list_tags", json!({})).await;
+    let urgent = listed
+        .json
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|t| t["name"] == "Urgent")
+        .count();
+    assert_eq!(urgent, 1, "{}", listed.json);
+}
+
+#[tokio::test]
+async fn several_workspaces_need_a_workspace_id() {
+    let h = McpHarness::start().await;
+    let user = unique_user_id("mcp-tags-ws");
+    let c = seed_catalog(&h, &user).await;
+    let other = new_id("workspace");
+    let t = "2026-10-01T08:00:00.000Z";
+    h.inner
+        .upload_ok(
+            &c.device,
+            json!([put(
+                1,
+                "workspaces",
+                &other,
+                json!({"name": "Second", "color": "#000000", "created_at": t, "updated_at": t})
+            )]),
+        )
+        .await;
+    let token = h.token(&user);
+
+    let unsaid = h
+        .call(&token, "create_tag", json!({"name": "Waiting"}))
+        .await;
+    assert!(unsaid.is_error);
+    assert_eq!(
+        unsaid.text,
+        "This account has several workspaces: give workspace_id (an id from list_workspaces)."
+    );
+    let said = h
+        .call(
+            &token,
+            "create_tag",
+            json!({"name": "Waiting", "workspace_id": other}),
+        )
+        .await;
+    assert!(!said.is_error, "{}", said.text);
+    assert_eq!(said.json["tag"]["workspace_id"], other);
+
+    // a tag of the second workspace does not go on a task of the first
+    let tag = said.json["tag"]["id"].as_str().unwrap();
+    let crossed = h
+        .call(
+            &token,
+            "tag_task",
+            json!({"task_id": c.open, "tag_id": tag}),
+        )
+        .await;
+    assert!(crossed.is_error);
+    assert_eq!(
+        crossed.text,
+        "That tag belongs to another workspace than the task."
+    );
+}
+
+#[tokio::test]
+async fn a_tag_goes_on_a_task_once_and_comes_off_again() {
+    let h = McpHarness::start().await;
+    let user = unique_user_id("mcp-tagging");
+    let c = seed_catalog(&h, &user).await;
+    let token = h.token(&user);
+    let made = h
+        .call(&token, "create_tag", json!({"name": "Urgent"}))
+        .await;
+    let tag = made.json["tag"]["id"].as_str().unwrap().to_string();
+    let pair = format!("{}:{tag}", c.open);
+
+    let on = h
+        .call(
+            &token,
+            "tag_task",
+            json!({"task_id": c.open, "tag_id": tag}),
+        )
+        .await;
+    assert!(!on.is_error, "{}", on.text);
+    assert_eq!(on.json["changed"], true);
+    let row = h.inner.row("task_tags", &pair).await.unwrap();
+    assert_eq!(row["task_id"], c.open);
+    assert_eq!(row["tag_id"], tag);
+
+    let twice = h
+        .call(
+            &token,
+            "tag_task",
+            json!({"task_id": c.open, "tag_id": tag}),
+        )
+        .await;
+    assert!(!twice.is_error, "{}", twice.text);
+    assert_eq!(twice.json["changed"], false);
+
+    let task = h.call(&token, "get_task", json!({"task_id": c.open})).await;
+    assert_eq!(
+        task.json["task"]["tags"],
+        json!([{"id": tag, "name": "Urgent"}])
+    );
+    let listed = h
+        .call(&token, "list_tasks", json!({"search": "Write invoice"}))
+        .await;
+    assert_eq!(
+        listed.json[0]["tags"],
+        json!([{"id": tag, "name": "Urgent"}])
+    );
+
+    let off = h
+        .call(
+            &token,
+            "untag_task",
+            json!({"task_id": c.open, "tag_id": tag}),
+        )
+        .await;
+    assert!(!off.is_error, "{}", off.text);
+    assert_eq!(off.json["changed"], true);
+    assert!(h.inner.row("task_tags", &pair).await.is_none());
+    let again = h
+        .call(
+            &token,
+            "untag_task",
+            json!({"task_id": c.open, "tag_id": tag}),
+        )
+        .await;
+    assert_eq!(again.json["changed"], false);
+}
+
+#[tokio::test]
+async fn an_archived_tag_is_not_put_on_a_task() {
+    let h = McpHarness::start().await;
+    let user = unique_user_id("mcp-tag-archived");
+    let c = seed_catalog(&h, &user).await;
+    let token = h.token(&user);
+    let made = h.call(&token, "create_tag", json!({"name": "Old"})).await;
+    let tag = made.json["tag"]["id"].as_str().unwrap().to_string();
+    h.inner
+        .upload_ok(
+            &c.device,
+            json!([patch(
+                1,
+                "tags",
+                &tag,
+                json!({"archived": 1, "updated_at": "2030-01-01T00:00:00.000Z"})
+            )]),
+        )
+        .await;
+
+    let on = h
+        .call(
+            &token,
+            "tag_task",
+            json!({"task_id": c.open, "tag_id": tag}),
+        )
+        .await;
+    assert!(on.is_error);
+    assert_eq!(
+        on.text,
+        "That tag is archived; unarchive it in the app first."
+    );
+    let missing = h
+        .call(
+            &token,
+            "tag_task",
+            json!({"task_id": c.open, "tag_id": new_id("tag")}),
+        )
+        .await;
+    assert_eq!(missing.text, "No tag with that id in your account.");
 }

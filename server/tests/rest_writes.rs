@@ -520,3 +520,40 @@ async fn a_task_s_notes_are_read_and_replaced() {
     assert_eq!(missing.status, StatusCode::NOT_FOUND, "{}", missing.json);
     assert_eq!(a.server_devices().await, vec!["api".to_string()]);
 }
+
+#[tokio::test]
+async fn tags_are_listed_created_and_put_on_tasks() {
+    let a = Api::start().await;
+
+    let workspaces = a.ok(Method::GET, "/api/v1/workspaces", None).await;
+    assert_eq!(workspaces.as_array().unwrap().len(), 1, "{workspaces}");
+    let made = a
+        .ok(
+            Method::POST,
+            "/api/v1/tags",
+            Some(json!({"name": "Waiting", "color": "#1F9D57"})),
+        )
+        .await;
+    let tag = made["tag"]["id"].as_str().unwrap().to_string();
+    assert_eq!(made["tag"]["color"], "#1f9d57", "{made}");
+    let listed = a.ok(Method::GET, "/api/v1/tags", None).await;
+    assert!(
+        listed
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|t| t["name"] == "Waiting"),
+        "{listed}"
+    );
+
+    let path = format!("/api/v1/tasks/{}/tags/{tag}", a.c.open);
+    let on = a.ok(Method::PUT, &path, None).await;
+    assert_eq!(on["changed"], true, "{on}");
+    let task = a
+        .ok(Method::GET, &format!("/api/v1/tasks/{}", a.c.open), None)
+        .await;
+    assert_eq!(task["task"]["tags"][0]["name"], "Waiting", "{task}");
+    let off = a.ok(Method::DELETE, &path, None).await;
+    assert_eq!(off["changed"], true, "{off}");
+    assert_eq!(a.server_devices().await, vec!["api".to_string()]);
+}

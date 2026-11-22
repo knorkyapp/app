@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (SELECT 1 FROM tags\n             WHERE user_id = $1 AND workspace_id = $2 AND deleted_at IS NULL\n               AND lower(trim(name)) = lower($3)) AS \"taken!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "taken!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "276c60a69b4e66f2dd97816931b25cb03de5bff32fc751e16c094735d1763898"
+}
