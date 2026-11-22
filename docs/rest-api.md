@@ -45,6 +45,8 @@ there. The parameter names and rules are those of the MCP tools.
 | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /workspaces`                                 | the workspaces; tags and clients belong to one                                                                                               |
 | `GET /clients`                                    | the clients (`include_archived`)                                                                                                             |
+| `POST /clients`                                   | a new client (`name`, `color`, `hourly_rate_cents`, `currency`, `workspace_id`); the plan's limit on clients applies                         |
+| `PATCH /clients/{client_id}`                      | change a client (`name`, `color`, `hourly_rate_cents`, `null` clears it, `currency`, `archived`)                                             |
 | `GET /projects`                                   | the projects (`client_id`, `include_archived`)                                                                                               |
 | `GET /tags` / `POST /tags`                        | the tags (`include_archived`, `workspace_id`) / a new tag (`name`, `color`, `workspace_id`)                                                  |
 | `GET /tasks`                                      | tasks (`project_id`, `status`, `search`, `issue`, `task_type`, `due_by`, `limit`)                                                            |

@@ -12,11 +12,12 @@ use super::auth::RestUser;
 use super::error::RestError;
 use super::extract::{merged, only_known, parse, Body, Query};
 use crate::ops::args::{
-    AddEntryArgs, AgentWorkReport, CreateTag, CreateTask, DeleteEntryArgs, DeleteTask, EndBreak,
-    SetWorkingDay, StartBreak, StartTimer, StopTimer, TaskTag, UpdateEntryArgs,
+    AddEntryArgs, AgentWorkReport, CreateClient, CreateTag, CreateTask, DeleteEntryArgs,
+    DeleteTask, EndBreak, SetWorkingDay, StartBreak, StartTimer, StopTimer, TaskTag, UpdateClient,
+    UpdateEntryArgs,
 };
 use crate::ops::channel::Channel;
-use crate::ops::{agent_work, breaks, clock, entries, tags, tasks, timers, workdays};
+use crate::ops::{agent_work, breaks, clients, clock, entries, tags, tasks, timers, workdays};
 use crate::AppState;
 
 type Answer = Result<Json<Value>, RestError>;
@@ -355,5 +356,32 @@ pub async fn untag_task(
     let (pool, columns, default) = (&state.pool, &state.columns, &state.default_capabilities);
     Ok(Json(
         tags::untag_task(pool, columns, default, &user, CHANNEL, &args).await?,
+    ))
+}
+
+/// `create_client`.
+pub async fn create_client(
+    State(state): State<AppState>,
+    Extension(RestUser(user)): Extension<RestUser>,
+    Body(body): Body,
+) -> Answer {
+    let args: CreateClient = parse(body)?;
+    let (pool, columns, default) = (&state.pool, &state.columns, &state.default_capabilities);
+    Ok(Json(
+        clients::create(pool, columns, default, &user, CHANNEL, &args).await?,
+    ))
+}
+
+/// `update_client`: the client's id comes from the path.
+pub async fn update_client(
+    State(state): State<AppState>,
+    Extension(RestUser(user)): Extension<RestUser>,
+    Path(client_id): Path<String>,
+    Body(body): Body,
+) -> Answer {
+    let args: UpdateClient = merged("client_id", &client_id, body)?;
+    let (pool, columns, default) = (&state.pool, &state.columns, &state.default_capabilities);
+    Ok(Json(
+        clients::update(pool, columns, default, &user, CHANNEL, &args).await?,
     ))
 }

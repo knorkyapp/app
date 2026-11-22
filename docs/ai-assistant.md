@@ -19,6 +19,7 @@ account.
 
 | Ask Claude to…                      | What happens                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| create or change a client           | A new client with a name, and if you say so a colour, an hourly rate and a currency (EUR when you do not). Claude renames a client, changes its rate (or removes it), currency or colour, and archives it or brings it back. Your plan's limit on clients applies.                                                                                                                                                                                                 |
 | list your clients or projects       | Archived ones only when you ask for them.                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | find tasks                          | By project, open, done or all (open by default), by a word in the title, or by the Linear or GitHub issue they are linked to ("start a timer on LIN-123"); or only the to-dos, or only the tasks that hold time; or the ones due by a day ("what is overdue?"). Each says its type, its due date, whether it is running and which issues it is linked to.                                                                                                          |
 | create a task                       | A task that holds time, or a to-do: a checklist item without time ("add a to-do: send the invoice"). Without a word on it, the project's default type. The type never changes later. At the top of a project, with notes if you give some, and linked to a Linear or GitHub issue if you name one. With a due date if you give one ("due Friday"). Not in an archived project. When other tasks already have the issue, it is linked anyway and Claude names them. |
@@ -46,8 +47,8 @@ of your goals), **/end-of-day** (stop what runs with a note, review today,
 what is left) and **/month-close** (goals, time per client, what is not
 invoiced yet).
 
-Not yet: estimates, sub-tasks, and creating clients or projects. Do
-those in the app.
+Not yet: estimates, sub-tasks, and creating projects. Do those in the
+app.
 
 ## What you need
 

@@ -557,3 +557,54 @@ async fn tags_are_listed_created_and_put_on_tasks() {
     assert_eq!(off["changed"], true, "{off}");
     assert_eq!(a.server_devices().await, vec!["api".to_string()]);
 }
+
+#[tokio::test]
+async fn clients_are_created_and_changed() {
+    let a = Api::start().await;
+    // the catalog's client fills a client limit of one
+    set_capabilities(
+        a.h.pool(),
+        &a.user,
+        json!({"version": 1, "label": "Some",
+               "limits": {"workspaces": null, "clients": 5, "projects": null, "tasks": null},
+               "features": ["api"]}),
+    )
+    .await;
+
+    let made = a
+        .ok(
+            Method::POST,
+            "/api/v1/clients",
+            Some(json!({"name": "Globex", "hourly_rate_cents": 9000})),
+        )
+        .await;
+    let id = made["client"]["id"].as_str().unwrap().to_string();
+    assert_eq!(made["client"]["currency"], "EUR", "{made}");
+
+    let path = format!("/api/v1/clients/{id}");
+    let changed = a
+        .ok(Method::PATCH, &path, Some(json!({"name": "Globex Inc."})))
+        .await;
+    assert_eq!(changed["client"]["name"], "Globex Inc.", "{changed}");
+    assert_eq!(changed["client"]["hourly_rate_cents"], 9000);
+    let listed = a.ok(Method::GET, "/api/v1/clients", None).await;
+    assert!(listed.to_string().contains("Globex Inc."), "{listed}");
+
+    let clash = a
+        .call(
+            Method::PATCH,
+            &path,
+            Some(json!({"client_id": "other", "name": "X"})),
+        )
+        .await;
+    assert_eq!(clash.status, StatusCode::BAD_REQUEST, "{}", clash.json);
+    let missing = a
+        .call(
+            Method::PATCH,
+            "/api/v1/clients/nope",
+            Some(json!({"name": "X"})),
+        )
+        .await;
+    assert_eq!(missing.status, StatusCode::NOT_FOUND, "{}", missing.json);
+    assert_eq!(a.server_devices().await, vec!["api".to_string()]);
+}

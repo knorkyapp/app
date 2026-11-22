@@ -11,6 +11,7 @@ pub mod banker;
 pub mod breaks;
 pub mod catalog;
 pub mod channel;
+pub mod clients;
 pub mod clock;
 pub mod daylog;
 pub mod earnings;
