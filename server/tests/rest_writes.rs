@@ -608,3 +608,41 @@ async fn clients_are_created_and_changed() {
     assert_eq!(missing.status, StatusCode::NOT_FOUND, "{}", missing.json);
     assert_eq!(a.server_devices().await, vec!["api".to_string()]);
 }
+
+#[tokio::test]
+async fn projects_are_created_and_changed() {
+    let a = Api::start().await;
+
+    let made = a
+        .ok(
+            Method::POST,
+            "/api/v1/projects",
+            Some(json!({"name": "Shop", "client_id": a.c.client})),
+        )
+        .await;
+    let id = made["project"]["id"].as_str().unwrap().to_string();
+    assert_eq!(made["project"]["default_task_type"], "timed", "{made}");
+
+    let path = format!("/api/v1/projects/{id}");
+    let changed = a
+        .ok(
+            Method::PATCH,
+            &path,
+            Some(json!({"name": "Shop relaunch", "hourly_rate_cents": 9000})),
+        )
+        .await;
+    assert_eq!(changed["project"]["name"], "Shop relaunch", "{changed}");
+    assert_eq!(changed["project"]["client"], "Acme");
+    let listed = a.ok(Method::GET, "/api/v1/projects", None).await;
+    assert!(listed.to_string().contains("Shop relaunch"), "{listed}");
+
+    let missing = a
+        .call(
+            Method::PATCH,
+            "/api/v1/projects/nope",
+            Some(json!({"name": "X"})),
+        )
+        .await;
+    assert_eq!(missing.status, StatusCode::NOT_FOUND, "{}", missing.json);
+    assert_eq!(a.server_devices().await, vec!["api".to_string()]);
+}

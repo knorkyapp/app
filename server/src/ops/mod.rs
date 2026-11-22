@@ -21,6 +21,7 @@ pub mod goals;
 pub mod guest;
 pub mod limits;
 pub mod lists;
+pub mod projects;
 pub mod reads;
 pub mod tags;
 pub mod tasks;
