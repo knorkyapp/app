@@ -20,6 +20,8 @@ const props = defineProps<{
   daily?: Map<string, number>
   /** Render the expand/collapse chevron (parent owns the expanded state). */
   toggleable?: boolean
+  /** No card of its own: it sits in one already (a dashboard widget). */
+  bare?: boolean
 }>()
 
 const emit = defineEmits<{ toggle: [] }>()
@@ -34,7 +36,7 @@ const choice = useWorkGoalChoice(
 </script>
 
 <template>
-  <div class="card goal" :class="{ compact, toggleable }">
+  <div class="goal" :class="{ card: !bare, bare, compact, toggleable }">
     <!-- the height of this box is animated when the variant changes -->
     <div ref="body" class="stack goal-body">
       <MonthGoalRow
@@ -96,6 +98,11 @@ const choice = useWorkGoalChoice(
 }
 .goal.compact .goal-body {
   gap: var(--space-2);
+}
+/* inside a widget the widget's card gives the padding */
+.goal.bare,
+.goal.bare.compact {
+  padding: 0;
 }
 /* the protruding half of the chevron needs room before whatever follows */
 .goal.toggleable {

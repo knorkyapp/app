@@ -143,8 +143,12 @@ const REASON = {
 } as const
 
 function show(check: TokenCheck): void {
-  if (check.ok) ok.value = t('integrations.connected', { name: check.name ?? '' })
-  else if (check.reason) errorText.value = t(REASON[check.reason])
+  if (check.ok) {
+    // The AI services take a key without naming any account.
+    ok.value = check.name
+      ? t('integrations.connected', { name: check.name })
+      : t('integrations.connectedNoName')
+  } else if (check.reason) errorText.value = t(REASON[check.reason])
   else errorText.value = check.message ?? t('integrations.verifyFailed')
 }
 

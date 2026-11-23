@@ -1,4 +1,4 @@
-import type { Component } from 'vue'
+import { defineAsyncComponent, type Component } from 'vue'
 import IssuesView from '@/components/issues/IssuesView.vue'
 import ReportView from '@/components/report/ReportView.vue'
 
@@ -29,12 +29,21 @@ export const PANEL_REGISTRY: Record<string, PanelDefinition> = {
     fullRoute: '/reports/detailed',
     titleKey: 'report.title',
   },
+  // Desktop and web: src/ai/aiKeys.ts keeps the key, and every request goes
+  // through our server (aiFetch.ts). Loaded when first opened: the AI library stays out of the app's start.
+  'ai-chat': {
+    id: 'ai-chat',
+    component: defineAsyncComponent(() => import('@/components/ai/AiChatPanel.vue')),
+    fullRoute: '/ai-chat',
+    titleKey: 'aiChat.title',
+  },
 }
 
 // Exported so the rail (RightBar.vue) repeats the registry's ids instead of
 // hardcoding the literals a second time.
 export const ISSUES_PANEL_ID = PANEL_REGISTRY.issues.id
 export const REPORT_PANEL_ID = PANEL_REGISTRY.report.id
+export const AI_CHAT_PANEL_ID = PANEL_REGISTRY['ai-chat'].id
 
 /** `id` comes straight from a query value, so it may be anything. */
 export function resolvePanel(id: unknown): PanelDefinition | null {

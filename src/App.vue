@@ -55,6 +55,7 @@ import DemoWelcomeDialog from '@/components/demo/DemoWelcomeDialog.vue'
 import { createLogger } from '@/utils/log'
 import { tookFreshUpdateMarker } from '@/utils/updateMarker'
 import { useTelemetry } from '@/composables/useTelemetry'
+import { useAiChatSettings } from '@/ai/aiChatSettings'
 
 const log = createLogger('app')
 
@@ -65,6 +66,7 @@ const breaks = useBreaksStore()
 const workingDays = useWorkingDaysStore()
 const device = useDeviceStore()
 const settings = useSettingsStore()
+const aiChatSettings = useAiChatSettings()
 const projects = useProjectsStore()
 const savedViews = useSavedViewsStore()
 const account = useAccountStore()
@@ -114,6 +116,7 @@ const TOOLTIP_DELAY = 600
 
 onMounted(async () => {
   await settings.load()
+  await aiChatSettings.load()
   // Neither failing may stop the rest of the app from opening: sync sits on
   // top of an app that already works without it, and a broken IPC bridge or a
   // rejected promise here must not become a blank screen. Separate blocks:

@@ -32,6 +32,72 @@ const en = {
     undo: 'Undo',
     loading: 'Loading…',
   },
+  widget: {
+    // dashboard widgets: what one shows when it has nothing to draw
+    noData: 'No time tracked in this range.',
+    // a metric against the period before it; {change} is a signed percentage
+    vsPrevious: '{change} % vs. the period before',
+    noGoals: '{client} has no work goals.',
+    clientGone: 'This client no longer exists.',
+    // a widget made by a newer version of the app
+    needsUpdate: 'Update the app to see this widget.',
+    invalid: 'This widget cannot be shown: its description has errors.',
+    crashed: 'This widget could not be drawn.',
+    devTitle: 'Dashboard (preview)',
+  },
+  aiChat: {
+    title: 'AI chat',
+    ask: 'Ask the AI chat',
+    placeholder: 'For example: a bar chart of my hours per client this year',
+    send: 'Send',
+    stop: 'Stop the answer',
+    clear: 'Clear the conversation',
+    empty:
+      'Describe a widget you want on your dashboard. The chat builds it from your tracked time.',
+    thinking: 'Thinking…',
+    answered: 'The AI chat answered.',
+    openDashboard: 'Open the dashboard',
+    role: { user: 'You:', assistant: 'AI chat:', error: 'Error:' },
+    change: {
+      created: 'Added “{title}”',
+      updated: 'Changed “{title}”',
+      deleted: 'Removed “{title}”',
+    },
+    gate: {
+      notPro: 'The AI chat is part of the Pro plan.',
+      off: 'The AI chat is turned off. Turn it on and add your key in Settings.',
+      openSettings: 'Open AI settings',
+    },
+    errors: {
+      noKey: 'There is no key for this service yet. Add one in Settings → AI assistants.',
+      key: 'The service refused your key. Check it in Settings → AI assistants.',
+      model: 'The service does not know this model. Check its name in Settings → AI assistants.',
+      rateLimit:
+        'The service has too many requests right now, or your credit is used up. Try again later.',
+      service: 'The service has a problem right now. Try again later.',
+      network: 'The service could not be reached. Check your internet connection.',
+      unknown: 'The answer failed. Try again.',
+    },
+    settings: {
+      enabled: 'AI chat',
+      enabledDesc:
+        'A chat in the right sidebar that builds dashboard widgets for you. It sends your questions, and the names of your clients, projects and tags when it needs them, through our server to the AI service you choose, with your own key.',
+      provider: 'AI service',
+      model: 'Model',
+      modelDesc: 'The model name as the service writes it. Leave it empty for the default.',
+      keyDesc:
+        'Your API key from the service. Keep it in this computer’s keychain, or encrypted in your account on our server for all your devices. Every request goes through our server to that service only.',
+      keyDescWeb:
+        'Your API key from the service. It is stored encrypted on our server, for your account only, and never shown again. Every request goes through our server to that service only.',
+    },
+    dashboard: {
+      title: 'Dashboard',
+      empty: 'Your dashboard has no widgets yet. Ask the AI chat to add some.',
+      failed: 'The dashboard could not be read. Restart the app and try again.',
+      openChat: 'Open the AI chat',
+      remove: 'Remove “{title}”',
+    },
+  },
   markdown: {
     // the label on an attachment chip when the author gave no alt text
     image: 'Image',
@@ -1384,6 +1450,7 @@ const en = {
       workspaces: 'Go to Workspaces',
       settings: 'Go to Settings',
       issues: 'Go to Issues',
+      aiChat: 'Open the AI chat',
     },
     keymap: { edit: 'Edit keymap file' },
     app: { quit: `Quit ${APP_NAME}` },
@@ -1527,6 +1594,7 @@ const en = {
     test: 'Test integration',
     remove: 'Remove',
     connected: 'Connected as {name}',
+    connectedNoName: 'Connected.',
     stored: 'A token is stored.',
     unavailable: 'No OS credential store is available, so the token cannot be stored securely.',
     verifyFailed: 'Could not verify the token.',
@@ -1741,6 +1809,7 @@ const en = {
       workspace: 'The workspace {name}',
       tag: 'The tag {name}',
       savedView: 'The saved view {name}',
+      dashboardWidget: 'The dashboard widget {name}',
       link: 'The link from task {task} to {source} issue {identifier}',
       linkUnknownTask: 'The link from a task not on this device to {source} issue {identifier}',
       taskTag: 'The tag {tag} on task {task}',
@@ -2000,6 +2069,71 @@ const de: typeof en = {
     all: 'Alle',
     close: 'Schließen',
     loading: 'Lädt…',
+  },
+  widget: {
+    noData: 'In diesem Zeitraum wurde keine Zeit erfasst.',
+    vsPrevious: '{change} % ggü. dem Zeitraum davor',
+    noGoals: '{client} hat keine Arbeitsziele.',
+    clientGone: 'Diesen Kunden gibt es nicht mehr.',
+    needsUpdate: 'Aktualisiere die App, um dieses Widget zu sehen.',
+    invalid: 'Dieses Widget kann nicht angezeigt werden: Seine Beschreibung enthält Fehler.',
+    crashed: 'Dieses Widget konnte nicht gezeichnet werden.',
+    devTitle: 'Dashboard (Vorschau)',
+  },
+  aiChat: {
+    title: 'KI-Chat',
+    ask: 'Frag den KI-Chat',
+    placeholder: 'Zum Beispiel: ein Balkendiagramm meiner Stunden je Kunde in diesem Jahr',
+    send: 'Senden',
+    stop: 'Antwort abbrechen',
+    clear: 'Unterhaltung löschen',
+    empty: 'Beschreibe ein Widget für dein Dashboard. Der Chat baut es aus deiner erfassten Zeit.',
+    thinking: 'Denkt nach …',
+    answered: 'Der KI-Chat hat geantwortet.',
+    openDashboard: 'Dashboard öffnen',
+    role: { user: 'Du:', assistant: 'KI-Chat:', error: 'Fehler:' },
+    change: {
+      created: '„{title}“ hinzugefügt',
+      updated: '„{title}“ geändert',
+      deleted: '„{title}“ entfernt',
+    },
+    gate: {
+      notPro: 'Der KI-Chat gehört zum Pro-Tarif.',
+      off: 'Der KI-Chat ist ausgeschaltet. Schalte ihn in den Einstellungen ein und hinterlege deinen Schlüssel.',
+      openSettings: 'KI-Einstellungen öffnen',
+    },
+    errors: {
+      noKey:
+        'Für diesen Dienst ist noch kein Schlüssel hinterlegt. Füge einen unter Einstellungen → KI-Assistenten hinzu.',
+      key: 'Der Dienst hat deinen Schlüssel abgelehnt. Prüfe ihn unter Einstellungen → KI-Assistenten.',
+      model:
+        'Der Dienst kennt dieses Modell nicht. Prüfe den Namen unter Einstellungen → KI-Assistenten.',
+      rateLimit:
+        'Der Dienst hat gerade zu viele Anfragen, oder dein Guthaben ist aufgebraucht. Versuch es später noch einmal.',
+      service: 'Der Dienst hat gerade ein Problem. Versuch es später noch einmal.',
+      network: 'Der Dienst ist nicht erreichbar. Prüfe deine Internetverbindung.',
+      unknown: 'Die Antwort ist fehlgeschlagen. Versuch es noch einmal.',
+    },
+    settings: {
+      enabled: 'KI-Chat',
+      enabledDesc:
+        'Ein Chat in der rechten Seitenleiste, der Widgets für dein Dashboard baut. Er schickt deine Fragen und bei Bedarf die Namen deiner Kunden, Projekte und Tags über unseren Server an den KI-Dienst deiner Wahl, mit deinem eigenen Schlüssel.',
+      provider: 'KI-Dienst',
+      model: 'Modell',
+      modelDesc: 'Der Modellname, wie der Dienst ihn schreibt. Leer lassen für den Standard.',
+      keyDesc:
+        'Dein API-Schlüssel des Dienstes. Bewahre ihn im Schlüsselbund dieses Computers auf oder verschlüsselt in deinem Konto auf unserem Server, für alle deine Geräte. Jede Anfrage geht über unseren Server nur an diesen Dienst.',
+      keyDescWeb:
+        'Dein API-Schlüssel des Dienstes. Er wird verschlüsselt auf unserem Server gespeichert, nur für dein Konto, und nie wieder angezeigt. Jede Anfrage geht über unseren Server nur an diesen Dienst.',
+    },
+    dashboard: {
+      title: 'Dashboard',
+      empty: 'Dein Dashboard hat noch keine Widgets. Bitte den KI-Chat, welche hinzuzufügen.',
+      failed:
+        'Das Dashboard konnte nicht gelesen werden. Starte die App neu und versuch es noch einmal.',
+      openChat: 'KI-Chat öffnen',
+      remove: '„{title}“ entfernen',
+    },
   },
   markdown: {
     image: 'Bild',
@@ -3367,6 +3501,7 @@ const de: typeof en = {
       workspaces: 'Zu Arbeitsbereichen',
       settings: 'Zu Einstellungen',
       issues: 'Zu Issues',
+      aiChat: 'KI-Chat öffnen',
     },
     keymap: { edit: 'Tastenbelegung bearbeiten' },
     app: { quit: `${APP_NAME} beenden` },
@@ -3511,6 +3646,7 @@ const de: typeof en = {
     test: 'Integration testen',
     remove: 'Entfernen',
     connected: 'Verbunden als {name}',
+    connectedNoName: 'Verbunden.',
     stored: 'Ein Token ist gespeichert.',
     unavailable:
       'Kein Anmeldeinformations-Speicher verfügbar — das Token kann nicht sicher gespeichert werden.',
@@ -3732,6 +3868,7 @@ const de: typeof en = {
       workspace: 'Der Arbeitsbereich {name}',
       tag: 'Das Tag {name}',
       savedView: 'Die gespeicherte Ansicht {name}',
+      dashboardWidget: 'Das Dashboard-Widget {name}',
       link: 'Die Verknüpfung der Aufgabe {task} mit {source}-Issue {identifier}',
       linkUnknownTask:
         'Die Verknüpfung einer auf diesem Gerät unbekannten Aufgabe mit {source}-Issue {identifier}',

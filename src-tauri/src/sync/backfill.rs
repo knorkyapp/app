@@ -277,6 +277,7 @@ mod tests {
         rows::insert(&conn, "breaks", &[]);
         rows::insert(&conn, "working_days", &[]);
         rows::insert(&conn, "account_settings", &[]);
+        rows::insert(&conn, "dashboard_widgets", &[]);
         rows::insert(
             &conn,
             "agent_work",
@@ -289,8 +290,8 @@ mod tests {
             .collect();
         let total: i64 = per_table.values().sum();
         assert_eq!(
-            total, 17,
-            "expected one row in each of the 17 synced tables: {per_table:?}"
+            total, 18,
+            "expected one row in each of the 18 synced tables: {per_table:?}"
         );
 
         // Install the ordinary CRUD triggers too, the way sign-in would: the
@@ -308,7 +309,7 @@ mod tests {
             .unwrap()
             .map(|s| serde_json::from_str(&s.unwrap()).unwrap())
             .collect();
-        assert_eq!(entries.len(), 17);
+        assert_eq!(entries.len(), 18);
 
         let mut by_type: HashMap<String, i64> = HashMap::new();
         for entry in &entries {

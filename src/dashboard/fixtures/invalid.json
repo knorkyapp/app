@@ -1,0 +1,102 @@
+[
+  {
+    "name": "an unknown component",
+    "path": "/elements/a/type",
+    "spec": { "root": "a", "elements": { "a": { "type": "Map", "props": {} } } }
+  },
+  {
+    "name": "a prop of the wrong type",
+    "path": "/elements/a/props/kind",
+    "spec": {
+      "root": "a",
+      "elements": {
+        "a": {
+          "type": "Chart",
+          "props": {
+            "kind": "radar",
+            "measure": "hours",
+            "source": { "kind": "report", "range": "thisMonth", "groupBy": ["client"] }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "an unknown group dimension",
+    "path": "/elements/a/props/source/groupBy/0",
+    "spec": {
+      "root": "a",
+      "elements": {
+        "a": {
+          "type": "Chart",
+          "props": {
+            "kind": "bar",
+            "measure": "hours",
+            "source": { "kind": "report", "range": "thisMonth", "groupBy": ["weekday"] }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "a prop the catalog does not know",
+    "path": "/elements/a/props",
+    "spec": {
+      "root": "a",
+      "elements": {
+        "a": { "type": "GoalCard", "props": { "clientId": "c", "variant": "full", "color": "red" } }
+      }
+    }
+  },
+  {
+    "name": "a json-render state binding instead of a value",
+    "path": "/elements/a/props/clientId",
+    "spec": {
+      "root": "a",
+      "elements": {
+        "a": {
+          "type": "GoalCard",
+          "props": { "clientId": { "$state": "/client" }, "variant": "full" }
+        }
+      }
+    }
+  },
+  {
+    "name": "a state store with made-up data",
+    "path": "/state",
+    "spec": {
+      "root": "a",
+      "state": { "earnings": [1, 2, 3] },
+      "elements": { "a": { "type": "GoalCard", "props": { "clientId": "c", "variant": "full" } } }
+    }
+  },
+  {
+    "name": "an action on an element",
+    "path": "/elements/a/on",
+    "spec": {
+      "root": "a",
+      "elements": {
+        "a": {
+          "type": "GoalCard",
+          "props": { "clientId": "c", "variant": "full" },
+          "on": { "press": { "action": "navigate" } }
+        }
+      }
+    }
+  },
+  {
+    "name": "children on a leaf",
+    "path": "/elements/a/children",
+    "spec": {
+      "root": "a",
+      "elements": {
+        "a": {
+          "type": "GoalCard",
+          "props": { "clientId": "c", "variant": "full" },
+          "children": ["b"]
+        },
+        "b": { "type": "GoalCard", "props": { "clientId": "c", "variant": "full" } }
+      }
+    }
+  }
+]

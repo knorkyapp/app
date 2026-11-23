@@ -175,6 +175,17 @@ pub fn router(state: AppState) -> Router {
         Router::new()
     };
 
+    // The AI chat's requests: one model answer can take longer than 30 s.
+    let ai_route = Router::new()
+        .route(
+            "/integrations/ai/{provider}",
+            post(integrations::ai::forward),
+        )
+        .layer(TimeoutLayer::with_status_code(
+            StatusCode::REQUEST_TIMEOUT,
+            integrations::ai::AI_TIMEOUT + Duration::from_secs(5),
+        ));
+
     // Upload alone: the 120 s timeout its slower round trips need (see the
     // module docs above).
     let upload_route = Router::new()
@@ -186,7 +197,10 @@ pub fn router(state: AppState) -> Router {
 
     // Both, rate-limited together — everything except `/health`. The two
     // key extractors are different types, hence a layer per branch.
-    let governed = other_routes.merge(upload_route).merge(internal_routes);
+    let governed = other_routes
+        .merge(upload_route)
+        .merge(ai_route)
+        .merge(internal_routes);
     let mut limit = GovernorConfigBuilder::default();
     limit
         .period(Duration::from_nanos(1_000_000_000 / RATE_LIMIT_PER_SECOND))

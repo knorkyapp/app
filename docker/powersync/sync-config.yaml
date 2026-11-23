@@ -3,7 +3,7 @@
 # per-stream status (`has_synced`, `last_synced_at`) the SDK only exposes for
 # streams. Verified against a running 1.26.1 service (streams need 1.20.0+).
 #
-# One stream, scoped to the signed-in user, over all seventeen synced tables.
+# One stream, scoped to the signed-in user, over all eighteen synced tables.
 # One person's history is small; splitting it would be premature.
 #
 # `SELECT *` on purpose. A column the client does not declare still arrives,
@@ -37,3 +37,4 @@ streams:
       - SELECT * FROM working_days WHERE user_id = auth.user_id()
       - SELECT * FROM agent_work WHERE user_id = auth.user_id()
       - SELECT * FROM account_settings WHERE user_id = auth.user_id()
+      - SELECT * FROM dashboard_widgets WHERE user_id = auth.user_id()
