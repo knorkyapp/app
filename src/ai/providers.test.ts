@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { APICallError } from 'ai'
 import { chatErrorKey } from './chatError'
 import { checkAiKey } from './checkKey'
-import { AI_PROVIDER_IDS, AI_PROVIDERS, isAiProviderId, keyHeaders } from './providers'
+import { AI_PROVIDER_IDS, AI_PROVIDERS, isAiProviderId } from './providers'
 import { systemPrompt } from './systemPrompt'
 
 const answering = (status: number) =>
@@ -15,12 +15,6 @@ describe('providers', () => {
     expect(new Set(accounts).size).toBe(AI_PROVIDER_IDS.length)
   })
 
-  it('puts the key in the header each service reads', () => {
-    expect(keyHeaders('anthropic', 'k')).toMatchObject({ 'x-api-key': 'k' })
-    expect(keyHeaders('openai', 'k')).toEqual({ Authorization: 'Bearer k' })
-    expect(keyHeaders('google', 'k')).toEqual({ 'x-goog-api-key': 'k' })
-  })
-
   it('knows only its own ids', () => {
     expect(isAiProviderId('openai')).toBe(true)
     expect(isAiProviderId('mistral')).toBe(false)
@@ -29,21 +23,18 @@ describe('providers', () => {
 })
 
 describe('checkAiKey', () => {
-  it('asks the service with the trimmed key', async () => {
+  it('lists the models of the service, the free request', async () => {
     const fetch = answering(200)
-    expect(await checkAiKey('openai', ' sk-1 ', fetch)).toEqual({ ok: true })
-    expect(fetch).toHaveBeenCalledWith(AI_PROVIDERS.openai.checkUrl, {
-      method: 'GET',
-      headers: { Authorization: 'Bearer sk-1' },
-    })
+    expect(await checkAiKey('openai', fetch)).toEqual({ ok: true })
+    expect(fetch).toHaveBeenCalledWith(AI_PROVIDERS.openai.checkUrl, { method: 'GET' })
   })
 
   it('blames the key only for a refusal', async () => {
-    expect(await checkAiKey('anthropic', 'k', answering(401))).toEqual({
+    expect(await checkAiKey('anthropic', answering(401))).toEqual({
       ok: false,
       reason: 'rejected',
     })
-    expect(await checkAiKey('anthropic', 'k', answering(500))).toEqual({
+    expect(await checkAiKey('anthropic', answering(500))).toEqual({
       ok: false,
       reason: 'unexpected',
     })

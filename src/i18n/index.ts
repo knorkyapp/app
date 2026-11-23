@@ -64,8 +64,6 @@ const en = {
       deleted: 'Removed “{title}”',
     },
     gate: {
-      desktopOnly:
-        'The AI chat is in the desktop app only, because your key stays in its keychain.',
       notPro: 'The AI chat is part of the Pro plan.',
       off: 'The AI chat is turned off. Turn it on and add your key in Settings.',
       openSettings: 'Open AI settings',
@@ -83,12 +81,14 @@ const en = {
     settings: {
       enabled: 'AI chat',
       enabledDesc:
-        'A chat in the right sidebar that builds dashboard widgets for you. It sends your questions, and the names of your clients, projects and tags when it needs them, to the AI service you choose, with your own key.',
+        'A chat in the right sidebar that builds dashboard widgets for you. It sends your questions, and the names of your clients, projects and tags when it needs them, through our server to the AI service you choose, with your own key.',
       provider: 'AI service',
       model: 'Model',
       modelDesc: 'The model name as the service writes it. Leave it empty for the default.',
       keyDesc:
-        'Your API key from the service. It stays in this computer’s keychain and goes only to that service.',
+        'Your API key from the service. It stays in this computer’s keychain. Each request takes it through our server to that service only; the server never stores it.',
+      keyDescWeb:
+        'Your API key from the service. In the browser it is kept only until you reload or close this page. Each request takes it through our server to that service only; the server never stores it.',
     },
     dashboard: {
       title: 'Dashboard',
@@ -2097,8 +2097,6 @@ const de: typeof en = {
       deleted: '„{title}“ entfernt',
     },
     gate: {
-      desktopOnly:
-        'Den KI-Chat gibt es nur in der Desktop-App, weil dein Schlüssel in ihrem Schlüsselbund bleibt.',
       notPro: 'Der KI-Chat gehört zum Pro-Tarif.',
       off: 'Der KI-Chat ist ausgeschaltet. Schalte ihn in den Einstellungen ein und hinterlege deinen Schlüssel.',
       openSettings: 'KI-Einstellungen öffnen',
@@ -2118,12 +2116,14 @@ const de: typeof en = {
     settings: {
       enabled: 'KI-Chat',
       enabledDesc:
-        'Ein Chat in der rechten Seitenleiste, der Widgets für dein Dashboard baut. Er schickt deine Fragen und bei Bedarf die Namen deiner Kunden, Projekte und Tags an den KI-Dienst deiner Wahl, mit deinem eigenen Schlüssel.',
+        'Ein Chat in der rechten Seitenleiste, der Widgets für dein Dashboard baut. Er schickt deine Fragen und bei Bedarf die Namen deiner Kunden, Projekte und Tags über unseren Server an den KI-Dienst deiner Wahl, mit deinem eigenen Schlüssel.',
       provider: 'KI-Dienst',
       model: 'Modell',
       modelDesc: 'Der Modellname, wie der Dienst ihn schreibt. Leer lassen für den Standard.',
       keyDesc:
-        'Dein API-Schlüssel des Dienstes. Er bleibt im Schlüsselbund dieses Computers und geht nur an diesen Dienst.',
+        'Dein API-Schlüssel des Dienstes. Er bleibt im Schlüsselbund dieses Computers. Jede Anfrage nimmt ihn über unseren Server nur zu diesem Dienst mit; der Server speichert ihn nie.',
+      keyDescWeb:
+        'Dein API-Schlüssel des Dienstes. Im Browser bleibt er nur, bis du diese Seite neu lädst oder schließt. Jede Anfrage nimmt ihn über unseren Server nur zu diesem Dienst mit; der Server speichert ihn nie.',
     },
     dashboard: {
       title: 'Dashboard',

@@ -181,12 +181,13 @@ describe('createCommands', () => {
     expect(d.togglePanel).toHaveBeenCalledWith('issues')
   })
 
-  it('offers the AI chat only on the desktop, once the account has it and it is on', () => {
+  it('offers the AI chat once the account has it and it is on, on the web too', () => {
     const enabled = (over: Partial<CommandDeps>) =>
       createCommands(deps(over)).get('nav.aiChat')!.enabled!()
     expect(enabled({ desktop: true, aiChatShown: () => true })).toBe(true)
     expect(enabled({ desktop: true, aiChatShown: () => false })).toBe(false)
-    expect(enabled({ desktop: false, aiChatShown: () => true })).toBe(false)
+    expect(enabled({ desktop: false, aiChatShown: () => true })).toBe(true)
+    expect(createCommands(deps()).get('nav.aiChat')!.desktopOnly).toBeFalsy()
     const d = deps()
     createCommands(d).get('nav.aiChat')!.run()
     expect(d.togglePanel).toHaveBeenCalledWith('ai-chat')

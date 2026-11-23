@@ -121,8 +121,7 @@ export function createCommands(deps: CommandDeps): Map<string, Command> {
       desktopOnly: true,
     }),
     define('nav.aiChat', () => deps.togglePanel('ai-chat'), {
-      enabled: () => deps.desktop && (deps.aiChatShown?.() ?? false),
-      desktopOnly: true,
+      enabled: () => deps.aiChatShown?.() ?? false,
     }),
     define('keymap.edit', () => deps.openKeymapFile()),
     define('app.quit', () => deps.quit(), { enabled: () => deps.desktop, desktopOnly: true }),

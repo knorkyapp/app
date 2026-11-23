@@ -424,21 +424,18 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     labelKey: 'aiChat.settings.enabled',
     descKey: 'aiChat.settings.enabledDesc',
     keywords: ['Claude', 'ChatGPT', 'Gemini', 'KI', 'AI', 'Chat', 'Dashboard'],
-    desktopOnly: true,
   },
   {
     id: 'ai-chat-provider',
     sectionId: 'ai',
     labelKey: 'aiChat.settings.provider',
     keywords: ['Claude', 'ChatGPT', 'Gemini', 'OpenAI', 'Anthropic', 'Google'],
-    desktopOnly: true,
   },
   {
     id: 'ai-chat-model',
     sectionId: 'ai',
     labelKey: 'aiChat.settings.model',
     descKey: 'aiChat.settings.modelDesc',
-    desktopOnly: true,
   },
   ...(['anthropic', 'openai', 'google'] as const).map((id): SettingEntry => ({
     id: `ai-chat-${id}-token`,
@@ -446,7 +443,6 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     labelKey: 'integrations.token',
     descKey: 'aiChat.settings.keyDesc',
     keywords: ['API key', 'API-Schlüssel', 'Claude', 'ChatGPT', 'Gemini'],
-    desktopOnly: true,
   })),
   {
     id: 'api-keys',

@@ -19,9 +19,13 @@
 //! - `POST /integrations/linear/graphql` (`linear.rs`)
 //! - `POST /integrations/github/rest` (`github.rs`)
 //!
+//! The AI chat's requests come through here too, with a key the app sends
+//! along and nothing stored: `POST /integrations/ai/{provider}` (`ai.rs`).
+//!
 //! The service's answer comes back wrapped, so a `401` from the service (a
 //! revoked token) is never mistaken for this API refusing the sign-in.
 
+pub mod ai;
 pub mod github;
 pub mod linear;
 

@@ -3,10 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { reactive } from 'vue'
 
-let desktop = true
 const account = reactive({ signedIn: true })
 const plan = reactive({ aiChat: true })
-vi.mock('@/storage', () => ({ isTauri: () => desktop }))
 vi.mock('@/stores/account', () => ({ useAccountStore: () => account }))
 vi.mock('@/stores/plan', () => ({ usePlanStore: () => plan }))
 vi.mock('@/utils/settingsPersistence', () => ({
@@ -19,12 +17,11 @@ const { useAiChatSettings } = await import('@/ai/aiChatSettings')
 describe('useAiChatAvailability', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
-    desktop = true
     account.signedIn = true
     plan.aiChat = true
   })
 
-  it('is ready only on the desktop, with the feature, once turned on', () => {
+  it('is ready only with the feature, once turned on', () => {
     const { state, shown } = useAiChatAvailability()
     expect(state.value).toBe('off')
     expect(shown.value).toBe(false)
@@ -41,11 +38,9 @@ describe('useAiChatAvailability', () => {
     expect(state.value).toBe('notPro')
   })
 
-  it('needs a signed-in account and the desktop', () => {
+  it('needs a signed-in account', () => {
     useAiChatSettings().enabled = true
     account.signedIn = false
     expect(useAiChatAvailability().state.value).toBe('notPro')
-    desktop = false
-    expect(useAiChatAvailability().state.value).toBe('desktopOnly')
   })
 })

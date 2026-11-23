@@ -29,14 +29,13 @@ export const PANEL_REGISTRY: Record<string, PanelDefinition> = {
     fullRoute: '/reports/detailed',
     titleKey: 'report.title',
   },
-  // the keys are in the OS keychain, and the services are reached from Rust.
-  // Loaded when first opened: the AI library stays out of the app's start.
+  // Desktop and web: src/ai/aiKeys.ts keeps the key, and every request goes
+  // through our server (aiFetch.ts). Loaded when first opened: the AI library stays out of the app's start.
   'ai-chat': {
     id: 'ai-chat',
     component: defineAsyncComponent(() => import('@/components/ai/AiChatPanel.vue')),
     fullRoute: '/ai-chat',
     titleKey: 'aiChat.title',
-    desktopOnly: true,
   },
 }
 
