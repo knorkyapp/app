@@ -6,6 +6,7 @@ import { settingKey } from '@/config/app'
 import { __setSyncBackend } from '@/platform'
 import { createDesktopSyncBackend } from '@/platform/desktopSyncBackend'
 import { mountAttached } from '@/components/ui/dialogTesting'
+import { setSwitch } from '@/components/ui/switchTesting'
 
 // These tests drive the stores against the desktop's Rust commands (`invoke`
 // is mocked below), so they use the desktop's sync backend rather than the
@@ -157,7 +158,7 @@ describe('Settings › Account', () => {
   it('reveals the three server fields once own-server mode is turned on', async () => {
     const wrapper = await mountPage()
 
-    await wrapper.find('[data-test="sync-mode"]').setValue(true)
+    await setSwitch(wrapper.get('[data-test="sync-mode"]'), true)
     await flushPromises()
 
     for (const field of ['sync-login-url', 'sync-client-id', 'sync-api-url']) {
@@ -173,7 +174,7 @@ describe('Settings › Account', () => {
   it('does not ask for the API resource separately', async () => {
     const wrapper = await mountPage()
 
-    await wrapper.find('[data-test="sync-mode"]').setValue(true)
+    await setSwitch(wrapper.get('[data-test="sync-mode"]'), true)
     await flushPromises()
 
     expect(wrapper.find('[data-test="sync-resource"]').exists()).toBe(false)
@@ -269,7 +270,7 @@ describe('Settings › Account', () => {
 
   it('saves edited server details', async () => {
     const wrapper = await mountPage()
-    await wrapper.find('[data-test="sync-mode"]').setValue(true)
+    await setSwitch(wrapper.get('[data-test="sync-mode"]'), true)
     await flushPromises()
 
     await wrapper.find('[data-test="sync-login-url"]').setValue('http://localhost:9999')

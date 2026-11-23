@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useSettingsStore } from '@/stores/settings'
 import SettingRow from '@/components/settings/SettingRow.vue'
+import BaseSwitch from '@/components/ui/BaseSwitch.vue'
 
 const settings = useSettingsStore()
 </script>
@@ -14,11 +15,7 @@ const settings = useSettingsStore()
       label-key="settings.coarseDoneGrouping"
       desc-key="settings.coarseDoneGroupingDesc"
     >
-      <input
-        v-model="settings.coarseDoneGrouping"
-        data-test="coarse-done-grouping"
-        type="checkbox"
-      />
+      <BaseSwitch v-model="settings.coarseDoneGrouping" data-test="coarse-done-grouping" />
     </SettingRow>
   </section>
 </template>

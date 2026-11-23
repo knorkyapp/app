@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import type { ExpiryDays } from '@/integrations/apiKeys'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import BaseSwitch from '@/components/ui/BaseSwitch.vue'
 
 // The "New key" form of Settings → Account → API keys: a name, how long
 // the key lasts (90 days unless the user picks otherwise), and whether it
@@ -56,13 +57,7 @@ function submit(): void {
         </select>
       </label>
       <label class="read-only">
-        <input
-          v-model="readOnly"
-          type="checkbox"
-          name="api-key-read-only"
-          autocomplete="off"
-          data-test="api-key-read-only"
-        />
+        <BaseSwitch v-model="readOnly" name="api-key-read-only" data-test="api-key-read-only" />
         <span>{{ $t('settings.apiKeys.readOnly') }}</span>
       </label>
       <BaseButton

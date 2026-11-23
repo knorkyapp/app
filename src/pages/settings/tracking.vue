@@ -2,6 +2,7 @@
 import { useSettingsStore } from '@/stores/settings'
 import { isTauri } from '@/storage'
 import SettingRow from '@/components/settings/SettingRow.vue'
+import BaseSwitch from '@/components/ui/BaseSwitch.vue'
 
 const settings = useSettingsStore()
 // Idle detection needs the OS's idle time; breaks work on the web too.
@@ -35,11 +36,7 @@ const desktop = isTauri()
       label-key="settings.longTimerNotice"
       desc-key="settings.longTimerNoticeDesc"
     >
-      <input
-        v-model="settings.longTimerNoticeEnabled"
-        data-test="long-timer-notice"
-        type="checkbox"
-      />
+      <BaseSwitch v-model="settings.longTimerNoticeEnabled" data-test="long-timer-notice" />
     </SettingRow>
 
     <SettingRow v-if="desktop" id="long-timer-hours" label-key="settings.longTimerHours">
@@ -62,7 +59,7 @@ const desktop = isTauri()
       label-key="settings.breaksEnabled"
       desc-key="settings.breaksEnabledDesc"
     >
-      <input v-model="settings.breaksEnabled" data-test="breaks-enabled" type="checkbox" />
+      <BaseSwitch v-model="settings.breaksEnabled" data-test="breaks-enabled" />
     </SettingRow>
   </section>
 </template>

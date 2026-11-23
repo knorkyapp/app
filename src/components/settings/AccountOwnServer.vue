@@ -3,6 +3,7 @@ import { onMounted, ref, watch } from 'vue'
 import { useAccountStore, type SelfHostedConfig } from '@/stores/account'
 import SettingRow from '@/components/settings/SettingRow.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import BaseSwitch from '@/components/ui/BaseSwitch.vue'
 
 // Settings → Account, signed out: the disclosure for people running their own
 // server — the switch to it and its three addresses.
@@ -62,11 +63,10 @@ async function save() {
       label-key="settings.accountUseOwnServer"
       desc-key="settings.accountUseOwnServerDesc"
     >
-      <input
-        type="checkbox"
+      <BaseSwitch
         data-test="sync-mode"
-        :checked="account.mode === 'self'"
-        @change="account.setMode(account.mode === 'self' ? 'hosted' : 'self')"
+        :model-value="account.mode === 'self'"
+        @update:model-value="(on: boolean) => account.setMode(on ? 'self' : 'hosted')"
       />
     </SettingRow>
 

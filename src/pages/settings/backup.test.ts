@@ -7,6 +7,7 @@ import { createTestSqlRepository } from '@/storage/sql/testing/testRepository'
 import { __setRepository } from '@/storage'
 import BackupPage from './backup.vue'
 import { APP_SLUG } from '@/config/app'
+import { setSwitch } from '@/components/ui/switchTesting'
 
 const prefs = new Map<string, unknown>()
 vi.mock('@/utils/settingsPersistence', () => ({
@@ -62,7 +63,7 @@ describe('settings/backup page', () => {
     const w = mountPage()
     const backup = useBackupStore()
 
-    await w.find('[data-test="backup-enabled"]').setValue(true)
+    await setSwitch(w.get('[data-test="backup-enabled"]'), true)
     expect(backup.enabled).toBe(true)
 
     await w.find('[data-test="backup-interval"]').setValue('5')

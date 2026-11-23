@@ -12,7 +12,7 @@ const props = withDefaults(
     as?: 'label' | 'div'
     /**
      * Every control sits under its label and helper text, except a switch
-     * (a checkbox), which sits right of the label. 'stacked' also stretches
+     * (BaseSwitch), which sits right of the label. 'stacked' also stretches
      * the control to the row's full width, for a text field that needs room.
      */
     layout?: 'row' | 'stacked'
@@ -77,7 +77,7 @@ const hit = computed(() => active.value && results.value.entries.has(props.id))
 }
 /* A row's button is one setting's action, not the page's: smaller than the
    app's default button. */
-.setting-control > :deep(button) {
+.setting-control > :deep(button:not([role='switch'])) {
   padding: var(--space-1) var(--space-3);
   font-size: 0.875rem;
 }
@@ -85,7 +85,7 @@ const hit = computed(() => active.value && results.value.entries.has(props.id))
   max-width: 100%;
 }
 /* A switch sits right of its label, the helper text under both. */
-.setting-row:has(.setting-control input[type='checkbox']) {
+.setting-row:has(.setting-control [role='switch']) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas:
@@ -94,13 +94,13 @@ const hit = computed(() => active.value && results.value.entries.has(props.id))
   align-items: center;
   column-gap: var(--space-4);
 }
-.setting-row:has(.setting-control input[type='checkbox']) .setting-label {
+.setting-row:has(.setting-control [role='switch']) .setting-label {
   grid-area: label;
 }
-.setting-row:has(.setting-control input[type='checkbox']) .setting-desc {
+.setting-row:has(.setting-control [role='switch']) .setting-desc {
   grid-area: desc;
 }
-.setting-row:has(.setting-control input[type='checkbox']) .setting-control {
+.setting-row:has(.setting-control [role='switch']) .setting-control {
   grid-area: control;
   margin-top: 0;
 }
