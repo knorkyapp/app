@@ -39,6 +39,8 @@ import SchemaUpgradeDialog from '@/components/SchemaUpgradeDialog.vue'
 import PlanDialogs from '@/components/plan/PlanDialogs.vue'
 import ShortcutsDialog from '@/components/ShortcutsDialog.vue'
 import SyncPausedBanner from '@/components/SyncPausedBanner.vue'
+import CatchUpSkeleton from '@/components/sync/CatchUpSkeleton.vue'
+import { getRepository, isMemoryDemo, isTauri } from '@/storage'
 import OtherTabNotice from '@/components/OtherTabNotice.vue'
 import SkipLink from '@/components/SkipLink.vue'
 import TitleBar from '@/components/TitleBar.vue'
@@ -114,7 +116,20 @@ useTimerAnnouncements()
 /** How long a button is pointed at or focused before its tooltip shows (ms). */
 const TOOLTIP_DELAY = 600
 
+/** Whether a signed-in web app's copy exists only once its database is open. */
+async function startCatchUp(): Promise<void> {
+  try {
+    await getRepository()
+  } catch {
+    return // the database error screen says what went wrong
+  }
+  if (!isMemoryDemo()) sync.beginCatchUp()
+}
+
 onMounted(async () => {
+  // The signed-in web app opens on the copy its browser kept: the screens wait
+  // for the first sync before they show it (sync/catchUp.ts).
+  if (!isTauri()) await startCatchUp()
   await settings.load()
   await aiChatSettings.load()
   // Neither failing may stop the rest of the app from opening: sync sits on
@@ -126,6 +141,8 @@ onMounted(async () => {
   } catch (e) {
     log.error('could not start the account store', e)
   }
+  // signed out (or the account unreadable), nothing will sync to wait for
+  if (!account.signedIn) sync.endCatchUp()
   try {
     await sync.load() // after the account store
   } catch (e) {
@@ -178,7 +195,8 @@ onMounted(async () => {
           <!-- only while a tab the phone has stopped holds the database file -->
           <OtherTabNotice />
           <div class="page-scroll">
-            <RouterView />
+            <CatchUpSkeleton v-if="sync.catchingUp" />
+            <RouterView v-else />
           </div>
         </main>
         <SidePanel />
