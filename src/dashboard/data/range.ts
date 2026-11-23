@@ -24,11 +24,7 @@ export function resolveRange(range: RangeSpec, now: Date, weekStart: WeekStart):
   const y = now.getFullYear()
   const m = now.getMonth()
   const d = now.getDate()
-  if (typeof range !== 'string') {
-    const [fy, fm, fd] = range.from.split('-').map(Number)
-    const [ty, tm, td] = range.to.split('-').map(Number)
-    return span(at(fy, fm - 1, fd), at(ty, tm - 1, td + 1))
-  }
+  if (typeof range !== 'string') return span(at(y, m, d - range.lastDays + 1), at(y, m, d + 1))
   switch (range) {
     case 'today':
       return span(at(y, m, d), at(y, m, d + 1))
