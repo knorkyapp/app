@@ -78,7 +78,11 @@ export async function signIn(env, which, page, browserContext) {
       if (frame === page.mainFrame() && frame.url().includes('/auth/callback')) returned = true
     }
     page.on('framenavigated', onNavigate)
-    await page.locator(t('sync-sign-in')).click()
+    // A signed-out web app opens with its welcome dialog over the page; its
+    // own "Sign in" starts the same sign-in.
+    const welcomeSignIn = page.locator(t('demo-welcome-sign-in'))
+    if (await welcomeSignIn.isVisible()) await welcomeSignIn.click()
+    else await page.locator(t('sync-sign-in')).click()
     if (which === 'web') {
       const onForm = await waitFor('Logto or the way back', async () => {
         if (returned) return 'back'
