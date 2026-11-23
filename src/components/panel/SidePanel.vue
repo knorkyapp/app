@@ -234,7 +234,9 @@ function goFullScreen(): void {
 }
 /* A phone: the panel covers the screen below the title bar instead of
    squeezing in beside the page; there is nothing to resize. The width from
-   the drag is an inline style, hence !important. */
+   the drag is an inline style, hence !important. It covers the floating
+   player (45) too: the bar would otherwise sit on the panel's own controls,
+   such as the AI chat's question box at its foot. */
 @media (max-width: 640px) {
   .panel {
     position: fixed;
@@ -242,7 +244,7 @@ function goFullScreen(): void {
     bottom: 0;
     left: 0;
     right: 0;
-    z-index: 40;
+    z-index: 46;
     width: auto !important;
     margin: 0;
     background: var(--surface);
