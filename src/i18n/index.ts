@@ -1594,6 +1594,7 @@ const en = {
     test: 'Test integration',
     remove: 'Remove',
     connected: 'Connected as {name}',
+    connectedNoName: 'Connected.',
     stored: 'A token is stored.',
     unavailable: 'No OS credential store is available, so the token cannot be stored securely.',
     verifyFailed: 'Could not verify the token.',
@@ -3645,6 +3646,7 @@ const de: typeof en = {
     test: 'Integration testen',
     remove: 'Entfernen',
     connected: 'Verbunden als {name}',
+    connectedNoName: 'Verbunden.',
     stored: 'Ein Token ist gespeichert.',
     unavailable:
       'Kein Anmeldeinformations-Speicher verfügbar — das Token kann nicht sicher gespeichert werden.',
