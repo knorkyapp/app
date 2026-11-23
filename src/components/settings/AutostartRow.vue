@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { createLogger } from '@/utils/log'
 import SettingRow from '@/components/settings/SettingRow.vue'
+import BaseSwitch from '@/components/ui/BaseSwitch.vue'
 
 // Desktop only (the page shows it under isTauri). Windows holds this setting,
 // not the app's store: the row shows what Windows will really do.
@@ -21,9 +22,9 @@ onMounted(async () => {
   }
 })
 
-async function change(event: Event): Promise<void> {
-  const box = event.target as HTMLInputElement
-  const wanted = box.checked
+// The switch shows `enabled`, which changes only once Windows agreed: a
+// refused change leaves it where it was.
+async function change(wanted: boolean): Promise<void> {
   failed.value = false
   try {
     const { enable, disable } = await import('@tauri-apps/plugin-autostart')
@@ -31,7 +32,6 @@ async function change(event: Event): Promise<void> {
     enabled.value = wanted
   } catch (e) {
     log.error('could not change whether the app starts with Windows', e)
-    box.checked = enabled.value
     failed.value = true
   }
 }
@@ -39,14 +39,12 @@ async function change(event: Event): Promise<void> {
 
 <template>
   <SettingRow id="autostart" label-key="settings.autostart" desc-key="settings.autostartDesc">
-    <input
-      type="checkbox"
+    <BaseSwitch
       name="autostart"
-      autocomplete="off"
       data-test="autostart"
-      :checked="enabled"
+      :model-value="enabled"
       :disabled="!ready"
-      @change="change"
+      @update:model-value="change"
     />
   </SettingRow>
   <p v-if="failed" class="error" role="alert" data-test="autostart-failed">

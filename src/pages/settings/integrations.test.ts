@@ -101,6 +101,7 @@ import { useSettingsStore } from '@/stores/settings'
 import { saveRepos } from '@/integrations/issues/githubRepos'
 import { APP_NAME, settingKey } from '@/config/app'
 import { i18n } from '@/i18n'
+import { isDisabled, isOn, setSwitch } from '@/components/ui/switchTesting'
 
 const statusOf = (wrapper: ReturnType<typeof mountAttached>, provider: string) =>
   wrapper.find(`[data-source="${provider}"] [data-test="provider-status"]`)
@@ -377,9 +378,9 @@ describe('Integrations settings', () => {
     await flushPromises()
 
     const toggle = wrapper.find('[data-test="strip-issue-reference"]')
-    expect((toggle.element as HTMLInputElement).checked).toBe(true)
+    expect(isOn(toggle)).toBe(true)
 
-    await toggle.setValue(false)
+    await setSwitch(toggle, false)
     await flushPromises()
     expect(useSettingsStore().stripIssueReference).toBe(false)
     expect(localStorage.getItem(settingKey('stripIssueReference'))).toBe('false')
@@ -392,10 +393,10 @@ describe('Integrations settings', () => {
 
     const linear = wrapper.find('[data-test="status-sync-linear"]')
     const github = wrapper.find('[data-test="status-sync-github"]')
-    expect((linear.element as HTMLInputElement).checked).toBe(true)
-    expect((github.element as HTMLInputElement).checked).toBe(true)
+    expect(isOn(linear)).toBe(true)
+    expect(isOn(github)).toBe(true)
 
-    await github.setValue(false)
+    await setSwitch(github, false)
     await flushPromises()
     expect(useSettingsStore().issueStatusSync).toEqual({ linear: true, github: false })
     expect(JSON.parse(localStorage.getItem(settingKey('issueStatusSync')) ?? 'null')).toEqual({
@@ -410,17 +411,16 @@ describe('Integrations settings', () => {
     await flushPromises()
 
     const carry = wrapper.find('[data-test="link-github-from-linear"]')
-    const input = carry.element as HTMLInputElement
-    expect(input.checked).toBe(true)
-    expect(input.disabled).toBe(false)
+    expect(isOn(carry)).toBe(true)
+    expect(isDisabled(carry)).toBe(false)
 
-    await carry.setValue(false)
+    await setSwitch(carry, false)
     await flushPromises()
     expect(useSettingsStore().linkGithubFromLinear).toBe(false)
     expect(localStorage.getItem(settingKey('linkGithubFromLinear'))).toBe('false')
 
-    await wrapper.find('[data-test="status-sync-linear"]').setValue(false)
-    expect(input.disabled).toBe(true)
+    await setSwitch(wrapper.get('[data-test="status-sync-linear"]'), false)
+    expect(isDisabled(wrapper.get('[data-test="link-github-from-linear"]'))).toBe(true)
   })
 
   // The descriptions name a settings path; these are that path, one click away.

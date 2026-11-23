@@ -5,6 +5,8 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+- The on/off settings are switches now, big enough to hit with a thumb.
+  A tap on the setting's name flips it too.
 - New for Pro: an AI chat in the right sidebar that builds a dashboard for
   you. Ask for "my hours per client this year as a bar chart", and the chat
   adds the widget to your new Dashboard page, drawn from your tracked time.
