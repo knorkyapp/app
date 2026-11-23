@@ -61,20 +61,24 @@ side panel that writes its widgets. Desktop and web, for accounts whose plan
 has the `ai-chat` feature (docs/capabilities.md), and off until turned on in
 Settings → AI assistants.
 
-| Part                                                                       | Where                                                                 |
-| -------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| Services (Claude, ChatGPT, Gemini) through the AI SDK, the user's own key  | `src/ai/providers.ts`, `src/ai/chatModel.ts`                          |
-| Key in the OS keychain (web: the page's memory), checked by listing models | `src/ai/aiKeys.ts`, `src/ai/checkKey.ts`, `ProviderToken.vue`         |
-| The model's tools: list, look up ids, create, change, delete a widget      | `src/ai/widgetTools.ts`                                               |
-| One question: up to ten model steps, refused specs go back to be fixed     | `src/ai/runChat.ts`, `src/ai/aiChatStore.ts`                          |
-| Widgets stored in the synced `dashboard_widgets` table (protocol 15)       | `src/stores/dashboard.ts`, docs/sync.md                               |
-| Panel, settings, page                                                      | `src/components/ai/`, `AiChatSettings.vue`, `src/pages/dashboard.vue` |
+| Part                                                                                | Where                                                                 |
+| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Services (Claude, ChatGPT, Gemini) through the AI SDK, the user's own key           | `src/ai/providers.ts`, `src/ai/chatModel.ts`                          |
+| Key in the OS keychain or the account (web: the account), checked by listing models | `src/ai/aiKeys.ts`, `src/ai/checkKey.ts`, `ProviderToken.vue`         |
+| The model's tools: list, look up ids, create, change, delete a widget               | `src/ai/widgetTools.ts`                                               |
+| One question: up to ten model steps, refused specs go back to be fixed              | `src/ai/runChat.ts`, `src/ai/aiChatStore.ts`                          |
+| Widgets stored in the synced `dashboard_widgets` table (protocol 15)                | `src/stores/dashboard.ts`, docs/sync.md                               |
+| Panel, settings, page                                                               | `src/components/ai/`, `AiChatSettings.vue`, `src/pages/dashboard.vue` |
 
 - Every request goes through our server, never straight to the service:
   `src/ai/aiFetch.ts` sends it to `POST /integrations/ai/{provider}`
   (`server/src/routes/integrations/ai.rs`), which checks the sign-in and the
   `ai-chat` feature, forwards only the chat's own paths, two at a time per
-  user, and passes the key on without storing or logging it.
+  user, and never logs a key.
+- The key is kept like the issue trackers' tokens: sealed in the account
+  (`PUT /integrations/{anthropic|openai|google}/key`, checked by the service
+  first) and added by the server, or, on the desktop if the user picks it, in
+  the OS keychain and sent along with each request.
 - The desktop reaches that route through its usual server connection, whose
   30 s limit a long model answer can exceed; the web app waits 125 s.
 - The model gets the catalog and its JSON Schema, never the user's numbers.

@@ -1,13 +1,14 @@
 //! The AI chat's requests: `POST /integrations/ai/{provider}`
-//! `{"key", "method", "path", "body"}` sends one request to Anthropic, OpenAI
-//! or Google with the user's own `key`, and answers `{"status", "headers",
+//! `{"key"?, "method", "path", "body"}` sends one request to Anthropic, OpenAI
+//! or Google with the user's own key, and answers `{"status", "headers",
 //! "body"}`. No client ever talks to an AI service directly: every request of
 //! the chat comes through here.
 //!
-//! The key comes with each request and is never stored or logged, nor is any
-//! body. Only accounts whose plan has the `ai-chat` feature are forwarded,
-//! only the paths the chat uses (`is_allowed`), a few at a time per user
-//! (`ai_slots`).
+//! The key is the one kept sealed in the account (`mod.rs`), or, when the
+//! desktop keeps it in its keychain, sent along with each request. A key is
+//! never logged, nor is any body. Only accounts whose plan has the `ai-chat`
+//! feature are forwarded, only the paths the chat uses (`is_allowed`), a few
+//! at a time per user (`ai_slots`).
 
 use std::time::Duration;
 
@@ -17,8 +18,9 @@ use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
+use zeroize::Zeroizing;
 
-use super::error;
+use super::{error, stored_key, unavailable, unreachable, Provider, Verdict};
 use crate::auth::AuthUser;
 use crate::ops::access::has_ai_chat;
 use crate::AppState;
@@ -33,17 +35,19 @@ pub const AI_TIMEOUT: Duration = Duration::from_secs(120);
 const PASSED_HEADERS: [&str; 1] = ["retry-after"];
 /// The Anthropic API version the chat's payloads are written in.
 const ANTHROPIC_VERSION: &str = "2023-06-01";
+/// Checking a key is one short request.
+const CHECK_TIMEOUT: Duration = Duration::from_secs(15);
 
 /// An AI service the chat can use.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum AiProvider {
+pub enum AiProvider {
     Anthropic,
     OpenAi,
     Google,
 }
 
 impl AiProvider {
-    fn parse(name: &str) -> Option<AiProvider> {
+    pub(crate) fn parse(name: &str) -> Option<AiProvider> {
         match name {
             "anthropic" => Some(AiProvider::Anthropic),
             "openai" => Some(AiProvider::OpenAi),
@@ -52,11 +56,40 @@ impl AiProvider {
         }
     }
 
-    fn id(self) -> &'static str {
+    /// The name in the routes, and the stored key's `provider`.
+    pub(crate) fn id(self) -> &'static str {
         match self {
             AiProvider::Anthropic => "anthropic",
             AiProvider::OpenAi => "openai",
             AiProvider::Google => "google",
+        }
+    }
+
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            AiProvider::Anthropic => "Anthropic",
+            AiProvider::OpenAi => "OpenAI",
+            AiProvider::Google => "Google",
+        }
+    }
+
+    /// The key's check: a list of models, which costs nothing.
+    fn check_path(self) -> &'static str {
+        match self {
+            AiProvider::Anthropic => "/v1/models?limit=1",
+            AiProvider::OpenAi => "/v1/models",
+            AiProvider::Google => "/v1beta/models?pageSize=1",
+        }
+    }
+
+    /// `request` with `key` in this service's header.
+    fn with_key(self, request: reqwest::RequestBuilder, key: &str) -> reqwest::RequestBuilder {
+        match self {
+            AiProvider::Anthropic => request
+                .header("x-api-key", key)
+                .header("anthropic-version", ANTHROPIC_VERSION),
+            AiProvider::OpenAi => request.bearer_auth(key),
+            AiProvider::Google => request.header("x-goog-api-key", key),
         }
     }
 
@@ -71,7 +104,9 @@ impl AiProvider {
 
 #[derive(Deserialize)]
 pub struct ForwardBody {
-    key: String,
+    /// Sent by a desktop that keeps the key in its keychain; else the stored one.
+    #[serde(default)]
+    key: Option<String>,
     method: String,
     path: String,
     #[serde(default)]
@@ -87,9 +122,11 @@ pub async fn forward(
     let Some(provider) = AiProvider::parse(&provider) else {
         return error(StatusCode::NOT_FOUND, "no such AI service");
     };
-    let key = request.key.trim();
-    if key.is_empty() || key.len() > MAX_KEY_LEN || !key.chars().all(|c| c.is_ascii_graphic()) {
-        return error(StatusCode::BAD_REQUEST, "the key is missing or malformed");
+    let sent = request.key.as_deref().map(str::trim);
+    if sent.is_some_and(|key| {
+        key.is_empty() || key.len() > MAX_KEY_LEN || !key.chars().all(|c| c.is_ascii_graphic())
+    }) {
+        return error(StatusCode::BAD_REQUEST, "the key is malformed");
     }
     let post = match request.method.as_str() {
         "GET" => false,
@@ -103,19 +140,21 @@ pub async fn forward(
             "only the AI chat's own requests are forwarded",
         );
     }
-    match has_ai_chat(&state.pool, &state.default_capabilities, &sub).await {
-        Ok(true) => {}
-        Ok(false) => {
-            return error(
-                StatusCode::FORBIDDEN,
-                "the AI chat is not part of this account's plan",
-            )
-        }
-        Err(err) => {
-            tracing::error!(error = %err, "could not read the account's capabilities");
-            return error(StatusCode::INTERNAL_SERVER_ERROR, "could not read the plan");
-        }
+    if let Err(response) = require_ai_chat(&state, &sub).await {
+        return *response;
     }
+    let key = match sent {
+        Some(key) => Zeroizing::new(key.to_string()),
+        None => {
+            let Some(sealer) = state.sealer.as_deref() else {
+                return unavailable();
+            };
+            match stored_key(&state, sealer, &sub, Provider::Ai(provider)).await {
+                Ok(key) => key,
+                Err(response) => return *response,
+            }
+        }
+    };
     let Some(_slot) = state.ai_slots.take(&sub) else {
         return error(
             StatusCode::TOO_MANY_REQUESTS,
@@ -124,18 +163,12 @@ pub async fn forward(
     };
 
     let url = format!("{}{}", provider.base_url(&state), request.path);
-    let mut outgoing = if post {
+    let outgoing = if post {
         state.http.post(url).json(&request.body)
     } else {
         state.http.get(url)
     };
-    outgoing = match provider {
-        AiProvider::Anthropic => outgoing
-            .header("x-api-key", key)
-            .header("anthropic-version", ANTHROPIC_VERSION),
-        AiProvider::OpenAi => outgoing.bearer_auth(key),
-        AiProvider::Google => outgoing.header("x-goog-api-key", key),
-    };
+    let outgoing = provider.with_key(outgoing, &key);
     let response = match outgoing.timeout(AI_TIMEOUT).send().await {
         Ok(response) => response,
         Err(err) => {
@@ -158,6 +191,59 @@ pub async fn forward(
     // an answer that is not JSON (a proxy's error page) is passed on as null
     let body = response.json::<Value>().await.unwrap_or(Value::Null);
     Json(json!({ "status": status, "headers": headers, "body": body })).into_response()
+}
+
+/// `Err` with the answer to give, unless `sub`'s plan has the AI chat.
+pub(crate) async fn require_ai_chat(state: &AppState, sub: &str) -> Result<(), Box<Response>> {
+    match has_ai_chat(&state.pool, &state.default_capabilities, sub).await {
+        Ok(true) => Ok(()),
+        Ok(false) => Err(Box::new(error(
+            StatusCode::FORBIDDEN,
+            "the AI chat is not part of this account's plan",
+        ))),
+        Err(err) => {
+            tracing::error!(error = %err, "could not read the account's capabilities");
+            Err(Box::new(error(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "could not read the plan",
+            )))
+        }
+    }
+}
+
+/// Whether the service takes `key`, before it is stored. A refusal is
+/// `401`/`403`; Google answers a key it does not know with `400`.
+pub(crate) async fn verify(
+    state: &AppState,
+    provider: AiProvider,
+    key: &str,
+) -> Result<Verdict, Box<Response>> {
+    let url = format!("{}{}", provider.base_url(state), provider.check_path());
+    let response = provider
+        .with_key(state.http.get(url), key)
+        .timeout(CHECK_TIMEOUT)
+        .send()
+        .await
+        .map_err(|err| unreachable(Provider::Ai(provider), err))?;
+    let status = response.status();
+    if status.is_success() {
+        // an AI service names no account a key belongs to
+        return Ok(Verdict::Accepted(String::new()));
+    }
+    let refused = matches!(status, StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN)
+        || (provider == AiProvider::Google && status == StatusCode::BAD_REQUEST);
+    if refused {
+        return Ok(Verdict::Rejected);
+    }
+    tracing::warn!(
+        provider = provider.id(),
+        status = status.as_u16(),
+        "unexpected answer to a key check"
+    );
+    Err(Box::new(error(
+        StatusCode::BAD_GATEWAY,
+        &format!("{} answered the key check unexpectedly", provider.name()),
+    )))
 }
 
 /// The requests the chat sends: one model answer, and the key's check (a

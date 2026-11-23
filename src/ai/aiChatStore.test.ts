@@ -10,12 +10,18 @@ let desktop = true
 vi.mock('@/storage', () => ({ isTauri: () => desktop }))
 const runChatTurn = vi.fn()
 vi.mock('./runChat', () => ({ runChatTurn: (o: unknown) => runChatTurn(o) }))
+// The account's key store on our server: whether it holds a key.
+let inAccount = false
+vi.mock('@/integrations/accountApi', () => ({
+  accountApi: async () => ({
+    send: async () => JSON.stringify({ available: true, connected: inAccount }),
+  }),
+}))
 vi.mock('@/utils/settingsPersistence', () => ({
   settingsPersistence: { get: async () => null, set: async () => {} },
 }))
 
 const { useAiChatStore } = await import('./aiChatStore')
-const { __forgetAiKeys, memoryVault } = await import('./aiKeys')
 
 const context = () => ({
   widgets: memoryWidgetStore(),
@@ -30,17 +36,17 @@ describe('the AI chat store', () => {
     getSecret.mockReset()
     runChatTurn.mockReset()
     desktop = true
-    __forgetAiKeys()
+    inAccount = false
   })
 
-  it('in the browser, sends the key held in memory and never asks the keychain', async () => {
+  it('in the browser, uses the key kept in the account and never asks a keychain', async () => {
     desktop = false
     runChatTurn.mockResolvedValue({ text: 'Done.', history: [] })
     const chat = useAiChatStore()
     await chat.send('A', context())
     expect(chat.entries.at(-1)?.text).toBe('aiChat.errors.noKey')
 
-    await memoryVault('anthropic', async () => ({ ok: true })).save('sk-web')
+    inAccount = true
     await chat.send('B', context())
     expect(runChatTurn).toHaveBeenCalledTimes(1)
     expect(chat.entries.at(-1)).toMatchObject({ role: 'assistant', text: 'Done.' })

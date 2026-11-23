@@ -86,9 +86,9 @@ const en = {
       model: 'Model',
       modelDesc: 'The model name as the service writes it. Leave it empty for the default.',
       keyDesc:
-        'Your API key from the service. It stays in this computer’s keychain. Each request takes it through our server to that service only; the server never stores it.',
+        'Your API key from the service. Keep it in this computer’s keychain, or encrypted in your account on our server for all your devices. Every request goes through our server to that service only.',
       keyDescWeb:
-        'Your API key from the service. In the browser it is kept only until you reload or close this page. Each request takes it through our server to that service only; the server never stores it.',
+        'Your API key from the service. It is stored encrypted on our server, for your account only, and never shown again. Every request goes through our server to that service only.',
     },
     dashboard: {
       title: 'Dashboard',
@@ -2122,9 +2122,9 @@ const de: typeof en = {
       model: 'Modell',
       modelDesc: 'Der Modellname, wie der Dienst ihn schreibt. Leer lassen für den Standard.',
       keyDesc:
-        'Dein API-Schlüssel des Dienstes. Er bleibt im Schlüsselbund dieses Computers. Jede Anfrage nimmt ihn über unseren Server nur zu diesem Dienst mit; der Server speichert ihn nie.',
+        'Dein API-Schlüssel des Dienstes. Bewahre ihn im Schlüsselbund dieses Computers auf oder verschlüsselt in deinem Konto auf unserem Server, für alle deine Geräte. Jede Anfrage geht über unseren Server nur an diesen Dienst.',
       keyDescWeb:
-        'Dein API-Schlüssel des Dienstes. Im Browser bleibt er nur, bis du diese Seite neu lädst oder schließt. Jede Anfrage nimmt ihn über unseren Server nur zu diesem Dienst mit; der Server speichert ihn nie.',
+        'Dein API-Schlüssel des Dienstes. Er wird verschlüsselt auf unserem Server gespeichert, nur für dein Konto, und nie wieder angezeigt. Jede Anfrage geht über unseren Server nur an diesen Dienst.',
     },
     dashboard: {
       title: 'Dashboard',

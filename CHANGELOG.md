@@ -9,9 +9,9 @@ use it. Each release's notes are also its text on the releases page.
   you. Ask for "my hours per client this year as a bar chart", and the chat
   adds the widget to your new Dashboard page, drawn from your tracked time.
   It is off until you turn it on under Settings → AI assistants, where you
-  also choose Claude, ChatGPT or Gemini and enter your own API key, which
-  stays in your computer's keychain. Your dashboard follows you to every
-  device.
+  also choose Claude, ChatGPT or Gemini and enter your own API key. Keep it
+  in your computer's keychain or, encrypted, in your account for all your
+  devices, like your Linear key. Your dashboard follows you to every device.
 - The task list can be sorted by due date, last worked, newest first or
   title, and grouped by last worked, by due date or not at all. The new
   button at the end of the project pills sets both, and your choice follows

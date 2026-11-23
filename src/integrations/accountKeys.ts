@@ -10,8 +10,9 @@ export function tokensOnlyInAccount(): boolean {
   return !isTauri()
 }
 
-/** The services whose token can be kept in the account. */
-export type AccountProvider = 'linear' | 'github'
+/** The services whose token can be kept in the account: the issue trackers
+ *  and the AI chat's services. */
+export type AccountProvider = 'linear' | 'github' | 'anthropic' | 'openai' | 'google'
 
 /** What `GET /integrations/{provider}` answers. */
 export interface AccountKeyStatus {
