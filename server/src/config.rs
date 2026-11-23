@@ -14,6 +14,28 @@ pub const DEFAULT_POWERSYNC_AUDIENCE: &str = "powersync";
 /// Linear's GraphQL endpoint, unless `LINEAR_API_URL` names a stand-in.
 pub const DEFAULT_LINEAR_API_URL: &str = "https://api.linear.app/graphql";
 pub const DEFAULT_GITHUB_API_URL: &str = "https://api.github.com";
+/// Where the AI chat's requests go (`routes::integrations::ai`).
+pub const DEFAULT_ANTHROPIC_API_URL: &str = "https://api.anthropic.com";
+pub const DEFAULT_OPENAI_API_URL: &str = "https://api.openai.com";
+pub const DEFAULT_GOOGLE_AI_API_URL: &str = "https://generativelanguage.googleapis.com";
+
+/// The AI services' addresses, without a trailing slash.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AiApiUrls {
+    pub anthropic: String,
+    pub openai: String,
+    pub google: String,
+}
+
+impl Default for AiApiUrls {
+    fn default() -> AiApiUrls {
+        AiApiUrls {
+            anthropic: DEFAULT_ANTHROPIC_API_URL.to_string(),
+            openai: DEFAULT_OPENAI_API_URL.to_string(),
+            google: DEFAULT_GOOGLE_AI_API_URL.to_string(),
+        }
+    }
+}
 
 /// Everything the service needs to run, gathered from the environment.
 #[derive(Clone)]
@@ -62,6 +84,8 @@ pub struct Config {
     /// Where GitHub's REST API is, without a trailing slash; tests point it
     /// at a stand-in.
     pub github_api_url: String,
+    /// Where the AI services are; tests point them at a stand-in.
+    pub ai_api_urls: AiApiUrls,
     /// `MCP_RESOURCE`: the MCP endpoint's canonical address, e.g.
     /// `https://api.example.com/mcp`. The token audience AI clients must
     /// carry, the `resource` in the protected-resource metadata, and (its
@@ -103,6 +127,7 @@ impl std::fmt::Debug for Config {
             )
             .field("linear_api_url", &self.linear_api_url)
             .field("github_api_url", &self.github_api_url)
+            .field("ai_api_urls", &self.ai_api_urls)
             .field("mcp_resource", &self.mcp_resource)
             .field("default_capabilities", &self.default_capabilities)
             .field(
@@ -172,6 +197,7 @@ impl Config {
             github_api_url: get("GITHUB_API_URL")
                 .map(|url| url.trim_end_matches('/').to_string())
                 .unwrap_or_else(|| DEFAULT_GITHUB_API_URL.to_string()),
+            ai_api_urls: AiApiUrls::default(),
             mcp_resource: parse_mcp_resource(get("MCP_RESOURCE"))?,
             default_capabilities: parse_default_capabilities(get("DEFAULT_CAPABILITIES"))?,
             capabilities_client_id: non_empty(get("CAPABILITIES_CLIENT_ID")),

@@ -1,13 +1,12 @@
 import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
 import type { ModelMessage } from 'ai'
-import { getSecret } from '@/integrations/secrets'
 import { createLogger } from '@/utils/log'
 import { aiFetch } from './aiFetch'
+import { readAiKey } from './aiKeys'
 import { useAiChatSettings } from './aiChatSettings'
 import { chatErrorKey } from './chatError'
 import { createChatModel } from './chatModel'
-import { AI_PROVIDERS } from './providers'
 import { runChatTurn } from './runChat'
 import { systemPrompt } from './systemPrompt'
 import { widgetTools, type IdLookups, type WidgetChange, type WidgetStore } from './widgetTools'
@@ -56,7 +55,7 @@ export const useAiChatStore = defineStore('aiChat', () => {
     controller = new AbortController()
     const changes: WidgetChange[] = []
     try {
-      const apiKey = await getSecret(AI_PROVIDERS[settings.provider].keyAccount)
+      const apiKey = await readAiKey(settings.provider)
       if (!apiKey) {
         push({ role: 'error', text: 'aiChat.errors.noKey', changes: [] })
         return
@@ -64,9 +63,8 @@ export const useAiChatStore = defineStore('aiChat', () => {
       const turn = await runChatTurn({
         model: createChatModel(
           settings.provider,
-          apiKey,
           settings.modelFor(settings.provider),
-          aiFetch,
+          aiFetch(settings.provider, apiKey),
         ),
         system: systemPrompt(context.today, context.locale),
         history: history.value,

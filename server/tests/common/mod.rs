@@ -63,6 +63,11 @@ pub fn test_config(issuer: &str, audience: &str, fetch_base: Option<&str>) -> Co
         integration_key_secret: None,
         linear_api_url: "http://127.0.0.1:9/unused".to_string(),
         github_api_url: "http://127.0.0.1:9".to_string(),
+        ai_api_urls: sync_api::config::AiApiUrls {
+            anthropic: "http://127.0.0.1:9".to_string(),
+            openai: "http://127.0.0.1:9".to_string(),
+            google: "http://127.0.0.1:9".to_string(),
+        },
         mcp_resource: None,
         default_capabilities: sync_api::capabilities::Capabilities::unlimited(),
         capabilities_client_id: None,

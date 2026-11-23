@@ -1,21 +1,26 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { aiFetch } from '@/ai/aiFetch'
+import { aiKeyVault } from '@/ai/aiKeys'
 import { useAiChatSettings } from '@/ai/aiChatSettings'
 import { checkAiKey } from '@/ai/checkKey'
 import { AI_PROVIDER_IDS, AI_PROVIDERS } from '@/ai/providers'
 import { useAiChatAvailability } from '@/composables/useAiChatAvailability'
+import { isTauri } from '@/storage'
 import ProviderToken from './ProviderToken.vue'
 import SettingRow from './SettingRow.vue'
 
-// Settings → AI assistants → AI chat (desktop only): the switch, which service
-// answers, its model, and the user's own key for it, kept in the keychain.
+// Settings → AI assistants → AI chat: the switch, which service answers, its
+// model, and the user's own key for it: in the keychain on the desktop, in the
+// page's memory only on the web (src/ai/aiKeys.ts).
 // Off until turned on; on an account without the feature the switch is shown
 // but cannot be turned on, with the reason beside it.
 const chat = useAiChatSettings()
 const availability = useAiChatAvailability()
 const providers = AI_PROVIDER_IDS.map((id) => AI_PROVIDERS[id])
 const current = computed(() => AI_PROVIDERS[chat.provider])
+const keyDesc = isTauri() ? 'aiChat.settings.keyDesc' : 'aiChat.settings.keyDescWeb'
+const verify = (key: string) => checkAiKey(chat.provider, aiFetch(chat.provider, key))
 
 function onModel(event: Event): void {
   chat.setModel(chat.provider, (event.target as HTMLInputElement).value)
@@ -65,9 +70,10 @@ function onModel(event: Event): void {
       <ProviderToken
         :key="current.id"
         :account="current.keyAccount"
-        desc-key="aiChat.settings.keyDesc"
+        :desc-key="keyDesc"
         :token-url="current.keyUrl"
-        :verify="(key: string) => checkAiKey(current.id, key, aiFetch)"
+        :verify="verify"
+        :vault="aiKeyVault(current.id, verify)"
       />
     </template>
   </div>

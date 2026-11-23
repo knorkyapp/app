@@ -9,8 +9,9 @@ import { ApiError, type ApiErrorKind } from '@/sync/apiClient'
  * way a failure is an `ApiError`, sorted the same.
  */
 export interface AccountApi {
-  /** The answer's body; throws an `ApiError`. */
-  send(path: string, init: RequestInit): Promise<string>
+  /** The answer's body; throws an `ApiError`. `timeoutMs` for a slow route
+   *  (the AI chat's); the desktop keeps its own limit. */
+  send(path: string, init: RequestInit, timeoutMs?: number): Promise<string>
 }
 
 /** The account's API while signed in; null while signed out. */

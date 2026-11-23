@@ -1,9 +1,11 @@
 // The AI services the chat can talk to. No library code here: settings read
 // this list at the app's start. The models are built in chatModel.ts, through
 // one library (the AI SDK), so adding a service is one entry here, one case
-// there, plus its host in the Tauri http scope
-// (src-tauri/capabilities). The user brings their own key; it stays in the
-// OS keychain under `keyAccount` and goes only to that service's host.
+// there, plus its paths in the server's forwarding
+// (server/src/routes/integrations/ai.rs): every request goes through our
+// server, never straight to the service. The user brings their own key
+// (aiKeys.ts: the OS keychain under `keyAccount`, or the page's memory in the
+// browser); the server sends it only to that service.
 
 export const AI_PROVIDER_IDS = ['anthropic', 'openai', 'google'] as const
 export type AiProviderId = (typeof AI_PROVIDER_IDS)[number]
@@ -50,11 +52,4 @@ export const AI_PROVIDERS: Record<AiProviderId, AiProvider> = {
 
 export function isAiProviderId(value: unknown): value is AiProviderId {
   return typeof value === 'string' && (AI_PROVIDER_IDS as readonly string[]).includes(value)
-}
-
-/** The headers that carry the key, per service: each names it differently. */
-export function keyHeaders(provider: AiProviderId, apiKey: string): Record<string, string> {
-  if (provider === 'anthropic') return { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' }
-  if (provider === 'google') return { 'x-goog-api-key': apiKey }
-  return { Authorization: `Bearer ${apiKey}` }
 }

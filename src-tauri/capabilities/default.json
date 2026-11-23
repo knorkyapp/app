@@ -47,9 +47,6 @@
         { "url": "https://api.lexware.io/*" },
         { "url": "https://my.sevdesk.de/api/v1/*" },
         { "url": "https://api.easybill.de/rest/v1/*" },
-        { "url": "https://api.anthropic.com/v1/*" },
-        { "url": "https://api.openai.com/v1/*" },
-        { "url": "https://generativelanguage.googleapis.com/v1beta/*" },
         { "url": "https://knorky.com/api/feedback" },
         { "url": "https://app.knorky.com/fonts/*" }
       ]

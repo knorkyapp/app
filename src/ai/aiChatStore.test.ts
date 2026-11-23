@@ -6,6 +6,8 @@ import { memoryWidgetStore, NO_LOOKUPS } from './testing'
 
 const getSecret = vi.fn<(account: string) => Promise<string | null>>()
 vi.mock('@/integrations/secrets', () => ({ getSecret: (a: string) => getSecret(a) }))
+let desktop = true
+vi.mock('@/storage', () => ({ isTauri: () => desktop }))
 const runChatTurn = vi.fn()
 vi.mock('./runChat', () => ({ runChatTurn: (o: unknown) => runChatTurn(o) }))
 vi.mock('@/utils/settingsPersistence', () => ({
@@ -13,6 +15,7 @@ vi.mock('@/utils/settingsPersistence', () => ({
 }))
 
 const { useAiChatStore } = await import('./aiChatStore')
+const { __forgetAiKeys, memoryVault } = await import('./aiKeys')
 
 const context = () => ({
   widgets: memoryWidgetStore(),
@@ -26,6 +29,22 @@ describe('the AI chat store', () => {
     setActivePinia(createPinia())
     getSecret.mockReset()
     runChatTurn.mockReset()
+    desktop = true
+    __forgetAiKeys()
+  })
+
+  it('in the browser, sends the key held in memory and never asks the keychain', async () => {
+    desktop = false
+    runChatTurn.mockResolvedValue({ text: 'Done.', history: [] })
+    const chat = useAiChatStore()
+    await chat.send('A', context())
+    expect(chat.entries.at(-1)?.text).toBe('aiChat.errors.noKey')
+
+    await memoryVault('anthropic', async () => ({ ok: true })).save('sk-web')
+    await chat.send('B', context())
+    expect(runChatTurn).toHaveBeenCalledTimes(1)
+    expect(chat.entries.at(-1)).toMatchObject({ role: 'assistant', text: 'Done.' })
+    expect(getSecret).not.toHaveBeenCalled()
   })
 
   it('asks for a key before it calls any service', async () => {
