@@ -8,7 +8,7 @@ import { GROUP_DIMENSIONS } from '@/domain/types'
 // survive that export. Every object is strict, so a prop the catalog does not
 // know is an error the agent can read, not a silently ignored typo.
 
-/** Relative ranges keep a widget current; an absolute one is for a fixed period. */
+/** Every range moves with the calendar, so a widget stays current. There are no fixed dates. */
 export const RANGE_PRESETS = [
   'today',
   'thisWeek',
@@ -22,11 +22,14 @@ export const RANGE_PRESETS = [
   'lastYear',
 ] as const
 
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'a day as YYYY-MM-DD')
+/** The most a rolling "last n days" range covers: one leap year. */
+export const MAX_LAST_DAYS = 366
 
 export const rangeSchema = z.union([
   z.enum(RANGE_PRESETS),
-  z.strictObject({ from: day, to: day }).describe('Both days inclusive'),
+  z
+    .strictObject({ lastDays: z.number().int().min(1).max(MAX_LAST_DAYS) })
+    .describe('The last n days, today included'),
 ])
 
 const ids = z.array(z.string().min(1)).max(50)

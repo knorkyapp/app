@@ -23,11 +23,18 @@ describe('resolveRange', () => {
     expect(resolveRange('thisWeek', now, 'sunday').from).toBe(local(2026, 11, 15))
   })
 
-  it('takes both days of an absolute range', () => {
-    expect(resolveRange({ from: '2026-01-01', to: '2026-03-31' }, now, 'monday')).toEqual({
-      from: local(2026, 1, 1),
-      to: local(2026, 4, 1),
+  it('takes the last n days, today included', () => {
+    expect(resolveRange({ lastDays: 14 }, now, 'monday')).toEqual({
+      from: local(2026, 11, 8),
+      to: local(2026, 11, 22),
     })
+  })
+
+  it('moves the last n days along with the calendar', () => {
+    const later = new Date(2026, 11, 3, 9, 0)
+    expect(resolveRange({ lastDays: 1 }, later, 'monday')).toEqual(
+      resolveRange('today', later, 'monday'),
+    )
   })
 })
 
