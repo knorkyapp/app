@@ -12,7 +12,7 @@ vi.mock('@/integrations/secrets', () => ({
 }))
 // Our server, as the account's key store answers it.
 let connected = false
-const send = vi.fn(async (path: string, init: RequestInit) => {
+const send = vi.fn(async (_path: string, init: RequestInit) => {
   if (init.method === 'GET') return JSON.stringify({ available: true, connected })
   if (init.method === 'PUT') return JSON.stringify({ name: '' })
   return ''
