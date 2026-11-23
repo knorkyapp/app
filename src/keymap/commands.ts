@@ -39,6 +39,8 @@ export interface CommandDeps {
   openKeymapFile: () => void | Promise<void>
   quit: () => void | Promise<void>
   togglePanel: (id: string) => void
+  /** the AI chat can open: the account has it and the user turned it on */
+  aiChatShown?: () => boolean
 }
 
 /**
@@ -117,6 +119,9 @@ export function createCommands(deps: CommandDeps): Map<string, Command> {
     define('nav.issues', () => deps.togglePanel('issues'), {
       enabled: () => deps.desktop,
       desktopOnly: true,
+    }),
+    define('nav.aiChat', () => deps.togglePanel('ai-chat'), {
+      enabled: () => deps.aiChatShown?.() ?? false,
     }),
     define('keymap.edit', () => deps.openKeymapFile()),
     define('app.quit', () => deps.quit(), { enabled: () => deps.desktop, desktopOnly: true }),

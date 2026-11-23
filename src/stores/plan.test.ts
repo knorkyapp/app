@@ -164,6 +164,23 @@ describe('planStore', () => {
     expect(workspaces.error).toBeNull() // the window explains it, not an error line
   })
 
+  it('opens the AI chat only for an account whose plan lists it', async () => {
+    const plan = usePlanStore()
+    expect(plan.aiChat).toBe(true) // signed out: nothing is limited
+    signIn()
+    served = answer(FREE)
+    await plan.check()
+    expect(plan.aiChat).toBe(false)
+    expect(plan.has('ai-chat')).toBe(false)
+    served = {
+      ...answer(PLUS),
+      capabilities: { ...answer(PLUS).capabilities, features: ['ai-chat'] },
+    }
+    await plan.check()
+    expect(plan.aiChat).toBe(true)
+    expect(plan.has('client-share')).toBe(false)
+  })
+
   it('makes nothing read-only before the lists are read', async () => {
     const { readOnlyTask } = await freeWorld()
     // a fresh app: the answer is kept, the lists are not read yet

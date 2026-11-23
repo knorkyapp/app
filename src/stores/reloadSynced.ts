@@ -11,6 +11,7 @@ import { useEntriesStore } from './entries'
 import { useBreaksStore } from './breaks'
 import { useWorkingDaysStore } from './workingDays'
 import { useTaskFieldsStore } from './taskFields'
+import { useDashboardStore } from './dashboard'
 import { createLogger } from '@/utils/log'
 
 const log = createLogger('sync')
@@ -59,6 +60,7 @@ export async function reloadSynced(): Promise<void> {
     breaks.load(), // a break started or ended on another device
     workingDays.load(), // a day switched in or out of the month plan elsewhere
     taskFields.loadAll(), // a task field defined, renamed or removed elsewhere
+    useDashboardStore().load(), // a widget the chat built on another device
   ])
 }
 

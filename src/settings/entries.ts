@@ -419,6 +419,32 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     keywords: ['MCP', 'Claude', 'ChatGPT', 'KI', 'AI', 'Client ID', 'Client-ID', 'Bot'],
   },
   {
+    id: 'ai-chat-enabled',
+    sectionId: 'ai',
+    labelKey: 'aiChat.settings.enabled',
+    descKey: 'aiChat.settings.enabledDesc',
+    keywords: ['Claude', 'ChatGPT', 'Gemini', 'KI', 'AI', 'Chat', 'Dashboard'],
+  },
+  {
+    id: 'ai-chat-provider',
+    sectionId: 'ai',
+    labelKey: 'aiChat.settings.provider',
+    keywords: ['Claude', 'ChatGPT', 'Gemini', 'OpenAI', 'Anthropic', 'Google'],
+  },
+  {
+    id: 'ai-chat-model',
+    sectionId: 'ai',
+    labelKey: 'aiChat.settings.model',
+    descKey: 'aiChat.settings.modelDesc',
+  },
+  ...(['anthropic', 'openai', 'google'] as const).map((id): SettingEntry => ({
+    id: `ai-chat-${id}-token`,
+    sectionId: 'ai',
+    labelKey: 'integrations.token',
+    descKey: 'aiChat.settings.keyDesc',
+    keywords: ['API key', 'API-Schlüssel', 'Claude', 'ChatGPT', 'Gemini'],
+  })),
+  {
     id: 'api-keys',
     sectionId: 'api',
     labelKey: 'settings.apiKeys.title',

@@ -102,6 +102,17 @@ async function ensureUser(env, token, username) {
 }
 
 /**
+ * An API resource, so a sign-in may ask for tokens for it. On a fresh stack
+ * not even the data server's own one exists (docs/logto-setup.md, step 4).
+ */
+async function ensureResource(env, token, indicator, name) {
+  const resources = await api(env, token, 'GET', '/resources?page_size=100')
+  if (!resources.some((r) => r.indicator === indicator)) {
+    await api(env, token, 'POST', '/resources', { name, indicator })
+  }
+}
+
+/**
  * The two test applications and the test users, created or brought back to
  * the expected state. `usernames` defaults to the one user the measuring run
  * signs in as; every user gets the same local-only password.
@@ -109,6 +120,7 @@ async function ensureUser(env, token, username) {
 export async function prepareLogto(env, usernames = [env.username]) {
   const token = await managementToken(env)
   await prepareExperience(env, (method, path, body) => api(env, token, method, path, body))
+  await ensureResource(env, token, env.apiUrl, 'Data server (test)')
   const desktopClientId = await ensureApp(env, token, {
     name: `${env.appName} (desktop)`,
     type: 'Native',
@@ -134,10 +146,7 @@ export async function prepareLogto(env, usernames = [env.username]) {
  */
 export async function ensureMcp(env, resource) {
   const token = await managementToken(env)
-  const resources = await api(env, token, 'GET', '/resources?page_size=100')
-  if (!resources.some((r) => r.indicator === resource)) {
-    await api(env, token, 'POST', '/resources', { name: 'MCP (test)', indicator: resource })
-  }
+  await ensureResource(env, token, resource, 'MCP (test)')
   const clientId = await ensureApp(env, token, {
     name: 'AI assistants (test)',
     type: 'Native',

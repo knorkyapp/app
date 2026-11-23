@@ -91,6 +91,12 @@ pub fn insert(conn: &Connection, table: &str, cols: &[(&str, Value)]) -> String 
             ("name", text_static("breaks_enabled")),
             ("value", text_static("true")),
         ],
+        "dashboard_widgets" => &[
+            ("title", text_static("Hours this week")),
+            ("spec", text_static("{}")),
+            ("layout", text_static("{\"x\":0,\"y\":0,\"w\":4,\"h\":2}")),
+            ("catalog_version", Value::Integer(1)),
+        ],
         _ => &[],
     };
     for (col, value) in defaults {

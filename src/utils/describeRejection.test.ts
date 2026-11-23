@@ -52,6 +52,20 @@ describe('describeRejection', () => {
     expect(text).not.toContain(reason)
   })
 
+  it('names a refused dashboard widget by its title', () => {
+    const r = rejection({
+      tableName: 'dashboard_widgets',
+      rowId: 'w1',
+      data: JSON.stringify({ title: 'Hours per client' }),
+    })
+
+    const text = describeRejection(r, deps())
+
+    expect(text).toContain('dashboard widget')
+    expect(text).toContain('Hours per client')
+    expect(text).not.toContain('dashboard_widgets')
+  })
+
   /** A server's refusal explains itself in its own words; nothing to translate. */
   it("shows a server's own reason as it is", () => {
     const reason = 'project belongs to another workspace'

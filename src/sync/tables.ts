@@ -22,6 +22,7 @@ export const SYNCED_TABLES = [
   'working_days',
   'agent_work',
   'account_settings',
+  'dashboard_widgets',
 ] as const
 
 export type SyncedTable = (typeof SYNCED_TABLES)[number]

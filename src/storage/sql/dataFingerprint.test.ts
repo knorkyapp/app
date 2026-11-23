@@ -162,6 +162,12 @@ describe('dataFingerprint', () => {
     )
     exec(
       repo,
+      `INSERT INTO dashboard_widgets (id, title, spec, layout, catalog_version, created_at, updated_at) VALUES ('dw1', 'Hours', '{}', '{"x":0,"y":0,"w":4,"h":2}', 1, ?, ?)`,
+      LATER,
+      LATER,
+    )
+    exec(
+      repo,
       `INSERT INTO saved_views (id, workspace_id, name, query_json, group_by, created_at, updated_at) VALUES ('v1', (SELECT id FROM workspaces), 'v', '{}', 'task', ?, ?)`,
       LATER,
       LATER,

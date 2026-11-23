@@ -192,6 +192,13 @@ pub static MIGRATIONS: &[Migration] = &[
             "../migrations/0016_task_due_date.sql"
         ))],
     },
+    Migration {
+        version: 17,
+        name: "dashboard_widgets",
+        steps: &[Step::Sql(include_str!(
+            "../migrations/0017_dashboard_widgets.sql"
+        ))],
+    },
 ];
 
 /// The highest version in a list. Written once and shared with `run`, so the

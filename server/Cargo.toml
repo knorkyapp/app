@@ -44,3 +44,6 @@ zeroize = "1.9.0"
 # self-dependency is what turns the feature on for `cargo test` without it
 # ever reaching the release binary.
 sync-api = { path = ".", features = ["test-support"] }
+# Checks the dashboard's widget fixtures against the schema the app exports
+# (tests/widget_schema.rs). No remote references, so no HTTP resolver.
+jsonschema = { version = "0.62.0", default-features = false }

@@ -15,13 +15,17 @@ pub const FORMAT_VERSION: u32 = 1;
 
 /// The feature names a document may list. Anything else is refused, so a
 /// typo cannot silently switch nothing on.
-pub const KNOWN_FEATURES: [&str; 2] = [CLIENT_SHARE_FEATURE, API_FEATURE];
+pub const KNOWN_FEATURES: [&str; 3] = [CLIENT_SHARE_FEATURE, API_FEATURE, AI_CHAT_FEATURE];
 
 /// The feature that opens the REST API and the MCP tools.
 pub const API_FEATURE: &str = "api";
 
 /// The feature that lets a user send clients a link to their page.
 pub const CLIENT_SHARE_FEATURE: &str = "client-share";
+
+/// The feature that opens the AI chat in the app, which builds the
+/// dashboard's widgets. The server only stores and reports it.
+pub const AI_CHAT_FEATURE: &str = "ai-chat";
 
 /// Longest label, in characters.
 const MAX_LABEL_CHARS: usize = 40;
@@ -171,6 +175,19 @@ mod tests {
             .contains(&"api".to_string()));
     }
 
+    #[test]
+    fn ai_chat_is_a_known_feature() {
+        let mut value = free();
+        value["features"] = json!([AI_CHAT_FEATURE]);
+        assert_eq!(
+            Capabilities::parse(&value).unwrap().features,
+            vec!["ai-chat".to_string()]
+        );
+        assert!(Capabilities::unlimited()
+            .features
+            .contains(&"ai-chat".to_string()));
+    }
+
     fn paid() -> serde_json::Value {
         json!({"version":1,"label":"Pro","limits":{"workspaces":null,"clients":null,"projects":null,"tasks":null},"features":["client-share"]})
     }
@@ -186,7 +203,11 @@ mod tests {
         assert_eq!(caps.limits.tasks, None);
         assert_eq!(
             caps.features,
-            vec!["client-share".to_string(), "api".to_string()]
+            vec![
+                "client-share".to_string(),
+                "api".to_string(),
+                "ai-chat".to_string()
+            ]
         );
         assert!(caps.limits.is_unlimited());
     }
