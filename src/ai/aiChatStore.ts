@@ -3,7 +3,7 @@ import { ref, shallowRef } from 'vue'
 import type { ModelMessage } from 'ai'
 import { createLogger } from '@/utils/log'
 import { aiFetch } from './aiFetch'
-import { readAiKey } from './aiKeys'
+import { findAiKey } from './aiKeys'
 import { useAiChatSettings } from './aiChatSettings'
 import { chatErrorKey } from './chatError'
 import { createChatModel } from './chatModel'
@@ -55,8 +55,8 @@ export const useAiChatStore = defineStore('aiChat', () => {
     controller = new AbortController()
     const changes: WidgetChange[] = []
     try {
-      const apiKey = await readAiKey(settings.provider)
-      if (!apiKey) {
+      const key = await findAiKey(settings.provider)
+      if (!key) {
         push({ role: 'error', text: 'aiChat.errors.noKey', changes: [] })
         return
       }
@@ -64,7 +64,7 @@ export const useAiChatStore = defineStore('aiChat', () => {
         model: createChatModel(
           settings.provider,
           settings.modelFor(settings.provider),
-          aiFetch(settings.provider, apiKey),
+          aiFetch(settings.provider, key.kind === 'device' ? key.key : null),
         ),
         system: systemPrompt(context.today, context.locale),
         history: history.value,

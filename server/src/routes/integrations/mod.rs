@@ -19,8 +19,10 @@
 //! - `POST /integrations/linear/graphql` (`linear.rs`)
 //! - `POST /integrations/github/rest` (`github.rs`)
 //!
-//! The AI chat's requests come through here too, with a key the app sends
-//! along and nothing stored: `POST /integrations/ai/{provider}` (`ai.rs`).
+//! The AI chat's keys are kept the same way, under `anthropic`, `openai` and
+//! `google`, for accounts whose plan has the AI chat. Its requests come
+//! through `POST /integrations/ai/{provider}` (`ai.rs`), with the stored key
+//! or one the desktop sends along from its keychain.
 //!
 //! The service's answer comes back wrapped, so a `401` from the service (a
 //! revoked token) is never mistaken for this API refusing the sign-in.
@@ -50,6 +52,7 @@ const MAX_KEY_LEN: usize = 512;
 pub enum Provider {
     Linear,
     Github,
+    Ai(ai::AiProvider),
 }
 
 impl Provider {
@@ -57,7 +60,7 @@ impl Provider {
         match name {
             "linear" => Some(Provider::Linear),
             "github" => Some(Provider::Github),
-            _ => None,
+            other => ai::AiProvider::parse(other).map(Provider::Ai),
         }
     }
 
@@ -66,6 +69,7 @@ impl Provider {
         match self {
             Provider::Linear => "linear",
             Provider::Github => "github",
+            Provider::Ai(ai) => ai.id(),
         }
     }
 
@@ -74,6 +78,7 @@ impl Provider {
         match self {
             Provider::Linear => "Linear",
             Provider::Github => "GitHub",
+            Provider::Ai(ai) => ai.name(),
         }
     }
 }
@@ -136,9 +141,15 @@ pub async fn put_key(
             &format!("the {name} key holds characters a key never has"),
         );
     }
+    if let Provider::Ai(_) = provider {
+        if let Err(response) = ai::require_ai_chat(&state, &sub).await {
+            return *response;
+        }
+    }
     let verdict = match provider {
         Provider::Linear => linear::verify(&state, key).await,
         Provider::Github => github::verify(&state, key).await,
+        Provider::Ai(ai) => ai::verify(&state, ai, key).await,
     };
     let owner = match verdict {
         Ok(Verdict::Accepted(owner)) => owner,

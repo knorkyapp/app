@@ -44,6 +44,15 @@ describe('aiFetch', () => {
     expect(await response.json()).toEqual({ id: 'msg' })
   })
 
+  it('sends no key when the account keeps it: the server takes that one', async () => {
+    send.mockResolvedValue(JSON.stringify({ status: 200, body: {} }))
+    await aiFetch('anthropic', null)('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      body: '{}',
+    })
+    expect(sent()).not.toHaveProperty('key')
+  })
+
   it('keeps the query of the key check, and sends no body for it', async () => {
     send.mockResolvedValue(JSON.stringify({ status: 401, body: { error: 'invalid' } }))
     const response = await aiFetch('google', 'k')(

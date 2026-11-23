@@ -4,8 +4,8 @@
 // there, plus its paths in the server's forwarding
 // (server/src/routes/integrations/ai.rs): every request goes through our
 // server, never straight to the service. The user brings their own key
-// (aiKeys.ts: the OS keychain under `keyAccount`, or the page's memory in the
-// browser); the server sends it only to that service.
+// (aiKeys.ts: the OS keychain under `keyAccount`, or sealed in the account on
+// our server); the server sends it only to that service.
 
 export const AI_PROVIDER_IDS = ['anthropic', 'openai', 'google'] as const
 export type AiProviderId = (typeof AI_PROVIDER_IDS)[number]

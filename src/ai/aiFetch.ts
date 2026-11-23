@@ -24,8 +24,9 @@ const json = (body: unknown, status: number, headers: Record<string, string> = {
     headers: { 'content-type': 'application/json', ...headers },
   })
 
-/** A fetch for `provider` that goes through our server with `apiKey`. */
-export function aiFetch(provider: AiProviderId, apiKey: string): typeof globalThis.fetch {
+/** A fetch for `provider` that goes through our server: with `apiKey` from
+ *  this device's keychain, or with null for the key kept in the account. */
+export function aiFetch(provider: AiProviderId, apiKey: string | null): typeof globalThis.fetch {
   const origin = new URL(AI_PROVIDERS[provider].checkUrl).origin
   return async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input))
@@ -41,7 +42,7 @@ export function aiFetch(provider: AiProviderId, apiKey: string): typeof globalTh
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            key: apiKey.trim(),
+            ...(apiKey === null ? {} : { key: apiKey.trim() }),
             method: init?.method ?? 'GET',
             path: url.pathname + url.search,
             body,
