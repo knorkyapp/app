@@ -34,6 +34,11 @@ async function openAccountPage(env, page) {
  * sync on if it is still off. Done once the status line shows sync running.
  */
 async function finishSetup(page) {
+  // The sync controls have their own settings page.
+  await page.evaluate(
+    (path) => document.querySelector('#app').__vue_app__.config.globalProperties.$router.push(path),
+    '/settings/sync',
+  )
   await waitFor(
     'sync to be switched on',
     async () => {
