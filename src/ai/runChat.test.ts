@@ -4,6 +4,7 @@ import { MockLanguageModelV4 } from 'ai/test'
 import { runChatTurn } from './runChat'
 import { CHART_SPEC, memoryWidgetStore, NO_LOOKUPS, textStep, toolCallStep } from './testing'
 import { widgetTools, type WidgetChange } from './widgetTools'
+import { CATALOG_VERSION } from '@/dashboard/catalog'
 
 const BROKEN = {
   root: 'c',
@@ -38,7 +39,11 @@ describe('runChatTurn', () => {
 
     expect(turn.text).toBe('Added a chart of your hours.')
     expect(store.widgets).toHaveLength(1)
-    expect(store.widgets[0]).toMatchObject({ title: 'Hours', spec: CHART_SPEC, catalogVersion: 1 })
+    expect(store.widgets[0]).toMatchObject({
+      title: 'Hours',
+      spec: CHART_SPEC,
+      catalogVersion: CATALOG_VERSION,
+    })
     expect(changes).toEqual([{ kind: 'created', id: 'w1', title: 'Hours' }])
     // the second call saw the validator's answer to the first, at its pointer
     const secondPrompt = JSON.stringify(model.doGenerateCalls[1].prompt)

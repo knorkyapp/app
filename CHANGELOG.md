@@ -8,6 +8,8 @@ use it. Each release's notes are also its text on the releases page.
 - New for Pro: an AI chat in the right sidebar that builds a dashboard for
   you. Ask for "my hours per client this year as a bar chart", and the chat
   adds the widget to your new Dashboard page, drawn from your tracked time.
+  It also makes lists, such as the tasks you worked on longest or this
+  month's tasks without a linked issue, and charts of the last few months.
   It is off until you turn it on under Settings → AI assistants, where you
   also choose Claude, ChatGPT or Gemini and enter your own API key. Keep it
   in your computer's keychain or, encrypted, in your account for all your

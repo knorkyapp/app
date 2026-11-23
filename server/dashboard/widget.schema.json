@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Dashboard widget spec",
-  "description": "Catalog version 1. Generated from src/dashboard/catalog; do not edit.",
-  "x-catalog-version": 1,
+  "description": "Catalog version 2. Generated from src/dashboard/catalog; do not edit.",
+  "x-catalog-version": 2,
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -31,6 +31,7 @@
               "GoalCard",
               "Chart",
               "Metric",
+              "Table",
               "Row"
             ]
           },
@@ -159,6 +160,21 @@
                               ],
                               "additionalProperties": false,
                               "description": "The last n days, today included"
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "lastMonths": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 24
+                                }
+                              },
+                              "required": [
+                                "lastMonths"
+                              ],
+                              "additionalProperties": false,
+                              "description": "The last n calendar months, this month included"
                             }
                           ]
                         },
@@ -190,6 +206,10 @@
                               }
                             },
                             "billable": {
+                              "type": "boolean"
+                            },
+                            "hasIssue": {
+                              "description": "true: only time on tasks linked to a Linear or GitHub issue; false: only time on tasks linked to none",
                               "type": "boolean"
                             }
                           },
@@ -306,6 +326,21 @@
                               ],
                               "additionalProperties": false,
                               "description": "The last n days, today included"
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "lastMonths": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 24
+                                }
+                              },
+                              "required": [
+                                "lastMonths"
+                              ],
+                              "additionalProperties": false,
+                              "description": "The last n calendar months, this month included"
                             }
                           ]
                         },
@@ -337,6 +372,10 @@
                               }
                             },
                             "billable": {
+                              "type": "boolean"
+                            },
+                            "hasIssue": {
+                              "description": "true: only time on tasks linked to a Linear or GitHub issue; false: only time on tasks linked to none",
                               "type": "boolean"
                             }
                           },
@@ -376,6 +415,175 @@
                     "label",
                     "measure",
                     "source"
+                  ],
+                  "additionalProperties": false
+                },
+                "children": {
+                  "type": "array",
+                  "maxItems": 0
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "Table"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "properties": {
+                "props": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60
+                    },
+                    "measure": {
+                      "type": "string",
+                      "enum": [
+                        "hours",
+                        "billableHours",
+                        "amount",
+                        "entries"
+                      ]
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "report"
+                        },
+                        "range": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "today",
+                                "thisWeek",
+                                "lastWeek",
+                                "thisMonth",
+                                "lastMonth",
+                                "last30Days",
+                                "last3Months",
+                                "last12Months",
+                                "thisYear",
+                                "lastYear"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "lastDays": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 366
+                                }
+                              },
+                              "required": [
+                                "lastDays"
+                              ],
+                              "additionalProperties": false,
+                              "description": "The last n days, today included"
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "lastMonths": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 24
+                                }
+                              },
+                              "required": [
+                                "lastMonths"
+                              ],
+                              "additionalProperties": false,
+                              "description": "The last n calendar months, this month included"
+                            }
+                          ]
+                        },
+                        "filter": {
+                          "type": "object",
+                          "properties": {
+                            "clientIds": {
+                              "maxItems": 50,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "projectIds": {
+                              "maxItems": 50,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "tagIds": {
+                              "maxItems": 50,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "billable": {
+                              "type": "boolean"
+                            },
+                            "hasIssue": {
+                              "description": "true: only time on tasks linked to a Linear or GitHub issue; false: only time on tasks linked to none",
+                              "type": "boolean"
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        "groupBy": {
+                          "minItems": 1,
+                          "maxItems": 2,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "client",
+                              "project",
+                              "task",
+                              "tag",
+                              "date",
+                              "week",
+                              "month"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "range",
+                        "groupBy"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 50
+                    }
+                  },
+                  "required": [
+                    "label",
+                    "measure",
+                    "source",
+                    "limit"
                   ],
                   "additionalProperties": false
                 },
