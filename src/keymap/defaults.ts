@@ -27,6 +27,7 @@ export const DEFAULT_KEYMAP: readonly KeymapRecord[] = [
   { keys: 'mod-5', command: 'nav.clients' },
   { keys: 'mod-6', command: 'nav.workspaces' },
   { keys: 'mod-7', command: 'nav.issues' },
+  { keys: 'mod-8', command: 'nav.myDay' },
   { keys: 'mod-comma', command: 'nav.settings' },
   // A German keyboard types "/" as Shift+7, which Ctrl+/ does not match (the
   // event carries shift). The last binding is the one shown, so this goes first.

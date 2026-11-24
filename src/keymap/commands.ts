@@ -69,6 +69,7 @@ const NAV_ROUTES: Record<string, string> = {
   'nav.dashboard': '/reports',
   'nav.calendar': '/calendar',
   'nav.history': '/history',
+  'nav.myDay': '/my-day',
   'nav.clients': '/clients',
   'nav.workspaces': '/settings/workspaces',
   'nav.settings': '/settings',

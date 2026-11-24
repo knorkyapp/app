@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { Plus } from '@lucide/vue'
 import { DONE_FOLD_MS, DONE_HOLD_MS } from '@/utils/doneTransition'
 import TaskTransportLane from '@/components/task/TaskTransportLane.vue'
-import TaskTodoLane from '@/components/task/TaskTodoLane.vue'
+import TaskStarLane from '@/components/task/TaskStarLane.vue'
 import TaskGroupLane from '@/components/task/TaskGroupLane.vue'
 import TaskGroupFold from '@/components/task/TaskGroupFold.vue'
 import TaskTitle from '@/components/task/TaskTitle.vue'
@@ -224,7 +224,7 @@ function onF2(e: KeyboardEvent) {
         @start="emit('start')"
         @stop="emit('stop')"
       />
-      <TaskTodoLane v-else />
+      <TaskStarLane v-else :task="task" />
       <TaskTitle
         v-model:editing="editing"
         :task="task"

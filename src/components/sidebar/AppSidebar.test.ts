@@ -213,9 +213,17 @@ describe('AppSidebar workspace hint', () => {
     expect(wrapper.text()).not.toContain('No projects or clients here yet.')
   })
 
-  it('links to Reports with a bar-chart icon', async () => {
+  it('links to My Day with a sun icon, first', async () => {
     const { wrapper } = await mountSidebar()
     const link = wrapper.find('a.navlink')
+    expect(link.attributes('href')).toBe('/my-day')
+    expect(link.text()).toBe('My Day')
+    expect(link.find('svg').classes()).toContain('lucide-sun')
+  })
+
+  it('links to Reports with a bar-chart icon', async () => {
+    const { wrapper } = await mountSidebar()
+    const link = wrapper.find('a.navlink[href="/reports"]')
     expect(link.attributes('href')).toBe('/reports')
     expect(link.text()).toBe('Reports')
     expect(link.find('svg').classes()).toContain('lucide-chart-column')
