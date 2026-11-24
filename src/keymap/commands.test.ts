@@ -60,6 +60,7 @@ describe('createCommands', () => {
         'nav.clients',
         'nav.history',
         'nav.issues',
+        'nav.myDay',
         'nav.dashboard',
         'nav.settings',
         'nav.tasks',
