@@ -2,7 +2,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Client } from '@/domain/types'
 import type { ClientReport } from '@/utils/monthReport'
-import { todayKey, toInvoiceDraft } from '@/utils/report/toInvoiceDraft'
+import { invoiceRows, todayKey, toInvoiceDraft } from '@/utils/report/toInvoiceDraft'
 import { providerFor } from '@/integrations/invoicing/registry'
 import { featureEnabled } from '@/config/features'
 import type { ProviderId } from '@/integrations/invoicing/types'
@@ -99,7 +99,8 @@ export function useInvoiceExport(input: InvoiceExportInput) {
     if (provider.value.currencies === 'EUR' && input.report().currency !== 'EUR') {
       return 'currency'
     }
-    if (input.report().tasks.length === 0) return 'empty'
+    // nothing billable left once tiny and non-billable rows are dropped
+    if (invoiceRows(input.report()).length === 0) return 'empty'
     return null
   })
 

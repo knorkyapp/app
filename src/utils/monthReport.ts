@@ -19,6 +19,8 @@ export interface ReportTaskRow {
    * money was rounded.
    */
   rateCents: number
+  /** false: a non-billable task; it earns nothing and gets no invoice line. */
+  billable?: boolean
   /** ISO-8601 UTC start of this task's earliest entry in the month (for ordering). */
   firstStart: string
 }
@@ -46,6 +48,8 @@ export interface TaskMeta {
   /** Effective hourly rate in cents (task rate, falling back to client). */
   rateCents: number
   currency: string
+  /** false: the task's time is shown but earns nothing and is not invoiced. */
+  billable?: boolean
 }
 
 /**
@@ -105,6 +109,7 @@ export function buildMonthReport(
         ms: e.durationMs,
         earnedCents: 0,
         rateCents: meta.rateCents,
+        billable: meta.billable !== false,
         firstStart: e.startTime,
       })
   }
@@ -115,7 +120,7 @@ export function buildMonthReport(
       const rows = [...tasks.values()].sort((a, b) => a.firstStart.localeCompare(b.firstStart))
       let earnedCents = 0
       const tasksOut: ReportTaskRow[] = rows.map((row) => {
-        const earned = computeEarnedCents(row.ms, row.rateCents)
+        const earned = row.billable === false ? 0 : computeEarnedCents(row.ms, row.rateCents)
         earnedCents += earned
         return { ...row, earnedCents: earned }
       })
