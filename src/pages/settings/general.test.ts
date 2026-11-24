@@ -17,6 +17,7 @@ vi.mock('@tauri-apps/plugin-autostart', () => autostart)
 
 import { flushPromises } from '@vue/test-utils'
 import General from './general.vue'
+import { isOn, setSwitch } from '@/components/ui/switchTesting'
 
 describe('settings: general', () => {
   beforeEach(() => {
@@ -32,12 +33,12 @@ describe('settings: general', () => {
     autostart.isEnabled.mockResolvedValue(true)
     const wrapper = mount(General)
     await flushPromises()
-    const box = wrapper.get<HTMLInputElement>('[data-test="autostart"]')
-    expect(box.element.checked).toBe(true)
-    await box.setValue(false)
+    const box = wrapper.get('[data-test="autostart"]')
+    expect(isOn(box)).toBe(true)
+    await setSwitch(box, false)
     await flushPromises()
     expect(autostart.disable).toHaveBeenCalledOnce()
-    await box.setValue(true)
+    await setSwitch(box, true)
     await flushPromises()
     expect(autostart.enable).toHaveBeenCalledOnce()
   })
@@ -46,10 +47,10 @@ describe('settings: general', () => {
     autostart.enable.mockRejectedValue(new Error('denied'))
     const wrapper = mount(General)
     await flushPromises()
-    const box = wrapper.get<HTMLInputElement>('[data-test="autostart"]')
-    await box.setValue(true)
+    const box = wrapper.get('[data-test="autostart"]')
+    await setSwitch(box, true)
     await flushPromises()
-    expect(box.element.checked).toBe(false)
+    expect(isOn(box)).toBe(false)
     expect(wrapper.find('[data-test="autostart-failed"]').exists()).toBe(true)
   })
 
@@ -61,11 +62,11 @@ describe('settings: general', () => {
 
   it('switches automatic update downloads on and off', async () => {
     const wrapper = mount(General)
-    const box = wrapper.get<HTMLInputElement>('[data-test="update-auto-download"]')
-    expect(box.element.checked).toBe(false)
-    await box.setValue(true)
+    const box = wrapper.get('[data-test="update-auto-download"]')
+    expect(isOn(box)).toBe(false)
+    await setSwitch(box, true)
     expect(useSettingsStore().autoDownloadUpdates).toBe(true)
-    await box.setValue(false)
+    await setSwitch(box, false)
     expect(useSettingsStore().autoDownloadUpdates).toBe(false)
   })
 
@@ -79,14 +80,14 @@ describe('settings: general', () => {
   it('offers usage statistics and error reports, both off at first', async () => {
     desktop = false
     const wrapper = mount(General)
-    const usage = wrapper.get<HTMLInputElement>('[data-test="share-usage"]')
-    const errors = wrapper.get<HTMLInputElement>('[data-test="send-errors"]')
-    expect(usage.element.checked).toBe(false)
-    expect(errors.element.checked).toBe(false)
-    await usage.setValue(true)
+    const usage = wrapper.get('[data-test="share-usage"]')
+    const errors = wrapper.get('[data-test="send-errors"]')
+    expect(isOn(usage)).toBe(false)
+    expect(isOn(errors)).toBe(false)
+    await setSwitch(usage, true)
     expect(useSettingsStore().shareUsageStats).toBe(true)
     expect(useSettingsStore().sendErrorReports).toBe(false)
-    await errors.setValue(true)
+    await setSwitch(errors, true)
     expect(useSettingsStore().sendErrorReports).toBe(true)
   })
 

@@ -36,6 +36,7 @@ import SettingRow from '@/components/settings/SettingRow.vue'
 import ProviderCard from '@/components/settings/ProviderCard.vue'
 import ProviderToken from '@/components/settings/ProviderToken.vue'
 import GithubRepos from '@/components/settings/GithubRepos.vue'
+import BaseSwitch from '@/components/ui/BaseSwitch.vue'
 
 // The same question the Issues panel asks, asked here: a card that says
 // "connected" while the panel says "connect this" would be worse than no status
@@ -99,11 +100,7 @@ watch(integrationsRevision, () => void refresh())
         label-key="integrations.statusSync"
         desc-key="integrations.statusSyncDesc"
       >
-        <input
-          v-model="settings.issueStatusSync.linear"
-          data-test="status-sync-linear"
-          type="checkbox"
-        />
+        <BaseSwitch v-model="settings.issueStatusSync.linear" data-test="status-sync-linear" />
       </SettingRow>
       <!-- read along with the states, so it needs their sync on -->
       <SettingRow
@@ -111,10 +108,9 @@ watch(integrationsRevision, () => void refresh())
         label-key="integrations.linkGithubFromLinear"
         desc-key="integrations.linkGithubFromLinearDesc"
       >
-        <input
+        <BaseSwitch
           v-model="settings.linkGithubFromLinear"
           data-test="link-github-from-linear"
-          type="checkbox"
           :disabled="!settings.issueStatusSync.linear"
         />
       </SettingRow>
@@ -143,11 +139,7 @@ watch(integrationsRevision, () => void refresh())
         label-key="integrations.statusSync"
         desc-key="integrations.statusSyncDesc"
       >
-        <input
-          v-model="settings.issueStatusSync.github"
-          data-test="status-sync-github"
-          type="checkbox"
-        />
+        <BaseSwitch v-model="settings.issueStatusSync.github" data-test="status-sync-github" />
       </SettingRow>
     </ProviderCard>
 
@@ -176,11 +168,7 @@ watch(integrationsRevision, () => void refresh())
       label-key="integrations.stripReference"
       desc-key="integrations.stripReferenceDesc"
     >
-      <input
-        v-model="settings.stripIssueReference"
-        data-test="strip-issue-reference"
-        type="checkbox"
-      />
+      <BaseSwitch v-model="settings.stripIssueReference" data-test="strip-issue-reference" />
     </SettingRow>
   </section>
 </template>

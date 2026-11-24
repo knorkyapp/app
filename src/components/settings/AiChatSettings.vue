@@ -9,6 +9,7 @@ import { useAiChatAvailability } from '@/composables/useAiChatAvailability'
 import { isTauri } from '@/storage'
 import ProviderToken from './ProviderToken.vue'
 import SettingRow from './SettingRow.vue'
+import BaseSwitch from '@/components/ui/BaseSwitch.vue'
 
 // Settings → AI assistants → AI chat: the switch, which service answers, its
 // model, and the user's own key for it: in the keychain on the desktop, in the
@@ -35,9 +36,8 @@ function onModel(event: Event): void {
       label-key="aiChat.settings.enabled"
       desc-key="aiChat.settings.enabledDesc"
     >
-      <input
+      <BaseSwitch
         v-model="chat.enabled"
-        type="checkbox"
         name="ai-chat-enabled"
         data-test="ai-chat-enabled"
         :disabled="!availability.pro.value && !chat.enabled"
