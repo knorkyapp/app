@@ -48,8 +48,10 @@ function openChat(): void {
       v-else
       :widgets="dashboard.widgets"
       removable
+      :pinned-id="dashboard.clientSlotWidget?.id ?? null"
       @move="dashboard.move"
       @remove="dashboard.remove"
+      @pin="(id: string, on: boolean) => dashboard.setClientSlot(on ? id : null)"
     />
   </div>
 </template>

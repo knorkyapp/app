@@ -20,6 +20,7 @@ import TaskDrawer from '@/components/TaskDrawer.vue'
 import EditTimeModal from '@/components/EditTimeModal.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import WorkGoalCard from '@/components/WorkGoalCard.vue'
+import ClientTopSlot from '@/dashboard/ClientTopSlot.vue'
 import TasksPageSkeleton from '@/components/tasks/TasksPageSkeleton.vue'
 import TasksScopeBar from '@/components/tasks/TasksScopeBar.vue'
 import ProjectTabs from '@/components/tasks/ProjectTabs.vue'
@@ -216,17 +217,19 @@ useTaskListKeys(pageEl)
       <TasksScopeBar :stats="clientStats" @edit-project="openEditProject" />
       <PlanReadOnlyNotice />
 
-      <WorkGoalCard
-        v-if="selectedClient && hasGoal"
-        :compact="!goalExpanded"
-        toggleable
-        :daily="daily"
-        data-test="work-goal-card"
-        :goals="selectedClient.goals"
-        :week-ms="weekMs"
-        :month-ms="monthMs"
-        @toggle="goalExpanded = !goalExpanded"
-      />
+      <ClientTopSlot v-if="selectedClient" :client-id="selectedClient.id">
+        <WorkGoalCard
+          v-if="hasGoal"
+          :compact="!goalExpanded"
+          toggleable
+          :daily="daily"
+          data-test="work-goal-card"
+          :goals="selectedClient.goals"
+          :week-ms="weekMs"
+          :month-ms="monthMs"
+          @toggle="goalExpanded = !goalExpanded"
+        />
+      </ClientTopSlot>
 
       <ProjectTabs
         v-model:query="filterQuery"
