@@ -15,6 +15,7 @@ import type { Prepared, FirstRunChoice } from '@/sync/controller'
 import type { Rejection } from '@/sync/rejections'
 import type { ChangeRecord } from '@/sync/api'
 import { createLogger } from '@/utils/log'
+import { CATCH_UP_LIMIT_MS, catchUpState } from '@/sync/catchUp'
 import { appendEvent, eventsBetween, type SyncLogEntry, type SyncLogEvent } from '@/sync/syncLog'
 import type { SyncDiagnostics } from '@/sync/diagnostics'
 export type { SyncLogEntry } from '@/sync/syncLog'
@@ -73,6 +74,14 @@ export const useSyncStore = defineStore('sync', () => {
    * downloading" then, not "none".
    */
   const firstSyncWaiting = ref(false)
+  /**
+   * True while the web app, opened on the copy the browser kept, waits for
+   * its first sync of this launch (`sync/catchUp.ts`): the screens show
+   * "loading" instead of data that may be days old.
+   */
+  const catchingUp = ref(false)
+  let catchUpSince = 0
+  let catchUpTimer: ReturnType<typeof setTimeout> | null = null
   /** What happened to sync since the app started, oldest first (`syncLog.ts`). */
   const events = ref<SyncLogEntry[]>([])
   let eventId = 0
@@ -85,6 +94,27 @@ export const useSyncStore = defineStore('sync', () => {
   function show(view: SyncStatusView): void {
     for (const event of eventsBetween(status.value, view)) record(event)
     status.value = view
+    if (catchingUp.value && catchUpState(view, catchUpSince) === 'cannot') endCatchUp()
+  }
+
+  /** Starts waiting for the launch's first sync, for `CATCH_UP_LIMIT_MS` at most. */
+  function beginCatchUp(): void {
+    catchingUp.value = true
+    catchUpSince = Date.now()
+    if (catchUpTimer !== null) clearTimeout(catchUpTimer)
+    catchUpTimer = setTimeout(endCatchUp, CATCH_UP_LIMIT_MS)
+  }
+
+  /** Stops waiting: the screens show what the browser has. */
+  function endCatchUp(): void {
+    catchingUp.value = false
+    if (catchUpTimer !== null) clearTimeout(catchUpTimer)
+    catchUpTimer = null
+  }
+
+  /** After a reload: the screens read fresh data now, if the sync was in. */
+  function settleCatchUp(): void {
+    if (catchingUp.value && catchUpState(status.value, catchUpSince) === 'caught-up') endCatchUp()
   }
 
   // Guards against subscribing twice: `load()` can be called from more than
@@ -138,12 +168,14 @@ export const useSyncStore = defineStore('sync', () => {
     const fingerprint = await syncedDataFingerprint()
     if (fingerprint !== null && fingerprint === reloadedFingerprint) {
       await useTimerStore().discover()
+      settleCatchUp()
       return
     }
     await reloadSynced()
     reloadedFingerprint = fingerprint
     await useTimerStore().discover()
     revision.value++
+    settleCatchUp()
   }
 
   function clearReloadTimer(): void {
@@ -317,6 +349,9 @@ export const useSyncStore = defineStore('sync', () => {
     resyncBusy,
     resyncError,
     firstSyncWaiting,
+    catchingUp,
+    beginCatchUp,
+    endCatchUp,
     events,
     load,
     firstSyncPending,
