@@ -96,7 +96,11 @@ CREATE TABLE IF NOT EXISTS tasks (
   -- after `_extra`: migration 13 adds it to an existing table (see there)
   task_type         TEXT NOT NULL DEFAULT 'timed',
   -- the day it is due, YYYY-MM-DD; migration 16 adds it after `task_type`
-  due_date          TEXT
+  due_date          TEXT,
+  -- important (0 or 1) and the day it was picked for My Day, YYYY-MM-DD;
+  -- migration 18 adds both after `due_date`
+  starred           INTEGER NOT NULL DEFAULT 0,
+  my_day            TEXT
 );
 
 CREATE TABLE IF NOT EXISTS time_entries (

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ChartColumn, LayoutDashboard, Plus } from '@lucide/vue'
+import { ChartColumn, LayoutDashboard, Plus, Sun } from '@lucide/vue'
 import { useUiStore } from '@/stores/ui'
 import { useViewStore } from '@/stores/view'
 import { useAccountStore } from '@/stores/account'
@@ -89,6 +89,10 @@ useBackCloses(
   >
     <SidebarDrawerHead v-if="mode.isPhone.value" />
     <nav>
+      <RouterLink to="/my-day" class="navlink" data-test="nav-my-day" :title="$t('myDay.title')">
+        <Sun :size="16" />
+        <span class="label">{{ $t('myDay.title') }}</span>
+      </RouterLink>
       <RouterLink to="/reports" class="navlink" :title="$t('nav.reports')">
         <ChartColumn :size="16" />
         <span class="label">{{ $t('nav.reports') }}</span>

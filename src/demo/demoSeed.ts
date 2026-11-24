@@ -1,8 +1,9 @@
-import type { TaskField } from '@/domain/types'
+import type { Task, TaskField } from '@/domain/types'
 import type { Repository, SeedAgentWork } from '@/storage/Repository'
 import { localDateKey } from '@/utils/contributions'
 import { uuid } from '@/utils/uuid'
-import { DEMO, type DemoAgentWork } from './demoData'
+import { localDay } from '@/utils/dueDate'
+import { DEMO, type DemoAgentWork, type DemoTask } from './demoData'
 
 /**
  * Sample data for looking at the app with something in it — layout work,
@@ -63,6 +64,25 @@ function agentWorkRow(now: Date, taskId: string, w: DemoAgentWork, n: number): S
  * is none). Today's entries are laid end to end, finishing at `now`; earlier
  * days' start at 09:00, one after another.
  */
+/** The local day `days` from `now`'s, as YYYY-MM-DD. */
+function dayFrom(now: Date, days: number): string {
+  return localDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() + days))
+}
+
+/** A demo task's star, My Day pick and due date, so the My Day page has something to show. */
+async function markForMyDay(repo: Repository, task: Task, t: DemoTask, now: Date): Promise<void> {
+  if (!t.starred && t.myDayAgo === undefined && t.dueIn === undefined) return
+  await repo.updateTask(
+    {
+      ...task,
+      starred: t.starred ?? false,
+      myDay: t.myDayAgo === undefined ? null : dayFrom(now, -t.myDayAgo),
+      dueDate: t.dueIn === undefined ? null : dayFrom(now, t.dueIn),
+    },
+    task,
+  )
+}
+
 export async function seedDemo(repo: Repository, now = new Date()): Promise<void> {
   let workspace = (await repo.listAllWorkspaces())[0]
   if (!workspace) {
@@ -130,6 +150,7 @@ export async function seedDemo(repo: Repository, now = new Date()): Promise<void
         billable: t.billable ?? true,
         tagIds: (t.tags ?? []).map((name) => tagId.get(name)!).filter(Boolean),
       })
+      await markForMyDay(repo, task, t, now)
       for (const [label, value] of Object.entries(t.fields ?? {})) {
         const field = fieldByLabel.get(label)
         if (!field) continue

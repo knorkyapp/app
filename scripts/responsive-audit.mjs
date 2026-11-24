@@ -90,6 +90,7 @@ function routesFor(ids) {
     '/history',
     '/calendar',
     '/dashboard',
+    '/my-day',
     '/ai-chat',
     '/issues',
     '/sync',

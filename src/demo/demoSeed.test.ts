@@ -23,6 +23,22 @@ describe('seedDemo', () => {
     expect(tasks.map((t) => t.title).sort()).toEqual(allTasks.map((t) => t.title).sort())
   })
 
+  it('gives My Day a pick, a leftover from yesterday, a star and a due date', async () => {
+    const repo = createMemoryAdapter()
+
+    await seedDemo(repo, NOW)
+
+    const tasks = await repo.listTasks({ includeDone: true })
+    const by = (title: string) => tasks.find((t) => t.title === title)!
+    expect(by('Büromaterial für das Frühjahr bestellen').myDay).toBe('2026-10-07')
+    expect(by('Bilder komprimieren').myDay).toBe('2026-10-06')
+    expect(by('Steuerunterlagen für den Steuerberater sortieren')).toMatchObject({
+      starred: true,
+      dueDate: '2026-10-07',
+    })
+    expect(tasks.filter((t) => t.starred)).toHaveLength(1)
+  })
+
   it('sets hourly rates, tax and goals, so reports have amounts', async () => {
     const repo = createMemoryAdapter()
 

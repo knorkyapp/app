@@ -86,6 +86,8 @@ const TASK_DIFF_FIELDS = [
   'estimateMinutes',
   'billable',
   'dueDate',
+  'starred',
+  'myDay',
   'done',
   'notes',
   'sortOrder',
@@ -927,6 +929,8 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
         done: false,
         taskType: v.taskType ?? project.defaultTaskType,
         dueDate: v.dueDate,
+        starred: false,
+        myDay: null,
         notes: v.notes,
         tagIds,
         sortOrder: topOrder,
@@ -948,6 +952,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       const current = tasks.get(task.id)
       if (!current || current.deletedAt !== null) throw new Error(`task ${task.id} not found`)
       if (task.dueDate !== baseline.dueDate) dueDateSchema.nullable().parse(task.dueDate)
+      if (task.myDay !== baseline.myDay) dueDateSchema.nullable().parse(task.myDay)
       let changed = false
       const patch: Partial<Task> = {}
       for (const key of TASK_DIFF_FIELDS) {

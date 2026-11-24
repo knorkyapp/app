@@ -21,6 +21,12 @@ export interface DemoTask {
   fields?: Record<string, string>
   /** A coding agent's work on this task. */
   agentWork?: DemoAgentWork[]
+  /** Marked important. */
+  starred?: boolean
+  /** Picked for My Day this many days ago: 0 today, 1 yesterday. */
+  myDayAgo?: number
+  /** Due this many days from today: 0 today, -1 yesterday. */
+  dueIn?: number
 }
 
 /** A coding agent's work on a task on one day, as the server would have stored it. */
@@ -172,7 +178,7 @@ export const DEMO: {
             [6, 45],
           ],
         },
-        { title: 'Bilder komprimieren', estimateMinutes: 60 },
+        { title: 'Bilder komprimieren', estimateMinutes: 60, myDayAgo: 1 },
         { title: 'Newsletter-Anbindung testen', tags: ['Kunde wartet'] },
         { title: 'Interne Abstimmung zum Zeitplan', billable: false, past: [[5, 30]] },
         {
@@ -265,8 +271,8 @@ export const DEMO: {
       client: 'Müller & Söhne GmbH',
       defaultTaskType: 'todo',
       tasks: [
-        { title: 'Büromaterial für das Frühjahr bestellen' },
-        { title: 'Steuerunterlagen für den Steuerberater sortieren' },
+        { title: 'Büromaterial für das Frühjahr bestellen', myDayAgo: 0 },
+        { title: 'Steuerunterlagen für den Steuerberater sortieren', starred: true, dueIn: 0 },
         { title: 'Alte Verträge ablegen', done: true },
       ],
     },
