@@ -127,10 +127,13 @@ async function startCatchUp(): Promise<void> {
 }
 
 onMounted(async () => {
+  // First: the settings hold the theme, and until they are read the page shows
+  // the light default. On the web they come from localStorage at once, while
+  // the database below can take a few seconds to open.
+  await settings.load()
   // The signed-in web app opens on the copy its browser kept: the screens wait
   // for the first sync before they show it (sync/catchUp.ts).
   if (!isTauri()) await startCatchUp()
-  await settings.load()
   await aiChatSettings.load()
   // Neither failing may stop the rest of the app from opening: sync sits on
   // top of an app that already works without it, and a broken IPC bridge or a
