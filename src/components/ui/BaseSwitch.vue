@@ -15,7 +15,8 @@ defineProps<{ disabled?: boolean; name?: string }>()
 </template>
 
 <style scoped>
-/* 44 × 24: the track a thumb can find; the tap area below makes it 44 tall. */
+/* 44 × 24: the track a thumb can find; the tap area below makes it 44 tall,
+   not wider, so nothing reaches past the switch's own box on the side. */
 .base-switch {
   position: relative;
   flex: 0 0 auto;
@@ -31,7 +32,7 @@ defineProps<{ disabled?: boolean; name?: string }>()
 .base-switch::after {
   content: '';
   position: absolute;
-  inset: -10px -4px;
+  inset: -10px 0;
 }
 .base-switch[data-state='checked'] {
   background: var(--primary);

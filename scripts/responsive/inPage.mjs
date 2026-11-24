@@ -51,6 +51,9 @@ export function measure() {
   for (const el of document.querySelectorAll('body *')) {
     const cs = getComputedStyle(el)
     if (cs.display === 'none' || cs.visibility === 'hidden') continue
+    // clipped to nothing on purpose: a form field a control keeps for screen
+    // readers and forms (reka's hidden input), never seen on the screen
+    if (cs.clipPath === 'inset(50%)' || cs.clip === 'rect(0px, 0px, 0px, 0px)') continue
     if (el.closest('.sidebar.drawer:not(.open)')) continue
     const r = el.getBoundingClientRect()
     if (r.width === 0 || r.height === 0) continue
