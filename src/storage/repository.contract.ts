@@ -648,6 +648,31 @@ export function repositoryContract(name: string, createRepo: RepositoryFactory):
       expect((await repo.listTasks({ projectId: p.id }))[0]!.dueDate).toBeNull()
     })
 
+    it('a star and a My Day are set, kept by other edits and cleared', async () => {
+      const workspaceId = await seedWorkspace(repo)
+      const p = await repo.createProject({ workspaceId, name: 'P', color: '#00ff00' })
+      const t = await repo.createTask({ projectId: p.id, title: 'x' })
+      expect(t.starred).toBe(false)
+      expect(t.myDay).toBeNull()
+      const picked = await repo.updateTask({ ...t, starred: true, myDay: '2026-11-24' }, t)
+      expect(picked.starred).toBe(true)
+      expect(picked.myDay).toBe('2026-11-24')
+      const renamed = await repo.updateTask({ ...picked, title: 'y' }, picked)
+      expect(renamed).toMatchObject({ starred: true, myDay: '2026-11-24' })
+      const cleared = await repo.updateTask({ ...renamed, starred: false, myDay: null }, renamed)
+      expect(cleared).toMatchObject({ starred: false, myDay: null })
+      const listed = (await repo.listTasks({ projectId: p.id })).find((x) => x.id === t.id)!
+      expect(listed).toMatchObject({ starred: false, myDay: null })
+    })
+
+    it('a My Day that is not a real day is refused', async () => {
+      const workspaceId = await seedWorkspace(repo)
+      const p = await repo.createProject({ workspaceId, name: 'P', color: '#00ff00' })
+      const t = await repo.createTask({ projectId: p.id, title: 'x' })
+      await expect(repo.updateTask({ ...t, myDay: 'today' }, t)).rejects.toThrow()
+      expect((await repo.listTasks({ projectId: p.id }))[0]!.myDay).toBeNull()
+    })
+
     it('updateTask leaves the type alone', async () => {
       const workspaceId = await seedWorkspace(repo)
       const p = await repo.createProject({ workspaceId, name: 'P', color: '#00ff00' })

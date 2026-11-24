@@ -199,6 +199,13 @@ pub static MIGRATIONS: &[Migration] = &[
             "../migrations/0017_dashboard_widgets.sql"
         ))],
     },
+    Migration {
+        version: 18,
+        name: "task_star_my_day",
+        steps: &[Step::Sql(include_str!(
+            "../migrations/0018_task_star_my_day.sql"
+        ))],
+    },
 ];
 
 /// The highest version in a list. Written once and shared with `run`, so the
@@ -995,6 +1002,48 @@ mod tests {
         );
         assert_eq!(task("t3"), (Some("2026-12-01".into()), None));
         assert_eq!(task("t4"), (None, Some("{\"x\":1}".into())));
+    }
+
+    #[test]
+    fn star_and_my_day_move_out_of_extra() {
+        // A file at migration 17: a plain task, and tasks whose star or My Day
+        // arrived from sync before this build knew the columns.
+        let c = Connection::open_in_memory().unwrap();
+        run(&c, &MIGRATIONS[..17]).unwrap();
+        c.execute_batch(
+            "INSERT INTO workspaces (id, name, color, created_at, updated_at)
+               VALUES ('w1', 'W', '#000000', 't', 't');
+             INSERT INTO projects (id, workspace_id, name, color, created_at, updated_at)
+               VALUES ('p1', 'w1', 'P', '#000000', 't', 't');
+             INSERT INTO tasks (id, project_id, title, created_at, updated_at)
+               VALUES ('t1', 'p1', 'Plain', 't', 't');
+             INSERT INTO tasks (id, project_id, title, created_at, updated_at, _extra)
+               VALUES ('t2', 'p1', 'Both', 't', 't',
+                 '{\"starred\":1,\"my_day\":\"2026-11-24\",\"x\":1}');
+             INSERT INTO tasks (id, project_id, title, created_at, updated_at, _extra)
+               VALUES ('t3', 'p1', 'Star only', 't', 't', '{\"starred\":1}');
+             INSERT INTO tasks (id, project_id, title, created_at, updated_at, _extra)
+               VALUES ('t4', 'p1', 'Other', 't', 't', '{\"x\":1}');",
+        )
+        .unwrap();
+
+        assert_eq!(run(&c, &MIGRATIONS[..18]).unwrap(), 18);
+
+        let task = |id: &str| -> (i64, Option<String>, Option<String>) {
+            c.query_row(
+                "SELECT starred, my_day, _extra FROM tasks WHERE id = ?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap()
+        };
+        assert_eq!(task("t1"), (0, None, None));
+        assert_eq!(
+            task("t2"),
+            (1, Some("2026-11-24".into()), Some("{\"x\":1}".into()))
+        );
+        assert_eq!(task("t3"), (1, None, None));
+        assert_eq!(task("t4"), (0, None, Some("{\"x\":1}".into())));
     }
 
     #[test]
