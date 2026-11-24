@@ -64,16 +64,53 @@ function onKeydown(event: KeyboardEvent): void {
 </template>
 
 <style scoped>
+/* One rounded field, the button inside it at the bottom right, like the
+   message boxes people know. It stays at the panel's foot while the
+   messages scroll under it, and grows with the question up to a limit. */
 .composer {
+  position: sticky;
+  bottom: 0;
   display: flex;
   align-items: flex-end;
   gap: var(--space-2);
+  padding: var(--space-2);
+  padding-left: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: 0 -6px 12px -10px rgb(0 0 0 / 0.25);
+  transition: border-color 0.12s ease;
+}
+.composer:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
 }
 .composer textarea {
   flex: 1 1 auto;
   min-width: 0;
-  resize: vertical;
-  min-height: 2.5em;
+  min-height: 2.6em;
   max-height: 40vh;
+  padding: var(--space-1) 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  line-height: 1.4;
+  resize: none;
+  field-sizing: content;
+}
+.composer textarea:focus,
+.composer textarea:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.composer textarea::placeholder {
+  color: var(--text-muted);
+}
+/* the button keeps its size however tall the question grows */
+.composer :deep(button) {
+  flex: none;
+  border-radius: 999px;
 }
 </style>

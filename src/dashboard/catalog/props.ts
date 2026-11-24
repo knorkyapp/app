@@ -25,11 +25,17 @@ export const RANGE_PRESETS = [
 /** The most a rolling "last n days" range covers: one leap year. */
 export const MAX_LAST_DAYS = 366
 
+/** The most a rolling "last n months" range covers: two years. */
+export const MAX_LAST_MONTHS = 24
+
 export const rangeSchema = z.union([
   z.enum(RANGE_PRESETS),
   z
     .strictObject({ lastDays: z.number().int().min(1).max(MAX_LAST_DAYS) })
     .describe('The last n days, today included'),
+  z
+    .strictObject({ lastMonths: z.number().int().min(1).max(MAX_LAST_MONTHS) })
+    .describe('The last n calendar months, this month included'),
 ])
 
 const ids = z.array(z.string().min(1)).max(50)
@@ -43,6 +49,12 @@ export const reportSourceSchema = z.strictObject({
       projectIds: ids.optional(),
       tagIds: ids.optional(),
       billable: z.boolean().optional(),
+      hasIssue: z
+        .boolean()
+        .optional()
+        .describe(
+          'true: only time on tasks linked to a Linear or GitHub issue; false: only time on tasks linked to none',
+        ),
     })
     .optional(),
   /** The first dimension is the axis or the slices, the second the series. */
@@ -74,6 +86,17 @@ export const goalCardPropsSchema = z.strictObject({
   variant: z.enum(['compact', 'full']),
 })
 
+/** The most rows a table lists. */
+export const MAX_TABLE_ROWS = 50
+
+export const tablePropsSchema = z.strictObject({
+  label: z.string().min(1).max(60),
+  measure: measureSchema,
+  /** groupBy[0] names the rows; a second dimension is not read. */
+  source: reportSourceSchema,
+  limit: z.number().int().min(1).max(MAX_TABLE_ROWS),
+})
+
 export const rowPropsSchema = z.strictObject({})
 
 export type ReportSource = z.infer<typeof reportSourceSchema>
@@ -82,3 +105,4 @@ export type RangeSpec = z.infer<typeof rangeSchema>
 export type ChartProps = z.infer<typeof chartPropsSchema>
 export type MetricProps = z.infer<typeof metricPropsSchema>
 export type GoalCardProps = z.infer<typeof goalCardPropsSchema>
+export type TableProps = z.infer<typeof tablePropsSchema>

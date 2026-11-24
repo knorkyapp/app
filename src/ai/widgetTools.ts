@@ -40,6 +40,7 @@ const FIRST_SIZE: Record<ComponentType, { w: number; h: number }> = {
   Chart: { w: 6, h: 4 },
   Metric: { w: 3, h: 2 },
   GoalCard: { w: 4, h: 4 },
+  Table: { w: 6, h: 5 },
   Row: { w: 6, h: 2 },
 }
 

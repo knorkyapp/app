@@ -162,7 +162,7 @@ watch(fold.folded, async (folded) => {
   position: fixed;
   left: 50%;
   bottom: calc(26px + var(--gutter) + var(--space-3));
-  z-index: 45; /* above a side panel (40), under the sidebar panel (59) */
+  z-index: 45; /* above the page; under a phone's side panel (46) and the sidebar panel (59) */
   translate: -50% 0;
   /* --lift follows a swipe up a little, as a hint the sheet is coming */
   transform: translateY(var(--lift, 0px));

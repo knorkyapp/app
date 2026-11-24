@@ -30,6 +30,18 @@ describe('resolveRange', () => {
     })
   })
 
+  it('takes the last n calendar months, this one included', () => {
+    expect(resolveRange({ lastMonths: 6 }, now, 'monday')).toEqual({
+      from: local(2026, 6, 1),
+      to: local(2026, 12, 1),
+    })
+    // across a new year
+    expect(resolveRange({ lastMonths: 13 }, now, 'monday').from).toBe(local(2025, 11, 1))
+    expect(resolveRange({ lastMonths: 1 }, now, 'monday')).toEqual(
+      resolveRange('thisMonth', now, 'monday'),
+    )
+  })
+
   it('moves the last n days along with the calendar', () => {
     const later = new Date(2026, 11, 3, 9, 0)
     expect(resolveRange({ lastDays: 1 }, later, 'monday')).toEqual(
