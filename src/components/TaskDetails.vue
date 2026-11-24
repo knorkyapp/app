@@ -376,6 +376,10 @@ async function onTagsChange(tagIds: string[]) {
 .time-block > .meta {
   display: contents;
 }
+/* the star and My Day buttons take a whole row, not the label column */
+.time-block > .marks {
+  grid-column: 1 / -1;
+}
 .time-block :deep(.time-control),
 .time-block :deep(.due-value) {
   justify-self: start;

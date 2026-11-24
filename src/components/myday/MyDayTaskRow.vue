@@ -101,9 +101,12 @@ const onMyDay = computed(() => props.task.myDay === props.today)
   justify-content: center;
   width: 20px;
   height: 20px;
+  padding: 0;
   border: 1.5px solid var(--text-muted);
   border-radius: 50%;
+  background: transparent;
   color: var(--surface);
+  cursor: pointer;
 }
 .tick.on {
   background: var(--primary);
@@ -117,6 +120,12 @@ const onMyDay = computed(() => props.task.myDay === props.today)
   gap: 2px;
 }
 .title {
+  max-width: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
   text-align: left;
   overflow: hidden;
   text-overflow: ellipsis;
