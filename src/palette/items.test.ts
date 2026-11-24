@@ -15,6 +15,8 @@ function task(id: string, title: string, over: Partial<Task> = {}): Task {
     done: false,
     taskType: 'timed',
     dueDate: null,
+    starred: false,
+    myDay: null,
     notes: '',
     tagIds: [],
     sortOrder: 0,

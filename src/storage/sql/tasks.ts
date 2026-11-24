@@ -31,6 +31,8 @@ function mapTask(row: SqlRow): Task {
     done: bool(row, 'done'),
     taskType: str(row, 'task_type'),
     dueDate: optStr(row, 'due_date'),
+    starred: bool(row, 'starred'),
+    myDay: optStr(row, 'my_day'),
     notes: str(row, 'notes'),
     // task_tags is a separate table: callers fill this in afterwards.
     tagIds: [],
@@ -233,6 +235,10 @@ function saveTask(ctx: SqlContext, tx: SqlTx, t: Task, baseline: Task): Promise<
     set.set('hourly_rate_cents', t.hourlyRateCents, baseline.hourlyRateCents)
     if (t.dueDate !== baseline.dueDate) {
       set.set('due_date', dueDateSchema.nullable().parse(t.dueDate), baseline.dueDate)
+    }
+    set.set('starred', t.starred, baseline.starred)
+    if (t.myDay !== baseline.myDay) {
+      set.set('my_day', dueDateSchema.nullable().parse(t.myDay), baseline.myDay)
     }
 
     // Skip the tag table entirely when the caller did not touch the list, so

@@ -107,6 +107,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/my-day': RouteRecordInfo<
+      '/my-day',
+      '/my-day',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/project/[id]/edit': RouteRecordInfo<
       '/project/[id]/edit',
       '/project/:id/edit',
@@ -419,6 +426,12 @@ declare module 'vue-router/auto-routes' {
     'src/pages/issues/index.vue': {
       routes:
         | '/issues/'
+      views:
+        | never
+    }
+    'src/pages/my-day.vue': {
+      routes:
+        | '/my-day'
       views:
         | never
     }

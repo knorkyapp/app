@@ -97,6 +97,13 @@ export interface Task {
   taskType: string
   /** The day it is due, YYYY-MM-DD in the user's own calendar; null without one. */
   dueDate: string | null
+  /** Marked important: it shows under Important on the My Day page. */
+  starred: boolean
+  /**
+   * The day it was picked for My Day, YYYY-MM-DD in the user's own calendar;
+   * null when never picked or taken off. On My Day while this is today.
+   */
+  myDay: string | null
   notes: string
   /**
    * Tag ids carried by this task. Entries inherit them.

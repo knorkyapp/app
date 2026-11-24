@@ -441,6 +441,14 @@ dates; sync stores the text as it comes, as it does a color. On the desktop the
 column follows `_extra`, for the reason given for the invoice contacts above.
 A build before protocol 14 neither shows nor clears a due date.
 
+Since server migration 0030, desktop migration 18 and protocol 16, a task holds
+`starred` (0 or 1: marked important) and `my_day`: the day it was picked for
+My Day as `YYYY-MM-DD`, or none. A task is on My Day while `my_day` is today
+in the user's own calendar; an earlier day makes it a suggestion for today,
+so nothing has to clear the column at midnight. On the desktop both columns
+follow `_extra`, as `due_date` does. A build before protocol 16 neither shows
+nor clears them.
+
 Since server migration 0017, desktop migration 10 and protocol 8, `agent_work`
 records what coding agents (Claude Code, Codex, ...) did: one row per agent
 session, day and task, with working time (`work_ms`), `turns` and token counts.

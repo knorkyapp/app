@@ -69,6 +69,8 @@ function task(): Task {
     done: false,
     taskType: 'timed',
     dueDate: null,
+    starred: false,
+    myDay: null,
     notes: '',
     tagIds: [] as string[],
     sortOrder: 0,
