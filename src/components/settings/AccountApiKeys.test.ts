@@ -5,6 +5,7 @@ import { i18n } from '@/i18n'
 import type { AccountApi } from '@/integrations/accountApi'
 import { ApiError } from '@/sync/apiClient'
 import AccountApiKeys from './AccountApiKeys.vue'
+import { isOn, setSwitch } from '@/components/ui/switchTesting'
 
 /** The fake server's answer to one request. */
 type Answer = (method: string, path: string, body: unknown) => string
@@ -196,7 +197,7 @@ describe('AccountApiKeys', () => {
     expect(wrapper.findAll('span[data-test="api-key-read-only"]')).toHaveLength(0)
 
     await wrapper.find('[data-test="api-key-name"]').setValue('Dashboard')
-    await wrapper.find('input[data-test="api-key-read-only"]').setValue(true)
+    await setSwitch(wrapper.get('button[data-test="api-key-read-only"]'), true)
     await wrapper.find('[data-test="api-key-new"]').trigger('submit')
     await flushPromises()
 
@@ -204,9 +205,7 @@ describe('AccountApiKeys', () => {
     const badges = wrapper.findAll('span[data-test="api-key-read-only"]')
     expect(badges).toHaveLength(1)
     expect(badges[0].text()).toBe('read only')
-    expect(
-      (wrapper.find('input[data-test="api-key-read-only"]').element as HTMLInputElement).checked,
-    ).toBe(false)
+    expect(isOn(wrapper.get('button[data-test="api-key-read-only"]'))).toBe(false)
   })
 
   it('says so when the account already has 25 keys', async () => {

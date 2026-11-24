@@ -22,6 +22,7 @@ import BackupRestore from '@/components/settings/BackupRestore.vue'
 import EntriesCsvExport from '@/components/settings/EntriesCsvExport.vue'
 import { BACKUP_STRATEGIES } from '@/utils/backupStrategies'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import BaseSwitch from '@/components/ui/BaseSwitch.vue'
 
 const { t } = useI18n()
 const backup = useBackupStore()
@@ -76,10 +77,8 @@ async function chooseFolder() {
       desc-key="settings.backupEnabledDesc"
     >
       <template #action>
-        <input
+        <BaseSwitch
           v-model="backup.enabled"
-          type="checkbox"
-          class="toggle"
           data-test="backup-enabled"
           :aria-label="$t('settings.backupEnabled')"
           :disabled="!desktop"
@@ -167,12 +166,6 @@ async function chooseFolder() {
 .intro {
   margin: 0;
   max-width: 660px;
-}
-.toggle {
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  cursor: pointer;
 }
 .path {
   display: flex;

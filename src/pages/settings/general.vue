@@ -5,6 +5,7 @@ import SettingRow from '@/components/settings/SettingRow.vue'
 import AppUpdateRow from '@/components/settings/AppUpdateRow.vue'
 import AutostartRow from '@/components/settings/AutostartRow.vue'
 import { telemetry } from '@/telemetry/telemetry'
+import BaseSwitch from '@/components/ui/BaseSwitch.vue'
 
 const settings = useSettingsStore()
 const desktop = isTauri()
@@ -33,19 +34,15 @@ const telemetryOffered = telemetry.offered
       label-key="update.autoDownload"
       desc-key="update.autoDownloadDesc"
     >
-      <input
-        v-model="settings.autoDownloadUpdates"
-        type="checkbox"
-        data-test="update-auto-download"
-      />
+      <BaseSwitch v-model="settings.autoDownloadUpdates" data-test="update-auto-download" />
     </SettingRow>
 
     <template v-if="telemetryOffered">
       <SettingRow id="share-usage" label-key="privacy.usage" desc-key="privacy.usageDesc">
-        <input v-model="settings.shareUsageStats" type="checkbox" data-test="share-usage" />
+        <BaseSwitch v-model="settings.shareUsageStats" data-test="share-usage" />
       </SettingRow>
       <SettingRow id="send-errors" label-key="privacy.errors" desc-key="privacy.errorsDesc">
-        <input v-model="settings.sendErrorReports" type="checkbox" data-test="send-errors" />
+        <BaseSwitch v-model="settings.sendErrorReports" data-test="send-errors" />
       </SettingRow>
     </template>
   </section>

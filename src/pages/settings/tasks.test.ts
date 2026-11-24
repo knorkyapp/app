@@ -3,6 +3,7 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { useSettingsStore } from '@/stores/settings'
 import Tasks from './tasks.vue'
+import { setSwitch } from '@/components/ui/switchTesting'
 
 describe('Settings › Tasks', () => {
   beforeEach(() => {
@@ -16,7 +17,7 @@ describe('Settings › Tasks', () => {
     const settings = useSettingsStore()
     expect(settings.coarseDoneGrouping).toBe(true) // on by default
     const wrapper = mount(Tasks, { global: { plugins: [pinia] } })
-    await wrapper.find('[data-test="coarse-done-grouping"]').setValue(false)
+    await setSwitch(wrapper.get('[data-test="coarse-done-grouping"]'), false)
     expect(settings.coarseDoneGrouping).toBe(false)
   })
 })

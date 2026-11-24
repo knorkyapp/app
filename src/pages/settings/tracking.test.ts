@@ -3,6 +3,7 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { useSettingsStore } from '@/stores/settings'
 import Tracking from './tracking.vue'
+import { isOn, setSwitch } from '@/components/ui/switchTesting'
 
 describe('Settings › Tracking', () => {
   beforeEach(() => {
@@ -29,15 +30,15 @@ describe('Settings › Tracking', () => {
       const pinia = createPinia()
       setActivePinia(pinia)
       const wrapper = mount(Tracking, { global: { plugins: [pinia] } })
-      const box = wrapper.get<HTMLInputElement>('[data-test="long-timer-notice"]')
+      const box = wrapper.get('[data-test="long-timer-notice"]')
       const hours = wrapper.get<HTMLInputElement>('[data-test="long-timer-hours"]')
-      expect(box.element.checked).toBe(true)
+      expect(isOn(box)).toBe(true)
       expect(hours.element.value).toBe('9')
 
       await hours.setValue(6)
       expect(useSettingsStore().longTimerNoticeHours).toBe(6)
 
-      await box.setValue(false)
+      await setSwitch(box, false)
       expect(useSettingsStore().longTimerNoticeEnabled).toBe(false)
       expect(hours.element.disabled).toBe(true)
     } finally {
@@ -58,9 +59,9 @@ describe('Settings › Tracking', () => {
     const pinia = createPinia()
     setActivePinia(pinia)
     const wrapper = mount(Tracking, { global: { plugins: [pinia] } })
-    const box = wrapper.get<HTMLInputElement>('[data-test="breaks-enabled"]')
-    expect(box.element.checked).toBe(false)
-    await box.setValue(true)
+    const box = wrapper.get('[data-test="breaks-enabled"]')
+    expect(isOn(box)).toBe(false)
+    await setSwitch(box, true)
     expect(useSettingsStore().breaksEnabled).toBe(true)
   })
 })
