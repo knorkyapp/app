@@ -197,6 +197,14 @@ describe('InvoiceExport', () => {
     expect(wrapper.find('[data-test="invoice-blocked"]').attributes('data-reason')).toBe('empty')
   })
 
+  it('blocks a month whose only time rounds to no line at all', async () => {
+    const tiny = report().tasks.map((t) => ({ ...t, ms: 10_000, earnedCents: 0 }))
+    const wrapper = mountExport({ report: report({ tasks: tiny, ms: 10_000, earnedCents: 0 }) })
+    await flushPromises()
+    expect(wrapper.find('[data-test="invoice-blocked"]').attributes('data-reason')).toBe('empty')
+    expect(createDraftInvoice).not.toHaveBeenCalled()
+  })
+
   it('warns when this client-month was already invoiced and needs a confirmation', async () => {
     latestFor.mockReturnValue({
       id: 'e1',

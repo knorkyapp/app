@@ -95,7 +95,8 @@ export function useDashboardStats(scope: () => ReportScope) {
     if (!meta) return undefined
     return {
       clientId: meta.client?.id ?? null,
-      rateCents: effectiveRateCents(meta),
+      // a non-billable task's time earns nothing, as in the Reports page
+      rateCents: meta.billable ? effectiveRateCents(meta) : 0,
       currency: effectiveCurrency(meta),
     }
   }
@@ -219,6 +220,7 @@ export function useDashboardStats(scope: () => ReportScope) {
         identifier: meta.identifier,
         rateCents: effectiveRateCents(meta),
         currency: effectiveCurrency(meta),
+        billable: meta.billable,
       }
     }
     return buildMonthReport(entries.value, monthKey, metaOf, scope().clientId)

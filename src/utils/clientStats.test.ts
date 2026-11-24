@@ -1,6 +1,11 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest'
-import { computeDashboardTotals, computeEarnedCents, type EntryOwner } from './clientStats'
+import {
+  centsForHours,
+  computeDashboardTotals,
+  computeEarnedCents,
+  type EntryOwner,
+} from './clientStats'
 import type { TimeEntry } from '@/domain/types'
 
 function entry(over: Partial<TimeEntry> & { taskId: string; startTime: string }): TimeEntry {
@@ -111,5 +116,18 @@ describe('computeDashboardTotals', () => {
     )
     expect(totals.totalMs).toBe(1_800_000)
     expect(totals.earnedCents).toBe(3000) // 0.5h * 6000
+  })
+})
+
+describe('centsForHours', () => {
+  it('rounds an exact half cent up, which the float product missed', () => {
+    // 0.29 h at 65.50 = 18.995: half up is 19.00, the float product gave 18.99
+    expect(centsForHours(0.29, 6550)).toBe(1900)
+    expect(centsForHours(0.41, 150)).toBe(62) // 0.615
+    expect(centsForHours(0.35, 11150)).toBe(3903) // 39.025
+  })
+
+  it('bills tracked time the same way', () => {
+    expect(computeEarnedCents(0.29 * 3_600_000, 6550)).toBe(1900)
   })
 })
