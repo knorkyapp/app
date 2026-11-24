@@ -50,7 +50,7 @@ const dockerfile = (dockerfilePath: string, watchPatterns: string[]) => ({
 export const partial = 'app'
 
 export default defineRailway(() => {
-  const repo = github(REPO, { checkSuites: false })
+  const repo = github(REPO, { checkSuites: true })
 
   const postgresVolume = volume('postgres-volume', {
     alerts: { usage: { '80': {}, '95': {}, '100': {} } },
@@ -95,7 +95,7 @@ export default defineRailway(() => {
   })
 
   const api = service('api', {
-    source: github(REPO, { checkSuites: false, rootDirectory: '/server' }),
+    source: github(REPO, { checkSuites: true, rootDirectory: '/server' }),
     build: dockerfile('Dockerfile', ['/server/**']),
     // The first boot runs the migrations before it answers.
     healthcheck: '/health',
