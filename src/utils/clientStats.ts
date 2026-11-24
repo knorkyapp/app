@@ -37,7 +37,16 @@ export function billableHours(totalMs: number): number {
  * slices — per-slice rounding would drift.
  */
 export function computeEarnedCents(totalMs: number, hourlyRateCents: number): number {
-  return Math.round(billableHours(totalMs) * hourlyRateCents)
+  return centsForHours(billableHours(totalMs), hourlyRateCents)
+}
+
+/**
+ * Hours (already at 1/100 h) times an hourly rate, rounded half up to a cent.
+ * In whole hundredths of an hour, so an exact half cent stays exact:
+ * 0.29 h × 65.50 € is 19.00 €, where the float product 18.994999… gave 18.99.
+ */
+export function centsForHours(hours: number, hourlyRateCents: number): number {
+  return Math.round((Math.round(hours * 100) * hourlyRateCents) / 100)
 }
 
 /**

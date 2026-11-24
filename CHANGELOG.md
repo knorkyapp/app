@@ -7,6 +7,10 @@ use it. Each release's notes are also its text on the releases page.
 
 - The on/off settings are switches now, big enough to hit with a thumb.
   A tap on the setting's name flips it too.
+- Invoices and the month's money round an exact half cent up: 0.29 h at
+  65.50 € is now 19.00 €, not 18.99 €. Time on a non-billable task no longer
+  earns money or gets an invoice line, and a month whose only time is a few
+  seconds can no longer be sent as an empty invoice.
 - New for Pro: an AI chat in the right sidebar that builds a dashboard for
   you. Ask for "my hours per client this year as a bar chart", and the chat
   adds the widget to your new Dashboard page, drawn from your tracked time.

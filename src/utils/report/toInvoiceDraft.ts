@@ -1,5 +1,6 @@
 import type { Client } from '@/domain/types'
-import type { ClientReport } from '@/utils/monthReport'
+import type { ClientReport, ReportTaskRow } from '@/utils/monthReport'
+import { centsForHours } from '@/utils/clientStats'
 import type { InvoiceDraft, InvoiceLine } from '@/integrations/invoicing/types'
 import { clockNow } from '@/utils/clock'
 
@@ -30,6 +31,15 @@ export interface InvoiceDraftResult {
 }
 
 const round2 = (n: number): number => Math.round(n * 100) / 100
+
+/**
+ * The rows that become invoice lines: billable tasks with at least 0.01 h.
+ * Under ~18 seconds rounds to nothing, and a zero-hour line bills nothing and
+ * reads as a mistake; a non-billable task is not billed at all.
+ */
+export function invoiceRows(report: ClientReport): ReportTaskRow[] {
+  return report.tasks.filter((row) => row.billable !== false && round2(row.ms / 3_600_000) > 0)
+}
 
 const pad = (n: number): string => String(n).padStart(2, '0')
 
@@ -108,12 +118,9 @@ export function toInvoiceDraft(
   const lines: InvoiceLine[] = []
   let expectedTotalCents = 0
 
-  for (const row of report.tasks) {
+  for (const row of invoiceRows(report)) {
     const hours = round2(row.ms / 3_600_000)
-    // Under ~18 seconds of tracked time rounds to nothing. A zero-hour line
-    // bills nothing and reads as a mistake on the invoice.
-    if (hours === 0) continue
-    expectedTotalCents += Math.round(hours * row.rateCents)
+    expectedTotalCents += centsForHours(hours, row.rateCents)
 
     // The issue id is the article name and the task describes it; without an
     // issue the task is the name, and no description.
