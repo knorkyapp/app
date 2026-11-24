@@ -14,6 +14,8 @@ function task(id: string, updatedAt: string): Task {
     done: true,
     taskType: 'timed',
     dueDate: null,
+    starred: false,
+    myDay: null,
     notes: '',
     tagIds: [],
     sortOrder: 0,
