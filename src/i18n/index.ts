@@ -39,6 +39,8 @@ const en = {
     vsPrevious: '{change} % vs. the period before',
     // a table widget's foot: the rows past its limit, and the sum of all rows
     moreRows: '+{count} more',
+    pinToClients: 'Show {title} at the top of client pages',
+    unpinFromClients: 'Take {title} off client pages',
     total: 'Total {value}',
     noGoals: '{client} has no work goals.',
     clientGone: 'This client no longer exists.',
@@ -2077,6 +2079,8 @@ const de: typeof en = {
     noData: 'In diesem Zeitraum wurde keine Zeit erfasst.',
     vsPrevious: '{change} % ggü. dem Zeitraum davor',
     moreRows: '+{count} weitere',
+    pinToClients: '{title} oben auf den Kundenseiten zeigen',
+    unpinFromClients: '{title} von den Kundenseiten nehmen',
     total: 'Gesamt {value}',
     noGoals: '{client} hat keine Arbeitsziele.',
     clientGone: 'Diesen Kunden gibt es nicht mehr.',

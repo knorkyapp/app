@@ -3,13 +3,17 @@ import { computed } from 'vue'
 import { GridLayout } from 'grid-layout-plus'
 import { useIsPhone } from '@/composables/useIsPhone'
 import WidgetFrame from './WidgetFrame.vue'
-import type { Widget, WidgetLayout } from './widget'
+import { GRID_ROW_PX, type Widget, type WidgetLayout } from './widget'
 
-const props = defineProps<{ widgets: Widget[]; removable?: boolean }>()
+// `pinnedId`: the widget at the top of client pages; with it set (even to
+// null) each widget gets a pin button to put it there or take it off
+const props = defineProps<{ widgets: Widget[]; removable?: boolean; pinnedId?: string | null }>()
 const emit = defineEmits<{
   move: [changes: { id: string; layout: WidgetLayout }[]]
   remove: [id: string]
+  pin: [id: string, on: boolean]
 }>()
+const pinnable = computed(() => props.pinnedId !== undefined)
 const phone = useIsPhone()
 
 const byId = computed(() => new Map(props.widgets.map((w) => [w.id, w])))
@@ -41,15 +45,18 @@ const stacked = computed(() =>
       :key="w.id"
       :widget="w"
       :removable="removable"
-      :style="{ height: `${w.layout.h * 80}px` }"
+      :pinnable="pinnable"
+      :pinned="pinnable && pinnedId === w.id"
+      :style="{ height: `${w.layout.h * GRID_ROW_PX}px` }"
       @remove="emit('remove', $event)"
+      @pin="(id, on) => emit('pin', id, on)"
     />
   </div>
   <GridLayout
     v-else
     :layout="layout"
     :col-num="12"
-    :row-height="80"
+    :row-height="GRID_ROW_PX"
     :margin="[12, 12]"
     vertical-compact
     @layout-updated="onLayoutUpdated"
@@ -59,7 +66,10 @@ const stacked = computed(() =>
         v-if="byId.get(String(item.i))"
         :widget="byId.get(String(item.i))!"
         :removable="removable"
+        :pinnable="pinnable"
+        :pinned="pinnable && pinnedId === String(item.i)"
         @remove="emit('remove', $event)"
+        @pin="(id, on) => emit('pin', id, on)"
       />
     </template>
   </GridLayout>
