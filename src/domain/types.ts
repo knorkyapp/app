@@ -191,6 +191,9 @@ export interface AccountSettings {
   task_sort: TaskSort
   /** Which headings the open task lists show. Last worked when never set. */
   task_grouping: TaskGrouping
+  /** The dashboard widgets shown at the top of every client's page, in
+   *  order; only the first shows for now. The goal card when empty. */
+  client_slot_widgets: string[]
 }
 
 export type AccountSettingName = keyof AccountSettings

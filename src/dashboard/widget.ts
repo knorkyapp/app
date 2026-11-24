@@ -1,5 +1,8 @@
 import type { WidgetSpec } from './catalog/validateSpec'
 
+/** The height of one grid row, in pixels. */
+export const GRID_ROW_PX = 80
+
 /** Where a widget sits in the dashboard grid, in grid cells. */
 export interface WidgetLayout {
   x: number

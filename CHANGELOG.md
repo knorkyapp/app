@@ -14,6 +14,11 @@ use it. Each release's notes are also its text on the releases page.
   also choose Claude, ChatGPT or Gemini and enter your own API key. Keep it
   in your computer's keychain or, encrypted, in your account for all your
   devices, like your Linear key. Your dashboard follows you to every device.
+- The pin on a dashboard widget puts it at the top of every client's page,
+  in place of the goal card. It shows the numbers of the client you are
+  looking at, so one widget, such as "earnings, last 6 months", works for
+  all of them. A client without a goal gets it too. The pin again brings the
+  goal card back.
 - The task list can be sorted by due date, last worked, newest first or
   title, and grouped by last worked, by due date or not at all. The new
   button at the end of the project pills sets both, and your choice follows
