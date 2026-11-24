@@ -148,3 +148,19 @@ describe('buildMonthReport', () => {
     expect(report[0].tasks[0].rateCents).toBe(9500)
   })
 })
+
+describe('buildMonthReport, non-billable tasks', () => {
+  it('shows their time but earns nothing for them', () => {
+    const meta = (id: string): TaskMeta | undefined =>
+      id === 't1' ? { ...META.t1, billable: false } : META[id]
+    const report = buildMonthReport(
+      [entry('t1', '2026-07-03T09:00', 2 * H), entry('t2', '2026-07-04T09:00', 1 * H)],
+      '2026-07',
+      meta,
+      null,
+    )
+    expect(report[0].ms).toBe(3 * H)
+    expect(report[0].tasks[0]).toMatchObject({ taskId: 't1', billable: false, earnedCents: 0 })
+    expect(report[0].earnedCents).toBe(report[0].tasks[1].earnedCents)
+  })
+})

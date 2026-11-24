@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   dayIso,
+  invoiceRows,
   monthEndIso,
   monthStartIso,
   todayKey,
@@ -299,5 +300,39 @@ describe('todayKey', () => {
   it('names the local calendar day', () => {
     expect(todayKey(new Date(2026, 9, 5, 23, 30))).toBe('2026-10-05')
     expect(todayKey(new Date(2026, 0, 1, 0, 5))).toBe('2026-01-01')
+  })
+})
+
+describe('invoice lines left out', () => {
+  it('bills no line for a non-billable task', () => {
+    const { draft, expectedTotalCents } = toNeutralDraft({
+      ...base,
+      contactId: 'lex-1',
+      client: client(),
+      report: report([
+        task({ title: 'Billed' }),
+        task({ taskId: 't2', title: 'Internal', billable: false }),
+      ]),
+    })
+    expect(draft.lines.map((l) => l.name)).toEqual(['Billed'])
+    expect(expectedTotalCents).toBe(19_000)
+  })
+
+  it('rounds an exact half cent up in the expected total', () => {
+    const { expectedTotalCents } = toNeutralDraft({
+      ...base,
+      contactId: 'lex-1',
+      client: client(),
+      report: report([task({ ms: 0.29 * 3_600_000, rateCents: 6550 })]),
+    })
+    expect(expectedTotalCents).toBe(1900)
+  })
+
+  it('lists no rows when all are tiny or non-billable', () => {
+    const rows = [task({ ms: 10_000 }), task({ taskId: 't2', billable: false })]
+    expect(invoiceRows(report(rows))).toEqual([])
+    expect(invoiceRows(report([...rows, task({ taskId: 't3' })])).map((r) => r.taskId)).toEqual([
+      't3',
+    ])
   })
 })
