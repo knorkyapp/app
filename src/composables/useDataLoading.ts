@@ -14,7 +14,8 @@ const CAN_FINISH: ReadonlySet<SyncStateName> = new Set(['connecting', 'online'])
 /**
  * Whether a list may still be on its way, so a screen shows a loading
  * indicator instead of "there are none": until the store's first load has
- * finished, and while a just-signed-in device downloads the account's data.
+ * finished, while a just-signed-in device downloads the account's data, and
+ * while the web app waits for its first sync of this launch.
  */
 export function useDataLoading() {
   const sync = useSyncStore()
@@ -24,7 +25,9 @@ export function useDataLoading() {
 
   // no status yet is the moment at launch before sync reports: still waiting
   const downloading = computed(
-    () => sync.firstSyncWaiting && (sync.status === null || CAN_FINISH.has(sync.status.state)),
+    () =>
+      sync.catchingUp ||
+      (sync.firstSyncWaiting && (sync.status === null || CAN_FINISH.has(sync.status.state))),
   )
 
   return {

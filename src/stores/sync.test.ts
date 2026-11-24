@@ -338,6 +338,65 @@ describe('sync store', () => {
     expect(reloadSynced).toHaveBeenCalledTimes(1)
   })
 
+  describe('the web launch catch-up', () => {
+    const syncedNow = () => ({ ...OFF, state: 'online', lastSyncedAt: new Date().toISOString() })
+
+    it('waits for a sync after the launch, then for the reload that shows it', async () => {
+      const sync = await freshStore()
+      await sync.load()
+      sync.beginCatchUp()
+      // the copy's own last sync, from before the launch: not news
+      fire(SYNC_STATUS_EVENT, { ...OFF, state: 'online', lastSyncedAt: '2026-01-01T00:00:00Z' })
+      expect(sync.catchingUp).toBe(true)
+
+      await vi.advanceTimersByTimeAsync(100)
+      fire(SYNC_STATUS_EVENT, { ...syncedNow(), downloading: true })
+      fire(SYNC_STATUS_EVENT, syncedNow())
+      fire(SYNC_APPLIED_EVENT, null)
+      expect(sync.catchingUp).toBe(true) // the screens still hold the old data
+      await vi.advanceTimersByTimeAsync(RELOAD_DEBOUNCE_MS)
+      expect(reloadSynced).toHaveBeenCalledTimes(1)
+      expect(sync.catchingUp).toBe(false)
+    })
+
+    it('ends after a reload that found nothing new, too', async () => {
+      fingerprint.mockResolvedValue('same')
+      const sync = await freshStore()
+      await sync.load()
+      fire(SYNC_APPLIED_EVENT, null)
+      await vi.advanceTimersByTimeAsync(RELOAD_DEBOUNCE_MS)
+      sync.beginCatchUp()
+      await vi.advanceTimersByTimeAsync(100)
+      fire(SYNC_STATUS_EVENT, syncedNow())
+      fire(SYNC_APPLIED_EVENT, null)
+      await vi.advanceTimersByTimeAsync(RELOAD_DEBOUNCE_MS)
+      expect(reloadSynced).toHaveBeenCalledTimes(1) // only the first
+      expect(sync.catchingUp).toBe(false)
+      fingerprint.mockResolvedValue(null)
+    })
+
+    it('stops waiting when the sync cannot arrive', async () => {
+      const sync = await freshStore()
+      await sync.load()
+      sync.beginCatchUp()
+      fire(SYNC_STATUS_EVENT, { ...OFF, state: 'connecting' })
+      expect(sync.catchingUp).toBe(true)
+      fire(SYNC_STATUS_EVENT, { ...OFF, state: 'offline' })
+      expect(sync.catchingUp).toBe(false)
+    })
+
+    it('shows the copy after the time limit at the latest', async () => {
+      const { CATCH_UP_LIMIT_MS } = await import('@/sync/catchUp')
+      const sync = await freshStore()
+      await sync.load()
+      sync.beginCatchUp()
+      await vi.advanceTimersByTimeAsync(CATCH_UP_LIMIT_MS - 1)
+      expect(sync.catchingUp).toBe(true)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(sync.catchingUp).toBe(false)
+    })
+  })
+
   describe('firstSyncPending', () => {
     it('asks the Rust command and forwards its answer', async () => {
       answers.sync_first_sync_pending = true

@@ -545,6 +545,27 @@ describe('App defers the default workspace to the sync gate', () => {
     expect(wrapper.text()).toContain('No projects or clients here yet.')
   })
 
+  it('holds the page and the sidebar while the web app catches up with its account', async () => {
+    const sync = useSyncStore(pinia)
+    vi.spyOn(sync, 'load').mockResolvedValue(undefined)
+    vi.spyOn(sync, 'firstSyncPending').mockResolvedValue(false)
+    // as when signed in: the launch does not end the wait itself
+    vi.spyOn(sync, 'endCatchUp').mockImplementation(() => {})
+    sync.beginCatchUp()
+
+    const wrapper = await mountApp()
+
+    expect(wrapper.find('[data-test="catch-up"]').exists()).toBe(true)
+    expect(wrapper.findComponent(stub).exists()).toBe(false) // the page waits, unmounted
+    expect(wrapper.find('[data-test="sidebar-new-workspace"]').exists()).toBe(false)
+
+    sync.catchingUp = false
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="catch-up"]').exists()).toBe(false)
+    expect(wrapper.findComponent(stub).exists()).toBe(true)
+  })
+
   it('does not act again on a further status event once the default already exists', async () => {
     const sync = useSyncStore(pinia)
     vi.spyOn(sync, 'load').mockResolvedValue(undefined)
