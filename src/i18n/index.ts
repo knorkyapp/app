@@ -37,6 +37,9 @@ const en = {
     noData: 'No time tracked in this range.',
     // a metric against the period before it; {change} is a signed percentage
     vsPrevious: '{change} % vs. the period before',
+    // a table widget's foot: the rows past its limit, and the sum of all rows
+    moreRows: '+{count} more',
+    total: 'Total {value}',
     noGoals: '{client} has no work goals.',
     clientGone: 'This client no longer exists.',
     // a widget made by a newer version of the app
@@ -2073,6 +2076,8 @@ const de: typeof en = {
   widget: {
     noData: 'In diesem Zeitraum wurde keine Zeit erfasst.',
     vsPrevious: '{change} % ggü. dem Zeitraum davor',
+    moreRows: '+{count} weitere',
+    total: 'Gesamt {value}',
     noGoals: '{client} hat keine Arbeitsziele.',
     clientGone: 'Diesen Kunden gibt es nicht mehr.',
     needsUpdate: 'Aktualisiere die App, um dieses Widget zu sehen.',

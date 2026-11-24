@@ -24,7 +24,10 @@ export function resolveRange(range: RangeSpec, now: Date, weekStart: WeekStart):
   const y = now.getFullYear()
   const m = now.getMonth()
   const d = now.getDate()
-  if (typeof range !== 'string') return span(at(y, m, d - range.lastDays + 1), at(y, m, d + 1))
+  if (typeof range !== 'string') {
+    if ('lastMonths' in range) return span(at(y, m - range.lastMonths + 1, 1), at(y, m + 1, 1))
+    return span(at(y, m, d - range.lastDays + 1), at(y, m, d + 1))
+  }
   switch (range) {
     case 'today':
       return span(at(y, m, d), at(y, m, d + 1))

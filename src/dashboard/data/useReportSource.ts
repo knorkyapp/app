@@ -15,6 +15,7 @@ import type { ReportResult } from '@/utils/report/types'
 import type { DateRange, EntryQuery, TimeEntry } from '@/domain/types'
 import type { ReportSource } from '../catalog/props'
 import { previousPeriod, resolveRange } from './range'
+import { filterByIssue } from './issueFilter'
 
 function queryFor(source: ReportSource, range: DateRange): EntryQuery {
   return {
@@ -92,7 +93,7 @@ export function useReportSource(source: () => ReportSource, withPrevious = () =>
 
   const run = (r: DateRange): ReportResult =>
     buildReport({
-      entries: entries.value,
+      entries: filterByIssue(entries.value, stores.taskLinks.byTask, source().filter?.hasIssue),
       query: queryFor(source(), r),
       dimensions: [...source().groupBy],
       index: index.value,

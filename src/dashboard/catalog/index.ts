@@ -1,14 +1,20 @@
 import { defineCatalog } from '@json-render/core'
 import { schema } from '@json-render/vue/schema'
 import type { z } from 'zod'
-import { chartPropsSchema, goalCardPropsSchema, metricPropsSchema, rowPropsSchema } from './props'
+import {
+  chartPropsSchema,
+  goalCardPropsSchema,
+  metricPropsSchema,
+  rowPropsSchema,
+  tablePropsSchema,
+} from './props'
 
 /**
  * Raised on every change that adds a component or a prop. Never for a change
  * that would make a stored widget invalid: the catalog only grows, the way the
  * synced columns do (docs/sync.md, "Version skew").
  */
-export const CATALOG_VERSION = 1
+export const CATALOG_VERSION = 2
 
 interface ComponentRule {
   props: z.ZodType
@@ -41,6 +47,13 @@ export const COMPONENTS = {
     children: { min: 0, max: 0 },
     kind: 'building',
   },
+  Table: {
+    props: tablePropsSchema,
+    description:
+      'A ranked list: the top rows of groupBy[0] by the measure, largest first (oldest first for date, week and month), with a total.',
+    children: { min: 0, max: 0 },
+    kind: 'building',
+  },
   Row: {
     props: rowPropsSchema,
     description: 'Places two to four elements side by side.',
@@ -58,6 +71,7 @@ export const catalog = defineCatalog(schema, {
     GoalCard: { props: goalCardPropsSchema, description: COMPONENTS.GoalCard.description },
     Chart: { props: chartPropsSchema, description: COMPONENTS.Chart.description },
     Metric: { props: metricPropsSchema, description: COMPONENTS.Metric.description },
+    Table: { props: tablePropsSchema, description: COMPONENTS.Table.description },
     Row: { props: rowPropsSchema, slots: ['default'], description: COMPONENTS.Row.description },
   },
 })
