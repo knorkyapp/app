@@ -1,11 +1,15 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { getRepository } from '@/storage'
 import type { Widget, WidgetLayout } from '@/dashboard/widget'
 import type { WidgetStore } from '@/ai/widgetTools'
 import { createLogger } from '@/utils/log'
+import { accountSetting } from './accountSetting'
 
 const log = createLogger('dashboard')
+
+const isIdList = (v: unknown): v is string[] =>
+  Array.isArray(v) && v.every((id) => typeof id === 'string')
 
 /**
  * The dashboard's widgets, from the synced `dashboard_widgets` table. The AI
@@ -16,10 +20,26 @@ export const useDashboardStore = defineStore('dashboard', () => {
   const widgets = ref<Widget[]>([])
   const loaded = ref(false)
   const failed = ref(false)
+  // The widgets at the top of every client's page, in place of the goal card.
+  // A list so a slider can show several later; today only the first shows.
+  const clientSlot = accountSetting('client_slot_widgets', isIdList, [])
+  const clientSlotWidget = computed(
+    () =>
+      clientSlot.value.value
+        .map((id) => widgets.value.find((w) => w.id === id))
+        .find((w) => w !== undefined) ?? null,
+  )
+
+  /** Puts a widget at the top of client pages, or (null) brings the goal card back. */
+  function setClientSlot(id: string | null): void {
+    clientSlot.value.value = id === null ? [] : [id]
+  }
 
   async function load(): Promise<void> {
     try {
-      widgets.value = await (await getRepository()).listDashboardWidgets()
+      const repo = await getRepository()
+      widgets.value = await repo.listDashboardWidgets()
+      await clientSlot.load()
       failed.value = false
     } catch (err) {
       log.error('could not read the dashboard', err)
@@ -38,6 +58,9 @@ export const useDashboardStore = defineStore('dashboard', () => {
 
   async function remove(id: string): Promise<void> {
     await (await getRepository()).deleteDashboardWidget(id)
+    if (clientSlot.value.value.includes(id)) {
+      clientSlot.value.value = clientSlot.value.value.filter((other) => other !== id)
+    }
     await load()
   }
 
@@ -59,5 +82,15 @@ export const useDashboardStore = defineStore('dashboard', () => {
     remove,
   }
 
-  return { widgets, loaded, failed, load, move, remove, widgetStore }
+  return {
+    widgets,
+    loaded,
+    failed,
+    clientSlotWidget,
+    setClientSlot,
+    load,
+    move,
+    remove,
+    widgetStore,
+  }
 })

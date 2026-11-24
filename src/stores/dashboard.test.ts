@@ -46,4 +46,36 @@ describe('the dashboard store', () => {
     await dashboard.widgetStore.update(a.id, { title: 'Renamed' })
     expect((await dashboard.widgetStore.list())[0].title).toBe('Renamed')
   })
+
+  describe('the client page slot', () => {
+    it('is empty until a widget is put there, and syncs with the account', async () => {
+      const dashboard = useDashboardStore()
+      const a = await dashboard.widgetStore.create(NEW)
+      expect(dashboard.clientSlotWidget).toBeNull()
+      dashboard.setClientSlot(a.id)
+      expect(dashboard.clientSlotWidget?.id).toBe(a.id)
+      await new Promise((r) => setTimeout(r, 0)) // the setting is written in the background
+
+      setActivePinia(createPinia())
+      const again = useDashboardStore()
+      await again.load()
+      expect(again.clientSlotWidget?.id).toBe(a.id)
+    })
+
+    it('goes back to the goal card when its widget is removed', async () => {
+      const dashboard = useDashboardStore()
+      const a = await dashboard.widgetStore.create(NEW)
+      dashboard.setClientSlot(a.id)
+      await dashboard.remove(a.id)
+      expect(dashboard.clientSlotWidget).toBeNull()
+    })
+
+    it('goes back to the goal card on request', async () => {
+      const dashboard = useDashboardStore()
+      const a = await dashboard.widgetStore.create(NEW)
+      dashboard.setClientSlot(a.id)
+      dashboard.setClientSlot(null)
+      expect(dashboard.clientSlotWidget).toBeNull()
+    })
+  })
 })
