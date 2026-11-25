@@ -53,9 +53,11 @@ function trigger(raw: FakeSyncDb['raw'], json: string, name: string, op: string)
     op === 'INSERT'
       ? `json_object('op', 'PUT', 'type', '${t}', 'id', NEW.id, 'data', json_object(${row('NEW')}))`
       : op === 'UPDATE'
-        ? `json_object('op', 'PATCH', 'type', '${t}', 'id', NEW.id, 'data',
-             (SELECT json_group_object(key, value) FROM json_each(json_object(${row('NEW')}))
-              WHERE key IN (${changed})))`
+        ? // json(): a sub-query's result is not JSON to SQLite 3.51+ (Node 24.2x),
+          // and json_object would nest it as a string
+          `json_object('op', 'PATCH', 'type', '${t}', 'id', NEW.id, 'data',
+             json((SELECT json_group_object(key, value) FROM json_each(json_object(${row('NEW')}))
+              WHERE key IN (${changed}))))`
         : `json_object('op', 'DELETE', 'type', '${t}', 'id', OLD.id)`
   const when =
     op === 'UPDATE' ? `WHEN ${cols.map((c) => `OLD.${c} IS NOT NEW.${c}`).join(' OR ')}` : ''
