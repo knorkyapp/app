@@ -1,27 +1,32 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui'
-import { useTasksStore } from '@/stores/tasks'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
 import { useMyDayPage } from '@/composables/useMyDayPage'
-import MyDayTaskRow from '@/components/myday/MyDayTaskRow.vue'
+import { useTaskListKeys } from '@/composables/useTaskListKeys'
+import { refreshAfterTimeEdit } from '@/composables/refreshAfterTimeEdit'
+import TaskListCard from '@/components/tasks/TaskListCard.vue'
+import MyDaySunButton from '@/components/myday/MyDaySunButton.vue'
 import TaskDrawer from '@/components/TaskDrawer.vue'
+import EditTimeModal from '@/components/EditTimeModal.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 
 // My Day: the tasks picked for today with suggestions to add, the starred
-// tasks, and the dated ones, for the workspace the sidebar has selected.
+// tasks, and the dated ones, for the workspace the sidebar has selected. Each
+// task is the tasks page's card, with a sun to put it on today or take it off.
 const { t } = useI18n()
-const tasks = useTasksStore()
 const page = useMyDayPage()
 useBreadcrumbs(() => [{ label: t('myDay.title') }])
 
 const tab = ref<'myDay' | 'important' | 'due'>('myDay')
-const openId = ref<string | null>(null)
-const openTask = computed(() => (openId.value ? (tasks.lookup.get(openId.value) ?? null) : null))
+// the arrow keys move between the cards, as on the tasks page
+const pageEl = ref<HTMLElement | null>(null)
+useTaskListKeys(pageEl)
 </script>
 
 <template>
-  <section class="page stack my-day">
+  <section ref="pageEl" class="page stack my-day">
     <header class="head">
       <h1>{{ $t('myDay.title') }}</h1>
       <p v-if="page.workspace.value" class="scope">
@@ -43,47 +48,47 @@ const openTask = computed(() => (openId.value ? (tasks.lookup.get(openId.value) 
       </TabsList>
 
       <TabsContent value="myDay" class="stack">
-        <ul v-if="page.picks.value.length" class="card list" data-test="my-day-picks">
-          <MyDayTaskRow
+        <ul v-if="page.picks.value.length" class="cards" data-test="my-day-picks">
+          <TaskListCard
             v-for="task in page.picks.value"
             :key="task.id"
             :task="task"
-            :today="page.today.value"
-            :project="page.projectName(task)"
-            @open="openId = $event.id"
-            @done="page.setDone"
-          />
+            :color="page.color(task)"
+            :context="page.projectName(task)"
+          >
+            <template #actions><MyDaySunButton :task="task" :today="page.today.value" /></template>
+          </TaskListCard>
         </ul>
         <p v-else class="empty" data-test="my-day-empty">{{ $t('myDay.empty') }}</p>
 
         <h2 class="section">{{ $t('myDay.suggestions') }}</h2>
-        <ul v-if="page.offered.value.length" class="card list" data-test="my-day-suggestions">
-          <MyDayTaskRow
+        <ul v-if="page.offered.value.length" class="cards" data-test="my-day-suggestions">
+          <TaskListCard
             v-for="s in page.offered.value"
             :key="s.task.id"
             :task="s.task"
-            :today="page.today.value"
-            :project="page.projectName(s.task)"
-            :reason="s.reason"
-            :reason-day="page.dayText(s.task.myDay)"
-            @open="openId = $event.id"
-            @done="page.setDone"
-          />
+            :color="page.color(s.task)"
+            :context="page.suggestionContext(s)"
+          >
+            <template #actions>
+              <MyDaySunButton :task="s.task" :today="page.today.value" />
+            </template>
+          </TaskListCard>
         </ul>
         <p v-else class="empty">{{ $t('myDay.noSuggestions') }}</p>
       </TabsContent>
 
       <TabsContent value="important">
-        <ul v-if="page.important.value.length" class="card list" data-test="my-day-important">
-          <MyDayTaskRow
+        <ul v-if="page.important.value.length" class="cards" data-test="my-day-important">
+          <TaskListCard
             v-for="task in page.important.value"
             :key="task.id"
             :task="task"
-            :today="page.today.value"
-            :project="page.projectName(task)"
-            @open="openId = $event.id"
-            @done="page.setDone"
-          />
+            :color="page.color(task)"
+            :context="page.projectName(task)"
+          >
+            <template #actions><MyDaySunButton :task="task" :today="page.today.value" /></template>
+          </TaskListCard>
         </ul>
         <p v-else class="empty">{{ $t('myDay.importantEmpty') }}</p>
       </TabsContent>
@@ -92,16 +97,18 @@ const openTask = computed(() => (openId.value ? (tasks.lookup.get(openId.value) 
         <template v-if="page.due.value.length">
           <section v-for="g in page.due.value" :key="g.state" class="stack" data-test="my-day-due">
             <h2 class="section">{{ $t(`tasks.dueGroup.${g.state}`) }}</h2>
-            <ul class="card list">
-              <MyDayTaskRow
+            <ul class="cards">
+              <TaskListCard
                 v-for="task in g.tasks"
                 :key="task.id"
                 :task="task"
-                :today="page.today.value"
-                :project="page.projectName(task)"
-                @open="openId = $event.id"
-                @done="page.setDone"
-              />
+                :color="page.color(task)"
+                :context="page.projectName(task)"
+              >
+                <template #actions>
+                  <MyDaySunButton :task="task" :today="page.today.value" />
+                </template>
+              </TaskListCard>
             </ul>
           </section>
         </template>
@@ -109,7 +116,25 @@ const openTask = computed(() => (openId.value ? (tasks.lookup.get(openId.value) 
       </TabsContent>
     </TabsRoot>
 
-    <TaskDrawer v-if="openTask" :task="openTask" @close="openId = null" />
+    <TaskDrawer
+      v-if="page.openTask.value"
+      :task="page.openTask.value"
+      @close="page.openId.value = null"
+    />
+    <EditTimeModal
+      v-if="page.editTimeTask.value"
+      :task="page.editTimeTask.value"
+      @saved="refreshAfterTimeEdit"
+      @close="page.editTimeId.value = null"
+    />
+    <ConfirmDialog
+      v-if="page.actions.pendingStartId.value"
+      :title="$t('task.reopenTitle')"
+      :message="$t('task.reopenBody')"
+      :confirm-label="$t('task.reopenConfirm')"
+      @confirm="page.actions.confirmStart"
+      @cancel="page.actions.cancelStart"
+    />
   </section>
 </template>
 
@@ -143,7 +168,11 @@ const openTask = computed(() => (openId.value ? (tasks.lookup.get(openId.value) 
   outline: 2px solid var(--primary);
   outline-offset: -2px;
 }
-.list {
+/* the tasks page's list: the gap is what a card folds into when ticked off */
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
   list-style: none;
   margin: 0;
   padding: 0;

@@ -252,8 +252,6 @@ const en = {
     noSuggestions: 'No suggestions: nothing is overdue, due today or left over.',
     reason: {
       earlier: 'Left from {day}',
-      overdue: 'Overdue',
-      dueToday: 'Due today',
     },
     importantEmpty: 'No starred tasks. Star a to-do on its card, or any task in its details.',
     dueEmpty: 'No open task has a due date.',
@@ -261,9 +259,6 @@ const en = {
     unstar: 'Take {title} off Important',
     add: 'Add {title} to My Day',
     remove: 'Take {title} off My Day',
-    open: 'Open {title}',
-    markDone: 'Mark {title} done',
-    markOpen: 'Mark {title} not done',
     starredSaid: '{title} is marked important',
     unstarredSaid: '{title} is no longer important',
     addedSaid: '{title} is on My Day',
@@ -2329,8 +2324,6 @@ const de: typeof en = {
     noSuggestions: 'Keine Vorschläge: nichts ist überfällig, heute fällig oder übrig geblieben.',
     reason: {
       earlier: 'Übrig vom {day}',
-      overdue: 'Überfällig',
-      dueToday: 'Heute fällig',
     },
     importantEmpty:
       'Keine markierten Aufgaben. Markiere ein To-do mit dem Stern auf seiner Karte oder jede Aufgabe in ihren Details.',
@@ -2339,9 +2332,6 @@ const de: typeof en = {
     unstar: '{title} nicht mehr als wichtig markieren',
     add: '{title} zu Mein Tag hinzufügen',
     remove: '{title} von Mein Tag nehmen',
-    open: '{title} öffnen',
-    markDone: '{title} als erledigt markieren',
-    markOpen: '{title} als nicht erledigt markieren',
     starredSaid: '{title} ist als wichtig markiert',
     unstarredSaid: '{title} ist nicht mehr wichtig',
     addedSaid: '{title} ist auf Mein Tag',

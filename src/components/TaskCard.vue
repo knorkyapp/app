@@ -55,7 +55,12 @@ const props = defineProps<{
   groupTimed?: boolean
   /** briefly flash this card (e.g. when navigated to from the running-task popup) */
   highlight?: boolean
+  /** Its project and why it is listed, for a list that mixes projects (TaskTitle). */
+  context?: string
 }>()
+
+// `actions`: buttons a page adds to the card, right before its done lane
+defineSlots<{ actions?(): unknown }>()
 
 const emit = defineEmits<{
   rename: [title: string]
@@ -232,6 +237,7 @@ function onF2(e: KeyboardEvent) {
         :tags="tags"
         :struck="task.done || leaving"
         :renamable="!isPhone"
+        :context="context"
         @rename="emit('rename', $event)"
         @grow="grow = $event"
       />
@@ -287,6 +293,7 @@ function onF2(e: KeyboardEvent) {
           </svg>
         </BaseButton>
       </AppTooltip>
+      <slot name="actions" />
       <TaskDoneLane :done="task.done" :leaving="leaving" @click="onDoneClick" />
     </div>
     <TaskGroupFold

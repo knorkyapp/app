@@ -14,7 +14,10 @@ const props = defineProps<{
   task: Task
   color: string
   row?: { depth: number; childCount: number; trail: boolean[] }
+  /** Its project and why it is listed, on a page that mixes projects (My Day). */
+  context?: string
 }>()
+defineSlots<{ actions?(): unknown }>()
 
 const list = useTaskList()
 const taskLinks = useTaskLinksStore()
@@ -75,6 +78,7 @@ const treeListeners = computed(() => {
     :parallel="list.parallel.value"
     :total-ms="list.totalMs(task.id)"
     :highlight="view.highlightTaskId === task.id"
+    :context="context"
     v-bind="treeProps"
     @rename="list.rename(task, $event)"
     @start="list.play(task.id)"
@@ -84,5 +88,7 @@ const treeListeners = computed(() => {
     @edit-time="list.editTime(task)"
     @toggle-done="list.toggleDone(task)"
     v-on="treeListeners"
-  />
+  >
+    <template v-if="$slots.actions" #actions><slot name="actions" /></template>
+  </TaskCard>
 </template>
