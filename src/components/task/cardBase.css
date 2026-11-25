@@ -12,6 +12,19 @@
 .task:focus-within :deep(.rename) {
   opacity: 1;
 }
+/* so do the star and the sun over the title's end (TaskTitleCell), unless the
+   title is being renamed: then the editor has the whole width */
+.task:not(.editing):hover :deep(.hover-marks),
+.task:not(.editing):focus-within :deep(.hover-marks) {
+  opacity: 1;
+  pointer-events: auto;
+}
+/* meanwhile the title fades out under them: a mask, not a painted fade, so it
+   suits every card colour (running, highlighted, done) */
+.task:not(.editing):hover :deep(.title-cell:has(.hover-marks) > .stack),
+.task:not(.editing):focus-within :deep(.title-cell:has(.hover-marks) > .stack) {
+  mask-image: linear-gradient(to left, transparent 62px, #000 90px);
+}
 /* One fixed height for every card: the title, and under it the tag line when
    there is one (TaskTitle) — without it the title sits in the middle. Nothing
    inside may wrap, except the rename editor, which grows the row by `--grow`
