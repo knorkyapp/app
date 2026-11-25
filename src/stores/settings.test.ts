@@ -4,6 +4,8 @@ import { flushPromises } from '@vue/test-utils'
 import { useSettingsStore } from './settings'
 import { i18n } from '@/i18n'
 import { settingKey } from '@/config/app'
+import { BOOT_THEME_KEY } from '@/styles/bootTheme'
+import bootScript from '@/styles/boot-theme.js?raw'
 
 const loadFont = vi.fn<(id: string) => Promise<void>>(() => Promise.resolve())
 vi.mock('@/styles/fontLoader', async (orig) => ({
@@ -116,6 +118,68 @@ describe('settingsStore', () => {
     s.theme = 'system'
     await flushPromises()
     expect(document.documentElement.dataset.theme).toBe('dark') // OS prefers dark
+  })
+
+  describe('the theme at the next start (boot-theme.js)', () => {
+    /** A fresh page: nothing on <html> until the start script runs. */
+    function restart() {
+      const el = document.documentElement
+      el.removeAttribute('data-theme')
+      el.removeAttribute('data-accent')
+      el.removeAttribute('style')
+      new Function(bootScript)()
+      return el
+    }
+
+    it('draws the chosen theme and custom accent before the settings load', async () => {
+      const s = useSettingsStore()
+      await s.load()
+      s.theme = 'dark'
+      s.accent = 'custom'
+      s.customAccent = '#ff0066'
+      await flushPromises()
+
+      const el = restart()
+      expect(el.dataset.theme).toBe('dark')
+      expect(el.dataset.accent).toBe('custom')
+      expect(el.style.getPropertyValue('--primary')).toBe('#ff0066')
+    })
+
+    it('draws a named theme without an accent', async () => {
+      const s = useSettingsStore()
+      await s.load()
+      s.theme = 'nord'
+      await flushPromises()
+
+      const el = restart()
+      expect(el.dataset.theme).toBe('nord')
+      expect(el.hasAttribute('data-accent')).toBe(false)
+    })
+
+    it('resolves "system" from the OS at start', async () => {
+      const s = useSettingsStore()
+      await s.load()
+      s.theme = 'system'
+      await flushPromises()
+      vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: true }))
+
+      expect(restart().dataset.theme).toBe('dark')
+    })
+
+    it('keeps the saved copy while the stored settings are still loading', async () => {
+      localStorage.setItem(BOOT_THEME_KEY, JSON.stringify({ theme: 'dracula' }))
+      localStorage.setItem(settingKey('theme'), '"dracula"')
+      const s = useSettingsStore()
+      s.accent = 'teal' // a change before load() must not write the default theme
+      await flushPromises()
+      expect(restart().dataset.theme).toBe('dracula')
+    })
+
+    it('draws nothing (the light default) without a saved copy or with a broken one', () => {
+      expect(restart().hasAttribute('data-theme')).toBe(false)
+      localStorage.setItem(BOOT_THEME_KEY, '{oops')
+      expect(restart().hasAttribute('data-theme')).toBe(false)
+    })
   })
 
   it('applies a named theme palette and drops the accent attribute', async () => {
