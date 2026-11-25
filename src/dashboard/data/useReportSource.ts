@@ -16,6 +16,7 @@ import type { DateRange, EntryQuery, TimeEntry } from '@/domain/types'
 import type { ReportSource } from '../catalog/props'
 import { previousPeriod, resolveRange } from './range'
 import { filterByIssue } from './issueFilter'
+import { filterByScope, useDashboardScope } from './dashboardScope'
 
 function queryFor(source: ReportSource, range: DateRange): EntryQuery {
   return {
@@ -91,9 +92,15 @@ export function useReportSource(source: () => ReportSource, withPrevious = () =>
     }),
   )
 
+  // the dashboard page's own filter narrows every widget on it
+  const pageScope = useDashboardScope()
+  const scoped = computed(() =>
+    pageScope ? filterByScope(entries.value, pageScope.value, index.value) : entries.value,
+  )
+
   const run = (r: DateRange): ReportResult =>
     buildReport({
-      entries: filterByIssue(entries.value, stores.taskLinks.byTask, source().filter?.hasIssue),
+      entries: filterByIssue(scoped.value, stores.taskLinks.byTask, source().filter?.hasIssue),
       query: queryFor(source(), r),
       dimensions: [...source().groupBy],
       index: index.value,
