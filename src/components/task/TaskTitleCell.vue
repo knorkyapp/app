@@ -23,7 +23,11 @@ const props = defineProps<{
   /** + is offered in the strip: another timer runs, this one does not. */
   alongside: boolean
 }>()
-const emit = defineEmits<{ alongside: [] }>()
+const emit = defineEmits<{
+  alongside: []
+  /** The strip takes the working time's place too: from opening until it has slid away. */
+  cover: [on: boolean]
+}>()
 const isPhone = useIsPhone()
 </script>
 
@@ -33,25 +37,31 @@ const isPhone = useIsPhone()
     <span v-if="!isPhone && (star || sun)" class="hover-marks" data-test="hover-marks">
       <TaskMarkButtons :task="task" :star="star" :sun="sun" />
     </span>
-    <div
-      v-if="isPhone && stripOpen"
-      class="strip"
-      role="group"
-      :aria-label="$t('task.actionsFor', { title: task.title })"
-      data-test="card-strip"
+    <Transition
+      name="strip"
+      @before-enter="emit('cover', true)"
+      @after-leave="emit('cover', false)"
     >
-      <BaseButton
-        v-if="alongside"
-        variant="plain"
-        class="strip-btn"
-        data-test="strip-alongside"
-        :aria-label="$t('task.trackAlongside')"
-        @click.stop="emit('alongside')"
+      <div
+        v-if="isPhone && stripOpen"
+        class="strip"
+        role="group"
+        :aria-label="$t('task.actionsFor', { title: task.title })"
+        data-test="card-strip"
       >
-        <Plus :size="16" />
-      </BaseButton>
-      <TaskMarkButtons class="strip-marks" :task="props.task" :star="star" :sun="sun" />
-    </div>
+        <BaseButton
+          v-if="alongside"
+          variant="plain"
+          class="strip-btn"
+          data-test="strip-alongside"
+          :aria-label="$t('task.trackAlongside')"
+          @click.stop="emit('alongside')"
+        >
+          <Plus :size="16" />
+        </BaseButton>
+        <TaskMarkButtons class="strip-marks" :task="props.task" :star="star" :sun="sun" />
+      </div>
+    </Transition>
   </div>
 </template>
 
@@ -82,22 +92,43 @@ const isPhone = useIsPhone()
 .hover-marks :deep(.mark) {
   background: transparent;
 }
+/* over the title and the working time (the card hides the time meanwhile, so
+   this cell takes its width), the buttons in the middle */
 .strip {
   position: absolute;
   inset: 0;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  justify-content: center;
+  gap: var(--space-3);
   padding: 0 var(--space-2);
   background: var(--surface-hover);
   z-index: 1;
 }
-/* thumb-sized in the strip */
+/* slides in from the ⋯ it came from */
+.strip-enter-active,
+.strip-leave-active {
+  transition:
+    opacity 0.16s ease,
+    transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.strip-enter-from,
+.strip-leave-to {
+  opacity: 0;
+  transform: translateX(24px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .strip-enter-active,
+  .strip-leave-active {
+    transition-duration: 0.01ms;
+  }
+}
+/* round in the strip, the size of the card's other buttons */
 .strip-btn,
 .strip :deep(.mark) {
-  width: 44px;
-  height: 40px;
-  border-radius: var(--radius-sm);
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text-muted);
