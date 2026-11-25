@@ -166,13 +166,14 @@ useBackCloses(
   gap: var(--space-4);
   min-height: 0;
 }
+/* one row per link, like the workspaces' rows below: side by side, three
+   links shared one row, and a longer label ("Mein Tag") wrapped */
 nav {
   display: flex;
-  align-items: center;
-  gap: var(--space-1);
+  flex-direction: column;
+  gap: 2px;
 }
 .navlink {
-  flex: 1 1 auto;
   display: flex;
   align-items: center;
   gap: var(--space-2);
