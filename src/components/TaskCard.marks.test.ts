@@ -157,6 +157,24 @@ describe('on a phone', () => {
     expect(w.find('[data-test="card-strip"]').exists()).toBe(false)
   })
 
+  it('covers the working time too while open, and gives it back once closed', async () => {
+    const w = mount(TaskCard, {
+      attachTo: document.body,
+      props: { task: makeTask(), color: '#3257e8', running: false, anyRunning: false, totalMs: 0 },
+      global: { stubs: { transition: false } }, // the real one: its hooks hide the time
+    })
+    mounted.push(w)
+    const time = () => w.get('[data-test="task-total"]').isVisible()
+    expect(time()).toBe(true)
+    await w.get('[data-test="card-more"]').trigger('click')
+    await new Promise((r) => setTimeout(r, 50))
+    expect(time()).toBe(false)
+    await w.get('[data-test="card-more"]').trigger('click')
+    await new Promise((r) => setTimeout(r, 50))
+    await flushPromises()
+    expect(time()).toBe(true)
+  })
+
   it('keeps one strip open at a time, and closes it on a tap outside or Escape', async () => {
     const a = mountCard({ task: makeTask({ id: 'a' }) })
     const b = mountCard({ task: makeTask({ id: 'b' }) })
