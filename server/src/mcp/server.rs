@@ -58,7 +58,11 @@ pub(super) fn respond(outcome: Outcome) -> Result<CallToolResult, McpError> {
 impl Tools {
     #[tool(
         description = "List the user's clients (id, name, archived), ordered by name. Archived clients only when include_archived is true.",
-        annotations(read_only_hint = true, open_world_hint = false)
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            open_world_hint = false
+        )
     )]
     async fn list_clients(
         &self,
@@ -74,7 +78,11 @@ impl Tools {
 
     #[tool(
         description = "List the user's projects (id, name, client_id, client name, archived), ordered by name, optionally only those of one client. Archived projects only when include_archived is true.",
-        annotations(read_only_hint = true, open_world_hint = false)
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            open_world_hint = false
+        )
     )]
     async fn list_projects(
         &self,
@@ -90,7 +98,11 @@ impl Tools {
 
     #[tool(
         description = "List the user's tasks with their project and client, whether each is running, its estimate, the time tracked on it in all, and the Linear / GitHub issues it is linked to. Defaults to open tasks, at most 50. Pass issue (e.g. LIN-123 or owner/repo#42) to find the tasks linked to an issue; an issue may be linked to several tasks. Pass task_type todo for the to-dos only, or timed for the tasks that hold time. Each task has its due_date (YYYY-MM-DD) or null; pass due_by (a day, e.g. today in the user's zone) for the tasks overdue or due by then.",
-        annotations(read_only_hint = true, open_world_hint = false)
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            open_world_hint = false
+        )
     )]
     async fn list_tasks(
         &self,
@@ -206,7 +218,7 @@ impl Tools {
         description = "Stop a task's running timer, in whichever app it runs, optionally noting what was done. Returns what it stopped and how long each ran.",
         annotations(
             read_only_hint = false,
-            destructive_hint = false,
+            destructive_hint = true,
             idempotent_hint = true,
             open_world_hint = false
         )
@@ -237,7 +249,7 @@ impl Tools {
         description = "Stop every running timer on the account, in every app. Returns what it stopped and how long each ran.",
         annotations(
             read_only_hint = false,
-            destructive_hint = false,
+            destructive_hint = true,
             idempotent_hint = true,
             open_world_hint = false
         )
@@ -265,7 +277,11 @@ impl Tools {
 
     #[tool(
         description = "What runs now: each running timer's task and project, when it started, the time credited so far, and whether the AI assistant or an app started it; and the running break, if the user is on one.",
-        annotations(read_only_hint = true, open_world_hint = false)
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            open_world_hint = false
+        )
     )]
     async fn get_running_timers(
         &self,
@@ -283,7 +299,7 @@ impl Tools {
         description = "Start a break (\"I'm taking lunch\"): stops every running timer on the account, in every app, and records the break. A break already running is joined. end_break, or starting a timer, ends it. Only while the user has breaks switched on in the app (Settings, Tracking); otherwise refused: stop the timers instead.",
         annotations(
             read_only_hint = false,
-            destructive_hint = false,
+            destructive_hint = true,
             idempotent_hint = true,
             open_world_hint = false
         )
@@ -435,7 +451,11 @@ impl Tools {
 
     #[tool(
         description = "Tracked time between two dates (inclusive, YYYY-MM-DD) in the user's IANA time zone (e.g. Europe/Berlin — always pass the user's zone). An entry counts on the day it started, as in the app. Group by task, project (default), client or day.",
-        annotations(read_only_hint = true, open_world_hint = false)
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            open_world_hint = false
+        )
     )]
     async fn get_time_totals(
         &self,
@@ -451,7 +471,11 @@ impl Tools {
 
     #[tool(
         description = "How long the user still has to work: each monthly goal of each client (or of one client) measured against this month in the user's IANA time zone (always pass the user's zone) — target, tracked, remaining, what is left today, and what each working day after today owes, spread as the app's month plan does over the working days left — and this week's target two ways: catch_up (what the week needs for the month to be back on pace) and even (the month spread evenly over its weeks). Use it to answer \"how long do I have to work (today / this week / this month)?\" with one answer per goal. Read today_left together with today_is_working_day: on a day off today_left is 0:00 because nothing is owed today, not because the goal is met; what is still owed is in remaining and per_day_after_today. Pass month (YYYY-MM) for a month gone by: whether each goal was reached, and by how much it fell short or went over. A goal's label may be empty.",
-        annotations(read_only_hint = true, open_world_hint = false)
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            open_world_hint = false
+        )
     )]
     async fn get_goal_progress(
         &self,
@@ -467,7 +491,11 @@ impl Tools {
 
     #[tool(
         description = "The time entries between two dates (inclusive, YYYY-MM-DD; at most 31 days) in the user's IANA time zone (always pass the user's zone): when each started and ended, its task, project, client and note, and a total per day. Use it for \"what did I do yesterday?\", stand-ups and timesheets.",
-        annotations(read_only_hint = true, open_world_hint = false)
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            open_world_hint = false
+        )
     )]
     async fn get_day_log(
         &self,
@@ -576,7 +604,11 @@ impl Tools {
 
     #[tool(
         description = "Money per client and month (default this month), in the user's IANA time zone (always pass the user's zone): tracked time, the amount as the app's month report and its invoice export bill it (each task's rate, else its project's, client's or workspace's; time rounded to 1/100 h per task), net / tax / gross from the client's tax type, what of it is on tasks marked non-billable, and whether the month was already exported as an invoice, with that export's total. Amounts are in cents of the client's currency. Finished entries only.",
-        annotations(read_only_hint = true, open_world_hint = false)
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            open_world_hint = false
+        )
     )]
     async fn get_earnings(
         &self,

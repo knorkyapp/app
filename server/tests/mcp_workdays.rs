@@ -289,8 +289,8 @@ async fn reads_are_read_only_and_only_additive_writes_are_not_destructive() {
         assert_eq!(hint(write, "readOnlyHint"), false, "{write}");
     }
     for tool in tools {
-        // a write that removes or overwrites what is there is destructive,
-        // though it can be undone (OpenAI's plugin rules); clients ask first
+        // a write that removes, overwrites or stops what is there is
+        // destructive, though it can be undone (OpenAI's plugin rules)
         let destructive = matches!(
             tool["name"].as_str(),
             Some(
@@ -305,11 +305,21 @@ async fn reads_are_read_only_and_only_additive_writes_are_not_destructive() {
                     | "update_project"
                     | "set_working_day"
                     | "untag_task"
+                    | "stop_timer"
+                    | "stop_all_timers"
+                    | "start_break"
             )
         );
+        // every hint is a stated boolean: a missing one means "destructive"
+        // to clients, and OpenAI refuses a tool without all three
         assert_eq!(
-            tool["annotations"]["destructiveHint"] == true,
-            destructive,
+            tool["annotations"]["destructiveHint"],
+            json!(destructive),
+            "{}",
+            tool["name"]
+        );
+        assert!(
+            tool["annotations"]["readOnlyHint"].is_boolean(),
             "{}",
             tool["name"]
         );

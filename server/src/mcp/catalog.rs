@@ -24,7 +24,11 @@ impl Tools {
 impl Tools {
     #[tool(
         description = "One task as list_tasks lists it (project, client, type, due date, running state, estimate, tracked time, linked issues), and its notes.",
-        annotations(read_only_hint = true, open_world_hint = false)
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            open_world_hint = false
+        )
     )]
     async fn get_task(
         &self,
@@ -71,7 +75,11 @@ impl Tools {
 
     #[tool(
         description = "List the user's workspaces: id, name, archived. Tags and clients belong to a workspace; most accounts have one.",
-        annotations(read_only_hint = true, open_world_hint = false)
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            open_world_hint = false
+        )
     )]
     async fn list_workspaces(
         &self,
@@ -87,7 +95,11 @@ impl Tools {
 
     #[tool(
         description = "List the user's tags: id, name, color, workspace_id, archived. Archived ones only with include_archived.",
-        annotations(read_only_hint = true, open_world_hint = false)
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            open_world_hint = false
+        )
     )]
     async fn list_tags(
         &self,
