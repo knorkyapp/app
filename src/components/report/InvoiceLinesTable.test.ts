@@ -24,6 +24,18 @@ describe('InvoiceLinesTable', () => {
     expect(wrapper.get('tfoot th').attributes('colspan')).toBe('3')
   })
 
+  it('rounds an exact half cent up, as the total and the month report do', () => {
+    // 0.29 h at 65.50: 18.995, which the float product made 18.99
+    const wrapper = mount(InvoiceLinesTable, {
+      props: {
+        lines: [{ name: 'Fix', hours: 0.29, unitPriceCents: 6550 }],
+        totalCents: 1900,
+        currency: 'EUR',
+      },
+    })
+    expect(wrapper.get('tbody td:last-child').text()).toBe('€19.00')
+  })
+
   describe('on a phone', () => {
     beforeEach(() => {
       vi.stubGlobal(

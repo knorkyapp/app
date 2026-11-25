@@ -75,6 +75,9 @@ const en = {
     },
     errors: {
       noKey: 'There is no key for this service yet. Add one in Settings → AI assistants.',
+      plan: 'The AI chat is not part of your plan.',
+      busy: 'Another answer is still running. Wait for it, then try again.',
+      signedOut: 'Sign in to use the AI chat.',
       key: 'The service refused your key. Check it in Settings → AI assistants.',
       model: 'The service does not know this model. Check its name in Settings → AI assistants.',
       rateLimit:
@@ -1721,6 +1724,8 @@ const en = {
         'This client is not linked to a customer in {provider} yet. Set it in the client’s settings.',
       currency: '{provider} accepts EUR only, and this report is in another currency.',
       empty: 'There is nothing to invoice in this month.',
+      noRate:
+        'This time has no hourly rate, so the invoice would be 0.00. Set a rate on the client, the project or the workspace.',
       goSettings: 'Open Integrations',
       goClient: 'Open client settings',
       taxType:
@@ -2145,6 +2150,9 @@ const de: typeof en = {
     errors: {
       noKey:
         'Für diesen Dienst ist noch kein Schlüssel hinterlegt. Füge einen unter Einstellungen → KI-Assistenten hinzu.',
+      plan: 'Der KI-Chat ist nicht Teil deines Tarifs.',
+      busy: 'Eine andere Antwort läuft noch. Warte darauf und versuch es dann noch einmal.',
+      signedOut: 'Melde dich an, um den KI-Chat zu nutzen.',
       key: 'Der Dienst hat deinen Schlüssel abgelehnt. Prüfe ihn unter Einstellungen → KI-Assistenten.',
       model:
         'Der Dienst kennt dieses Modell nicht. Prüfe den Namen unter Einstellungen → KI-Assistenten.',
@@ -3813,6 +3821,8 @@ const de: typeof en = {
         'Dieser Kunde ist noch keinem Kunden in {provider} zugeordnet. In den Kundeneinstellungen setzen.',
       currency: '{provider} akzeptiert nur EUR, dieser Bericht läuft in einer anderen Währung.',
       empty: 'In diesem Monat gibt es nichts abzurechnen.',
+      noRate:
+        'Für diese Zeit gibt es keinen Stundensatz, die Rechnung wäre 0,00. Lege einen Satz beim Kunden, Projekt oder Arbeitsbereich fest.',
       goSettings: 'Integrationen öffnen',
       goClient: 'Kundeneinstellungen öffnen',
       taxType:

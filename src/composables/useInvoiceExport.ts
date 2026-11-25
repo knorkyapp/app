@@ -2,6 +2,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Client } from '@/domain/types'
 import type { ClientReport } from '@/utils/monthReport'
+import { centsForHours } from '@/utils/clientStats'
 import { invoiceRows, todayKey, toInvoiceDraft } from '@/utils/report/toInvoiceDraft'
 import { providerFor } from '@/integrations/invoicing/registry'
 import { featureEnabled } from '@/config/features'
@@ -23,7 +24,9 @@ export interface InvoiceExportInput {
   chosen: () => ProviderId | null
 }
 
-export type BlockedReason = 'noKey' | 'noContact' | 'taxType' | 'currency' | 'empty'
+export type BlockedReason = 'noKey' | 'noContact' | 'taxType' | 'currency' | 'empty' | 'noRate'
+
+const round2 = (n: number): number => Math.round(n * 100) / 100
 
 /**
  * Turning one client's month into a draft invoice in Lexware: whether it can
@@ -100,7 +103,15 @@ export function useInvoiceExport(input: InvoiceExportInput) {
       return 'currency'
     }
     // nothing billable left once tiny and non-billable rows are dropped
-    if (invoiceRows(input.report()).length === 0) return 'empty'
+    const rows = invoiceRows(input.report())
+    if (rows.length === 0) return 'empty'
+    // time, but no rate anywhere (task, project, client, workspace): an invoice
+    // of 0.00 that would also count as this month's invoice
+    const total = rows.reduce(
+      (sum, row) => sum + centsForHours(round2(row.ms / 3_600_000), row.rateCents),
+      0,
+    )
+    if (total === 0) return 'noRate'
     return null
   })
 

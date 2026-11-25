@@ -8,7 +8,7 @@ vi.mock('@/integrations/accountApi', () => ({
   accountApi: async () => (signedIn ? { send } : null),
 }))
 
-const { aiFetch, AI_REQUEST_TIMEOUT_MS } = await import('./aiFetch')
+const { aiFetch, AiServerRefusal, AI_REQUEST_TIMEOUT_MS } = await import('./aiFetch')
 
 const sent = () => JSON.parse(send.mock.calls[0][1].body as string) as Record<string, unknown>
 
@@ -71,21 +71,20 @@ describe('aiFetch', () => {
     expect(send).not.toHaveBeenCalled()
   })
 
-  it('answers our server refusal with its status, so the chat can word it', async () => {
+  it('passes our server refusal on as ours, not as the service answer', async () => {
     send.mockRejectedValue(new ApiError('retryable', 'too many AI requests at once', 429))
-    const response = await aiFetch('openai', 'k')('https://api.openai.com/v1/responses', {
+    const call = aiFetch('openai', 'k')('https://api.openai.com/v1/responses', {
       method: 'POST',
       body: '{}',
     })
-    expect(response.status).toBe(429)
+    await expect(call).rejects.toBeInstanceOf(AiServerRefusal)
+    await expect(call).rejects.toMatchObject({ status: 429 })
   })
 
   it('reaches nothing while signed out', async () => {
     signedIn = false
-    const response = await aiFetch('openai', 'k')('https://api.openai.com/v1/models', {
-      method: 'GET',
-    })
-    expect(response.status).toBe(401)
+    const call = aiFetch('openai', 'k')('https://api.openai.com/v1/models', { method: 'GET' })
+    await expect(call).rejects.toMatchObject({ status: 401 })
     expect(send).not.toHaveBeenCalled()
   })
 })
