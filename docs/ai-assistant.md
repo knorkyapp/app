@@ -114,11 +114,11 @@ invoices. Claude is told never to call it because you ask.
 
 ## ChatGPT
 
-Knorky is also a plugin for ChatGPT, on the same server and the same
-account. In ChatGPT, open **Plugins**, find **Knorky** and connect it; your
-browser opens Knorky's sign-in. Writing tools, such as starting a timer, ask
-you to confirm in ChatGPT before they run, as ChatGPT does for every plugin
-that changes data.
+Knorky is being submitted to OpenAI's plugin directory, which serves ChatGPT
+and Codex, on the same server and the same account. Once it is listed, open
+**Plugins** in ChatGPT, find **Knorky** and connect it; your browser opens
+Knorky's sign-in. Tools that change data are marked as such, so ChatGPT can
+ask you before it runs them; your ChatGPT settings decide whether it does.
 
 ChatGPT reads your email address from the login server, so a ChatGPT
 workspace that allows plugins for its own email domain only can check it.
