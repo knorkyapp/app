@@ -5,6 +5,8 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+- A dark or other theme no longer flashes white when the app starts: the app
+  opens in your theme straight away.
 - New My Day page (Ctrl+8, the sun in the sidebar). Pick the tasks you want
   to do today with the sun on a task; the list starts fresh each morning and
   suggests what you left yesterday, what is overdue and what is due today.

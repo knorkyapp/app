@@ -13,6 +13,10 @@ const APP_NAME: string = JSON.parse(
   readFileSync(new URL('./src/config/app-identity.json', import.meta.url), 'utf8'),
 ).name
 
+// Inlined into index.html (see the plugin below): a script of its own file
+// would cost a blocking request before the first paint.
+const BOOT_THEME = readFileSync(new URL('./src/styles/boot-theme.js', import.meta.url), 'utf8')
+
 // The version the release script keeps in package.json, the same as the
 // desktop's (src-tauri/tauri.conf.json): what the app shows as its own.
 const APP_VERSION: string = JSON.parse(
@@ -86,10 +90,12 @@ export default defineConfig({
     // Hold Ctrl+Shift and hover to name the component under the cursor; click opens
     // that SFC in the editor. Shift+Alt+D toggles the full panel (tree, Pinia, router).
     VueDevTools(),
-    // index.html's <title> is the app's name, from the one place it lives.
+    // index.html's <title> is the app's name, from the one place it lives, and
+    // its <head> puts the person's theme on before the page is drawn.
     {
       name: 'app-name',
-      transformIndexHtml: (html) => html.replaceAll('%APP_NAME%', APP_NAME),
+      transformIndexHtml: (html) =>
+        html.replaceAll('%APP_NAME%', APP_NAME).replace('%BOOT_THEME%', () => BOOT_THEME),
     },
     downloadableFonts(),
     // A client's page has its address without `.html`, as Caddy serves it.
