@@ -333,6 +333,8 @@ const en = {
     homepage: '{app} website',
     guest: {
       hello: 'Hello {name}',
+      people: 'Invited to this project',
+      you: 'you',
       intro: 'Add to-dos for this project, rename them, and tick them off when they are done.',
       newTodo: 'New to-do',
       newTodoPlaceholder: 'What needs doing?',
@@ -2414,6 +2416,8 @@ const de: typeof en = {
     homepage: 'Website von {app}',
     guest: {
       hello: 'Hallo {name}',
+      people: 'Zu diesem Projekt eingeladen',
+      you: 'du',
       intro:
         'Füge To-dos für dieses Projekt hinzu, benenne sie um und hake sie ab, wenn sie erledigt sind.',
       newTodo: 'Neues To-do',

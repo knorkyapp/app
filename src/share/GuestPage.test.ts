@@ -8,6 +8,7 @@ const VIEW = {
   project: 'Garden',
   color: '#2a9d8f',
   guest: 'Anna',
+  guests: ['Ben Ott', 'Anna'],
   tasks: [
     { id: 't1', title: 'Buy soil', done: false, due_date: '2020-02-03' },
     { id: 't2', title: 'Plant roses', done: true, due_date: null },
@@ -65,6 +66,28 @@ describe('GuestPage', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     window.location.hash = ''
+  })
+
+  it('shows everyone invited, as avatars with names, the reader marked', async () => {
+    server()
+    const wrapper = await mountPage()
+    const people = wrapper.findAll('[data-test="guest-person"]')
+    expect(people.map((p) => p.get('.avatar').text())).toEqual(['BO', 'A'])
+    expect(people.map((p) => p.get('.name').text())).toEqual(['Ben Ott', 'Anna'])
+    expect(people[0].text()).not.toContain('(you)')
+    expect(people[1].text()).toContain('(you)')
+    expect(wrapper.get('[data-test="guest-people"]').attributes('aria-label')).toBe(
+      'Invited to this project',
+    )
+  })
+
+  it('shows the guest alone when an older server sends no list', async () => {
+    const older: Partial<typeof VIEW> = { ...VIEW }
+    delete older.guests
+    fetchMock.mockResolvedValue(answer(200, older))
+    const wrapper = await mountPage()
+    const people = wrapper.findAll('[data-test="guest-person"]')
+    expect(people.map((p) => p.get('.name').text())).toEqual(['Anna'])
   })
 
   it('greets the guest and lists open to-dos before done ones', async () => {

@@ -15,7 +15,7 @@ use super::error::OpError;
 use super::tasks;
 use super::writes::Writer;
 use crate::capabilities::Capabilities;
-use crate::project_share_links::{guest_field, Found};
+use crate::project_share_links::{guest_field, guest_names, Found};
 use crate::schema::Columns;
 
 /// The most to-dos the page lists, done ones last.
@@ -30,6 +30,9 @@ pub struct GuestView {
     pub project: String,
     pub color: String,
     pub guest: String,
+    /// Everyone the project's links are for, this guest too, oldest first:
+    /// only their names.
+    pub guests: Vec<String>,
     pub tasks: Vec<GuestTask>,
 }
 
@@ -115,10 +118,12 @@ pub async fn view(pool: &PgPool, link: &Found) -> Result<Option<GuestView>, sqlx
     )
     .fetch_all(pool)
     .await?;
+    let guests = guest_names(pool, &link.user_id, &link.project_id).await?;
     Ok(Some(GuestView {
         project: name,
         color,
         guest: link.guest_name.clone(),
+        guests,
         tasks: rows
             .into_iter()
             .map(|r| GuestTask {
