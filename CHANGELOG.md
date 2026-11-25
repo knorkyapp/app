@@ -5,6 +5,8 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+- The dashboard has the workspace, client and project boxes of Reports: pick
+  one and every widget shows only that time.
 - A dark or other theme no longer flashes white when the app starts: the app
   opens in your theme straight away.
 - New My Day page (Ctrl+8, the sun in the sidebar). Pick the tasks you want
