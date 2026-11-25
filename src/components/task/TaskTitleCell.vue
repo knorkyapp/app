@@ -57,7 +57,7 @@ const isPhone = useIsPhone()
           :aria-label="$t('task.trackAlongside')"
           @click.stop="emit('alongside')"
         >
-          <Plus :size="18" />
+          <Plus :size="16" />
         </BaseButton>
         <TaskMarkButtons class="strip-marks" :task="props.task" :star="star" :sun="sun" />
       </div>
@@ -123,11 +123,11 @@ const isPhone = useIsPhone()
     transition-duration: 0.01ms;
   }
 }
-/* round and thumb-sized in the strip */
+/* round in the strip, the size of the card's other buttons */
 .strip-btn,
 .strip :deep(.mark) {
-  width: 40px;
-  height: 40px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   border: 1px solid var(--border);
   background: var(--surface);
