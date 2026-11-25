@@ -23,6 +23,11 @@ const props = defineProps<{
    * a tap there opens the task's info panel, which renames it instead.
    */
   renamable: boolean
+  /**
+   * Where the task comes from, for a list that mixes projects (My Day): its
+   * project, and why it is offered. First on the line under the title.
+   */
+  context?: string
 }>()
 const emit = defineEmits<{
   rename: [title: string]
@@ -32,7 +37,11 @@ const emit = defineEmits<{
 /** Anything for the line under the title: a due date, non-billable, an issue, tags. */
 const hasMeta = computed(
   () =>
-    !!props.task.dueDate || !props.task.billable || !!props.issue || (props.tags?.length ?? 0) > 0,
+    !!props.context ||
+    !!props.task.dueDate ||
+    !props.task.billable ||
+    !!props.issue ||
+    (props.tags?.length ?? 0) > 0,
 )
 
 /** Renaming, from the pencil or F2 (TaskCard); the card does not drag meanwhile. */
@@ -154,6 +163,9 @@ function onEditKeydown(e: KeyboardEvent) {
     <!-- Only with something in it: the card's height is fixed either way, so a
          card without it centres its title instead of leaving an empty line. -->
     <div v-if="hasMeta" class="task-meta" data-test="task-meta">
+      <span v-if="context" class="context" data-test="task-context" :title="context">{{
+        context
+      }}</span>
       <TaskDueBadge v-if="task.dueDate" :day="task.dueDate" :done="!!task.done" />
       <span v-if="!task.billable" class="chip">{{ $t('tasks.nonBillable') }}</span>
       <IssueBadge v-if="issue" :link="issue" />
@@ -251,6 +263,17 @@ function onEditKeydown(e: KeyboardEvent) {
 }
 .task-meta > * {
   flex: 0 0 auto;
+}
+/* the only item that may shrink: a long project name ends in "…" before it
+   pushes the due date out of view */
+.task-meta > .context {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.7rem;
+  color: var(--text-muted);
 }
 /* the global .chip is sized for a form control; on this line it has 16px to
    live in, so it trades padding for the room. line-height is exactly the
