@@ -13,8 +13,10 @@ use it. Each release's notes are also its text on the releases page.
   to do today with the sun on a task; the list starts fresh each morning and
   suggests what you left yesterday, what is overdue and what is due today.
   Its Important tab lists your starred tasks, its Due tab every open task
-  with a due date. Star a to-do with the star on its card; any task gets the
-  star and My Day in its details.
+  with a due date. A to-do has its star on the left of its card; on any
+  task the star and the sun appear over the end of its title when you point
+  at it (or press S and D), and on a phone the new ⋯ on the card opens them,
+  with the +. A starred task or one on My Day says so under its title.
 - The on/off settings are switches now, big enough to hit with a thumb.
   A tap on the setting's name flips it too.
 - Invoices and the month's money round an exact half cent up: 0.29 h at
