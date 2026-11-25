@@ -124,6 +124,8 @@ const marks = useTaskMarks()
 const today = useToday()
 const onMyDay = computed(() => props.task.myDay === today.value)
 const strip = useCardStrip(() => props.task.id)
+/** The open strip covers the working time as well (TaskTitleCell). */
+const stripCovers = ref(false)
 /** S and D on the card itself, as the strip's buttons: star it, put it on today. */
 function onMarkKey(e: KeyboardEvent, key: 's' | 'd') {
   if (e.repeat || editing.value) return
@@ -259,6 +261,7 @@ function onF2(e: KeyboardEvent) {
         :strip-open="strip.open.value"
         :alongside="canTrackAlongside"
         @alongside="emit('trackAlongside', task.id)"
+        @cover="stripCovers = $event"
       >
         <TaskTitle
           v-model:editing="editing"
@@ -276,6 +279,7 @@ function onF2(e: KeyboardEvent) {
       </TaskTitleCell>
       <TaskTotal
         v-if="timed"
+        v-show="!stripCovers"
         :total-ms="totalMs"
         :running="running"
         :parallel="parallel"
