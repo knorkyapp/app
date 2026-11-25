@@ -5,6 +5,8 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+## 0.10.0 — 2026-11-25
+
 - The dashboard has the workspace, client and project boxes of Reports: pick
   one and every widget shows only that time.
 - A dark or other theme no longer flashes white when the app starts: the app
