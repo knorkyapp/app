@@ -52,6 +52,7 @@ useTaskListKeys(pageEl)
           <TaskListCard
             v-for="task in page.picks.value"
             :key="task.id"
+            my-day-button
             :task="task"
             :color="page.color(task)"
             :context="page.projectName(task)"
@@ -66,6 +67,7 @@ useTaskListKeys(pageEl)
           <TaskListCard
             v-for="s in page.offered.value"
             :key="s.task.id"
+            my-day-button
             :task="s.task"
             :color="page.color(s.task)"
             :context="page.suggestionContext(s)"
@@ -83,6 +85,7 @@ useTaskListKeys(pageEl)
           <TaskListCard
             v-for="task in page.important.value"
             :key="task.id"
+            my-day-button
             :task="task"
             :color="page.color(task)"
             :context="page.projectName(task)"
@@ -101,6 +104,7 @@ useTaskListKeys(pageEl)
               <TaskListCard
                 v-for="task in g.tasks"
                 :key="task.id"
+                my-day-button
                 :task="task"
                 :color="page.color(task)"
                 :context="page.projectName(task)"

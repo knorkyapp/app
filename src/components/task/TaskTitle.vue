@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import { Pencil } from '@lucide/vue'
+import { Pencil, Star, Sun } from '@lucide/vue'
 import { fitEditor } from '@/utils/editorFit'
 import { firstLine, isCommitEnter } from '@/utils/textarea'
 import IssueBadge from '@/components/IssueBadge.vue'
@@ -28,6 +28,10 @@ const props = defineProps<{
    * project, and why it is offered. First on the line under the title.
    */
   context?: string
+  /** Shows the star in the pill under the title (a timed task's; a to-do's is its lane). */
+  starred?: boolean
+  /** Shows the sun in the pill under the title: the task is on today's My Day. */
+  onMyDay?: boolean
 }>()
 const emit = defineEmits<{
   rename: [title: string]
@@ -37,6 +41,8 @@ const emit = defineEmits<{
 /** Anything for the line under the title: a due date, non-billable, an issue, tags. */
 const hasMeta = computed(
   () =>
+    !!props.starred ||
+    !!props.onMyDay ||
     !!props.context ||
     !!props.task.dueDate ||
     !props.task.billable ||
@@ -163,6 +169,23 @@ function onEditKeydown(e: KeyboardEvent) {
     <!-- Only with something in it: the card's height is fixed either way, so a
          card without it centres its title instead of leaving an empty line. -->
     <div v-if="hasMeta" class="task-meta" data-test="task-meta">
+      <!-- first: the marks are what a glance looks for, and a phone shows them here only -->
+      <span v-if="starred || onMyDay" class="chip marks" data-test="task-marks">
+        <Star
+          v-if="starred"
+          :size="11"
+          fill="currentColor"
+          role="img"
+          :aria-label="$t('myDay.important')"
+        />
+        <Sun
+          v-if="onMyDay"
+          :size="11"
+          fill="currentColor"
+          role="img"
+          :aria-label="$t('myDay.onMyDay')"
+        />
+      </span>
       <span v-if="context" class="context" data-test="task-context" :title="context">{{
         context
       }}</span>
@@ -285,6 +308,15 @@ function onEditKeydown(e: KeyboardEvent) {
   padding: 0 5px;
   font-size: 0.68rem;
   line-height: 14px;
+}
+/* the star and the sun of a marked task, in the primary colour */
+.task-meta .marks {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 4px;
+  color: var(--primary);
+  border-color: color-mix(in srgb, var(--primary) 35%, var(--border));
 }
 /* A tag carries its own colour, so it is a soft wash of it rather than an
    outlined pill — that wash is the only thing telling two tags apart at this
