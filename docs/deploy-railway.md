@@ -245,10 +245,16 @@ order:
    `AI assistants without a browser`, for clients that sign in with the
    device flow; its App ID goes into `HOSTED_MCP_DEVICE_CLIENT_ID`. See step 5
    under "AI assistants (MCP)" in [logto-setup.md](logto-setup.md).
-4. **The app: put the App ID into `HOSTED_MCP_CLIENT_ID`** in
+4. Optional, for ChatGPT: the Logto application `ChatGPT` (step 6 under "AI
+   assistants (MCP)" in [logto-setup.md](logto-setup.md)). OpenAI's plugin
+   portal then asks to verify the domain: put the token it shows into the
+   api's **`OPENAI_APPS_CHALLENGE`** and apply. The api serves it at
+   `https://api.knorky.com/.well-known/openai-apps-challenge`; it can stay
+   set afterwards.
+5. **The app: put the App ID into `HOSTED_MCP_CLIENT_ID`** in
    `src/config/hosted.ts` and push to `main`. The web app rebuilds; desktop
    installs show the block from their next release.
-5. **Check it:** in the web app, signed in, Settings → Account → AI assistants shows the
+6. **Check it:** in the web app, signed in, Settings → Account → AI assistants shows the
    MCP address and client ID. Add them in claude.ai as a custom connector (see
    [ai-assistant.md](ai-assistant.md)), sign in, and ask Claude to start a
    timer: it must show as running, _Started by your AI assistant_, in the

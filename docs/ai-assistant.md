@@ -112,6 +112,17 @@ in a session on a task and day: its working time, turns and tokens. That is
 kept apart from your own time and never counts in your totals, goals or
 invoices. Claude is told never to call it because you ask.
 
+## ChatGPT
+
+Knorky is also a plugin for ChatGPT, on the same server and the same
+account. In ChatGPT, open **Plugins**, find **Knorky** and connect it; your
+browser opens Knorky's sign-in. Writing tools, such as starting a timer, ask
+you to confirm in ChatGPT before they run, as ChatGPT does for every plugin
+that changes data.
+
+ChatGPT reads your email address from the login server, so a ChatGPT
+workspace that allows plugins for its own email domain only can check it.
+
 ## The first time
 
 Claude sends you to the login page in your browser. Sign in with the same

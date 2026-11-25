@@ -143,7 +143,7 @@ impl Tools {
         description = "Give a task a new title.",
         annotations(
             read_only_hint = false,
-            destructive_hint = false,
+            destructive_hint = true,
             idempotent_hint = true,
             open_world_hint = false
         )
@@ -345,7 +345,7 @@ impl Tools {
         description = "Mark a task done, or open again. Marking a task done stops its running timer first, as the app does.",
         annotations(
             read_only_hint = false,
-            destructive_hint = false,
+            destructive_hint = true,
             idempotent_hint = true,
             open_world_hint = false
         )
@@ -376,7 +376,7 @@ impl Tools {
         description = "Set the day a task or to-do is due (YYYY-MM-DD, in the user's calendar: work out \"Friday\" from today in the user's zone), or clear it with due_date null. A due date does not move the task in the app's list.",
         annotations(
             read_only_hint = false,
-            destructive_hint = false,
+            destructive_hint = true,
             idempotent_hint = true,
             open_world_hint = false
         )
@@ -516,7 +516,7 @@ impl Tools {
         description = "Correct a finished time entry (an entry_id from get_day_log): its start, end or length, its note, or the task it belongs to (\"that entry was 30 min too long\", \"move it to task B\"). Moving either end makes the credited time the new span. A running entry cannot be corrected: stop it first. Warns about overlaps and invoiced months as add_time_entry does.",
         annotations(
             read_only_hint = false,
-            destructive_hint = false,
+            destructive_hint = true,
             idempotent_hint = true,
             open_world_hint = false
         )
@@ -594,7 +594,7 @@ impl Tools {
         description = "Make a day a working day or a day off in the month plan (\"I'm off Friday\"), or give a working day its own time (\"I'll only work 4 hours on Tuesday\": minutes 240). Days are Monday to Friday unless switched; get_goal_progress gives a day with an own time exactly that and spreads what is left over the other working days, so this changes what each day owes. Switching a day without minutes takes its own time away.",
         annotations(
             read_only_hint = false,
-            destructive_hint = false,
+            destructive_hint = true,
             idempotent_hint = true,
             open_world_hint = false
         )

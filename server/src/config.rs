@@ -103,6 +103,11 @@ pub struct Config {
     /// `ACCOUNT_MANAGE_URL`: where a person manages their plan; sent in
     /// `GET /account` when set.
     pub account_manage_url: Option<String>,
+    /// `OPENAI_APPS_CHALLENGE`: the token OpenAI's plugin portal asks for to
+    /// prove this server's domain, served as plain text at
+    /// `/.well-known/openai-apps-challenge` while the MCP endpoint is on.
+    /// Unset or empty, that address answers `404`.
+    pub openai_apps_challenge: Option<String>,
 }
 
 /// Every field but the two secrets, which show only whether they are set. The
@@ -136,6 +141,10 @@ impl std::fmt::Debug for Config {
             )
             .field("account_upgrade_url", &self.account_upgrade_url)
             .field("account_manage_url", &self.account_manage_url)
+            .field(
+                "openai_apps_challenge",
+                &set(self.openai_apps_challenge.is_some()),
+            )
             .finish()
     }
 }
@@ -203,6 +212,7 @@ impl Config {
             capabilities_client_id: non_empty(get("CAPABILITIES_CLIENT_ID")),
             account_upgrade_url: parse_http_url("ACCOUNT_UPGRADE_URL", get("ACCOUNT_UPGRADE_URL"))?,
             account_manage_url: parse_http_url("ACCOUNT_MANAGE_URL", get("ACCOUNT_MANAGE_URL"))?,
+            openai_apps_challenge: non_empty(get("OPENAI_APPS_CHALLENGE")),
         };
         // Each audience admits its own tokens only: were the two equal, a
         // sync token would pass the MCP gate and an MCP token the sync routes.
@@ -638,6 +648,15 @@ mod tests {
         assert_eq!(config.capabilities_client_id, None);
         assert_eq!(config.account_upgrade_url, None);
         assert_eq!(config.account_manage_url, None);
+        assert_eq!(config.openai_apps_challenge, None);
+    }
+
+    #[test]
+    fn the_openai_challenge_is_trimmed_and_empty_is_unset() {
+        let config = with_vars(&[("OPENAI_APPS_CHALLENGE", " abc123 ")]).unwrap();
+        assert_eq!(config.openai_apps_challenge.as_deref(), Some("abc123"));
+        let config = with_vars(&[("OPENAI_APPS_CHALLENGE", " ")]).unwrap();
+        assert_eq!(config.openai_apps_challenge, None);
     }
 
     #[test]
