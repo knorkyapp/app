@@ -327,6 +327,24 @@ pub async fn lookup(pool: &PgPool, token: &str) -> Result<Option<Found>, sqlx::E
     .await
 }
 
+/// The guests of `user`'s project `project`, oldest link first: every link
+/// that still works names one. The guest page shows who else is invited.
+pub async fn guest_names(
+    pool: &PgPool,
+    user: &str,
+    project: &str,
+) -> Result<Vec<String>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT guest_name FROM project_share_links
+         WHERE user_id = $1 AND project_id = $2
+         ORDER BY created_at, id",
+    )
+    .bind(user)
+    .bind(project)
+    .fetch_all(pool)
+    .await
+}
+
 /// Notes that link `id` was opened, at most once a minute.
 pub async fn touch(pool: &PgPool, id: &str) -> Result<(), sqlx::Error> {
     sqlx::query!(

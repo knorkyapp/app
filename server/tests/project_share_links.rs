@@ -189,6 +189,7 @@ async fn the_page_shows_the_projects_top_level_todos_and_nothing_else() {
     assert_eq!(page["project"], "Garden");
     assert_eq!(page["color"], "#2a9d8f");
     assert_eq!(page["guest"], "Anna");
+    assert_eq!(page["guests"], json!(["Anna"]));
     // the to-do and the sub-to-do under it, which says where it hangs
     let mut tasks = page["tasks"].as_array().unwrap().clone();
     tasks.sort_by_key(|t| t["title"].as_str().unwrap_or_default().to_string());
@@ -210,6 +211,27 @@ async fn the_page_shows_the_projects_top_level_todos_and_nothing_else() {
     ] {
         assert!(!text.contains(word), "{word} leaked: {text}");
     }
+}
+
+#[tokio::test]
+async fn the_page_names_everyone_the_projects_links_are_for() {
+    let g = Guest::start("guest-people").await;
+    let anna = g.link("Anna").await;
+    let ben = g.link("Ben").await;
+    let (status, row) = g.create_as(&g.owner(), &g.other_project, "Cleo").await;
+    assert_eq!(status, StatusCode::OK, "{row}");
+
+    let (_, page) = g.page(&ben.token).await;
+    // this project's guests only, oldest link first; another project's stays out
+    assert_eq!(page["guest"], "Ben");
+    assert_eq!(page["guests"], json!(["Anna", "Ben"]));
+
+    // a revoked link's guest is no longer invited
+    let path = format!("{LINKS}/{}", anna.id);
+    let (status, _) = g.send(Method::DELETE, &path, &g.owner(), None).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let (_, page) = g.page(&ben.token).await;
+    assert_eq!(page["guests"], json!(["Ben"]));
 }
 
 #[tokio::test]

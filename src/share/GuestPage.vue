@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { APP_NAME } from '@/config/app'
 import ShareBrand from './ShareBrand.vue'
 import GuestTodos from './GuestTodos.vue'
+import GuestPeople from './GuestPeople.vue'
 import { useGuestPage, type GuestTask } from './useGuestPage'
 import { DATE_LOOK } from '@/utils/dueDate'
 import BaseButton from '@/components/ui/BaseButton.vue'
@@ -85,6 +86,7 @@ const retitle = (task: GuestTask, title: string) => change(task, () => rename(ta
     </div>
 
     <template v-else-if="view">
+      <GuestPeople :guests="view.guests" :me="view.guest" />
       <h1 class="project" data-test="guest-project">
         <span class="dot" :style="{ background: view.color }" />
         {{ view.project }}
