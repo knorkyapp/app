@@ -229,7 +229,7 @@ async fn a_malformed_date_is_refused() {
 }
 
 #[tokio::test]
-async fn reads_are_marked_read_only_and_only_deleting_an_entry_is_destructive() {
+async fn reads_are_read_only_and_only_additive_writes_are_not_destructive() {
     let h = McpHarness::start().await;
     let token = h.token(&unique_user_id("mcp-hints"));
     let list: Value = h
@@ -289,10 +289,23 @@ async fn reads_are_marked_read_only_and_only_deleting_an_entry_is_destructive() 
         assert_eq!(hint(write, "readOnlyHint"), false, "{write}");
     }
     for tool in tools {
-        // clients ask before a destructive call: only a delete is one
+        // a write that removes or overwrites what is there is destructive,
+        // though it can be undone (OpenAI's plugin rules); clients ask first
         let destructive = matches!(
             tool["name"].as_str(),
-            Some("delete_time_entry" | "delete_task")
+            Some(
+                "delete_time_entry"
+                    | "delete_task"
+                    | "rename_task"
+                    | "set_task_notes"
+                    | "set_due_date"
+                    | "set_task_done"
+                    | "update_time_entry"
+                    | "update_client"
+                    | "update_project"
+                    | "set_working_day"
+                    | "untag_task"
+            )
         );
         assert_eq!(
             tool["annotations"]["destructiveHint"] == true,

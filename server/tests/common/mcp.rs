@@ -19,6 +19,11 @@ pub struct ToolAnswer {
 
 impl McpHarness {
     pub async fn start() -> McpHarness {
+        McpHarness::start_with(None).await
+    }
+
+    /// With OpenAI's domain challenge token set to `challenge`.
+    pub async fn start_with(challenge: Option<&str>) -> McpHarness {
         // The resource names the bound port, so bind first and serve on that
         // very socket: dropping it and binding again lets a parallel test
         // take the port in between.
@@ -32,6 +37,7 @@ impl McpHarness {
         config.bind = format!("127.0.0.1:{port}");
         config.mcp_resource = Some(resource.clone());
         config.cors_allowed_origins = vec!["http://localhost:1420".to_string()];
+        config.openai_apps_challenge = challenge.map(str::to_string);
         let inner = Harness::from_parts_on(mock, config, listener).await;
         McpHarness { inner, resource }
     }

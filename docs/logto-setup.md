@@ -227,7 +227,21 @@ the apps, but need an API resource and an application of their own.
    asked. Needs Logto 1.38 or later; `scripts/sync-pair/mcp-device-check.mjs`
    checks the whole sign-in against the local Logto.
 
-**Refresh tokens.** The MCP server lists `openid` and `offline_access` in its metadata
+6. Optional, for ChatGPT (its plugin, see [ai-assistant.md](ai-assistant.md)):
+   **Applications → Create application → Traditional web.** Name it
+   `ChatGPT`. Redirect URI:
+
+   ```
+   https://chatgpt.com/connector_platform_oauth_redirect
+   ```
+
+   ChatGPT uses that one fixed address because Logto returns `iss` with
+   every authorization answer (RFC 9207). Switch on **Always issue Refresh
+   Token**: unlike for a Native application, Logto applies it here, so
+   ChatGPT stays signed in. Its App ID is the plugin's `clientId`; its App
+   secret goes only into OpenAI's plugin portal, never into a file.
+
+**Refresh tokens.** The MCP server lists `openid`, `offline_access` and `email` in its metadata
 (`/.well-known/oauth-protected-resource/mcp`). Logto gives a Native application a refresh token only
 when the client asks for `offline_access` together with `prompt=consent`, as
 OpenID Connect requires. A client that leaves out the consent prompt gets an
