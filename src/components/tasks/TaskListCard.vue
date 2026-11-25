@@ -16,6 +16,8 @@ const props = defineProps<{
   row?: { depth: number; childCount: number; trail: boolean[] }
   /** Its project and why it is listed, on a page that mixes projects (My Day). */
   context?: string
+  /** The page shows its own My Day sun (TaskCard). */
+  myDayButton?: boolean
 }>()
 defineSlots<{ actions?(): unknown }>()
 
@@ -79,6 +81,7 @@ const treeListeners = computed(() => {
     :total-ms="list.totalMs(task.id)"
     :highlight="view.highlightTaskId === task.id"
     :context="context"
+    :my-day-button="myDayButton"
     v-bind="treeProps"
     @rename="list.rename(task, $event)"
     @start="list.play(task.id)"

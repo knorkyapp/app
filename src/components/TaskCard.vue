@@ -1,13 +1,18 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Plus } from '@lucide/vue'
+import { Ellipsis, Plus, X } from '@lucide/vue'
 import { DONE_FOLD_MS, DONE_HOLD_MS } from '@/utils/doneTransition'
 import TaskTransportLane from '@/components/task/TaskTransportLane.vue'
 import TaskStarLane from '@/components/task/TaskStarLane.vue'
 import TaskGroupLane from '@/components/task/TaskGroupLane.vue'
 import TaskGroupFold from '@/components/task/TaskGroupFold.vue'
 import TaskTitle from '@/components/task/TaskTitle.vue'
+import TaskTitleCell from '@/components/task/TaskTitleCell.vue'
+import TaskUngroupButton from '@/components/task/TaskUngroupButton.vue'
+import { useCardStrip } from '@/composables/useCardStrip'
+import { useTaskMarks } from '@/composables/useTaskMarks'
+import { useToday } from '@/composables/useToday'
 import TaskTotal from '@/components/task/TaskTotal.vue'
 import TaskDoneLane from '@/components/task/TaskDoneLane.vue'
 import TaskSwipeHint from '@/components/task/TaskSwipeHint.vue'
@@ -57,6 +62,8 @@ const props = defineProps<{
   highlight?: boolean
   /** Its project and why it is listed, for a list that mixes projects (TaskTitle). */
   context?: string
+  /** The page shows its own My Day sun (the My Day page): the card offers none. */
+  myDayButton?: boolean
 }>()
 
 // `actions`: buttons a page adds to the card, right before its done lane
@@ -111,6 +118,19 @@ const cardStyle = computed(() => ({
 
 /** Track alongside only makes sense while another timer runs. */
 const canTrackAlongside = computed(() => timed.value && props.anyRunning && !props.running)
+
+// ---- the star and the sun (TaskTitleCell); a phone's ⋯ opens their strip ----
+const marks = useTaskMarks()
+const today = useToday()
+const onMyDay = computed(() => props.task.myDay === today.value)
+const strip = useCardStrip(() => props.task.id)
+/** S and D on the card itself, as the strip's buttons: star it, put it on today. */
+function onMarkKey(e: KeyboardEvent, key: 's' | 'd') {
+  if (e.repeat || editing.value) return
+  e.preventDefault()
+  if (key === 's') void marks.setStarred(props.task, !props.task.starred)
+  else if (!props.myDayButton) void marks.setOnMyDay(props.task, !onMyDay.value, today.value)
+}
 
 // ---- leaving the list ----
 // A click on the done lane does not remove the row at once. First a hold: the
@@ -201,6 +221,8 @@ function onF2(e: KeyboardEvent) {
     @keydown.f2="onF2"
     @keydown.enter.self.exact.prevent="emit('info')"
     @keydown.space.self.exact.prevent="onSpace"
+    @keydown.s.self.exact="onMarkKey($event, 's')"
+    @keydown.d.self.exact="onMarkKey($event, 'd')"
     @dragstart="emit('dragstart', $event)"
     @dragenter.prevent
     @dragover.prevent="emit('dragover', $event)"
@@ -230,17 +252,28 @@ function onF2(e: KeyboardEvent) {
         @stop="emit('stop')"
       />
       <TaskStarLane v-else :task="task" />
-      <TaskTitle
-        v-model:editing="editing"
+      <TaskTitleCell
         :task="task"
-        :issue="issue"
-        :tags="tags"
-        :struck="task.done || leaving"
-        :renamable="!isPhone"
-        :context="context"
-        @rename="emit('rename', $event)"
-        @grow="grow = $event"
-      />
+        :star="timed"
+        :sun="!myDayButton"
+        :strip-open="strip.open.value"
+        :alongside="canTrackAlongside"
+        @alongside="emit('trackAlongside', task.id)"
+      >
+        <TaskTitle
+          v-model:editing="editing"
+          :task="task"
+          :issue="issue"
+          :tags="tags"
+          :struck="task.done || leaving"
+          :renamable="!isPhone"
+          :context="context"
+          :starred="timed && task.starred"
+          :on-my-day="onMyDay"
+          @rename="emit('rename', $event)"
+          @grow="grow = $event"
+        />
+      </TaskTitleCell>
       <TaskTotal
         v-if="timed"
         :total-ms="totalMs"
@@ -249,7 +282,21 @@ function onF2(e: KeyboardEvent) {
         :editable="!isPhone"
         @edit="emit('edit-time')"
       />
-      <AppTooltip v-if="timed" :label="$t('task.trackAlongside')">
+      <BaseButton
+        v-if="isPhone && (timed || !myDayButton)"
+        variant="plain"
+        class="icon more-btn"
+        data-test="card-more"
+        :aria-label="
+          $t(strip.open.value ? 'task.closeActions' : 'task.moreActions', { title: task.title })
+        "
+        :aria-expanded="strip.open.value"
+        @click.stop="strip.toggle()"
+      >
+        <X v-if="strip.open.value" :size="16" />
+        <Ellipsis v-else :size="16" />
+      </BaseButton>
+      <AppTooltip v-else-if="timed" :label="$t('task.trackAlongside')">
         <BaseButton
           variant="plain"
           class="icon track-alongside"
@@ -263,36 +310,7 @@ function onF2(e: KeyboardEvent) {
           <Plus :size="15" />
         </BaseButton>
       </AppTooltip>
-      <AppTooltip v-if="task.parentId && !task.done" :label="$t('tasks.removeFromGroup')">
-        <BaseButton
-          variant="plain"
-          class="icon ungroup-btn"
-          data-test="ungroup"
-          :aria-label="$t('tasks.removeFromGroup')"
-          @click.stop="emit('ungroup')"
-        >
-          <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
-            <rect
-              x="10"
-              y="5"
-              width="10"
-              height="14"
-              rx="2"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-            />
-            <path
-              d="M13 12H3m4-4l-4 4 4 4"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-        </BaseButton>
-      </AppTooltip>
+      <TaskUngroupButton v-if="task.parentId && !task.done" @ungroup="emit('ungroup')" />
       <slot name="actions" />
       <TaskDoneLane :done="task.done" :leaving="leaving" @click="onDoneClick" />
     </div>
