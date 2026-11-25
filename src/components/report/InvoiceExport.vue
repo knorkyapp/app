@@ -192,7 +192,7 @@ const {
           {{ $t('invoice.confirmAgain') }}
         </label>
         <span class="spacer" />
-        <BaseButton variant="primary" data-test="invoice-close" @click="emit('close')">
+        <BaseButton data-test="invoice-close" @click="emit('close')">
           {{ finished ? $t('common.close') : $t('common.cancel') }}
         </BaseButton>
         <BaseButton
