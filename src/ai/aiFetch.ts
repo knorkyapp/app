@@ -24,6 +24,17 @@ const json = (body: unknown, status: number, headers: Record<string, string> = {
     headers: { 'content-type': 'application/json', ...headers },
   })
 
+/** Our server said no before asking the service: the AI SDK passes it on as is. */
+export class AiServerRefusal extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message)
+    this.name = 'AiServerRefusal'
+  }
+}
+
 /** A fetch for `provider` that goes through our server: with `apiKey` from
  *  this device's keychain, or with null for the key kept in the account. */
 export function aiFetch(provider: AiProviderId, apiKey: string | null): typeof globalThis.fetch {
@@ -33,7 +44,7 @@ export function aiFetch(provider: AiProviderId, apiKey: string | null): typeof g
     // the SDK only ever addresses the service; anything else is a mistake
     if (url.origin !== origin) throw new Error(`${url.origin} is not the ${provider} address`)
     const api = await accountApi()
-    if (!api) return json({ error: 'signed out' }, 401)
+    if (!api) throw new AiServerRefusal(401, 'signed out')
     const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined
     try {
       const answer = await api.send(
@@ -54,9 +65,10 @@ export function aiFetch(provider: AiProviderId, apiKey: string | null): typeof g
       const forwarded = JSON.parse(answer) as Forwarded
       return json(forwarded.body, forwarded.status, forwarded.headers)
     } catch (err) {
-      // our server's own refusal (no AI chat on the plan, too many at once):
-      // a status the SDK reports like the service's
-      if (err instanceof ApiError && err.status) return json({ error: err.message }, err.status)
+      // our server's own refusal (no AI chat on the plan, no stored key, too
+      // many at once): not dressed up as the service's answer, or a 403 for
+      // the plan would read as "the service refused your key"
+      if (err instanceof ApiError && err.status) throw new AiServerRefusal(err.status, err.message)
       throw err
     }
   }

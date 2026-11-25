@@ -492,3 +492,31 @@ async fn resume_does_not_undo_a_sign_out_that_got_the_lock_first() {
     assert!(!h.triggers_installed().await);
     assert!(!h.controller.inner.lock().await.connected);
 }
+
+// ---- connect after an update ----
+
+/// The triggers on one table, named as `triggers::install` names them.
+const WIDGET_TRIGGERS: &str = "SELECT count(*) FROM sqlite_master \
+     WHERE type = 'trigger' AND name IN ('sync_crud_dashboard_widgets_insert', \
+     'sync_crud_dashboard_widgets_update', 'sync_crud_dashboard_widgets_delete')";
+
+#[tokio::test]
+async fn connecting_again_refreshes_an_older_builds_triggers() {
+    let h = harness(false).await;
+    // An older build's set: the same triggers, but none on a table it did not
+    // sync yet, left behind by a launch without a stored session.
+    h.write(|c| {
+        triggers::install(c).unwrap();
+        for op in ["insert", "update", "delete"] {
+            c.execute_batch(&format!(
+                "DROP TRIGGER \"sync_crud_dashboard_widgets_{op}\""
+            ))
+            .unwrap();
+        }
+    })
+    .await;
+    assert_eq!(h.count(WIDGET_TRIGGERS).await, 0);
+
+    h.write(|c| connect_only(c).unwrap()).await;
+    assert_eq!(h.count(WIDGET_TRIGGERS).await, 3);
+}

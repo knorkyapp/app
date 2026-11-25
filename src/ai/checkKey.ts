@@ -1,6 +1,7 @@
 import type { TokenCheck } from '@/integrations/issues/types'
 import { createLogger } from '@/utils/log'
 import { AI_PROVIDERS, type AiProviderId } from './providers'
+import { AiServerRefusal } from './aiFetch'
 
 const log = createLogger('ai-chat')
 
@@ -13,7 +14,15 @@ export async function checkAiKey(
   provider: AiProviderId,
   fetch: typeof globalThis.fetch,
 ): Promise<TokenCheck> {
-  const response = await fetch(AI_PROVIDERS[provider].checkUrl, { method: 'GET' })
+  let response: Response
+  try {
+    response = await fetch(AI_PROVIDERS[provider].checkUrl, { method: 'GET' })
+  } catch (err) {
+    // our server said no (the plan, signed out): nothing about the key
+    if (!(err instanceof AiServerRefusal)) throw err
+    log.warn(`key check for ${provider} refused by our server: ${err.status}`)
+    return { ok: false, reason: 'unexpected' }
+  }
   if (response.ok) return { ok: true }
   if (response.status === 401 || response.status === 403) return { ok: false, reason: 'rejected' }
   log.warn(`key check for ${provider} answered ${response.status}`)

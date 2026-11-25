@@ -2,6 +2,7 @@
 import type { InvoiceLine } from '@/integrations/invoicing/types'
 import { useFormat } from '@/composables/useFormat'
 import { useIsPhone } from '@/composables/useIsPhone'
+import { centsForHours } from '@/utils/clientStats'
 
 // The lines of the invoice about to be sent. Built from the payload, not the
 // report: the mapper drops any line that rounds to zero hours, and a preview
@@ -22,7 +23,7 @@ const isPhone = useIsPhone()
  * uses for `expectedTotalCents`. Anything else would print a money column
  * that does not add up to the total underneath it.
  */
-const lineCents = (line: InvoiceLine): number => Math.round(line.hours * line.unitPriceCents)
+const lineCents = (line: InvoiceLine): number => centsForHours(line.hours, line.unitPriceCents)
 </script>
 
 <template>

@@ -96,9 +96,13 @@ pub fn billable_hours(ms: i64) -> f64 {
     (ms as f64 / HOUR_MS * 100.0).round() / 100.0
 }
 
-/// Money for a task's time at a rate (`computeEarnedCents`).
+/// Money for a task's time at a rate, rounded half up to a cent, as the app
+/// and its invoices do (`centsForHours`). In whole hundredths of an hour, so an
+/// exact half cent stays exact: 0.29 h at 65.50 is 19.00, where the float
+/// product 18.994999… gave 18.99.
 pub fn earned_cents(ms: i64, rate_cents: i64) -> i64 {
-    (billable_hours(ms) * rate_cents as f64).round() as i64
+    let hundredths = (ms as f64 / HOUR_MS * 100.0).round() as i64;
+    (hundredths * rate_cents + 50).div_euclid(100)
 }
 
 /// The month report of each month the entries fall in, in `tz`: per month,
@@ -527,6 +531,13 @@ mod tests {
         assert_eq!(earned_cents(3_600_000, 0), 0);
         // 10.2146 h is billed as 10.21 h: 816.80, not 817.17
         assert_eq!(earned_cents(36_772_641, 8000), 81_680);
+    }
+
+    #[test]
+    fn an_exact_half_cent_rounds_up_as_in_the_app() {
+        // 0.29 h at 65.50: 18.995, which the float product made 18.99
+        assert_eq!(earned_cents(1_044_000, 6550), 1900);
+        assert_eq!(earned_cents(1_044_000, 6549), 1899);
     }
 
     #[test]
