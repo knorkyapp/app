@@ -808,7 +808,10 @@ impl SyncController {
 /// `FirstRunChoice::Connect`'s part of the database work.
 fn connect_only(c: &Connection) -> Result<(), String> {
     if triggers::installed(c)? {
-        return Ok(());
+        // Installed again, not kept: they may be an older build's, made
+        // before this one synced a new column or table, and a launch
+        // without a stored session never refreshed them (`resume`).
+        return triggers::install(c);
     }
     let local = backfill::local_row_count(c)?;
     if local > 0 {

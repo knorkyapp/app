@@ -205,6 +205,15 @@ describe('InvoiceExport', () => {
     expect(createDraftInvoice).not.toHaveBeenCalled()
   })
 
+  it('blocks a month whose time has no rate anywhere: an invoice of 0.00', async () => {
+    const free = report().tasks.map((t) => ({ ...t, rateCents: 0, earnedCents: 0 }))
+    const wrapper = mountExport({ report: report({ tasks: free, earnedCents: 0 }) })
+    await flushPromises()
+    expect(wrapper.find('[data-test="invoice-blocked"]').attributes('data-reason')).toBe('noRate')
+    expect(wrapper.find('[data-test="invoice-send"]').exists()).toBe(false)
+    expect(createDraftInvoice).not.toHaveBeenCalled()
+  })
+
   it('warns when this client-month was already invoiced and needs a confirmation', async () => {
     latestFor.mockReturnValue({
       id: 'e1',
