@@ -144,6 +144,7 @@ fn config(
         capabilities_client_id: None,
         account_upgrade_url: None,
         account_manage_url: None,
+        openai_apps_challenge: None,
     }
 }
 
