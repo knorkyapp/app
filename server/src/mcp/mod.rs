@@ -22,10 +22,15 @@ use crate::AppState;
 /// Where RFC 9728 puts the protected-resource metadata of a resource.
 const METADATA_PATH: &str = "/.well-known/oauth-protected-resource";
 
+/// Where OpenAI's plugin portal looks for its domain challenge token.
+const OPENAI_CHALLENGE_PATH: &str = "/.well-known/openai-apps-challenge";
+
 pub struct McpState {
     pub resource: String,
     pub metadata_url: String,
     pub verifier: Verifier,
+    /// The token for OpenAI's domain challenge (`OPENAI_APPS_CHALLENGE`).
+    pub openai_apps_challenge: Option<String>,
 }
 
 /// The resource's metadata address: RFC 9728 inserts the well-known segment
@@ -86,7 +91,8 @@ pub fn routes(state: &AppState) -> Option<Routes> {
             &format!("{METADATA_PATH}{}", url.path()),
             get(metadata::protected_resource),
         )
-        .route(METADATA_PATH, get(metadata::protected_resource));
+        .route(METADATA_PATH, get(metadata::protected_resource))
+        .route(OPENAI_CHALLENGE_PATH, get(metadata::openai_apps_challenge));
     Some(Routes { metadata, gated })
 }
 

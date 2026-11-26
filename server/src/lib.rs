@@ -168,6 +168,7 @@ async fn build_state(config: &Config) -> Result<AppState, String> {
             ),
             metadata_url: mcp::metadata_url_for(resource),
             resource: resource.clone(),
+            openai_apps_challenge: config.openai_apps_challenge.clone(),
         })),
         None => {
             tracing::info!("MCP_RESOURCE is not set: the MCP endpoint for AI assistants is off");

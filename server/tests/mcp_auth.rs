@@ -55,10 +55,41 @@ async fn the_metadata_names_the_resource_and_the_issuer() {
         assert_eq!(doc["bearer_methods_supported"], json!(["header"]), "{path}");
         assert_eq!(
             doc["scopes_supported"],
-            json!(["openid", "offline_access"]),
+            json!(["openid", "offline_access", "email"]),
             "{path}"
         );
     }
+}
+
+#[tokio::test]
+async fn the_openai_domain_challenge_is_the_token_alone_as_plain_text() {
+    let path = "/.well-known/openai-apps-challenge";
+    let h = McpHarness::start_with(Some("tok-123")).await;
+    let response = h
+        .inner
+        .client
+        .get(format!("http://{}{path}", h.inner.addr))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), 200);
+    assert_eq!(
+        response.headers()["content-type"],
+        "text/plain; charset=utf-8"
+    );
+    assert_eq!(response.text().await.unwrap(), "tok-123");
+
+    // none set: nothing to prove, nothing served
+    let h = McpHarness::start().await;
+    let status = h
+        .inner
+        .client
+        .get(format!("http://{}{path}", h.inner.addr))
+        .send()
+        .await
+        .unwrap()
+        .status();
+    assert_eq!(status, 404);
 }
 
 #[tokio::test]

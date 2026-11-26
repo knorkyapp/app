@@ -24,7 +24,11 @@ impl Tools {
 impl Tools {
     #[tool(
         description = "One task as list_tasks lists it (project, client, type, due date, running state, estimate, tracked time, linked issues), and its notes.",
-        annotations(read_only_hint = true, open_world_hint = false)
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            open_world_hint = false
+        )
     )]
     async fn get_task(
         &self,
@@ -42,7 +46,7 @@ impl Tools {
         description = "Replace a task's notes with new text; \"\" clears them. To add to the notes, read them with get_task first and send the whole text.",
         annotations(
             read_only_hint = false,
-            destructive_hint = false,
+            destructive_hint = true,
             idempotent_hint = true,
             open_world_hint = false
         )
@@ -71,7 +75,11 @@ impl Tools {
 
     #[tool(
         description = "List the user's workspaces: id, name, archived. Tags and clients belong to a workspace; most accounts have one.",
-        annotations(read_only_hint = true, open_world_hint = false)
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            open_world_hint = false
+        )
     )]
     async fn list_workspaces(
         &self,
@@ -87,7 +95,11 @@ impl Tools {
 
     #[tool(
         description = "List the user's tags: id, name, color, workspace_id, archived. Archived ones only with include_archived.",
-        annotations(read_only_hint = true, open_world_hint = false)
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            open_world_hint = false
+        )
     )]
     async fn list_tags(
         &self,
@@ -167,7 +179,7 @@ impl Tools {
         description = "Take a tag off a task. A task without the tag stays as it is; changed says whether anything was written.",
         annotations(
             read_only_hint = false,
-            destructive_hint = false,
+            destructive_hint = true,
             idempotent_hint = true,
             open_world_hint = false
         )
@@ -229,7 +241,7 @@ impl Tools {
         description = "Change a client: any of name, color, hourly_rate_cents (null clears it), currency, archived. What is left out stays as it is.",
         annotations(
             read_only_hint = false,
-            destructive_hint = false,
+            destructive_hint = true,
             idempotent_hint = true,
             open_world_hint = false
         )
@@ -291,7 +303,7 @@ impl Tools {
         description = "Change a project: any of name, color, client_id (a client of the same workspace; null takes it off its client), hourly_rate_cents (null clears it), default_task_type, archived. What is left out stays as it is.",
         annotations(
             read_only_hint = false,
-            destructive_hint = false,
+            destructive_hint = true,
             idempotent_hint = true,
             open_world_hint = false
         )
