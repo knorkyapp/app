@@ -2,6 +2,7 @@
 import { computed, onMounted } from 'vue'
 import { LogIn, User } from '@lucide/vue'
 import { useAccountStore } from '@/stores/account'
+import { initials } from '@/utils/initials'
 
 // The foot of the sidebar: who is signed in, or a way to sign in. Both open
 // Settings → Account, where signing in and out happen.
@@ -11,12 +12,9 @@ const account = useAccountStore()
 onMounted(() => void account.load())
 
 /** "Ada Lovelace" → "AL", "ada@example.com" → "A"; empty when there is neither. */
-const initials = computed(() => {
+const avatarText = computed(() => {
   const who = account.account
-  const words = (who?.name ?? '').trim().split(/\s+/).filter(Boolean)
-  if (words.length > 1) return (words[0][0] + words[words.length - 1][0]).toUpperCase()
-  if (words.length === 1) return words[0][0].toUpperCase()
-  return (who?.email ?? '').trim().charAt(0).toUpperCase()
+  return initials(who?.name ?? '') || initials(who?.email ?? '')
 })
 </script>
 
@@ -30,7 +28,7 @@ const initials = computed(() => {
     data-test="sidebar-account"
   >
     <span class="avatar" data-test="sidebar-avatar">
-      <template v-if="initials">{{ initials }}</template>
+      <template v-if="avatarText">{{ avatarText }}</template>
       <User v-else :size="15" />
     </span>
     <span v-if="!collapsed" class="who">{{ account.displayName }}</span>

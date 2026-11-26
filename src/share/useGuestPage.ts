@@ -69,11 +69,13 @@ export interface GuestView {
   project: string
   color: string
   guest: string
+  /** Everyone the project's links are for, this guest too, oldest first. */
+  guests: string[]
   tasks: GuestTask[]
 }
 
-/** What `GET /share/project` answers. */
-type ViewWire = Omit<GuestView, 'tasks'> & { tasks: TaskWire[] }
+/** What `GET /share/project` answers; an older server sends no `guests`. */
+type ViewWire = Omit<GuestView, 'tasks' | 'guests'> & { guests?: string[]; tasks: TaskWire[] }
 
 /** Open to-dos first, as the server sends them; a changed one moves. */
 function ordered(tasks: GuestTask[]): GuestTask[] {
@@ -127,7 +129,11 @@ export function useGuestPage(fetchImpl: typeof fetch = (...args) => fetch(...arg
       const answer = await call('/share/project')
       if (!answer) return
       const shown = (await answer.json()) as ViewWire
-      view.value = { ...shown, tasks: ordered(shown.tasks.map(fromWire)) }
+      view.value = {
+        ...shown,
+        guests: shown.guests ?? [shown.guest],
+        tasks: ordered(shown.tasks.map(fromWire)),
+      }
       state.value = 'ready'
     } catch (err) {
       log.warn('could not load the page', String(err))
