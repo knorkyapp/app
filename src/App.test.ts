@@ -566,6 +566,21 @@ describe('App defers the default workspace to the sync gate', () => {
     expect(wrapper.findComponent(stub).exists()).toBe(true)
   })
 
+  it('applies the saved theme before it waits for the database', async () => {
+    const sync = useSyncStore(pinia)
+    vi.spyOn(sync, 'load').mockResolvedValue(undefined)
+    vi.spyOn(sync, 'firstSyncPending').mockResolvedValue(false)
+    const begin = vi.spyOn(sync, 'beginCatchUp')
+    const load = vi.spyOn(useSettingsStore(pinia), 'load')
+
+    await mountApp()
+
+    // the theme is in the settings: read before the catch-up's database wait
+    expect(load).toHaveBeenCalled()
+    expect(begin).toHaveBeenCalled()
+    expect(load.mock.invocationCallOrder[0]).toBeLessThan(begin.mock.invocationCallOrder[0])
+  })
+
   it('does not act again on a further status event once the default already exists', async () => {
     const sync = useSyncStore(pinia)
     vi.spyOn(sync, 'load').mockResolvedValue(undefined)
