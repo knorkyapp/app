@@ -29,7 +29,7 @@ import { provideTaskList } from '@/components/tasks/taskListContext'
 import { useDashboardStats } from '@/composables/useDashboardStats'
 import { clientScope } from '@/utils/reportScope'
 import { refreshAfterTimeEdit } from '@/composables/refreshAfterTimeEdit'
-import { useCreateTask, type NewTaskPayload } from '@/composables/useCreateTask'
+import { useNewTaskDialog } from '@/composables/useCreateTask'
 import { useDataLoading } from '@/composables/useDataLoading'
 import { useTaskScope } from '@/composables/useTaskScope'
 import { useTaskGroups } from '@/composables/useTaskGroups'
@@ -161,12 +161,10 @@ function openCreateTask(projectId: string) {
   taskPreselect.value = projectId
   showTaskModal.value = true
 }
-const { createTask: createTaskFromDialog } = useCreateTask(() => (showTaskModal.value = false))
-async function createTask(payload: NewTaskPayload) {
-  if (!(await createTaskFromDialog(payload))) return // the toast said why; keep the dialog
-  showTaskModal.value = false
-  await Promise.all([tasks.loadAll(), tasks.loadTotals(), taskLinks.loadAll()])
-}
+const { onCreate: createTask } = useNewTaskDialog(
+  () => (showTaskModal.value = false),
+  () => Promise.all([tasks.loadAll(), tasks.loadTotals(), taskLinks.loadAll()]),
+)
 
 const actions = useTaskTimerActions()
 provideTaskList({
@@ -316,6 +314,7 @@ useTaskListKeys(pageEl)
     />
     <TaskModal
       v-if="showTaskModal"
+      ref="taskModal"
       :clients="clients.items"
       :projects="projects.items"
       :workspaces="workspaces.items"

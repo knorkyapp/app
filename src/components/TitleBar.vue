@@ -15,7 +15,7 @@ import { useWindowControls } from '@/composables/useWindowControls'
 import { useSidebarMode } from '@/composables/useSidebarMode'
 import { topBarFit, useTitleBarPlayerBox } from '@/composables/useTitleBarPlayerBox'
 import { useCommandRegistry } from '@/composables/useKeymap'
-import { useCreateTask, type NewTaskPayload } from '@/composables/useCreateTask'
+import { useNewTaskDialog } from '@/composables/useCreateTask'
 import { restoreScope } from '@/composables/useScopeRestore'
 import { runCommand } from '@/keymap/commands'
 import { todayRange } from '@/utils/datetime'
@@ -94,12 +94,10 @@ const addTaskLabel = computed(() =>
 function openTaskModal() {
   runCommand(commands.get('task.new'), 'task.new')
 }
-const { createTask: createTaskFromDialog } = useCreateTask(() => ui.closeAddTask())
-async function createTask(payload: NewTaskPayload) {
-  if (!(await createTaskFromDialog(payload))) return // the toast said why; keep the dialog
-  ui.closeAddTask()
-  await tasks.loadAll()
-}
+const { onCreate: createTask } = useNewTaskDialog(
+  () => ui.closeAddTask(),
+  () => tasks.loadAll(),
+)
 
 // Until the timers and their tasks are read, the player's place holds a
 // skeleton: an empty set would say "no timer running" for a moment first.
@@ -216,6 +214,7 @@ onMounted(async () => {
 
     <TaskModal
       v-if="ui.addTaskOpen"
+      ref="taskModal"
       :clients="clients.items"
       :projects="projects.items"
       :workspaces="workspaces.items"
