@@ -11,6 +11,9 @@ import { createLinearProvider } from '@/integrations/issues/linearProvider'
 import { createGithubProvider } from '@/integrations/issues/githubProvider'
 import { issueProvidersKey, type ExternalIssue } from '@/integrations/issues/types'
 import { useIssueLookup } from '@/integrations/issues/useIssueLookup'
+import { useUiStore } from '@/stores/ui'
+import { announce } from '@/a11y/announcer'
+import { i18n } from '@/i18n'
 import type { NewTaskPayload } from '@/composables/useCreateTask'
 import TaskIssueLookup from './task/TaskIssueLookup.vue'
 import TaskTitleInput from './task/TaskTitleInput.vue'
@@ -18,6 +21,7 @@ import TaskTypeControl from './task/TaskTypeControl.vue'
 import SelectPill from './SelectPill.vue'
 import AppDialog from './ui/AppDialog.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import BaseSwitch from '@/components/ui/BaseSwitch.vue'
 
 const props = defineProps<{
   clients: Client[]
@@ -29,8 +33,11 @@ const props = defineProps<{
   /** Time goes onto the task being made, so it can only be a timed one: no choice. */
   timedOnly?: boolean
 }>()
-const emit = defineEmits<{ create: [NewTaskPayload]; close: [] }>()
+// `more`: "Create more" is on, so the host keeps the dialog open after the
+// create and calls startNext() instead of closing it.
+const emit = defineEmits<{ create: [NewTaskPayload, { more: boolean }]; close: [] }>()
 const settings = useSettingsStore()
+const ui = useUiStore()
 
 const {
   clientHidden,
@@ -129,13 +136,33 @@ onMounted(async () => {
 
 function submit() {
   if (!canCreate.value) return
-  emit('create', {
-    projectId: projectId.value,
-    title: finalTitle.value,
-    taskType: props.timedOnly ? 'timed' : taskType.value,
-    issue: matchedIssue.value ?? undefined,
+  emit(
+    'create',
+    {
+      projectId: projectId.value,
+      title: finalTitle.value,
+      taskType: props.timedOnly ? 'timed' : taskType.value,
+      issue: matchedIssue.value ?? undefined,
+    },
+    { more: !props.timedOnly && ui.createMoreTasks },
+  )
+}
+
+/**
+ * After a create with "Create more" on: the dialog empties its title for the
+ * next task and keeps the project and type. The list behind it changes out of
+ * sight, so the create is announced.
+ */
+function startNext() {
+  announce(i18n.global.t('task.createdNext', { title: finalTitle.value }))
+  title.value = ''
+  dismissIssue()
+  void nextTick(() => {
+    titleField.value?.autosize()
+    titleField.value?.focus()
   })
 }
+defineExpose({ startNext })
 </script>
 
 <template>
@@ -224,7 +251,12 @@ function submit() {
       />
 
       <div class="footer">
-        <TaskTypeControl v-if="!timedOnly" v-model="taskType" name="task-type" />
+        <TaskTypeControl v-if="!timedOnly" v-model="taskType" name="task-type" subtle />
+        <!-- a side option: small, beside the main action -->
+        <label v-if="!timedOnly" class="more">
+          <BaseSwitch v-model="ui.createMoreTasks" size="sm" data-test="task-create-more" />
+          {{ $t('task.createMore') }}
+        </label>
         <span class="hint">{{ $t('task.enterToCreate') }}</span>
         <BaseButton
           variant="primary"
@@ -313,6 +345,14 @@ function submit() {
   gap: var(--space-3);
   padding-top: var(--space-3);
   border-top: 1px solid var(--border);
+}
+.more {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  cursor: pointer;
 }
 .hint {
   flex: 1 1 auto;

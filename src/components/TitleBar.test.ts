@@ -113,6 +113,25 @@ describe('TitleBar', () => {
     expect(all.some((t) => t.title === 'Deploy')).toBe(true)
   })
 
+  it('with "Create more" on, stays open and empty for the next task', async () => {
+    wrapper = mountBar()
+    await flushPromises()
+    useViewStore().selectClient(clientId)
+    await flushPromises()
+
+    await wrapper.find('[data-test="open-add-task"]').trigger('click')
+    await wrapper.find('[data-test="task-create-more"]').trigger('click')
+    await wrapper.find('[data-test="task-title-input"]').setValue('First')
+    await wrapper.find('[data-test="task-create"]').trigger('click')
+    await flushPromises()
+
+    const input = wrapper.find('[data-test="task-title-input"]')
+    expect(input.exists()).toBe(true)
+    expect((input.element as HTMLTextAreaElement).value).toBe('')
+    const all = await (await getRepository()).listTasks({ includeDone: true })
+    expect(all.some((t) => t.title === 'First')).toBe(true)
+  })
+
   it("opens Add Task on the client's first real project, not on its tasks without one", async () => {
     await (await getRepository()).ensureDefaultProject({ clientId, name: 'No project' })
     wrapper = mountBar()

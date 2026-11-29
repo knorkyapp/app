@@ -325,6 +325,59 @@ describe('TaskModal', () => {
     })
   })
 
+  describe('"Create more"', () => {
+    const createMore = (w: ReturnType<typeof mountAttached>) =>
+      w.get('[data-test="task-create-more"]')
+
+    it('is a small switch, off at first, and the create says so', async () => {
+      const wrapper = mountAttached(TaskModal, {
+        props: { clients, projects, workspaces, presetClientId: 'c1', presetProjectId: 'p1' },
+      })
+      expect(createMore(wrapper).attributes('role')).toBe('switch')
+      expect(createMore(wrapper).attributes('aria-checked')).toBe('false')
+      await wrapper.find('[data-test="task-title-input"]').setValue('One')
+      await wrapper.find('[data-test="task-create"]').trigger('click')
+      expect(wrapper.emitted('create')?.[0]?.[1]).toEqual({ more: false })
+    })
+
+    it('switched on, asks to stay open for the next task', async () => {
+      const wrapper = mountAttached(TaskModal, {
+        props: { clients, projects, workspaces, presetClientId: 'c1', presetProjectId: 'p1' },
+      })
+      await createMore(wrapper).trigger('click')
+      await wrapper.find('[data-test="task-title-input"]').setValue('One')
+      await wrapper.find('[data-test="task-create"]').trigger('click')
+      expect(wrapper.emitted('create')?.[0]?.[1]).toEqual({ more: true })
+    })
+
+    it('startNext() empties the title and keeps the project and type', async () => {
+      const wrapper = mountAttached(TaskModal, {
+        props: { clients, projects, workspaces, presetClientId: 'c1', presetProjectId: 'p2' },
+      })
+      await wrapper.find('input[name="task-type"][value="todo"]').setValue(true)
+      await wrapper.find('[data-test="task-title-input"]').setValue('One')
+      ;(wrapper.vm as unknown as { startNext: () => void }).startNext()
+      await settle()
+      const input = wrapper.get('[data-test="task-title-input"]')
+      expect((input.element as HTMLTextAreaElement).value).toBe('')
+      expect(document.activeElement).toBe(input.element)
+      await input.setValue('Two')
+      await wrapper.find('[data-test="task-create"]').trigger('click')
+      expect(wrapper.emitted('create')?.[0]?.[0]).toMatchObject({
+        projectId: 'p2',
+        title: 'Two',
+        taskType: 'todo',
+      })
+    })
+
+    it('is not offered where the new task is picked for time right away', () => {
+      const wrapper = mountAttached(TaskModal, {
+        props: { clients, projects, workspaces, presetClientId: 'c1', timedOnly: true },
+      })
+      expect(wrapper.find('[data-test="task-create-more"]').exists()).toBe(false)
+    })
+  })
+
   it('Shift+Enter breaks the line; Enter creates with the breaks kept', async () => {
     const wrapper = mountAttached(TaskModal, {
       props: { clients, projects, workspaces, presetClientId: 'c1', presetProjectId: 'p1' },
