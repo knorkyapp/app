@@ -5,7 +5,9 @@ import { Check } from '@lucide/vue'
 import { weekGoalFrom, weekRange, lastDayOf } from '@/utils/workGoal'
 import {
   catchUpWeekTargets,
+  monthPartOfWeek,
   plainWeekTargets,
+  trackedOnDays,
   weekWorkingDays,
   type WeekTarget,
 } from '@/utils/weekCatchUp'
@@ -40,21 +42,34 @@ function switchView(): void {
   settings.workGoalBar = catchUp.value ? 'week' : 'catchUp'
 }
 
+const fullWeek = computed(() => weekRange(new Date(), fmt.weekStart.value))
+// The week as the month's goals see it: a week over the month's edge is only
+// its days in this month, and so is its time. The rest is the next month's.
+const week = computed(() => monthPartOfWeek(fullWeek.value, new Date()))
+const weekMs = computed(() => {
+  const cut = week.value.fromMs !== fullWeek.value.fromMs || week.value.toMs !== fullWeek.value.toMs
+  return cut && props.daily ? trackedOnDays(props.daily, week.value) : props.weekMs
+})
+
 /** Each goal as this week's target, in the view the bar is in. */
 const targets = computed<WeekTarget[]>(() => {
   const now = new Date()
-  const week = weekRange(now, fmt.weekStart.value)
-  const { weekMs, monthMs, goals } = props
-  return catchUp.value
-    ? catchUpWeekTargets(weekMs, monthMs, goals, workingDays.value, now, week)
-    : plainWeekTargets(goals, weekWorkingDays(week, workingDays.value, now))
+  const { monthMs, goals } = props
+  if (catchUp.value) {
+    return catchUpWeekTargets(weekMs.value, monthMs, goals, workingDays.value, now, week.value)
+  }
+  // a cut week asks only its share of a whole one, by its working days
+  const part = weekWorkingDays(week.value, workingDays.value, now)
+  const whole = weekWorkingDays(fullWeek.value, workingDays.value, now).total
+  return plainWeekTargets(goals, part, whole > 0 ? part.total / whole : 1)
 })
 // the whole ladder, scaled to the largest goal
-const ladder = computed(() => weekGoalFrom(props.weekMs, targets.value))
+const ladder = computed(() => weekGoalFrom(weekMs.value, targets.value))
 
-// the span of the current week, from the configured first day, e.g. "6.–12. Juli" / "Jul 6 – 12"
+// the span of the week, from the configured first day, e.g. "6.–12. Juli" / "Jul 6 – 12";
+// a week cut at the month's edge shows only its days in this month
 const weekRangeLabel = computed(() => {
-  const range = weekRange(new Date(), fmt.weekStart.value)
+  const range = week.value
   const from = new Date(range.fromMs)
   // toMs is the exclusive end (the next week's first day); step back one
   // calendar day for the label
@@ -73,7 +88,9 @@ const goalLines = computed(() =>
     name: props.nameOf(m, i),
     reached: m.reached,
     time: fmt.duration(m.remainingMs),
-    weeklyMs: m.weeklyMs,
+    // A goal the month already meets asks the catch-up week for nothing more,
+    // so its "target" is only what you tracked: no number in brackets then.
+    weeklyMs: catchUp.value && m.reached ? null : m.weeklyMs,
   })),
 )
 
@@ -90,7 +107,7 @@ const weekBar = computed(() => {
     props.sortedGoals.filter((x) => x.minutes <= g.minutes).map((x) => x.id),
   )
   return weekGoalFrom(
-    props.weekMs,
+    weekMs.value,
     targets.value.filter((t) => upToActive.has(t.id)),
   )
 })
@@ -202,7 +219,7 @@ const title = computed(() => t(catchUp.value ? 'goal.catchUpTitle' : 'goal.weekT
         <span class="strip-value">+{{ l.time }}</span>
         <span class="strip-label">{{ $t('goal.toTargetShort', { label: l.name }) }}</span>
       </template>
-      <span class="strip-aside">({{ fmt.duration(l.weeklyMs) }})</span>
+      <span v-if="l.weeklyMs !== null" class="strip-aside">({{ fmt.duration(l.weeklyMs) }})</span>
     </span>
   </div>
 </template>
