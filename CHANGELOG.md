@@ -7,7 +7,8 @@ use it. Each release's notes are also its text on the releases page.
 
 - The new-task dialog has a small "Create more" switch. With it on, the
   dialog stays open after you create a task, ready for the next one in the
-  same project. The timer/to-do choice there is smaller and quieter now.
+  same project. The timer/to-do choice there is smaller and quieter now,
+  with a stopwatch beside "Timed" and a list beside "To-do".
 - With breaks switched off, "Stepped away" in the "You were away" dialog
   no longer shows a coffee cup, so it no longer looks like a break. The cup
   appears only for "Took a break".

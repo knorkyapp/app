@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ListTodo, Timer } from '@lucide/vue'
 import { TASK_TYPES, type TaskType } from '@/domain/taskTypes'
 
 // The kind of task being made: one labelled radio per type, shown as a
@@ -7,6 +8,9 @@ import { TASK_TYPES, type TaskType } from '@/domain/taskTypes'
 // smaller, no frame, the chosen type marked only by a soft fill.
 defineProps<{ name: string; label?: string; subtle?: boolean }>()
 const type = defineModel<TaskType>({ required: true })
+// Each type's icon sits beside its word, never in place of it. ListTodo is the
+// glyph a to-do card already shows in the task list.
+const ICONS = { timed: Timer, todo: ListTodo } as const satisfies Record<TaskType, unknown>
 </script>
 
 <template>
@@ -20,6 +24,7 @@ const type = defineModel<TaskType>({ required: true })
       :data-test="`task-type-${t}`"
     >
       <input v-model="type" type="radio" :name="name" :value="t" autocomplete="off" />
+      <component :is="ICONS[t]" class="icon" :size="subtle ? 12 : 14" aria-hidden="true" />
       {{ $t(`taskType.${t}`) }}
     </label>
   </fieldset>
@@ -39,12 +44,18 @@ const type = defineModel<TaskType>({ required: true })
 }
 .type {
   position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   padding: var(--space-1) var(--space-3);
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   color: var(--text-muted);
   font-size: 0.82rem;
   cursor: pointer;
+}
+.icon {
+  flex: none;
 }
 .type:hover {
   color: var(--text);
