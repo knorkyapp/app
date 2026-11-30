@@ -1,6 +1,6 @@
 import type { ClientGoal } from '@/domain/types'
 import { localDateKey } from './contributions'
-import { monthDays, weeklyTargetMinutes, type Range } from './workGoal'
+import { monthDays, monthRange, weeklyTargetMinutes, type Range } from './workGoal'
 
 const MS_PER_MIN = 60_000
 
@@ -24,6 +24,21 @@ function daysOf(week: Range): Date[] {
     days.push(new Date(d))
   }
   return days
+}
+
+/**
+ * The part of a week that lies in the month of `now`. A week over the month's
+ * edge (Mon 30 Nov – Sun 6 Dec) is only its days in this month (30 Nov): the
+ * month's goals count those alone, and the rest belongs to the next month.
+ */
+export function monthPartOfWeek(week: Range, now: Date): Range {
+  const month = monthRange(now)
+  return { fromMs: Math.max(week.fromMs, month.fromMs), toMs: Math.min(week.toMs, month.toMs) }
+}
+
+/** The time tracked on the days of a range, from per-day totals. */
+export function trackedOnDays(daily: ReadonlyMap<string, number>, range: Range): number {
+  return daysOf(range).reduce((sum, day) => sum + (daily.get(localDateKey(day)) ?? 0), 0)
 }
 
 /**
@@ -57,14 +72,16 @@ export function weekWorkingDays(
 /**
  * Each goal as a plain week: the month spread evenly over its weeks, whatever
  * the weeks before did. "By now" is that week's share of the working days
- * gone, today included.
+ * gone, today included. `share` is the part of a whole week that counts: a
+ * week cut at the month's edge with one working day of five asks a fifth.
  */
 export function plainWeekTargets(
   goals: ClientGoal[],
   days: { done: number; total: number },
+  share = 1,
 ): WeekTarget[] {
   return sortedBySize(goals).map((g) => {
-    const weeklyMs = weeklyTargetMinutes(g.minutes) * MS_PER_MIN
+    const weeklyMs = weeklyTargetMinutes(g.minutes) * MS_PER_MIN * share
     return {
       id: g.id,
       label: g.label,
