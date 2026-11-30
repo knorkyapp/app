@@ -1,7 +1,13 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import { defaultWorkingDays, monthDays, weekRange, weeklyTargetMinutes } from './workGoal'
-import { catchUpWeekTargets, plainWeekTargets, weekWorkingDays } from './weekCatchUp'
+import {
+  catchUpWeekTargets,
+  monthPartOfWeek,
+  plainWeekTargets,
+  trackedOnDays,
+  weekWorkingDays,
+} from './weekCatchUp'
 import type { ClientGoal } from '@/domain/types'
 
 const H = 3_600_000
@@ -106,5 +112,52 @@ describe('plainWeekTargets', () => {
 
   it('has no "by now" in a week without working days', () => {
     expect(plainWeekTargets([G100], { done: 0, total: 0 })[0].byNowMs).toBeNull()
+  })
+
+  it("asks only its share of a week cut at the month's edge", () => {
+    // one working day of the week's five is in this month
+    const [t] = plainWeekTargets([G100], { done: 1, total: 1 }, 1 / 5)
+    const weekly = weeklyTargetMinutes(6000) * 60_000
+    expect(t.weeklyMs).toBeCloseTo(weekly / 5)
+    expect(t.byNowMs).toBeCloseTo(weekly / 5)
+  })
+})
+
+describe('monthPartOfWeek', () => {
+  it('keeps a week inside the month whole', () => {
+    expect(monthPartOfWeek(week, WED)).toEqual(week)
+  })
+
+  it("ends a week at the month's last day", () => {
+    // Mon 30 Nov 2026: the week runs to Sun 6 Dec, the month ends on the 30th
+    const mon = new Date(2026, 10, 30, 10, 0)
+    const part = monthPartOfWeek(weekRange(mon, 'monday'), mon)
+    expect(part).toEqual({
+      fromMs: new Date(2026, 10, 30).getTime(),
+      toMs: new Date(2026, 11, 1).getTime(),
+    })
+  })
+
+  it("starts a week at the month's first day", () => {
+    // Wed 2 Dec 2026: the week began on Mon 30 Nov
+    const wed = new Date(2026, 11, 2, 10, 0)
+    expect(monthPartOfWeek(weekRange(wed, 'monday'), wed).fromMs).toBe(
+      new Date(2026, 11, 1).getTime(),
+    )
+  })
+})
+
+describe('trackedOnDays', () => {
+  it('adds up the days of the range only', () => {
+    const daily = new Map([
+      ['2026-11-29', 5 * H],
+      ['2026-11-30', 3 * H],
+      ['2026-12-01', 4 * H],
+    ])
+    const range = {
+      fromMs: new Date(2026, 10, 30).getTime(),
+      toMs: new Date(2026, 11, 1).getTime(),
+    }
+    expect(trackedOnDays(daily, range)).toBe(3 * H)
   })
 })
