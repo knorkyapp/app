@@ -5,6 +5,11 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+- The week on the work-goal card makes sense again when the week runs into
+  the next month. It now counts only the days of this month: on Monday 30
+  November it shows that day alone, its time and its share of the goal.
+  On the catch-up bar, a goal the month already meets shows no number in
+  brackets.
 - The new-task dialog has a small "Create more" switch. With it on, the
   dialog stays open after you create a task, ready for the next one in the
   same project. The timer/to-do choice there is smaller and quieter now,

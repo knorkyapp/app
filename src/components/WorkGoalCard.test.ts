@@ -33,6 +33,10 @@ function mountCard(props: {
 }
 
 beforeEach(() => {
+  // a week inside one month (Tue 2026-09-15), so no test lands on a week the
+  // month's edge cuts; those have their own block and their own day
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 8, 15, 9, 0, 0))
   pinia = createPinia()
   setActivePinia(pinia)
   // most of these describe the plain week; the catch-up bar has its own block
@@ -635,6 +639,52 @@ describe('WorkGoalCard', () => {
       await btn.trigger('click')
       expect(w.emitted('toggle')).toHaveLength(1)
     })
+  })
+})
+
+afterEach(() => vi.useRealTimers())
+
+describe("WorkGoalCard on a week cut by the month's edge", () => {
+  // Mon 2026-11-30: the week runs to Sun 6 Dec, but only the 30th is in
+  // November. 60 h a month, 62 h done: 3 h of it today, 5 h on Sunday the 29th
+  // (last week), and 2 h already booked on 1 Dec would be December's.
+  const props = {
+    goals: [goal(3600, 'Min'), goal(4800, 'Perfect')],
+    weekMs: 5 * H,
+    monthMs: 62 * H,
+    daily: new Map([
+      ['2026-11-29', 5 * H],
+      ['2026-11-30', 3 * H],
+      ['2026-12-01', 2 * H],
+    ]),
+  }
+  beforeEach(() => vi.setSystemTime(new Date(2026, 10, 30, 15, 0, 0)))
+
+  it('shows only the days of the week in this month, and their time', () => {
+    const w = mountCard(props)
+    expect(w.find('[data-test="goal-week-range"]').text()).toMatch(/30/)
+    expect(w.find('[data-test="goal-week-range"]').text()).not.toMatch(/6/)
+    expect(w.find('[data-test="goal-week-total"]').text()).toBe(formatHoursMinutes(3 * H))
+  })
+
+  it('asks the plain week only its share of a whole week', () => {
+    // one working day of the week's five is November's
+    const w = mountCard(props)
+    const line = w.find('[data-test="goal-remaining-g3600"]').text()
+    const weeklyMin = (3600 / (52 / 12) / 5) * MIN
+    expect(line).toContain(`(${formatHoursMinutes(weeklyMin)})`)
+  })
+
+  it('gives a goal the month already meets no target in brackets on the catch-up bar', () => {
+    useSettingsStore().workGoalBar = 'catchUp'
+    const w = mountCard(props)
+    const met = w.find('[data-test="goal-remaining-g3600"]').text()
+    expect(met).toContain('Min reached')
+    expect(met).not.toContain('(')
+    // Perfect still lacks 18 h, all of it due by tonight
+    expect(w.find('[data-test="goal-remaining-g4800"]').text()).toContain(
+      `+${formatHoursMinutes(18 * H)}`,
+    )
   })
 })
 
