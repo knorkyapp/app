@@ -18,6 +18,12 @@ export interface StatusFlash {
 export const useUiStore = defineStore('ui', () => {
   const searchOpen = ref(false)
   const addTaskOpen = ref(false)
+  /**
+   * "Create more" in the new-task dialog: after a create, the dialog stays
+   * open and empty for the next one. Kept while the app runs, so a batch of
+   * tasks needs the switch only once.
+   */
+  const createMoreTasks = ref(false)
   /** The keyboard shortcuts list. */
   const shortcutsOpen = ref(false)
   /** rendered prefix of an in-flight chord, shown in the status bar */
@@ -110,6 +116,7 @@ export const useUiStore = defineStore('ui', () => {
   return {
     searchOpen,
     addTaskOpen,
+    createMoreTasks,
     shortcutsOpen,
     openShortcuts,
     closeShortcuts,

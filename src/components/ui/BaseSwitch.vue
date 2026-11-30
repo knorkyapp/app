@@ -4,12 +4,19 @@ import { SwitchRoot, SwitchThumb } from 'reka-ui'
 // An on/off setting: a reka switch, big enough to hit with a thumb. Inside
 // a <label> (SettingRow), a click on the label's text flips it too. Its
 // `data-test`, `aria-label` and the like land on the switch itself.
+// `size="sm"` is a small one for a side option next to a main action.
 const on = defineModel<boolean>({ required: true })
-defineProps<{ disabled?: boolean; name?: string }>()
+defineProps<{ disabled?: boolean; name?: string; size?: 'md' | 'sm' }>()
 </script>
 
 <template>
-  <SwitchRoot v-model="on" class="base-switch" :disabled="disabled" :name="name">
+  <SwitchRoot
+    v-model="on"
+    class="base-switch"
+    :class="{ sm: size === 'sm' }"
+    :disabled="disabled"
+    :name="name"
+  >
     <SwitchThumb class="thumb" />
   </SwitchRoot>
 </template>
@@ -57,6 +64,18 @@ defineProps<{ disabled?: boolean; name?: string }>()
 }
 .thumb[data-state='checked'] {
   transform: translateX(20px);
+}
+/* 28 × 16; the tap area above still reaches 10px past top and bottom */
+.base-switch.sm {
+  width: 28px;
+  height: 16px;
+}
+.base-switch.sm .thumb {
+  width: 12px;
+  height: 12px;
+}
+.base-switch.sm .thumb[data-state='checked'] {
+  transform: translateX(12px);
 }
 @media (prefers-reduced-motion: reduce) {
   .base-switch,
