@@ -5,6 +5,10 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+- With breaks switched off, "Stepped away" in the "You were away" dialog
+  no longer shows a coffee cup, so it no longer looks like a break. The cup
+  appears only for "Took a break".
+
 ## 0.10.0 — 2026-11-25
 
 - The dashboard has the workspace, client and project boxes of Reports: pick

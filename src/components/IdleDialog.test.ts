@@ -77,6 +77,22 @@ describe('IdleDialog', () => {
     expect(results(wrapper)[1]).toBe('20m is not counted. The timer runs on from now.')
   })
 
+  // the coffee cup means a break; without breaks it would promise one
+  const awayIcon = (w: ReturnType<typeof mountAttached>) =>
+    w.find('[data-test="idle-away"] svg').classes().join(' ')
+
+  it('shows "stepped away" without the coffee cup while breaks are off', () => {
+    const wrapper = mount(IdleDialog, { props: coffee })
+    expect(awayIcon(wrapper)).not.toMatch(/coffee/)
+    expect(awayIcon(wrapper)).toMatch(/timer-reset/)
+  })
+
+  it('shows "took a break" with the coffee cup while breaks are on', () => {
+    withBreaks()
+    const wrapper = mount(IdleDialog, { props: coffee })
+    expect(awayIcon(wrapper)).toMatch(/coffee/)
+  })
+
   it('says how much time "did not work" leaves uncounted', () => {
     const wrapper = mount(IdleDialog, { props: overnight })
     expect(wrapper.find('[data-test="idle-notWorking"] [data-test="idle-result"]').text()).toBe(
