@@ -1,3 +1,4 @@
+import { useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useLinkRefusal } from './useLinkRefusal'
 import { useTasksStore } from '@/stores/tasks'
@@ -92,4 +93,22 @@ export function useCreateTask(leave: () => void = () => {}) {
   }
 
   return { createTask }
+}
+
+/**
+ * The handler a host of the new-task dialog wires to its `create`: creates,
+ * then closes the dialog, or with "Create more" on keeps it open, empty for
+ * the next task. The host gives the dialog `ref="taskModal"`. `reload`
+ * refreshes what the host shows.
+ */
+export function useNewTaskDialog(close: () => void, reload: () => Promise<unknown>) {
+  const { createTask } = useCreateTask(close)
+  const taskModal = useTemplateRef<{ startNext: () => void }>('taskModal')
+  async function onCreate(payload: NewTaskPayload, { more }: { more: boolean }) {
+    if (!(await createTask(payload))) return // the toast said why; keep the dialog
+    if (more) taskModal.value?.startNext()
+    else close()
+    await reload()
+  }
+  return { onCreate }
 }

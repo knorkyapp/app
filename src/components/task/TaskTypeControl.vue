@@ -3,12 +3,14 @@ import { TASK_TYPES, type TaskType } from '@/domain/taskTypes'
 
 // The kind of task being made: one labelled radio per type, shown as a
 // segmented control. It lists TASK_TYPES, so a new type needs only its label.
-defineProps<{ name: string; label?: string }>()
+// `subtle` is the quiet version beside a main action (the new-task dialog):
+// smaller, no frame, the chosen type marked only by a soft fill.
+defineProps<{ name: string; label?: string; subtle?: boolean }>()
 const type = defineModel<TaskType>({ required: true })
 </script>
 
 <template>
-  <fieldset class="types" data-test="task-type">
+  <fieldset class="types" :class="{ subtle }" data-test="task-type">
     <legend class="sr-only">{{ label ?? $t('task.typeLabel') }}</legend>
     <label
       v-for="t in TASK_TYPES"
@@ -51,6 +53,20 @@ const type = defineModel<TaskType>({ required: true })
   background: var(--surface);
   border-color: var(--border);
   color: var(--text);
+}
+.subtle {
+  gap: 2px;
+  padding: 0;
+  background: none;
+  border: none;
+}
+.subtle .type {
+  padding: 2px var(--space-2);
+  font-size: 0.72rem;
+}
+.subtle .type.active {
+  background: var(--bg);
+  border-color: transparent;
 }
 .type:has(input:focus-visible) {
   outline: 2px solid var(--primary);
