@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Briefcase, Coffee, Square } from '@lucide/vue'
+import { Briefcase, Coffee, Square, TimerReset } from '@lucide/vue'
 import { DialogTitle } from 'reka-ui'
 import AppDialog from '@/components/ui/AppDialog.vue'
 import { useFormat } from '@/composables/useFormat'
@@ -63,7 +63,9 @@ const suggested = computed<Answer>(() =>
 
 // Each answer has its own icon and colour, so they read apart at a glance;
 // "didn't work" is a square, as a stop is everywhere in the app. "Stepped away"
-// becomes "took a break" with breaks switched on, as it then saves one.
+// becomes "took a break" with breaks switched on, as it then saves one; only
+// then does it get the coffee cup, which would otherwise promise a break.
+// Without breaks it is a timer with a reset arrow: the away time is dropped.
 const answers = computed(() => {
   const named = { duration: awayLabel.value, time: fmt.time(props.idleStartIso) }
   const breaks = settings.breaksEnabled
@@ -76,7 +78,7 @@ const answers = computed(() => {
     },
     {
       id: 'away',
-      icon: Coffee,
+      icon: breaks ? Coffee : TimerReset,
       label: t(breaks ? 'idle.took' : 'idle.wasAway'),
       result: t(breaks ? 'idle.breakResult' : 'idle.awayResult', named, timers.value),
     },
