@@ -7,6 +7,12 @@ const log = createLogger('share-page')
 /** How often the open page asks again, for "working now". */
 export const REFRESH_MS = 60_000
 
+/** One issue linked to a task: its name, and its web address when it has one. */
+export interface ShareIssue {
+  identifier: string
+  url?: string
+}
+
 /** One month of the client's time. Tasks, amounts and goals only when the link shows them. */
 export interface ShareReport {
   month: string
@@ -18,7 +24,9 @@ export interface ShareReport {
   tasks?: {
     task: string
     project: string
+    /** The first issue's name; `issues` has them all (a server before it sends only this). */
     identifier: string | null
+    issues?: ShareIssue[]
     tracked_ms: number
     amount_cents?: number
   }[]
@@ -34,6 +42,18 @@ export interface ShareView {
 }
 
 export type SharePageState = 'loading' | 'ready' | 'gone' | 'failed'
+
+/**
+ * A task row's issues: all of them when the server sends them, else the one
+ * name an older server sends. An address that is not http or https is
+ * dropped, so the page never makes a link of a script.
+ */
+export function issuesOf(row: { identifier: string | null; issues?: ShareIssue[] }): ShareIssue[] {
+  const all = row.issues ?? (row.identifier ? [{ identifier: row.identifier }] : [])
+  return all.map(({ identifier, url }) =>
+    url && /^https?:\/\//i.test(url.trim()) ? { identifier, url } : { identifier },
+  )
+}
 
 /** The month before or after `month`, written YYYY-MM. */
 export function stepMonth(month: string, by: number): string {

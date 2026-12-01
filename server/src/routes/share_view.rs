@@ -6,7 +6,9 @@
 //! a new column cannot leak by accident. Notes, tags, rates, ids and the
 //! link's label are not in them. Only the link's sections are read and sent:
 //! `working_now` for "working", and `report` for "month" or "goals", with its
-//! tasks only for "month", amounts only when the link shows them too, and
+//! tasks only for "month" (each with its linked issues: their identifier and
+//! web address, an address only when it is http or https), amounts only when
+//! the link shows them too, and
 //! goals only for "goals". A link with neither "month" nor "goals" ignores
 //! `month`.
 //!
@@ -17,6 +19,7 @@
 //! token it sends; `400` for a month outside what the link shows. Every
 //! answer says `Cache-Control: no-store` and `X-Robots-Tag: noindex`.
 
+use std::collections::HashMap;
 use std::net::SocketAddr;
 
 use axum::extract::{ConnectInfo, Query, State};
@@ -82,10 +85,49 @@ struct Report {
 struct ViewTask {
     task: String,
     project: String,
+    /// The first linked issue's identifier; `issues` has them all.
     identifier: Option<String>,
+    /// Every issue linked to the task, in the order they were linked.
+    issues: Vec<ViewIssue>,
     tracked_ms: i64,
     #[serde(skip_serializing_if = "Option::is_none")]
     amount_cents: Option<i64>,
+}
+
+/// One linked issue: what the tracker calls it, and where it opens.
+#[derive(Debug, Serialize, PartialEq)]
+struct ViewIssue {
+    identifier: String,
+    /// Only an http or https address: the page makes it a link.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    url: Option<String>,
+}
+
+/// A link row as the page shows it: its identifier, else the tracker's own
+/// id; its address only when it is a web address. `None` when it has no name
+/// at all.
+fn view_issue(link: reads::LinkRow) -> Option<ViewIssue> {
+    let identifier = link
+        .identifier
+        .filter(|i| !i.trim().is_empty())
+        .or_else(|| Some(link.external_id).filter(|i| !i.trim().is_empty()))?;
+    let url = link.url.filter(|u| {
+        let lower = u.trim_start().to_ascii_lowercase();
+        lower.starts_with("https://") || lower.starts_with("http://")
+    });
+    Some(ViewIssue { identifier, url })
+}
+
+/// Each task's issues, by task id.
+fn issues_by_task(links: Vec<reads::LinkRow>) -> HashMap<String, Vec<ViewIssue>> {
+    let mut by_task: HashMap<String, Vec<ViewIssue>> = HashMap::new();
+    for link in links {
+        let task = link.task_id.clone();
+        if let Some(issue) = view_issue(link) {
+            by_task.entry(task).or_default().push(issue);
+        }
+    }
+    by_task
 }
 
 #[derive(Debug, Serialize)]
@@ -153,6 +195,7 @@ fn months(
 /// The report of `month`, with only what `choices` shows.
 fn report_of(
     month_report: Option<ClientMonth>,
+    mut issues: HashMap<String, Vec<ViewIssue>>,
     goals: Option<Vec<ViewGoal>>,
     choices: &Choices,
     (month, first, last): (NaiveDate, NaiveDate, NaiveDate),
@@ -167,6 +210,7 @@ fn report_of(
     let tasks = tasks
         .into_iter()
         .map(|t| ViewTask {
+            issues: issues.remove(&t.task_id).unwrap_or_default(),
             task: t.task,
             project: t.project,
             identifier: t.identifier,
@@ -301,6 +345,14 @@ async fn load_report(
         return Ok(None);
     };
     let month_report = earnings::client_month(pool, user, client_id, month, tz).await?;
+    // the tasks' issues are read only when the link shows the tasks
+    let issues = match &month_report {
+        Some(r) if choices.shows(Section::Month) => {
+            let ids: Vec<String> = r.tasks.iter().map(|t| t.task_id.clone()).collect();
+            issues_by_task(reads::links(pool, user, &ids).await?)
+        }
+        _ => HashMap::new(),
+    };
     let goals = if choices.shows(Section::Goals) {
         let rows = reads::goals_by_client(pool, user, Some(client_id)).await?;
         Some(
@@ -316,6 +368,7 @@ async fn load_report(
     };
     Ok(Some(report_of(
         month_report,
+        issues,
         goals,
         choices,
         (month, start, last),
@@ -367,6 +420,52 @@ mod tests {
         assert_eq!(months(Some("2026-06"), first(7), now, Berlin), None);
         assert_eq!(months(Some("2026-10"), first(7), now, Berlin), None);
         assert_eq!(months(Some("nonsense"), first(7), now, Berlin), None);
+    }
+
+    fn link(identifier: Option<&str>, external_id: &str, url: Option<&str>) -> reads::LinkRow {
+        reads::LinkRow {
+            task_id: "t1".into(),
+            source: "linear".into(),
+            external_id: external_id.into(),
+            identifier: identifier.map(Into::into),
+            url: url.map(Into::into),
+            status: None,
+            status_name: None,
+        }
+    }
+
+    #[test]
+    fn an_issue_keeps_a_web_address_and_drops_any_other() {
+        let web = view_issue(link(
+            Some("ENG-1"),
+            "u-1",
+            Some("https://linear.app/x/issue/ENG-1"),
+        ));
+        assert_eq!(
+            web,
+            Some(ViewIssue {
+                identifier: "ENG-1".into(),
+                url: Some("https://linear.app/x/issue/ENG-1".into()),
+            })
+        );
+        for bad in [
+            "javascript:alert(1)",
+            " JavaScript:alert(1)",
+            "data:text/html,x",
+            "ftp://x",
+        ] {
+            let issue = view_issue(link(Some("ENG-1"), "u-1", Some(bad))).unwrap();
+            assert_eq!(issue.url, None, "{bad} was kept");
+        }
+    }
+
+    #[test]
+    fn an_issue_without_an_identifier_is_named_by_the_trackers_id() {
+        assert_eq!(
+            view_issue(link(None, "u-1", None)).unwrap().identifier,
+            "u-1"
+        );
+        assert_eq!(view_issue(link(Some(" "), " ", None)), None);
     }
 
     #[test]
