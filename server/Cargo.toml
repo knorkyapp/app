@@ -46,4 +46,4 @@ zeroize = "1.9.0"
 sync-api = { path = ".", features = ["test-support"] }
 # Checks the dashboard's widget fixtures against the schema the app exports
 # (tests/widget_schema.rs). No remote references, so no HTTP resolver.
-jsonschema = { version = "0.62.0", default-features = false }
+jsonschema = { version = "0.63.2", default-features = false }
