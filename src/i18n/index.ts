@@ -331,6 +331,7 @@ const en = {
     noGoals: 'No monthly goals are set.',
     footer: 'Read-only view, made with {app}.',
     homepage: '{app} website',
+    issueLink: '{id}, opens in a new tab',
     guest: {
       hello: 'Hello {name}',
       people: 'Invited to this project',
@@ -2416,6 +2417,7 @@ const de: typeof en = {
     noGoals: 'Es sind keine Monatsziele festgelegt.',
     footer: 'Nur zum Ansehen, erstellt mit {app}.',
     homepage: 'Website von {app}',
+    issueLink: '{id}, öffnet in neuem Tab',
     guest: {
       hello: 'Hallo {name}',
       people: 'Zu diesem Projekt eingeladen',
