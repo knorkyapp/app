@@ -8,6 +8,7 @@ import InvoiceLinesTable from './InvoiceLinesTable.vue'
 import InvoiceDateField from './InvoiceDateField.vue'
 import type { ProviderId } from '@/integrations/invoicing/types'
 import InvoiceProviderChoice from './InvoiceProviderChoice.vue'
+import InvoiceSendProgress from './InvoiceSendProgress.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 
 // One client's month as a draft invoice in an invoicing tool: what blocks it, the lines
@@ -33,6 +34,7 @@ const {
   previous,
   deletedOn,
   busy,
+  phase,
   invoiceDate,
   sendError,
   sentInvoiceId,
@@ -128,10 +130,10 @@ const {
       </p>
 
       <InvoiceProviderChoice
-        v-if="available.length > 1 && !finished"
+        v-if="!finished"
         v-model="chosen"
         :providers="available"
-        :selected="provider.id"
+        :selected="provider"
         :disabled="busy"
       />
 
@@ -213,9 +215,16 @@ const {
           :disabled="!canSend"
           @click="send"
         >
-          {{ busy ? $t('invoice.sending') : $t('invoice.createDraft') }}
+          {{ busy ? $t('invoice.sending') : $t('invoice.createDraftIn', named) }}
         </BaseButton>
       </footer>
+
+      <InvoiceSendProgress
+        v-if="busy && phase"
+        :provider="provider.name"
+        :phase="phase"
+        :lines="prepared.draft.lines.length"
+      />
     </template>
   </div>
 </template>
