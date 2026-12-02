@@ -100,6 +100,18 @@ export const INVOICE_STATES = [
     reset: [{ ...SEND_ERROR, value: null }],
   },
   {
+    // the progress dialog, while the draft is on its way
+    name: 'invoice: sending',
+    set: [
+      { target: FORM, key: 'phase', value: 'creating' },
+      { target: FORM, key: 'busy', value: true },
+    ],
+    reset: [
+      { target: FORM, key: 'busy', value: false },
+      { target: FORM, key: 'phase', value: null },
+    ],
+  },
+  {
     name: 'invoice: sent',
     set: [{ target: FORM, key: 'sentInvoiceId', value: 'audit-invoice' }],
     reset: [{ target: FORM, key: 'sentInvoiceId', value: null }],
