@@ -133,6 +133,11 @@ impl Share {
                 running(12, &live, &device),
                 running(13, &other_live, &device),
                 put(14, "client_goals", &new_id("goal"), json!({"client_id": client, "label": "Minimum", "minutes": 600, "created_at": T, "updated_at": T})),
+                // two issues on one task, in the order they were linked, and
+                // one whose address is not a web address
+                put(15, "task_links", &format!("{task}:linear:u-1"), json!({"task_id": task, "source": "linear", "external_id": "u-1", "identifier": "ENG-1", "url": "https://linear.app/x/issue/ENG-1", "linked_at": T})),
+                put(16, "task_links", &format!("{task}:github:o/site#42"), json!({"task_id": task, "source": "github", "external_id": "o/site#42", "identifier": "site#42", "url": "https://github.com/o/site/pull/42", "linked_at": "2020-01-02T08:00:00.000Z"})),
+                put(17, "task_links", &format!("{task}:linear:u-2"), json!({"task_id": task, "source": "linear", "external_id": "u-2", "identifier": "ENG-2", "url": "javascript:alert(1)", "linked_at": "2020-01-03T08:00:00.000Z"})),
             ]),
         )
         .await;
@@ -265,6 +270,18 @@ async fn the_page_shows_that_clients_work_and_nothing_private() {
     assert_eq!(report["tasks"][0]["task"], "Build page");
     assert_eq!(report["tasks"][0]["project"], "Website");
     assert_eq!(report["tasks"][0]["tracked_ms"], 2 * H);
+    assert_eq!(
+        report["tasks"][0]["issues"],
+        json!([
+            {"identifier": "ENG-1", "url": "https://linear.app/x/issue/ENG-1"},
+            {"identifier": "site#42", "url": "https://github.com/o/site/pull/42"},
+            {"identifier": "ENG-2"},
+        ])
+    );
+    assert!(
+        !text.contains("javascript:"),
+        "a script address reached the page: {text}"
+    );
     assert_eq!(
         report["goals"],
         json!([{"label": "Minimum", "minutes": 600}])
