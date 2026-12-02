@@ -1707,8 +1707,17 @@ const en = {
     /** a line's hours and rate, under its task on a phone */
     lineCalc: '{hours} h × {rate}',
     netTotal: 'Net total',
-    createDraft: 'Create draft',
+    createDraftIn: 'Create draft in {provider}',
     sending: 'Sending…',
+    via: 'The draft invoice is created in {provider}.',
+    progress: {
+      title: 'Creating the draft in {provider}',
+      keepOpen: 'This can take a few seconds. Keep this window open.',
+      creating:
+        'Sending the invoice to {provider} | Sending {count} line to {provider} | Sending {count} lines to {provider}',
+      recording: `Noting it in ${APP_NAME}`,
+      slow: '{provider} is taking longer than usual. The invoice is still on its way; please wait.',
+    },
     sent: 'Draft created in {provider}.',
     recordedFailed: `The invoice was created in {provider}, but ${APP_NAME} could not record it locally. It exists — check {provider} before creating another one, since the "already invoiced" warning will not appear for this month.`,
     createdUnverifiable: `The invoice was created in {provider}, but ${APP_NAME} could not read the response and cannot say which one it is. Check {provider} before creating another one.`,
@@ -3811,8 +3820,17 @@ const de: typeof en = {
     lineNet: 'Netto',
     lineCalc: '{hours} Std. × {rate}',
     netTotal: 'Nettosumme',
-    createDraft: 'Entwurf erstellen',
+    createDraftIn: 'Entwurf in {provider} erstellen',
     sending: 'Wird gesendet…',
+    via: 'Der Rechnungsentwurf wird in {provider} erstellt.',
+    progress: {
+      title: 'Entwurf wird in {provider} erstellt',
+      keepOpen: 'Das kann einige Sekunden dauern. Bitte dieses Fenster offen lassen.',
+      creating:
+        'Rechnung wird an {provider} gesendet | {count} Position wird an {provider} gesendet | {count} Positionen werden an {provider} gesendet',
+      recording: `Wird in ${APP_NAME} vermerkt`,
+      slow: '{provider} braucht länger als sonst. Die Rechnung ist noch unterwegs, bitte warten.',
+    },
     sent: 'Entwurf in {provider} erstellt.',
     recordedFailed:
       'Die Rechnung wurde in {provider} erstellt, konnte aber lokal nicht erfasst werden. Sie existiert — vor einer erneuten Erstellung in {provider} prüfen, denn der Hinweis „bereits abgerechnet“ erscheint für diesen Monat nicht.',

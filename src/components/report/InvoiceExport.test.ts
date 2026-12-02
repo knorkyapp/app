@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises, mount } from '@vue/test-utils'
 import InvoiceExport from './InvoiceExport.vue'
@@ -6,6 +6,8 @@ import { dayIso, todayKey } from '@/utils/report/toInvoiceDraft'
 import { InvoiceApiError } from '@/integrations/invoicing/types'
 import { SecretUnavailableError } from '@/integrations/secrets'
 import type { Client } from '@/domain/types'
+import { SLOW_SEND_MS } from '@/composables/useInvoiceSend'
+import { cleanUpAfterEach, pressEscape } from '@/components/ui/dialogTesting'
 import type { ClientReport } from '@/utils/monthReport'
 
 const getSecret = vi.fn()
@@ -130,9 +132,12 @@ const mountExport = (props: Record<string, unknown> = {}) =>
   mount(InvoiceExport, {
     props: { report: report(), client: client(), monthKey: '2026-09', ...props },
     global: { stubs: { RouterLink: true } },
+    // the send's progress dialog finds its title by id in the page
+    attachTo: document.body,
   })
 
 describe('InvoiceExport', () => {
+  cleanUpAfterEach()
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
@@ -788,5 +793,83 @@ describe('InvoiceExport, the tool of a send', () => {
     expect(record).toHaveBeenCalledWith(
       expect.objectContaining({ provider: 'easybill', externalId: 'eb-7' }),
     )
+  })
+
+  describe('naming the tool and showing the send', () => {
+    // the progress dialog sits at the page's end, outside the component
+    const progress = () => document.body.querySelector('[data-test="invoice-progress"]')
+    const mountOnPage = () => mountExport()
+    afterEach(() => vi.useRealTimers())
+
+    it('says before the send that the draft is made in Lexware', async () => {
+      const wrapper = mountExport()
+      await flushPromises()
+      expect(wrapper.find('[data-test="invoice-via"]').text()).toContain('Lexware Office')
+      expect(wrapper.find('[data-test="invoice-send"]').text()).toContain('Lexware Office')
+    })
+
+    it('shows the steps in a dialog while the invoice is on its way, and closes it after', async () => {
+      let created!: (v: { id: string; resourceUri: string }) => void
+      createDraftInvoice.mockReturnValue(new Promise((resolve) => (created = resolve)))
+      let recorded!: (v: unknown) => void
+      record.mockReturnValue(new Promise((resolve) => (recorded = resolve)))
+      const wrapper = mountOnPage()
+      await flushPromises()
+      expect(progress()).toBeNull()
+
+      await wrapper.find('[data-test="invoice-send"]').trigger('click')
+      await flushPromises()
+      expect(progress()?.getAttribute('data-phase')).toBe('creating')
+      expect(progress()?.textContent).toContain('Lexware Office')
+      expect(progress()?.textContent).toContain('1 line')
+
+      created({ id: 'inv-1', resourceUri: 'x' })
+      await flushPromises()
+      expect(progress()?.getAttribute('data-phase')).toBe('recording')
+
+      recorded({ externalId: 'inv-1' })
+      await flushPromises()
+      expect(progress()).toBeNull()
+      expect(wrapper.find('[data-test="invoice-sent"]').exists()).toBe(true)
+    })
+
+    it('closes the dialog on a failed send, so the error can be read', async () => {
+      let refuse!: (e: unknown) => void
+      createDraftInvoice.mockReturnValue(new Promise((_, reject) => (refuse = reject)))
+      const wrapper = mountOnPage()
+      await flushPromises()
+      await wrapper.find('[data-test="invoice-send"]').trigger('click')
+      await flushPromises()
+      expect(progress()).not.toBeNull()
+
+      refuse(new InvoiceApiError('server', 'down', 503))
+      await flushPromises()
+      expect(progress()).toBeNull()
+      expect(wrapper.find('[data-test="invoice-error"]').exists()).toBe(true)
+    })
+
+    it('stays open on Escape: a send cannot be called back', async () => {
+      createDraftInvoice.mockReturnValue(new Promise(() => {}))
+      const wrapper = mountOnPage()
+      await flushPromises()
+      await wrapper.find('[data-test="invoice-send"]').trigger('click')
+      await flushPromises()
+      pressEscape(progress()!)
+      await flushPromises()
+      expect(progress()).not.toBeNull()
+    })
+
+    it('says so when the tool is slow', async () => {
+      createDraftInvoice.mockReturnValue(new Promise(() => {}))
+      const wrapper = mountOnPage()
+      await flushPromises()
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      await wrapper.find('[data-test="invoice-send"]').trigger('click')
+      await flushPromises()
+      const slow = () => document.body.querySelector('[data-test="invoice-progress-slow"]')
+      expect(slow()).toBeNull()
+      await vi.advanceTimersByTimeAsync(SLOW_SEND_MS)
+      expect(slow()?.textContent).toContain('Lexware Office')
+    })
   })
 })

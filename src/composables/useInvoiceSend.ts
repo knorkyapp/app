@@ -13,6 +13,12 @@ import { describeSendError, type SendError } from '@/utils/report/invoiceSendErr
 /** What a send records, besides the tool and the id it answers with. */
 export type SendRecord = Omit<NewInvoiceExport, 'provider' | 'externalId'>
 
+/** `creating`: the tool is making the draft; `recording`: it did, and we note it. */
+export type SendPhase = 'creating' | 'recording'
+
+/** After this long, the progress dialog says the tool is slow and asks to wait. */
+export const SLOW_SEND_MS = 10_000
+
 /**
  * Sending one draft to an invoicing tool and recording that it went: the
  * state of the last send, and the send itself.
@@ -22,6 +28,8 @@ export function useInvoiceSend(provider: Readonly<Ref<InvoiceProvider>>) {
   const exports = useInvoiceExportsStore()
 
   const busy = ref(false)
+  /** The step a running send is on: the tool making the draft, then our record of it. */
+  const phase = ref<SendPhase | null>(null)
   /** The last send's failure, translated, with the tool's own explanation. */
   const sendError = ref<SendError | null>(null)
   const sentInvoiceId = ref<string | null>(null)
@@ -52,6 +60,7 @@ export function useInvoiceSend(provider: Readonly<Ref<InvoiceProvider>>) {
     // which tool `provider` names, and the invoice must be recorded where it went.
     const tool = provider.value
     busy.value = true
+    phase.value = 'creating'
     sendError.value = null
     recordFailed.value = false
 
@@ -72,6 +81,7 @@ export function useInvoiceSend(provider: Readonly<Ref<InvoiceProvider>>) {
         sendError.value = describeSendError(err, t, tool.name)
       }
       busy.value = false
+      phase.value = null
       return
     }
 
@@ -79,6 +89,7 @@ export function useInvoiceSend(provider: Readonly<Ref<InvoiceProvider>>) {
       // Recorded only after the tool accepted it and returned an id: a failed
       // send must leave no trace, or the "already invoiced" warning would be
       // raised by an invoice that does not exist.
+      phase.value = 'recording'
       await exports.record({ ...record, provider: tool.id, externalId: created.id })
     } catch {
       // The invoice is real regardless: it must not be sent again, so the send
@@ -89,8 +100,9 @@ export function useInvoiceSend(provider: Readonly<Ref<InvoiceProvider>>) {
       sentInvoiceId.value = created.id
       sentTo.value = tool
       busy.value = false
+      phase.value = null
     }
   }
 
-  return { busy, sendError, sentInvoiceId, sentTo, recordFailed, createdUnverifiable, send }
+  return { busy, phase, sendError, sentInvoiceId, sentTo, recordFailed, createdUnverifiable, send }
 }
