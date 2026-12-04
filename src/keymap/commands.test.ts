@@ -62,6 +62,7 @@ describe('createCommands', () => {
         'nav.issues',
         'nav.myDay',
         'nav.dashboard',
+        'nav.dayReview',
         'nav.settings',
         'nav.tasks',
         'nav.workspaces',
@@ -180,6 +181,14 @@ describe('createCommands', () => {
     const d = deps()
     createCommands(d).get('nav.issues')!.run()
     expect(d.togglePanel).toHaveBeenCalledWith('issues')
+  })
+
+  it('toggles the day review panel, on desktop and web', () => {
+    const d = deps({ desktop: false })
+    const command = createCommands(d).get('nav.dayReview')!
+    expect(command.desktopOnly).toBeFalsy()
+    command.run()
+    expect(d.togglePanel).toHaveBeenCalledWith('day-review')
   })
 
   it('offers the AI chat once the account has it and it is on, on the web too', () => {

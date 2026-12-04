@@ -3,13 +3,14 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ChevronLeft, ChevronRight } from '@lucide/vue'
 import { formatClockHM } from '@/utils/duration'
-import { stepMonth, type ShareReport } from './useSharePage'
+import { issuesOf, stepMonth, type ShareReport } from './useSharePage'
 import BaseButton from '@/components/ui/BaseButton.vue'
 
 // The month on the share page: its tasks and time when the link shows the
 // month, its goals when the link shows goals, and the way to other months.
 // Rows are keyed by place: two tasks or goals may well read the same, and
-// nothing in a row has state.
+// nothing in a row has state. A task's linked issues are links to the ticket,
+// each opening in a new tab.
 const props = defineProps<{ report: ShareReport }>()
 const emit = defineEmits<{ go: [month: string] }>()
 const { t, locale } = useI18n()
@@ -84,7 +85,19 @@ function go(by: number): void {
             <td>
               {{ row.task }}
               <span class="muted detail">
-                <template v-if="row.identifier">{{ row.identifier }} · </template>
+                <template v-for="(issue, j) in issuesOf(row)" :key="j">
+                  <a
+                    v-if="issue.url"
+                    class="issue"
+                    :href="issue.url"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-test="share-issue"
+                    :aria-label="$t('share.issueLink', { id: issue.identifier })"
+                    :title="$t('share.issueLink', { id: issue.identifier })"
+                    >{{ issue.identifier }}</a
+                  ><span v-else data-test="share-issue">{{ issue.identifier }}</span> ·
+                </template>
                 {{ row.project }}
               </span>
             </td>
@@ -184,6 +197,14 @@ h2 {
 .detail {
   display: block;
   font-size: 0.8rem;
+}
+.issue {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.issue:hover {
+  color: var(--text);
 }
 .goal-text {
   display: flex;

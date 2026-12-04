@@ -6,6 +6,7 @@ import { __resetIsPhone, PHONE_MAX_WIDTH } from '@/composables/useIsPhone'
 import { drag } from '@/composables/testing/pointer'
 import TaskCard from './TaskCard.vue'
 import type { Tag, Task } from '@/domain/types'
+import type { TaskLink } from '@/storage/Repository'
 import { localDay } from '@/utils/dueDate'
 
 beforeEach(() => setActivePinia(createPinia()))
@@ -93,6 +94,36 @@ describe('TaskCard tags', () => {
     expect(wrapper.findAll('[data-test="task-tag"]')).toHaveLength(0)
     // no empty meta line: the title sits in the middle of the card instead (the
     // card's height is fixed either way)
+    expect(wrapper.find('[data-test="task-meta"]').exists()).toBe(false)
+  })
+})
+
+describe('TaskCard linked issues', () => {
+  function makeLink(id: string, identifier: string): TaskLink {
+    return {
+      id,
+      taskId: 't1',
+      source: 'linear',
+      externalId: `ext-${id}`,
+      identifier,
+      url: `https://linear.app/acme/issue/${identifier}`,
+      linkedAt: '2026-06-09T10:00:00.000Z',
+      status: null,
+      statusName: null,
+    }
+  }
+
+  it('shows a badge per linked issue, in the order linked', () => {
+    const wrapper = mountCard({
+      issues: [makeLink('l1', 'ENG-1'), makeLink('l2', 'ENG-2'), makeLink('l3', 'ENG-3')],
+    })
+    const badges = wrapper.findAll('[data-test="task-link-badge"]')
+    expect(badges.map((b) => b.text())).toEqual(['ENG-1', 'ENG-2', 'ENG-3'])
+  })
+
+  it('shows no badge and no meta line without links', () => {
+    const wrapper = mountCard({ issues: [] })
+    expect(wrapper.findAll('[data-test="task-link-badge"]')).toHaveLength(0)
     expect(wrapper.find('[data-test="task-meta"]').exists()).toBe(false)
   })
 })
