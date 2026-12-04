@@ -76,6 +76,7 @@ async function open(query: Record<string, string> = {}): Promise<VueWrapper> {
 const count = (w: VueWrapper) => w.get('.metric-value').text()
 async function pick(w: VueWrapper, box: string, label: string) {
   await w.find(`[data-test="report-${box}"]`).trigger('click')
+  await flushPromises() // the popover renders its content a tick later
   const option = page()
     .findAll(`[data-test="report-${box}-opt"]`)
     .find((o) => o.text() === label)
