@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import { SETTINGS_TREE } from '@/settings/tree'
@@ -35,13 +35,22 @@ function makeRouter(): Router {
 // the /settings record and renders the shell a second time.
 const Root = { template: '<RouterView />' }
 
+// Attached to the page: a detached element has no computed style (jsdom 31,
+// like a browser), so isVisible() could not see a v-show that hides it.
+let mounted: VueWrapper | null = null
+afterEach(() => {
+  mounted?.unmount()
+  mounted = null
+})
+
 async function mountShell(path: string) {
   const pinia = createPinia()
   setActivePinia(pinia)
   const router = makeRouter()
   await router.push(path)
   await router.isReady()
-  const wrapper = mount(Root, { global: { plugins: [pinia, router] } })
+  const wrapper = mount(Root, { attachTo: document.body, global: { plugins: [pinia, router] } })
+  mounted = wrapper
   await flushPromises()
   return { wrapper, router }
 }
