@@ -5,6 +5,10 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+- New day review in the right sidebar: it shows the tasks you worked on
+  yesterday, each with its time, and the day's total on top. Arrows step to
+  the day before or after, up to today. Click a task's time to change it for
+  that day.
 - Creating an invoice now says where it goes: "The draft invoice is
   created in Lexware Office", and the button reads "Create draft in
   Lexware Office". While the draft is on its way, a window shows each

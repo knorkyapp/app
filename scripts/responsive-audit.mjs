@@ -61,6 +61,7 @@ const SETTLE_MS = 900
 function routesFor(ids) {
   const now = new Date()
   const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+  const today = `${month}-${String(now.getDate()).padStart(2, '0')}`
   const settings = [
     'general',
     'account',
@@ -92,6 +93,9 @@ function routesFor(ids) {
     '/dashboard',
     '/my-day',
     '/ai-chat',
+    '/day-review',
+    `/day-review?day=${today}`,
+    '/?panel=day-review',
     '/issues',
     '/sync',
     '/reports/detailed',

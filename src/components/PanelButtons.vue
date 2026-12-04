@@ -1,6 +1,11 @@
 <script setup lang="ts">
-import { CircleDot, SlidersHorizontal, Sparkles } from '@lucide/vue'
-import { AI_CHAT_PANEL_ID, ISSUES_PANEL_ID, REPORT_PANEL_ID } from '@/panels/registry'
+import { CalendarCheck, CircleDot, SlidersHorizontal, Sparkles } from '@lucide/vue'
+import {
+  AI_CHAT_PANEL_ID,
+  DAY_REVIEW_PANEL_ID,
+  ISSUES_PANEL_ID,
+  REPORT_PANEL_ID,
+} from '@/panels/registry'
 import { useAiChatAvailability } from '@/composables/useAiChatAvailability'
 import { usePanelToggle } from '@/composables/usePanelToggle'
 import BaseButton from '@/components/ui/BaseButton.vue'
@@ -39,6 +44,18 @@ const aiChat = useAiChatAvailability()
       @click="toggle(REPORT_PANEL_ID)"
     >
       <SlidersHorizontal :size="16" />
+    </BaseButton>
+    <BaseButton
+      variant="plain"
+      class="pb-item"
+      :class="{ active: openPanel === DAY_REVIEW_PANEL_ID }"
+      data-test="rightbar-day-review"
+      :title="$t('dayReview.title')"
+      :aria-label="$t('dayReview.title')"
+      :aria-pressed="openPanel === DAY_REVIEW_PANEL_ID"
+      @click="toggle(DAY_REVIEW_PANEL_ID)"
+    >
+      <CalendarCheck :size="16" />
     </BaseButton>
     <BaseButton
       v-if="aiChat.shown.value"

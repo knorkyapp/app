@@ -121,6 +121,7 @@ export function createCommands(deps: CommandDeps): Map<string, Command> {
       enabled: () => deps.desktop,
       desktopOnly: true,
     }),
+    define('nav.dayReview', () => deps.togglePanel('day-review')),
     define('nav.aiChat', () => deps.togglePanel('ai-chat'), {
       enabled: () => deps.aiChatShown?.() ?? false,
     }),
