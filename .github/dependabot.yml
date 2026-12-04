@@ -7,6 +7,11 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # Its minor version must match the tauri crate's (src-tauri/Cargo.toml):
+      # a release build refuses a mismatch. Bump both together by hand.
+      - dependency-name: '@tauri-apps/api'
+        update-types: [version-update:semver-minor]
 
   - package-ecosystem: cargo
     directory: /src-tauri
