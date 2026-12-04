@@ -185,6 +185,7 @@ describe('TaskModal', () => {
     })
     expect(wrapper.find('[data-test="task-project"]').text()).toContain('Alpha')
     await wrapper.find('[data-test="task-project"]').trigger('click')
+    await flushPromises() // the popover renders its content a tick later
     const opts = page()
       .findAll('[data-test="task-project-opt"]')
       .map((o) => o.text())

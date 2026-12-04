@@ -167,7 +167,14 @@ describe('the database file channel', () => {
     )
     expect(Object.keys(sources).length).toBeGreaterThan(0)
     for (const source of Object.values(sources)) {
-      expect(source).toContain('new BroadcastChannel(`ahp:${path}`)')
+      // wa-sqlite 2.0.10 puts an optional prefix in front of the name. It is
+      // empty unless PowerSync is given a storage bucket, which the app never
+      // does, so the name stays `ahp:<path>`.
+      const plain = source.includes('new BroadcastChannel(`ahp:${path}`)')
+      const prefixed =
+        source.includes('new BroadcastChannel(`ahp:${this.options.prefix}${path}`)') &&
+        /prefix: '',/.test(source)
+      expect(plain || prefixed).toBe(true)
     }
     expect(DATABASE_FILE_LOCK).toMatch(/^ahp:\//)
   })

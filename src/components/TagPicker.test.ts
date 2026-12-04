@@ -55,6 +55,7 @@ describe('TagPicker', () => {
     expect(page().find('[data-test="tag-options"]').exists()).toBe(false)
 
     await wrapper.find('[data-test="tag-add-open"]').trigger('click')
+    await flushPromises() // the popover renders its content a tick later
     // offered: what the task doesn't have yet, not what it has
     expect(page().find('[data-test="tag-option-g2"]').exists()).toBe(true)
     expect(page().find('[data-test="tag-option-g1"]').exists()).toBe(false)
