@@ -13,7 +13,8 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 const props = defineProps<{
   /** Only what the title shows: a guest's to-do (GuestTaskCard) has no more. */
   task: Pick<Task, 'title' | 'billable'> & Partial<Pick<Task, 'dueDate' | 'done'>>
-  issue?: TaskLink | null
+  /** Every issue linked to the task, in the order linked: one badge each. */
+  issues?: readonly TaskLink[]
   tags?: Tag[]
   /** Struck through: done, or on its way to done (TaskCard's hold). */
   struck: boolean
@@ -38,7 +39,7 @@ const emit = defineEmits<{
   /** Extra height the card takes on so the whole title fits while edited. */
   grow: [px: number]
 }>()
-/** Anything for the line under the title: a due date, non-billable, an issue, tags. */
+/** Anything for the line under the title: a due date, non-billable, issues, tags. */
 const hasMeta = computed(
   () =>
     !!props.starred ||
@@ -46,7 +47,7 @@ const hasMeta = computed(
     !!props.context ||
     !!props.task.dueDate ||
     !props.task.billable ||
-    !!props.issue ||
+    (props.issues?.length ?? 0) > 0 ||
     (props.tags?.length ?? 0) > 0,
 )
 
@@ -191,7 +192,7 @@ function onEditKeydown(e: KeyboardEvent) {
       }}</span>
       <TaskDueBadge v-if="task.dueDate" :day="task.dueDate" :done="!!task.done" />
       <span v-if="!task.billable" class="chip">{{ $t('tasks.nonBillable') }}</span>
-      <IssueBadge v-if="issue" :link="issue" />
+      <IssueBadge v-for="link in issues ?? []" :key="link.id" :link="link" />
       <span
         v-for="tag in tags ?? []"
         :key="tag.id"
@@ -272,7 +273,7 @@ function onEditKeydown(e: KeyboardEvent) {
   transition: height 0.22s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* ---- meta line: issue badge, tags, non-billable ---- */
+/* ---- meta line: issue badges, tags, non-billable ---- */
 /* A fixed height, and overflow clipped rather than wrapped: a second tag line
    would not fit the card's fixed height. */
 .task-meta {
@@ -328,7 +329,7 @@ function onEditKeydown(e: KeyboardEvent) {
    name of up to ten fits whole and only a longer one ends in "…". */
 .task-meta .tag-chip {
   display: block;
-  max-width: calc(10ch + 12px); /* a long tag name may not push the issue badge out of view */
+  max-width: calc(10ch + 12px); /* a long tag name may not push the issue badges out of view */
   overflow: hidden;
   text-overflow: ellipsis;
   border-color: transparent;
