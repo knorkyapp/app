@@ -1,5 +1,13 @@
-//! The PowerSync connector: where the SDK gets its credentials, and how the
-//! upload queue reaches the knorky API.
+//! The PowerSync connector: where the SDK gets its tokens
+//! ([`SyncAuthenticator`]), and how the upload queue reaches the knorky API
+//! ([`SyncConnector`]).
+//!
+//! The SDK takes the service's address once, when it connects; the API
+//! hands it out with every token. The controller connects with the address
+//! it last saw (or, before it has seen one, the API's own address as a stand-in).
+//! A token that names another address is not handed to the SDK, so nothing
+//! is sent to the old one: the authenticator reports the new address
+//! ([`Moved`]) and the controller connects again with it.
 //!
 //! `upload_data` takes one local transaction off the queue, sends it in
 //! chunks of at most [`MAX_OPS`], and completes it only once **every** chunk
@@ -20,17 +28,17 @@
 //!   completed. Completing lets the next checkpoint revert the refused
 //!   change locally; after that the snapshot could no longer be taken.
 //!
-//! Each start builds a new connector for its [`Turn`]; the SDK drops it on
-//! `disconnect()`. Both entry points refuse once that turn has ended (see
+//! Each start builds a new authenticator and connector for its [`Turn`]; the
+//! SDK drops them on `disconnect()`. Both refuse once that turn has ended (see
 //! [`Turns`]).
 
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 
 use async_trait::async_trait;
 use powersync::error::PowerSyncError;
-use powersync::{BackendConnector, CrudEntry, PowerSyncCredentials, PowerSyncDatabase};
+use powersync::{Authenticator, CrudEntry, MutationUploader, PowerSyncDatabase};
 
 use super::diagnostics::CredentialsLog;
 use super::http::{Api, ApiError, OpResult, UploadOp, PROTOCOL};
@@ -54,6 +62,10 @@ const SAVEPOINT: &str = "sync_rejections";
 /// Called with the protocol version the API refused (`426`).
 pub type Paused = Arc<dyn Fn(u32) + Send + Sync>;
 
+/// Called with the service address a token named, when it is not the one
+/// the SDK was connected with.
+pub type Moved = Arc<dyn Fn(String) + Send + Sync>;
+
 /// The controller's turns: each start of sync is one. Every halt and every
 /// pause ends the current turn the moment it begins — before the SDK has
 /// disconnected, which takes a moment in which it may still call the
@@ -74,6 +86,7 @@ impl Turns {
 }
 
 /// The turn one connector belongs to.
+#[derive(Clone)]
 pub struct Turn {
     turns: Arc<Turns>,
     mine: u64,
@@ -101,8 +114,41 @@ pub struct SyncConnector {
     /// Called with [`PROTOCOL`] when the API refuses it (`426`). The
     /// controller persists the pause and disconnects.
     pub paused: Paused,
-    /// Notes the service address of each credentials fetch, for the sync details.
+}
+
+/// Hands the SDK a fresh PowerSync token each time it asks, as before the
+/// SDK split its connector: nothing is cached.
+pub struct SyncAuthenticator {
+    pub api: Arc<Api>,
+    pub turn: Turn,
+    /// The service address the SDK was connected with.
+    pub endpoint: String,
+    /// Called once, with the address, if a token names another one.
+    pub moved: Moved,
+    /// Notes the service address of each token fetch, for the sync details.
     pub credentials: Arc<CredentialsLog>,
+    /// Whether [`Self::moved`] was called: the SDK may ask again before the
+    /// controller has connected anew.
+    reported: AtomicBool,
+}
+
+impl SyncAuthenticator {
+    pub fn new(
+        api: Arc<Api>,
+        turn: Turn,
+        endpoint: String,
+        moved: Moved,
+        credentials: Arc<CredentialsLog>,
+    ) -> Self {
+        Self {
+            api,
+            turn,
+            endpoint,
+            moved,
+            credentials,
+            reported: AtomicBool::new(false),
+        }
+    }
 }
 
 /// One refused operation: its index in the transaction, code and reason.
@@ -112,14 +158,18 @@ fn upload_error(message: impl Into<String>) -> PowerSyncError {
     PowerSyncError::upload_error(std::io::Error::other(message.into()))
 }
 
+/// `api`, or the error every call returns once `turn` has ended: nothing is
+/// sent, nothing is read from the queue.
+fn live<'a>(turn: &Turn, api: &'a Api) -> Result<&'a Api, PowerSyncError> {
+    if turn.is_over() {
+        return Err(upload_error("sync is halted on this device"));
+    }
+    Ok(api)
+}
+
 impl SyncConnector {
-    /// The API, or the error every call returns once this connector's turn
-    /// has ended: nothing is sent, nothing is read from the queue.
     fn api(&self) -> Result<&Api, PowerSyncError> {
-        if self.turn.is_over() {
-            return Err(upload_error("sync is halted on this device"));
-        }
-        Ok(&self.api)
+        live(&self.turn, &self.api)
     }
 }
 
@@ -234,18 +284,35 @@ impl SyncConnector {
 }
 
 #[async_trait]
-impl BackendConnector for SyncConnector {
-    async fn fetch_credentials(&self) -> Result<PowerSyncCredentials, PowerSyncError> {
-        let credentials = self
-            .api()?
+impl Authenticator for SyncAuthenticator {
+    async fn resolve_credentials(&self) -> Result<Arc<String>, PowerSyncError> {
+        let fresh = live(&self.turn, &self.api)?
             .powersync_token()
             .await
             .map_err(PowerSyncError::upload_error)?;
-        self.credentials.note(&credentials.endpoint);
-        Ok(credentials)
+        self.credentials.note(&fresh.endpoint);
+        if fresh.endpoint != self.endpoint {
+            if !self.reported.swap(true, Ordering::SeqCst) {
+                (self.moved)(fresh.endpoint);
+            }
+            return Err(upload_error(
+                "the sync service has another address: connecting to it",
+            ));
+        }
+        Ok(Arc::new(fresh.token))
     }
+}
 
-    async fn upload_data(&self) -> Result<(), PowerSyncError> {
+#[async_trait]
+impl MutationUploader for SyncConnector {
+    async fn upload(&self) -> Result<(), PowerSyncError> {
+        self.upload_data().await
+    }
+}
+
+impl SyncConnector {
+    /// One local transaction off the queue, as the module comment says.
+    pub async fn upload_data(&self) -> Result<(), PowerSyncError> {
         // Refused before the queue is even read: nothing is sent or completed.
         let api = self.api()?;
         let Some(tx) = self.db.next_crud_transaction().await? else {
@@ -281,7 +348,13 @@ mod tests {
         paused: Arc<Mutex<Vec<u32>>>,
         turns: Arc<Turns>,
         connector: SyncConnector,
+        authenticator: SyncAuthenticator,
+        /// Every address the authenticator reported as moved.
+        moved: Arc<Mutex<Vec<String>>>,
     }
+
+    /// The service address the harness's SDK is connected with.
+    const ENDPOINT: &str = "http://127.0.0.1:8090";
 
     /// A real database over a temp file with triggers installed and an empty
     /// queue, and a connector pointed at a mock API answering from `script`.
@@ -310,12 +383,20 @@ mod tests {
         let paused = Arc::new(Mutex::new(Vec::new()));
         let seen = paused.clone();
         let turns = Arc::new(Turns::default());
+        let moved = Arc::new(Mutex::new(Vec::new()));
+        let reported = moved.clone();
+        let authenticator = SyncAuthenticator::new(
+            api.clone(),
+            Turn::begin(&turns),
+            ENDPOINT.to_string(),
+            Arc::new(move |endpoint| reported.lock().unwrap().push(endpoint)),
+            Arc::default(),
+        );
         let connector = SyncConnector {
             db: opened.db.clone(),
             api,
             turn: Turn::begin(&turns),
             paused: Arc::new(move |protocol| seen.lock().unwrap().push(protocol)),
-            credentials: Arc::default(),
         };
         Harness {
             _dir: dir,
@@ -325,6 +406,8 @@ mod tests {
             paused,
             turns,
             connector,
+            authenticator,
+            moved,
         }
     }
 
@@ -1183,25 +1266,52 @@ mod tests {
 
         h.turns.end();
 
-        assert!(h.connector.fetch_credentials().await.is_err());
+        assert!(h.authenticator.resolve_credentials().await.is_err());
         assert!(h.connector.upload_data().await.is_err());
         assert!(h.mock.requests().is_empty(), "nothing reached the API");
         assert_eq!(h.queue().await, queued, "the queue is untouched");
     }
 
-    #[tokio::test]
-    async fn fetch_credentials_asks_the_api_for_a_powersync_token() {
-        let h = harness(vec![Reply::json(
+    fn token_for(endpoint: &str, token: &str) -> Reply {
+        Reply::json(
             200,
-            json!({ "token": "ps-token", "endpoint": "http://127.0.0.1:8090", "expiresAt": 1 }),
-        )])
+            json!({ "token": token, "endpoint": endpoint, "expiresAt": 1 }),
+        )
+    }
+
+    #[tokio::test]
+    async fn resolve_credentials_asks_the_api_for_a_fresh_powersync_token_each_time() {
+        let h = harness(vec![
+            token_for(ENDPOINT, "ps-token"),
+            token_for(ENDPOINT, "ps-token-2"),
+        ])
         .await;
-        assert!(h.connector.credentials.last().is_none());
-        let creds = h.connector.fetch_credentials().await.unwrap();
-        assert_eq!(creds.token, "ps-token");
-        assert_eq!(creds.endpoint, "http://127.0.0.1:8090");
+        assert!(h.authenticator.credentials.last().is_none());
+        let token = h.authenticator.resolve_credentials().await.unwrap();
+        assert_eq!(*token, "ps-token");
+        // nothing cached: the next call asks again
+        let token = h.authenticator.resolve_credentials().await.unwrap();
+        assert_eq!(*token, "ps-token-2");
         // the address is noted for the sync details, the token never
-        let seen = h.connector.credentials.last().unwrap();
-        assert_eq!(seen.endpoint, "http://127.0.0.1:8090");
+        let seen = h.authenticator.credentials.last().unwrap();
+        assert_eq!(seen.endpoint, ENDPOINT);
+        assert!(h.moved.lock().unwrap().is_empty());
+    }
+
+    /// A token for another address never reaches the SDK, which would send
+    /// it to the address it was connected with: the new address is reported
+    /// instead, once, however often the SDK asks before the controller has
+    /// connected again.
+    #[tokio::test]
+    async fn a_token_for_another_address_is_refused_and_the_address_reported_once() {
+        let other = "http://127.0.0.1:9999";
+        let h = harness(vec![token_for(other, "t1"), token_for(other, "t2")]).await;
+
+        assert!(h.authenticator.resolve_credentials().await.is_err());
+        assert!(h.authenticator.resolve_credentials().await.is_err());
+
+        assert_eq!(*h.moved.lock().unwrap(), vec![other.to_string()]);
+        // the sync details show where the API points now
+        assert_eq!(h.authenticator.credentials.last().unwrap().endpoint, other);
     }
 }

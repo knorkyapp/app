@@ -25,6 +25,8 @@ use crate::test_rows::{self as rows, text};
 struct FakeEvents {
     statuses: Mutex<Vec<SyncStatusView>>,
     applied: AtomicUsize,
+    /// How often the controller asked the app to reconnect.
+    moved: AtomicUsize,
 }
 
 impl SyncEvents for FakeEvents {
@@ -35,6 +37,10 @@ impl SyncEvents for FakeEvents {
     fn applied(&self) {
         self.applied.fetch_add(1, Ordering::SeqCst);
     }
+
+    fn service_moved(&self) {
+        self.moved.fetch_add(1, Ordering::SeqCst);
+    }
 }
 
 /// The settings store's flags, in memory.
@@ -43,6 +49,8 @@ struct FakeMarkers {
     needs_resync: std::sync::atomic::AtomicBool,
     paused_for: Mutex<Option<u32>>,
     enabled_for: Mutex<Option<String>>,
+    /// The API address and the service address it named.
+    service_endpoint: Mutex<Option<(String, String)>>,
 }
 
 impl FakeMarkers {
@@ -78,6 +86,17 @@ impl SyncMarkers for FakeMarkers {
 
     fn set_enabled_for(&self, subject: Option<&str>) {
         *self.enabled_for.lock().unwrap() = subject.map(str::to_string);
+    }
+
+    fn service_endpoint(&self, api_url: &str) -> Option<String> {
+        match &*self.service_endpoint.lock().unwrap() {
+            Some((api, endpoint)) if api == api_url => Some(endpoint.clone()),
+            _ => None,
+        }
+    }
+
+    fn set_service_endpoint(&self, api_url: &str, endpoint: &str) {
+        *self.service_endpoint.lock().unwrap() = Some((api_url.to_string(), endpoint.to_string()));
     }
 }
 

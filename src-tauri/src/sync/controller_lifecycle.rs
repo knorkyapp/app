@@ -15,7 +15,7 @@ use super::{
     counts, status_view, sync_target, AccessTokenSource, Api, AppDb, Session, Shared, State,
     StatusSnapshot, StatusTracker, SyncController, SyncState, SyncStatusView, TICK,
 };
-use crate::sync::connector::{Paused, SyncConnector, Turn};
+use crate::sync::connector::{Moved, Paused, SyncAuthenticator, SyncConnector, Turn};
 use crate::sync::diagnostics::{now, ErrorSince};
 use rusqlite::Connection;
 
@@ -55,14 +55,35 @@ impl SyncController {
                 shared.pause(protocol, for_pause.clone());
             }
         });
+        // Before the API has named the service's address, its own address
+        // stands in: the first token names the real one, and nothing reaches
+        // the stand-in (`connector.rs`).
+        let api_url = api.base().to_string();
+        let endpoint = self
+            .shared
+            .endpoint_for(&api_url)
+            .unwrap_or_else(|| api_url.clone());
+        let shared = Arc::downgrade(&self.shared);
+        let moved: Moved = Arc::new(move |endpoint| {
+            if let Some(shared) = shared.upgrade() {
+                shared.moved(&api_url, endpoint);
+            }
+        });
+        let authenticator = SyncAuthenticator::new(
+            api.clone(),
+            turn.clone(),
+            endpoint.clone(),
+            moved,
+            self.shared.credentials.clone(),
+        );
         let connector = SyncConnector {
             db: database.clone(),
             api,
             turn,
             paused,
-            credentials: self.shared.credentials.clone(),
         };
-        db.connect(SyncOptions::new(connector)).await?;
+        db.connect(SyncOptions::new(&endpoint, authenticator, connector))
+            .await?;
         state.connected = true;
         state.watcher = Some(tokio::spawn(watch(database, self.shared.clone())));
         Ok(())

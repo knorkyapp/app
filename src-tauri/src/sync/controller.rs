@@ -136,6 +136,10 @@ impl From<String> for DisableError {
 pub trait SyncEvents: Send + Sync {
     fn status(&self, view: &SyncStatusView);
     fn applied(&self);
+    /// The PowerSync service has another address than the SDK was connected
+    /// with (`connector.rs`): the app calls [`SyncController::reconnect`].
+    /// Called from inside the SDK, so it must not wait for the reconnect.
+    fn service_moved(&self);
 }
 
 /// Flags that must survive a relaunch, kept outside the database (the app
@@ -157,6 +161,11 @@ pub trait SyncMarkers: Send + Sync {
     /// them (`resume`).
     fn enabled_for(&self) -> Option<String>;
     fn set_enabled_for(&self, subject: Option<&str>);
+    /// The PowerSync service address the API at `api_url` named last, so a
+    /// launch connects to it without asking the API first — a launch without
+    /// a network included. `None` for any other API.
+    fn service_endpoint(&self, api_url: &str) -> Option<String>;
+    fn set_service_endpoint(&self, api_url: &str, endpoint: &str);
 }
 
 /// The app's events, emitted to every window.
@@ -175,6 +184,18 @@ impl SyncEvents for TauriSyncEvents {
         if let Err(e) = self.0.emit(APPLIED_EVENT, ()) {
             log::warn!("sync: could not emit sync-applied: {e}");
         }
+    }
+
+    fn service_moved(&self) {
+        let app = self.0.clone();
+        tauri::async_runtime::spawn(async move {
+            use tauri::Manager as _;
+            let sync = app.state::<SyncController>();
+            let db = app.state::<AppDb>();
+            if let Err(e) = sync.reconnect(&db).await {
+                log::error!("sync: could not connect to the service's new address: {e}");
+            }
+        });
     }
 }
 
@@ -217,6 +238,10 @@ struct Shared {
     details: Mutex<Option<StreamDetails>>,
     /// Each credentials fetch's service address (`connector.rs`).
     credentials: Arc<CredentialsLog>,
+    /// The API address and the service address it named last: the markers'
+    /// copy, kept here too so a settings file that cannot be written does
+    /// not make every start connect to a stale address.
+    endpoint: Mutex<Option<(String, String)>>,
 }
 
 impl Shared {
@@ -229,6 +254,26 @@ impl Shared {
         *latest = view.clone();
         drop(latest);
         self.events.status(&view);
+    }
+
+    /// The service address to connect to for the API at `api_url`: the one
+    /// it named last, or `None` before it has named one.
+    fn endpoint_for(&self, api_url: &str) -> Option<String> {
+        if let Some((api, endpoint)) = &*self.endpoint.lock().unwrap() {
+            if api == api_url {
+                return Some(endpoint.clone());
+            }
+        }
+        self.markers.service_endpoint(api_url)
+    }
+
+    /// A token named `endpoint`, not the address the SDK was connected
+    /// with: remember it, and have the app connect again.
+    fn moved(&self, api_url: &str, endpoint: String) {
+        log::info!("sync: the service has a new address, connecting to {endpoint}");
+        self.markers.set_service_endpoint(api_url, &endpoint);
+        *self.endpoint.lock().unwrap() = Some((api_url.to_string(), endpoint));
+        self.events.service_moved();
     }
 
     /// The API refused this build's protocol (`426`): remember it, persist
@@ -267,6 +312,7 @@ impl SyncController {
                 latest: Mutex::new(SyncStatusView::off()),
                 details: Mutex::new(None),
                 credentials: Arc::default(),
+                endpoint: Mutex::new(None),
             }),
             markers,
             device_id: device_id.into(),
@@ -584,6 +630,18 @@ impl SyncController {
             return Err(e);
         }
         Ok(true)
+    }
+
+    /// Connects again, to the service address a token named last
+    /// ([`SyncEvents::service_moved`]). Nothing when sync is not connected:
+    /// a halt or a pause since then has the last word.
+    pub async fn reconnect(&self, db: &AppDb) -> Result<(), String> {
+        let mut state = self.inner.lock().await;
+        if !state.connected {
+            return Ok(());
+        }
+        self.halt(&mut state, db).await?;
+        self.restart(&mut state, db, true).await
     }
 
     /// Sign-out: disconnect, remove the triggers and forget the server's
