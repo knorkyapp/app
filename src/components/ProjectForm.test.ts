@@ -79,7 +79,7 @@ describe('ProjectForm', () => {
       const wrapper = mount(ProjectForm, { props: { initial: newer } })
       await wrapper.find('[data-test="project-name-input"]').setValue('Website v2')
       await wrapper.find('form').trigger('submit')
-      const payload = wrapper.emitted('submit')?.[0][0] as Record<string, unknown>
+      const payload = wrapper.emitted('submit')![0][0]!
       expect(payload.name).toBe('Website v2')
       expect('defaultTaskType' in payload).toBe(false)
     })

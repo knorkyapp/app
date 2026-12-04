@@ -64,7 +64,7 @@ describe('WorkspaceForm', () => {
     await wrapper.find('[data-test="workspace-rate-input"]').setValue(45)
     await wrapper.find('[data-test="workspace-currency-input"]').setValue('usd')
     wrapper.vm.submit()
-    const payload = wrapper.emitted('submit')?.[0]?.[0] as Record<string, unknown>
+    const payload = wrapper.emitted('submit')![0][0]!
     expect(payload).toEqual({
       name: 'Acme',
       color: '#3257e8',
@@ -90,7 +90,7 @@ describe('WorkspaceForm', () => {
     await wrapper.find('[data-test="workspace-name-input"]').setValue('Acme')
     await wrapper.find('[data-test="color-#1f9d57"]').trigger('click')
     wrapper.vm.submit()
-    const payload = wrapper.emitted('submit')?.[0]?.[0] as Record<string, unknown>
+    const payload = wrapper.emitted('submit')![0][0]!
     expect(payload.color).toBe('#1f9d57')
   })
 

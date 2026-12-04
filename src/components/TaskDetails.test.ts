@@ -371,6 +371,7 @@ describe('TaskDetails', () => {
     await flushPromises()
 
     await wrapper.find('[data-test="tag-add-open"]').trigger('click')
+    await flushPromises() // the popover renders its content a tick later
     await page().find(`[data-test="tag-option-${tag.id}"]`).trigger('click')
     await flushPromises()
 
@@ -391,6 +392,7 @@ describe('TaskDetails', () => {
     const toastSpy = vi.spyOn(useToastsStore(), 'show')
 
     await wrapper.find('[data-test="tag-add-open"]').trigger('click')
+    await flushPromises() // the popover renders its content a tick later
     await page().find(`[data-test="tag-option-${tag.id}"]`).trigger('click')
     await flushPromises()
 
