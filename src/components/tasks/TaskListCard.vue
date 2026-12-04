@@ -72,7 +72,7 @@ const treeListeners = computed(() => {
 <template>
   <TaskCard
     :task="task"
-    :issue="taskLinks.linkFor(task.id)"
+    :issues="taskLinks.linksFor(task.id)"
     :tags="cardTags"
     :color="color"
     :running="list.isRunning(task.id)"
