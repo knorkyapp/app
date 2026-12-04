@@ -9,6 +9,8 @@ use it. Each release's notes are also its text on the releases page.
   yesterday, each with its time, and the day's total on top. Arrows step to
   the day before or after, up to today. Click a task's time to change it for
   that day.
+- A task card now shows every issue linked to the task, not only the first.
+  Each one gets its own badge under the title, in the order you linked them.
 - Creating an invoice now says where it goes: "The draft invoice is
   created in Lexware Office", and the button reads "Create draft in
   Lexware Office". While the draft is on its way, a window shows each
