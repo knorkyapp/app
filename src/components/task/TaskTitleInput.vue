@@ -39,8 +39,7 @@ defineExpose({ focus, autosize })
       aria-hidden="true"
       data-test="task-title-ghost"
     >
-      <span class="ghost-typed">{{ title }}</span
-      ><span class="ghost-hint">{{ ghost }}</span>
+      <span class="ghost-typed">{{ title }}</span><span class="ghost-hint">{{ ghost }}</span>
     </div>
     <textarea
       ref="el"
