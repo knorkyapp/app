@@ -17,7 +17,6 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use powersync::PowerSyncCredentials;
 use reqwest::header::{AUTHORIZATION, CONTENT_TYPE};
 use reqwest::{RequestBuilder, Url};
 use serde::{Deserialize, Serialize};
@@ -40,7 +39,7 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 /// How long any request may take — the API's own limit for everything but
 /// the upload. Without a limit, a server that stops answering would hold a
 /// sync transition indefinitely. What holds a halt is not an upload but a
-/// hanging `fetch_credentials` (`/sync/token`): the SDK's download actor
+/// hanging `resolve_credentials` (`/sync/token`): the SDK's download actor
 /// forwards the disconnect to the running iteration as a `Stop` over a
 /// bounded channel, and the iteration reads it only between steps.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
@@ -174,6 +173,15 @@ struct TokenBody {
     endpoint: String,
 }
 
+/// A PowerSync token and the address of the service it is for, as the API
+/// hands them out together. The SDK takes the address once, when it
+/// connects, and asks for tokens alone after that (`connector.rs`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ServiceToken {
+    pub endpoint: String,
+    pub token: String,
+}
+
 #[derive(Serialize)]
 struct UploadBody<'a> {
     ops: &'a [UploadOp],
@@ -240,11 +248,11 @@ impl Api {
     }
 
     /// `GET /sync/token`: what the SDK needs to open its stream.
-    pub async fn powersync_token(&self) -> Result<PowerSyncCredentials, ApiError> {
+    pub async fn powersync_token(&self) -> Result<ServiceToken, ApiError> {
         let url = self.url("/sync/token");
         let body = self.send(|| self.http.get(url.as_str())).await?;
         let parsed: TokenBody = parse(&body)?;
-        Ok(PowerSyncCredentials {
+        Ok(ServiceToken {
             endpoint: parsed.endpoint,
             token: parsed.token,
         })

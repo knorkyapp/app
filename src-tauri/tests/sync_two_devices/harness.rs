@@ -13,7 +13,7 @@
 
 use std::future::Future;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::{Duration, Instant};
 
 use app_lib::auth::access::{AccessTokenSource, BoxFuture};
@@ -166,13 +166,31 @@ impl AccessTokenSource for MockTokens {
     }
 }
 
-/// The frontend is not here: events go nowhere. The controller's own
-/// `latest_status` is what a timeout prints.
-struct NoEvents;
+/// The frontend is not here: statuses go nowhere. The controller's own
+/// `latest_status` is what a timeout prints. A new PowerSync address
+/// connects again, as the app's `TauriSyncEvents` does: a device starts
+/// without one, as a fresh install does, so the first token names it.
+#[derive(Default)]
+struct DeviceEvents {
+    device: OnceLock<(Weak<SyncController>, Weak<AppDb>)>,
+}
 
-impl SyncEvents for NoEvents {
+impl SyncEvents for DeviceEvents {
     fn status(&self, _view: &SyncStatusView) {}
     fn applied(&self) {}
+    fn service_moved(&self) {
+        let Some((sync, db)) = self.device.get().cloned() else {
+            return;
+        };
+        eprintln!("sync_two_devices: the API named the PowerSync address, connecting again");
+        tokio::spawn(async move {
+            if let (Some(sync), Some(db)) = (sync.upgrade(), db.upgrade()) {
+                if let Err(e) = sync.reconnect(&db).await {
+                    eprintln!("sync_two_devices: connecting to the new PowerSync address: {e}");
+                }
+            }
+        });
+    }
 }
 
 /// The settings-store flags, in memory.
@@ -181,6 +199,8 @@ struct Markers {
     needs_resync: AtomicBool,
     paused_for: Mutex<Option<u32>>,
     enabled_for: Mutex<Option<String>>,
+    /// The API address and the PowerSync address it names.
+    service_endpoint: Mutex<Option<(String, String)>>,
 }
 
 impl SyncMarkers for Markers {
@@ -206,6 +226,17 @@ impl SyncMarkers for Markers {
 
     fn set_enabled_for(&self, subject: Option<&str>) {
         *self.enabled_for.lock().unwrap() = subject.map(str::to_string);
+    }
+
+    fn service_endpoint(&self, api_url: &str) -> Option<String> {
+        match &*self.service_endpoint.lock().unwrap() {
+            Some((api, endpoint)) if api == api_url => Some(endpoint.clone()),
+            _ => None,
+        }
+    }
+
+    fn set_service_endpoint(&self, api_url: &str, endpoint: &str) {
+        *self.service_endpoint.lock().unwrap() = Some((api_url.to_string(), endpoint.to_string()));
     }
 }
 
@@ -310,8 +341,8 @@ async fn forward(
 pub struct Device {
     pub name: &'static str,
     pub id: String,
-    pub db: AppDb,
-    sync: SyncController,
+    pub db: Arc<AppDb>,
+    sync: Arc<SyncController>,
     tokens: Arc<dyn AccessTokenSource>,
     session: Session,
     api_url: String,
@@ -342,12 +373,20 @@ impl Device {
             .await
             .unwrap_or_else(|e| panic!("{name}: opening the database: {e}"));
         let id = format!("{name}-{}", uuid::Uuid::new_v4());
-        let sync =
-            SyncController::new(id.clone(), Arc::new(NoEvents), Arc::new(Markers::default()));
+        let events = Arc::new(DeviceEvents::default());
+        let sync = Arc::new(SyncController::new(
+            id.clone(),
+            events.clone(),
+            Arc::new(Markers::default()),
+        ));
+        let db = Arc::new(AppDb::new(opened));
+        let _ = events
+            .device
+            .set((Arc::downgrade(&sync), Arc::downgrade(&db)));
         Self {
             name,
             id,
-            db: AppDb::new(opened),
+            db,
             sync,
             tokens: stack.tokens(),
             session: stack.session(&api_url),

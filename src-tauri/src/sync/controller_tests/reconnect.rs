@@ -148,3 +148,70 @@ async fn a_change_queued_while_halted_uploads_on_restart_without_another_write()
     assert_eq!(h.queue_len().await, 0, "the queued change was uploaded");
     assert_eq!(h.mock.uploads().len(), 1);
 }
+
+/// Before the API has named the service's address, sync connects with the
+/// API's own address standing in. The first token names the real one: the
+/// controller remembers it and asks the app to connect again. Connected
+/// with it, the next token is taken and the app is not asked again.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_token_for_another_address_is_remembered_and_connected_to() {
+    // nothing listens there: the SDK takes the token, fails to connect, retries
+    const SERVICE: &str = "http://127.0.0.1:9";
+    let token_requests = Arc::new(AtomicUsize::new(0));
+    let counted = token_requests.clone();
+    let mock = MockApi::start_with(move |request| match request.path.as_str() {
+        "/sync/token" => {
+            counted.fetch_add(1, Ordering::SeqCst);
+            let token = json!({ "token": "ps", "endpoint": SERVICE, "expiresAt": 1 });
+            (200, token.to_string())
+        }
+        "/sync/status" => (200, json!({ "hasData": false, "rows": 0 }).to_string()),
+        _ => (503, json!({ "error": "unavailable in tests" }).to_string()),
+    });
+    let h = harness_with(mock).await;
+    h.enable(FirstRunChoice::Connect).await.unwrap();
+
+    assert!(
+        within(Duration::from_secs(6), || h
+            .events
+            .moved
+            .load(Ordering::SeqCst)
+            == 1)
+        .await,
+        "the app was asked to connect again"
+    );
+    assert_eq!(
+        SyncMarkers::service_endpoint(&*h.markers, h.mock.base.trim_end_matches('/')).as_deref(),
+        Some(SERVICE),
+        "the address is kept for the next launch"
+    );
+
+    h.controller.reconnect(&h.db).await.unwrap();
+    let before = token_requests.load(Ordering::SeqCst);
+    assert!(
+        within(Duration::from_secs(8), || token_requests
+            .load(Ordering::SeqCst)
+            > before)
+        .await,
+        "connected again, the SDK asked for a token"
+    );
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(
+        h.events.moved.load(Ordering::SeqCst),
+        1,
+        "the token named the address it is connected with"
+    );
+}
+
+/// Halted since the app was asked to connect again, sync stays halted: a
+/// sign-out in between has the last word.
+#[tokio::test]
+async fn reconnect_leaves_a_halted_sync_halted() {
+    let h = harness(false).await;
+    h.enable(FirstRunChoice::Connect).await.unwrap();
+    halt(&h).await;
+
+    h.controller.reconnect(&h.db).await.unwrap();
+
+    assert!(!h.controller.inner.lock().await.connected);
+}
