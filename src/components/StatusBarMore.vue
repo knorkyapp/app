@@ -2,13 +2,20 @@
 import { computed, ref, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { DropdownMenuItem, DropdownMenuRoot, DropdownMenuTrigger } from 'reka-ui'
-import { CalendarDays, CircleDot, Ellipsis, History, SlidersHorizontal } from '@lucide/vue'
-import { ISSUES_PANEL_ID, REPORT_PANEL_ID } from '@/panels/registry'
+import {
+  CalendarCheck,
+  CalendarDays,
+  CircleDot,
+  Ellipsis,
+  History,
+  SlidersHorizontal,
+} from '@lucide/vue'
+import { DAY_REVIEW_PANEL_ID, ISSUES_PANEL_ID, REPORT_PANEL_ID } from '@/panels/registry'
 import { usePanelToggle } from '@/composables/usePanelToggle'
 import AppDropdownContent from '@/components/ui/AppDropdownContent.vue'
 
 // A phone's status bar has room for the path, not for a row of buttons: the
-// calendar, the two side panels and the history open from this one "more"
+// calendar, the side panels and the history open from this one "more"
 // button instead. The menu opens upwards, at the bar's right end. A wide
 // screen has them in the right rail and the bar.
 const route = useRoute()
@@ -44,6 +51,13 @@ const items = computed<Item[]>(() => [
     icon: SlidersHorizontal,
     active: openPanel.value === REPORT_PANEL_ID,
     run: () => toggle(REPORT_PANEL_ID),
+  },
+  {
+    id: 'day-review',
+    label: 'dayReview.title',
+    icon: CalendarCheck,
+    active: openPanel.value === DAY_REVIEW_PANEL_ID,
+    run: () => toggle(DAY_REVIEW_PANEL_ID),
   },
   {
     id: 'history',
