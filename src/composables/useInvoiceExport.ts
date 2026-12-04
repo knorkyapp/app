@@ -50,6 +50,7 @@ export function useInvoiceExport(input: InvoiceExportInput) {
   } = useInvoiceProvider(input)
   const {
     busy,
+    phase,
     sendError,
     sentInvoiceId,
     sentTo,
@@ -202,6 +203,7 @@ export function useInvoiceExport(input: InvoiceExportInput) {
     previous,
     deletedOn,
     busy,
+    phase,
     invoiceDate,
     sendError,
     sentInvoiceId,

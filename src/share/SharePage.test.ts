@@ -232,6 +232,40 @@ describe('SharePage', () => {
     expect(wrapper.get('[data-test="share-client"]').text()).toBe('Acme')
   })
 
+  it('makes every linked issue a link to its ticket that opens in a new tab', async () => {
+    const issues = [
+      { identifier: 'ENG-1', url: 'https://linear.app/x/issue/ENG-1' },
+      { identifier: 'site#42', url: 'https://github.com/o/site/pull/42' },
+      { identifier: 'ENG-2' },
+      { identifier: 'ENG-3', url: 'javascript:alert(1)' },
+    ]
+    fetchMock.mockResolvedValue(
+      answer(200, withReport({ tasks: [{ ...REPORT.tasks![0], issues }] })),
+    )
+    const wrapper = await mountPage()
+    const shown = wrapper.findAll('[data-test="share-issue"]')
+    expect(shown.map((s) => s.text())).toEqual(['ENG-1', 'site#42', 'ENG-2', 'ENG-3'])
+    const links = wrapper.findAll('a[data-test="share-issue"]')
+    expect(links.map((a) => a.attributes('href'))).toEqual([
+      'https://linear.app/x/issue/ENG-1',
+      'https://github.com/o/site/pull/42',
+    ])
+    for (const a of links) {
+      expect(a.attributes('target')).toBe('_blank')
+      expect(a.attributes('rel')).toBe('noopener noreferrer')
+    }
+    expect(links[0].attributes('aria-label')).toBe('ENG-1, opens in a new tab')
+    // an issue without a web address is named, not linked
+    expect(wrapper.html()).not.toContain('javascript:')
+  })
+
+  it('still names the one issue an older server sends', async () => {
+    fetchMock.mockResolvedValue(answer(200, VIEW))
+    const wrapper = await mountPage()
+    expect(wrapper.findAll('[data-test="share-issue"]').map((s) => s.text())).toEqual(['ENG-1'])
+    expect(wrapper.find('a[data-test="share-issue"]').exists()).toBe(false)
+  })
+
   it('shows the page in German too', async () => {
     i18n.global.locale.value = 'de'
     fetchMock.mockResolvedValue(answer(200, { ...VIEW, working_now: [] }))

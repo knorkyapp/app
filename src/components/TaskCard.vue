@@ -27,11 +27,11 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 
 const props = defineProps<{
   task: Task
-  /** The tracker issue this task came from, if any — renders as a badge. */
-  issue?: TaskLink | null
+  /** Every tracker issue linked to the task, in the order linked — one badge each. */
+  issues?: readonly TaskLink[]
   /**
    * The task's tags, already resolved from its `tagIds` by the host page, so
-   * the card only reads them, as it does the issue link.
+   * the card only reads them, as it does the issue links.
    */
   tags?: Tag[]
   color: string
@@ -166,7 +166,7 @@ watch(() => props.task.done, standUp)
 onUnmounted(standUp)
 
 function onCardClick(e: MouseEvent) {
-  // `a` covers the issue badge: clicking it should open the issue, not also
+  // `a` covers the issue badges: clicking one should open the issue, not also
   // pop the info drawer behind the newly-opened tab. The title opens the
   // drawer like the rest of the card; renaming is its pencil's (a button).
   if ((e.target as HTMLElement).closest('a, button, input, textarea')) return
@@ -266,7 +266,7 @@ function onF2(e: KeyboardEvent) {
         <TaskTitle
           v-model:editing="editing"
           :task="task"
-          :issue="issue"
+          :issues="issues"
           :tags="tags"
           :struck="task.done || leaving"
           :renamable="!isPhone"
