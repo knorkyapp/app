@@ -136,14 +136,16 @@ fn persist_device_id(app: &tauri::AppHandle, id: &str) {
     }
 }
 
-/// `knorky.sync.needsResync`, `knorky.sync.pausedForProtocol` and
-/// `knorky.sync.enabledFor` in `settings.json`: the flags sync must remember
-/// across a relaunch. See `SyncMarkers` for what each one means.
+/// `knorky.sync.needsResync`, `knorky.sync.pausedForProtocol`,
+/// `knorky.sync.enabledFor` and `knorky.sync.serviceEndpoint` in
+/// `settings.json`: what sync must remember across a relaunch. See
+/// `SyncMarkers` for what each one means.
 struct StoreSyncMarkers(tauri::AppHandle);
 
 const NEEDS_RESYNC_KEY: &str = identity::setting_key!("sync.needsResync");
 const PAUSED_FOR_KEY: &str = identity::setting_key!("sync.pausedForProtocol");
 const ENABLED_FOR_KEY: &str = identity::setting_key!("sync.enabledFor");
+const SERVICE_ENDPOINT_KEY: &str = identity::setting_key!("sync.serviceEndpoint");
 
 impl sync::controller::SyncMarkers for StoreSyncMarkers {
     fn needs_resync(&self) -> bool {
@@ -217,6 +219,44 @@ impl sync::controller::SyncMarkers for StoreSyncMarkers {
             }
         }
     }
+
+    fn service_endpoint(&self, api_url: &str) -> Option<String> {
+        use tauri_plugin_store::StoreExt;
+        self.0
+            .store("settings.json")
+            .ok()
+            .and_then(|store| store.get(SERVICE_ENDPOINT_KEY))
+            .and_then(|v| service_endpoint_from_value(&v, api_url))
+    }
+
+    fn set_service_endpoint(&self, api_url: &str, endpoint: &str) {
+        use tauri_plugin_store::StoreExt;
+        if let Ok(store) = self.0.store("settings.json") {
+            store.set(
+                SERVICE_ENDPOINT_KEY,
+                service_endpoint_to_value(api_url, endpoint),
+            );
+            if let Err(e) = store.save() {
+                log::error!("could not save {SERVICE_ENDPOINT_KEY}: {e}");
+            }
+        }
+    }
+}
+
+/// `set_service_endpoint`'s wire format: the service address, with the API
+/// address that named it, so a sign-in to another server never connects to
+/// this one's service.
+fn service_endpoint_to_value(api_url: &str, endpoint: &str) -> serde_json::Value {
+    serde_json::json!({ "apiUrl": api_url, "endpoint": endpoint })
+}
+
+/// The inverse of [`service_endpoint_to_value`], for the API at `api_url`
+/// only. `None` for another API, or for anything else in the file.
+fn service_endpoint_from_value(value: &serde_json::Value, api_url: &str) -> Option<String> {
+    if value.get("apiUrl")?.as_str()? != api_url {
+        return None;
+    }
+    value.get("endpoint")?.as_str().map(str::to_string)
 }
 
 /// `paused_for`/`set_paused_for`'s wire format: the protocol number as
@@ -256,6 +296,35 @@ mod pause_value_tests {
             serde_json::json!(u64::MAX),
         ] {
             assert_eq!(paused_for_from_value(&bad), None, "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn a_service_endpoint_round_trips_for_its_own_api_only() {
+        let value = service_endpoint_to_value("https://api.example", "https://ps.example");
+        assert_eq!(
+            service_endpoint_from_value(&value, "https://api.example").as_deref(),
+            Some("https://ps.example")
+        );
+        assert_eq!(
+            service_endpoint_from_value(&value, "https://other.example"),
+            None
+        );
+    }
+
+    #[test]
+    fn a_damaged_service_endpoint_reads_as_none() {
+        for bad in [
+            serde_json::json!("https://ps.example"),
+            serde_json::json!({ "apiUrl": "https://api.example" }),
+            serde_json::json!({ "apiUrl": "https://api.example", "endpoint": 7 }),
+            serde_json::json!({ "endpoint": "https://ps.example" }),
+        ] {
+            assert_eq!(
+                service_endpoint_from_value(&bad, "https://api.example"),
+                None,
+                "{bad:?}"
+            );
         }
     }
 }
