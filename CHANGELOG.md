@@ -5,6 +5,8 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+## 0.11.0 — 2026-12-04
+
 - New day review in the right sidebar: it shows the tasks you worked on
   yesterday, each with its time, and the day's total on top. Arrows step to
   the day before or after, up to today. Click a task's time to change it for
