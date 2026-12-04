@@ -49,7 +49,7 @@ sea-query = { version = "1.0.2", default-features = false, features = ["backend-
 # HTTP client `PowerSyncEnvironment` requires even while nothing connects,
 # which is why `reqwest` itself is a direct dependency too. Building it needs
 # libclang for bindgen; see docs/building.md.
-powersync = { version = "=0.1.1", default-features = false, features = ["rusqlite", "tokio", "reqwest"] }
+powersync = { version = "=0.2.0", default-features = false, features = ["rusqlite", "tokio", "reqwest"] }
 reqwest = "0.13"
 # `powersync::BackendConnector` is an `#[async_trait]` trait; implementing it
 # (sync/connector.rs) needs the same macro. Already in the tree via powersync.
