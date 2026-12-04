@@ -95,8 +95,10 @@ function go(by: number): void {
                     data-test="share-issue"
                     :aria-label="$t('share.issueLink', { id: issue.identifier })"
                     :title="$t('share.issueLink', { id: issue.identifier })"
-                    >{{ issue.identifier }}</a
-                  ><span v-else data-test="share-issue">{{ issue.identifier }}</span> ·
+                    >{{ issue.identifier }}</a><span v-else data-test="share-issue">{{
+                    issue.identifier
+                  }}</span>
+                  ·
                 </template>
                 {{ row.project }}
               </span>
