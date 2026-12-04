@@ -42,8 +42,8 @@ importers:
         specifier: 2.7.0
         version: 2.7.0(@powersync/common@2.5.0)(@powersync/shared-internals@1.6.0(@powersync/common@2.5.0))
       '@tauri-apps/api':
-        specifier: ^2.13.0
-        version: 2.13.0
+        specifier: ~2.12.5
+        version: 2.12.5
       '@tauri-apps/plugin-autostart':
         specifier: ^2.7.0
         version: 2.7.0
@@ -1035,6 +1035,9 @@ packages:
     resolution: {integrity: sha512-KIZR3xG56QORaFAUOg0oZzhOlxtaLwRw8W6WEeHUtzJ556tgcI2KuaSHy+GHe/tRi5/XOjn4c9BUYDI2zq2XxA==}
     peerDependencies:
       vue: ^2.7.0 || ^3.0.0
+
+  '@tauri-apps/api@2.12.5':
+    resolution: {integrity: sha512-G9QIMt5fzED+aS4QhVK3w1HWLKpLIwH/MnpCr9z1ugGEHnS2ORmqrLkc0uALOjRK4qXJy+4Yiw8LDl/KicC1Hg==}
 
   '@tauri-apps/api@2.13.0':
     resolution: {integrity: sha512-O0uLpOZcFxbHMtkSv8sE6WNTuoUu4pOHtKQn0R6GPAFNJaOgaFa+LrR3emw1jRWA9ebVC8PZUS3Q2p881yFNrA==}
@@ -3627,6 +3630,8 @@ snapshots:
     dependencies:
       '@tanstack/virtual-core': 3.19.13
       vue: 3.5.46(typescript@5.9.3)
+
+  '@tauri-apps/api@2.12.5': {}
 
   '@tauri-apps/api@2.13.0': {}
 
