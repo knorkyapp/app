@@ -71,6 +71,27 @@ describe('DayReviewView', () => {
     expect(total(w)).toContain('3h 0m')
   })
 
+  it('counts the tasks and splits the bar by each task’s share of the day', async () => {
+    await seed()
+    const w = await mountAt('/?panel=day-review')
+    expect(w.get('[data-test="day-review-count"]').text()).toBe('2 tasks')
+    const segs = w.findAll('[data-test="day-review-bar"] .seg')
+    // Write 2 h, then Build 1 h, in the project's colour
+    expect(segs.map((s) => (s.element as HTMLElement).style.flexGrow)).toEqual([
+      String(2 * 3_600_000),
+      String(3_600_000),
+    ])
+    expect(segs[0].attributes('title')).toBe('Write: 2h 0m')
+    expect(w.get('[data-test="day-review-bar"]').attributes('aria-hidden')).toBe('true')
+  })
+
+  it('shows no bar on a day without time', async () => {
+    await seed()
+    const w = await mountAt('/?panel=day-review&day=2026-12-01')
+    expect(w.find('[data-test="day-review-bar"]').exists()).toBe(false)
+    expect(w.get('[data-test="day-review-count"]').text()).toBe('no tasks')
+  })
+
   it('steps back a day and forward to today, keeping the panel open', async () => {
     await seed()
     const w = await mountAt('/?panel=day-review')

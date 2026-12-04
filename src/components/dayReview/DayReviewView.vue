@@ -1,14 +1,18 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { useDayReview } from '@/composables/useDayReview'
-import { useFormat } from '@/composables/useFormat'
+import type { DayTaskRow } from '@/utils/dayReview'
 import DayReviewNav from '@/components/dayReview/DayReviewNav.vue'
 import DayReviewRow from '@/components/dayReview/DayReviewRow.vue'
+import DayReviewTotal from '@/components/dayReview/DayReviewTotal.vue'
 
 // What was worked on one day — yesterday unless the URL says otherwise — one
 // row per task, the day's total on top. Rendered in the side panel and on its
 // full page, so it owns no page chrome.
 const review = useDayReview()
-const fmt = useFormat()
+const { t } = useI18n()
+const colorOf = (row: DayTaskRow) => review.projectOf(row)?.color ?? 'var(--text-muted)'
+const nameOf = (row: DayTaskRow) => review.taskOf(row)?.title.trim() || t('common.unnamedTask')
 </script>
 
 <template>
@@ -22,10 +26,12 @@ const fmt = useFormat()
       @pick="review.setDay($event)"
     />
 
-    <div class="total card" data-test="day-review-total">
-      <span class="total-label">{{ $t('dayReview.total') }}</span>
-      <strong class="total-time">{{ fmt.duration(review.totalMs.value) }}</strong>
-    </div>
+    <DayReviewTotal
+      :total-ms="review.totalMs.value"
+      :rows="review.rows.value"
+      :color-of="colorOf"
+      :name-of="nameOf"
+    />
 
     <p v-if="review.loading.value && !review.rows.value.length" class="muted">
       {{ $t('dayReview.loading') }}
@@ -47,20 +53,6 @@ const fmt = useFormat()
 </template>
 
 <style scoped>
-.total {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-.total-label {
-  color: var(--text-muted);
-  font-size: 0.85rem;
-}
-.total-time {
-  font-size: 1.5rem;
-  font-variant-numeric: tabular-nums;
-}
 .rows {
   list-style: none;
   margin: 0;
