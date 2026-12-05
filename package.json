@@ -43,7 +43,7 @@
     "@powersync/common": "2.5.0",
     "@powersync/shared-internals": "1.6.0",
     "@powersync/web": "2.7.0",
-    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/api": "~2.12.5",
     "@tauri-apps/plugin-autostart": "^2.7.0",
     "@tauri-apps/plugin-dialog": "^2.8.4",
     "@tauri-apps/plugin-fs": "^2.7.1",
