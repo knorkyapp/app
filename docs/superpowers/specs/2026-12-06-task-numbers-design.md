@@ -1,6 +1,6 @@
 # Task numbers: a short #12 per project
 
-Date: 2026-12-06. Status: approved (owner's decisions, plus calls made for
+Date: 2026-12-06. Status: approved by the owner's stand-in (owner's decisions, plus calls made for
 the owner while away; marked below). Issue: #179.
 
 ## Why
@@ -232,6 +232,14 @@ Clients:
 - `pnpm test`, `pnpm lint`, `pnpm build`, `cargo test` in `server/` and
   `src-tauri/` (`cargo fmt`, `clippy -D warnings`). The full suites run on
   the CI runner through a draft PR.
+
+## Notes from the approval
+
+- In migration 0031: backfill first, then the unique index, then the
+  trigger, so the trigger never renumbers existing rows.
+- If moving a parent task also moves its subtasks, the local move clears
+  `number` on those subtasks too (they get new numbers on the server).
+  Test it.
 
 ## Left to the builder
 
