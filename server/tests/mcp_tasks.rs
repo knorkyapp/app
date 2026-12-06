@@ -64,7 +64,7 @@ async fn create_task_writes_the_row_the_app_writes() {
     let id = answer.json["task"]["id"].as_str().expect("a task id");
     assert_eq!(
         answer.json,
-        json!({"task": {"id": id, "title": "New thing", "project_id": project, "project": "Rated", "done": false, "due_date": null}})
+        json!({"task": {"id": id, "number": 2, "title": "New thing", "project_id": project, "project": "Rated", "done": false, "due_date": null}})
     );
     let row = h.inner.row("tasks", id).await.expect("the new task");
     assert_eq!(row["title"], "New thing");
@@ -313,4 +313,102 @@ async fn rename_task_refuses_an_empty_title_and_a_missing_task() {
     assert_eq!(missing.text, "No task with that id in your account.");
     let row = h.inner.row("tasks", &c.open).await.unwrap();
     assert_eq!(row["title"], "Write invoice");
+}
+
+/// A project with three tasks A, B, C uploaded in order; the server numbers
+/// them 1, 2, 3.
+async fn numbered_project(h: &McpHarness, user: &str) -> (String, [String; 3]) {
+    let c = seed_catalog(h, user).await;
+    let project = new_id("project");
+    let ids = [new_id("task"), new_id("task"), new_id("task")];
+    let t = "2026-10-01T08:00:00.000Z";
+    h.inner
+        .upload_ok(
+            &c.device,
+            json!([
+                put(1, "projects", &project, json!({"workspace_id": c.device.workspace, "client_id": c.client, "name": "Numbered", "color": "#000", "created_at": t, "updated_at": t})),
+                put(2, "tasks", &ids[0], json!({"project_id": project, "title": "A", "created_at": t, "updated_at": t})),
+                put(3, "tasks", &ids[1], json!({"project_id": project, "title": "B", "created_at": t, "updated_at": t})),
+                put(4, "tasks", &ids[2], json!({"project_id": project, "title": "C", "created_at": t, "updated_at": t})),
+            ]),
+        )
+        .await;
+    (project, ids)
+}
+
+#[tokio::test]
+async fn list_tasks_finds_a_task_by_number() {
+    let h = McpHarness::start().await;
+    let user = unique_user_id("mcp");
+    let (project, ids) = numbered_project(&h, &user).await;
+
+    let answer = h
+        .call(
+            &h.token(&user),
+            "list_tasks",
+            json!({"project_id": project, "number": 2}),
+        )
+        .await;
+
+    assert!(!answer.is_error, "{}", answer.text);
+    let rows = answer.json.as_array().expect("a list");
+    assert_eq!(rows.len(), 1, "{}", answer.text);
+    assert_eq!(rows[0]["id"], json!(ids[1]));
+    assert_eq!(rows[0]["number"], json!(2));
+}
+
+#[tokio::test]
+async fn list_tasks_number_needs_a_project() {
+    let h = McpHarness::start().await;
+    let user = unique_user_id("mcp");
+
+    let answer = h
+        .call(&h.token(&user), "list_tasks", json!({"number": 2}))
+        .await;
+
+    assert!(answer.is_error, "{}", answer.text);
+    assert!(answer.text.contains("project_id"), "{}", answer.text);
+}
+
+#[tokio::test]
+async fn task_results_carry_number() {
+    let h = McpHarness::start().await;
+    let user = unique_user_id("mcp");
+    let (project, ids) = numbered_project(&h, &user).await;
+    let token = h.token(&user);
+
+    let one = h.call(&token, "get_task", json!({"task_id": ids[2]})).await;
+    assert_eq!(one.json["task"]["number"], json!(3), "{}", one.text);
+
+    let list = h
+        .call(&token, "list_tasks", json!({"project_id": project}))
+        .await;
+    let mut numbers: Vec<i64> = list
+        .json
+        .as_array()
+        .expect("a list")
+        .iter()
+        .map(|t| t["number"].as_i64().expect("a number"))
+        .collect();
+    numbers.sort();
+    assert_eq!(numbers, vec![1, 2, 3]);
+}
+
+#[tokio::test]
+async fn create_task_answers_with_number() {
+    let h = McpHarness::start().await;
+    let user = unique_user_id("mcp");
+    let (project, _) = numbered_project(&h, &user).await;
+    let token = h.token(&user);
+
+    let answer = h
+        .call(
+            &token,
+            "create_task",
+            json!({"project_id": project, "title": "Fourth"}),
+        )
+        .await;
+
+    assert!(!answer.is_error, "{}", answer.text);
+    assert_eq!(answer.json["task"]["number"], json!(4), "{}", answer.text);
 }

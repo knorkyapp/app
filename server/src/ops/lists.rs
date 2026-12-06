@@ -38,6 +38,11 @@ fn task_filter(args: ListTasks) -> Result<TaskFilter, OpError> {
             ));
         }
     }
+    if args.number.is_some() && args.project_id.is_none() {
+        return Err(OpError::Refused(
+            "number needs project_id: task numbers are per project.".to_string(),
+        ));
+    }
     let due_by = args
         .due_by
         .as_deref()
@@ -57,6 +62,7 @@ fn task_filter(args: ListTasks) -> Result<TaskFilter, OpError> {
     }
     Ok(TaskFilter {
         project_id: args.project_id,
+        number: args.number,
         done,
         search: args.search,
         issue: args.issue.filter(|i| !i.trim().is_empty()),
