@@ -97,7 +97,7 @@ impl Tools {
     }
 
     #[tool(
-        description = "List the user's tasks with their project and client, whether each is running, its estimate, the time tracked on it in all, and the Linear / GitHub issues it is linked to. Defaults to open tasks, at most 50. Pass issue (e.g. LIN-123 or owner/repo#42) to find the tasks linked to an issue; an issue may be linked to several tasks. Pass task_type todo for the to-dos only, or timed for the tasks that hold time. Each task has its due_date (YYYY-MM-DD) or null; pass due_by (a day, e.g. today in the user's zone) for the tasks overdue or due by then.",
+        description = "List the user's tasks with their project and client, whether each is running, its estimate, the time tracked on it in all, and the Linear / GitHub issues it is linked to. Defaults to open tasks, at most 50. Pass issue (e.g. LIN-123 or owner/repo#42) to find the tasks linked to an issue; an issue may be linked to several tasks. To find \"#3\" in a project, pass project_id and number: 3. Pass task_type todo for the to-dos only, or timed for the tasks that hold time. Each task has its due_date (YYYY-MM-DD) or null; pass due_by (a day, e.g. today in the user's zone) for the tasks overdue or due by then.",
         annotations(
             read_only_hint = true,
             destructive_hint = false,

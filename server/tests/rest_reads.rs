@@ -244,3 +244,21 @@ async fn deleting_an_entry_refuses_an_unknown_query_parameter_too() {
         "{message}"
     );
 }
+
+#[tokio::test]
+async fn tasks_are_found_by_number_in_a_project() {
+    let h = RestHarness::start().await;
+    let user = unique_user_id("rest-reads");
+    let c = seed_catalog(&h.mcp, &user).await;
+    let key = h.key(&user).await;
+    // "Write invoice" is the first task of the project, "Old invoice" the second.
+    let path = format!("/api/v1/tasks?project_id={}&number=2&status=all", c.website);
+
+    let answer = h.get(&key, &path).await;
+
+    assert_eq!(answer.status, StatusCode::OK, "{}", answer.json);
+    let rows = answer.json.as_array().expect("a list");
+    assert_eq!(rows.len(), 1, "{}", answer.json);
+    assert_eq!(rows[0]["id"], json!(c.done));
+    assert_eq!(rows[0]["number"], json!(2));
+}
