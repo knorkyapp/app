@@ -242,3 +242,199 @@ async fn moving_a_task_to_another_project_numbers_it_there() {
         "the old project's number is not given out again"
     );
 }
+
+// ------------------------------------------------------------------ upload
+//
+// The same numbers through the upload API: the client's own `number` never
+// counts, and the account-data route clears the counters.
+
+mod through_upload {
+    use serde_json::{json, Value};
+
+    use super::common::unique_user_id;
+    use super::common::upload::{applied, new_id, patch, put, task_put, Device, Harness};
+    use sync_api::routes::account_data::CONFIRM;
+
+    async fn number(h: &Harness, task: &str) -> Value {
+        h.row("tasks", task).await.expect("the task exists")["number"].clone()
+    }
+
+    async fn counter(h: &Harness, project: &str) -> Option<i64> {
+        sqlx::query_scalar("SELECT last_number FROM task_number_counters WHERE project_id = $1")
+            .bind(project)
+            .fetch_optional(&h.pool)
+            .await
+            .expect("reading a counter")
+    }
+
+    /// A second project in the device's fixture workspace.
+    async fn second_project(h: &Harness, device: &Device) -> String {
+        let id = new_id("project-q");
+        h.upload_ok(
+            device,
+            json!([put(
+                1,
+                "projects",
+                &id,
+                json!({
+                    "workspace_id": device.workspace,
+                    "name": "Q",
+                    "color": "#000",
+                    "created_at": "2026-09-01T10:00:00.000Z",
+                    "updated_at": "2026-09-01T10:00:00.000Z"
+                })
+            )]),
+        )
+        .await;
+        id
+    }
+
+    async fn new_task(h: &Harness, device: &Device, op: i64, project: &str) -> String {
+        let id = new_id("task");
+        let mut put = task_put(device, op, &id, "T");
+        put["data"]["project_id"] = json!(project);
+        assert_eq!(h.upload_ok(device, json!([put])).await, vec![applied()]);
+        id
+    }
+
+    async fn setup() -> (Harness, Device) {
+        let h = Harness::start().await;
+        let device = h.device(&unique_user_id("numbers-upload"), "desktop");
+        h.seed_fixture_parents(&device).await;
+        (h, device)
+    }
+
+    #[tokio::test]
+    async fn new_tasks_count_up_per_project() {
+        let (h, d) = setup().await;
+        let p = second_project(&h, &d).await;
+        let q = second_project(&h, &d).await;
+        let p1 = new_task(&h, &d, 10, &p).await;
+        let p2 = new_task(&h, &d, 11, &p).await;
+        let q1 = new_task(&h, &d, 12, &q).await;
+        assert_eq!(number(&h, &p1).await, json!(1));
+        assert_eq!(number(&h, &p2).await, json!(2));
+        assert_eq!(number(&h, &q1).await, json!(1));
+    }
+
+    #[tokio::test]
+    async fn client_number_is_ignored_on_insert() {
+        let (h, d) = setup().await;
+        let p = second_project(&h, &d).await;
+        let id = new_id("task");
+        let mut op = task_put(&d, 10, &id, "T");
+        op["data"]["project_id"] = json!(p);
+        op["data"]["number"] = json!(99);
+        assert_eq!(h.upload_ok(&d, json!([op])).await, vec![applied()]);
+        assert_eq!(number(&h, &id).await, json!(1));
+        let log = h.log("tasks", &id).await;
+        assert_eq!(log[0]["changed"].get("number"), None, "not logged");
+    }
+
+    #[tokio::test]
+    async fn resync_put_keeps_number_and_counter() {
+        let (h, d) = setup().await;
+        let p = second_project(&h, &d).await;
+        let id = new_task(&h, &d, 10, &p).await;
+        let mut again = task_put(&d, 11, &id, "T");
+        again["data"]["project_id"] = json!(p);
+        again["data"]["number"] = json!(5);
+        h.upload_ok(&d, json!([again])).await;
+        assert_eq!(number(&h, &id).await, json!(1));
+        assert_eq!(counter(&h, &p).await, Some(1));
+    }
+
+    #[tokio::test]
+    async fn patch_with_only_number_changes_nothing() {
+        let (h, d) = setup().await;
+        let p = second_project(&h, &d).await;
+        let id = new_task(&h, &d, 10, &p).await;
+        let results = h
+            .upload_ok(
+                &d,
+                json!([patch(11, "tasks", &id, json!({ "number": 42 }))]),
+            )
+            .await;
+        assert_eq!(results, vec![applied()]);
+        assert_eq!(number(&h, &id).await, json!(1));
+    }
+
+    #[tokio::test]
+    async fn moving_assigns_next_number_in_target() {
+        let (h, d) = setup().await;
+        let p = second_project(&h, &d).await;
+        let q = second_project(&h, &d).await;
+        new_task(&h, &d, 10, &p).await;
+        let p2 = new_task(&h, &d, 11, &p).await;
+        new_task(&h, &d, 12, &q).await;
+        h.upload_ok(
+            &d,
+            json!([patch(13, "tasks", &p2, json!({ "project_id": q }))]),
+        )
+        .await;
+        assert_eq!(number(&h, &p2).await, json!(2));
+        h.upload_ok(
+            &d,
+            json!([patch(14, "tasks", &p2, json!({ "project_id": p }))]),
+        )
+        .await;
+        assert_eq!(number(&h, &p2).await, json!(3));
+    }
+
+    #[tokio::test]
+    async fn deleted_number_is_not_reused_and_restore_keeps_it() {
+        let (h, d) = setup().await;
+        let p = second_project(&h, &d).await;
+        new_task(&h, &d, 10, &p).await;
+        let p2 = new_task(&h, &d, 11, &p).await;
+        let gone = "2026-09-02T10:00:00.000Z";
+        h.upload_ok(
+            &d,
+            json!([patch(
+                12,
+                "tasks",
+                &p2,
+                json!({ "deleted_at": gone, "updated_at": gone })
+            )]),
+        )
+        .await;
+        let p3 = new_task(&h, &d, 13, &p).await;
+        assert_eq!(number(&h, &p3).await, json!(3));
+        let back = "2026-09-03T10:00:00.000Z";
+        let mut restore = patch(
+            14,
+            "tasks",
+            &p2,
+            json!({ "deleted_at": null, "updated_at": back }),
+        );
+        restore["metadata"] = json!("restore");
+        h.upload_ok(&d, json!([restore])).await;
+        assert_eq!(number(&h, &p2).await, json!(2));
+    }
+
+    #[tokio::test]
+    async fn delete_all_data_removes_only_own_counters() {
+        let (h, a) = setup().await;
+        let b = h.device(&unique_user_id("numbers-other"), "desktop");
+        h.seed_fixture_parents(&b).await;
+        let pa = second_project(&h, &a).await;
+        let pb = second_project(&h, &b).await;
+        new_task(&h, &a, 10, &pa).await;
+        new_task(&h, &b, 10, &pb).await;
+        assert_eq!(counter(&h, &pa).await, Some(1));
+        let response = h
+            .client
+            .delete(format!("http://{}/sync/data", h.addr))
+            .header(
+                reqwest::header::AUTHORIZATION,
+                format!("Bearer {}", a.token),
+            )
+            .json(&json!({ "confirm": CONFIRM }))
+            .send()
+            .await
+            .expect("the test app responds");
+        assert!(response.status().is_success());
+        assert_eq!(counter(&h, &pa).await, None);
+        assert_eq!(counter(&h, &pb).await, Some(1));
+    }
+}
