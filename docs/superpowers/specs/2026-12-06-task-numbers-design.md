@@ -116,7 +116,7 @@ New migration `server/migrations/0031_task_numbers.sql`:
   exist briefly without one only inside the transaction; after the
   migration every row has one).
 - `CREATE TABLE task_number_counters (project_id TEXT PRIMARY KEY,
-  user_id TEXT NOT NULL, last_number BIGINT NOT NULL)`, indexed on
+user_id TEXT NOT NULL, last_number BIGINT NOT NULL)`, indexed on
   `user_id`. Not added to the publication. The trigger fills `user_id`
   from `NEW.user_id`.
 - Backfill: number every existing task per project with
@@ -126,15 +126,15 @@ New migration `server/migrations/0031_task_numbers.sql`:
   every row, live and deleted alike. A restored task keeps its number.
 - Unique index on `(project_id, number)` as a safety net.
 - Trigger function (PL/pgSQL), `BEFORE INSERT OR UPDATE OF project_id,
-  number ON tasks`:
+number ON tasks`:
   - **Insert:** if a row with `NEW.id` already exists (an
     `INSERT ... ON CONFLICT` for a row that is already there: back-fill,
     resync, restore), set `NEW.number` to that row's number and do not
     touch the counter. Otherwise take the next value:
     `INSERT INTO task_number_counters (project_id, last_number)
-    VALUES (NEW.project_id, 1) ON CONFLICT (project_id) DO UPDATE SET
-    last_number = task_number_counters.last_number + 1 RETURNING
-    last_number`. The row lock makes concurrent inserts into one project
+VALUES (NEW.project_id, 1) ON CONFLICT (project_id) DO UPDATE SET
+last_number = task_number_counters.last_number + 1 RETURNING
+last_number`. The row lock makes concurrent inserts into one project
     wait for each other.
   - **Update** (only `UPDATE OF project_id, number`): if `project_id`
     changed, or `OLD.number` is null (defensive), take the next value in

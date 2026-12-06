@@ -34,6 +34,7 @@
 ### Task 1: The column across the sync contract
 
 **Files:**
+
 - Create: `server/migrations/0031_task_numbers.sql`
 - Create: `src-tauri/migrations/0019_task_numbers.sql`
 - Modify: `src-tauri/src/migrations.rs` (`MIGRATIONS`, add version 19)
@@ -44,6 +45,7 @@
 - Test: new `server/tests/task_numbers.rs` (migration backfill), the migration tests in `src-tauri/src/migrations.rs`
 
 **Interfaces:**
+
 - Produces: column `tasks.number`; table `task_number_counters`; trigger function `assign_task_number()` with trigger `tasks_assign_number` (`BEFORE INSERT OR UPDATE OF project_id, number ON tasks FOR EACH ROW`); unique index `tasks_project_number` on `(project_id, number)`.
 
 - [ ] **Step 1: Write the failing tests.**
@@ -67,11 +69,13 @@
 ### Task 2: Only the server sets numbers
 
 **Files:**
+
 - Modify: `server/src/apply/rules.rs` (`adjust`: strip `number` on `tasks`, new fn `server_assigned(op) -> ValidOp`)
 - Modify: `server/src/routes/account_data.rs` (delete the user's counters)
 - Test: `server/tests/task_numbers.rs` (upload harness from `server/tests/common/upload.rs`), unit test in `rules.rs`
 
 **Interfaces:**
+
 - Consumes: Task 1's column, counter table and trigger.
 - Produces: nothing new for later tasks.
 
@@ -92,6 +96,7 @@
 ### Task 3: Numbers for agents (MCP and REST)
 
 **Files:**
+
 - Modify: `server/src/ops/reads.rs` (`TaskRow.number: Option<i64>`, SQL in `tasks` and `task`, `TaskFilter.number`)
 - Modify: `server/src/ops/args.rs` (`ListTasks.number: Option<i64>`, doc comment)
 - Modify: `server/src/ops/lists.rs` (`task_filter`: refuse `number` without `project_id`)
@@ -101,6 +106,7 @@
 - Test: `server/tests/mcp_tasks.rs`, `server/tests/rest_reads.rs`
 
 **Interfaces:**
+
 - Consumes: Task 1's column.
 - Produces: `number` field in every MCP/REST task JSON; `ListTasks.number`.
 
@@ -113,12 +119,14 @@
 ### Task 4: Clients carry the number
 
 **Files:**
+
 - Modify: `src/domain/types.ts` (`Task.number?: number | null`)
 - Modify: `src/storage/sql/tasks.ts` (`mapTask` reads `number`; `saveTask` sets `number` to null when `projectId` changes)
 - Modify: `src/storage/memoryAdapter.ts` (carry `number`; clear on project change)
 - Test: `src/storage/sql/tasks.test.ts`, `src/storage/repository.contract.ts`
 
 **Interfaces:**
+
 - Consumes: Task 1's local column.
 - Produces: `Task.number` for Task 5.
 
@@ -131,12 +139,14 @@
 ### Task 5: The #12 on to-do cards
 
 **Files:**
+
 - Modify: `src/components/TaskCard.vue` (to-do only: the label at the top-left of the card, above the star lane)
 - Create: `src/components/task/TaskNumber.vue` (the label)
 - Modify: `src/i18n/index.ts` (`task.number`: en "Task {n}", de "Aufgabe {n}")
 - Test: `src/components/task/TaskNumber.test.ts`, `src/components/TaskCard.test.ts`
 
 **Interfaces:**
+
 - Consumes: `Task.number` (Task 4).
 
 - [ ] **Step 1: Failing tests:** TaskCard shows `#12` for `todo({ number: 12 })`; nothing for `todo({ number: null })` or no field; nothing for a timed task with a number; the label's accessible text is "Task 12".
@@ -148,6 +158,7 @@
 ### Task 6: Finish
 
 **Files:**
+
 - Modify: `CHANGELOG.md` ("Unreleased": "To-dos show a short number like #12 in their project, so you and your AI agents can refer to them.")
 - Test: full suites.
 
