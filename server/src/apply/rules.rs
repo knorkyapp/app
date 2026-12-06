@@ -71,6 +71,7 @@ pub async fn adjust(
     if op.kind == OpKind::Delete {
         return Ok(Adjusted::apply(op));
     }
+    let op = server_assigned(op);
     let op = match deleting_wins(op, current) {
         Ok(op) => op,
         Err(reason) => return Ok(Adjusted::Ignore(reason)),
@@ -93,6 +94,16 @@ pub async fn adjust(
             None => Adjusted::apply(op),
         },
     )
+}
+
+/// Task numbers are the server's alone: whatever number a client sends is
+/// dropped before the op is applied or logged. An op left with nothing but
+/// `updated_at` (or nothing at all) still applies.
+fn server_assigned(mut op: ValidOp) -> ValidOp {
+    if op.table == "tasks" {
+        op.values.retain(|(column, _)| column != "number");
+    }
+    op
 }
 
 /// Rule 4's reach: a PUT, or a PATCH that names one of the row's parent keys.
@@ -228,6 +239,20 @@ mod tests {
 
     fn row(value: Value) -> CurrentRow {
         value.as_object().unwrap().clone()
+    }
+
+    #[test]
+    fn server_assigned_drops_number_only_on_tasks() {
+        let values = || {
+            vec![
+                ("number", TypedValue::Integer(Some(9))),
+                ("title", text(Some("x"))),
+            ]
+        };
+        let task = server_assigned(op("tasks", OpKind::Put, values(), None));
+        assert_eq!(task.values, vec![("title".to_string(), text(Some("x")))]);
+        let other = server_assigned(op("projects", OpKind::Put, values(), None));
+        assert_eq!(other.values.len(), 2);
     }
 
     #[test]
