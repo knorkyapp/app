@@ -227,9 +227,9 @@ function saveTask(ctx: SqlContext, tx: SqlTx, t: Task, baseline: Task): Promise<
     const set = new SetClause()
     set.set('project_id', t.projectId, baseline.projectId)
     // A number belongs to its project; the server gives a new one there.
-    if (t.projectId !== baseline.projectId && baseline.number != null) {
-      set.set('number', null, baseline.number)
-    }
+    // Cleared whatever the loaded copy held: a number may have synced down
+    // since it was loaded.
+    if (t.projectId !== baseline.projectId) set.always('number', null)
     set.set('parent_id', t.parentId, baseline.parentId)
     set.set('title', t.title, baseline.title)
     set.set('estimate_minutes', t.estimateMinutes, baseline.estimateMinutes)
