@@ -64,6 +64,24 @@ export const BROKEN_REFERENCES = 'BROKEN_REFERENCES'
 /** The start of the refusal where there is no database to back up (the web demo). */
 export const BACKUP_UNAVAILABLE = 'BACKUP_UNAVAILABLE: complete backups need a stored database'
 
+/**
+ * Columns a restore leaves out, so they take their default (null): the
+ * server's, per account. A task's number is given by the account it syncs
+ * with; one restored from a backup could later change.
+ */
+const NOT_RESTORED: Partial<Record<DumpTable, readonly string[]>> = { tasks: ['number'] }
+
+/** `data` without the columns a restore leaves out of `table`. */
+function restorable(table: DumpTable, data: TableData): TableData {
+  const skip = NOT_RESTORED[table] ?? []
+  const keep = data.columns.map((c, i) => (skip.includes(c) ? -1 : i)).filter((i) => i >= 0)
+  if (keep.length === data.columns.length) return data
+  return {
+    columns: keep.map((i) => data.columns[i]),
+    rows: data.rows.map((row) => keep.map((i) => row[i])),
+  }
+}
+
 /** SQLite's own limit on `?` per statement is 999 in older builds. */
 const MAX_PARAMS = 900
 
@@ -103,18 +121,20 @@ export async function dumpTables(ctx: SqlContext): Promise<TableDump> {
  * backup from a newer version), and for rows whose references do not resolve
  * (checked before the commit, so the transaction rolls back cleanly instead of
  * failing at `COMMIT`). A column the backup lacks takes its default: columns
- * added later are nullable or have one.
+ * added later are nullable or have one. Task numbers are left out
+ * (`NOT_RESTORED`): the server gives them again once the rows are uploaded.
  */
 export async function restoreTables(ctx: SqlContext, dump: TableDump): Promise<RestoreCounts> {
   return ctx.db.transaction(async (tx) => {
     await refuseWhileSyncing(tx)
-    const columns = await checkColumns(tx, dump)
+    await checkColumns(tx, dump)
     // Children before parents: `invoice_exports` and others reference without
     // ON DELETE CASCADE.
     for (const table of [...DUMP_TABLES].reverse()) await tx.run(`DELETE FROM ${quoted(table)}`)
     const counts = {} as RestoreCounts
     for (const table of DUMP_TABLES) {
-      counts[table] = await insertRows(tx, table, columns[table], dump[table].rows)
+      const data = restorable(table, dump[table])
+      counts[table] = await insertRows(tx, table, data.columns, data.rows)
     }
     await refuseBrokenReferences(tx)
     return counts

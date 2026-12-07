@@ -53,3 +53,30 @@ describe('memoryAdapter — rebuildDatabase', () => {
     expect(await repo.getRunningEntries()).toHaveLength(0)
   })
 })
+
+// Numbers are assigned by the server only; the memory adapter never assigns
+// one, but carries one it holds and clears it when the task changes project.
+describe('memoryAdapter — task numbers', () => {
+  it('a new task has no number', async () => {
+    const { repo } = await setup()
+    const [task] = await repo.listTasks({ includeDone: true })
+    expect(task!.number ?? null).toBeNull()
+  })
+
+  it('moving a task to another project clears its number', async () => {
+    const { repo, workspaceId } = await setup()
+    const project = await repo.createProject({ workspaceId, name: 'Home', color: '#00ff00' })
+    const other = await repo.createProject({ workspaceId, name: 'Other', color: '#0000ff' })
+    // No client can set a number, so write it on the stored task the way a
+    // synced row would hold it (createTask hands back the stored object).
+    const stored = await repo.createTask({ projectId: project.id, title: 'Numbered' })
+    stored.number = 7
+    const loaded = { ...stored }
+
+    const kept = await repo.updateTask({ ...loaded, notes: 'x' }, loaded)
+    expect(kept.number).toBe(7)
+
+    const moved = await repo.updateTask({ ...kept, projectId: other.id }, kept)
+    expect(moved.number ?? null).toBeNull()
+  })
+})

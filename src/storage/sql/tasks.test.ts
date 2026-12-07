@@ -218,3 +218,83 @@ describe('task link states from sync', () => {
     })
   })
 })
+
+const taskById = async (repo: TestSqlRepository, id: string) =>
+  (await repo.listTasks({ includeDone: true })).find((t) => t.id === id)!
+
+describe('task numbers', () => {
+  it('maps the server-assigned number', async () => {
+    const { repo } = frozen()
+    const task = await makeTask(repo, await makeWorkspace(repo))
+    exec(repo, 'UPDATE tasks SET number = 12 WHERE id = ?', task.id)
+
+    expect((await taskById(repo, task.id)).number).toBe(12)
+  })
+
+  it('a new task has no number', async () => {
+    const { repo } = frozen()
+    const task = await makeTask(repo, await makeWorkspace(repo))
+
+    expect(task.number ?? null).toBeNull()
+    expect(scalar(repo, 'SELECT number FROM tasks WHERE id = ?', task.id)).toBeNull()
+  })
+
+  it('moving a task to another project clears its number', async () => {
+    const { repo } = frozen()
+    const ws = await makeWorkspace(repo)
+    const task = await makeTask(repo, ws)
+    const other = await repo.createProject({ workspaceId: ws, name: 'Other', color: '#0000ff' })
+    exec(repo, 'UPDATE tasks SET number = 12 WHERE id = ?', task.id)
+    const loaded = await taskById(repo, task.id)
+
+    const saved = await repo.updateTask({ ...loaded, projectId: other.id }, loaded)
+
+    expect(saved.number ?? null).toBeNull()
+    expect(scalar(repo, 'SELECT number FROM tasks WHERE id = ?', task.id)).toBeNull()
+  })
+
+  it('moving a subtask with updateTasks clears its number', async () => {
+    const { repo } = frozen()
+    const ws = await makeWorkspace(repo)
+    const parent = await makeTask(repo, ws)
+    const child = await repo.createTask({ projectId: parent.projectId, title: 'Sub' })
+    const other = await repo.createProject({ workspaceId: ws, name: 'Other', color: '#0000ff' })
+    exec(repo, 'UPDATE tasks SET number = 3 WHERE id = ?', parent.id)
+    exec(repo, 'UPDATE tasks SET number = 4 WHERE id = ?', child.id)
+    const p = await taskById(repo, parent.id)
+    const c = await taskById(repo, child.id)
+
+    await repo.updateTasks([
+      [{ ...p, projectId: other.id }, p],
+      [{ ...c, projectId: other.id }, c],
+    ])
+
+    expect(scalar(repo, 'SELECT number FROM tasks WHERE id = ?', child.id)).toBeNull()
+    expect(scalar(repo, 'SELECT number FROM tasks WHERE id = ?', parent.id)).toBeNull()
+  })
+
+  it('a move clears a number that arrived after the task was loaded', async () => {
+    const { repo } = frozen()
+    const ws = await makeWorkspace(repo)
+    const task = await makeTask(repo, ws)
+    const other = await repo.createProject({ workspaceId: ws, name: 'Other', color: '#0000ff' })
+    const loaded = await taskById(repo, task.id)
+    // The server's number syncs down while the form is open.
+    exec(repo, 'UPDATE tasks SET number = 12 WHERE id = ?', task.id)
+
+    await repo.updateTask({ ...loaded, projectId: other.id }, loaded)
+
+    expect(scalar(repo, 'SELECT number FROM tasks WHERE id = ?', task.id)).toBeNull()
+  })
+
+  it('an unrelated save keeps the number', async () => {
+    const { repo } = frozen()
+    const task = await makeTask(repo, await makeWorkspace(repo))
+    exec(repo, 'UPDATE tasks SET number = 12 WHERE id = ?', task.id)
+    const loaded = await taskById(repo, task.id)
+
+    const saved = await repo.updateTask({ ...loaded, notes: 'a note' }, loaded)
+
+    expect(saved.number).toBe(12)
+  })
+})

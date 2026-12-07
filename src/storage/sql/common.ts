@@ -86,6 +86,15 @@ export class SetClause {
     if (n !== normalise(baseline)) this.changes.push([column, n])
   }
 
+  /**
+   * Record `column` whatever the stored value: for a column the caller does
+   * not edit but must reset, such as a task's number on a move, where the
+   * loaded copy cannot say what is stored now.
+   */
+  always(column: string, value: SqlValue): void {
+    this.changes.push([column, normalise(value)])
+  }
+
   isEmpty(): boolean {
     return this.changes.length === 0
   }

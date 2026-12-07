@@ -274,9 +274,18 @@ pub async fn create(
             )
             .await?;
     }
+    // The server numbers the task as it is stored: read the number back.
+    let number = sqlx::query_scalar!(
+        "SELECT number FROM tasks WHERE user_id = $1 AND id = $2",
+        user,
+        id,
+    )
+    .fetch_one(&mut *tx)
+    .await?;
     tx.commit().await?;
     let mut task = json!({
         "id": id,
+        "number": number,
         "title": title,
         "project_id": project.id,
         "project": project.name,

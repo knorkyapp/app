@@ -369,6 +369,24 @@ describe('TaskCard of a to-do', () => {
     expect(wrapper.find('[data-test="done"]').exists()).toBe(true) // still ticks off
   })
 
+  it('shows the task number as #12, named "Task 12" for a screen reader', () => {
+    const wrapper = mountCard({ task: todo({ number: 12 }) })
+    const label = wrapper.get('.task-number')
+    expect(label.text()).toContain('#12')
+    expect(label.text()).toContain('Task 12')
+  })
+
+  it('shows no number while the server has not assigned one', () => {
+    const nulled = mountCard({ task: todo({ number: null }) })
+    expect(nulled.find('.task-number').exists()).toBe(false)
+    expect(mountCard({ task: todo() }).find('.task-number').exists()).toBe(false)
+  })
+
+  it('a timed task shows no number', () => {
+    const wrapper = mountCard({ task: makeTask({ number: 12 }) })
+    expect(wrapper.find('.task-number').exists()).toBe(false)
+  })
+
   it('a type the app does not know gets no play either', () => {
     const wrapper = mountCard({ task: todo({ taskType: 'later-kind' }) })
     expect(wrapper.find('[data-test="start"]').exists()).toBe(false)
