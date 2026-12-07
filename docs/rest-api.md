@@ -171,7 +171,8 @@ status and `{"error": "<a sentence>"}`:
 - `due_date` is a day, `YYYY-MM-DD`, in your own calendar, with no time of day.
   `GET /tasks?due_by=<today>` answers what is overdue or due today.
   Every task has a `number`, its #12 within the project;
-  `GET /tasks?project_id=<id>&number=12` finds it (`number` needs `project_id`).
+  `GET /tasks?project_id=<id>&number=12` finds it, open or done unless
+  `status` says otherwise (`number` needs `project_id`).
 - `GET /tasks?sort=` takes the orders the app's task list offers: `own` (the
   default), `due` (soonest first, tasks without a date last), `last_worked`,
   `created` (newest first) or `title` (A–Z).

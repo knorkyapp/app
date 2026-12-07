@@ -358,6 +358,44 @@ async fn list_tasks_finds_a_task_by_number() {
 }
 
 #[tokio::test]
+async fn list_tasks_finds_a_done_task_by_number_without_a_status() {
+    let h = McpHarness::start().await;
+    let user = unique_user_id("mcp");
+    let (project, ids) = numbered_project(&h, &user).await;
+    let token = h.token(&user);
+    let done = h
+        .call(
+            &token,
+            "set_task_done",
+            json!({"task_id": ids[1], "done": true}),
+        )
+        .await;
+    assert!(!done.is_error, "{}", done.text);
+
+    let found = h
+        .call(
+            &token,
+            "list_tasks",
+            json!({"project_id": project, "number": 2}),
+        )
+        .await;
+    let open_only = h
+        .call(
+            &token,
+            "list_tasks",
+            json!({"project_id": project, "number": 2, "status": "open"}),
+        )
+        .await;
+
+    let rows = found.json.as_array().expect("a list");
+    assert_eq!(rows.len(), 1, "{}", found.text);
+    assert_eq!(rows[0]["id"], json!(ids[1]));
+    assert_eq!(rows[0]["done"], json!(true));
+    let rows = open_only.json.as_array().expect("a list");
+    assert!(rows.is_empty(), "{}", open_only.text);
+}
+
+#[tokio::test]
 async fn list_tasks_number_needs_a_project() {
     let h = McpHarness::start().await;
     let user = unique_user_id("mcp");

@@ -21,7 +21,10 @@ const TASK_SORTS: [&str; 5] = ["own", "due", "last_worked", "created", "title"];
 /// `list_tasks`'s filter from its arguments, refusing invalid values
 /// before any query.
 fn task_filter(args: ListTasks) -> Result<TaskFilter, OpError> {
-    let done = match args.status.as_deref().unwrap_or("open") {
+    // A number names one task: find it whether it is open or done, unless
+    // the caller asks for a status.
+    let default_status = if args.number.is_some() { "all" } else { "open" };
+    let done = match args.status.as_deref().unwrap_or(default_status) {
         "open" => Some(false),
         "done" => Some(true),
         "all" => None,
