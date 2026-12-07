@@ -5,7 +5,6 @@ import { Ellipsis, Plus, X } from '@lucide/vue'
 import { DONE_FOLD_MS, DONE_HOLD_MS } from '@/utils/doneTransition'
 import TaskTransportLane from '@/components/task/TaskTransportLane.vue'
 import TaskStarLane from '@/components/task/TaskStarLane.vue'
-import TaskNumber from '@/components/task/TaskNumber.vue'
 import TaskGroupLane from '@/components/task/TaskGroupLane.vue'
 import TaskGroupFold from '@/components/task/TaskGroupFold.vue'
 import TaskTitle from '@/components/task/TaskTitle.vue'
@@ -255,7 +254,6 @@ function onF2(e: KeyboardEvent) {
         @stop="emit('stop')"
       />
       <TaskStarLane v-else :task="task" />
-      <TaskNumber v-if="!timed && task.number != null" :n="task.number" />
       <TaskTitleCell
         :task="task"
         :star="timed"
@@ -270,6 +268,7 @@ function onF2(e: KeyboardEvent) {
           :task="task"
           :issues="issues"
           :tags="tags"
+          :number="timed ? null : task.number"
           :struck="task.done || leaving"
           :renamable="!isPhone"
           :context="context"

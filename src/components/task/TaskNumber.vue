@@ -1,8 +1,6 @@
 <script setup lang="ts">
-// The task's short number in the corner of a to-do card: "#12" to the eye,
-// "Task 12" to a screen reader. It floats over the star lane's corner, takes
-// no room and ignores the pointer, so the title never moves and the star
-// stays clickable.
+// The task's short number, first on a to-do card's line under the title:
+// "#12" to the eye, "Task 12" to a screen reader.
 defineProps<{ n: number }>()
 </script>
 
@@ -15,12 +13,9 @@ defineProps<{ n: number }>()
 
 <style scoped>
 .task-number {
-  position: absolute;
-  top: 2px;
-  left: 6px;
-  z-index: 1;
-  font-size: 0.65rem;
-  line-height: 1;
+  position: relative;
+  font-size: 0.68rem;
+  line-height: 16px;
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
   pointer-events: none;
