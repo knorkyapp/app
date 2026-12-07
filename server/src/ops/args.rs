@@ -29,9 +29,10 @@ pub struct ListTasks {
     /// Only tasks of this project (an id from list_projects).
     pub project_id: Option<String>,
     /// Only the task with this number in the project (the #12 people use);
-    /// needs project_id.
+    /// needs project_id. Finds the task whether open or done unless status
+    /// is given.
     pub number: Option<i64>,
-    /// "open" (default), "done" or "all".
+    /// "open" (default), "done" or "all". With number, the default is "all".
     pub status: Option<String>,
     /// Case-insensitive text the title must contain.
     pub search: Option<String>,
