@@ -381,6 +381,25 @@ mod through_upload {
         assert_eq!(number(&h, &p2).await, json!(3));
     }
 
+    /// A whole-row PUT (a re-sync or back-fill) that carries a new
+    /// project_id moves the task: it takes the target's next number, whatever
+    /// number the client still holds.
+    #[tokio::test]
+    async fn put_moving_a_task_takes_the_next_number_in_target() {
+        let (h, d) = setup().await;
+        let p = second_project(&h, &d).await;
+        let q = second_project(&h, &d).await;
+        let p1 = new_task(&h, &d, 10, &p).await;
+        new_task(&h, &d, 11, &q).await;
+        let mut moved = task_put(&d, 12, &p1, "T");
+        moved["data"]["project_id"] = json!(q);
+        moved["data"]["number"] = json!(1);
+        assert_eq!(h.upload_ok(&d, json!([moved])).await, vec![applied()]);
+        assert_eq!(number(&h, &p1).await, json!(2));
+        assert_eq!(counter(&h, &q).await, Some(2));
+        assert_eq!(counter(&h, &p).await, Some(1), "p's counter stays");
+    }
+
     #[tokio::test]
     async fn deleted_number_is_not_reused_and_restore_keeps_it() {
         let (h, d) = setup().await;
