@@ -33,6 +33,9 @@ pub struct ProjectRow {
 #[derive(Debug, Clone, Serialize)]
 pub struct TaskRow {
     pub id: String,
+    /// The number people use for it within its project (#12); none until
+    /// the server has numbered it.
+    pub number: Option<i64>,
     pub title: String,
     pub project_id: String,
     pub project: String,
@@ -85,6 +88,8 @@ pub struct ClientGoalRow {
 #[derive(Debug, Clone, Default)]
 pub struct TaskFilter {
     pub project_id: Option<String>,
+    /// Only the task with this number (needs `project_id`).
+    pub number: Option<i64>,
     /// `Some(true)` done only, `Some(false)` open only, `None` both.
     pub done: Option<bool>,
     /// A case-insensitive substring of the title, taken literally.
@@ -265,7 +270,7 @@ pub async fn tasks<'e>(
     let issue = filter.issue.as_deref().map(issue_matches);
     let done = filter.done.map(i64::from);
     let rows = sqlx::query!(
-        r#"SELECT t.id, t.title, t.project_id, p.name AS "project!", c.name AS "client?",
+        r#"SELECT t.id, t.number, t.title, t.project_id, p.name AS "project!", c.name AS "client?",
                   t.done, t.task_type, t.due_date, t.parent_id, t.estimate_minutes,
                   EXISTS (SELECT 1 FROM time_entries e WHERE e.user_id = $1 AND e.task_id = t.id
                           AND e.end_time IS NULL AND e.deleted_at IS NULL) AS "running!",
@@ -281,6 +286,7 @@ pub async fn tasks<'e>(
              AND ($4::text IS NULL OR t.title ILIKE '%' || $4 || '%' ESCAPE '\')
              AND ($7::text IS NULL OR t.task_type = $7)
              AND ($8::text IS NULL OR t.due_date <= $8)
+             AND ($10::bigint IS NULL OR t.number = $10)
              AND ($6::text[] IS NULL OR EXISTS (
                    SELECT 1 FROM task_links l WHERE l.user_id = $1 AND l.task_id = t.id
                      AND (lower(l.identifier) = ANY($6) OR lower(l.external_id) = ANY($6)
@@ -304,6 +310,7 @@ pub async fn tasks<'e>(
         filter.task_type.as_deref(),
         filter.due_by.as_deref(),
         filter.sort.as_str(),
+        filter.number,
     )
     .fetch_all(db)
     .await?;
@@ -311,6 +318,7 @@ pub async fn tasks<'e>(
         .into_iter()
         .map(|r| TaskRow {
             id: r.id,
+            number: r.number,
             title: r.title,
             project_id: r.project_id,
             project: r.project,
@@ -333,7 +341,7 @@ pub async fn task<'e>(
     id: &str,
 ) -> Result<Option<TaskRow>, sqlx::Error> {
     let row = sqlx::query!(
-        r#"SELECT t.id, t.title, t.project_id, p.name AS "project!", c.name AS "client?",
+        r#"SELECT t.id, t.number, t.title, t.project_id, p.name AS "project!", c.name AS "client?",
                   t.done, t.task_type, t.due_date, t.parent_id, t.estimate_minutes,
                   EXISTS (SELECT 1 FROM time_entries e WHERE e.user_id = $1 AND e.task_id = t.id
                           AND e.end_time IS NULL AND e.deleted_at IS NULL) AS "running!",
@@ -351,6 +359,7 @@ pub async fn task<'e>(
     .await?;
     Ok(row.map(|r| TaskRow {
         id: r.id,
+        number: r.number,
         title: r.title,
         project_id: r.project_id,
         project: r.project,

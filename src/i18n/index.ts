@@ -938,6 +938,7 @@ const en = {
   task: {
     new: 'New task',
     typeLabel: 'Task type',
+    number: 'Task {n}',
     reopenTitle: 'Reopen completed task?',
     reopenBody: 'Starting the timer will mark this task as not done again.',
     reopenConfirm: 'Start',
@@ -3046,6 +3047,7 @@ const de: typeof en = {
   task: {
     new: 'Neue Aufgabe',
     typeLabel: 'Aufgabenart',
+    number: 'Aufgabe {n}',
     reopenTitle: 'Erledigte Aufgabe erneut öffnen?',
     reopenBody: 'Wenn du den Timer startest, wird diese Aufgabe wieder als offen markiert.',
     reopenConfirm: 'Starten',

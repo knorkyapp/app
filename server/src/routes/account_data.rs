@@ -98,6 +98,11 @@ async fn delete_rows(pool: &PgPool, user_id: &str) -> Result<u64, sqlx::Error> {
         .bind(user_id)
         .execute(&mut *tx)
         .await?;
+    // Server-only bookkeeping for the caller's task numbers.
+    sqlx::query("DELETE FROM task_number_counters WHERE user_id = $1")
+        .bind(user_id)
+        .execute(&mut *tx)
+        .await?;
     tx.commit().await?;
     Ok(deleted)
 }

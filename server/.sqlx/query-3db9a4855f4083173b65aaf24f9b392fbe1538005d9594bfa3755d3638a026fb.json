@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT t.id, t.title, t.project_id, p.name AS \"project!\", c.name AS \"client?\",\n                  t.done, t.task_type, t.due_date, t.parent_id, t.estimate_minutes,\n                  EXISTS (SELECT 1 FROM time_entries e WHERE e.user_id = $1 AND e.task_id = t.id\n                          AND e.end_time IS NULL AND e.deleted_at IS NULL) AS \"running!\",\n                  (SELECT COALESCE(sum(e.duration_ms), 0)::bigint FROM time_entries e\n                   WHERE e.user_id = $1 AND e.task_id = t.id\n                     AND e.end_time IS NOT NULL AND e.deleted_at IS NULL) AS \"finished_ms!\"\n           FROM tasks t\n           JOIN projects p ON p.id = t.project_id AND p.user_id = $1 AND p.deleted_at IS NULL\n           LEFT JOIN clients c ON c.id = p.client_id AND c.user_id = $1 AND c.deleted_at IS NULL\n           WHERE t.user_id = $1 AND t.deleted_at IS NULL\n             AND ($2::text IS NULL OR t.project_id = $2)\n             AND ($3::bigint IS NULL OR t.done = $3)\n             AND ($4::text IS NULL OR t.title ILIKE '%' || $4 || '%' ESCAPE '\\')\n             AND ($7::text IS NULL OR t.task_type = $7)\n             AND ($8::text IS NULL OR t.due_date <= $8)\n             AND ($6::text[] IS NULL OR EXISTS (\n                   SELECT 1 FROM task_links l WHERE l.user_id = $1 AND l.task_id = t.id\n                     AND (lower(l.identifier) = ANY($6) OR lower(l.external_id) = ANY($6)\n                          OR lower(l.url) = ANY($6))))\n           ORDER BY\n             CASE WHEN $9 = 'due' THEN t.due_date END ASC NULLS LAST,\n             CASE WHEN $9 = 'last_worked' THEN\n               (SELECT max(e.start_time) FROM time_entries e\n                WHERE e.user_id = $1 AND e.task_id = t.id AND e.deleted_at IS NULL)\n             END DESC NULLS LAST,\n             CASE WHEN $9 = 'created' THEN t.created_at END DESC,\n             CASE WHEN $9 = 'title' THEN lower(t.title) END ASC,\n             t.sort_order, t.created_at, t.id\n           LIMIT $5",
+  "query": "SELECT t.id, t.number, t.title, t.project_id, p.name AS \"project!\", c.name AS \"client?\",\n                  t.done, t.task_type, t.due_date, t.parent_id, t.estimate_minutes,\n                  EXISTS (SELECT 1 FROM time_entries e WHERE e.user_id = $1 AND e.task_id = t.id\n                          AND e.end_time IS NULL AND e.deleted_at IS NULL) AS \"running!\",\n                  (SELECT COALESCE(sum(e.duration_ms), 0)::bigint FROM time_entries e\n                   WHERE e.user_id = $1 AND e.task_id = t.id\n                     AND e.end_time IS NOT NULL AND e.deleted_at IS NULL) AS \"finished_ms!\"\n           FROM tasks t\n           JOIN projects p ON p.id = t.project_id AND p.user_id = $1 AND p.deleted_at IS NULL\n           LEFT JOIN clients c ON c.id = p.client_id AND c.user_id = $1 AND c.deleted_at IS NULL\n           WHERE t.user_id = $1 AND t.deleted_at IS NULL\n             AND ($2::text IS NULL OR t.project_id = $2)\n             AND ($3::bigint IS NULL OR t.done = $3)\n             AND ($4::text IS NULL OR t.title ILIKE '%' || $4 || '%' ESCAPE '\\')\n             AND ($7::text IS NULL OR t.task_type = $7)\n             AND ($8::text IS NULL OR t.due_date <= $8)\n             AND ($10::bigint IS NULL OR t.number = $10)\n             AND ($6::text[] IS NULL OR EXISTS (\n                   SELECT 1 FROM task_links l WHERE l.user_id = $1 AND l.task_id = t.id\n                     AND (lower(l.identifier) = ANY($6) OR lower(l.external_id) = ANY($6)\n                          OR lower(l.url) = ANY($6))))\n           ORDER BY\n             CASE WHEN $9 = 'due' THEN t.due_date END ASC NULLS LAST,\n             CASE WHEN $9 = 'last_worked' THEN\n               (SELECT max(e.start_time) FROM time_entries e\n                WHERE e.user_id = $1 AND e.task_id = t.id AND e.deleted_at IS NULL)\n             END DESC NULLS LAST,\n             CASE WHEN $9 = 'created' THEN t.created_at END DESC,\n             CASE WHEN $9 = 'title' THEN lower(t.title) END ASC,\n             t.sort_order, t.created_at, t.id\n           LIMIT $5",
   "describe": {
     "columns": [
       {
@@ -16,6 +16,17 @@
       },
       {
         "ordinal": 1,
+        "name": "number",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "tasks",
+            "name": "number"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
         "name": "title",
         "type_info": "Text",
         "origin": {
@@ -26,7 +37,7 @@
         }
       },
       {
-        "ordinal": 2,
+        "ordinal": 3,
         "name": "project_id",
         "type_info": "Text",
         "origin": {
@@ -37,7 +48,7 @@
         }
       },
       {
-        "ordinal": 3,
+        "ordinal": 4,
         "name": "project!",
         "type_info": "Text",
         "origin": {
@@ -48,7 +59,7 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 5,
         "name": "client?",
         "type_info": "Text",
         "origin": {
@@ -59,7 +70,7 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "done",
         "type_info": "Int8",
         "origin": {
@@ -70,7 +81,7 @@
         }
       },
       {
-        "ordinal": 6,
+        "ordinal": 7,
         "name": "task_type",
         "type_info": "Text",
         "origin": {
@@ -81,7 +92,7 @@
         }
       },
       {
-        "ordinal": 7,
+        "ordinal": 8,
         "name": "due_date",
         "type_info": "Text",
         "origin": {
@@ -92,7 +103,7 @@
         }
       },
       {
-        "ordinal": 8,
+        "ordinal": 9,
         "name": "parent_id",
         "type_info": "Text",
         "origin": {
@@ -103,7 +114,7 @@
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 10,
         "name": "estimate_minutes",
         "type_info": "Int8",
         "origin": {
@@ -114,13 +125,13 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 11,
         "name": "running!",
         "type_info": "Bool",
         "origin": "Expression"
       },
       {
-        "ordinal": 11,
+        "ordinal": 12,
         "name": "finished_ms!",
         "type_info": "Int8",
         "origin": "Expression"
@@ -136,11 +147,13 @@
         "TextArray",
         "Text",
         "Text",
-        "Text"
+        "Text",
+        "Int8"
       ]
     },
     "nullable": [
       false,
+      true,
       false,
       false,
       false,
@@ -154,5 +167,5 @@
       null
     ]
   },
-  "hash": "e5b87e52ced97c66bea6e27a0c1bacf0cd550e36115cdfb52799dabce01662c9"
+  "hash": "3db9a4855f4083173b65aaf24f9b392fbe1538005d9594bfa3755d3638a026fb"
 }

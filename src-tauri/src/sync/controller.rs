@@ -36,7 +36,7 @@ use super::diagnostics::{self, CredentialsLog, StreamDetails, SyncDiagnostics};
 use super::http::{Api, ApiError, ChangeRecord, PROTOCOL};
 use super::queue::{clear_server_state, counts, keep_pending, pending_entries, NOT_SENT};
 pub use super::status::{status_view, StatusSnapshot, StatusTracker, SyncState, SyncStatusView};
-use super::{backfill, rejections, triggers};
+use super::{backfill, rejections, task_numbers, triggers};
 use crate::auth::access::AccessTokenSource;
 use crate::auth::session::{sync_target, Session};
 use crate::db::with_savepoint;
@@ -541,6 +541,8 @@ impl SyncController {
                 db.write(|c| {
                     refuse_if_enabled(c)?;
                     with_savepoint(c, SAVEPOINT, || {
+                        // The account numbers the uploaded tasks itself.
+                        task_numbers::forget(c)?;
                         triggers::install(c)?;
                         backfill::queue_backfill(c)?;
                         rejections::dismiss_backfilled(c, SIGNED_OUT_REASON).map(|_| ())
@@ -645,7 +647,8 @@ impl SyncController {
     }
 
     /// Sign-out: disconnect, remove the triggers and forget the server's
-    /// state. Local rows stay.
+    /// state. Local rows stay, without their task numbers: those are the
+    /// account's.
     pub async fn disable(&self, db: &AppDb, force: bool) -> Result<(), DisableError> {
         let mut state = self.inner.lock().await;
         refuse_pending(db, force).await?;
@@ -659,6 +662,7 @@ impl SyncController {
                     }
                     triggers::remove(c)?;
                     clear_server_state(c)?;
+                    task_numbers::forget(c)?;
                     Ok(Ok(()))
                 })
             })

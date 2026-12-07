@@ -104,6 +104,12 @@ export interface Task {
    * null when never picked or taken off. On My Day while this is today.
    */
   myDay: string | null
+  /**
+   * The short number within its project (#12), assigned by the server only.
+   * Null or absent until the server has given one (never on a signed-out
+   * device); cleared when the task moves to another project.
+   */
+  number?: number | null
   notes: string
   /**
    * Tag ids carried by this task. Entries inherit them.

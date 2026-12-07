@@ -85,6 +85,19 @@ const workspace = (h: Harness, id: string, name = 'WS') =>
   h.ps.raw.exec(
     `INSERT INTO workspaces (id, name, color, created_at, updated_at) VALUES ('${id}', '${name}', '#000000', ${STAMP})`,
   )
+/** A task holding a number the server gave it, with its workspace and project. */
+const numberedTask = (h: Harness) =>
+  h.ps.raw.exec(
+    `INSERT INTO workspaces (id, name, color, created_at, updated_at) VALUES ('w', 'WS', '#000000', ${STAMP});
+     INSERT INTO projects (id, workspace_id, name, color, created_at, updated_at) VALUES ('p', 'w', 'P', '#000000', ${STAMP});
+     INSERT INTO tasks (id, project_id, title, number, created_at, updated_at) VALUES ('t', 'p', 'T', 7, ${STAMP})`,
+  )
+const taskNumber = (h: Harness) =>
+  (
+    h.ps.raw.prepare("SELECT number FROM tasks WHERE id = 't'").all()[0] as {
+      number: number | null
+    }
+  ).number
 const queue = (h: Harness) => h.ps.queued().map((q) => JSON.parse(q.data))
 const count = (h: Harness, table: string) =>
   (h.ps.raw.prepare(`SELECT count(*) AS n FROM ${table}`).all()[0] as { n: number }).n
@@ -148,6 +161,19 @@ describe('a first sign-in', () => {
     const backfilled = h.ps.raw.prepare('SELECT type, id, metadata FROM powersync_crud').all()
     expect(backfilled).toEqual([{ type: 'workspaces', id: 'w', metadata: 'backfill' }])
     expect(await installed(h)).toBe(true)
+  })
+
+  it('upload forgets the local task numbers before the back-fill, queuing nothing for it', async () => {
+    const h = await harness()
+    numberedTask(h)
+    await h.controller.enable(h.session, h.tokens, 'upload')
+    expect(taskNumber(h)).toBeNull()
+    const ops = h.ps.raw.prepare('SELECT type, metadata FROM powersync_crud').all()
+    expect(ops).toEqual([
+      { type: 'workspaces', metadata: 'backfill' },
+      { type: 'projects', metadata: 'backfill' },
+      { type: 'tasks', metadata: 'backfill' },
+    ])
   })
 
   it('refuses a second upload once sync is on', async () => {
@@ -358,6 +384,16 @@ describe('sign-out', () => {
     expect(count(h, 'workspaces')).toBe(1)
     expect(h.markers.values.enabledFor).toBeNull()
     expect(h.controller.latestStatus().state).toBe('off')
+  })
+
+  it('forgets the task numbers, which belong to the account, and queues nothing for it', async () => {
+    const h = await harness()
+    await enabled(h)
+    numberedTask(h)
+    await h.controller.disable(true)
+    expect(taskNumber(h)).toBeNull()
+    expect(queue(h)).toEqual([])
+    expect(count(h, 'tasks')).toBe(1)
   })
 
   it('needs no force with an empty queue, and clears a needed resync', async () => {

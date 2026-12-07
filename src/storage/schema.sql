@@ -100,7 +100,10 @@ CREATE TABLE IF NOT EXISTS tasks (
   -- important (0 or 1) and the day it was picked for My Day, YYYY-MM-DD;
   -- migration 18 adds both after `due_date`
   starred           INTEGER NOT NULL DEFAULT 0,
-  my_day            TEXT
+  my_day            TEXT,
+  -- the task's number in its project, given out by the server; migration 19
+  -- adds it after `my_day`
+  number            INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS time_entries (
