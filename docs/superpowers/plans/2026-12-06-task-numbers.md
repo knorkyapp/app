@@ -18,7 +18,6 @@
 - Sync protocol goes from 16 to 17 in all three places (`server/src/routes/upload.rs` `PROTOCOL_VERSION`, `src-tauri/src/sync/http.rs` `PROTOCOL`, `src/sync/api.ts` `PROTOCOL`); `MIN_PROTOCOL` stays 13.
 - Clients never set a number; local inserts leave it null. A task without a number shows nothing.
 - Every user-facing string goes through `src/i18n/index.ts`, English and German.
-- No mention of any private repo, website or blog in this repo's files, commits or PR.
 - Commits end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`; no session link.
 
 ## Review Focus
