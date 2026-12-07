@@ -5,6 +5,7 @@ import { fitEditor } from '@/utils/editorFit'
 import { firstLine, isCommitEnter } from '@/utils/textarea'
 import IssueBadge from '@/components/IssueBadge.vue'
 import TaskDueBadge from '@/components/task/TaskDueBadge.vue'
+import TaskNumber from '@/components/task/TaskNumber.vue'
 import type { Tag, Task } from '@/domain/types'
 import type { TaskLink } from '@/storage/Repository'
 import BaseButton from '@/components/ui/BaseButton.vue'
@@ -29,6 +30,8 @@ const props = defineProps<{
    * project, and why it is offered. First on the line under the title.
    */
   context?: string
+  /** The task's number in its project (#12), first under the title; none until the server gives one. */
+  number?: number | null
   /** Shows the star in the pill under the title (a timed task's; a to-do's is its lane). */
   starred?: boolean
   /** Shows the sun in the pill under the title: the task is on today's My Day. */
@@ -39,9 +42,10 @@ const emit = defineEmits<{
   /** Extra height the card takes on so the whole title fits while edited. */
   grow: [px: number]
 }>()
-/** Anything for the line under the title: a due date, non-billable, issues, tags. */
+/** Anything for the line under the title: a number, a due date, non-billable, issues, tags. */
 const hasMeta = computed(
   () =>
+    props.number != null ||
     !!props.starred ||
     !!props.onMyDay ||
     !!props.context ||
@@ -170,7 +174,9 @@ function onEditKeydown(e: KeyboardEvent) {
     <!-- Only with something in it: the card's height is fixed either way, so a
          card without it centres its title instead of leaving an empty line. -->
     <div v-if="hasMeta" class="task-meta" data-test="task-meta">
-      <!-- first: the marks are what a glance looks for, and a phone shows them here only -->
+      <!-- first: the number, the task's short name; then the marks, which a
+           glance looks for and a phone shows here only -->
+      <TaskNumber v-if="number != null" :n="number" />
       <span v-if="starred || onMyDay" class="chip marks" data-test="task-marks">
         <Star
           v-if="starred"

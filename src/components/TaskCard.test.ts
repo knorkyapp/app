@@ -376,6 +376,21 @@ describe('TaskCard of a to-do', () => {
     expect(label.text()).toContain('Task 12')
   })
 
+  it('puts the number first on the line under the title, before the pill and the tags', () => {
+    const wrapper = mountCard({
+      task: todo({ number: 12, myDay: localDay(new Date()) }),
+      tags: [{ id: 'g1', name: 'Haus', color: '#1f9d57' } as Tag],
+    })
+    const meta = wrapper.get('[data-test="task-meta"]')
+    expect(meta.element.firstElementChild?.classList.contains('task-number')).toBe(true)
+    expect(meta.find('[data-test="task-tag"]').exists()).toBe(true)
+  })
+
+  it('a number alone still opens the line under the title', () => {
+    const wrapper = mountCard({ task: todo({ number: 3 }) })
+    expect(wrapper.get('[data-test="task-meta"] .task-number').text()).toContain('#3')
+  })
+
   it('shows no number while the server has not assigned one', () => {
     const nulled = mountCard({ task: todo({ number: null }) })
     expect(nulled.find('.task-number').exists()).toBe(false)
