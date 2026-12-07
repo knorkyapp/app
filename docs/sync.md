@@ -458,7 +458,13 @@ project, and moving a task to another project gives it the next number there.
 Clients never set it: a task created on a device has none until the server's
 syncs back. Migration 0031 numbered the tasks that existed before it, deleted
 ones too, in creation order. On the desktop the column follows `_extra`, as
-`my_day` does.
+`my_day` does. The project's counter row stays locked until the upload's
+transaction ends, so concurrent creates in the same project wait for each
+other (a deadlock between them is retried as transient). Numbers belong to the
+account: sign-out clears them on the device, _Upload_ clears them before its
+back-fill (the server numbers the uploaded tasks anew), and restoring a
+complete backup leaves them out. Each clear runs while no triggers are
+installed, so nothing is queued for it.
 
 Since server migration 0017, desktop migration 10 and protocol 8, `agent_work`
 records what coding agents (Claude Code, Codex, ...) did: one row per agent
@@ -845,7 +851,7 @@ Nothing in the upload queue is dropped silently.
 
 - **Sign out** disconnects, removes the triggers and runs
   `powersync_clear(0)`, which forgets PowerSync's server state. Local rows
-  stay. If changes are waiting, it refuses with `PENDING:<n>`. The UI then
+  stay, without their task numbers. If changes are waiting, it refuses with `PENDING:<n>`. The UI then
   offers _Upload first_ or _Sign out anyway_; the latter copies each waiting
   change into `sync_rejections` with code `0`.
 - **Resync from the server** is the cure for a stuck device. It clears
