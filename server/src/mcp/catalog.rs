@@ -23,7 +23,7 @@ impl Tools {
 #[tool_router(router = catalog_router, vis = "pub(crate)")]
 impl Tools {
     #[tool(
-        description = "One task as list_tasks lists it (project, client, type, due date, running state, estimate, tracked time, linked issues), and its notes.",
+        description = "One task as list_tasks lists it (its number, #12 in its project; project, client, type, due date, running state, estimate, tracked time, linked issues), and its notes.",
         annotations(
             read_only_hint = true,
             destructive_hint = false,
