@@ -58,6 +58,24 @@ async fn disable_clears_a_needs_resync_marker_a_previous_rebuild_left() {
 }
 
 #[tokio::test]
+async fn disable_forgets_task_numbers_and_queues_nothing() {
+    // Numbers are the account's: a device that leaves it shows none.
+    let h = harness(false).await;
+    h.enable(FirstRunChoice::Connect).await.unwrap();
+    h.write(seed_numbered_rows).await;
+
+    h.controller.disable(&h.db, true).await.unwrap();
+
+    assert_eq!(h.count("SELECT count(*) FROM tasks").await, 1);
+    assert_eq!(
+        h.count("SELECT count(*) FROM tasks WHERE number IS NOT NULL")
+            .await,
+        0
+    );
+    assert_eq!(h.queue_len().await, 0);
+}
+
+#[tokio::test]
 async fn disable_with_an_empty_queue_needs_no_force() {
     let h = harness(false).await;
     h.enable(FirstRunChoice::Connect).await.unwrap();
