@@ -181,6 +181,19 @@ describe('restoring a dump', () => {
     expect(scalar(repo, 'SELECT COUNT(*) FROM time_entries')).toBe(300)
   })
 
+  it('leaves out the task numbers: they are the account’s, and the server gives them', async () => {
+    const { repo } = frozen()
+    const task = await makeTask(repo, await makeWorkspace(repo))
+    exec(repo, 'UPDATE tasks SET number = 12 WHERE id = ?', task.id)
+    const dump = await repo.dumpTables()
+
+    const counts = await repo.restoreTables(dump)
+
+    expect(counts.tasks).toBe(1)
+    expect(scalar(repo, 'SELECT title FROM tasks WHERE id = ?', task.id)).toBe(task.title)
+    expect(scalar(repo, 'SELECT number FROM tasks WHERE id = ?', task.id)).toBeNull()
+  })
+
   it('gives a column the backup lacks its default', async () => {
     const { repo } = frozen()
     await seedEveryTable(repo)
