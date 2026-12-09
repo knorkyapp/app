@@ -12,6 +12,10 @@ updates:
       # a release build refuses a mismatch. Bump both together by hand.
       - dependency-name: '@tauri-apps/api'
         update-types: [version-update:semver-minor]
+      # 6.1 crashes on Vite 5 (reading 'config' of undefined): lift this
+      # together with the move to a newer Vite.
+      - dependency-name: '@vitejs/plugin-vue'
+        versions: ['>=6.1.0']
 
   - package-ecosystem: cargo
     directory: /src-tauri
