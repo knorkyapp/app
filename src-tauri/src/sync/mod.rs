@@ -14,6 +14,7 @@ mod queue;
 pub mod rejections;
 pub mod schema;
 pub mod status;
+pub mod task_numbers;
 #[cfg(test)]
 pub mod test_support;
 pub mod triggers;

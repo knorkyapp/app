@@ -977,6 +977,8 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       const next = {
         ...current,
         ...patch,
+        // A number belongs to its project; only the server assigns a new one.
+        ...(patch.projectId !== undefined && current.number != null ? { number: null } : {}),
         tagIds,
         updatedAt: changed || tagIdsTouched ? clock.nowIso() : current.updatedAt,
       }

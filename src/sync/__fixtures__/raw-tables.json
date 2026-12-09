@@ -177,14 +177,15 @@
       "task_type",
       "due_date",
       "starred",
-      "my_day"
+      "my_day",
+      "number"
     ],
     "local_only": false,
     "insert_only": false,
     "ignore_empty_update": true,
     "include_metadata": false,
     "put": {
-      "sql": "INSERT INTO tasks (id, project_id, parent_id, title, estimate_minutes, billable, done, notes, sort_order, hourly_rate_cents, created_at, updated_at, deleted_at, task_type, due_date, starred, my_day, _extra) VALUES (?, ?, ?, ?, ?, COALESCE(?, 1), COALESCE(?, 0), COALESCE(?, ''), COALESCE(?, 0), ?, ?, ?, ?, COALESCE(?, 'timed'), ?, COALESCE(?, 0), ?, ?) ON CONFLICT(id) DO UPDATE SET project_id = excluded.project_id, parent_id = excluded.parent_id, title = excluded.title, estimate_minutes = excluded.estimate_minutes, billable = excluded.billable, done = excluded.done, notes = excluded.notes, sort_order = excluded.sort_order, hourly_rate_cents = excluded.hourly_rate_cents, created_at = excluded.created_at, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at, task_type = excluded.task_type, due_date = excluded.due_date, starred = excluded.starred, my_day = excluded.my_day, _extra = excluded._extra",
+      "sql": "INSERT INTO tasks (id, project_id, parent_id, title, estimate_minutes, billable, done, notes, sort_order, hourly_rate_cents, created_at, updated_at, deleted_at, task_type, due_date, starred, my_day, number, _extra) VALUES (?, ?, ?, ?, ?, COALESCE(?, 1), COALESCE(?, 0), COALESCE(?, ''), COALESCE(?, 0), ?, ?, ?, ?, COALESCE(?, 'timed'), ?, COALESCE(?, 0), ?, ?, ?) ON CONFLICT(id) DO UPDATE SET project_id = excluded.project_id, parent_id = excluded.parent_id, title = excluded.title, estimate_minutes = excluded.estimate_minutes, billable = excluded.billable, done = excluded.done, notes = excluded.notes, sort_order = excluded.sort_order, hourly_rate_cents = excluded.hourly_rate_cents, created_at = excluded.created_at, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at, task_type = excluded.task_type, due_date = excluded.due_date, starred = excluded.starred, my_day = excluded.my_day, number = excluded.number, _extra = excluded._extra",
       "params": [
         "Id",
         { "Column": "project_id" },
@@ -203,6 +204,7 @@
         { "Column": "due_date" },
         { "Column": "starred" },
         { "Column": "my_day" },
+        { "Column": "number" },
         "Rest"
       ]
     },

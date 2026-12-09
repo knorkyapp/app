@@ -31,6 +31,7 @@ import {
   type SyncStatusView,
 } from './status'
 import type { TableColumns } from './tables'
+import { forgetTaskNumbers } from './taskNumbers'
 import { installTriggers, removeTriggers, triggersInstalled } from './triggers'
 import { wipeData } from './wipe'
 
@@ -351,6 +352,8 @@ export class SyncController {
       } else if (choice === 'upload') {
         await this.db.writeTransaction(async (tx) => {
           if (await triggersInstalled(tx)) throw new Error('sync is already on for this device')
+          // The account numbers the uploaded tasks itself.
+          await forgetTaskNumbers(tx)
           await installTriggers(tx, this.platform.columns)
           await queueBackfill(tx, this.platform.columns)
           await dismissBackfilled(tx, SIGNED_OUT_REASON)
@@ -421,7 +424,10 @@ export class SyncController {
     })
   }
 
-  /** Sign-out: disconnect, remove the triggers and forget the server's state. Rows stay. */
+  /**
+   * Sign-out: disconnect, remove the triggers and forget the server's state.
+   * Rows stay, without their task numbers: those are the account's.
+   */
   disable(force: boolean): Promise<void> {
     return this.lock.run(async () => {
       await this.refusePending(force)
@@ -432,6 +438,7 @@ export class SyncController {
         if ('pending' in kept) return kept.pending
         await removeTriggers(tx)
         await clearServerState(tx)
+        await forgetTaskNumbers(tx)
         return null
       })
       if (outcome !== null) {
