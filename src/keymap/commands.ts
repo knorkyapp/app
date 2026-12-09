@@ -24,7 +24,12 @@ export interface Command {
 
 export interface CommandDeps {
   router: { push(path: string): unknown }
-  settings: { sidebarCollapsed: boolean; taskSort: TaskSort; taskGrouping: TaskGrouping }
+  settings: {
+    sidebarCollapsed: boolean
+    soundsMuted: boolean
+    taskSort: TaskSort
+    taskGrouping: TaskGrouping
+  }
   ui: ReturnType<typeof useUiStore>
   timerControls: {
     toggle(): Promise<void>
@@ -97,6 +102,9 @@ export function createCommands(deps: CommandDeps): Map<string, Command> {
     define('timer.stopAll', () => deps.timerControls.stopAll()),
     define('sidebar.toggle', () => {
       deps.settings.sidebarCollapsed = !deps.settings.sidebarCollapsed
+    }),
+    define('sound.mute', () => {
+      deps.settings.soundsMuted = !deps.settings.soundsMuted
     }),
     // the task list's order and headings, as the sort menu sets them
     ...TASK_SORTS.map((sort) =>

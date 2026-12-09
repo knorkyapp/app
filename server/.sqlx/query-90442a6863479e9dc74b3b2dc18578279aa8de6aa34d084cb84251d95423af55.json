@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT t.id, t.title, t.project_id, p.name AS \"project!\", c.name AS \"client?\",\n                  t.done, t.task_type, t.due_date, t.parent_id, t.estimate_minutes,\n                  EXISTS (SELECT 1 FROM time_entries e WHERE e.user_id = $1 AND e.task_id = t.id\n                          AND e.end_time IS NULL AND e.deleted_at IS NULL) AS \"running!\",\n                  (SELECT COALESCE(sum(e.duration_ms), 0)::bigint FROM time_entries e\n                   WHERE e.user_id = $1 AND e.task_id = t.id\n                     AND e.end_time IS NOT NULL AND e.deleted_at IS NULL) AS \"finished_ms!\"\n           FROM tasks t\n           JOIN projects p ON p.id = t.project_id AND p.user_id = $1 AND p.deleted_at IS NULL\n           LEFT JOIN clients c ON c.id = p.client_id AND c.user_id = $1 AND c.deleted_at IS NULL\n           WHERE t.user_id = $1 AND t.id = $2 AND t.deleted_at IS NULL",
+  "query": "SELECT t.id, t.number, t.title, t.project_id, p.name AS \"project!\", c.name AS \"client?\",\n                  t.done, t.task_type, t.due_date, t.parent_id, t.estimate_minutes,\n                  EXISTS (SELECT 1 FROM time_entries e WHERE e.user_id = $1 AND e.task_id = t.id\n                          AND e.end_time IS NULL AND e.deleted_at IS NULL) AS \"running!\",\n                  (SELECT COALESCE(sum(e.duration_ms), 0)::bigint FROM time_entries e\n                   WHERE e.user_id = $1 AND e.task_id = t.id\n                     AND e.end_time IS NOT NULL AND e.deleted_at IS NULL) AS \"finished_ms!\"\n           FROM tasks t\n           JOIN projects p ON p.id = t.project_id AND p.user_id = $1 AND p.deleted_at IS NULL\n           LEFT JOIN clients c ON c.id = p.client_id AND c.user_id = $1 AND c.deleted_at IS NULL\n           WHERE t.user_id = $1 AND t.id = $2 AND t.deleted_at IS NULL",
   "describe": {
     "columns": [
       {
@@ -16,6 +16,17 @@
       },
       {
         "ordinal": 1,
+        "name": "number",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "tasks",
+            "name": "number"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
         "name": "title",
         "type_info": "Text",
         "origin": {
@@ -26,7 +37,7 @@
         }
       },
       {
-        "ordinal": 2,
+        "ordinal": 3,
         "name": "project_id",
         "type_info": "Text",
         "origin": {
@@ -37,7 +48,7 @@
         }
       },
       {
-        "ordinal": 3,
+        "ordinal": 4,
         "name": "project!",
         "type_info": "Text",
         "origin": {
@@ -48,7 +59,7 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 5,
         "name": "client?",
         "type_info": "Text",
         "origin": {
@@ -59,7 +70,7 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "done",
         "type_info": "Int8",
         "origin": {
@@ -70,7 +81,7 @@
         }
       },
       {
-        "ordinal": 6,
+        "ordinal": 7,
         "name": "task_type",
         "type_info": "Text",
         "origin": {
@@ -81,7 +92,7 @@
         }
       },
       {
-        "ordinal": 7,
+        "ordinal": 8,
         "name": "due_date",
         "type_info": "Text",
         "origin": {
@@ -92,7 +103,7 @@
         }
       },
       {
-        "ordinal": 8,
+        "ordinal": 9,
         "name": "parent_id",
         "type_info": "Text",
         "origin": {
@@ -103,7 +114,7 @@
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 10,
         "name": "estimate_minutes",
         "type_info": "Int8",
         "origin": {
@@ -114,13 +125,13 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 11,
         "name": "running!",
         "type_info": "Bool",
         "origin": "Expression"
       },
       {
-        "ordinal": 11,
+        "ordinal": 12,
         "name": "finished_ms!",
         "type_info": "Int8",
         "origin": "Expression"
@@ -134,6 +145,7 @@
     },
     "nullable": [
       false,
+      true,
       false,
       false,
       false,
@@ -147,5 +159,5 @@
       null
     ]
   },
-  "hash": "ef454106f8256f5fac0a244290b7cb3be2f155d3d8c82e3600c18e1ff0ea3508"
+  "hash": "90442a6863479e9dc74b3b2dc18578279aa8de6aa34d084cb84251d95423af55"
 }

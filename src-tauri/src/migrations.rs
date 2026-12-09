@@ -206,6 +206,13 @@ pub static MIGRATIONS: &[Migration] = &[
             "../migrations/0018_task_star_my_day.sql"
         ))],
     },
+    Migration {
+        version: 19,
+        name: "task_numbers",
+        steps: &[Step::Sql(include_str!(
+            "../migrations/0019_task_numbers.sql"
+        ))],
+    },
 ];
 
 /// The highest version in a list. Written once and shared with `run`, so the
@@ -1044,6 +1051,44 @@ mod tests {
         );
         assert_eq!(task("t3"), (1, None, None));
         assert_eq!(task("t4"), (0, None, Some("{\"x\":1}".into())));
+    }
+
+    #[test]
+    fn migration_19_moves_number_out_of_extra() {
+        // A file at migration 18: a plain task, and tasks whose number arrived
+        // from sync before this build knew the column.
+        let c = Connection::open_in_memory().unwrap();
+        run(&c, &MIGRATIONS[..18]).unwrap();
+        c.execute_batch(
+            "INSERT INTO workspaces (id, name, color, created_at, updated_at)
+               VALUES ('w1', 'W', '#000000', 't', 't');
+             INSERT INTO projects (id, workspace_id, name, color, created_at, updated_at)
+               VALUES ('p1', 'w1', 'P', '#000000', 't', 't');
+             INSERT INTO tasks (id, project_id, title, created_at, updated_at)
+               VALUES ('t1', 'p1', 'Plain', 't', 't');
+             INSERT INTO tasks (id, project_id, title, created_at, updated_at, _extra)
+               VALUES ('t2', 'p1', 'Only', 't', 't', '{\"number\":7}');
+             INSERT INTO tasks (id, project_id, title, created_at, updated_at, _extra)
+               VALUES ('t3', 'p1', 'And more', 't', 't', '{\"number\":8,\"x\":1}');
+             INSERT INTO tasks (id, project_id, title, created_at, updated_at, _extra)
+               VALUES ('t4', 'p1', 'Other', 't', 't', '{\"x\":1}');",
+        )
+        .unwrap();
+
+        assert_eq!(run(&c, &MIGRATIONS[..19]).unwrap(), 19);
+
+        let task = |id: &str| -> (Option<i64>, Option<String>) {
+            c.query_row(
+                "SELECT number, _extra FROM tasks WHERE id = ?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap()
+        };
+        assert_eq!(task("t1"), (None, None));
+        assert_eq!(task("t2"), (Some(7), None));
+        assert_eq!(task("t3"), (Some(8), Some("{\"x\":1}".into())));
+        assert_eq!(task("t4"), (None, Some("{\"x\":1}".into())));
     }
 
     #[test]

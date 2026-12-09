@@ -33,6 +33,7 @@ function mapTask(row: SqlRow): Task {
     dueDate: optStr(row, 'due_date'),
     starred: bool(row, 'starred'),
     myDay: optStr(row, 'my_day'),
+    number: optNum(row, 'number'),
     notes: str(row, 'notes'),
     // task_tags is a separate table: callers fill this in afterwards.
     tagIds: [],
@@ -225,6 +226,10 @@ function saveTask(ctx: SqlContext, tx: SqlTx, t: Task, baseline: Task): Promise<
     const now = ctx.clock.nowIso()
     const set = new SetClause()
     set.set('project_id', t.projectId, baseline.projectId)
+    // A number belongs to its project; the server gives a new one there.
+    // Cleared whatever the loaded copy held: a number may have synced down
+    // since it was loaded.
+    if (t.projectId !== baseline.projectId) set.always('number', null)
     set.set('parent_id', t.parentId, baseline.parentId)
     set.set('title', t.title, baseline.title)
     set.set('estimate_minutes', t.estimateMinutes, baseline.estimateMinutes)

@@ -154,7 +154,7 @@ pub fn routes() -> Vec<Route> {
             answer: "The tasks, newest first.",
             input: Input::Query(schema::<ListTasks>),
             example: || {
-                json!([{"id": "t1", "title": "Write invoice", "done": false, "task_type": "timed", "due_date": null, "running": false,
+                json!([{"id": "t1", "number": 12, "title": "Write invoice", "done": false, "task_type": "timed", "due_date": null, "running": false,
                         "project_id": "p1", "project": "Website", "client": "Acme",
                         "tracked_minutes": 90, "tracked_seconds": 5400, "tracked_hm": "1:30", "links": []}])
             },
@@ -165,9 +165,9 @@ pub fn routes() -> Vec<Route> {
             path: "/tasks",
             tools: &["create_task"],
             summary: "Create a task at the top of a project, optionally linked to a Linear or GitHub issue.",
-            answer: "The new task; due_date is null when it has none.",
+            answer: "The new task with its number in the project; due_date is null when it has none.",
             input: Input::Body(schema::<CreateTask>),
-            example: || json!({"task": {"id": "t2", "title": "Fix the footer", "project_id": "p1", "project": "Website", "done": false, "due_date": null}}),
+            example: || json!({"task": {"id": "t2", "number": 13, "title": "Fix the footer", "project_id": "p1", "project": "Website", "done": false, "due_date": null}}),
             handler: || post(writes::create_task),
         },
         Route {
@@ -178,7 +178,7 @@ pub fn routes() -> Vec<Route> {
             answer: "The task with its notes.",
             input: Input::Nothing,
             example: || {
-                json!({"task": {"id": "t1", "title": "Write invoice", "done": false, "task_type": "timed", "due_date": null, "running": false,
+                json!({"task": {"id": "t1", "number": 12, "title": "Write invoice", "done": false, "task_type": "timed", "due_date": null, "running": false,
                         "project_id": "p1", "project": "Website", "client": "Acme",
                         "tracked_minutes": 90, "tracked_seconds": 5400, "tracked_hm": "1:30", "links": [],
                         "notes": "Send it by Friday."}})

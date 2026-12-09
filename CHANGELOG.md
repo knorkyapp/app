@@ -5,6 +5,17 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+- Once you have picked a sound in Settings › Sounds, a speaker button
+  appears in the bar at the bottom. Click it to mute every sound, and
+  again to turn them back on; your picks stay as they are. The mute
+  applies to this computer only. It is also in the command palette
+  (Ctrl+K) as "Mute / unmute sounds".
+- To-dos now show a small number like #12 in the top-left corner of the
+  card. Each project counts on its own, and a number never changes while
+  the to-do stays in its project. Numbers come from the sync server, so a
+  new to-do shows its number once it has synced. AI assistants connected
+  to your account can find a to-do by its number.
+
 ## 0.11.0 — 2026-12-04
 
 - New day review in the right sidebar: it shows the tasks you worked on

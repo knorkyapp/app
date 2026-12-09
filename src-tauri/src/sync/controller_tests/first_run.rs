@@ -211,6 +211,25 @@ async fn the_lone_default_workspace_can_be_discarded_or_uploaded() {
 /// Discarding while sync is on is how another account takes over a device
 /// whose previous session was refused in the background (`account_switch`).
 #[tokio::test]
+async fn upload_local_forgets_task_numbers_without_queuing_the_clear() {
+    // The account numbers the uploaded tasks itself; a number kept here
+    // could change once its own arrives.
+    let h = harness(false).await;
+    let rows = h.write(seed_numbered_rows).await;
+
+    h.enable(FirstRunChoice::UploadLocal).await.unwrap();
+
+    assert_eq!(
+        h.count("SELECT count(*) FROM tasks WHERE number IS NOT NULL")
+            .await,
+        0
+    );
+    let queued = h.queued().await;
+    assert_eq!(queued.len() as i64, rows, "only the back-fill: {queued:?}");
+    assert!(queued.iter().all(|e| e["metadata"] == "backfill"));
+}
+
+#[tokio::test]
 async fn upload_is_refused_once_sync_is_on() {
     let h = harness(true).await;
     let pending = enabled_with_pending(&h).await;

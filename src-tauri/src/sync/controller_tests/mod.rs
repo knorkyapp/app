@@ -297,6 +297,13 @@ fn seed_rows(c: &Connection) -> i64 {
     4
 }
 
+/// The seeded rows, with the task holding a number the server gave it.
+fn seed_numbered_rows(c: &Connection) -> i64 {
+    let rows = seed_rows(c);
+    c.execute("UPDATE tasks SET number = 7", []).unwrap();
+    rows
+}
+
 /// The workspace `App.vue`'s `ensureDefault` creates on a fresh install.
 fn seed_default_workspace(c: &Connection) {
     workspace(c, "My Workspace");
