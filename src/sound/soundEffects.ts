@@ -38,9 +38,13 @@ function play(url: string | null | undefined, what: string): void {
   }
 }
 
-/** Plays the sound picked for this moment, if any. Never throws: a sound must not stop the action. */
+/**
+ * Plays the sound picked for this moment, if any, unless the status bar's
+ * mute is on. Never throws: a sound must not stop the action.
+ */
 export function playSoundEffect(event: SoundEvent): void {
   const settings = useSettingsStore()
+  if (settings.soundsMuted) return
   const choice = settings[SOUND_SETTINGS[event]]
   if (choice === SOUND_OFF) return
   const now = Date.now()

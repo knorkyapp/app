@@ -52,6 +52,20 @@ describe('settingsStore', () => {
     expect(localStorage.getItem(settingKey('dateFormat'))).toBe('"us"')
   })
 
+  it("keeps the sound mute in this device's own settings, off until switched", async () => {
+    const s = useSettingsStore()
+    await s.load()
+    expect(s.soundsMuted).toBe(false)
+    s.soundsMuted = true
+    await flushPromises()
+    expect(localStorage.getItem(settingKey('soundsMuted'))).toBe('true')
+
+    setActivePinia(createPinia())
+    const again = useSettingsStore()
+    await again.load()
+    expect(again.soundsMuted).toBe(true)
+  })
+
   it('does not persist before load (avoids overwriting stored values with defaults)', async () => {
     const s = useSettingsStore()
     s.idleThresholdMinutes = 9

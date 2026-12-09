@@ -74,6 +74,25 @@ describe('soundEffects', () => {
     expect(played).toEqual([soundUrl('rise'), soundUrl('chime'), soundUrl('glass')])
   })
 
+  it('plays nothing while muted, and the picked sound again once unmuted', async () => {
+    vi.mocked(customSounds).mockResolvedValue(own('a'))
+    const settings = useSettingsStore()
+    settings.startSound = 'rise'
+    settings.doneSound = 'custom'
+    settings.soundsMuted = true
+    playSoundEffect('start')
+    playSoundEffect('done')
+    await vi.runAllTimersAsync()
+    expect(played).toEqual([])
+    // the preview in Settings is asked for, so it still plays
+    previewSound('chime')
+    expect(played).toEqual([soundUrl('chime')])
+    settings.soundsMuted = false
+    vi.advanceTimersByTime(REPEAT_GAP_MS)
+    playSoundEffect('start')
+    expect(played).toEqual([soundUrl('chime'), soundUrl('rise')])
+  })
+
   it('plays once for starts that come in one burst, again after the gap', () => {
     useSettingsStore().startSound = 'pop'
     playSoundEffect('start')
