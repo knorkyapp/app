@@ -85,6 +85,7 @@ const WORK_GOAL_BAR_KEY = settingKey('workGoalBar')
 const ADD_SOUND_KEY = settingKey('addSound')
 const START_SOUND_KEY = settingKey('startSound')
 const DONE_SOUND_KEY = settingKey('doneSound')
+const SOUNDS_MUTED_KEY = settingKey('soundsMuted')
 
 const DEFAULT_INDICATOR_COLOR = '#2ea043'
 const isHexColor = (v: unknown): v is string => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v)
@@ -155,6 +156,9 @@ export const useSettingsStore = defineStore('settings', () => {
   const addSound = ref<SoundChoice>(SOUND_OFF)
   const startSound = ref<SoundChoice>(SOUND_OFF)
   const doneSound = ref<SoundChoice>(SOUND_OFF)
+  // the status bar's mute switch: silences every sound above without losing the picks.
+  // Kept on this device only, never synced.
+  const soundsMuted = ref(false)
   /** True once the stored settings are read: before, every value is a default. */
   const isLoaded = ref(false)
 
@@ -378,6 +382,9 @@ export const useSettingsStore = defineStore('settings', () => {
   watch(doneSound, (v) => {
     if (isLoaded.value) void settingsPersistence.set(DONE_SOUND_KEY, v)
   })
+  watch(soundsMuted, (v) => {
+    if (isLoaded.value) void settingsPersistence.set(SOUNDS_MUTED_KEY, v)
+  })
 
   /** Load persisted settings (call once on app startup). */
   async function load() {
@@ -474,6 +481,8 @@ export const useSettingsStore = defineStore('settings', () => {
     if (isSoundChoice(ss)) startSound.value = ss
     const ds = await settingsPersistence.get<string>(DONE_SOUND_KEY)
     if (isSoundChoice(ds)) doneSound.value = ds
+    const sm = await settingsPersistence.get<boolean>(SOUNDS_MUTED_KEY)
+    if (typeof sm === 'boolean') soundsMuted.value = sm
     isLoaded.value = true
     applyTheme() // reflect the loaded values even when they equal the defaults
     applyFont()
@@ -523,6 +532,7 @@ export const useSettingsStore = defineStore('settings', () => {
     addSound,
     startSound,
     doneSound,
+    soundsMuted,
     isLoaded,
     load,
   }

@@ -299,6 +299,10 @@ const en = {
     collapse: 'Collapse sidebar',
     expand: 'Expand sidebar',
     more: 'More',
+    muteSounds: 'Mute sounds',
+    unmuteSounds: 'Turn sounds back on',
+    soundsMuted: 'Sounds muted',
+    soundsOn: 'Sounds on',
   },
   feedback: {
     open: 'Send feedback',
@@ -1501,6 +1505,7 @@ const en = {
       previous: 'Back to the previous task',
     },
     sidebar: { toggle: 'Toggle sidebar' },
+    sound: { mute: 'Mute / unmute sounds' },
     nav: {
       tasks: 'Go to Tasks',
       dashboard: 'Go to Reports',
@@ -2409,6 +2414,10 @@ const de: typeof en = {
     collapse: 'Seitenleiste einklappen',
     expand: 'Seitenleiste ausklappen',
     more: 'Mehr',
+    muteSounds: 'Töne stummschalten',
+    unmuteSounds: 'Töne wieder einschalten',
+    soundsMuted: 'Töne stumm',
+    soundsOn: 'Töne an',
   },
   feedback: {
     open: 'Feedback senden',
@@ -3625,6 +3634,7 @@ const de: typeof en = {
       previous: 'Zurück zur vorigen Aufgabe',
     },
     sidebar: { toggle: 'Seitenleiste umschalten' },
+    sound: { mute: 'Töne stumm / wieder an' },
     nav: {
       tasks: 'Zu Aufgaben',
       dashboard: 'Zu den Berichten',

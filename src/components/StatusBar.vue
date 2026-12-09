@@ -7,6 +7,7 @@ import Breadcrumbs from '@/components/Breadcrumbs.vue'
 import SyncIndicator from '@/components/SyncIndicator.vue'
 import UpdateIndicator from '@/components/UpdateIndicator.vue'
 import StatusBarMore from '@/components/StatusBarMore.vue'
+import SoundMuteButton from '@/components/SoundMuteButton.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 
 const ui = useUiStore()
@@ -64,6 +65,9 @@ const crumbs = useBreadcrumbsStore()
         </span>
       </Transition>
     </span>
+
+    <!-- only once a sound is picked in Settings › Sounds; this device only -->
+    <SoundMuteButton />
 
     <!-- a downloaded desktop update; renders nothing otherwise -->
     <UpdateIndicator />

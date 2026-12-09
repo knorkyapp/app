@@ -15,7 +15,12 @@ import { useUiStore } from '@/stores/ui'
 function deps(over: Partial<CommandDeps> = {}): CommandDeps {
   return {
     router: { push: vi.fn() },
-    settings: { sidebarCollapsed: false, taskSort: 'own', taskGrouping: 'lastWorked' },
+    settings: {
+      sidebarCollapsed: false,
+      soundsMuted: false,
+      taskSort: 'own',
+      taskGrouping: 'lastWorked',
+    },
     ui: useUiStore(),
     timerControls: {
       toggle: vi.fn(async () => {}),
@@ -38,6 +43,7 @@ describe('createCommands', () => {
   it('sets the task list order and headings', () => {
     const settings: CommandDeps['settings'] = {
       sidebarCollapsed: false,
+      soundsMuted: false,
       taskSort: 'own',
       taskGrouping: 'lastWorked',
     }
@@ -70,6 +76,7 @@ describe('createCommands', () => {
         'search.open',
         'shortcuts.show',
         'sidebar.toggle',
+        'sound.mute',
         'task.new',
         'tasks.group.due',
         'tasks.group.lastWorked',
@@ -84,6 +91,20 @@ describe('createCommands', () => {
         'timer.toggle',
       ].sort(),
     )
+  })
+
+  it('mutes and unmutes the sounds', () => {
+    const settings: CommandDeps['settings'] = {
+      sidebarCollapsed: false,
+      soundsMuted: false,
+      taskSort: 'own',
+      taskGrouping: 'lastWorked',
+    }
+    const mute = createCommands(deps({ settings })).get('sound.mute')!
+    mute.run()
+    expect(settings.soundsMuted).toBe(true)
+    mute.run()
+    expect(settings.soundsMuted).toBe(false)
   })
 
   it('gives every command an i18n label key', () => {
