@@ -7,6 +7,15 @@ machine. Sync between devices is optional and can be self-hosted.
 
 Built with Tauri 2, Vue 3 and Rust.
 
+## Download
+
+- **Desktop app for Windows and Linux:** [knorky.com/download](https://knorky.com/download/),
+  or every version with its notes on the
+  [releases page](https://github.com/knorkyapp/knorky/releases).
+- **Web app:** [app.knorky.com](https://app.knorky.com), with an account.
+
+You only need the source code below to build the app yourself.
+
 ## Features
 
 - **Timer and tasks** — start, pause and switch tasks; track more than one
