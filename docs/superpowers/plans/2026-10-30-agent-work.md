@@ -234,10 +234,7 @@
 
 ### Task 9: Demo data, changelog, feature list, phone audit, full checks
 
-**Files:** `src/dev/demoData.ts` (a few agent rows so the card shows in demo and the audit), `CHANGELOG.md` (Unreleased line: what people see), `scripts/responsive/states.mjs` only if the card needs a state to appear; the private feature list per the personal skill `app-feature-list` (funkotron branch, never pushed, never named in this repo).
-
 - [ ] **Step 1:** Demo rows; changelog line.
 - [ ] **Step 2:** `pnpm audit:phone --states --width 390 --width 360 --width 320` with `pnpm exec vite` running; look at the Reports screenshots at 320 px.
 - [ ] **Step 3:** Every check in Global Constraints → all pass.
-- [ ] **Step 4:** Feature list in funkotron on branch `docs/features-agent-work`.
 - [ ] **Step 5:** Commit `feat(agent-work): demo data and changelog`.

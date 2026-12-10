@@ -1173,12 +1173,12 @@ aiAssistantCopied: 'Kopiert',
 **Files:**
 
 - Create: `docs/ai-assistant.md`
-- Modify: `docs/logto-setup.md` (section "AI assistants (MCP)"), `docs/deploy-railway.md` (`MCP_RESOURCE`, the Logto step, `VITE_<SLUG>_MCP_CLIENT_ID` for the web build), `docs/sync.md` (section "Timers started by an AI assistant" under "Running timers across devices"), `.railway/railway.ts` (`MCP_RESOURCE: \`${API}/mcp\``on`api`), `README.md`(one line linking`docs/ai-assistant.md`if the README lists docs),`private/FEATURES.md` (not tracked)
+- Modify: `docs/logto-setup.md` (section "AI assistants (MCP)"), `docs/deploy-railway.md` (`MCP_RESOURCE`, the Logto step, `VITE_<SLUG>_MCP_CLIENT_ID` for the web build), `docs/sync.md` (section "Timers started by an AI assistant" under "Running timers across devices"), `.railway/railway.ts` (`MCP_RESOURCE: \`${API}/mcp\``on`api`), `README.md`(one line linking`docs/ai-assistant.md`if the README lists docs)
 
 - [ ] **Step 1: `docs/ai-assistant.md`** — for users: what Claude can do (the eleven tools in plain words, including "starting a timer stops the others unless you ask to track in parallel"), where the address and client ID are (Settings → Account → Connect an AI assistant), claude.ai / Claude Desktop steps, Claude Code: `claude mcp add --transport http --client-id <client id> --callback-port 33418 <name> <MCP address>`, what happens on first use (Logto sign-in in the browser, the same account as the app), timers started by Claude ("show as Started by your AI assistant; they run until stopped — there is no idle detection; stop them from Claude or any app"), privacy (only your account; the token works only for this endpoint; disconnect in Claude to revoke).
 - [ ] **Step 2: `docs/logto-setup.md`** — API resource identifier exactly `MCP_RESOURCE` (local: `http://localhost:8080/mcp`), no permissions; application type **Native**, name "AI assistants", redirect URIs `https://claude.ai/api/mcp/auth_callback` and `http://localhost:33418/callback`; copy its App ID into the build as `VITE_<SLUG>_MCP_CLIENT_ID` (hosted: `src/config/hosted.ts`). Mention CIMD as the future zero-config path.
 - [ ] **Step 3: `docs/deploy-railway.md`, `docs/sync.md`, `.railway/railway.ts`** as listed; `sync.md` describes the server-as-device rules from the spec's "Timers: the server is a device" section in the doc's own style (short bullets).
-- [ ] **Step 4:** `pnpm format:check`, `pnpm lint`. Add the MCP server to `private/FEATURES.md` (roadmap item 5 "REST API for agents" becomes "API for AI assistants (MCP)", `in progress`, with this branch's pieces ticked) — never linked from tracked files. **Commit** `docs: connecting Claude, the Logto setup and MCP_RESOURCE`.
+- [ ] **Step 4:** `pnpm format:check`, `pnpm lint`. **Commit** `docs: connecting Claude, the Logto setup and MCP_RESOURCE`.
 
 ---
 

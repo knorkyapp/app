@@ -163,8 +163,6 @@
 
 **Files:**
 
-- Modify: `src/components/tasks/TasksScopeBar.vue` (+ test), `CHANGELOG.md`, `private/funkotron/docs/app-features.md` (separate repo; follow the `app-feature-list` skill; never mention it in this repo).
-
 - [ ] **Step 1: Failing test:** with a loose project selected, the scope bar shows the Reports button and it pushes `{ path: '/reports', query: { project: 'p9' } }`.
 - [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** → PASS.
 - [ ] **Step 5: Changelog** under "## Unreleased" (one entry): Dashboard is now called Reports, with a new icon; choose workspace, client and project at the top, and the app switches with you; a client's or project's Reports button opens it already chosen; projects without a client have reports too; earnings there now use project and workspace rates, as the reports do; the detailed report is reached from Reports.
