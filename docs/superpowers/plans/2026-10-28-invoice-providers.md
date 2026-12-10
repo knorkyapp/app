@@ -19,7 +19,6 @@
 - Invoicing stays desktop-only (`isTauri()`); tokens in the OS keychain via `src/integrations/secrets.ts`.
 - Sync protocol becomes 6 in `server/src/routes/upload.rs` (`PROTOCOL_VERSION`), `src/sync/api.ts` (`PROTOCOL`) and `src-tauri/src/sync/http.rs` (`PROTOCOL`); `MIN_PROTOCOL` stays 4.
 - Before done: `pnpm test`, `pnpm lint`, `pnpm build`, `pnpm format:check`, `cargo test` in `server/` and `src-tauri/`; `pnpm audit:phone --states` after UI changes.
-- A `CHANGELOG.md` line under "Unreleased"; the private feature list is updated (personal skill `app-feature-list`), never mentioned in tracked files.
 
 ## Review Focus
 
@@ -194,8 +193,6 @@ No behaviour change: every existing invoice test passes unchanged except for ren
 ### Task 7: Docs, changelog, feature list
 
 **Files:**
-
-- Modify: `CHANGELOG.md` ("Unreleased": "Draft invoices can now go to sevDesk and easybill too, …"), `docs/` (a short `docs/invoicing.md`: providers, where tokens live, tax mapping table from the spec, what is not verified with a real account), `private/funkotron/docs/app-features.md` "Invoices" (in its own repo, on a branch)
 
 - [ ] **Step 1:** Write the docs and changelog. **Step 2:** Full checks: `pnpm test`, `pnpm lint`, `pnpm build`, `pnpm format:check`, `cargo test` in `server/` and `src-tauri/`. **Step 3:** Commit `docs: invoicing with Lexware Office, sevDesk and easybill`; feature list committed in its repo.
 

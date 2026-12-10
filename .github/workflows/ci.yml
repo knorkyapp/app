@@ -14,6 +14,8 @@ concurrency:
 
 jobs:
   web:
+    # Self-hosted runner: never run code from a fork's pull request on it.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, linux, x64]
     steps:
       - uses: actions/checkout@v7
@@ -31,6 +33,8 @@ jobs:
       - run: pnpm build
 
   desktop:
+    # Self-hosted runner: never run code from a fork's pull request on it.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, linux, x64]
     steps:
       - uses: actions/checkout@v7
@@ -53,6 +57,8 @@ jobs:
       - run: cargo test --manifest-path src-tauri/Cargo.toml
 
   server:
+    # Self-hosted runner: never run code from a fork's pull request on it.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, linux, x64]
     services:
       postgres:

@@ -351,4 +351,3 @@
 - [ ] **Step 2:** `pnpm test`, `pnpm lint`, `pnpm build`, both `cargo test`s → all PASS.
 - [ ] **Step 3:** Start `pnpm exec vite`; `pnpm audit:phone --states --width 390 --width 360 --width 320 --shots <scratchpad>` → "Everything fits". Look at the workspace edit page and the open Fields section at 320 px.
 - [ ] **Step 4:** Commit `feat(task-fields): demo data and changelog`.
-- [ ] **Step 5:** Outside this repo: update the private feature list per the `app-feature-list` skill (its own repo and commit; never mentioned in this repo).
