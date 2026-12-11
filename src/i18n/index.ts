@@ -3505,7 +3505,8 @@ const de: typeof en = {
     deleteAccount: 'Konto löschen',
     deleteAccountDesc:
       'Löscht dein Konto dauerhaft: alle Daten auf allen Geräten, verbundene Dienste und API-Schlüssel und deine Anmeldung. Du kannst dich damit nicht mehr anmelden. Dieses Gerät wird abgemeldet und geleert. Das kann nicht rückgängig gemacht werden.',
-    deleteAccountPlan: 'Zahlst du für einen Tarif? Sieh vorher nach, was das Löschen mit ihm macht.',
+    deleteAccountPlan:
+      'Zahlst du für einen Tarif? Sieh vorher nach, was das Löschen mit ihm macht.',
     deleteAccountManagePlan: 'Tarif verwalten',
     deleteAccountConfirmWord: 'KONTO LÖSCHEN',
     deleteAccountConfirm: 'Mein Konto löschen',
