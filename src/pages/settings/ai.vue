@@ -1,25 +1,15 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
-import { useAccountStore } from '@/stores/account'
-import AiChatSettings from '@/components/settings/AiChatSettings.vue'
-import AccountAiAssistant from '@/components/settings/AccountAiAssistant.vue'
-import SignInFirst from '@/components/settings/SignInFirst.vue'
+import SettingsSubsections from '@/components/settings/SettingsSubsections.vue'
 
-// Settings → Account → AI assistants: what Claude, or your own bot without a
-// browser, needs to connect over MCP. Needs an account on a paid plan. Also the
-// AI chat that builds the dashboard, with the user's own key.
-const account = useAccountStore()
-
-onMounted(() => account.load())
+// Settings → AI: the two ways AI works with the data. MCP lets an assistant
+// outside the app (Claude, your own bot) in; the AI chat runs inside it.
 </script>
 
 <template>
   <section class="section stack">
     <h2>{{ $t('settings.nav.ai') }}</h2>
-    <p class="muted intro">{{ $t('settings.aiIntro') }}</p>
-    <AccountAiAssistant v-if="account.signedIn" />
-    <SignInFirst v-else />
-    <AiChatSettings v-if="account.signedIn" />
+    <p class="muted intro">{{ $t('settings.aiOverview') }}</p>
+    <SettingsSubsections parent="ai" />
   </section>
 </template>
 

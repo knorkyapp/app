@@ -30,7 +30,6 @@ function onModel(event: Event): void {
 
 <template>
   <div class="ai-chat-settings stack" data-test="ai-chat-settings">
-    <h3>{{ $t('aiChat.title') }}</h3>
     <SettingRow
       id="ai-chat-enabled"
       label-key="aiChat.settings.enabled"

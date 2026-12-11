@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { computed, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import { useTimerStore } from '@/stores/timer'
 import { useBreaksStore } from '@/stores/breaks'
 import { useWorkingDaysStore } from '@/stores/workingDays'
@@ -38,6 +39,8 @@ import IdleDialog from '@/components/IdleDialog.vue'
 import SchemaUpgradeDialog from '@/components/SchemaUpgradeDialog.vue'
 import PlanDialogs from '@/components/plan/PlanDialogs.vue'
 import ShortcutsDialog from '@/components/ShortcutsDialog.vue'
+import PageView from '@/components/PageView.vue'
+import { isSettingsPath } from '@/router/settingsModal'
 import SyncPausedBanner from '@/components/SyncPausedBanner.vue'
 import CatchUpSkeleton from '@/components/sync/CatchUpSkeleton.vue'
 import { getRepository, isMemoryDemo, isTauri } from '@/storage'
@@ -86,6 +89,9 @@ const taskbar = useDesktopTaskbar()
 const firstSync = useFirstSyncGate()
 const sidebar = useSidebarWidth()
 const isPhone = useIsPhone()
+// the settings are a modal over the page: PageView keeps that page behind it
+const route = useRoute()
+const settingsOpen = computed(() => isSettingsPath(route.path))
 // The signed-out web app keeps nothing: it says so, and offers an account.
 const { demo, welcomeOpen } = useDemoMode()
 
@@ -199,7 +205,7 @@ onMounted(async () => {
           <OtherTabNotice />
           <div class="page-scroll">
             <CatchUpSkeleton v-if="sync.catchingUp" />
-            <RouterView v-else />
+            <PageView v-else />
           </div>
         </main>
         <SidePanel />
@@ -227,6 +233,8 @@ onMounted(async () => {
       <!-- the account's plan: the upgrade window and the sign-in over-limit check -->
       <PlanDialogs />
       <ShortcutsDialog />
+      <!-- the settings modal: /settings/… renders settings.vue, which draws it -->
+      <RouterView v-if="settingsOpen" />
       <ToastHost />
       <!-- what announce() says; always mounted, so a new message is read -->
       <LiveAnnouncer />

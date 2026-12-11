@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ChevronRight } from '@lucide/vue'
-import { SETTINGS_TREE, trailForPath, type SettingNode } from '@/settings/tree'
+import { SETTINGS_TREE, nodeAvailable, trailForPath, type SettingNode } from '@/settings/tree'
 import { useSettingsSearch } from '@/composables/useSettingsSearch'
 import { isTauri } from '@/storage'
 import BaseButton from '@/components/ui/BaseButton.vue'
@@ -37,11 +37,11 @@ watch(
   },
 )
 
-// desktop-only nodes (e.g. Integrations, which needs plugin-http and the OS
-// credential store) don't work on web — same threshold as the sidebar's
-// isTauri()-gated Issues link, not a hard route guard.
+// desktop-only nodes (e.g. Lexware, whose key needs the OS credential store)
+// don't work on web — same threshold as the sidebar's isTauri()-gated Issues
+// link, not a hard route guard. Nodes behind a feature switch wait for it.
 const desktop = isTauri()
-const visible = (node: SettingNode) => desktop || !node.desktopOnly
+const visible = (node: SettingNode) => nodeAvailable(node, desktop)
 
 function matches(node: SettingNode): boolean {
   if (!visible(node)) return false

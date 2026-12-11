@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
 import { flushPromises, enableAutoUnmount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { mountAttached } from '@/components/ui/dialogTesting'
+import { mountAttached as mountDialogs } from '@/components/ui/dialogTesting'
+import { withTestRouter } from '@/components/ui/routerTesting'
 
 // keyed by account: the page holds one credential per provider, and a single
 // shared slot would let a test pass while the blocks wrote over each other
@@ -95,13 +96,34 @@ vi.mock('@/integrations/issues/githubProvider', async (actual) => ({
   listRepos: () => listRepos(),
 }))
 
-import Integrations from './integrations.vue'
+import { defineComponent, h } from 'vue'
+import IntegrationsPage from './integrations.vue'
+import LinearPage from './linear.vue'
+import GithubPage from './github.vue'
+import LexwarePage from './lexware.vue'
+import SevdeskPage from './sevdesk.vue'
+import EasybillPage from './easybill.vue'
 import { getSecret, setSecret, deleteSecret, SecretUnavailableError } from '@/integrations/secrets'
 import { useSettingsStore } from '@/stores/settings'
 import { saveRepos } from '@/integrations/issues/githubRepos'
 import { APP_NAME, settingKey } from '@/config/app'
 import { i18n } from '@/i18n'
 import { isDisabled, isOn, setSwitch } from '@/components/ui/switchTesting'
+
+// Each service has a section of its own. These tests reach across them (one
+// token must not touch another's), so they mount every section together, the
+// way the single page showed them before the split.
+const Integrations = defineComponent({
+  render: () => [
+    h(IntegrationsPage),
+    h(LinearPage),
+    h(GithubPage),
+    h(LexwarePage),
+    h(SevdeskPage),
+    h(EasybillPage),
+  ],
+})
+const mountAttached = withTestRouter(mountDialogs)
 
 const statusOf = (wrapper: ReturnType<typeof mountAttached>, provider: string) =>
   wrapper.find(`[data-source="${provider}"] [data-test="provider-status"]`)
@@ -694,6 +716,12 @@ describe('Integrations settings', () => {
       expect(wrapper.find('[data-source="sevdesk"]').exists()).toBe(false)
       expect(wrapper.find('[data-source="easybill"]').exists()).toBe(false)
       expect(wrapper.find('[data-source="github"]').exists()).toBe(true)
+    })
+
+    it('tells an old link to a desktop-only service why it shows no card', async () => {
+      const wrapper = mountAttached(LexwarePage)
+      await flushPromises()
+      expect(wrapper.find('[data-test="integration-desktop-only"]').text()).toContain('desktop app')
     })
 
     it('says the key is kept on the server', async () => {

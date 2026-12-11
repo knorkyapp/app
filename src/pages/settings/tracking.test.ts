@@ -64,4 +64,34 @@ describe('Settings › Tracking', () => {
     await setSwitch(box, true)
     expect(useSettingsStore().breaksEnabled).toBe(true)
   })
+  it('toggles coarse grouping of the Done section, under Tasks', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const settings = useSettingsStore()
+    expect(settings.coarseDoneGrouping).toBe(true) // on by default
+    const wrapper = mount(Tracking, { global: { plugins: [pinia] } })
+    await setSwitch(wrapper.get('[data-test="coarse-done-grouping"]'), false)
+    expect(settings.coarseDoneGrouping).toBe(false)
+  })
+
+  it('toggles showing archived clients, under Clients', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const settings = useSettingsStore()
+    const before = settings.showArchivedClients
+    const wrapper = mount(Tracking, { global: { plugins: [pinia] } })
+    await setSwitch(wrapper.get('[data-test="show-archived"]'), !before)
+    expect(settings.showArchivedClients).toBe(!before)
+  })
+
+  it('groups its switches under Tracking, Tasks and Clients', () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const wrapper = mount(Tracking, { global: { plugins: [pinia] } })
+    expect(wrapper.findAll('h3.group').map((h) => h.text())).toEqual([
+      'Tracking',
+      'Tasks',
+      'Clients',
+    ])
+  })
 })

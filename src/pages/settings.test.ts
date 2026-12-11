@@ -5,6 +5,7 @@ import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import { SETTINGS_TREE } from '@/settings/tree'
 import { resetSettingsSearch } from '@/composables/useSettingsSearch'
 import { useBreadcrumbsStore } from '@/stores/breadcrumbs'
+import { __resetSettingsBackground, installSettingsBackground } from '@/router/settingsModal'
 import { __resetIsPhone, PHONE_MAX_WIDTH } from '@/composables/useIsPhone'
 import { i18n } from '@/i18n'
 import Settings from './settings.vue'
@@ -18,6 +19,7 @@ function makeRouter(): Router {
     history: createMemoryHistory(),
     routes: [
       { path: '/', component: Blank },
+      { path: '/history', component: Blank },
       {
         path: '/settings',
         component: Settings,
@@ -43,10 +45,13 @@ afterEach(() => {
   mounted = null
 })
 
-async function mountShell(path: string) {
+async function mountShell(path: string, from?: string) {
   const pinia = createPinia()
   setActivePinia(pinia)
   const router = makeRouter()
+  __resetSettingsBackground()
+  installSettingsBackground(router)
+  if (from) await router.push(from)
   await router.push(path)
   await router.isReady()
   const wrapper = mount(Root, { attachTo: document.body, global: { plugins: [pinia, router] } })
@@ -68,12 +73,50 @@ describe('Settings shell', () => {
     expect(router.currentRoute.value.path).toBe('/settings/appearance')
   })
 
-  it('shows the section trail in the breadcrumbs', async () => {
-    await mountShell('/settings/indicators')
-    const crumbs = useBreadcrumbsStore().items.map((c) => c.label)
-    expect(crumbs).toContain('Settings')
-    expect(crumbs).toContain('Appearance')
-    expect(crumbs).toContain('Indicators')
+  // a modal over the page: the page's own trail stays in the status bar
+  it('leaves the breadcrumbs to the page behind it', async () => {
+    await mountShell('/settings/mcp')
+    expect(useBreadcrumbsStore().items.map((c) => c.label)).not.toContain('Settings')
+  })
+
+  it('shows as a modal dialog, named Settings', async () => {
+    const { wrapper } = await mountShell('/settings/appearance')
+    const dialog = wrapper.get('[role="dialog"]')
+    expect(dialog.attributes('aria-modal')).toBe('true')
+    expect(dialog.find('h1').text()).toBe('Settings')
+  })
+
+  it('goes back to the page it was opened from when closed', async () => {
+    const { wrapper, router } = await mountShell('/settings/appearance', '/history')
+    await wrapper.find('[data-node="keymap"]').trigger('click')
+    await flushPromises()
+    await wrapper.find('[data-test="settings-close"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/history')
+  })
+
+  it('closes to the start page when opened from an address of its own', async () => {
+    const { wrapper, router } = await mountShell('/settings/appearance')
+    await wrapper.find('[data-test="settings-close"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/')
+  })
+
+  it('closes on Escape, but clears a search first', async () => {
+    const { wrapper, router } = await mountShell('/settings/appearance', '/history')
+    const search = wrapper.find('[data-test="settings-search"]')
+    await search.setValue('accent')
+    const escape = () =>
+      search.element.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+      )
+    escape()
+    await flushPromises()
+    expect((search.element as HTMLInputElement).value).toBe('')
+    expect(router.currentRoute.value.path).toBe('/settings/appearance')
+    escape()
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/history')
   })
 
   it('navigates when a tree node is clicked', async () => {
@@ -88,7 +131,7 @@ describe('Settings shell', () => {
     await wrapper.find('[data-test="settings-search"]').setValue('archived')
     await flushPromises()
     const shown = wrapper.findAll('[data-test="tree-node"]').map((n) => n.attributes('data-node'))
-    expect(shown).toEqual(['tasks', 'clients'])
+    expect(shown).toEqual(['tracking'])
   })
 
   it('clears the search from the clear button', async () => {
@@ -97,18 +140,9 @@ describe('Settings shell', () => {
     await flushPromises()
     await wrapper.find('[data-test="settings-search-clear"]').trigger('click')
     await flushPromises()
-    // back to the default collapsed tree: eight roots, no children
+    // back to the default collapsed tree: the roots, no children
     const shown = wrapper.findAll('[data-test="tree-node"]').map((n) => n.attributes('data-node'))
-    expect(shown).toEqual([
-      'account',
-      'appearance',
-      'general',
-      'tracking',
-      'tasks',
-      'integrations',
-      'keymap',
-      'data',
-    ])
+    expect(shown).toEqual(SETTINGS_TREE.map((n) => n.id))
   })
 
   it('scrolls the first hit in the detail pane into view', async () => {
