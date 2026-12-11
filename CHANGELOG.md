@@ -5,6 +5,13 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+- Settings now open as a window over the page you were on, and close back
+  to it (with the X, Escape or a click beside it). The sections are tidier:
+  **AI** has its own section with **MCP** and **AI chat**, **API keys** is a
+  section of its own, the indicator colour and clock style moved into
+  **Appearance**, and the switches for tracking, tasks and clients share
+  one page, **Tracking & tasks**. Under **Integrations**, each service
+  (Linear, GitHub, Lexware Office, …) has its own section.
 - Settings › Danger zone has a new **Delete account** button while you are
   signed in. It deletes your whole account: all its data on every device,
   your connected services and API keys, and your sign-in. This computer is

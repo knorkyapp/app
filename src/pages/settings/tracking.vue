@@ -13,6 +13,9 @@ const desktop = isTauri()
   <section class="section stack">
     <h2>{{ $t('settings.nav.tracking') }}</h2>
 
+    <!-- tracking, tasks and clients each have a switch or a few: one page, in groups -->
+    <h3 class="group">{{ $t('settings.groups.tracking') }}</h3>
+
     <SettingRow
       v-if="desktop"
       id="idle-threshold"
@@ -61,10 +64,35 @@ const desktop = isTauri()
     >
       <BaseSwitch v-model="settings.breaksEnabled" data-test="breaks-enabled" />
     </SettingRow>
+
+    <h3 class="group">{{ $t('settings.tasks') }}</h3>
+    <SettingRow
+      id="coarse-done-grouping"
+      label-key="settings.coarseDoneGrouping"
+      desc-key="settings.coarseDoneGroupingDesc"
+    >
+      <BaseSwitch v-model="settings.coarseDoneGrouping" data-test="coarse-done-grouping" />
+    </SettingRow>
+
+    <h3 class="group">{{ $t('settings.clients') }}</h3>
+    <SettingRow id="show-archived" label-key="settings.showArchived">
+      <BaseSwitch v-model="settings.showArchivedClients" data-test="show-archived" />
+    </SettingRow>
   </section>
 </template>
 
 <style scoped>
+.group {
+  margin: var(--space-3) 0 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.group:first-of-type {
+  margin-top: 0;
+}
 .num {
   width: 5rem;
 }

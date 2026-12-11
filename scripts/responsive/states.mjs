@@ -586,7 +586,7 @@ export const STATES = [
     // Signed in: the address and client IDs, or, on a server without MCP,
     // the line that says so.
     name: 'ai assistants: signed in',
-    route: '/settings/ai',
+    route: '/settings/mcp',
     signsIn: true,
     set: [SIGNED_IN],
     reset: [{ ...SIGNED_IN, value: null }],

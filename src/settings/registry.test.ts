@@ -30,9 +30,39 @@ describe('settings registry', () => {
     for (const e of SETTING_ENTRIES) expect(sectionIds).toContain(e.sectionId)
   })
 
+  // AI has no setting of its own: its page only leads to MCP and the AI chat.
+  const LINKS_ONLY = ['ai']
+
   it('gives every section at least one entry', () => {
     const covered = SETTING_ENTRIES.map((e) => e.sectionId)
-    for (const n of allNodes) expect(covered).toContain(n.id)
+    for (const n of allNodes) {
+      if (LINKS_ONLY.includes(n.id)) expect(n.children?.length).toBeGreaterThan(0)
+      else expect(covered).toContain(n.id)
+    }
+  })
+
+  it('lays out the sections as the settings modal shows them', () => {
+    const shape = SETTINGS_TREE.map((n) => [n.id, (n.children ?? []).map((c) => c.id)])
+    expect(shape).toEqual([
+      ['account', ['sync']],
+      ['ai', ['mcp', 'ai-chat']],
+      ['api', []],
+      ['appearance', []],
+      ['general', ['datetime', 'sounds']],
+      ['tracking', ['workspaces', 'tags']],
+      ['integrations', ['linear', 'github', 'lexware', 'sevdesk', 'easybill']],
+      ['keymap', []],
+      ['data', ['backup', 'import', 'danger']],
+    ])
+  })
+
+  it('keeps the invoicing tools to the desktop, behind their feature switch', () => {
+    for (const id of ['sevdesk', 'easybill']) {
+      const n = findNodeByPath(`/settings/${id}`)
+      expect(n?.desktopOnly).toBe(true)
+      expect(n?.feature).toBe('invoiceTools')
+    }
+    expect(findNodeByPath('/settings/lexware')?.desktopOnly).toBe(true)
   })
 
   it('resolves every i18n key in both locales', () => {
@@ -58,12 +88,9 @@ describe('settings registry', () => {
 
   it('finds nodes and their ancestry by path', () => {
     expect(findNodeByPath('/settings/appearance')?.id).toBe('appearance')
-    expect(findNodeByPath('/settings/indicators')?.id).toBe('indicators')
+    expect(findNodeByPath('/settings/mcp')?.id).toBe('mcp')
     expect(findNodeByPath('/settings/nope')).toBeNull()
-    expect(trailForPath('/settings/indicators').map((n) => n.id)).toEqual([
-      'appearance',
-      'indicators',
-    ])
+    expect(trailForPath('/settings/mcp').map((n) => n.id)).toEqual(['ai', 'mcp'])
     expect(trailForPath('/settings/appearance').map((n) => n.id)).toEqual(['appearance'])
     expect(trailForPath('/settings/nope')).toEqual([])
   })

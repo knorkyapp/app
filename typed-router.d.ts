@@ -157,22 +157,26 @@ declare module 'vue-router/auto-routes' {
       | '/settings/'
       | '/settings/account'
       | '/settings/ai'
+      | '/settings/ai-chat'
       | '/settings/api'
       | '/settings/appearance'
       | '/settings/backup'
-      | '/settings/clients'
       | '/settings/danger'
       | '/settings/data'
       | '/settings/datetime'
+      | '/settings/easybill'
       | '/settings/general'
+      | '/settings/github'
       | '/settings/import'
-      | '/settings/indicators'
       | '/settings/integrations'
       | '/settings/keymap'
+      | '/settings/lexware'
+      | '/settings/linear'
+      | '/settings/mcp'
+      | '/settings/sevdesk'
       | '/settings/sounds'
       | '/settings/sync'
       | '/settings/tags'
-      | '/settings/tasks'
       | '/settings/tracking'
       | '/settings/workspaces'
     >,
@@ -193,6 +197,13 @@ declare module 'vue-router/auto-routes' {
     '/settings/ai': RouteRecordInfo<
       '/settings/ai',
       '/settings/ai',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/settings/ai-chat': RouteRecordInfo<
+      '/settings/ai-chat',
+      '/settings/ai-chat',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -218,13 +229,6 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
-    '/settings/clients': RouteRecordInfo<
-      '/settings/clients',
-      '/settings/clients',
-      Record<never, never>,
-      Record<never, never>,
-      | never
-    >,
     '/settings/danger': RouteRecordInfo<
       '/settings/danger',
       '/settings/danger',
@@ -246,6 +250,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/settings/easybill': RouteRecordInfo<
+      '/settings/easybill',
+      '/settings/easybill',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/settings/general': RouteRecordInfo<
       '/settings/general',
       '/settings/general',
@@ -253,16 +264,16 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
-    '/settings/import': RouteRecordInfo<
-      '/settings/import',
-      '/settings/import',
+    '/settings/github': RouteRecordInfo<
+      '/settings/github',
+      '/settings/github',
       Record<never, never>,
       Record<never, never>,
       | never
     >,
-    '/settings/indicators': RouteRecordInfo<
-      '/settings/indicators',
-      '/settings/indicators',
+    '/settings/import': RouteRecordInfo<
+      '/settings/import',
+      '/settings/import',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -277,6 +288,34 @@ declare module 'vue-router/auto-routes' {
     '/settings/keymap': RouteRecordInfo<
       '/settings/keymap',
       '/settings/keymap',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/settings/lexware': RouteRecordInfo<
+      '/settings/lexware',
+      '/settings/lexware',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/settings/linear': RouteRecordInfo<
+      '/settings/linear',
+      '/settings/linear',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/settings/mcp': RouteRecordInfo<
+      '/settings/mcp',
+      '/settings/mcp',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/settings/sevdesk': RouteRecordInfo<
+      '/settings/sevdesk',
+      '/settings/sevdesk',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -298,13 +337,6 @@ declare module 'vue-router/auto-routes' {
     '/settings/tags': RouteRecordInfo<
       '/settings/tags',
       '/settings/tags',
-      Record<never, never>,
-      Record<never, never>,
-      | never
-    >,
-    '/settings/tasks': RouteRecordInfo<
-      '/settings/tasks',
-      '/settings/tasks',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -478,22 +510,26 @@ declare module 'vue-router/auto-routes' {
         | '/settings/'
         | '/settings/account'
         | '/settings/ai'
+        | '/settings/ai-chat'
         | '/settings/api'
         | '/settings/appearance'
         | '/settings/backup'
-        | '/settings/clients'
         | '/settings/danger'
         | '/settings/data'
         | '/settings/datetime'
+        | '/settings/easybill'
         | '/settings/general'
+        | '/settings/github'
         | '/settings/import'
-        | '/settings/indicators'
         | '/settings/integrations'
         | '/settings/keymap'
+        | '/settings/lexware'
+        | '/settings/linear'
+        | '/settings/mcp'
+        | '/settings/sevdesk'
         | '/settings/sounds'
         | '/settings/sync'
         | '/settings/tags'
-        | '/settings/tasks'
         | '/settings/tracking'
         | '/settings/workspaces'
       views:
@@ -517,6 +553,12 @@ declare module 'vue-router/auto-routes' {
       views:
         | never
     }
+    'src/pages/settings/ai-chat.vue': {
+      routes:
+        | '/settings/ai-chat'
+      views:
+        | never
+    }
     'src/pages/settings/api.vue': {
       routes:
         | '/settings/api'
@@ -532,12 +574,6 @@ declare module 'vue-router/auto-routes' {
     'src/pages/settings/backup.vue': {
       routes:
         | '/settings/backup'
-      views:
-        | never
-    }
-    'src/pages/settings/clients.vue': {
-      routes:
-        | '/settings/clients'
       views:
         | never
     }
@@ -559,21 +595,27 @@ declare module 'vue-router/auto-routes' {
       views:
         | never
     }
+    'src/pages/settings/easybill.vue': {
+      routes:
+        | '/settings/easybill'
+      views:
+        | never
+    }
     'src/pages/settings/general.vue': {
       routes:
         | '/settings/general'
       views:
         | never
     }
-    'src/pages/settings/import.vue': {
+    'src/pages/settings/github.vue': {
       routes:
-        | '/settings/import'
+        | '/settings/github'
       views:
         | never
     }
-    'src/pages/settings/indicators.vue': {
+    'src/pages/settings/import.vue': {
       routes:
-        | '/settings/indicators'
+        | '/settings/import'
       views:
         | never
     }
@@ -586,6 +628,30 @@ declare module 'vue-router/auto-routes' {
     'src/pages/settings/keymap.vue': {
       routes:
         | '/settings/keymap'
+      views:
+        | never
+    }
+    'src/pages/settings/lexware.vue': {
+      routes:
+        | '/settings/lexware'
+      views:
+        | never
+    }
+    'src/pages/settings/linear.vue': {
+      routes:
+        | '/settings/linear'
+      views:
+        | never
+    }
+    'src/pages/settings/mcp.vue': {
+      routes:
+        | '/settings/mcp'
+      views:
+        | never
+    }
+    'src/pages/settings/sevdesk.vue': {
+      routes:
+        | '/settings/sevdesk'
       views:
         | never
     }
@@ -604,12 +670,6 @@ declare module 'vue-router/auto-routes' {
     'src/pages/settings/tags.vue': {
       routes:
         | '/settings/tags'
-      views:
-        | never
-    }
-    'src/pages/settings/tasks.vue': {
-      routes:
-        | '/settings/tasks'
       views:
         | never
     }

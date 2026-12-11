@@ -1026,17 +1026,20 @@ const en = {
   settings: {
     title: 'Settings',
     nav: {
-      indicators: 'Indicators',
       general: 'General',
       datetime: 'Date, time & numbers',
       sounds: 'Sounds',
-      tracking: 'Tracking',
+      tracking: 'Tracking & tasks',
       data: 'Data',
       integrations: 'Integrations',
       sync: 'Sync',
-      ai: 'AI assistants',
+      ai: 'AI',
+      mcp: 'MCP',
+      aiChat: 'AI chat',
       api: 'API keys',
     },
+    groups: { tracking: 'Tracking' },
+    close: 'Close settings',
     search: {
       // kept short so it is not clipped in the narrow tree pane; `label` carries
       // the full description for screen readers
@@ -1273,6 +1276,8 @@ const en = {
     accountVia: 'Signed in via {server}.',
     syncIntro: 'Keeps your data the same on every device where you are signed in.',
     aiIntro: 'Let Claude or your own bot work with your data through MCP. Needs a paid plan.',
+    aiOverview:
+      'Let an AI assistant work with your data through MCP, or chat with an AI inside the app.',
     apiIntro: 'Let your own scripts work with your data through the REST API. Needs a paid plan.',
     signInFirst: 'Sign in first to use this.',
     signInFirstLink: 'Go to Account',
@@ -1629,6 +1634,10 @@ const en = {
     statusNoScope: 'No repositories',
     linear: 'Linear',
     github: 'GitHub',
+    lexware: 'Lexware Office',
+    sevdesk: 'sevDesk',
+    easybill: 'easybill',
+    desktopOnly: 'This works in the desktop app: its key is kept in the credential store there.',
     token: 'API token',
     stripReference: 'Clean the title after connecting',
     stripReferenceDesc:
@@ -3158,17 +3167,20 @@ const de: typeof en = {
   settings: {
     title: 'Einstellungen',
     nav: {
-      indicators: 'Anzeigen',
       general: 'Allgemein',
       datetime: 'Datum, Zeit & Zahlen',
       sounds: 'Töne',
-      tracking: 'Zeiterfassung',
+      tracking: 'Zeiterfassung & Aufgaben',
       data: 'Daten',
       integrations: 'Integrationen',
       sync: 'Synchronisierung',
-      ai: 'KI-Assistenten',
+      ai: 'KI',
+      mcp: 'MCP',
+      aiChat: 'KI-Chat',
       api: 'API-Schlüssel',
     },
+    groups: { tracking: 'Zeiterfassung' },
+    close: 'Einstellungen schließen',
     search: {
       placeholder: 'Suchen…',
       label: 'Einstellungen durchsuchen',
@@ -3410,6 +3422,8 @@ const de: typeof en = {
     syncIntro: 'Hält deine Daten auf jedem Gerät gleich, auf dem du angemeldet bist.',
     aiIntro:
       'Lass Claude oder deinen eigenen Bot über MCP mit deinen Daten arbeiten. Braucht einen bezahlten Tarif.',
+    aiOverview:
+      'Lass einen KI-Assistenten über MCP mit deinen Daten arbeiten, oder chatte in der App mit einer KI.',
     apiIntro:
       'Lass deine eigenen Skripte über die REST-API mit deinen Daten arbeiten. Braucht einen bezahlten Tarif.',
     signInFirst: 'Melde dich zuerst an, um das zu nutzen.',
@@ -3766,6 +3780,10 @@ const de: typeof en = {
     statusNoScope: 'Keine Repositories',
     linear: 'Linear',
     github: 'GitHub',
+    lexware: 'Lexware Office',
+    sevdesk: 'sevDesk',
+    easybill: 'easybill',
+    desktopOnly: 'Das funktioniert in der Desktop-App: Der Schlüssel liegt dort im Schlüsselbund.',
     token: 'API-Token',
     stripReference: 'Titel nach dem Verknüpfen aufräumen',
     stripReferenceDesc:

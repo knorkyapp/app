@@ -12,6 +12,20 @@ describe('REDIRECTS', () => {
     await router.push('/workspaces')
     expect(router.currentRoute.value.path).toBe('/settings/workspaces')
   })
+
+  it.each([
+    ['/settings/indicators', '/settings/appearance'],
+    ['/settings/tasks', '/settings/tracking'],
+    ['/settings/clients', '/settings/tracking'],
+  ])('opens %s, a merged settings section, where it went', async (from, to) => {
+    const stub = { template: '<div />' }
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: to, component: stub }, ...REDIRECTS],
+    })
+    await router.push(from)
+    expect(router.currentRoute.value.path).toBe(to)
+  })
 })
 
 describe('the sign-in return address', () => {
