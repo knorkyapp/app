@@ -49,6 +49,15 @@ const fontFiles = new Map(
   }),
 )
 
+// Iosevka, the built-in font, also under a name that never changes: the
+// sign-in pages (Logto's custom CSS, docs/logto-setup.md) load it from here,
+// not from a CDN. The app itself keeps using its hashed copy.
+const iosevkaDir = new URL('.', `file://${require.resolve('@fontsource/iosevka/package.json')}`)
+for (const weight of [400, 500, 600, 700]) {
+  const file = `iosevka-latin-${weight}-normal.woff2`
+  fontFiles.set(file, fileURLToPath(new URL(`files/${file}`, iosevkaDir)))
+}
+
 // The Tauri CLI sets this while it builds the desktop app's frontend.
 const isDesktopBuild = !!process.env.TAURI_ENV_PLATFORM
 
