@@ -11,6 +11,7 @@ pub mod capabilities;
 pub mod changelog;
 pub mod config;
 pub mod integration_keys;
+pub mod logto_admin;
 pub mod mcp;
 pub mod ops;
 pub mod project_share_links;
@@ -84,6 +85,9 @@ pub struct AppState {
     pub account_upgrade_url: Option<String>,
     /// Sent in `GET /account` when set; see `Config::account_manage_url`.
     pub account_manage_url: Option<String>,
+    /// Deletes users from Logto; `None` when `LOGTO_ADMIN_CLIENT_ID` is
+    /// unset, and then accounts cannot be deleted.
+    pub logto_admin: Option<Arc<logto_admin::LogtoAdmin>>,
 }
 
 /// Connects to Postgres, runs pending migrations, loads the schema, and
@@ -176,6 +180,14 @@ async fn build_state(config: &Config) -> Result<AppState, String> {
         }
     };
 
+    let logto_admin = match &config.logto_admin {
+        Some(admin) => Some(Arc::new(logto_admin::LogtoAdmin::new(admin.clone())?)),
+        None => {
+            tracing::info!("LOGTO_ADMIN_CLIENT_ID is not set: people cannot delete their account");
+            None
+        }
+    };
+
     if config.capabilities_client_id.is_none() {
         tracing::info!("CAPABILITIES_CLIENT_ID is not set: account capabilities cannot be changed");
     }
@@ -204,6 +216,7 @@ async fn build_state(config: &Config) -> Result<AppState, String> {
         rest_api_url: rest_api_url(&config.api_resource),
         account_upgrade_url: config.account_upgrade_url.clone(),
         account_manage_url: config.account_manage_url.clone(),
+        logto_admin,
     })
 }
 

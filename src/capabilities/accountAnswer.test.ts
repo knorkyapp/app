@@ -15,11 +15,13 @@ describe('parseAccountAnswer', () => {
         capabilities: FREE,
         upgradeUrl: 'https://knorky.com/konto/',
         manageUrl: 'https://knorky.com/konto/',
+        canDeleteAccount: true,
       }),
     ).toEqual({
       capabilities: { ...FREE, label: 'Free' },
       upgradeUrl: 'https://knorky.com/konto/',
       manageUrl: 'https://knorky.com/konto/',
+      canDeleteAccount: true,
     })
   })
 
@@ -27,6 +29,13 @@ describe('parseAccountAnswer', () => {
     const answer = parseAccountAnswer({ capabilities: FREE, upgradeUrl: 'javascript:alert(1)' })
     expect(answer?.upgradeUrl).toBeNull()
     expect(answer?.manageUrl).toBeNull()
+  })
+
+  it('says the account cannot be deleted unless the server says it can', () => {
+    expect(parseAccountAnswer({ capabilities: FREE })?.canDeleteAccount).toBe(false)
+    expect(
+      parseAccountAnswer({ capabilities: FREE, canDeleteAccount: 'yes' })?.canDeleteAccount,
+    ).toBe(false)
   })
 
   it('treats a blank or missing label as none', () => {

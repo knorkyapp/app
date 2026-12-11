@@ -186,6 +186,17 @@ pub async fn sync_delete_account_data(
         .await
 }
 
+/// Deletes the whole account on the server: its data, its keys and its
+/// sign-in. Returns the number of synced rows deleted.
+#[tauri::command]
+pub async fn sync_delete_account(
+    auth: State<'_, AuthState>,
+    sync: State<'_, SyncController>,
+) -> R<u64> {
+    let session = current_session(&auth).await?;
+    sync.delete_account(auth.tokens.clone(), &session).await
+}
+
 /// The data server's MCP address, from its public metadata document. `None`
 /// when nobody is signed in, or when the server runs without MCP.
 #[tauri::command]

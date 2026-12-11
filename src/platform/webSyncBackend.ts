@@ -151,6 +151,10 @@ export function createWebSyncBackend(): SyncBackend {
       const rt = await signedIn()
       return rt.controller.deleteAccountData(await session(), rt.tokens)
     },
+    async deleteAccount() {
+      const rt = await signedIn()
+      return rt.controller.deleteAccount(await session(), rt.tokens)
+    },
     async mcpResource() {
       const rt = await webRuntime()
       const s = await currentSyncSession()

@@ -1,6 +1,7 @@
 //! `GET /account` -- the signed-in user's capabilities and the two account
 //! links, so the app can show limits and where to change them. A link that is
-//! not configured is left out of the answer.
+//! not configured is left out of the answer. `canDeleteAccount` says whether
+//! `DELETE /account` is there.
 
 use axum::extract::State;
 use axum::http::StatusCode;
@@ -21,6 +22,8 @@ struct AccountAnswer {
     upgrade_url: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     manage_url: Option<String>,
+    /// Whether `DELETE /account` is there: the server can delete the sign-in.
+    can_delete_account: bool,
 }
 
 pub async fn account(State(state): State<AppState>, AuthUser(sub): AuthUser) -> Response {
@@ -29,6 +32,7 @@ pub async fn account(State(state): State<AppState>, AuthUser(sub): AuthUser) -> 
             capabilities,
             upgrade_url: state.account_upgrade_url.clone(),
             manage_url: state.account_manage_url.clone(),
+            can_delete_account: state.logto_admin.is_some(),
         })
         .into_response(),
         Err(error) => {

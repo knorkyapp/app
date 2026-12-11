@@ -63,6 +63,12 @@ export interface SyncBackend {
    */
   deleteAccountData(): Promise<number>
   /**
+   * Deletes the whole account on the server: its data, its keys and its
+   * sign-in. Resolves to the number of synced rows deleted. Signing out and
+   * clearing this device are left to the caller.
+   */
+  deleteAccount(): Promise<number>
+  /**
    * The data server's MCP address, from its public metadata document; `null`
    * when nobody is signed in or the server runs without MCP.
    */

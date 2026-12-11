@@ -96,6 +96,7 @@ export const usePlanStore = defineStore('plan', () => {
   const label = computed(() => answer.value?.capabilities.label ?? null)
   const upgradeUrl = computed(() => answer.value?.upgradeUrl ?? null)
   const manageUrl = computed(() => answer.value?.manageUrl ?? null)
+  const canDeleteAccount = computed(() => answer.value?.canDeleteAccount ?? false)
 
   /** Whether the signed-in account may use `feature`; without an answer, yes. */
   function has(feature: Feature): boolean {
@@ -392,6 +393,7 @@ export const usePlanStore = defineStore('plan', () => {
     label,
     upgradeUrl,
     manageUrl,
+    canDeleteAccount,
     has,
     aiChat,
     rules,

@@ -120,6 +120,11 @@ export default defineRailway(() => {
       // The Logto machine-to-machine app that may set account capabilities
       // (the billing service). Set in Railway; see docs/capabilities.md.
       CAPABILITIES_CLIENT_ID: preserve(),
+      // The Logto machine-to-machine app with Management API access that
+      // deletes a user whose account is deleted. Set in Railway; see
+      // "Deleting accounts" in docs/logto-setup.md.
+      LOGTO_ADMIN_CLIENT_ID: preserve(),
+      LOGTO_ADMIN_CLIENT_SECRET: preserve(),
       // Every account without a plan of its own is on Free.
       DEFAULT_CAPABILITIES: JSON.stringify({
         version: 1,

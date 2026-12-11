@@ -6,10 +6,11 @@ import { __setRepository } from '@/storage'
 import { useSyncStore } from '@/stores/sync'
 import type { SyncStatusView } from '@/sync/status'
 
-const backend = { deleteAccountData: vi.fn() }
+const backend = { deleteAccountData: vi.fn(), deleteAccount: vi.fn() }
 vi.mock('@/platform', () => ({ getSyncBackend: async () => backend }))
 
-import { deleteAccountData, WaitingChangesError } from './useAccountDataWipe'
+import { deleteAccount, deleteAccountData, WaitingChangesError } from './useAccountDataWipe'
+import { useAccountStore } from '@/stores/account'
 
 function setPending(pending: number) {
   useSyncStore().status = { pending } as SyncStatusView
@@ -63,5 +64,59 @@ describe('deleteAccountData', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     await expect(deleteAccountData()).resolves.toBeUndefined()
     expect(backend.deleteAccountData).toHaveBeenCalled()
+  })
+})
+
+describe('deleteAccount', () => {
+  const order: string[] = []
+  let wipe: ReturnType<typeof vi.fn>
+
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    order.length = 0
+    backend.deleteAccount = vi.fn(async () => {
+      order.push('server')
+      return 7
+    })
+    vi.spyOn(useAccountStore(), 'signOut').mockImplementation(async (force) => {
+      order.push(`sign-out:${force}`)
+    })
+    const repo = createMemoryAdapter()
+    wipe = vi.fn(async () => {
+      order.push('wipe')
+    })
+    repo.wipeAllData = wipe
+    __setRepository(repo)
+  })
+  afterEach(() => {
+    __setRepository(null)
+    vi.restoreAllMocks()
+  })
+
+  it('deletes on the server, then signs out (forced) and clears this device', async () => {
+    setPending(0)
+    await deleteAccount()
+    expect(order).toEqual(['server', 'sign-out:true', 'wipe'])
+  })
+
+  it('refuses while changes still wait to upload, touching nothing', async () => {
+    setPending(1)
+    await expect(deleteAccount()).rejects.toBeInstanceOf(WaitingChangesError)
+    expect(order).toEqual([])
+  })
+
+  it('stays signed in with its data when the server fails', async () => {
+    setPending(0)
+    backend.deleteAccount = vi.fn().mockRejectedValue(new Error('offline'))
+    await expect(deleteAccount()).rejects.toThrow('offline')
+    expect(order).toEqual([])
+  })
+
+  it('does not report a failure when only clearing this device fails afterwards', async () => {
+    setPending(0)
+    wipe.mockRejectedValue(new Error('locked'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await expect(deleteAccount()).resolves.toBeUndefined()
+    expect(order).toEqual(['server', 'sign-out:true'])
   })
 })

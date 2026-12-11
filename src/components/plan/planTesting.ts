@@ -26,6 +26,7 @@ export function planWith(limits: Limits, upgradeUrl: string | null = 'https://ex
     capabilities: { version: 1, label: 'Free', limits, features: [] },
     upgradeUrl,
     manageUrl: null,
+    canDeleteAccount: false,
   }
   const plan = usePlanStore()
   plan.cached = { subject: 'u1', answer }

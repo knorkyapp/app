@@ -50,8 +50,8 @@ use tower_http::trace::TraceLayer;
 use tracing::Span;
 
 use crate::routes::{
-    account, account_data, api_keys, guest_view, health, history, integrations, internal,
-    project_share_links, share_links, share_view, status, sync_token, upload,
+    account, account_data, account_delete, api_keys, guest_view, health, history, integrations,
+    internal, project_share_links, share_links, share_view, status, sync_token, upload,
 };
 use crate::AppState;
 
@@ -175,6 +175,18 @@ pub fn router(state: AppState) -> Router {
         Router::new()
     };
 
+    // Only when Logto's Management API is configured; otherwise a 404.
+    let account_delete_route = if state.logto_admin.is_some() {
+        Router::new()
+            .route("/account", delete(account_delete::delete_account))
+            .layer(TimeoutLayer::with_status_code(
+                StatusCode::REQUEST_TIMEOUT,
+                DEFAULT_TIMEOUT,
+            ))
+    } else {
+        Router::new()
+    };
+
     // The AI chat's requests: one model answer can take longer than 30 s.
     let ai_route = Router::new()
         .route(
@@ -200,7 +212,8 @@ pub fn router(state: AppState) -> Router {
     let governed = other_routes
         .merge(upload_route)
         .merge(ai_route)
-        .merge(internal_routes);
+        .merge(internal_routes)
+        .merge(account_delete_route);
     let mut limit = GovernorConfigBuilder::default();
     limit
         .period(Duration::from_nanos(1_000_000_000 / RATE_LIMIT_PER_SECOND))

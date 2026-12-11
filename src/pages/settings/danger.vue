@@ -5,6 +5,7 @@ import { getRepository } from '@/storage'
 import { needsResync, pendingCount } from '@/utils/syncErrors'
 import SyncPendingDialog from '@/components/SyncPendingDialog.vue'
 import DangerRow from '@/components/danger/DangerRow.vue'
+import DeleteAccountRow from '@/components/danger/DeleteAccountRow.vue'
 import { useAccountStore } from '@/stores/account'
 import { deleteAccountData, WaitingChangesError } from '@/composables/useAccountDataWipe'
 import BaseButton from '@/components/ui/BaseButton.vue'
@@ -137,6 +138,8 @@ async function rebuildDatabase(force = false) {
         </BaseButton>
       </div>
     </div>
+
+    <DeleteAccountRow />
 
     <!-- dev-only: rebuild the database schema -->
     <DangerRow

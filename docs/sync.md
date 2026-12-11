@@ -876,6 +876,16 @@ Nothing in the upload queue is dropped silently.
   deletes reach them through PowerSync. A device that still had changes
   waiting sends them later: an edit of a deleted row is refused as usual, a
   new row is kept.
+- **Delete account** sits below it, shown only when `GET /account` says
+  `canDeleteAccount` (the server has `LOGTO_ADMIN_CLIENT_ID`). It refuses
+  while changes wait to upload, like the above. Then `DELETE /account`, with
+  `{"confirm": "delete my account"}`, deletes everything `DELETE /sync/data`
+  does plus the integration keys, API keys and capabilities, in one
+  transaction, and then the user in Logto. Should Logto fail, the answer is
+  `502` with the data already gone; the same request again finishes. Then
+  this device signs out (forced) and wipes its data. Another device still
+  signed in keeps working until its access token expires; anything it
+  uploads in that time belongs to a user who no longer exists.
 
 ## Schema migrations
 

@@ -1,5 +1,6 @@
 // The data server's `GET /account` answer (docs/capabilities.md, "What an
-// account sees"): the account's capabilities and two optional links. Read
+// account sees"): the account's capabilities, two optional links, and
+// whether the account can be deleted. Read
 // strictly: an answer this build does not understand counts as "no limits",
 // the same choice the server makes for a document it cannot read, so a format
 // change never locks anyone out.
@@ -17,6 +18,8 @@ export interface AccountAnswer {
   capabilities: Capabilities
   upgradeUrl: string | null
   manageUrl: string | null
+  /** Whether the server can delete the whole account, sign-in included. */
+  canDeleteAccount: boolean
 }
 
 export const NO_LIMITS: Limits = { workspaces: null, clients: null, projects: null, tasks: null }
@@ -73,5 +76,6 @@ export function parseAccountAnswer(value: unknown): AccountAnswer | null {
     capabilities,
     upgradeUrl: readUrl(value.upgradeUrl),
     manageUrl: readUrl(value.manageUrl),
+    canDeleteAccount: value.canDeleteAccount === true,
   }
 }

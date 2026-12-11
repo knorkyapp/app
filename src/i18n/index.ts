@@ -1350,7 +1350,7 @@ const en = {
     dropAllData: 'Delete all data',
     dropAccountData: 'Delete all data in your account',
     dropAccountDataDesc:
-      'Permanently deletes every client, project, task and time entry in your account — on all your devices. Connected services (Linear, GitHub, Lexware) stay connected. This cannot be undone.',
+      'Permanently deletes every client, project, task and time entry in your account — on all your devices. Your account and its sign-in stay, and connected services (Linear, GitHub, Lexware) stay connected. This cannot be undone.',
     dropAccountDataWaiting:
       '{n} changes from this device are still uploading. Wait until they are saved, then try again.',
     dropAccountDataFailed: 'Your data could not be deleted: {message}. Nothing was deleted.',
@@ -1361,6 +1361,15 @@ const en = {
     dropConfirmPrompt: 'Type {word} to confirm',
     dropConfirmWord: 'DELETE',
     confirmDrop: 'Delete everything',
+    deleteAccount: 'Delete account',
+    deleteAccountDesc:
+      'Permanently deletes your account: all its data on every device, your connected services and API keys, and your sign-in. You can no longer sign in with it. This device is signed out and emptied. This cannot be undone.',
+    deleteAccountPlan: 'Paying for a plan? Check what deleting your account does to it first.',
+    deleteAccountManagePlan: 'Manage plan',
+    deleteAccountConfirmWord: 'DELETE ACCOUNT',
+    deleteAccountConfirm: 'Delete my account',
+    deleteAccountFailed:
+      'Your account could not be deleted: {message}. Try again; if your data is already gone, trying again finishes the job.',
     rebuildDb: 'Rebuild database',
     rebuildDbDesc:
       'Dev only: drops and recreates all tables from the current schema. Use after a schema change while migrations are not yet in place. Deletes ALL data.',
@@ -3481,7 +3490,7 @@ const de: typeof en = {
     dropAllData: 'Alle Daten löschen',
     dropAccountData: 'Alle Daten im Konto löschen',
     dropAccountDataDesc:
-      'Löscht dauerhaft alle Kunden, Projekte, Aufgaben und Zeiteinträge in deinem Konto – auf allen deinen Geräten. Verbundene Dienste (Linear, GitHub, Lexware) bleiben verbunden. Das kann nicht rückgängig gemacht werden.',
+      'Löscht dauerhaft alle Kunden, Projekte, Aufgaben und Zeiteinträge in deinem Konto – auf allen deinen Geräten. Dein Konto und deine Anmeldung bleiben, verbundene Dienste (Linear, GitHub, Lexware) bleiben verbunden. Das kann nicht rückgängig gemacht werden.',
     dropAccountDataWaiting:
       'Von diesem Gerät werden noch {n} Änderungen hochgeladen. Warte, bis sie gespeichert sind, und versuche es dann noch einmal.',
     dropAccountDataFailed:
@@ -3493,6 +3502,15 @@ const de: typeof en = {
     dropConfirmPrompt: 'Tippe {word} zum Bestätigen',
     dropConfirmWord: 'LÖSCHEN',
     confirmDrop: 'Alles löschen',
+    deleteAccount: 'Konto löschen',
+    deleteAccountDesc:
+      'Löscht dein Konto dauerhaft: alle Daten auf allen Geräten, verbundene Dienste und API-Schlüssel und deine Anmeldung. Du kannst dich damit nicht mehr anmelden. Dieses Gerät wird abgemeldet und geleert. Das kann nicht rückgängig gemacht werden.',
+    deleteAccountPlan: 'Zahlst du für einen Tarif? Sieh vorher nach, was das Löschen mit ihm macht.',
+    deleteAccountManagePlan: 'Tarif verwalten',
+    deleteAccountConfirmWord: 'KONTO LÖSCHEN',
+    deleteAccountConfirm: 'Mein Konto löschen',
+    deleteAccountFailed:
+      'Dein Konto konnte nicht gelöscht werden: {message}. Versuche es noch einmal; sind deine Daten schon weg, schließt ein neuer Versuch das Löschen ab.',
     rebuildDb: 'Datenbank neu aufbauen',
     rebuildDbDesc:
       'Nur Entwicklung: verwirft alle Tabellen und erstellt sie aus dem aktuellen Schema neu. Nach einer Schemaänderung verwenden, solange es noch keine Migrationen gibt. Löscht ALLE Daten.',

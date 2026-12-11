@@ -117,11 +117,15 @@ the server is configured with them, two links:
     "features": []
   },
   "upgradeUrl": "https://example.com/upgrade",
-  "manageUrl": "https://example.com/manage"
+  "manageUrl": "https://example.com/manage",
+  "canDeleteAccount": true
 }
 ```
 
 `upgradeUrl` is `ACCOUNT_UPGRADE_URL` and `manageUrl` is `ACCOUNT_MANAGE_URL`.
+`canDeleteAccount` is whether `DELETE /account` is there: the server has
+`LOGTO_ADMIN_CLIENT_ID` (see "Deleting accounts" in
+[logto-setup.md](logto-setup.md)). It is always sent.
 A key whose setting is not set is left out of the answer, not sent as `null`.
 The server never contacts either address. Without a valid token the answer is
 `401`; if the database fails it is `500`.
