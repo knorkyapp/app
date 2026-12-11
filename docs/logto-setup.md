@@ -283,6 +283,29 @@ is `https://default.logto.app/api` on a self-hosted Logto;
 `LOGTO_ADMIN_RESOURCE` overrides it. The server checks these only when someone
 deletes their account: test it with a throwaway user.
 
+## The app's font on the sign-in pages
+
+The hosted web app serves Iosevka at fixed addresses,
+`/fonts/iosevka-latin-<weight>-normal.woff2` (weights 400, 500, 600, 700),
+and lets any origin load them. To give Logto's sign-in pages the app's font
+without a CDN, put this in **Sign-in experience → Branding → Custom CSS**,
+with your web app's address:
+
+```css
+@font-face {
+  font-family: 'Iosevka';
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://app.example.com/fonts/iosevka-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Iosevka';
+  font-weight: 600;
+  font-display: swap;
+  src: url('https://app.example.com/fonts/iosevka-latin-600-normal.woff2') format('woff2');
+}
+```
+
 ## Troubleshooting
 
 Every message below is one we actually saw, in the order we hit them.

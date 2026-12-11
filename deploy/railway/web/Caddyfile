@@ -41,7 +41,12 @@
 	# Fonts the app does not build in (src/styles/fontLoader.ts), also
 	# downloaded by the desktop app. Same rule: a font that is not here is a
 	# 404, never the app's page saved as a font.
+	# Other origins may load them too: the sign-in pages use Iosevka from
+	# here (docs/logto-setup.md), and a browser loads a font from another
+	# origin only with this header. Fonts are public, so any origin.
 	handle /fonts/* {
+		header Access-Control-Allow-Origin *
+		header Cross-Origin-Resource-Policy cross-origin
 		file_server
 	}
 
