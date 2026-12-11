@@ -424,6 +424,18 @@ impl SyncController {
         api.delete_all_data().await.map_err(|e| e.to_string())
     }
 
+    /// `DELETE /account` (`sync_delete_account`): deletes the whole account
+    /// on the server, sign-in included. A plain request, like
+    /// [`Self::history`]; the frontend then signs out and clears this device.
+    pub async fn delete_account(
+        &self,
+        tokens: Arc<dyn AccessTokenSource>,
+        session: &Session,
+    ) -> Result<u64, String> {
+        let api = self.api(tokens, session)?;
+        api.delete_account().await.map_err(|e| e.to_string())
+    }
+
     /// The data server's MCP address (`sync_mcp_resource`), or `None` when
     /// the server runs without MCP. A plain read, like [`Self::history`].
     pub async fn mcp_resource(

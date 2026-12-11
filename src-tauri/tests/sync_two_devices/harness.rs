@@ -145,6 +145,7 @@ fn config(
         account_upgrade_url: None,
         account_manage_url: None,
         openai_apps_challenge: None,
+        logto_admin: None,
     }
 }
 

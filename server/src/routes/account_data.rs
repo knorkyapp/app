@@ -76,33 +76,43 @@ pub async fn delete_all(
 /// statements by formatting them in is safe.
 async fn delete_rows(pool: &PgPool, user_id: &str) -> Result<u64, sqlx::Error> {
     let mut tx = pool.begin().await?;
+    let deleted = delete_synced_data(&mut tx, user_id).await?;
+    tx.commit().await?;
+    Ok(deleted)
+}
+
+/// The deletes of [`delete_rows`], inside the caller's transaction: also the
+/// first part of deleting a whole account (`routes::account_delete`).
+pub async fn delete_synced_data(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    user_id: &str,
+) -> Result<u64, sqlx::Error> {
     let mut deleted = 0;
     for table in SYNCED_TABLES {
         let statement = format!("DELETE FROM {table} WHERE user_id = $1");
         deleted += sqlx::query(sqlx::AssertSqlSafe(statement))
             .bind(user_id)
-            .execute(&mut *tx)
+            .execute(&mut **tx)
             .await?
             .rows_affected();
     }
     sqlx::query("DELETE FROM sync_change_log WHERE user_id = $1")
         .bind(user_id)
-        .execute(&mut *tx)
+        .execute(&mut **tx)
         .await?;
     // A link shows this data; it goes with it, and is not counted as synced.
     sqlx::query("DELETE FROM share_links WHERE user_id = $1")
         .bind(user_id)
-        .execute(&mut *tx)
+        .execute(&mut **tx)
         .await?;
     sqlx::query("DELETE FROM project_share_links WHERE user_id = $1")
         .bind(user_id)
-        .execute(&mut *tx)
+        .execute(&mut **tx)
         .await?;
     // Server-only bookkeeping for the caller's task numbers.
     sqlx::query("DELETE FROM task_number_counters WHERE user_id = $1")
         .bind(user_id)
-        .execute(&mut *tx)
+        .execute(&mut **tx)
         .await?;
-    tx.commit().await?;
     Ok(deleted)
 }

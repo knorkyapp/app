@@ -1,5 +1,6 @@
 pub mod account;
 pub mod account_data;
+pub mod account_delete;
 pub mod api_keys;
 pub mod graphql_guard;
 pub mod guest_view;

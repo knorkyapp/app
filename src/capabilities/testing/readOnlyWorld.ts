@@ -16,6 +16,7 @@ export function planAnswer(limits: Limits): AccountAnswer {
     capabilities: { version: 1, label: 'Free', limits, features: [] },
     upgradeUrl: 'https://example.com/upgrade',
     manageUrl: null,
+    canDeleteAccount: false,
   }
 }
 

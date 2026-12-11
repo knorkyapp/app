@@ -5,6 +5,11 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+- Settings › Danger zone has a new **Delete account** button while you are
+  signed in. It deletes your whole account: all its data on every device,
+  your connected services and API keys, and your sign-in. This computer is
+  signed out and emptied. "Delete all data in your account" still keeps the
+  account itself, and now says so.
 - Once you have picked a sound in Settings › Sounds, a speaker button
   appears in the bar at the bottom. Click it to mute every sound, and
   again to turn them back on; your picks stay as they are. The mute

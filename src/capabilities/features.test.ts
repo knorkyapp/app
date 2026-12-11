@@ -8,6 +8,7 @@ const answer = (features: string[]): AccountAnswer => ({
   capabilities: { version: 1, label: 'Pro', limits: NO_LIMITS, features },
   upgradeUrl: null,
   manageUrl: null,
+  canDeleteAccount: false,
 })
 
 describe('hasFeature', () => {

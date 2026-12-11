@@ -13,6 +13,9 @@ export { ApiError, type AccessTokenSource, type ApiErrorKind } from './apiClient
 /** What `DELETE /sync/data` requires in its body; the server's own constant. */
 const DELETE_ALL_CONFIRM = 'delete all my data'
 
+/** What `DELETE /account` requires in its body; the server's own constant. */
+const DELETE_ACCOUNT_CONFIRM = 'delete my account'
+
 /** The upload protocol this build speaks. Any other is answered `426`. */
 export const PROTOCOL = 17
 
@@ -149,6 +152,20 @@ export class SyncApi {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ confirm: DELETE_ALL_CONFIRM }),
+    })
+    return parse<{ deleted: number }>(body).deleted
+  }
+
+  /**
+   * `DELETE /account`: deletes the whole account on the server — all its
+   * data, its keys and its sign-in. Resolves to the number of synced rows
+   * deleted.
+   */
+  async deleteAccount(): Promise<number> {
+    const body = await this.send('/account', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ confirm: DELETE_ACCOUNT_CONFIRM }),
     })
     return parse<{ deleted: number }>(body).deleted
   }

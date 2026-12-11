@@ -200,6 +200,9 @@ struct HistoryAnswer {
 /// What `DELETE /sync/data` requires in its body; the server's own constant.
 const DELETE_ALL_CONFIRM: &str = "delete all my data";
 
+/// What `DELETE /account` requires in its body; the server's own constant.
+const DELETE_ACCOUNT_CONFIRM: &str = "delete my account";
+
 #[derive(Deserialize)]
 struct DeleteAnswer {
     deleted: u64,
@@ -316,6 +319,24 @@ impl Api {
     pub async fn delete_all_data(&self) -> Result<u64, ApiError> {
         let url = self.url("/sync/data");
         let payload = serde_json::to_vec(&serde_json::json!({ "confirm": DELETE_ALL_CONFIRM }))
+            .map_err(|e| ApiError::Retryable(format!("could not encode the request: {e}")))?;
+        let body = self
+            .send(|| {
+                self.http
+                    .delete(url.as_str())
+                    .header(CONTENT_TYPE, "application/json")
+                    .body(payload.clone())
+            })
+            .await?;
+        Ok(parse::<DeleteAnswer>(&body)?.deleted)
+    }
+
+    /// `DELETE /account`: deletes the whole account on the server — its
+    /// data, its keys and its sign-in. Returns the number of synced rows
+    /// deleted.
+    pub async fn delete_account(&self) -> Result<u64, ApiError> {
+        let url = self.url("/account");
+        let payload = serde_json::to_vec(&serde_json::json!({ "confirm": DELETE_ACCOUNT_CONFIRM }))
             .map_err(|e| ApiError::Retryable(format!("could not encode the request: {e}")))?;
         let body = self
             .send(|| {

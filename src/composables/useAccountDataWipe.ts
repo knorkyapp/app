@@ -1,5 +1,6 @@
 import { getRepository } from '@/storage'
 import { getSyncBackend } from '@/platform'
+import { useAccountStore } from '@/stores/account'
 import { useSyncStore } from '@/stores/sync'
 import { createLogger } from '@/utils/log'
 
@@ -35,5 +36,27 @@ export async function deleteAccountData(): Promise<void> {
     await (await getRepository()).rebuildDatabase(true)
   } catch (err) {
     log.error('rebuilding this device failed; sync clears it instead', err)
+  }
+}
+
+/**
+ * Deletes the whole signed-in account — its data on the server, its keys and
+ * its sign-in — then signs this device out and clears its own copy.
+ *
+ * Refused while this device still has changes waiting to upload, like
+ * `deleteAccountData`. Once the server has answered, the account is gone:
+ * whatever fails on this device afterwards is logged, not reported, and the
+ * reload that follows shows a signed-out app.
+ */
+export async function deleteAccount(): Promise<void> {
+  const pending = useSyncStore().status?.pending ?? 0
+  if (pending > 0) throw new WaitingChangesError(pending)
+  await (await getSyncBackend()).deleteAccount()
+  // Forced: there is no account left to upload anything to.
+  await useAccountStore().signOut(true)
+  try {
+    await (await getRepository()).wipeAllData()
+  } catch (err) {
+    log.error('clearing this device after deleting the account failed', err)
   }
 }

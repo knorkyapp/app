@@ -55,7 +55,10 @@ async fn a_self_hosted_server_says_unlimited_and_sends_no_links() {
     let body: Value = response.json().await.expect("the body is JSON");
     assert_eq!(
         body,
-        json!({ "capabilities": serde_json::to_value(Capabilities::unlimited()).unwrap() })
+        json!({
+            "capabilities": serde_json::to_value(Capabilities::unlimited()).unwrap(),
+            "canDeleteAccount": false,
+        })
     );
     assert!(body.get("upgradeUrl").is_none(), "{body}");
     assert!(body.get("manageUrl").is_none(), "{body}");
@@ -83,6 +86,7 @@ async fn the_hosted_default_and_links() {
             "capabilities": serde_json::to_value(&free).unwrap(),
             "upgradeUrl": "https://example.test/upgrade?x=1",
             "manageUrl": "https://example.test/manage",
+            "canDeleteAccount": false,
         })
     );
 }

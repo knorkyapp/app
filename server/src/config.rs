@@ -3,6 +3,7 @@
 //! runs.
 
 use crate::capabilities::Capabilities;
+use crate::logto_admin::LogtoAdminConfig;
 
 /// The `aud` claim minted PowerSync tokens carry when `POWERSYNC_AUDIENCE`
 /// is not set; must match `docker/powersync/service.yaml`. Shared with
@@ -108,6 +109,14 @@ pub struct Config {
     /// `/.well-known/openai-apps-challenge` while the MCP endpoint is on.
     /// Unset or empty, that address answers `404`.
     pub openai_apps_challenge: Option<String>,
+    /// `LOGTO_ADMIN_CLIENT_ID` and `LOGTO_ADMIN_CLIENT_SECRET`: a Logto
+    /// machine-to-machine app with access to Logto's Management API, so that
+    /// `DELETE /account` can delete the user from Logto too. Unset, people
+    /// cannot delete their account. `LOGTO_ADMIN_ENDPOINT` says where Logto
+    /// is (default: `OIDC_FETCH_BASE`, else `OIDC_ISSUER` without `/oidc`);
+    /// `LOGTO_ADMIN_RESOURCE` the API's audience (default: a self-hosted
+    /// Logto's, `https://default.logto.app/api`).
+    pub logto_admin: Option<LogtoAdminConfig>,
 }
 
 /// Every field but the two secrets, which show only whether they are set. The
@@ -145,6 +154,7 @@ impl std::fmt::Debug for Config {
                 "openai_apps_challenge",
                 &set(self.openai_apps_challenge.is_some()),
             )
+            .field("logto_admin", &self.logto_admin)
             .finish()
     }
 }
@@ -213,6 +223,11 @@ impl Config {
             account_upgrade_url: parse_http_url("ACCOUNT_UPGRADE_URL", get("ACCOUNT_UPGRADE_URL"))?,
             account_manage_url: parse_http_url("ACCOUNT_MANAGE_URL", get("ACCOUNT_MANAGE_URL"))?,
             openai_apps_challenge: non_empty(get("OPENAI_APPS_CHALLENGE")),
+            logto_admin: None,
+        };
+        let config = Config {
+            logto_admin: parse_logto_admin(&get, &config)?,
+            ..config
         };
         // Each audience admits its own tokens only: were the two equal, a
         // sync token would pass the MCP gate and an MCP token the sync routes.
@@ -289,6 +304,43 @@ fn parse_mcp_resource(value: Option<String>) -> Result<Option<String>, String> {
 
 /// A value, unless it is unset or blank: docker compose passes `${VAR:-}` as
 /// an empty string.
+/// The Logto Management API settings: both credentials, or neither.
+fn parse_logto_admin(
+    get: &impl Fn(&str) -> Option<String>,
+    config: &Config,
+) -> Result<Option<LogtoAdminConfig>, String> {
+    let client_id = non_empty(get("LOGTO_ADMIN_CLIENT_ID"));
+    let client_secret = non_empty(get("LOGTO_ADMIN_CLIENT_SECRET"));
+    let (client_id, client_secret) = match (client_id, client_secret) {
+        (None, None) => return Ok(None),
+        (Some(id), Some(secret)) => (id, secret),
+        _ => {
+            return Err(
+                "LOGTO_ADMIN_CLIENT_ID and LOGTO_ADMIN_CLIENT_SECRET must be set together"
+                    .to_string(),
+            )
+        }
+    };
+    let endpoint = match parse_http_url("LOGTO_ADMIN_ENDPOINT", get("LOGTO_ADMIN_ENDPOINT"))? {
+        Some(endpoint) => endpoint,
+        None => match &config.oidc_fetch_base {
+            Some(base) => base.clone(),
+            None => config
+                .oidc_issuer
+                .trim_end_matches('/')
+                .trim_end_matches("/oidc")
+                .to_string(),
+        },
+    };
+    Ok(Some(LogtoAdminConfig {
+        endpoint: endpoint.trim_end_matches('/').to_string(),
+        client_id,
+        client_secret,
+        resource: non_empty(get("LOGTO_ADMIN_RESOURCE"))
+            .unwrap_or_else(|| crate::logto_admin::DEFAULT_RESOURCE.to_string()),
+    }))
+}
+
 fn non_empty(value: Option<String>) -> Option<String> {
     value
         .map(|v| v.trim().to_string())
@@ -748,5 +800,58 @@ mod tests {
         );
         assert!(format!("{:?}", with_vars(&[]).unwrap())
             .contains("capabilities_client_id: \"<unset>\""));
+    }
+
+    fn base_vars() -> HashMap<&'static str, &'static str> {
+        let mut vars: HashMap<&str, &str> = HashMap::new();
+        vars.insert("DATABASE_URL", "postgres://example/db");
+        vars.insert("OIDC_ISSUER", "https://auth.example.test/oidc");
+        vars.insert("API_RESOURCE", "https://example.test");
+        vars.insert("SYNC_SIGNING_KEY", "unused-in-this-test");
+        vars.insert("POWERSYNC_PUBLIC_URL", "https://example.test:8090");
+        vars
+    }
+
+    #[test]
+    fn without_logto_admin_credentials_account_deletion_is_off() {
+        let vars = base_vars();
+        let config = Config::from_source(|name| vars.get(name).map(|v| v.to_string())).unwrap();
+        assert_eq!(config.logto_admin, None);
+    }
+
+    #[test]
+    fn one_logto_admin_credential_alone_fails_fast() {
+        let mut vars = base_vars();
+        vars.insert("LOGTO_ADMIN_CLIENT_ID", "m2m");
+        let err = Config::from_source(|name| vars.get(name).map(|v| v.to_string())).unwrap_err();
+        assert!(err.contains("LOGTO_ADMIN_CLIENT_SECRET"), "{err}");
+    }
+
+    #[test]
+    fn logto_admin_defaults_to_the_issuer_without_oidc() {
+        let mut vars = base_vars();
+        vars.insert("LOGTO_ADMIN_CLIENT_ID", "m2m");
+        vars.insert("LOGTO_ADMIN_CLIENT_SECRET", "secret");
+        let config = Config::from_source(|name| vars.get(name).map(|v| v.to_string())).unwrap();
+        let admin = config.logto_admin.expect("account deletion is on");
+        assert_eq!(admin.endpoint, "https://auth.example.test");
+        assert_eq!(admin.resource, "https://default.logto.app/api");
+    }
+
+    #[test]
+    fn logto_admin_prefers_its_own_endpoint_then_the_fetch_base() {
+        let mut vars = base_vars();
+        vars.insert("LOGTO_ADMIN_CLIENT_ID", "m2m");
+        vars.insert("LOGTO_ADMIN_CLIENT_SECRET", "secret");
+        vars.insert("OIDC_FETCH_BASE", "http://logto:3001");
+        let config = Config::from_source(|name| vars.get(name).map(|v| v.to_string())).unwrap();
+        assert_eq!(config.logto_admin.unwrap().endpoint, "http://logto:3001");
+
+        vars.insert("LOGTO_ADMIN_ENDPOINT", "http://logto-admin:3001/");
+        let config = Config::from_source(|name| vars.get(name).map(|v| v.to_string())).unwrap();
+        assert_eq!(
+            config.logto_admin.unwrap().endpoint,
+            "http://logto-admin:3001"
+        );
     }
 }

@@ -262,6 +262,27 @@ Metadata Documents (CIMD), which is why one application is registered by
 hand and users paste its ID once. Once Logto supports CIMD, Claude can
 register itself and that step goes away.
 
+## Deleting accounts
+
+Settings › Danger zone offers **Delete account** while signed in. It deletes
+everything the data server keeps for the user and then the user in Logto, so
+the sign-in is gone too. The server needs a Logto machine-to-machine app that
+may use Logto's Management API; without one the button is not shown.
+
+1. **Applications → Create application → Machine-to-machine.** Name it, for
+   example, "Account deletion".
+2. On its **Roles** tab, assign a role with the **Logto Management API**
+   permission `all`. Logto offers one when you create the app ("Logto
+   Management API access").
+3. Put its **App ID** and **App secret** in `.env` as `LOGTO_ADMIN_CLIENT_ID`
+   and `LOGTO_ADMIN_CLIENT_SECRET`, and run `docker compose up -d` again.
+
+The server asks Logto at `OIDC_FETCH_BASE`, else at `OIDC_ISSUER` without
+`/oidc`; `LOGTO_ADMIN_ENDPOINT` overrides both. The Management API's audience
+is `https://default.logto.app/api` on a self-hosted Logto;
+`LOGTO_ADMIN_RESOURCE` overrides it. The server checks these only when someone
+deletes their account: test it with a throwaway user.
+
 ## Troubleshooting
 
 Every message below is one we actually saw, in the order we hit them.

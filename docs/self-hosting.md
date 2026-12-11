@@ -272,6 +272,9 @@ account's capabilities over HTTP. `ACCOUNT_UPGRADE_URL` and
 `ACCOUNT_MANAGE_URL` (also in `.env`) hand your own pages to the app, in
 `GET /account`.
 
+To let people delete their account, sign-in included, give the server a Logto
+app for that: see "Deleting accounts" in [logto-setup.md](logto-setup.md).
+
 The document, the route, what the limits do to an account that has more than it
 may and the exact scopes are in [capabilities.md](capabilities.md).
 

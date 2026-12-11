@@ -280,6 +280,14 @@ export class SyncController {
     return this.apiFor(session, tokens).deleteAllData()
   }
 
+  /**
+   * Deletes the whole account on the server, sign-in included. A plain
+   * request, like `history`; the caller then signs out and clears this device.
+   */
+  deleteAccount(session: SyncSession, tokens: AccessTokenSource): Promise<number> {
+    return this.apiFor(session, tokens).deleteAccount()
+  }
+
   /** The data server's MCP address; `null` when it runs without MCP. */
   mcpResource(session: SyncSession, tokens: AccessTokenSource): Promise<string | null> {
     return this.apiFor(session, tokens).mcpResource()
