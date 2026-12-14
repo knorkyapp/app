@@ -5,7 +5,7 @@ import AccountApiKeys from '@/components/settings/AccountApiKeys.vue'
 import SignInFirst from '@/components/settings/SignInFirst.vue'
 
 // Settings → Account → API keys: the keys scripts call the REST API with.
-// Needs an account on a paid plan. Connecting an AI assistant is its own
+// Needs an account whose plan includes the `api` feature. Connecting an AI assistant is its own
 // page (ai.vue): a key is a lasting password for a script, an AI client
 // signs in for a short time, and the two are separate ways in.
 const account = useAccountStore()

@@ -125,12 +125,13 @@ export default defineRailway(() => {
       // "Deleting accounts" in docs/logto-setup.md.
       LOGTO_ADMIN_CLIENT_ID: preserve(),
       LOGTO_ADMIN_CLIENT_SECRET: preserve(),
-      // Every account without a plan of its own is on Free.
+      // Every account without a plan of its own is on Free, with the REST API
+      // and the MCP tools.
       DEFAULT_CAPABILITIES: JSON.stringify({
         version: 1,
         label: 'Free',
         limits: { workspaces: 1, clients: 1, projects: 1, tasks: null },
-        features: [],
+        features: ['api'],
       }),
       // Where the apps send a person to change or manage their plan.
       ACCOUNT_UPGRADE_URL: `https://${DOMAIN}/konto/`,
