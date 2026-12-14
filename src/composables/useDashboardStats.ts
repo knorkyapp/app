@@ -12,6 +12,7 @@ import { computeDashboardTotals, type DashboardStats, type EntryOwner } from '@/
 import { dailyTotalsMs, localDateKey } from '@/utils/contributions'
 import { dayTaskTotals } from '@/utils/dayTasks'
 import { buildMonthReport, type ClientReport, type TaskMeta } from '@/utils/monthReport'
+import { buildTimesheet, type Timesheet } from '@/utils/timesheet'
 import { effectiveCurrency, effectiveRateCents } from '@/utils/report/rate'
 import { ancestryResolves } from '@/utils/report/meta'
 import type { EntryMeta } from '@/utils/report/types'
@@ -204,26 +205,32 @@ export function useDashboardStats(scope: () => ReportScope) {
   // Rates and currency go through the report engine's resolvers rather than a
   // local fallback chain: this page and /report show money for the same month,
   // so a second implementation here would let them disagree.
-  function monthReport(monthKey: string): ClientReport[] {
-    const metaOf = (taskId: string): TaskMeta | undefined => {
-      const meta = entryMetaOf(taskId)
-      // a project without a client has no place in a report grouped by client
-      if (!meta?.client) return undefined
-      const { task, project, client } = meta
-      return {
-        clientId: client.id,
-        clientName: client.name,
-        clientColor: client.color,
-        projectName: project?.name ?? '—',
-        title: task.title,
-        // external issue id (Linear/GitHub), billed as the invoice item number
-        identifier: meta.identifier,
-        rateCents: effectiveRateCents(meta),
-        currency: effectiveCurrency(meta),
-        billable: meta.billable,
-      }
+  function reportMetaOf(taskId: string): TaskMeta | undefined {
+    const meta = entryMetaOf(taskId)
+    // a project without a client has no place in a report grouped by client
+    if (!meta?.client) return undefined
+    const { task, project, client } = meta
+    return {
+      clientId: client.id,
+      clientName: client.name,
+      clientColor: client.color,
+      projectName: project?.name ?? '—',
+      title: task.title,
+      // external issue id (Linear/GitHub), billed as the invoice item number
+      identifier: meta.identifier,
+      rateCents: effectiveRateCents(meta),
+      currency: effectiveCurrency(meta),
+      billable: meta.billable,
     }
-    return buildMonthReport(entries.value, monthKey, metaOf, scope().clientId)
+  }
+
+  function monthReport(monthKey: string): ClientReport[] {
+    return buildMonthReport(entries.value, monthKey, reportMetaOf, scope().clientId)
+  }
+
+  // one client's month as a timesheet, one row per day; counted like monthReport
+  function timesheet(monthKey: string, clientId: string): Timesheet {
+    return buildTimesheet(entries.value, monthKey, clientId, reportMetaOf)
   }
 
   async function reload() {
@@ -257,6 +264,7 @@ export function useDashboardStats(scope: () => ReportScope) {
     daily,
     tasksForDay,
     monthReport,
+    timesheet,
     calendarEvents,
     rangeSummary,
     weekMs,

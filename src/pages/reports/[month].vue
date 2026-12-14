@@ -136,6 +136,11 @@ const canInvoice = isTauri()
 function openInvoice(c: ClientReport) {
   void router.push(`/invoice/${c.clientId}/${monthKey.value}`)
 }
+
+// The timesheet too, on the desktop and the web
+function openTimesheet(c: ClientReport) {
+  void router.push(`/timesheet/${c.clientId}/${monthKey.value}`)
+}
 </script>
 
 <template>
@@ -182,6 +187,7 @@ function openInvoice(c: ClientReport) {
       :can-invoice="canInvoice"
       :format-worked="formatWorked"
       @invoice="openInvoice(c)"
+      @timesheet="openTimesheet(c)"
       @open-task="openTaskDrawer"
       @cycle-format="cycleWorkedFormat"
     />
