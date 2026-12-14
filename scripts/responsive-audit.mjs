@@ -105,6 +105,7 @@ function routesFor(ids) {
     '/reports/detailed',
     `/reports/${month}`,
     `/invoice/${ids.client}/${month}`,
+    `/timesheet/${ids.client}/${month}`,
     '/clients',
     '/clients/new',
     `/client/${ids.client}/edit`,

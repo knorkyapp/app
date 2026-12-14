@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FileText, Repeat } from '@lucide/vue'
+import { FileText, Repeat, Sheet } from '@lucide/vue'
 import CopyButton from '@/components/CopyButton.vue'
 import MonthReportTaskCell from './MonthReportTaskCell.vue'
 import { useFormat } from '@/composables/useFormat'
@@ -15,7 +15,12 @@ defineProps<{
   canInvoice: boolean
   formatWorked: (ms: number) => string
 }>()
-const emit = defineEmits<{ invoice: []; openTask: [taskId: string]; cycleFormat: [] }>()
+const emit = defineEmits<{
+  invoice: []
+  timesheet: []
+  openTask: [taskId: string]
+  cycleFormat: []
+}>()
 const fmt = useFormat()
 </script>
 
@@ -26,16 +31,28 @@ const fmt = useFormat()
         <span class="dot" :style="{ background: report.clientColor }" />
         {{ report.clientName }}
       </h2>
-      <BaseButton
-        v-if="canInvoice"
-        variant="secondary"
-        class="invoice-btn"
-        data-test="create-invoice"
-        @click="emit('invoice')"
-      >
-        <FileText :size="15" />
-        {{ $t('invoice.createInvoice') }}
-      </BaseButton>
+      <div class="card-actions">
+        <BaseButton
+          variant="secondary"
+          class="invoice-btn"
+          :title="$t('timesheet.buttonTitle', { client: report.clientName })"
+          data-test="open-timesheet"
+          @click="emit('timesheet')"
+        >
+          <Sheet :size="15" />
+          {{ $t('timesheet.button') }}
+        </BaseButton>
+        <BaseButton
+          v-if="canInvoice"
+          variant="secondary"
+          class="invoice-btn"
+          data-test="create-invoice"
+          @click="emit('invoice')"
+        >
+          <FileText :size="15" />
+          {{ $t('invoice.createInvoice') }}
+        </BaseButton>
+      </div>
     </div>
     <table class="report">
       <thead>
@@ -122,6 +139,12 @@ const fmt = useFormat()
   height: 12px;
   border-radius: 50%;
   flex: none;
+}
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
 }
 .invoice-btn {
   gap: var(--space-2);

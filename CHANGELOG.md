@@ -5,6 +5,12 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+- Each client in a month's report has a new **Timesheet** button. It shows
+  the month as a timesheet: one row per day with start, end, break, hours
+  and the tasks worked on, the month's total, and lines for your and your
+  client's signature. Print it, save it as a PDF from the print window, or
+  save it as an Excel file that adds up the hours itself. Free, also in the
+  web app.
 - Settings now open as a window over the page you were on, and close back
   to it (with the X, Escape or a click beside it). The sections are tidier:
   **AI** has its own section with **MCP** and **AI chat**, **API keys** is a

@@ -369,6 +369,13 @@ declare module 'vue-router/auto-routes' {
       { id: ParamValue<false> },
       | never
     >,
+    '/timesheet/[client]/[month]': RouteRecordInfo<
+      '/timesheet/[client]/[month]',
+      '/timesheet/:client/:month',
+      { client: ParamValue<true>, month: ParamValue<true> },
+      { client: ParamValue<false>, month: ParamValue<false> },
+      | never
+    >,
     '/workspace/[id]/edit': RouteRecordInfo<
       '/workspace/[id]/edit',
       '/workspace/:id/edit',
@@ -694,6 +701,12 @@ declare module 'vue-router/auto-routes' {
     'src/pages/task/[id]/edit.vue': {
       routes:
         | '/task/[id]/edit'
+      views:
+        | never
+    }
+    'src/pages/timesheet/[client]/[month].vue': {
+      routes:
+        | '/timesheet/[client]/[month]'
       views:
         | never
     }
