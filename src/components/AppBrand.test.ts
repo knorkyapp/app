@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
+import logoUrl from '@/assets/logo/logo.svg'
 import { APP_NAME } from '@/config/app'
 import AppBrand from './AppBrand.vue'
 
@@ -23,7 +24,7 @@ describe('AppBrand', () => {
     const wrapper = mount(AppBrand, { props: { compact: true } })
     const logo = wrapper.find('[data-test="brand-logo"]')
     expect(logo.element.tagName).toBe('IMG')
-    expect(logo.attributes('src')).toMatch(/logo\.svg/)
+    expect(logo.attributes('src')).toBe(logoUrl)
     expect(logo.attributes('alt')).toBe(APP_NAME)
     expect(wrapper.find('[data-test="brand-wordmark"]').exists()).toBe(false)
   })

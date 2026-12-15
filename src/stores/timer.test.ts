@@ -51,6 +51,8 @@ describe('timerStore', () => {
     localStorage.clear()
     deviceAnswer = 'device-xyz'
   })
+  // A spy left in place keeps its calls: the next spy on the same method is it.
+  afterEach(() => vi.restoreAllMocks())
 
   it('says a timer runs elsewhere only when another device has claimed it', async () => {
     await useDeviceStore().load() // device-xyz
