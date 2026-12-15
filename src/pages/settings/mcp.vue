@@ -5,7 +5,7 @@ import AccountAiAssistant from '@/components/settings/AccountAiAssistant.vue'
 import SignInFirst from '@/components/settings/SignInFirst.vue'
 
 // Settings → AI → MCP: what Claude, or your own bot without a browser, needs
-// to connect over MCP. Needs an account on a paid plan.
+// to connect over MCP. Needs an account whose plan includes the `api` feature.
 const account = useAccountStore()
 
 onMounted(() => account.load())

@@ -1275,10 +1275,10 @@ const en = {
     accountSigningInDesc: 'Finish signing in in your browser, then come back here.',
     accountVia: 'Signed in via {server}.',
     syncIntro: 'Keeps your data the same on every device where you are signed in.',
-    aiIntro: 'Let Claude or your own bot work with your data through MCP. Needs a paid plan.',
+    aiIntro: 'Let Claude or your own bot work with your data through MCP.',
     aiOverview:
       'Let an AI assistant work with your data through MCP, or chat with an AI inside the app.',
-    apiIntro: 'Let your own scripts work with your data through the REST API. Needs a paid plan.',
+    apiIntro: 'Let your own scripts work with your data through the REST API.',
     signInFirst: 'Sign in first to use this.',
     signInFirstLink: 'Go to Account',
     accountProfile: 'Profile',
@@ -1305,7 +1305,7 @@ const en = {
         'Scripts and other tools use your data through the REST API with one of these keys. A key can do everything you can, except make or revoke keys. A read-only key can only read.',
       loading: 'Loading…',
       empty: 'No API keys yet.',
-      paidPlan: 'API keys and the REST API are available on paid plans.',
+      paidPlan: "Your plan does not include API keys or the REST API. Ask your server's operator.",
       error: 'Could not load your API keys.',
       retry: 'Try again',
       created: 'Created {date}',
@@ -3448,12 +3448,10 @@ const de: typeof en = {
     accountSigningInDesc: 'Schließe die Anmeldung im Browser ab und komm dann hierher zurück.',
     accountVia: 'Angemeldet über {server}.',
     syncIntro: 'Hält deine Daten auf jedem Gerät gleich, auf dem du angemeldet bist.',
-    aiIntro:
-      'Lass Claude oder deinen eigenen Bot über MCP mit deinen Daten arbeiten. Braucht einen bezahlten Tarif.',
+    aiIntro: 'Lass Claude oder deinen eigenen Bot über MCP mit deinen Daten arbeiten.',
     aiOverview:
       'Lass einen KI-Assistenten über MCP mit deinen Daten arbeiten, oder chatte in der App mit einer KI.',
-    apiIntro:
-      'Lass deine eigenen Skripte über die REST-API mit deinen Daten arbeiten. Braucht einen bezahlten Tarif.',
+    apiIntro: 'Lass deine eigenen Skripte über die REST-API mit deinen Daten arbeiten.',
     signInFirst: 'Melde dich zuerst an, um das zu nutzen.',
     signInFirstLink: 'Zum Konto',
     accountProfile: 'Profil',
@@ -3480,7 +3478,8 @@ const de: typeof en = {
         'Skripte und andere Werkzeuge nutzen deine Daten über die REST-API mit einem dieser Schlüssel. Ein Schlüssel kann alles, was du kannst, außer Schlüssel erstellen oder widerrufen. Ein Schlüssel nur zum Lesen kann nur lesen.',
       loading: 'Wird geladen…',
       empty: 'Noch keine API-Schlüssel.',
-      paidPlan: 'API-Schlüssel und die REST-API gibt es in den bezahlten Tarifen.',
+      paidPlan:
+        'Dein Tarif enthält keine API-Schlüssel und keine REST-API. Frag den Betreiber deines Servers.',
       error: 'Deine API-Schlüssel konnten nicht geladen werden.',
       retry: 'Erneut versuchen',
       created: 'Erstellt am {date}',

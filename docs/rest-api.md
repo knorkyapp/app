@@ -8,7 +8,7 @@ can, through the same operations: what "start a timer" does is the same
 whichever way it is asked.
 
 It needs a signed-in account whose plan includes the API (on the hosted
-service, the paid plans; see [capabilities.md](capabilities.md), feature
+service, every plan, Free included; see [capabilities.md](capabilities.md), feature
 `api`).
 
 ## Make a key
