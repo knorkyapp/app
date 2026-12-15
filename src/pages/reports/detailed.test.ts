@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, type Mock, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
@@ -30,7 +30,7 @@ vi.mock('@/utils/saveTextFile', () => ({
 // A plain-string spy on top of the real toasts store: `show()` takes a
 // `{ message }` object, but what these tests actually care about is the
 // message text, so the wrapper here unpacks it.
-let toastSpy: ReturnType<typeof vi.fn>
+let toastSpy: Mock<(message: string) => void>
 
 beforeEach(() => {
   saveTextFileMock.mockReset()
