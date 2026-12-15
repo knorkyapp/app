@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository } from '@/storage'
@@ -17,7 +17,7 @@ function setPending(pending: number) {
 }
 
 describe('deleteAccountData', () => {
-  let rebuild: ReturnType<typeof vi.fn>
+  let rebuild: Mock<(force?: boolean) => Promise<void>>
   const order: string[] = []
 
   beforeEach(() => {
@@ -69,7 +69,7 @@ describe('deleteAccountData', () => {
 
 describe('deleteAccount', () => {
   const order: string[] = []
-  let wipe: ReturnType<typeof vi.fn>
+  let wipe: Mock<() => Promise<void>>
 
   beforeEach(() => {
     setActivePinia(createPinia())

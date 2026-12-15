@@ -2,3 +2,10 @@ allowBuilds:
   core-js: false
   esbuild: true
   vue-demi: true
+
+# Security fixes the packages that use these do not ask for yet: js-beautify
+# (under @vue/test-utils) and typescript-eslint 7. Development tools only.
+overrides:
+  'glob@13': ^14.0.9
+  'minimatch@9': ^11.0.13
+  'minimatch@10': ^11.0.13

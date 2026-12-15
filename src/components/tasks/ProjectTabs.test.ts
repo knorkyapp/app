@@ -53,11 +53,11 @@ describe('ProjectTabs', () => {
 
   it('a_selected_project_scrolls_itself_and_its_pencil_into_view', async () => {
     const scrolled: Element[] = []
-    const spy = vi
-      .spyOn(HTMLElement.prototype, 'scrollIntoView' as never)
-      .mockImplementation(function (this: Element) {
-        scrolled.push(this)
-      } as never)
+    const spy = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(function (
+      this: Element,
+    ) {
+      scrolled.push(this)
+    })
     try {
       const { wrapper, view } = mountTabs()
       view.selectProject('p2')
