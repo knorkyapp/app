@@ -4,7 +4,7 @@
 
 import type { Task } from '@/domain/types'
 import type { Repository } from '@/storage/Repository'
-import { entriesByStart, loadImportMatch } from './importMatch'
+import { loadImportMatch, mergeEntry } from './importMatch'
 import type { ImportPlan, PlannedEntry, PlannedLink, PlannedTask } from './superProductivityImport'
 
 export interface ImportPreview {
@@ -94,10 +94,6 @@ async function mergeWrites(
   if (t.done && !existing.done) return true
   if (link && !(await repo.getTaskLink(existing.id))) return true
   if (entries.length === 0) return false
-  const known = await entriesByStart(repo, existing.id)
-  return entries.some((e) => {
-    const same = known.get(Date.parse(e.startTime))
-    if (!same) return true // a new day entry
-    return !!same.endTime && Date.parse(e.endTime) > Date.parse(same.endTime) // lengthened
-  })
+  const stored = await repo.listEntriesByTask(existing.id)
+  return entries.some((e) => mergeEntry(stored, e).kind !== 'none')
 }

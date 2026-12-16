@@ -33,6 +33,10 @@ use it. Each release's notes are also its text on the releases page.
   changes while the to-do stays in its project. Numbers come from the sync
   server, so a new to-do shows its number once it has synced. AI
   assistants connected to your account can find a to-do by its number.
+- An import from Super Productivity now puts your time at the hours you
+  really worked, as far as the backup knows them, and the tasks of a day one
+  after another. Until now every entry started at 09:00, so a day with
+  several tasks showed too few hours on its timesheet.
 
 ## 0.11.0 — 2026-12-04
 

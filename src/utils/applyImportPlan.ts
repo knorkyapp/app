@@ -3,7 +3,7 @@
 
 import type { Task, TimeEntry } from '@/domain/types'
 import type { Repository } from '@/storage/Repository'
-import { entriesByStart, loadImportMatch, type ImportMatch } from './importMatch'
+import { loadImportMatch, mergeEntry, type ImportMatch } from './importMatch'
 import { previewImport, type ImportPreview } from './importPreview'
 import type {
   ImportPlan,
@@ -169,7 +169,7 @@ async function writeEntries(
   taskId: Map<string, string>,
   mergedTasks: Set<string>,
 ): Promise<void> {
-  const known = new Map<string, Promise<Map<number, TimeEntry>>>()
+  const known = new Map<string, Promise<TimeEntry[]>>()
   for (const e of plan.entries) {
     const tid = taskId.get(e.taskKey)
     if (tid) await writeEntry(w, tid, e, mergedTasks.has(tid) ? known : null)
@@ -182,13 +182,16 @@ async function writeEntry(
   w: Writer,
   taskId: string,
   e: PlannedEntry,
-  known: Map<string, Promise<Map<number, TimeEntry>>> | null,
+  known: Map<string, Promise<TimeEntry[]>> | null,
 ): Promise<void> {
   if (known) {
-    if (!known.has(taskId)) known.set(taskId, entriesByStart(w.repo, taskId))
-    const same = (await known.get(taskId))?.get(Date.parse(e.startTime))
-    if (same) {
-      if (await lengthen(w.repo, same, e.endTime)) w.counts.entries++
+    const stored = known.get(taskId) ?? w.repo.listEntriesByTask(taskId)
+    known.set(taskId, stored)
+    const merge = mergeEntry(await stored, e)
+    if (merge.kind === 'none') return
+    if (merge.kind === 'lengthen') {
+      await lengthen(w.repo, merge.entry, merge.endTime)
+      w.counts.entries++
       return
     }
   }
@@ -264,15 +267,9 @@ async function mergeTask(
   return existing
 }
 
-/**
- * A day the task already has is not written twice. When the backup holds more
- * time for that day (tracked since the last import), the entry is lengthened.
- */
-async function lengthen(repo: Repository, entry: TimeEntry, endTime: string): Promise<boolean> {
-  if (!entry.endTime || Date.parse(endTime) <= Date.parse(entry.endTime)) return false
+async function lengthen(repo: Repository, entry: TimeEntry, endTime: string): Promise<void> {
   const baseline = { startTime: entry.startTime, endTime: entry.endTime, note: entry.note }
   await repo.updateEntry(entry.id, { ...baseline, endTime }, baseline)
-  return true
 }
 
 function countLink(counts: ImportSummary, found: LinkLookup): void {
