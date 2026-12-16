@@ -4,12 +4,14 @@
 // Nothing stores Super Productivity's own ids, so records are matched by what
 // they are: a client by its name, a project by its name under its client, a
 // task by its issue or else its title under its project, a day's entry by its
-// start. A record renamed or deleted here since the last import is not
+// task and day. A record renamed or deleted here since the last import is not
 // recognised and is added again.
 
 import type { Task, TimeEntry } from '@/domain/types'
 import { tracksTime } from '@/domain/taskTypes'
 import type { IssueSource, Repository } from '@/storage/Repository'
+import { defaultDayStart, entryDay } from './importDayTimes'
+import type { PlannedEntry } from './superProductivityImport'
 
 export interface ImportMatch {
   /** An existing client of the workspace with this name. */
@@ -98,11 +100,34 @@ export async function loadImportMatch(repo: Repository, workspaceId: string): Pr
   }
 }
 
-/** A task's entries by start, to find the day entries an earlier import wrote. */
-export async function entriesByStart(
-  repo: Repository,
-  taskId: string,
-): Promise<Map<number, TimeEntry>> {
-  const entries = await repo.listEntriesByTask(taskId)
-  return new Map(entries.map((e) => [Date.parse(e.startTime), e]))
+/** What merging one day's entry into a task's stored entries writes. */
+export type EntryMerge =
+  { kind: 'add' } | { kind: 'none' } | { kind: 'lengthen'; entry: TimeEntry; endTime: string }
+
+/**
+ * A day the task already has is not written twice. When the backup holds more
+ * time for that day (tracked since the last import), an entry is lengthened.
+ *
+ * The entry an import wrote is known by its start: the planned one, or 09:00,
+ * where every import before this one put it. With neither, its start has been
+ * changed since, so the task's whole time of that day is compared.
+ */
+export function mergeEntry(stored: TimeEntry[], planned: PlannedEntry): EntryMerge {
+  const day = entryDay(planned.startTime)
+  const sameDay = stored.filter((e) => entryDay(e.startTime) === day)
+  if (sameDay.length === 0) return { kind: 'add' }
+
+  const starts = [Date.parse(planned.startTime), defaultDayStart(day)]
+  const imported = sameDay.find((e) => starts.includes(Date.parse(e.startTime)))
+  const compared = imported ? [imported] : sameDay
+  if (compared.some((e) => e.endTime === null)) return { kind: 'none' } // running: still growing
+
+  const plannedMs = Date.parse(planned.endTime) - Date.parse(planned.startTime)
+  const missing = plannedMs - compared.reduce((sum, e) => sum + lengthMs(e), 0)
+  if (missing <= 0) return { kind: 'none' }
+  const last = compared.reduce((a, b) => (endMs(b) > endMs(a) ? b : a))
+  return { kind: 'lengthen', entry: last, endTime: new Date(endMs(last) + missing).toISOString() }
 }
+
+const endMs = (e: TimeEntry) => Date.parse(e.endTime ?? e.startTime)
+const lengthMs = (e: TimeEntry) => endMs(e) - Date.parse(e.startTime)

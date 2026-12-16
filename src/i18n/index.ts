@@ -1175,6 +1175,8 @@ const en = {
     importOwnBackup: 'Want your own data back? Restore one of your backups under {link}.',
     importDesc:
       'Import a Super Productivity backup (.json). Projects become clients, sections become projects, and tracked time is imported. Tasks created from a Linear or GitHub issue keep that link, as long as the provider is connected. Adds to your existing data.',
+    importTimesHint:
+      'The time per task and day is imported exactly. The start and end of each entry are estimates: Super Productivity saves only when a day’s work began and ended, not when you worked on each task. A day’s tasks are placed one after another from that start, or from 09:00 if it is missing. Breaks between them are not known.',
     importChoose: 'Choose Super Productivity file…',
     importing: 'Importing…',
     importProgress: '{done} of {total}',
@@ -3347,6 +3349,8 @@ const de: typeof en = {
       'Deine eigenen Daten zurückholen? Stell eines deiner Backups unter {link} wieder her.',
     importDesc:
       'Importiere ein Super-Productivity-Backup (.json). Projekte werden zu Kunden, Abschnitte zu Projekten, und die erfasste Zeit wird übernommen. Aufgaben aus einem Linear- oder GitHub-Issue behalten die Verknüpfung, sofern der Dienst verbunden ist. Ergänzt die vorhandenen Daten.',
+    importTimesHint:
+      'Die Zeit pro Aufgabe und Tag wird genau übernommen. Beginn und Ende der einzelnen Einträge sind geschätzt: Super Productivity speichert nur, wann die Arbeit an einem Tag begann und endete, nicht, wann du an welcher Aufgabe gearbeitet hast. Die Aufgaben eines Tages folgen ab diesem Beginn aufeinander, oder ab 09:00 Uhr, wenn er fehlt. Pausen dazwischen sind nicht bekannt.',
     importChoose: 'Super-Productivity-Datei wählen…',
     importing: 'Importiere…',
     importProgress: '{done} von {total}',

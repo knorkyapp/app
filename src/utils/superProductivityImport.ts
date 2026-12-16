@@ -4,7 +4,8 @@
 // SP Section  -> Project (under that client)
 // SP Task     -> Task (under its section's project, else a fallback
 //                project named after the client)
-// SP timeSpentOnDay { date: ms } -> one finished time entry per day
+// SP timeSpentOnDay { date: ms } -> one finished time entry per day, placed on
+//                   the clock by SP timeTracking (./importDayTimes)
 // SP issueType/issueId -> task link (Linear/GitHub provenance)
 //
 // parseSuperProductivity is pure (no I/O) so it can be unit-tested; applyImportPlan
@@ -13,10 +14,11 @@
 import type { IssueSource, Repository } from '@/storage/Repository'
 import { applyImportPlan, type ImportCheck } from './applyImportPlan'
 import { breakEditSchema } from '@/domain/schemas'
+import { clockNow } from '@/utils/clock'
 import { isDueDate } from '@/utils/dueDate'
+import { placeDayWork, readDaySpans, type DayWork } from './importDayTimes'
 
 const DEFAULT_COLOR = '#3257e8'
-const ENTRY_START_HOUR = '09:00:00' // synthesized local start time for day totals
 
 interface EntityStore<T> {
   ids: string[]
@@ -137,23 +139,11 @@ function storeValues<T>(store: EntityStore<T> | undefined): T[] {
   return store.ids.map((id) => store.entities[id]).filter((e): e is T => e != null)
 }
 
-/** Synthesize a finished entry for `ms` worked on local `date` (YYYY-MM-DD). */
-function dayEntry(taskKey: string, date: string, ms: number): PlannedEntry | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !(ms > 0)) return null
-  const startMs = Date.parse(`${date}T${ENTRY_START_HOUR}`)
-  if (Number.isNaN(startMs)) return null
-  return {
-    taskKey,
-    startTime: new Date(startMs).toISOString(),
-    endTime: new Date(startMs + ms).toISOString(),
-  }
-}
-
 /**
  * Map a parsed SP backup object into an ImportPlan. Throws a friendly error if the
- * object is not a recognizable SP export.
+ * object is not a recognizable SP export. `nowMs`: today's work ends by then.
  */
-export function parseSuperProductivity(raw: unknown): ImportPlan {
+export function parseSuperProductivity(raw: unknown, nowMs: number = clockNow()): ImportPlan {
   const data = (raw as { data?: Record<string, unknown> })?.data
   if (!data || typeof data !== 'object') {
     throw new Error('Not a Super Productivity export (missing "data").')
@@ -189,7 +179,7 @@ export function parseSuperProductivity(raw: unknown): ImportPlan {
   const projectsOut: PlannedProject[] = []
   const projectKeys = new Set<string>()
   const tasksOut: PlannedTask[] = []
-  const entriesOut: PlannedEntry[] = []
+  const work: DayWork[] = []
   const linksOut: PlannedLink[] = []
   const providerById = new Map(issueProviders.map((p) => [p.id, p]))
 
@@ -291,16 +281,21 @@ export function parseSuperProductivity(raw: unknown): ImportPlan {
     if (link) linksOut.push(link)
 
     for (const [date, ms] of Object.entries(t.timeSpentOnDay ?? {})) {
-      const e = dayEntry(t.id, date, ms)
-      if (e) entriesOut.push(e)
+      if (isDueDate(date) && ms > 0) work.push({ taskKey: t.id, clientKey: projId, date, ms })
     }
   }
+
+  const spans = readDaySpans([
+    data.timeTracking,
+    (data.archiveYoung as { timeTracking?: unknown })?.timeTracking,
+    (data.archiveOld as { timeTracking?: unknown })?.timeTracking,
+  ])
 
   return {
     clients,
     projects: projectsOut,
     tasks: tasksOut,
-    entries: entriesOut,
+    entries: placeDayWork(work, spans, nowMs),
     links: linksOut,
     breaks: parseBreaks((raw as { breaks?: unknown }).breaks),
   }

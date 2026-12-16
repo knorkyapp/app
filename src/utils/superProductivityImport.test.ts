@@ -383,6 +383,80 @@ describe('importing the same backup again', () => {
     expect(entries.map((e) => e.durationMs).sort((a, b) => a - b)).toEqual([600_000, 5_400_000])
   })
 
+  // two tasks on one day, the second after the first
+  const twoTasks = (firstMs: number) => ({
+    data: {
+      project: { ids: ['p1'], entities: { p1: { id: 'p1', title: 'Acme' } } },
+      task: {
+        ids: ['a', 'b'],
+        entities: {
+          a: { id: 'a', title: 'A', projectId: 'p1', timeSpentOnDay: { '2026-04-22': firstMs } },
+          b: { id: 'b', title: 'B', projectId: 'p1', timeSpentOnDay: { '2026-04-22': 3_600_000 } },
+        },
+      },
+      timeTracking: {
+        project: {
+          p1: {
+            '2026-04-22': {
+              s: new Date(2026, 3, 22, 10).getTime(),
+              e: new Date(2026, 3, 22, 18).getTime(),
+            },
+          },
+        },
+        tag: {},
+      },
+    },
+  })
+
+  it('finds a day again whose start moved since', async () => {
+    const repo = createMemoryAdapter()
+    await importSuperProductivity(repo, twoTasks(3_600_000), 'w1')
+
+    // A got longer, so B is planned later than it is stored
+    const summary = await importSuperProductivity(repo, twoTasks(5_400_000), 'w1')
+
+    expect(summary.entries).toBe(1)
+    const entries = await repo.listEntries({
+      from: '2000-01-01T00:00:00.000Z',
+      to: '2100-01-01T00:00:00.000Z',
+    })
+    expect(entries.map((e) => e.durationMs).sort((x, y) => x - y)).toEqual([3_600_000, 5_400_000])
+  })
+
+  /** Every import before this one put a day's time at 09:00. */
+  it.each([
+    ['as long', 3_600_000, 0],
+    ['longer in the backup', 7_200_000, 1],
+  ])('finds the 09:00 entry of an earlier version, %s', async (_, ms, written) => {
+    const repo = createMemoryAdapter()
+    await importSuperProductivity(repo, twoTasks(3_600_000), 'w1')
+    const a = (await repo.listTasks({ includeDone: true })).find((t) => t.title === 'A')!
+    const [old] = await repo.listEntriesByTask(a.id)
+    const was = { startTime: old.startTime, endTime: old.endTime, note: old.note }
+    const nine = new Date(2026, 3, 22, 9).getTime()
+    await repo.updateEntry(
+      old.id,
+      {
+        ...was,
+        startTime: new Date(nine).toISOString(),
+        endTime: new Date(nine + 3_600_000).toISOString(),
+      },
+      was,
+    )
+    // time tracked here later that day is not the import's
+    await repo.createEntry({
+      taskId: a.id,
+      startTime: new Date(2026, 3, 22, 20).toISOString(),
+      endTime: new Date(2026, 3, 22, 21).toISOString(),
+    })
+
+    const summary = await importSuperProductivity(repo, twoTasks(ms), 'w1')
+
+    expect(summary.entries).toBe(written)
+    const entries = await repo.listEntriesByTask(a.id)
+    expect(entries.map((e) => e.durationMs).sort((x, y) => x - y)).toEqual([3_600_000, ms])
+  })
+
   it('creates timed tasks in a to-do project', async () => {
     const repo = createMemoryAdapter()
     await importSuperProductivity(repo, raw, 'w1')
