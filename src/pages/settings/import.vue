@@ -118,6 +118,10 @@ function reload() {
         {{ importing ? $t('settings.importing') : $t('settings.importChoose') }}
       </BaseButton>
     </SettingRow>
+    <!-- the clock times are worked out, not read: src/utils/importDayTimes.ts -->
+    <p class="muted times-hint" data-test="import-times-hint">
+      {{ $t('settings.importTimesHint') }}
+    </p>
 
     <p v-if="importError" class="error" data-test="import-error">
       {{ $t('settings.importFailed', { error: importError }) }}
@@ -165,7 +169,8 @@ function reload() {
 </template>
 
 <style scoped>
-.own-backup {
+.own-backup,
+.times-hint {
   margin: 0;
 }
 .file-hidden {

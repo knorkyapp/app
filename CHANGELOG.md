@@ -36,7 +36,8 @@ use it. Each release's notes are also its text on the releases page.
 - An import from Super Productivity now puts your time at the hours you
   really worked, as far as the backup knows them, and the tasks of a day one
   after another. Until now every entry started at 09:00, so a day with
-  several tasks showed too few hours on its timesheet.
+  several tasks showed too few hours on its timesheet. The import page says
+  which times are exact and which are estimates.
 
 ## 0.11.0 — 2026-12-04
 

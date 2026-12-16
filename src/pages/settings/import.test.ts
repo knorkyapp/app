@@ -31,6 +31,7 @@ vi.mock('@/utils/issueLinkResolver', () => ({ createIssueLinkResolver: () => asy
 vi.mock('@/integrations/issues/linearProvider', () => ({ createLinearProvider: () => ({}) }))
 vi.mock('@/integrations/issues/githubProvider', () => ({ createGithubProvider: () => ({}) }))
 
+import { i18n } from '@/i18n'
 import ImportSettings from './import.vue'
 import type { ImportPreview } from '@/utils/importPreview'
 import { readOnlyWorld } from '@/capabilities/testing/readOnlyWorld'
@@ -61,6 +62,19 @@ describe('Settings › Import', () => {
     finish()
     await flushPromises()
     expect(wrapper.find('[data-test="import-overlay"]').exists()).toBe(false)
+  })
+
+  it.each([
+    ['en', 'The start and end of each entry are estimates'],
+    ['de', 'Beginn und Ende der einzelnen Einträge sind geschätzt'],
+  ] as const)('says before an import that the clock times are estimates (%s)', (locale, text) => {
+    i18n.global.locale.value = locale
+    try {
+      const hint = mount(ImportSettings).find('[data-test="import-times-hint"]')
+      expect(hint.text()).toContain(text)
+    } finally {
+      i18n.global.locale.value = 'en'
+    }
   })
 
   it('asks no plan before importing when nothing is limited', async () => {
