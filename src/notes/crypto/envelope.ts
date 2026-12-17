@@ -16,8 +16,8 @@ export interface NoteEnvelope {
 const MEMORY_KIB = { min: 8192, max: 262144 }
 const PASSES = { min: 1, max: 10 }
 const LANES = { min: 1, max: 4 }
-const SALT_BYTES = 16
-const NONCE_BYTES = 12
+export const SALT_BYTES = 16
+export const NONCE_BYTES = 12
 const TAG_BYTES = 16
 
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/
@@ -66,7 +66,7 @@ export function parseEnvelope(body: string): NoteEnvelope | null {
     return null
   if (base64Length(kdf.salt) !== SALT_BYTES || base64Length(nonce) !== NONCE_BYTES) return null
   if (base64Length(data) < TAG_BYTES) return null
-  return {
+  const parsed: NoteEnvelope = {
     v: 1,
     kdf: {
       name: 'argon2id',
@@ -79,6 +79,8 @@ export function parseEnvelope(body: string): NoteEnvelope | null {
     nonce: nonce as string,
     data: data as string,
   }
+  // One written form only, so the server can hold exactly the same format.
+  return serialiseEnvelope(parsed) === body ? parsed : null
 }
 
 export function serialiseEnvelope(e: NoteEnvelope): string {

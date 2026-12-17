@@ -47,6 +47,33 @@ describe('envelope', () => {
     expect(parseEnvelope(body)).toBeNull()
   })
 
+  it.each([
+    ['a number written 3.0', serialiseEnvelope(good).replace('"passes":3', '"passes":3.0')],
+    ['a number written 3e0', serialiseEnvelope(good).replace('"passes":3', '"passes":3e0')],
+    ['a repeated key', serialiseEnvelope(good).replace('"v":1,', '"v":1,"v":1,')],
+    [
+      'another key order',
+      JSON.stringify({ cipher: good.cipher, v: 1, kdf: good.kdf, nonce, data }),
+    ],
+    ['spaces', JSON.stringify(good, null, 1)],
+    ['an escaped letter', serialiseEnvelope(good).replace('"v"', '"\\u0076"')],
+  ])('refuses %s', (_name, body) => {
+    expect(parseEnvelope(body)).toBeNull()
+  })
+
+  it('writes one form whatever the order of its argument', () => {
+    const shuffled = {
+      data,
+      nonce,
+      cipher: good.cipher,
+      kdf: { salt, lanes: 1, passes: 3, memoryKiB: 65536, name: 'argon2id' },
+      v: 1,
+    } as NoteEnvelope
+    const written = serialiseEnvelope(shuffled)
+    expect(written).toBe(serialiseEnvelope(good))
+    expect(serialiseEnvelope(parseEnvelope(written)!)).toBe(written)
+  })
+
   it('accepts the range ends', () => {
     expect(parseEnvelope(withKdf({ memoryKiB: 8192, passes: 1, lanes: 1 }))).not.toBeNull()
     expect(parseEnvelope(withKdf({ memoryKiB: 262144, passes: 10, lanes: 4 }))).not.toBeNull()

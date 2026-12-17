@@ -17,8 +17,11 @@ const unb64 = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(
 
 describe('noteCipher', () => {
   it('opens with the password and not with another', async () => {
-    const body = await encryptNote(await createNoteKey('correct horse'), 'Grüße \u{1F44B}')
-    expect((await openNote('correct horse', body)).text).toBe('Grüße \u{1F44B}')
+    const body = await encryptNote(
+      await createNoteKey('correct horse'),
+      'Gr\u00fc\u00dfe \u{1F44B}',
+    )
+    expect((await openNote('correct horse', body)).text).toBe('Gr\u00fc\u00dfe \u{1F44B}')
     await expect(openNote('correct horsf', body)).rejects.toBeInstanceOf(WrongNotePassword)
   })
 
@@ -31,8 +34,19 @@ describe('noteCipher', () => {
   })
 
   it('takes a composed and a decomposed u-umlaut as the same password', async () => {
-    const body = await encryptNote(await createNoteKey('münchen1'), 'x')
-    expect((await openNote('münchen1', body)).text).toBe('x')
+    const body = await encryptNote(await createNoteKey('m\u00fcnchen1'), 'x')
+    expect((await openNote('mu\u0308nchen1', body)).text).toBe('x')
+  })
+
+  it('keeps a leading byte order mark', async () => {
+    const body = await encryptNote(await createNoteKey('correct horse'), '\uFEFFhello')
+    expect((await openNote('correct horse', body)).text).toBe('\uFEFFhello')
+  })
+
+  it('treats an empty password as a wrong one', async () => {
+    const body = await encryptNote(await createNoteKey('correct horse'), 'x')
+    await expect(openNote('', body)).rejects.toBeInstanceOf(WrongNotePassword)
+    await expect(createNoteKey('')).rejects.toBeInstanceOf(WrongNotePassword)
   })
 
   it('round-trips an empty note', async () => {

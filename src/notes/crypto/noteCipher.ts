@@ -1,6 +1,12 @@
 import { argon2id } from 'hash-wasm'
 import { NOTE_TEXT_MAX_BYTES } from '../../domain/notes'
-import { parseEnvelope, serialiseEnvelope, type NoteEnvelope } from './envelope'
+import {
+  NONCE_BYTES,
+  SALT_BYTES,
+  parseEnvelope,
+  serialiseEnvelope,
+  type NoteEnvelope,
+} from './envelope'
 
 /**
  * Encrypts one note with its own password: Argon2id turns the password into a
@@ -29,8 +35,6 @@ export class UnreadableNote extends Error {
 }
 
 const NEW_KDF = { name: 'argon2id', memoryKiB: 65536, passes: 3, lanes: 1 } as const
-const SALT_BYTES = 16
-const NONCE_BYTES = 12
 const KEY_BYTES = 32
 const CHUNK = 8192
 
@@ -51,21 +55,26 @@ function fromBase64(text: string): Uint8Array<ArrayBuffer> {
 }
 
 async function deriveKey(password: string, kdf: NoteEnvelope['kdf']): Promise<NoteKey> {
-  const raw = await argon2id({
-    password: password.normalize('NFC'),
-    salt: fromBase64(kdf.salt),
-    parallelism: kdf.lanes,
-    iterations: kdf.passes,
-    memorySize: kdf.memoryKiB,
-    hashLength: KEY_BYTES,
-    outputType: 'binary',
-  })
-  const key = await crypto.subtle.importKey('raw', raw.slice(), 'AES-GCM', false, [
-    'encrypt',
-    'decrypt',
-  ])
-  raw.fill(0)
-  return { key, kdf }
+  if (password === '') throw new WrongNotePassword()
+  let raw: Uint8Array | undefined
+  let copy: Uint8Array<ArrayBuffer> | undefined
+  try {
+    raw = await argon2id({
+      password: password.normalize('NFC'),
+      salt: fromBase64(kdf.salt),
+      parallelism: kdf.lanes,
+      iterations: kdf.passes,
+      memorySize: kdf.memoryKiB,
+      hashLength: KEY_BYTES,
+      outputType: 'binary',
+    })
+    copy = raw.slice()
+    const key = await crypto.subtle.importKey('raw', copy, 'AES-GCM', false, ['encrypt', 'decrypt'])
+    return { key, kdf }
+  } finally {
+    raw?.fill(0)
+    copy?.fill(0)
+  }
 }
 
 export async function createNoteKey(password: string): Promise<NoteKey> {
@@ -110,7 +119,7 @@ export async function openNote(
       key.key,
       fromBase64(envelope.data),
     )
-    return { key, text: new TextDecoder().decode(plain) }
+    return { key, text: new TextDecoder('utf-8', { ignoreBOM: true }).decode(plain) }
   } catch {
     throw new WrongNotePassword()
   }
