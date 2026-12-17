@@ -84,6 +84,13 @@ function cancel() {
   editing.value = false
 }
 
+/** The caret before the browser's edit, for the case that the edit is refused. */
+let caret: [number, number] | null = null
+function onBeforeInput(event: Event) {
+  const el = event.target as HTMLTextAreaElement
+  caret = [el.selectionStart, el.selectionEnd]
+}
+
 async function onInput(event: Event) {
   const el = event.target as HTMLTextAreaElement
   value.value = el.value
@@ -92,6 +99,8 @@ async function onInput(event: Event) {
   await nextTick()
   if (area.value === el && el.value !== value.value) {
     el.value = value.value
+    const [start, end] = caret ?? [el.value.length, el.value.length]
+    el.setSelectionRange(Math.min(start, el.value.length), Math.min(end, el.value.length))
     autoGrow(el)
   }
 }
@@ -201,6 +210,7 @@ function onKeydown(event: KeyboardEvent) {
         :autocorrect="props.private ? 'off' : undefined"
         :autocapitalize="props.private ? 'off' : undefined"
         :data-gramm="props.private ? 'false' : undefined"
+        @beforeinput="onBeforeInput"
         @input="onInput"
         @keydown="onKeydown"
         @blur="commit"

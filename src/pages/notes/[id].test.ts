@@ -176,6 +176,12 @@ describe('the note page', () => {
       expect(page.html()).not.toContain(PASSWORD)
     })
 
+    it('puts the focus on the text after the right password', async () => {
+      await openPage(w.vault.id)
+      await unlock()
+      expect(document.activeElement).toBe(get('md-view'))
+    })
+
     it('shows “Unlocking…” before the key work starts', async () => {
       await openPage(w.vault.id)
       type(get<HTMLInputElement>('note-unlock'), PASSWORD)
@@ -237,6 +243,17 @@ describe('the note page', () => {
       await vi.waitFor(async () => expect((await stored(w.vault.id)).clientId).toBe(w.acme.id))
       expect(await stored(w.vault.id)).toMatchObject({ projectId: null, workspaceId: w.work.id })
       expect(update).toHaveBeenCalledTimes(1)
+    })
+
+    it('shows the stored place again when a change of it is refused', async () => {
+      await openPage(w.vault.id)
+      const repo = await getRepository()
+      vi.spyOn(repo, 'updateNote').mockRejectedValue(new Error('refused'))
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      type(get<HTMLSelectElement>('note-project'), w.site.id)
+      await vi.waitFor(() => expect(find('note-meta-error')).not.toBeNull())
+      await settle()
+      expect(get<HTMLSelectElement>('note-project').value).toBe('')
     })
 
     it('has nothing axe finds wrong', async () => {
@@ -354,7 +371,17 @@ describe('the note page', () => {
       await settle()
       expect(get('note-state').textContent).toBe('Not saved yet')
       await nextTick()
+      const repo = await getRepository()
+      const save = repo.saveNoteBody.bind(repo)
+      let finish = () => {}
+      const held = new Promise<void>((resolve) => (finish = resolve))
+      vi.spyOn(repo, 'saveNoteBody').mockImplementation(async (...args) => {
+        await held
+        return save(...args)
+      })
       area.dispatchEvent(new Event('blur'))
+      await vi.waitFor(() => expect(get('note-state').textContent).toBe('Saving…'))
+      finish()
       await vi.waitFor(async () => expect((await stored(w.plain.id)).body).toBe('Changed'))
       await vi.waitFor(() => expect(get('note-state').textContent).toBe('Saved'))
     })
@@ -603,6 +630,88 @@ describe('the note page', () => {
       expect(get('note-copy').getAttribute('href')).toBe(
         `/notes/${w.plain.id}:conflict:${mine.bodyRev}`,
       )
+    })
+  })
+
+  describe('going from one note to another', () => {
+    const other = () => w.add({ title: 'Other', body: 'Other words' })
+
+    it('closes the editor of the first note, and the next shows its own text', async () => {
+      const second = await other()
+      await useNotesStore().load()
+      await openPage(w.plain.id)
+      const area = await edit()
+      type(area, 'Plain words, changed')
+      await nextTick()
+      await router.push(`/notes/${second.id}`)
+      await settle()
+      expect(document.querySelector('textarea')).toBeNull()
+      expect(get('md-view').textContent).toContain('Other words')
+      expect(get<HTMLInputElement>('note-title').value).toBe('Other')
+    })
+
+    it('drops an open delete question: nothing is deleted', async () => {
+      const second = await other()
+      await useNotesStore().load()
+      await openPage(w.plain.id)
+      get('note-delete').click()
+      await settle()
+      expect(find('confirm-dialog')).not.toBeNull()
+      await router.push(`/notes/${second.id}`)
+      await settle()
+      expect(find('confirm-dialog')).toBeNull()
+      expect(await stored(second.id)).toBeDefined()
+      expect(await stored(w.plain.id)).toBeDefined()
+    })
+
+    it('drops an open change-password dialog and the page’s own messages', async () => {
+      const second = await other()
+      await useNotesStore().load()
+      await openPage(w.vault.id)
+      await unlock()
+      get('note-change-password').click()
+      await settle()
+      await router.push(`/notes/${second.id}`)
+      await settle()
+      expect(find('change-password-modal')).toBeNull()
+    })
+
+    it('leaves no trace of an open encrypted note’s text', async () => {
+      const second = await other()
+      await useNotesStore().load()
+      await openPage(w.vault.id)
+      await unlock()
+      const area = await edit()
+      type(area, 'hidden words, edited')
+      await nextTick()
+      await router.push(`/notes/${second.id}`)
+      await settle()
+      expect(document.body.innerHTML).not.toContain('hidden words')
+      expect([...document.querySelectorAll('textarea')].map((t) => t.value)).toEqual([])
+    })
+  })
+
+  describe('a note deleted while its page is open', () => {
+    it('shows not found, and an encrypted note’s text is gone from the page', async () => {
+      await openPage(w.vault.id)
+      await unlock()
+      const area = await edit()
+      expect(area.value).toContain('hidden words')
+      await (await getRepository()).deleteNote(w.vault.id)
+      await useNotesStore().load()
+      await settle()
+      expect(get('note-not-found').textContent).toContain('does not exist')
+      expect(document.body.innerHTML).not.toContain('hidden words')
+      expect(document.querySelector('textarea')).toBeNull()
+    })
+
+    it('shows not found for a normal note too', async () => {
+      await openPage(w.plain.id)
+      await (await getRepository()).deleteNote(w.plain.id)
+      await useNotesStore().load()
+      await settle()
+      expect(find('note-not-found')).not.toBeNull()
+      expect(document.body.innerHTML).not.toContain('Plain words')
     })
   })
 

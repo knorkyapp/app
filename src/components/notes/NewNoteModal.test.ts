@@ -236,6 +236,13 @@ describe('NewNoteModal: creating an encrypted note', () => {
     expect(key).not.toBeNull()
     expect(takeNoteKey(saved.id)).toBeNull()
     dropPendingBodies()
+
+    const normal = await open(await world())
+    await create(normal).trigger('click')
+    await flushPromises()
+    const made = useNotesStore().items.find((n) => n.id !== saved.id)!
+    expect(made.type).toBe('normal')
+    expect(takeNoteKey(made.id)).toBeNull()
   })
 
   it('shows a busy state while the key is made, and cannot be sent twice', async () => {

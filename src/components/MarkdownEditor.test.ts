@@ -179,8 +179,11 @@ describe('MarkdownEditor', () => {
       props: { modelValue: 'kept', 'onUpdate:modelValue': () => {} },
     })
     const { input, el } = await edit(wrapper)
+    el.setSelectionRange(2, 3)
+    el.dispatchEvent(new Event('beforeinput', { bubbles: true }))
     await input.setValue('kept and refused')
     await flushPromises()
     expect(el.value).toBe('kept')
+    expect([el.selectionStart, el.selectionEnd]).toEqual([2, 3])
   })
 })

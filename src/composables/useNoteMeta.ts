@@ -20,6 +20,8 @@ export function useNoteMeta(
   const notes = useNotesStore()
   const title = ref(note.value.title)
   const failed = ref(false)
+  /** Changes when a change was refused: the day and place fields show what is stored again. */
+  const refused = ref(0)
   let editingTitle = false
 
   // Another device's change shows, unless the title is being typed.
@@ -38,6 +40,7 @@ export function useNoteMeta(
       // the error is for the log; it holds no text
       log.error('could not change a note', e)
       failed.value = true
+      refused.value++
       title.value = note.value.title
     }
   }
@@ -68,5 +71,5 @@ export function useNoteMeta(
     await change({ clientId, projectId, workspaceId })
   }
 
-  return { title, failed, focusTitle, saveTitle, saveDate, savePlace }
+  return { title, failed, refused, focusTitle, saveTitle, saveDate, savePlace }
 }

@@ -7,6 +7,7 @@ import { useNotesStore } from '@/stores/notes'
 import { useClientsStore } from '@/stores/clients'
 import { useProjectsStore } from '@/stores/projects'
 import { isDefaultProject } from '@/domain/defaultProject'
+import { useNoteCopy } from '@/composables/useNoteCopy'
 import { useNoteSession } from '@/notes/useNoteSession'
 import { announce } from '@/a11y/announcer'
 import { createLogger } from '@/utils/log'
@@ -49,19 +50,7 @@ const projectOptions = computed(() =>
   ),
 )
 
-/** A copy made from this one: the note it is a second version of, while that is live. */
-const original = computed(() =>
-  note.value?.conflictOf
-    ? (notes.items.find((n) => n.id === note.value?.conflictOf) ?? null)
-    : null,
-)
-/** The copy of this session's text, once it has arrived. */
-const copy = computed(() => {
-  const id = note.value?.id
-  const rev = session.changedElsewhere.value ? session.lastRev() : null
-  if (!id || rev === null) return null
-  return notes.items.find((n) => n.conflictOf === id && n.bodyRev === rev) ?? null
-})
+const { original, copy } = useNoteCopy(note, session)
 
 const unlockForm = useTemplateRef<InstanceType<typeof NoteUnlockForm>>('unlockForm')
 const changing = ref(false)
@@ -74,11 +63,29 @@ async function lockNow(): Promise<void> {
   unlockForm.value?.focus()
 }
 
-// A dialog about an open note goes when the note locks; locking is announced.
+// Another note in the same page (a link, the back gesture): nothing of the
+// one before stays, neither its dialogs nor its messages.
+watch(
+  () => route.params.id,
+  () => {
+    changing.value = false
+    confirming.value = false
+    failed.value = false
+  },
+)
+
+const root = useTemplateRef<HTMLElement>('root')
+
+// A dialog about an open note goes when the note locks; locking is announced;
+// after a typed password the focus goes to the text, not to the page's body.
 let openFor: string | undefined
-watch(session.state, (now, was) => {
+watch(session.state, async (now, was) => {
   if (now === 'open') openFor = note.value?.id
   if (now !== 'open') changing.value = false
+  if (now === 'open' && was === 'unlocking') {
+    await nextTick()
+    root.value?.querySelector<HTMLElement>('[data-test="md-view"], [data-test="md-empty"]')?.focus()
+  }
   if (was === 'open' && now === 'locked' && openFor === note.value?.id) {
     announce(t('notes.locked'))
   }
@@ -100,7 +107,7 @@ async function remove(): Promise<void> {
 </script>
 
 <template>
-  <section class="page stack note-page">
+  <section ref="root" class="page stack note-page">
     <template v-if="note">
       <h1 class="sr-only">{{ note.title || $t('notes.untitled') }}</h1>
       <p v-if="note.conflictOf" class="conflict" data-test="note-conflict">
@@ -114,7 +121,12 @@ async function remove(): Promise<void> {
         </i18n-t>
       </p>
 
-      <NoteMetaFields :note="note" :clients="clientOptions" :projects="projectOptions" />
+      <NoteMetaFields
+        :key="note.id"
+        :note="note"
+        :clients="clientOptions"
+        :projects="projectOptions"
+      />
       <p v-if="failed" class="error" role="alert" data-test="note-delete-error">
         {{ $t('notes.actionFailed') }}
       </p>
@@ -123,6 +135,7 @@ async function remove(): Promise<void> {
         {{ $t('notes.updateApp') }}
       </p>
       <NoteUnlockForm
+        :key="note.id"
         v-else-if="session.state.value !== 'open'"
         ref="unlockForm"
         :unlock="session.unlock"
@@ -136,6 +149,7 @@ async function remove(): Promise<void> {
           </RouterLink>
         </p>
         <NoteStatusBar
+          :key="note.id"
           :encrypted="encrypted"
           :saving="session.saving.value"
           :unsaved="session.unsaved.value"
@@ -145,6 +159,7 @@ async function remove(): Promise<void> {
           @remove="confirming = true"
         />
         <MarkdownEditor
+          :key="note.id"
           v-model="text"
           :private="encrypted"
           :label="$t('notes.textLabel')"
@@ -164,12 +179,14 @@ async function remove(): Promise<void> {
     <p v-else class="muted">{{ $t('common.loading') }}</p>
 
     <ChangeNotePasswordModal
-      v-if="changing"
+      v-if="changing && encrypted && session.state.value === 'open'"
+      :key="`password-${note?.id}`"
       :change="session.changePassword"
       @close="changing = false"
     />
     <ConfirmDialog
       v-if="confirming"
+      :key="`delete-${note?.id}`"
       danger
       :title="$t('notes.deleteTitle')"
       :message="$t('notes.deleteBody')"

@@ -40,6 +40,7 @@ function inputValue(event: Event): string {
       <label class="field">
         <span class="lbl">{{ $t('notes.noteDate') }}</span>
         <input
+          :key="`date-${meta.refused.value}`"
           :value="note.noteDate"
           type="date"
           name="note-date"
@@ -52,6 +53,7 @@ function inputValue(event: Event): string {
       <label class="field">
         <span class="lbl">{{ $t('notes.client') }}</span>
         <select
+          :key="`client-${meta.refused.value}`"
           :value="note.clientId ?? ''"
           name="note-client"
           autocomplete="off"
@@ -70,6 +72,7 @@ function inputValue(event: Event): string {
       <label class="field">
         <span class="lbl">{{ $t('notes.project') }}</span>
         <select
+          :key="`project-${meta.refused.value}`"
           :value="note.projectId ?? ''"
           name="note-project"
           autocomplete="off"

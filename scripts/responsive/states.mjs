@@ -576,22 +576,26 @@ export const STATES = [
     reset: [],
   },
   {
-    // the dialog is shown on the locked note: an open one needs the password typed
-    name: 'note: change password',
-    route: '/notes/n2',
+    // typed text on n1, then another device's text arrives: the "changed
+    // elsewhere" message. The 2 s save would reload the demo store, so the
+    // screenshot has to come before it.
+    name: 'note: changed elsewhere',
+    route: '/notes/n1',
     set: [
       { wait: 800 },
       { target: 'store:notes', key: 'items', value: NOTE_PAGE_ITEMS },
       { wait: 300 },
-      { target: '[id].vue', key: 'changing', value: true },
-      { wait: 300 },
-      { target: 'ChangeNotePasswordModal.vue', key: 'password', value: 'correct horse' },
-      { target: 'ChangeNotePasswordModal.vue', key: 'repeat', value: 'correct hors' },
+      { target: 'MarkdownEditor.vue', key: 'value', value: 'My version, typed on this phone' },
+      {
+        target: 'store:notes',
+        key: 'items',
+        value: [
+          { ...NOTE_PAGE_ITEMS[0], body: 'Their version', bodyRev: 'r2' },
+          ...NOTE_PAGE_ITEMS.slice(1),
+        ],
+      },
     ],
-    reset: [
-      { target: '[id].vue', key: 'changing', value: false },
-      { target: 'store:notes', key: 'items', value: [] },
-    ],
+    reset: [{ target: 'store:notes', key: 'items', value: [] }],
   },
   {
     name: 'new note',
