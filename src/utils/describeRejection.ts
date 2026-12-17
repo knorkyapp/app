@@ -29,6 +29,7 @@ const NAMED: Record<string, { key: string; field: string }> = {
   task_fields: { key: 'sync.rejections.taskField', field: 'label' },
   saved_views: { key: 'sync.rejections.savedView', field: 'name' },
   dashboard_widgets: { key: 'sync.rejections.dashboardWidget', field: 'title' },
+  notes: { key: 'sync.rejections.note', field: 'title' },
 }
 
 /** A JSON object column, or null for anything else — absent, unreadable, or

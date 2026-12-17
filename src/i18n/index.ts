@@ -1937,6 +1937,7 @@ const en = {
       tag: 'The tag {name}',
       savedView: 'The saved view {name}',
       dashboardWidget: 'The dashboard widget {name}',
+      note: 'The note {name}',
       link: 'The link from task {task} to {source} issue {identifier}',
       linkUnknownTask: 'The link from a task not on this device to {source} issue {identifier}',
       taskTag: 'The tag {tag} on task {task}',
@@ -4124,6 +4125,7 @@ const de: typeof en = {
       tag: 'Das Tag {name}',
       savedView: 'Die gespeicherte Ansicht {name}',
       dashboardWidget: 'Das Dashboard-Widget {name}',
+      note: 'Die Notiz {name}',
       link: 'Die Verknüpfung der Aufgabe {task} mit {source}-Issue {identifier}',
       linkUnknownTask:
         'Die Verknüpfung einer auf diesem Gerät unbekannten Aufgabe mit {source}-Issue {identifier}',

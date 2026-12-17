@@ -168,6 +168,12 @@ describe('dataFingerprint', () => {
     )
     exec(
       repo,
+      `INSERT INTO notes (id, workspace_id, client_id, project_id, type, title, body, body_rev, note_date, created_at, updated_at) VALUES ('n1', (SELECT id FROM workspaces), NULL, NULL, 'normal', 'Call', 'Agreed', 'r1', '2025-12-01', ?, ?)`,
+      LATER,
+      LATER,
+    )
+    exec(
+      repo,
       `INSERT INTO saved_views (id, workspace_id, name, query_json, group_by, created_at, updated_at) VALUES ('v1', (SELECT id FROM workspaces), 'v', '{}', 'task', ?, ?)`,
       LATER,
       LATER,
