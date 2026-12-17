@@ -324,12 +324,14 @@ async fn a_share_link_never_holds_a_note() {
     assert_eq!(stored, vec![applied(), applied()], "the notes are stored");
 
     let link = s.link(&choices(&ALL, true)).await;
-    let (_, listed) = s.list().await;
-    for text in [
-        s.page(&link.token, Some(MONTH)).await.1,
-        s.page(&link.token, None).await.1,
-        listed.to_string(),
-    ] {
+    let (status, listed) = s.list().await;
+    assert_eq!(status, StatusCode::OK, "{listed}");
+    let (status, with_month) = s.page(&link.token, Some(MONTH)).await;
+    assert_eq!(status, StatusCode::OK, "{with_month}");
+    let (status, without_month) = s.page(&link.token, None).await;
+    assert_eq!(status, StatusCode::OK, "{without_month}");
+    assert!(with_month.contains("\"Acme\""), "the page is the client's");
+    for text in [with_month, without_month, listed.to_string()] {
         assert!(
             !text.contains("NOTE-CANARY"),
             "a note reached the link: {text}"

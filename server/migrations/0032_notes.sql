@@ -24,7 +24,9 @@ CREATE TABLE IF NOT EXISTS notes (
   updated_at        TEXT NOT NULL,
   deleted_at        TEXT,
   user_id           TEXT NOT NULL,
-  server_updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  server_updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  -- never a client's and a project's at once (as `task_fields_one_place`)
+  CONSTRAINT notes_one_place CHECK (client_id IS NULL OR project_id IS NULL)
 );
 CREATE INDEX ON notes (user_id);
 CREATE INDEX ON notes (user_id, conflict_of) WHERE conflict_of IS NOT NULL;

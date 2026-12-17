@@ -236,10 +236,15 @@ async fn a_share_link_never_holds_a_note() {
     assert_eq!(stored, vec![applied()], "the note is stored");
     let link = g.link("Anna").await;
 
-    let (_, page) = g.page(&link.token).await;
-    let (_, details) = g.details(&link.token, &g.todo).await;
-    let (_, listed) = g.send(Method::GET, LINKS, &g.owner(), None).await;
-    let (_, added) = g.add(&link.token, "A new to-do").await;
+    let (status, page) = g.page(&link.token).await;
+    assert_eq!(status, StatusCode::OK, "{page}");
+    assert_eq!(page["project"], "Garden");
+    let (status, details) = g.details(&link.token, &g.todo).await;
+    assert_eq!(status, StatusCode::OK, "{details}");
+    let (status, listed) = g.send(Method::GET, LINKS, &g.owner(), None).await;
+    assert_eq!(status, StatusCode::OK, "{listed}");
+    let (status, added) = g.add(&link.token, "A new to-do").await;
+    assert_eq!(status, StatusCode::OK, "{added}");
     for text in [page, details, listed, added] {
         assert!(
             !text.to_string().contains("NOTE-CANARY"),

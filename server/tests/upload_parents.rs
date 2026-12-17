@@ -327,3 +327,60 @@ async fn a_note_cannot_name_another_users_client() {
     assert_eq!(results, vec![missing_parent()]);
     assert!(h.row("notes", &note).await.is_none());
 }
+
+#[tokio::test]
+async fn a_note_belongs_to_one_client_or_one_project() {
+    let h = Harness::start().await;
+    let device = h.device(&unique_user_id("note-one-place"), "desktop");
+    let (client, project, note, both) = (
+        new_id("client"),
+        new_id("project"),
+        new_id("note"),
+        new_id("note"),
+    );
+    h.upload_ok(
+        &device,
+        json!([
+            client_put(1, &client, &device.workspace),
+            project_put(2, &project, &device.workspace, None),
+            note_put(3, &note, &device.workspace, Some(&client), None),
+        ]),
+    )
+    .await;
+
+    let results = h
+        .upload_ok(
+            &device,
+            json!([
+                note_put(4, &both, &device.workspace, Some(&client), Some(&project)),
+                patch(5, "notes", &note, json!({ "project_id": project })),
+            ]),
+        )
+        .await;
+
+    for result in &results {
+        assert_eq!(result["status"], json!("rejected"), "{results:?}");
+        assert_eq!(result["code"], json!(400), "{results:?}");
+    }
+    assert!(h.row("notes", &both).await.is_none());
+    let unchanged = h.row("notes", &note).await.expect("kept");
+    assert_eq!(unchanged["client_id"], json!(client));
+    assert_eq!(unchanged["project_id"], Value::Null);
+
+    // Moving it from the client to the project in one PATCH is fine.
+    let results = h
+        .upload_ok(
+            &device,
+            json!([patch(
+                6,
+                "notes",
+                &note,
+                json!({ "client_id": null, "project_id": project })
+            )]),
+        )
+        .await;
+    assert_eq!(results, vec![applied()]);
+    let moved = h.row("notes", &note).await.expect("kept");
+    assert_eq!(moved["client_id"], Value::Null);
+    assert_eq!(moved["project_id"], json!(project));
+}
