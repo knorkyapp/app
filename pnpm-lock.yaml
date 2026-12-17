@@ -89,6 +89,9 @@ importers:
       grid-layout-plus:
         specifier: 1.1.1
         version: 1.1.1(vue@3.5.47(typescript@5.9.3))
+      hash-wasm:
+        specifier: 4.13.0
+        version: 4.13.0
       jose:
         specifier: ^6.3.1
         version: 6.3.1
@@ -1918,6 +1921,9 @@ packages:
   has-flag@4.0.0:
     resolution: {integrity: sha512-EykJT/Q1KjTWctppgIAgfSO0tKVuZUjhgMr17kqTumMl6Afv3EISleU7qZUzoXDFTAHTDC4NOoG/ZxU3EvlMPQ==}
     engines: {node: '>=8'}
+
+  hash-wasm@4.13.0:
+    resolution: {integrity: sha512-GrWl7wsV46fKIXQZB5ebskLZLAmKL6d9RS0fspCxDeQyjoNu1AfTJTMLPOJyfzaQm0ldFiwFN21/w+sE/kgEFQ==}
 
   hookable@5.5.3:
     resolution: {integrity: sha512-Yc+BQe8SvoXH1643Qez1zqLRmbA5rCL+sSmk6TVos0LWVfNIB7PGncdlId77WzLGSIB5KaWgTaNTs2lNVEI6VQ==}
@@ -4444,6 +4450,8 @@ snapshots:
       vue: 3.5.47(typescript@5.9.3)
 
   has-flag@4.0.0: {}
+
+  hash-wasm@4.13.0: {}
 
   hookable@5.5.3: {}
 
