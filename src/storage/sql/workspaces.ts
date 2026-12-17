@@ -109,7 +109,7 @@ export async function archiveWorkspace(ctx: SqlContext, id: string): Promise<voi
   })
 }
 
-/** Soft-delete a workspace and cascade down to its clients, projects, tasks and entries. */
+/** Soft-delete a workspace and cascade down to its clients, projects, notes, tasks and entries. */
 export async function deleteWorkspace(ctx: SqlContext, id: string): Promise<void> {
   return ctx.db.transaction(async (tx) => {
     const now = ctx.clock.nowIso()
@@ -123,6 +123,10 @@ export async function deleteWorkspace(ctx: SqlContext, id: string): Promise<void
     await tx.run(
       `UPDATE tasks SET deleted_at=?1, updated_at=?1
        WHERE deleted_at IS NULL AND project_id IN (SELECT id FROM projects WHERE workspace_id = ?2)`,
+      [now, id],
+    )
+    await tx.run(
+      'UPDATE notes SET deleted_at=?1, updated_at=?1 WHERE deleted_at IS NULL AND workspace_id = ?2',
       [now, id],
     )
     await tx.run(
