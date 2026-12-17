@@ -174,7 +174,8 @@ async fn a_hs256_confusion_attack_under_the_real_kid_is_rejected() {
     let token = jsonwebtoken::encode(
         &header,
         &claims,
-        &jsonwebtoken::EncodingKey::from_secret(&public_key_bytes),
+        &jsonwebtoken::EncodingKey::from_secret(&public_key_bytes)
+            .expect("a key that is not empty"),
     )
     .expect("encoding the forged token");
 
