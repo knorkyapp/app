@@ -371,8 +371,9 @@ The API applies each op in this order: validate, lock the caller's current row
     note. If the op moves the note somewhere that is missing or deleted, the
     second note stays where the note was, so it is always visible when made. The
     device's next saves continue that copy, and a text the server already held
-    makes none. A deleted note gets no new copy: deleting wins. But a live copy
-    it already has is still continued. If a back-fill's text was written on top
+    makes none. A deleted note gets no new copy: deleting wins. But a text
+    written on top of a version that one of its live copies has or had is
+    treated as an edit of that copy. If a back-fill's text was written on top
     of the stored one but rule 5 would ignore it as older, its text alone is
     written. Uploads with notes run one at a time per account.
 

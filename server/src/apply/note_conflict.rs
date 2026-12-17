@@ -50,6 +50,10 @@ impl Resolved {
 
 /// Keeps the op's text apart if it was not written on top of the stored one.
 /// `valid` is `op`, validated; `current` the note, locked.
+///
+/// Deleting wins, so a deleted note gets no new copy. But settling a conflict
+/// often means deleting the note and going on in its copy: a text that was
+/// written on top of that copy's is then handled as an edit of the copy.
 pub(super) async fn resolve(
     conn: &mut PgConnection,
     ctx: &OpContext<'_>,
@@ -57,48 +61,82 @@ pub(super) async fn resolve(
     valid: ValidOp,
     current: Option<&CurrentRow>,
 ) -> Result<Resolved, Failure> {
-    let Some(stored) = current.filter(|_| valid.table == NOTES) else {
+    let Some(note) = current.filter(|_| valid.table == NOTES) else {
         return Ok(Resolved::whole(valid));
     };
-    let Some(rev) = sent(&valid, "body_rev").flatten().map(str::to_string) else {
+    let Some(rev) = sent(&valid, "body_rev").flatten() else {
         return Ok(Resolved::whole(valid));
     };
-    let base = sent(&valid, "body_base").flatten().map(str::to_string);
-    let edit = Edit {
-        op,
-        note: &valid.id,
-        rev: &rev,
-    };
-    if rules::is_set(stored.get("deleted_at")) {
-        // Deleting wins, so no new copy. But a copy that is still there is
-        // where this device's text went before, and goes on.
-        return match edit.copy_to_continue(conn, ctx, base.as_deref()).await? {
-            Some(copy) => {
-                edit.continue_copy(conn, ctx, &copy).await?;
-                Ok(without_text(valid))
-            }
-            None => Ok(Resolved::whole(valid)),
-        };
-    }
-    let stored_rev = stored.get("body_rev").and_then(Value::as_str);
-    if stored_rev == Some(&rev) {
-        return Ok(Resolved::whole(valid));
-    }
-    if base.is_some() && stored_rev == base.as_deref() {
-        return Ok(on_top_of_the_stored_text(valid, stored));
-    }
-    // Deleting wins: what the op deletes needs no copy.
-    if sent(&valid, "deleted_at").flatten().is_some() {
-        return Ok(Resolved::whole(valid));
+    let base = sent(&valid, "body_base").flatten();
+    if !rules::is_set(note.get("deleted_at")) {
+        if text(note, "body_rev") == Some(rev) {
+            return Ok(Resolved::whole(valid));
+        }
+        if base.is_some() && text(note, "body_rev") == base {
+            return Ok(on_top_of_the_stored_text(valid, note));
+        }
+        // Deleting wins: what the op deletes needs no copy.
+        if sent(&valid, "deleted_at").flatten().is_some() {
+            return Ok(Resolved::whole(valid));
+        }
+        Edit::of(op, &valid.id, rev, base)
+            .keep(conn, ctx, note)
+            .await?;
+        return Ok(without_text(valid));
     }
 
-    if !edit.is_kept(conn, ctx).await? && !edit.was_stored(conn, ctx).await? {
-        match edit.copy_to_continue(conn, ctx, base.as_deref()).await? {
-            Some(copy) => edit.continue_copy(conn, ctx, &copy).await?,
-            None => edit.insert_copy(conn, ctx, stored).await?,
-        }
+    let Some(copy) = copy_it_came_from(conn, ctx, &valid.id, base).await? else {
+        return Ok(Resolved::whole(valid));
+    };
+    let id = text(&copy, "id").unwrap_or_default();
+    let edit = Edit::of(op, id, rev, base);
+    if text(&copy, "body_rev") == base {
+        edit.continue_copy(conn, ctx, id).await?;
+    } else if text(&copy, "body_rev") != Some(rev) {
+        edit.keep(conn, ctx, &copy).await?;
     }
     Ok(without_text(valid))
+}
+
+fn text<'a>(row: &'a CurrentRow, column: &str) -> Option<&'a str> {
+    row.get(column).and_then(Value::as_str)
+}
+
+/// The live copy of `note`, or copy of its copy, whose text is or once was
+/// `base`, locked. Their ids all start with the note's (see [`copy_prefix`]).
+/// The one still at `base` comes first, then the smallest id, so that the
+/// same op always finds the same copy.
+async fn copy_it_came_from(
+    conn: &mut PgConnection,
+    ctx: &OpContext<'_>,
+    note: &str,
+    base: Option<&str>,
+) -> Result<Option<CurrentRow>, sqlx::Error> {
+    let row: Option<Value> = sqlx::query_scalar(
+        "SELECT to_jsonb(n) - 'user_id' - 'server_updated_at' FROM notes n \
+         WHERE user_id = $1 AND deleted_at IS NULL \
+         AND (conflict_of = $2 OR starts_with(id, $3)) \
+         AND (body_rev = $4 OR id IN (SELECT row_id FROM sync_change_log \
+           WHERE user_id = $1 AND table_name = 'notes' \
+           AND md5(changed->>'body_rev') = md5($4) AND changed->>'body_rev' = $4 \
+           AND operation <> 'DELETE' AND status IN ('applied', 'cascade'))) \
+         ORDER BY (body_rev = $4) DESC, id LIMIT 1 FOR UPDATE",
+    )
+    .bind(ctx.user_id)
+    .bind(note)
+    .bind(copy_prefix(note))
+    .bind(base)
+    .fetch_optional(&mut *conn)
+    .await?;
+    Ok(row.and_then(|value| match value {
+        Value::Object(map) => Some(map),
+        _ => None,
+    }))
+}
+
+/// What the ids of a note's copies start with, and so those of their copies.
+fn copy_prefix(note: &str) -> String {
+    format!("{note}:conflict:")
 }
 
 fn without_text(op: ValidOp) -> Resolved {
@@ -122,18 +160,41 @@ fn on_top_of_the_stored_text(op: ValidOp, stored: &CurrentRow) -> Resolved {
 /// A text that was not written on top of the stored one.
 struct Edit<'a> {
     op: &'a UploadOp,
+    /// The note it is an edit of.
     note: &'a str,
     rev: &'a str,
+    base: Option<&'a str>,
 }
 
-impl Edit<'_> {
-    /// What the ids of the note's copies start with.
-    fn copy_prefix(&self) -> String {
-        format!("{}:conflict:", self.note)
+impl<'a> Edit<'a> {
+    fn of(op: &'a UploadOp, note: &'a str, rev: &'a str, base: Option<&'a str>) -> Edit<'a> {
+        Edit {
+            op,
+            note,
+            rev,
+            base,
+        }
+    }
+
+    /// Keeps the text in a copy of `stored`, the note, unless the server has
+    /// or had it.
+    async fn keep(
+        &self,
+        conn: &mut PgConnection,
+        ctx: &OpContext<'_>,
+        stored: &CurrentRow,
+    ) -> Result<(), Failure> {
+        if self.is_kept(conn, ctx).await? || self.was_stored(conn, ctx).await? {
+            return Ok(());
+        }
+        match self.copy_to_continue(conn, ctx).await? {
+            Some(copy) => self.continue_copy(conn, ctx, &copy).await,
+            None => self.insert_copy(conn, ctx, stored).await,
+        }
     }
 
     fn copy_id(&self) -> String {
-        format!("{}{}", self.copy_prefix(), self.rev)
+        format!("{}{}", copy_prefix(self.note), self.rev)
     }
 
     /// Whether a copy, deleted or not, was already made for this text.
@@ -177,7 +238,7 @@ impl Edit<'_> {
         .bind(ctx.user_id)
         .bind(self.note)
         .bind(self.rev)
-        .bind(self.copy_prefix())
+        .bind(copy_prefix(self.note))
         .fetch_one(&mut *conn)
         .await
     }
@@ -187,7 +248,6 @@ impl Edit<'_> {
         &self,
         conn: &mut PgConnection,
         ctx: &OpContext<'_>,
-        base: Option<&str>,
     ) -> Result<Option<String>, sqlx::Error> {
         sqlx::query_scalar(
             "SELECT id FROM notes WHERE user_id = $1 AND conflict_of = $2 AND body_rev = $3 \
@@ -195,7 +255,7 @@ impl Edit<'_> {
         )
         .bind(ctx.user_id)
         .bind(self.note)
-        .bind(base)
+        .bind(self.base)
         .fetch_optional(&mut *conn)
         .await
     }
@@ -214,7 +274,8 @@ impl Edit<'_> {
         self.write_copy(conn, ctx, &write, before.as_ref()).await
     }
 
-    /// Makes a copy: the stored note with the op's values on top. It goes
+    /// Makes a copy: the stored note, which is live, with the op's values on
+    /// top, but not a deletion: that is the original's. It goes
     /// where the op puts the note only if everything above that place exists
     /// and is live, so that a copy is always visible.
     async fn insert_copy(
@@ -227,6 +288,7 @@ impl Edit<'_> {
         data.remove("id");
         data.extend(self.sent_columns());
         data.insert("conflict_of".to_string(), self.note.into());
+        data.insert("deleted_at".to_string(), Value::Null);
         let written_at = data["updated_at"].clone();
         data.insert("created_at".to_string(), written_at);
 

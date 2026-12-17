@@ -378,6 +378,97 @@ async fn a_later_save_reaches_the_copy_after_the_original_was_deleted() {
     n.assert_kept("b4", "a1").await;
 }
 
+/// B's `b1` became the copy C, then A deleted the note and edited C to `c1`.
+/// Returns C's id.
+async fn after_the_copy_moved_on(n: &Notes) -> String {
+    n.b_sends(1, save("b1", "r0"), ignored(KEPT)).await;
+    n.send(&n.a, soft_delete(4, "notes", &n.id), applied())
+        .await;
+    let copy = format!("{}:conflict:b1", n.id);
+    n.send(&n.a, patch(5, "notes", &copy, save("c1", "b1")), applied())
+        .await;
+    copy
+}
+
+/// The texts of everybody's live notes among the note, its copies and theirs.
+async fn visible_texts(n: &Notes) -> Vec<String> {
+    sqlx::query_scalar(
+        "SELECT body_rev FROM notes WHERE starts_with(id, $1) AND deleted_at IS NULL ORDER BY id",
+    )
+    .bind(&n.id)
+    .fetch_all(&n.h.pool)
+    .await
+    .expect("reading the live notes")
+}
+
+#[tokio::test]
+async fn a_later_save_is_kept_when_the_copy_moved_on_too() {
+    let n = Notes::after_a1().await;
+    let copy = after_the_copy_moved_on(&n).await;
+
+    n.b_sends(2, save("b2", "b1"), ignored(KEPT)).await;
+
+    assert_eq!(visible_texts(&n).await, ["c1", "b2"]);
+    let second = format!("{copy}:conflict:b2");
+    let row = n.h.row("notes", &second).await.expect("the second copy");
+    assert_eq!(row["conflict_of"], copy);
+    assert_eq!(row["body"], text_of("b2"));
+    assert_eq!(row["client_id"], n.client);
+    assert_eq!(n.note().await["body_rev"], "a1", "the deleted note is left");
+
+    // Sent again, it changes nothing; the next saves continue the new copy.
+    n.b_sends(3, save("b2", "b1"), ignored(KEPT)).await;
+    assert_eq!(visible_texts(&n).await, ["c1", "b2"]);
+    for (op_id, rev, base) in [(4, "b3", "b2"), (5, "b4", "b3"), (6, "b3", "b2")] {
+        n.b_sends(op_id, save(rev, base), ignored(KEPT)).await;
+    }
+    n.b_sends(7, save("b2", "b1"), ignored(KEPT)).await;
+    assert_eq!(visible_texts(&n).await, ["c1", "b4"]);
+}
+
+#[tokio::test]
+async fn a_later_save_after_both_were_deleted_makes_no_copy() {
+    let n = Notes::after_a1().await;
+    let copy = after_the_copy_moved_on(&n).await;
+    n.send(&n.a, soft_delete(6, "notes", &copy), applied())
+        .await;
+
+    n.b_sends(2, save("b2", "b1"), applied()).await;
+
+    assert_eq!(visible_texts(&n).await, Vec::<String>::new());
+    assert_eq!(n.only_copy().await["body_rev"], "c1");
+    assert_eq!(n.note().await["deleted_at"], DELETED_AT);
+}
+
+/// The op's own `deleted_at` is about the note, which is deleted already.
+#[tokio::test]
+async fn a_copy_of_a_copy_is_visible_though_its_op_deletes_the_note() {
+    let n = Notes::after_a1().await;
+    after_the_copy_moved_on(&n).await;
+
+    let delete = json!({ "deleted_at": LATER });
+    n.b_sends(2, with(save("b2", "b1"), delete), applied())
+        .await;
+
+    assert_eq!(visible_texts(&n).await, ["c1", "b2"]);
+}
+
+#[tokio::test]
+async fn of_two_copies_the_one_still_at_the_base_is_continued() {
+    let n = Notes::after_a1().await;
+    after_the_copy_moved_on(&n).await;
+    let later_id = format!("{}:conflict:z", n.id);
+    let mut twin = put(6, "notes", &later_id, n.whole("b1", "r0"));
+    twin["data"]["conflict_of"] = json!(n.id);
+    n.send(&n.a, twin, applied()).await;
+
+    n.b_sends(2, save("b2", "b1"), ignored(KEPT)).await;
+
+    assert_eq!(visible_texts(&n).await, ["c1", "b2"]);
+    let row = n.h.row("notes", &later_id).await.unwrap();
+    assert_eq!(row["body_rev"], "b2");
+}
+
 /// The copy moved on from `b1` to `b2`; a device that was signed out still
 /// holds it at `b1`.
 #[tokio::test]
