@@ -4,8 +4,11 @@ allowBuilds:
   vue-demi: true
 
 # Security fixes the packages that use these do not ask for yet: js-beautify
-# (under @vue/test-utils) and typescript-eslint 7. Development tools only.
+# (under @vue/test-utils) and typescript-eslint 7. ESLint 8's cache deletes its
+# file through rimraf 3 with globbing off, so the old glob is dropped (`-`).
+# Development tools only.
 overrides:
   'glob@13': ^14.0.9
+  'rimraf@3>glob': '-'
   'minimatch@9': ^11.0.13
   'minimatch@10': ^11.0.13
