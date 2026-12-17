@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 import { Lock } from '@lucide/vue'
 import type { Note } from '@/domain/notes'
 import { useSettingsStore } from '@/stores/settings'
@@ -11,6 +11,9 @@ import { notePreview } from '@/notes/preview'
 // says the app must be updated.
 const props = defineProps<{ note: Note; context: string }>()
 const settings = useSettingsStore()
+// the link is named by the title; the rest of the card describes it
+const titleId = useId()
+const restId = useId()
 
 const date = computed(() =>
   new Date(`${props.note.noteDate}T00:00:00`).toLocaleDateString(settings.locale, {
@@ -21,21 +24,31 @@ const lines = computed(() => (props.note.type === 'normal' ? notePreview(props.n
 </script>
 
 <template>
-  <RouterLink :to="`/notes/${note.id}`" class="card" data-test="note-card">
-    <span class="title" data-test="note-card-title">{{ note.title || $t('notes.untitled') }}</span>
-    <span class="meta">
-      <time :datetime="note.noteDate">{{ date }}</time>
-      <span v-if="context" class="context" data-test="note-card-context">{{ context }}</span>
+  <RouterLink
+    :to="`/notes/${note.id}`"
+    class="card"
+    :aria-labelledby="titleId"
+    :aria-describedby="restId"
+    data-test="note-card"
+  >
+    <span :id="titleId" class="title" data-test="note-card-title">
+      {{ note.title || $t('notes.untitled') }}
     </span>
-    <span v-if="note.conflictOf" class="badge" data-test="note-card-conflict">
-      {{ $t('notes.conflict') }}
-    </span>
-    <span v-if="note.type === 'encrypted'" class="lock" data-test="note-card-lock">
-      <Lock :size="14" aria-hidden="true" />{{ $t('notes.type.encrypted') }}
-    </span>
-    <span v-else-if="note.type !== 'normal'" class="unknown">{{ $t('notes.updateApp') }}</span>
-    <span v-else-if="lines.length" class="preview" data-test="note-card-preview">
-      <span v-for="(line, i) in lines" :key="i" class="line">{{ line }}</span>
+    <span :id="restId" class="rest">
+      <span class="meta">
+        <time :datetime="note.noteDate">{{ date }}</time>
+        <span v-if="context" class="context" data-test="note-card-context">{{ context }}</span>
+      </span>
+      <span v-if="note.conflictOf" class="badge" data-test="note-card-conflict">
+        {{ $t('notes.conflict') }}
+      </span>
+      <span v-if="note.type === 'encrypted'" class="lock" data-test="note-card-lock">
+        <Lock :size="14" aria-hidden="true" />{{ $t('notes.type.encrypted') }}
+      </span>
+      <span v-else-if="note.type !== 'normal'" class="unknown">{{ $t('notes.updateApp') }}</span>
+      <span v-else-if="lines.length" class="preview" data-test="note-card-preview">
+        <span v-for="(line, i) in lines" :key="i" class="line">{{ line }}</span>
+      </span>
     </span>
   </RouterLink>
 </template>
@@ -60,6 +73,12 @@ const lines = computed(() => (props.note.type === 'normal' ? notePreview(props.n
 .card:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
+}
+.rest {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
 }
 .title {
   font-weight: 600;

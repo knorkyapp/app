@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useTemplateRef } from 'vue'
+import { useId, useTemplateRef } from 'vue'
 import { DialogTitle } from 'reka-ui'
 import type { Client, Project } from '@/domain/types'
 import { NOTE_TITLE_MAX } from '@/domain/notes'
@@ -19,6 +19,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ created: [id: string]; close: [] }>()
 
+const noWorkspaceId = useId()
 const titleEl = useTemplateRef<HTMLInputElement>('titleEl')
 // The fields are the form's own refs, so the template (and the phone audit)
 // reach them by name.
@@ -98,6 +99,14 @@ const {
 
       <NotePasswordFields v-if="type === 'encrypted'" v-model="password" v-model:repeat="repeat" />
 
+      <p
+        v-if="defaultWorkspaceId === ''"
+        :id="noWorkspaceId"
+        class="hint"
+        data-test="note-no-workspace"
+      >
+        {{ $t('notes.noWorkspace') }}
+      </p>
       <p v-if="failed" class="error" role="alert" data-test="note-error">
         {{ $t('notes.createFailed') }}
       </p>
@@ -107,6 +116,7 @@ const {
           type="submit"
           :disabled="!canCreate"
           :aria-busy="busy"
+          :aria-describedby="defaultWorkspaceId === '' ? noWorkspaceId : undefined"
           data-test="note-create"
         >
           {{ busy ? $t('notes.creating') : $t('common.create') }}

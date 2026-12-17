@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount } from 'vue'
+import { onBeforeUnmount, useId } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Plus } from '@lucide/vue'
@@ -19,6 +19,7 @@ const router = useRouter()
 const ui = useUiStore()
 const notes = useNotesStore()
 const page = useNotesPage()
+const hintId = useId()
 useBreadcrumbs(() => [{ label: t('notes.title') }])
 
 function onCreated(id: string) {
@@ -48,6 +49,7 @@ onBeforeUnmount(() => ui.closeNewNote())
           name="notes-search"
           autocomplete="off"
           :placeholder="$t('notes.searchPlaceholder')"
+          :aria-describedby="page.hasEncrypted.value ? hintId : undefined"
           data-test="notes-search"
         />
       </label>
@@ -80,7 +82,7 @@ onBeforeUnmount(() => ui.closeNewNote())
         </select>
       </label>
     </div>
-    <p v-if="page.hasEncrypted.value" class="hint" data-test="notes-search-hint">
+    <p v-if="page.hasEncrypted.value" :id="hintId" class="hint" data-test="notes-search-hint">
       {{ $t('notes.searchHint') }}
     </p>
 

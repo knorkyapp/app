@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, useId } from 'vue'
+import { computed, ref, useId } from 'vue'
 import { NOTE_PASSWORD_MIN } from '@/domain/notes'
-import { passwordsMatch } from '@/notes/password'
+import { normalisePassword, passwordsMatch } from '@/notes/password'
 
 // The password of a new encrypted note, typed twice. It lives only in the two
 // models the dialog gives it.
@@ -9,8 +9,14 @@ const password = defineModel<string>({ required: true })
 const repeat = defineModel<string>('repeat', { required: true })
 const hintId = useId()
 const mismatchId = useId()
+const left = ref(false)
+// said once the second entry could be the whole password, or when it is left
 const mismatch = computed(
-  () => repeat.value !== '' && !passwordsMatch(password.value, repeat.value),
+  () =>
+    repeat.value !== '' &&
+    !passwordsMatch(password.value, repeat.value) &&
+    (left.value ||
+      [...normalisePassword(repeat.value)].length >= [...normalisePassword(password.value)].length),
 )
 </script>
 
@@ -39,6 +45,7 @@ const mismatch = computed(
         :aria-invalid="mismatch"
         :aria-describedby="mismatch ? mismatchId : undefined"
         data-test="note-password-repeat"
+        @blur="left = true"
       />
     </label>
     <p :id="hintId" class="hint">{{ $t('notes.passwordMin', { count: NOTE_PASSWORD_MIN }) }}</p>

@@ -42,3 +42,21 @@ export function notePreview(body: string, maxLines = 3): string[] {
     .filter((line) => line !== '')
     .slice(0, maxLines)
 }
+
+const CACHE_MAX = 500
+const plainCache = new Map<string, string>()
+
+/**
+ * The whole text of a normal note as it reads, without its markup: what a search
+ * looks in. Remembered per body, so typing in the search box parses each note once.
+ */
+export function notePlainText(body: string): string {
+  const known = plainCache.get(body)
+  if (known !== undefined) return known
+  const out: string[] = []
+  collect(parseMarkdown(body), out)
+  const text = out.join('')
+  if (plainCache.size >= CACHE_MAX) plainCache.clear()
+  plainCache.set(body, text)
+  return text
+}

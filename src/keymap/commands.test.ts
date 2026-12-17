@@ -12,6 +12,7 @@ import { DEFAULT_KEYMAP } from './defaults'
 import { validateKeymap } from './schema'
 import { useUiStore } from '@/stores/ui'
 import { i18n } from '@/i18n'
+import { createMemoryHistory, createRouter } from 'vue-router'
 
 function deps(over: Partial<CommandDeps> = {}): CommandDeps {
   return {
@@ -98,16 +99,37 @@ describe('createCommands', () => {
 
   it('goes to the notes page', () => {
     const router = { push: vi.fn() }
-    createCommands(deps({ router })).get('nav.notes')!.run()
+    void createCommands(deps({ router })).get('nav.notes')!.run()
     expect(router.push).toHaveBeenCalledWith('/notes')
   })
 
-  it('opens the new-note dialog on the notes page', () => {
-    const router = { push: vi.fn() }
+  it('opens the new-note dialog once the notes page is reached', async () => {
+    const router = { push: vi.fn(async () => undefined) }
     const d = deps({ router })
-    createCommands(d).get('note.new')!.run()
+    await createCommands(d).get('note.new')!.run()
     expect(router.push).toHaveBeenCalledWith('/notes')
     expect(d.ui.newNoteOpen).toBe(true)
+  })
+
+  it('opens it when already on the page, but not when a guard refused the way', async () => {
+    const here = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/notes', component: {} }],
+    })
+    await here.push('/notes')
+    const onPage = deps({ router: here })
+    await createCommands(onPage).get('note.new')!.run()
+    expect(onPage.ui.newNoteOpen).toBe(true)
+
+    const guarded = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/notes', component: {} }],
+    })
+    guarded.beforeEach(() => false)
+    onPage.ui.closeNewNote() // the same store
+    const refused = deps({ router: guarded })
+    await createCommands(refused).get('note.new')!.run()
+    expect(refused.ui.newNoteOpen).toBe(false)
   })
 
   it('labels the note commands in both languages', () => {

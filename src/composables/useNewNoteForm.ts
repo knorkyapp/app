@@ -42,6 +42,8 @@ export function useNewNoteForm(scope: NewNoteScope, onCreated: (id: string) => v
   // at most one of the two: the one chosen last stays
   watch(clientId, (id) => id !== '' && (projectId.value = ''))
   watch(projectId, (id) => id !== '' && (clientId.value = ''))
+  // a note that is no longer encrypted keeps no password
+  watch(type, (kind) => kind === 'normal' && wipePassword())
 
   const project = computed(() => scope.projects.find((p) => p.id === projectId.value) ?? null)
   const client = computed(() => scope.clients.find((c) => c.id === clientId.value) ?? null)
@@ -94,8 +96,8 @@ export function useNewNoteForm(scope: NewNoteScope, onCreated: (id: string) => v
     } catch (e) {
       // the error is for the log; it names no password and no text
       log.error('could not create a note', e)
+      // the dialog's own alert says it: announcing it as well would read it twice
       failed.value = true
-      announce(t('notes.createFailed'), 'assertive')
     } finally {
       busy.value = false
     }

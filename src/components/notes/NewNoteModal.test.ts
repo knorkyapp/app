@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { createPinia, setActivePinia } from 'pinia'
+import { createPinia, getActivePinia, setActivePinia } from 'pinia'
 import { i18n } from '@/i18n'
 import { __setRepository, getRepository } from '@/storage'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
@@ -107,7 +107,7 @@ describe('NewNoteModal: the fields', () => {
     }
     expect(w.text()).toContain('The title stays readable, also without the password.')
     expect(w.text()).toContain(
-      'If you forget this password, the note is lost. Nobody can reset it, not even we.',
+      'If you forget this password, the note is lost. Nobody can reset it, not even us.',
     )
   })
 
@@ -171,6 +171,29 @@ describe('NewNoteModal: creating an encrypted note', () => {
     expect(w.text()).not.toContain('The passwords do not match.')
   })
 
+  it('keeps no password once the note is normal again', async () => {
+    const w = await open(await world())
+    await encrypted(w, 'correct horse')
+    await w.get('input[value="normal"]').setValue(true)
+    await w.get('input[value="encrypted"]').setValue(true)
+    expect((field(w, 'note-password').element as HTMLInputElement).value).toBe('')
+    expect((field(w, 'note-password-repeat').element as HTMLInputElement).value).toBe('')
+  })
+
+  it('says the passwords differ once the second could be the whole, not at the first key', async () => {
+    const w = await open(await world())
+    await w.get('input[value="encrypted"]').setValue(true)
+    await field(w, 'note-password').setValue('correct horse')
+    await field(w, 'note-password-repeat').setValue('c')
+    expect(w.find('[data-test="note-password-repeat"][aria-invalid="true"]').exists()).toBe(false)
+    expect(w.text()).not.toContain('The passwords do not match.')
+    await field(w, 'note-password-repeat').setValue('correct horsX')
+    expect(w.text()).toContain('The passwords do not match.')
+    await field(w, 'note-password-repeat').setValue('co')
+    await field(w, 'note-password-repeat').trigger('blur')
+    expect(w.text()).toContain('The passwords do not match.')
+  })
+
   it('counts characters, not UTF-16 units', async () => {
     const w = await open(await world())
     await encrypted(w, '😀'.repeat(7)) // 14 units, 7 characters
@@ -225,6 +248,8 @@ describe('NewNoteModal: creating an encrypted note', () => {
     await create(w).trigger('click')
     await flushPromises()
     expect(w.get('[data-test="note-error"]').text()).toBe('The note could not be created.')
+    // the alert says it; announcing it too would read it twice
+    expect(announce).not.toHaveBeenCalled()
     expect(w.emitted('created')).toBeUndefined()
     expect(useNotesStore().items).toHaveLength(0)
     expect(isDisabled(w)).toBe(false)
@@ -239,6 +264,30 @@ describe('NewNoteModal: creating an encrypted note', () => {
     expect(JSON.stringify(await repo.listNotes())).not.toContain('correct horse')
     expect(location.href).not.toContain('correct')
     expect(JSON.stringify(localStorage)).not.toContain('correct')
+    expect(JSON.stringify(getActivePinia()!.state.value)).not.toContain('correct horse')
+    w.unmount()
+    expect(document.body.innerHTML).not.toContain('correct horse')
+    expect(
+      [...document.querySelectorAll('input')].some((i) => i.value.includes('correct horse')),
+    ).toBe(false)
+  })
+
+  it('says why Create is off when there is no workspace', async () => {
+    const w0 = await world()
+    const w = await open(w0, '')
+    await field(w, 'note-title').setValue('Plain')
+    expect(isDisabled(w)).toBe(true)
+    const why = w.get('[data-test="note-no-workspace"]')
+    expect(why.text()).toBe('Create a workspace first, then you can add notes.')
+    expect(create(w).attributes('aria-describedby')).toBe(why.attributes('id'))
+  })
+
+  it('is told in German when there is no workspace', async () => {
+    i18n.global.locale.value = 'de'
+    const w = await open(await world(), '')
+    expect(w.get('[data-test="note-no-workspace"]').text()).toBe(
+      'Lege zuerst einen Arbeitsbereich an, dann kannst du Notizen hinzufügen.',
+    )
   })
 })
 

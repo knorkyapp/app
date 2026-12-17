@@ -1,3 +1,4 @@
+import { isNavigationFailure, NavigationFailureType } from 'vue-router'
 import type { useUiStore } from '@/stores/ui'
 import type { KnownCommands } from './schema'
 import { createLogger } from '@/utils/log'
@@ -100,8 +101,10 @@ export function createCommands(deps: CommandDeps): Map<string, Command> {
     define('shortcuts.show', () => deps.ui.openShortcuts()),
     define('task.new', () => deps.ui.openAddTask(), { enabled: () => deps.canAddTask() }),
     // the dialog lives on the notes page: go there, then open it
-    define('note.new', () => {
-      deps.router.push('/notes')
+    define('note.new', async () => {
+      const failure = await deps.router.push('/notes')
+      // already on the page is fine; a refused navigation (a guard) opens nothing
+      if (failure && !isNavigationFailure(failure, NavigationFailureType.duplicated)) return
       deps.ui.openNewNote()
     }),
     define('timer.toggle', () => deps.timerControls.toggle(), { globalCapable: true }),

@@ -950,7 +950,7 @@ const en = {
     },
     titleReadable: 'The title stays readable, also without the password.',
     passwordLost:
-      'If you forget this password, the note is lost. Nobody can reset it, not even we.',
+      'If you forget this password, the note is lost. Nobody can reset it, not even us.',
     typeFixed: 'You cannot change the type later.',
     noEncryption: 'Encrypted notes need a secure (https) connection.',
     updateApp: 'Update the app to open this note.',
@@ -980,6 +980,7 @@ const en = {
     creating: 'Creating…',
     created: 'Note “{title}” created.',
     createFailed: 'The note could not be created.',
+    noWorkspace: 'Create a workspace first, then you can add notes.',
   },
   task: {
     new: 'New task',
@@ -3189,6 +3190,7 @@ const de: typeof en = {
     creating: 'Wird erstellt…',
     created: 'Notiz „{title}“ erstellt.',
     createFailed: 'Die Notiz konnte nicht erstellt werden.',
+    noWorkspace: 'Lege zuerst einen Arbeitsbereich an, dann kannst du Notizen hinzufügen.',
   },
   task: {
     new: 'Neue Aufgabe',

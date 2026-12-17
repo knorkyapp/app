@@ -75,6 +75,17 @@ describe('NoteCard', () => {
     expect(shown).not.toContain('secret')
   })
 
+  it('is named by its title and described by the rest, not named by every text on it', () => {
+    const wrapper = show(note({ conflictOf: 'n0' }), 'ACME')
+    const link = wrapper.get('[data-test="note-card"]')
+    const title = wrapper.get('[data-test="note-card-title"]')
+    expect(link.attributes('aria-labelledby')).toBe(title.attributes('id'))
+    const rest = document.getElementById(link.attributes('aria-describedby')!)!
+    expect(rest.textContent).toContain('ACME')
+    expect(rest.textContent).toContain('Second version')
+    expect(rest.contains(title.element)).toBe(false)
+  })
+
   it('marks a second version of a note', () => {
     const wrapper = show(note({ conflictOf: 'n0' }))
     expect(wrapper.get('[data-test="note-card-conflict"]').text()).toBe('Second version')

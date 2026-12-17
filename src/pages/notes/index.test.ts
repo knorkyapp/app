@@ -167,6 +167,20 @@ describe('Notes page', () => {
     expect(m.wrapper.find('[data-test="notes-search-hint"]').exists()).toBe(false)
   })
 
+  it('ties the search hint to the search field while it is shown', async () => {
+    const m = await mountPage()
+    wrapper = m.wrapper
+    const hint = m.wrapper.get('[data-test="notes-search-hint"]')
+    expect(m.wrapper.get('[data-test="notes-search"]').attributes('aria-describedby')).toBe(
+      hint.attributes('id'),
+    )
+    useViewStore().selectWorkspace(m.w.home.id)
+    await flushPromises()
+    expect(
+      m.wrapper.get('[data-test="notes-search"]').attributes('aria-describedby'),
+    ).toBeUndefined()
+  })
+
   it('filters by client, with the notes of its projects, and by project', async () => {
     const m = await mountPage()
     wrapper = m.wrapper

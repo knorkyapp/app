@@ -44,6 +44,15 @@ describe('noteMatches', () => {
     expect(noteMatches(sealed, JSON.parse(body).data.slice(0, 10))).toBe(false)
   })
 
+  it('searches the text as it reads, not the markup or link addresses', () => {
+    const linked = note({ body: 'See the **budget** [plan](https://example.com/secret-path).' })
+    expect(noteMatches(linked, 'budget')).toBe(true)
+    expect(noteMatches(linked, 'plan')).toBe(true)
+    expect(noteMatches(linked, 'https')).toBe(false)
+    expect(noteMatches(linked, 'secret-path')).toBe(false)
+    expect(noteMatches(linked, '**')).toBe(false)
+  })
+
   it('searches only the title of a note of a type it does not know', () => {
     const odd = note({ type: 'drawing', title: 'Sketch', body: 'budget' })
     expect(noteMatches(odd, 'sketch')).toBe(true)
