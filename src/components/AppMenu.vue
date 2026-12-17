@@ -10,6 +10,7 @@ import {
 } from 'reka-ui'
 import { Menu as MenuIcon } from '@lucide/vue'
 import { isTauri } from '@/storage'
+import { saveNotesBeforeQuit } from '@/notes/quitSave'
 import AppDropdownContent from '@/components/ui/AppDropdownContent.vue'
 
 const router = useRouter()
@@ -26,6 +27,7 @@ function goSettings() {
 }
 async function quit() {
   if (!desktop) return
+  await saveNotesBeforeQuit()
   const { invoke } = await import('@tauri-apps/api/core')
   invoke('quit_app').catch(() => {})
 }

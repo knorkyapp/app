@@ -1,3 +1,4 @@
+import { saveNotesBeforeQuit } from '@/notes/quitSave'
 import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
 import { isTauri } from '@/storage'
@@ -123,6 +124,8 @@ export const useUpdateStore = defineStore('update', () => {
     if (view.value.state !== 'ready') return
     view.value = { state: 'installing' }
     try {
+      // the installer closes the app
+      await saveNotesBeforeQuit()
       await call<void>('update_install')
     } catch (e) {
       log.error('could not install the update', e)

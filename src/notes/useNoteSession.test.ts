@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { __setRepository } from '@/storage'
 import { NOTE_TEXT_MAX_BYTES } from '@/domain/notes'
 import { createNoteKey } from './crypto/noteCipher'
-import { NOTE_RETRY_MS, dropPendingBodies } from './pendingBodies'
+import { NOTE_RETRY_MS, dropPendingBodies, flushAllNotes, waitingNoteCount } from './pendingBodies'
 import { control, holdCipher, seal, unseal } from './testing/fakeNoteCipher'
 import { noteWorld, openPage, setVisibility } from './testing/noteHarness'
 import { NOTE_SAVE_DELAY_MS, NOTE_SAVE_MAX_WAIT_MS } from './useNoteSession'
@@ -435,6 +435,38 @@ describe('an open note', () => {
       await vi.advanceTimersByTimeAsync(NOTE_RETRY_MS)
       expect(w.saves).toHaveLength(1)
       expect(vi.getTimerCount()).toBe(0)
+    })
+  })
+
+  describe('saving everything before quitting or signing out', () => {
+    it('saves every open note and keeps it open, the encrypted one encrypted', async () => {
+      const sealed = await openEncrypted()
+      const normal = await openNormal()
+      sealed.session.text.value = 'secret typed'
+      normal.session.text.value = 'plain typed'
+      await flushAllNotes()
+      expect(unseal(stored(sealed.note.id).body).text).toBe('secret typed')
+      expect(stored(normal.note.id).body).toBe('plain typed')
+      expect(sealed.session.state.value).toBe('open')
+      expect(sealed.session.text.value).toBe('secret typed')
+      await flushAllNotes()
+      expect(w.saves).toHaveLength(2)
+    })
+
+    it('tries a waiting body once more at once, and counts what still waits', async () => {
+      const first = await openNormal()
+      w.world.failing = true
+      first.session.text.value = 'kept'
+      first.leave()
+      await settle()
+      expect(waitingNoteCount()).toBe(1)
+      await flushAllNotes()
+      expect(w.saves).toHaveLength(2)
+      expect(waitingNoteCount()).toBe(1)
+      w.world.failing = false
+      await flushAllNotes()
+      expect(stored(first.note.id).body).toBe('kept')
+      expect(waitingNoteCount()).toBe(0)
     })
   })
 

@@ -17,6 +17,7 @@ import {
   keepBody,
   newestPlain,
   newestWaiting,
+  registerOpenNote,
   settled,
   storedVersion,
   type NoteVersion,
@@ -236,7 +237,11 @@ export function useNoteSession(note: Ref<Note | null>) {
   usePageHidden(() => {
     if (!encrypted.value) handOver()
   })
-  onScopeDispose(close)
+  const unregister = registerOpenNote(handOver)
+  onScopeDispose(() => {
+    unregister()
+    close()
+  })
 
   return {
     state: readonly(state),

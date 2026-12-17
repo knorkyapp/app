@@ -41,6 +41,8 @@ interface Line {
 }
 
 const lines = shallowReactive(new Map<string, Line>())
+/** Each open session's hand-over of its changed text. */
+const openNotes = new Set<() => void>()
 
 /** What an error is, without its message: that could quote a statement's values. */
 export function errorKind(e: unknown): string {
@@ -125,6 +127,36 @@ export function keepBody(
   line.sealFailed = false
   if (!line.saving) start(id, line)
   return version
+}
+
+/** Lets `flushAllNotes` ask an open session for its changed text; returns the way out. */
+export function registerOpenNote(handOver: () => void): () => void {
+  openNotes.add(handOver)
+  return () => openNotes.delete(handOver)
+}
+
+/**
+ * Before quitting or signing out: every open session hands over its changed
+ * text (encrypted, without locking), and every waiting body is tried once
+ * more, at once. Resolves when those saves are over; never rejects.
+ */
+export async function flushAllNotes(): Promise<void> {
+  for (const handOver of openNotes) {
+    try {
+      handOver()
+    } catch (e) {
+      log.error('could not hand over a note', errorKind(e))
+    }
+  }
+  for (const [id, line] of lines) {
+    if (!line.saving && line.waiting.length > 0) start(id, line)
+  }
+  await Promise.all([...lines.keys()].map(settled))
+}
+
+/** How many notes have a body that is not stored yet. */
+export function waitingNoteCount(): number {
+  return [...lines.values()].filter((line) => line.waiting.length > 0).length
 }
 
 /** Forgets every waiting body: the data they belong to was wiped here. */

@@ -14,6 +14,11 @@ vi.mock('@tauri-apps/api/event', () => ({
 }))
 let desktop = true
 vi.mock('@/storage', () => ({ isTauri: () => desktop }))
+const notes = vi.hoisted(() => ({ saved: () => {}, waiting: false }))
+vi.mock('@/notes/quitSave', () => ({
+  saveNotesBeforeQuit: () =>
+    notes.waiting ? new Promise<void>((resolve) => (notes.saved = resolve)) : Promise.resolve(),
+}))
 
 import { useSettingsStore } from '@/stores/settings'
 import { useUpdateStore, UPDATE_CHECK_INTERVAL_MS, FOCUS_CHECK_GAP_MS } from './update'
@@ -124,6 +129,23 @@ describe('update store', () => {
     await store.start()
     await Promise.all([store.install(), store.install()])
     expect(invoke.mock.calls.filter(([c]) => c === 'update_install')).toHaveLength(1)
+  })
+
+  it('saves the open notes before the installer closes the app', async () => {
+    backend({
+      update_status: () => ({ currentVersion: '0.1.0', enabled: true, view: READY }),
+      update_check: () => READY,
+    })
+    const store = useUpdateStore()
+    await store.start()
+    notes.waiting = true
+    const installing = store.install()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(count('update_install')).toBe(0)
+    notes.saved()
+    await installing
+    notes.waiting = false
+    expect(count('update_install')).toBe(1)
   })
 
   it('install does nothing unless an update is ready', async () => {

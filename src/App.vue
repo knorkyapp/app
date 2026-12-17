@@ -22,6 +22,7 @@ import { useDesktopTaskbar } from '@/composables/useDesktopTaskbar'
 import { useFirstSyncGate } from '@/composables/useFirstSyncGate'
 import { useSidebarWidth } from '@/composables/useSidebarWidth'
 import { useIsPhone } from '@/composables/useIsPhone'
+import { useSaveNotesOnQuit } from '@/notes/quitSave'
 import { useTrayIndicator } from '@/composables/useTrayIndicator'
 import { useTabIndicator } from '@/composables/useTabIndicator'
 import { useTrayLabels } from '@/composables/useTrayLabels'
@@ -98,6 +99,7 @@ const { demo, welcomeOpen } = useDemoMode()
 // Running indicator badge on the taskbar overlay and the system tray, or on
 // the browser tab's title and icon.
 useTrayIndicator()
+useSaveNotesOnQuit()
 useTabIndicator()
 useTrayLabels()
 // One system message for a timer that has run for a very long time.

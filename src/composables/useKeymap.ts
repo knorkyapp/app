@@ -1,3 +1,4 @@
+import { saveNotesBeforeQuit } from '@/notes/quitSave'
 import { onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { isTauri } from '@/storage'
@@ -57,6 +58,7 @@ export function useCommandRegistry(): {
     },
     quit: async () => {
       if (!desktop) return
+      await saveNotesBeforeQuit()
       const { invoke } = await import('@tauri-apps/api/core')
       await invoke('quit_app').catch(() => {})
     },

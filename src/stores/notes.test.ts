@@ -43,6 +43,29 @@ async function setup() {
 describe('the notes store', () => {
   beforeEach(() => setActivePinia(createPinia()))
 
+  it('two loads that finish in the opposite order leave the newer list', async () => {
+    const { repo, note } = await setup()
+    const notes = useNotesStore()
+    const list = repo.listNotes.bind(repo)
+    const answers: (() => void)[] = []
+    repo.listNotes = async () => {
+      const rows = await list()
+      await new Promise<void>((resolve) => answers.push(resolve))
+      return rows
+    }
+    const older = notes.load()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    await repo.createNote(note())
+    const newer = notes.load()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    answers[1]()
+    await newer
+    answers[0]()
+    await older
+    expect(notes.items).toHaveLength(1)
+    expect(notes.loaded).toBe(true)
+  })
+
   it('is not loaded until it has read, and then lists what is stored', async () => {
     const { repo, note } = await setup()
     await repo.createNote(note())

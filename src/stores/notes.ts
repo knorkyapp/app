@@ -18,15 +18,22 @@ export const useNotesStore = defineStore('notes', () => {
   const loaded = ref(false)
   const failed = ref(false)
 
+  // Loads can finish out of order: only the one started last is kept.
+  let latestLoad = 0
+
   async function load(): Promise<void> {
+    const mine = ++latestLoad
     try {
-      items.value = await (await getRepository()).listNotes()
+      const list = await (await getRepository()).listNotes()
+      if (mine !== latestLoad) return
+      items.value = list
       failed.value = false
     } catch (e) {
+      if (mine !== latestLoad) return
       log.error('could not read the notes', e)
       failed.value = true
     } finally {
-      loaded.value = true
+      if (mine === latestLoad) loaded.value = true
     }
   }
 

@@ -34,7 +34,12 @@ vi.mock('@/storage', () => ({
 }))
 
 const dropPendingBodies = vi.hoisted(() => vi.fn())
-vi.mock('@/notes/pendingBodies', () => ({ dropPendingBodies }))
+const notesWorld = vi.hoisted(() => ({ waiting: 0 }))
+vi.mock('@/notes/pendingBodies', () => ({
+  dropPendingBodies,
+  flushAllNotes: async () => void calls.push({ cmd: 'flush notes' }),
+  waitingNoteCount: () => notesWorld.waiting,
+}))
 
 const HOSTED = {
   loginUrl: 'https://auth.example.com',
@@ -110,6 +115,7 @@ describe('account store', () => {
   beforeEach(() => {
     reload = vi.fn()
     dropPendingBodies.mockClear()
+    notesWorld.waiting = 0
     Object.defineProperty(window, 'location', { configurable: true, value: { reload } })
     setActivePinia(createPinia())
     // A device that already syncs: sign-in just connects. Tests of the
@@ -933,6 +939,39 @@ describe('account store', () => {
       expect(cmds.indexOf('sync_disable')).toBeGreaterThan(-1)
       expect(cmds.indexOf('sync_disable')).toBeLessThan(cmds.indexOf('auth_sign_out'))
       expect(calls.find((c) => c.cmd === 'sync_disable')?.args).toEqual({ force: false })
+      expect(account.signedIn).toBe(false)
+    })
+
+    it('saves open notes first, so the guard sees their text', async () => {
+      answers.auth_status = SIGNED_IN
+      answers.sync_disable = () => {
+        throw 'PENDING:1'
+      }
+      const account = await freshStore()
+      await account.load()
+
+      await account.signOut()
+
+      const cmds = calls.map((c) => c.cmd)
+      expect(cmds.indexOf('flush notes')).toBeGreaterThan(-1)
+      expect(cmds.indexOf('flush notes')).toBeLessThan(cmds.indexOf('sync_disable'))
+      expect(account.signOutPending).toBe(1)
+    })
+
+    it('counts note texts that could not be saved as waiting changes', async () => {
+      answers.auth_status = SIGNED_IN
+      answers.auth_sign_out = null
+      notesWorld.waiting = 2
+      const account = await freshStore()
+      await account.load()
+
+      await account.signOut()
+
+      expect(account.signOutPending).toBe(2)
+      expect(account.signedIn).toBe(true)
+      expect(calls.some((c) => c.cmd === 'sync_disable')).toBe(false)
+
+      await account.signOut(true)
       expect(account.signedIn).toBe(false)
     })
 

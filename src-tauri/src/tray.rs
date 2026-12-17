@@ -1,9 +1,10 @@
-use std::sync::Mutex;
+use std::sync::{mpsc, Mutex};
+use std::time::Duration;
 
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{App, AppHandle, Manager, Wry};
+use tauri::{App, AppHandle, Emitter, Manager, Wry};
 
 /// Stable id so we can update the tray icon/tooltip later (see `set_running`).
 const TRAY_ID: &str = "main-tray";
@@ -20,12 +21,79 @@ fn tracking_tooltip(tracking: &str) -> String {
     format!("{} — {tracking}", crate::identity::APP_NAME)
 }
 
-/// Quit, from the tray or the app menu: a downloaded update installs now
-/// (the installer closes the app); otherwise the app exits.
+/// Sent to the window before quitting, so it saves the open notes first
+/// (`src/notes/quitSave.ts`); it answers with `notes_saved_for_quit`.
+const APP_QUIT_REQUESTED: &str = "app-quit-requested";
+/// The longest a quit waits for that answer.
+const QUIT_WAIT: Duration = Duration::from_secs(3);
+
+/// A quit waiting for the window's answer, if one is.
+#[derive(Default)]
+pub struct QuitWait(Mutex<Option<mpsc::Sender<()>>>);
+
+impl QuitWait {
+    /// Starts a wait; `None` while another quit already waits.
+    fn begin(&self) -> Option<mpsc::Receiver<()>> {
+        let mut slot = self.0.lock().unwrap();
+        if slot.is_some() {
+            return None;
+        }
+        let (answer, answered) = mpsc::channel();
+        *slot = Some(answer);
+        Some(answered)
+    }
+
+    /// The window's answer ends the wait, if one runs.
+    fn answer(&self) {
+        if let Some(answer) = self.0.lock().unwrap().take() {
+            let _ = answer.send(());
+        }
+    }
+
+    fn end(&self) {
+        self.0.lock().unwrap().take();
+    }
+}
+
+/// Quit, from the tray or the app menu. The window saves its open notes
+/// first: it is asked, and the app quits once it answers or after
+/// `QUIT_WAIT`, waiting on a thread of its own, never on the event loop.
+/// Without a window it quits at once.
 pub fn quit(app: &AppHandle) {
+    let Some(window) = app.get_webview_window("main") else {
+        return quit_now(app);
+    };
+    let wait = app.state::<QuitWait>();
+    let Some(answered) = wait.begin() else {
+        return; // a quit is already on its way
+    };
+    if let Err(e) = window.emit(APP_QUIT_REQUESTED, ()) {
+        log::warn!("quit: could not ask the window to save: {e}");
+        wait.end();
+        return quit_now(app);
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        if answered.recv_timeout(QUIT_WAIT).is_err() {
+            log::warn!("quit: the window did not answer in time; quitting anyway");
+        }
+        app.state::<QuitWait>().end();
+        quit_now(&app);
+    });
+}
+
+/// A downloaded update installs now (the installer closes the app);
+/// otherwise the app exits.
+fn quit_now(app: &AppHandle) {
     if !crate::update::install_if_ready(app) {
         app.exit(0);
     }
+}
+
+/// The window's answer to `APP_QUIT_REQUESTED`: its notes are saved.
+#[tauri::command]
+pub fn notes_saved_for_quit(wait: tauri::State<'_, QuitWait>) {
+    wait.answer();
 }
 
 #[tauri::command]
@@ -53,6 +121,7 @@ pub fn setup(app: &App) -> tauri::Result<()> {
     )?;
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&show, &quit])?;
+    app.manage(QuitWait::default());
     app.manage(TrayText {
         show: show.clone(),
         quit: quit.clone(),
@@ -151,6 +220,27 @@ fn composite_badge(base: &Image<'_>, badge: &[u8], bsize: u32) -> Image<'static>
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_quit_waits_for_the_answer_and_only_one_waits() {
+        let wait = super::QuitWait::default();
+        let answered = wait.begin().expect("the first quit waits");
+        assert!(wait.begin().is_none(), "a second quit does not wait again");
+        wait.answer();
+        assert!(answered.try_recv().is_ok());
+        assert!(wait.begin().is_some(), "the answer ended the wait");
+    }
+
+    #[test]
+    fn without_an_answer_the_wait_ends_by_time_and_a_late_answer_is_harmless() {
+        let wait = super::QuitWait::default();
+        let answered = wait.begin().unwrap();
+        let waited = answered.recv_timeout(std::time::Duration::from_millis(20));
+        assert!(waited.is_err());
+        wait.end();
+        wait.answer();
+        assert!(wait.begin().is_some());
+    }
+
     use super::*;
 
     #[test]

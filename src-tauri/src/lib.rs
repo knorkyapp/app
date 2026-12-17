@@ -1151,6 +1151,7 @@ pub fn run() {
             commands::set_overlay_badge,
             commands::set_tray_running,
             commands::quit_app,
+            tray::notes_saved_for_quit,
             tray::set_tray_labels,
             commands::open_emoji_picker,
             commands::thumbbar_update,
