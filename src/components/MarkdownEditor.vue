@@ -93,13 +93,17 @@ function onBeforeInput(event: Event) {
 
 async function onInput(event: Event) {
   const el = event.target as HTMLTextAreaElement
+  // used once: an input without a `beforeinput` before it (some IMEs) keeps the browser's caret
+  const before = caret
+  caret = null
   value.value = el.value
   autoGrow(el)
   // An owner that refuses the text keeps its own: show that, not what was typed.
   await nextTick()
   if (area.value === el && el.value !== value.value) {
+    const own: [number, number] = [el.selectionStart, el.selectionEnd]
     el.value = value.value
-    const [start, end] = caret ?? [el.value.length, el.value.length]
+    const [start, end] = before ?? own
     el.setSelectionRange(Math.min(start, el.value.length), Math.min(end, el.value.length))
     autoGrow(el)
   }

@@ -250,10 +250,12 @@ describe('the note page', () => {
       const repo = await getRepository()
       vi.spyOn(repo, 'updateNote').mockRejectedValue(new Error('refused'))
       vi.spyOn(console, 'error').mockImplementation(() => {})
+      get<HTMLSelectElement>('note-project').focus()
       type(get<HTMLSelectElement>('note-project'), w.site.id)
       await vi.waitFor(() => expect(find('note-meta-error')).not.toBeNull())
       await settle()
       expect(get<HTMLSelectElement>('note-project').value).toBe('')
+      expect(document.activeElement).toBe(get('note-project'))
     })
 
     it('has nothing axe finds wrong', async () => {

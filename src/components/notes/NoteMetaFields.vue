@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { toRef } from 'vue'
+import { nextTick, toRef, useTemplateRef, watch } from 'vue'
 import { NOTE_TITLE_MAX, type Note } from '@/domain/notes'
 import type { Client, Project } from '@/domain/types'
 import { useNoteMeta } from '@/composables/useNoteMeta'
@@ -12,6 +12,21 @@ const meta = useNoteMeta(toRef(props, 'note'), {
   clients: toRef(props, 'clients'),
   projects: toRef(props, 'projects'),
 })
+
+// A refused change remounts the day and place fields (they show what is
+// stored again); the focus goes back to the one that had it.
+const row = useTemplateRef<HTMLElement>('row')
+let focused = ''
+watch(meta.refused, async () => {
+  await nextTick()
+  if (focused && (!document.activeElement || document.activeElement === document.body)) {
+    row.value?.querySelector<HTMLElement>(`[data-test="${focused}"]`)?.focus()
+  }
+})
+
+function rememberFocus(event: FocusEvent): void {
+  focused = (event.target as HTMLElement).dataset.test ?? ''
+}
 
 function inputValue(event: Event): string {
   return (event.target as HTMLInputElement | HTMLSelectElement).value
@@ -36,7 +51,7 @@ function inputValue(event: Event): string {
         @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"
       />
     </label>
-    <div class="row">
+    <div ref="row" class="row" @focusin="rememberFocus">
       <label class="field">
         <span class="lbl">{{ $t('notes.noteDate') }}</span>
         <input

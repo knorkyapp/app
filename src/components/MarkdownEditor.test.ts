@@ -185,5 +185,13 @@ describe('MarkdownEditor', () => {
     await flushPromises()
     expect(el.value).toBe('kept')
     expect([el.selectionStart, el.selectionEnd]).toEqual([2, 3])
+
+    // the next input comes without a `beforeinput`: the old caret is not used again
+    el.value = 'kept and refused again'
+    el.setSelectionRange(1, 1)
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+    await flushPromises()
+    expect(el.value).toBe('kept')
+    expect([el.selectionStart, el.selectionEnd]).toEqual([1, 1])
   })
 })

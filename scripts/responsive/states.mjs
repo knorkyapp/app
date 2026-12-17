@@ -6,6 +6,8 @@
 // value that opens it. Find them in the template's `v-if`.
 // A `{ wait: ms }` among the settings pauses, for a component whose own
 // loading would otherwise overwrite what was set.
+// `{ click: selector }`, `{ fill: selector, value }` and `{ waitFor: selector }` drive the
+// page like a person, for a state only the app's own flow reaches.
 
 const minutesAgo = (m) => new Date(Date.now() - m * 60_000).toISOString()
 
@@ -86,6 +88,19 @@ const NOTE_PAGE_ITEMS = [
     conflictOf: 'n1',
   }),
   noteRow({ id: 'n4', type: 'drawing', title: 'A note from a newer app', body: '' }),
+]
+
+/** Makes an encrypted note in the new-note dialog; its page opens with the note unlocked. */
+const MAKE_ENCRYPTED_NOTE = [
+  { wait: 800 },
+  { click: '[data-test="notes-new"]' },
+  { waitFor: '[data-test="new-note-modal"]' },
+  { click: 'input[value="encrypted"]' },
+  { fill: '[data-test="note-title"]', value: 'Passwords for the hosting account of the agency' },
+  { fill: '[data-test="note-password"]', value: 'correct horse' },
+  { fill: '[data-test="note-password-repeat"]', value: 'correct horse' },
+  { click: '[data-test="note-create"]' },
+  { waitFor: '[data-test="note-lock"]' },
 ]
 
 const SHARE = 'ClientShareCard.vue'
@@ -596,6 +611,26 @@ export const STATES = [
       },
     ],
     reset: [{ target: 'store:notes', key: 'items', value: [] }],
+  },
+  {
+    // An open encrypted note is reached the way a person does: the new-note
+    // dialog makes it with a password and hands its key to the page.
+    name: 'note: open, encrypted',
+    route: '/notes',
+    set: [...MAKE_ENCRYPTED_NOTE, { waitFor: '[data-test="note-lock"]' }],
+    reset: [],
+  },
+  {
+    name: 'note: change password',
+    route: '/notes',
+    set: [
+      ...MAKE_ENCRYPTED_NOTE,
+      { click: '[data-test="note-change-password"]' },
+      { waitFor: '[data-test="change-password-modal"]' },
+      { fill: '[data-test="note-password"]', value: 'another password' },
+      { fill: '[data-test="note-password-repeat"]', value: 'another passwor' },
+    ],
+    reset: [],
   },
   {
     name: 'new note',

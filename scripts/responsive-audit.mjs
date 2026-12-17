@@ -193,6 +193,20 @@ async function auditStates(context, page, width, states) {
         await page.waitForTimeout(s.wait)
         continue
       }
+      // `{ click }`, `{ fill, value }`, `{ waitFor }`: drive the page like a person, for a
+      // state that has to be reached through the app (an open encrypted note)
+      if (s.click || s.fill || s.waitFor) {
+        const selector = s.click ?? s.fill ?? s.waitFor
+        try {
+          const target = page.locator(selector).first()
+          if (s.waitFor) await target.waitFor({ timeout: 90_000 })
+          else if (s.fill) await target.fill(s.value)
+          else await target.click({ force: true })
+        } catch (e) {
+          refused.push(`${selector}: ${e.message.split('\n')[0]}`)
+        }
+        continue
+      }
       const result = await page.evaluate(setState, s)
       if (result !== 'ok') refused.push(result)
     }
