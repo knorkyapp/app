@@ -2,6 +2,7 @@ import { beginSignIn, completeSignIn, refreshSession, signOut } from '@/auth/flo
 import { AuthError } from '@/auth/errors'
 import { viewOf } from '@/auth/session'
 import { LogtoTokens } from '@/auth/tokens'
+import { dropPendingBodies } from '@/notes/pendingBodies'
 import { offView, type SyncStatusView } from '@/sync/status'
 import { wipeData } from '@/sync/wipe'
 import {
@@ -100,6 +101,7 @@ export function createWebSyncBackend(): SyncBackend {
         // Signed out, the web app keeps nothing of the account in this
         // browser: anyone using it next must not find it here.
         await rt.db.writeTransaction((tx) => wipeData(tx, true))
+        dropPendingBodies()
         await rt.db.disconnectAndClear()
       }
       // Back to the signed-out app, which runs in memory.

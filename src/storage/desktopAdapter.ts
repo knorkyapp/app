@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
+import { dropPendingBodies } from '@/notes/pendingBodies'
 import type { Repository } from './Repository'
 import { createSqlAdapter } from './sql/sqlAdapter'
 import { createTauriExecutor } from './sql/tauriExecutor'
@@ -15,7 +16,10 @@ import { createTauriExecutor } from './sql/tauriExecutor'
  */
 export function createDesktopAdapter(): Repository {
   return createSqlAdapter(createTauriExecutor(), {
-    wipeAllData: () => invoke('wipe_all_data'),
+    wipeAllData: async () => {
+      await invoke('wipe_all_data')
+      dropPendingBodies()
+    },
     rebuildDatabase: (force = false) => invoke('rebuild_database', { force }),
   })
 }

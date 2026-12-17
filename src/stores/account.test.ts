@@ -33,6 +33,9 @@ vi.mock('@/storage', () => ({
   },
 }))
 
+const dropPendingBodies = vi.hoisted(() => vi.fn())
+vi.mock('@/notes/pendingBodies', () => ({ dropPendingBodies }))
+
 const HOSTED = {
   loginUrl: 'https://auth.example.com',
   clientId: 'hosted-app',
@@ -106,6 +109,7 @@ describe('account store', () => {
 
   beforeEach(() => {
     reload = vi.fn()
+    dropPendingBodies.mockClear()
     Object.defineProperty(window, 'location', { configurable: true, value: { reload } })
     setActivePinia(createPinia())
     // A device that already syncs: sign-in just connects. Tests of the
@@ -680,6 +684,7 @@ describe('account store', () => {
         await account.signIn()
 
         expect(enableCalls()).toEqual(['discard'])
+        expect(dropPendingBodies).toHaveBeenCalledOnce()
         expect(reload).toHaveBeenCalledOnce()
       })
 
@@ -708,6 +713,7 @@ describe('account store', () => {
 
         await account.answerFirstRun('discard')
 
+        expect(dropPendingBodies).not.toHaveBeenCalled()
         expect(reload).not.toHaveBeenCalled()
         expect(account.error).toContain('could not be reached')
       })

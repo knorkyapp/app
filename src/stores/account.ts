@@ -7,6 +7,7 @@ import { pendingCount } from '@/utils/syncErrors'
 import { useSyncStore, type Prepared } from './sync'
 import { usePlanStore } from './plan'
 import { settingKey } from '@/config/app'
+import { dropPendingBodies } from '@/notes/pendingBodies'
 import type { FirstScreen } from '@/auth/oidc'
 
 const MODE_KEY = settingKey('sync.mode')
@@ -391,7 +392,11 @@ export const useAccountStore = defineStore('account', () => {
       await plan.dropBlockedUpload()
     }
     await useSyncStore().enable(choice)
-    if (choice === 'discard') window.location.reload()
+    if (choice === 'discard') {
+      // the notes they belong to went with the local rows
+      dropPendingBodies()
+      window.location.reload()
+    }
   }
 
   /** Settings' *Turn on sync*, for a signed-in device whose sync is off —
