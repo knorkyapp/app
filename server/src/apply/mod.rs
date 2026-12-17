@@ -1,11 +1,14 @@
 //! Applying one uploaded op inside its own savepoint: validate → lock and
-//! read the current row → the conflict rules → the parent check → the
-//! account's limits → write → log → cascade. A failure rolls back to the savepoint and is logged
-//! `rejected`, so one bad op never takes the rest of its batch down with it:
-//! a batch that always fails would stop the device downloading for good.
+//! read the current row → a note's own checks → the conflict rules → the
+//! parent check → the account's limits → write → log → cascade. A failure
+//! rolls back to the savepoint and is logged `rejected`, so one bad op never
+//! takes the rest of its batch down with it: a batch that always fails would
+//! stop the device downloading for good.
 
 pub mod cascade;
 pub(crate) mod failure;
+pub mod note_envelope;
+pub mod notes;
 pub mod parents;
 pub mod rules;
 pub mod task_types;
@@ -113,7 +116,7 @@ pub async fn apply_op(
                 row_id: &op.id,
                 operation: &op.op,
                 status: Status::Rejected,
-                changed: &op.data,
+                changed: &notes::loggable(&op.table, &op.data),
                 previous: None,
             };
             changelog::record_rejected(conn, ctx, &entry).await?;
@@ -124,8 +127,8 @@ pub async fn apply_op(
     }
 }
 
-/// validate → lock → rules → parents → limits → write → log → cascade, all
-/// inside the savepoint.
+/// validate → lock → notes → rules → parents → limits → write → log →
+/// cascade, all inside the savepoint.
 async fn run(
     conn: &mut PgConnection,
     ctx: &OpContext<'_>,
@@ -134,6 +137,12 @@ async fn run(
     let valid = validate::validate(ctx.columns, op)
         .map_err(|reason| Failure::Rejected { code: 400, reason })?;
     let current = write::lock_current(conn, ctx.user_id, &valid).await?;
+    if let Some((code, reason)) = notes::refusal(&valid, current.as_ref()) {
+        return Err(Failure::Rejected {
+            code,
+            reason: reason.to_string(),
+        });
+    }
 
     let (adjusted, inherited_deleted_at) =
         match rules::adjust(conn, ctx, valid, current.as_ref()).await? {
@@ -141,7 +150,7 @@ async fn run(
                 op,
                 inherited_deleted_at,
             } => (op, inherited_deleted_at),
-            Adjusted::Ignore(reason) => return ignored(conn, ctx, op, reason).await,
+            Adjusted::Ignore(reason) => return ignored(conn, ctx, op, &op.data, reason).await,
         };
     let deletes_task = adjusted.kind == OpKind::Delete && adjusted.table == "tasks";
     if deletes_task && cascade::has_running_entry(conn, ctx.user_id, &adjusted.id).await? {
@@ -205,7 +214,12 @@ async fn run(
             }
             Ok(OpResult::Applied)
         }
-        WriteOutcome::NoSuchRow => ignored(conn, ctx, op, "no such row".to_string()).await,
+        WriteOutcome::NoSuchRow => {
+            // Without a stored note nobody can tell whether its text had to
+            // be encrypted, so none of it is logged.
+            let changed = notes::loggable(&op.table, &op.data);
+            ignored(conn, ctx, op, &changed, "no such row".to_string()).await
+        }
         WriteOutcome::OwnedByAnotherUser => Err(Failure::Rejected {
             code: 403,
             reason: "the row belongs to another user".to_string(),
@@ -223,13 +237,18 @@ async fn log_applied(
     if changelog::is_heartbeat_only(applied, current) {
         return Ok(());
     }
+    let changed = match applied.kind {
+        // A DELETE's data is never checked, so a note's may hold its text.
+        OpKind::Delete => notes::loggable(applied.table, &op.data),
+        OpKind::Put | OpKind::Patch => changelog::changed_as_applied(&op.data, applied),
+    };
     let entry = Entry {
         op_id: op.op_id,
         table: applied.table,
         row_id: &applied.id,
         operation: applied.kind.as_str(),
         status: Status::Applied,
-        changed: &changelog::changed_as_applied(&op.data, applied),
+        changed: &changed,
         previous: changelog::previous(applied, current),
     };
     changelog::record(conn, ctx, &entry).await
@@ -239,6 +258,7 @@ async fn ignored(
     conn: &mut PgConnection,
     ctx: &OpContext<'_>,
     op: &UploadOp,
+    changed: &Value,
     reason: String,
 ) -> Result<OpResult, Failure> {
     let entry = Entry {
@@ -247,7 +267,7 @@ async fn ignored(
         row_id: &op.id,
         operation: &op.op,
         status: Status::Ignored,
-        changed: &op.data,
+        changed,
         previous: None,
     };
     changelog::record(conn, ctx, &entry).await?;

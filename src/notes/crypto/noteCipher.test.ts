@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { argon2id } from 'hash-wasm'
 import { describe, expect, it } from 'vitest'
+import serverFixture from '../../../server/tests/fixtures/note_envelope.json'
 import { NOTE_TEXT_MAX_BYTES } from '../../domain/notes'
 import { parseEnvelope, serialiseEnvelope } from './envelope'
 import {
@@ -23,6 +24,11 @@ describe('noteCipher', () => {
     )
     expect((await openNote('correct horse', body)).text).toBe('Gr\u00fc\u00dfe \u{1F44B}')
     await expect(openNote('correct horsf', body)).rejects.toBeInstanceOf(WrongNotePassword)
+  })
+
+  it('opens the note the server tests store', async () => {
+    const { password, text, body } = serverFixture
+    expect((await openNote(password, body)).text).toBe(text)
   })
 
   it('never repeats a nonce or shows the text', async () => {

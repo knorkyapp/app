@@ -230,7 +230,7 @@ mod tests {
         let (_dir, opened) = open_db().await;
         let conn = opened.db.writer().await.unwrap();
 
-        // One row in every one of the thirteen synced tables: a workspace, a
+        // One row in every one of the nineteen synced tables: a workspace, a
         // client with a goal, a project, a task carrying a tag and a link, a
         // finished time entry, a saved view, an invoice export, a break, a
         // changed working day.

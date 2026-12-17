@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
+import cases from '../../../server/tests/fixtures/note_envelope_cases.json'
 import { parseEnvelope, serialiseEnvelope, type NoteEnvelope } from './envelope'
 
 const bytes = (length: number, fill = 0) =>
@@ -77,5 +78,14 @@ describe('envelope', () => {
   it('accepts the range ends', () => {
     expect(parseEnvelope(withKdf({ memoryKiB: 8192, passes: 1, lanes: 1 }))).not.toBeNull()
     expect(parseEnvelope(withKdf({ memoryKiB: 262144, passes: 10, lanes: 4 }))).not.toBeNull()
+  })
+
+  // The server runs the same list (server/src/apply/note_envelope.rs).
+  it.each(cases.accept)('takes, as the server does, $name', ({ body }) => {
+    expect(parseEnvelope(body)).not.toBeNull()
+  })
+
+  it.each(cases.refuse)('refuses, as the server does, $name', ({ body }) => {
+    expect(parseEnvelope(body)).toBeNull()
   })
 })
