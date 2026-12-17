@@ -373,8 +373,40 @@ async fn a_deleted_copy_is_not_written_again() {
     assert_eq!(copies[1]["deleted_at"], Value::Null);
 }
 
+impl Notes {
+    /// B moved the note to `project`, which is deleted or under something
+    /// deleted, and saved `b1`: first in a back-fill the server ignores as
+    /// older, then in a patch that deletes the note. Both leave one visible
+    /// copy where the note was.
+    async fn assert_copy_stays_behind(&self, project: &str) {
+        let moved = json!({ "client_id": null, "project_id": project });
+        let mut old = self.backfill(1, "b1", "r0", EARLIER);
+        old["data"] = with(old["data"].take(), moved.clone());
+        self.send(&self.b, old, ignored("server copy is newer"))
+            .await;
+        self.assert_kept("b1", "a1").await;
+        assert_eq!(self.note().await["deleted_at"], Value::Null);
+
+        let data = with(save("c1", "r0"), moved);
+        self.b_sends(2, data, applied()).await;
+        let note = self.note().await;
+        assert_eq!(note["project_id"], project);
+        assert_eq!(note["deleted_at"], DELETED_AT, "the note goes with it");
+
+        let copies = self.copies().await;
+        assert_eq!(copies.len(), 2, "{copies:?}");
+        for (copy, rev) in copies.iter().zip(["b1", "c1"]) {
+            assert_eq!(copy["body"], text_of(rev));
+            assert_eq!(copy["deleted_at"], Value::Null);
+            assert_eq!(copy["workspace_id"], self.a.workspace);
+            assert_eq!(copy["client_id"], self.client);
+            assert_eq!(copy["project_id"], Value::Null);
+        }
+    }
+}
+
 #[tokio::test]
-async fn a_copy_under_a_deleted_project_is_written_deleted() {
+async fn a_copy_whose_new_project_was_deleted_stays_where_the_note_was() {
     let n = Notes::after_a1().await;
     let project = new_id("project");
     let made = project_put(4, &project, &n.a.workspace, None);
@@ -382,13 +414,27 @@ async fn a_copy_under_a_deleted_project_is_written_deleted() {
     n.send(&n.a, soft_delete(5, "projects", &project), applied())
         .await;
 
-    let moved = json!({ "client_id": null, "project_id": project });
-    n.b_sends(1, with(save("b1", "r0"), moved), applied()).await;
+    n.assert_copy_stays_behind(&project).await;
+}
 
-    let copy = n.only_copy().await;
-    assert_eq!(copy["project_id"], project);
-    assert_eq!(copy["deleted_at"], DELETED_AT);
-    assert_eq!(n.note().await["deleted_at"], DELETED_AT);
+/// The project itself was restored, so only its client is deleted.
+#[tokio::test]
+async fn a_copy_whose_new_projects_client_was_deleted_stays_where_the_note_was() {
+    let n = Notes::after_a1().await;
+    let (client, project) = (new_id("client"), new_id("project"));
+    let restored = patch(7, "projects", &project, json!({ "deleted_at": null }));
+    for op in [
+        client_put(4, &client, &n.a.workspace),
+        project_put(5, &project, &n.a.workspace, Some(&client)),
+        soft_delete(6, "clients", &client),
+        with_metadata(restored, "restore"),
+    ] {
+        n.send(&n.a, op, applied()).await;
+    }
+    let project_row = n.h.row("projects", &project).await.unwrap();
+    assert_eq!(project_row["deleted_at"], Value::Null);
+
+    n.assert_copy_stays_behind(&project).await;
 }
 
 #[tokio::test]

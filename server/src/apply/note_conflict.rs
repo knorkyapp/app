@@ -16,7 +16,7 @@ use sqlx::PgConnection;
 
 use super::failure::Failure;
 use super::notes::{sent, NOTES};
-use super::validate::{self, OpKind, TypedValue, ValidOp};
+use super::validate::{self, OpKind, ValidOp};
 use super::write::{self, CurrentRow, WriteOutcome};
 use super::{cascade, parents, rules, OpContext, UploadOp};
 use crate::changelog::{self, Entry, Status};
@@ -199,7 +199,9 @@ impl Edit<'_> {
         self.write_copy(conn, ctx, &write, before.as_ref()).await
     }
 
-    /// Makes a copy: the stored note with the op's values on top.
+    /// Makes a copy: the stored note with the op's values on top. It goes
+    /// where the op puts the note only if everything above that place exists
+    /// and is live, so that a copy is always visible.
     async fn insert_copy(
         &self,
         conn: &mut PgConnection,
@@ -216,15 +218,12 @@ impl Edit<'_> {
         let id = self.copy_id();
         let mut copy = self.copy_op(ctx, OpKind::Put, &id, &data)?;
         let missing = parents::missing_parent(conn, ctx.user_id, &copy).await?;
-        if missing.is_some() {
-            // Better where the note was than under a parent no device has.
+        let deleted = cascade::deleted_ancestor(conn, ctx.user_id, &copy, None).await?;
+        if missing.is_some() || deleted.is_some() {
             for column in PLACE_COLUMNS {
                 data.insert(column.to_string(), stored[column].clone());
             }
             copy = self.copy_op(ctx, OpKind::Put, &id, &data)?;
-        }
-        if let Some(deleted_at) = cascade::deleted_ancestor(conn, ctx.user_id, &copy, None).await? {
-            copy = rules::with_value(copy, "deleted_at", TypedValue::Text(Some(deleted_at)));
         }
         self.write_copy(conn, ctx, &copy, None).await
     }

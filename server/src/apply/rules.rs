@@ -197,7 +197,7 @@ fn value<'a>(op: &'a ValidOp, column: &str) -> Option<&'a TypedValue> {
         .map(|(_, value)| value)
 }
 
-pub(super) fn with_value(mut op: ValidOp, column: &str, new: TypedValue) -> ValidOp {
+fn with_value(mut op: ValidOp, column: &str, new: TypedValue) -> ValidOp {
     match op.values.iter_mut().find(|(name, _)| name == column) {
         Some((_, existing)) => *existing = new,
         None => op.values.push((column.to_string(), new)),

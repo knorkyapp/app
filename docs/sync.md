@@ -366,7 +366,9 @@ The API applies each op in this order: validate, lock the caller's current row
     it was written on top of. If `body_base` is not the stored `body_rev`, the
     note keeps the stored text and the sent one becomes a second note with
     `conflict_of` set (`<note id>:conflict:<body_rev>`); the op's other columns
-    still reach the note. The device's next saves continue that copy, and a
+    still reach the note. If the op moves the note somewhere that is missing or
+    deleted, the second note stays where the note was, so it is always visible
+    when it is made. The device's next saves continue that copy, and a
     text the server already held makes none. A deleted note gets no copy:
     deleting wins. If a back-fill's text was written on top of the stored one
     but rule 5 would ignore it as older, its text alone is written. Uploads
