@@ -76,6 +76,35 @@ describe('the notes store', () => {
     expect(notes.items).toHaveLength(1)
   })
 
+  it('rethrows a refused update, save and remove and keeps the list', async () => {
+    const { note, client, project } = await setup()
+    const notes = useNotesStore()
+    const created = await notes.create(note({ clientId: client.id }))
+    const before = JSON.parse(JSON.stringify(notes.items))
+    await expect(notes.update(created.id, { projectId: project.id })).rejects.toThrow('not both')
+    await expect(notes.update('missing', { title: 'x' })).rejects.toThrow('not found')
+    await expect(notes.saveBody('missing', 'x', created.bodyRev)).rejects.toThrow('not found')
+    await expect(notes.saveBody(created.id, 'x', '')).rejects.toThrow()
+    await expect(notes.remove('missing')).rejects.toThrow('not found')
+    expect(notes.items).toEqual(before)
+  })
+
+  it('completes a client’s list by itself once the projects arrive', async () => {
+    const { note, client, project } = await setup()
+    useProjectsStore().lookup = new Map()
+    const notes = useNotesStore()
+    const own = await notes.create(note({ clientId: client.id }))
+    const inProject = await notes.create(note({ projectId: project.id }))
+    expect(notes.forClient(client.id).map((n) => n.id)).toEqual([own.id])
+    await useProjectsStore().loadAll()
+    expect(
+      notes
+        .forClient(client.id)
+        .map((n) => n.id)
+        .sort(),
+    ).toEqual([own.id, inProject.id].sort())
+  })
+
   it('gives a client its own notes and its projects’, a project only its own', async () => {
     const { note, client, project, other, otherProject } = await setup()
     const notes = useNotesStore()

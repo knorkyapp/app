@@ -98,6 +98,16 @@ export function notesContract(
       expect((await repo.listNotes()).map((x) => x.id)).toEqual([later.id, b.id, a.id, old.id])
     })
 
+    it('orders notes of the same day and the same instant by id, newest first', async () => {
+      const { repo, note } = await setup()
+      const a = await repo.createNote(note({ title: 'a' }))
+      const b = await repo.createNote(note({ title: 'b' }))
+      const c = await repo.createNote(note({ title: 'c' }))
+      expect(new Set([a, b, c].map((n) => n.createdAt)).size).toBe(1)
+      const byIdDescending = [a, b, c].map((n) => n.id).sort((x, y) => y.localeCompare(x))
+      expect((await repo.listNotes()).map((n) => n.id)).toEqual(byIdDescending)
+    })
+
     it('changes only the fields a patch names', async () => {
       const { repo, advance, note, client } = await setup()
       const created = await repo.createNote(note({ clientId: client.id }))

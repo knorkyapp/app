@@ -54,7 +54,11 @@ export const useNotesStore = defineStore('notes', () => {
     await load()
   }
 
-  /** A client's own notes and those of its projects. */
+  /**
+   * A client's own notes and those of its projects. Read the projects first
+   * (`useProjectsStore().loadAll()`): until they are there a project's note is
+   * missing, and the list completes by itself when they arrive.
+   */
   function forClient(clientId: string): Note[] {
     const { lookup } = useProjectsStore()
     return items.value.filter(
