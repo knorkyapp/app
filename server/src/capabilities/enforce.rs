@@ -14,7 +14,7 @@
 
 use std::cmp::Ordering;
 
-use serde_json::{Map, Value};
+use serde_json::Value;
 use sqlx::PgConnection;
 
 use super::editable::{editable_set, is_default_project};
@@ -269,19 +269,7 @@ fn is_exempt(op: &ValidOp, current: Option<&CurrentRow>) -> bool {
 
 /// The row as it will be: `current` with `op`'s values on top.
 fn place_after(op: &ValidOp, current: Option<&CurrentRow>) -> CurrentRow {
-    let base = current.cloned().unwrap_or_default();
-    op.values
-        .iter()
-        .fold(base, |mut row: Map<String, Value>, (column, value)| {
-            row.insert(column.clone(), json_value(value));
-            row
-        })
-}
-
-fn json_value(value: &TypedValue) -> Value {
-    match value {
-        TypedValue::Text(text) => text.clone().map_or(Value::Null, Value::String),
-        TypedValue::Integer(n) => n.map_or(Value::Null, Value::from),
-        TypedValue::Real(n) => n.map_or(Value::Null, Value::from),
-    }
+    let mut row = current.cloned().unwrap_or_default();
+    row.extend(op.values_as_json());
+    row
 }

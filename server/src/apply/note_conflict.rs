@@ -63,10 +63,23 @@ pub(super) async fn resolve(
     let Some(rev) = sent(&valid, "body_rev").flatten().map(str::to_string) else {
         return Ok(Resolved::whole(valid));
     };
-    if sent(&valid, "body").is_none() || rules::is_set(stored.get("deleted_at")) {
-        return Ok(Resolved::whole(valid));
-    }
     let base = sent(&valid, "body_base").flatten().map(str::to_string);
+    let edit = Edit {
+        op,
+        note: &valid.id,
+        rev: &rev,
+    };
+    if rules::is_set(stored.get("deleted_at")) {
+        // Deleting wins, so no new copy. But a copy that is still there is
+        // where this device's text went before, and goes on.
+        return match edit.copy_to_continue(conn, ctx, base.as_deref()).await? {
+            Some(copy) => {
+                edit.continue_copy(conn, ctx, &copy).await?;
+                Ok(without_text(valid))
+            }
+            None => Ok(Resolved::whole(valid)),
+        };
+    }
     let stored_rev = stored.get("body_rev").and_then(Value::as_str);
     if stored_rev == Some(&rev) {
         return Ok(Resolved::whole(valid));
@@ -79,20 +92,17 @@ pub(super) async fn resolve(
         return Ok(Resolved::whole(valid));
     }
 
-    let edit = Edit {
-        op,
-        note: &valid.id,
-        rev: &rev,
-    };
     if !edit.is_kept(conn, ctx).await? && !edit.was_stored(conn, ctx).await? {
         match edit.copy_to_continue(conn, ctx, base.as_deref()).await? {
             Some(copy) => edit.continue_copy(conn, ctx, &copy).await?,
             None => edit.insert_copy(conn, ctx, stored).await?,
         }
     }
-    Ok(Resolved::only(valid, |column| {
-        !TEXT_COLUMNS.contains(&column)
-    }))
+    Ok(without_text(valid))
+}
+
+fn without_text(op: ValidOp) -> Resolved {
+    Resolved::only(op, |column| !TEXT_COLUMNS.contains(&column))
 }
 
 /// No conflict, so the op goes on as it is, unless it is a back-fill the
@@ -146,8 +156,11 @@ impl Edit<'_> {
 
     /// Whether the note or one of its copies once held this text: the device
     /// then sends an old version and nothing new. Only log rows of texts that
-    /// were written count. A refused or ignored op names its revision too, and
-    /// so may a DELETE's data.
+    /// were written count: the ops that reached the note, and the rows a copy
+    /// was written with, be it this note's or this note itself. A refused or
+    /// ignored op names its revision too, and so may a DELETE's data.
+    ///
+    /// The md5 is what the index holds (`0032_notes.sql`).
     async fn was_stored(
         &self,
         conn: &mut PgConnection,
@@ -155,8 +168,10 @@ impl Edit<'_> {
     ) -> Result<bool, sqlx::Error> {
         sqlx::query_scalar(
             "SELECT EXISTS (SELECT 1 FROM sync_change_log \
-             WHERE user_id = $1 AND table_name = 'notes' AND changed->>'body_rev' = $3 \
-             AND ((row_id = $2 AND status = 'applied' AND operation <> 'DELETE') \
+             WHERE user_id = $1 AND table_name = 'notes' \
+             AND md5(changed->>'body_rev') = md5($3) AND changed->>'body_rev' = $3 \
+             AND operation <> 'DELETE' \
+             AND ((row_id = $2 AND status IN ('applied', 'cascade')) \
                OR (status = 'cascade' AND starts_with(row_id, $4))))",
         )
         .bind(ctx.user_id)
@@ -271,7 +286,7 @@ impl Edit<'_> {
             row_id: &copy.id,
             operation: copy.kind.as_str(),
             status: Status::Cascade,
-            changed: &changelog::values_as_json(copy),
+            changed: &Value::Object(copy.values_as_json()),
             previous: changelog::previous(copy, before),
         };
         changelog::record(conn, ctx, &entry).await?;

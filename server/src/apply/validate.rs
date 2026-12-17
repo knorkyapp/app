@@ -52,6 +52,14 @@ impl TypedValue {
             TypedValue::Text(None) | TypedValue::Integer(None) | TypedValue::Real(None)
         )
     }
+
+    pub fn to_json(&self) -> Value {
+        match self {
+            TypedValue::Text(text) => Value::from(text.clone()),
+            TypedValue::Integer(integer) => Value::from(*integer),
+            TypedValue::Real(real) => Value::from(*real),
+        }
+    }
 }
 
 /// An op whose table, columns and values are all known to be well-formed.
@@ -66,6 +74,16 @@ pub struct ValidOp {
     pub values: Vec<(String, TypedValue)>,
     /// PowerSync's per-op metadata: `"backfill"`, `"restore"`, or absent.
     pub metadata: Option<String>,
+}
+
+impl ValidOp {
+    /// The supplied columns as JSON, as a stored row holds them.
+    pub fn values_as_json(&self) -> Map<String, Value> {
+        self.values
+            .iter()
+            .map(|(column, value)| (column.clone(), value.to_json()))
+            .collect()
+    }
 }
 
 /// A reason the op is refused, for the `400` result and the log.

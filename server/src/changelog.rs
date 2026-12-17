@@ -11,7 +11,7 @@ use sqlx::PgConnection;
 
 use crate::apply::failure::is_transient;
 use crate::apply::note_conflict::TEXT_COLUMNS;
-use crate::apply::validate::{OpKind, TypedValue, ValidOp};
+use crate::apply::validate::{OpKind, ValidOp};
 use crate::apply::write::CurrentRow;
 use crate::apply::{OpContext, OpResult, UploadOp};
 
@@ -249,6 +249,7 @@ fn same_change(table: &str, logged: &Value, data: &Value) -> bool {
 fn same_but_for_the_text(logged: &Value, data: &Value) -> bool {
     let is_text = |column: &str| TEXT_COLUMNS.contains(&column);
     *logged == only_columns(data, |column| !is_text(column))
+        || *logged == only_columns(&without_undelete(data), |column| !is_text(column))
         || *logged == only_columns(data, is_text)
 }
 
@@ -286,22 +287,6 @@ pub fn changed_as_applied(data: &Value, applied: &ValidOp) -> Value {
         ),
         _ => as_logged(data),
     }
-}
-
-/// What the log keeps as `changed` for a row the server wrote itself: the
-/// columns of `op`.
-pub fn values_as_json(op: &ValidOp) -> Value {
-    let json = |value: &TypedValue| match value {
-        TypedValue::Text(text) => Value::from(text.clone()),
-        TypedValue::Integer(integer) => Value::from(*integer),
-        TypedValue::Real(real) => Value::from(*real),
-    };
-    Value::Object(
-        op.values
-            .iter()
-            .map(|(column, value)| (column.clone(), json(value)))
-            .collect(),
-    )
 }
 
 /// What the log keeps as `previous` for `op` against `current`: for a

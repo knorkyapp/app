@@ -347,6 +347,65 @@ async fn an_edit_of_a_deleted_note_makes_no_copy() {
 }
 
 #[tokio::test]
+async fn a_later_save_reaches_the_copy_after_the_original_was_deleted() {
+    let n = Notes::after_a1().await;
+    n.b_sends(1, save("b1", "r0"), ignored(KEPT)).await;
+    n.send(&n.a, soft_delete(4, "notes", &n.id), applied())
+        .await;
+
+    n.b_sends(2, save("b2", "b1"), ignored(KEPT)).await;
+
+    n.assert_kept("b2", "a1").await;
+    assert_eq!(n.note().await["deleted_at"], DELETED_AT);
+    assert_eq!(n.only_copy().await["deleted_at"], Value::Null);
+
+    // An op that would also delete or undelete the note changes nothing in that.
+    let undelete = json!({ "title": "From B", "deleted_at": null });
+    let b3 = with(save("b3", "b2"), undelete);
+    n.b_sends(3, b3.clone(), applied()).await;
+    let delete = json!({ "deleted_at": LATER });
+    n.b_sends(4, with(save("b4", "b3"), delete), applied())
+        .await;
+    n.assert_kept("b4", "a1").await;
+    assert!(!n.note().await["deleted_at"].is_null());
+
+    // Sent again, the first of them is answered from the log.
+    let newer = json!({ "title": "Newer", "updated_at": LATER });
+    n.send(&n.a, patch(5, "notes", &n.id, newer), applied())
+        .await;
+    n.b_sends(3, b3, applied()).await;
+    assert_eq!(n.note().await["title"], "Newer");
+    n.assert_kept("b4", "a1").await;
+}
+
+/// The copy moved on from `b1` to `b2`; a device that was signed out still
+/// holds it at `b1`.
+#[tokio::test]
+async fn an_old_version_of_a_copy_makes_no_copy() {
+    let mut n = Notes::after_a1().await;
+    n.b_sends(1, save("b1", "r0"), ignored(KEPT)).await;
+    n.b_sends(2, save("b2", "b1"), ignored(KEPT)).await;
+    n.id = n.only_copy().await["id"].as_str().unwrap().to_string();
+
+    let op = n.backfill(5, "b1", "r0", EARLIER);
+    n.send(&n.a, op, ignored("server copy is newer")).await;
+
+    n.assert_text("b2").await;
+    n.assert_no_copy().await;
+}
+
+/// The log is searched by revision through an index, whose entries have a
+/// limited size.
+#[tokio::test]
+async fn a_very_long_revision_can_be_stored() {
+    let n = Notes::after_a1().await;
+    let long: String = (0..400).map(|_| new_id("rev")).collect();
+    n.b_sends(1, save(&long, "a1"), applied()).await;
+
+    n.assert_text(&long).await;
+}
+
+#[tokio::test]
 async fn an_op_that_deletes_the_note_makes_no_copy() {
     let n = Notes::after_a1().await;
     let data = with(save("b1", "r0"), json!({ "deleted_at": DELETED_AT }));

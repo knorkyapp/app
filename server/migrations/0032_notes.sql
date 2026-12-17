@@ -31,5 +31,12 @@ CREATE TABLE IF NOT EXISTS notes (
 CREATE INDEX ON notes (user_id);
 CREATE INDEX ON notes (user_id, conflict_of) WHERE conflict_of IS NOT NULL;
 
+-- Whether the server ever held a version of a note's text
+-- (`apply/note_conflict.rs`). By md5, because the revision comes from the
+-- device: an index entry that is too long would refuse the log row.
+CREATE INDEX sync_change_log_note_rev
+  ON sync_change_log (user_id, md5(changed->>'body_rev'))
+  WHERE table_name = 'notes';
+
 -- PowerSync replicates only the tables the publication names.
 ALTER PUBLICATION powersync ADD TABLE notes;

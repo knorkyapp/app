@@ -16,6 +16,7 @@ const UNKNOWN_TYPE: &str = "unknown note type";
 const TYPE_FIXED: &str = "a note's type is fixed";
 const NOT_ENCRYPTED: &str = "an encrypted note's body must be encrypted";
 const NO_REVISION: &str = "a note's body needs its revision";
+const NO_BODY: &str = "a note's revision needs its body";
 
 const OLDER: &str = "2026-08-01T10:00:00.000Z";
 const NEWER: &str = "2026-10-01T10:00:00.000Z";
@@ -194,6 +195,39 @@ async fn a_body_without_its_revision_is_refused() {
         );
         assert_eq!(h.row("notes", &id).await.unwrap()["body_rev"], "r2");
     }
+}
+
+/// It would give the stored text another name, and the next save on top of
+/// that name would overwrite the text.
+#[tokio::test]
+async fn a_revision_without_its_body_is_refused() {
+    let h = Harness::start().await;
+    let device = h.device(&unique_user_id("note-rev-only"), "desktop");
+    let id = stored(&h, &device, "normal").await;
+
+    let mut whole = note(&device, 5, &id, json!({ "body_rev": "r2" }));
+    whole["data"].as_object_mut().unwrap().remove("body");
+    let results = h
+        .upload_ok(
+            &device,
+            json!([
+                patch(2, "notes", &id, json!({ "body_rev": "r2" })),
+                patch(
+                    3,
+                    "notes",
+                    &id,
+                    json!({ "body_base": "r0", "title": "New" })
+                ),
+                patch(4, "notes", &id, json!({ "body_rev": null })),
+                whole,
+            ]),
+        )
+        .await;
+
+    assert_eq!(results, vec![refused(400, NO_BODY); 4]);
+    let row = h.row("notes", &id).await.unwrap();
+    assert_eq!(row["body_rev"], "r1");
+    assert_eq!(row["title"], "Note");
 }
 
 #[tokio::test]

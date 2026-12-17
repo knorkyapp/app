@@ -20,6 +20,7 @@ const UNKNOWN_TYPE: &str = "unknown note type";
 const TYPE_FIXED: &str = "a note's type is fixed";
 const NOT_ENCRYPTED: &str = "an encrypted note's body must be encrypted";
 const NO_REVISION: &str = "a note's body needs its revision";
+const NO_BODY: &str = "a note's revision needs its body";
 
 /// The columns of a note that hold none of its text. A list of what may be
 /// kept, not of what must go: a column the server does not know could hold
@@ -58,7 +59,14 @@ pub fn refusal(op: &ValidOp, current: Option<&CurrentRow>) -> Option<(u16, &'sta
     if stored.is_some() && wanted.is_some() && wanted != stored {
         return Some((409, TYPE_FIXED));
     }
-    let body = sent(op, "body")?;
+    let Some(body) = sent(op, "body") else {
+        // A revision alone would give the stored text another name, and a save
+        // on top of that name would overwrite the text unseen.
+        let relabels = ["body_rev", "body_base"]
+            .iter()
+            .any(|column| sent(op, column).is_some());
+        return relabels.then_some((400, NO_BODY));
+    };
     if stored.or(wanted) == Some(ENCRYPTED) && !body.is_some_and(is_envelope) {
         return Some((400, NOT_ENCRYPTED));
     }

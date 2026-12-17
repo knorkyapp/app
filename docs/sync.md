@@ -306,8 +306,9 @@ client retries. Anything else is the op's own fault and rejects it.
 
 **Re-sending is safe.** Before applying, the API looks up this client's op ids
 in the change log. An op already applied or ignored, with the same operation
-and data, is answered from the log and not written again. A previously
-rejected op is evaluated again.
+and data, is answered from the log and not written again. A note's log row may
+lack its text columns, because the text went into a second note (rule 10 below);
+it still counts as the same op. A previously rejected op is evaluated again.
 
 **The client side.** The connector sends one local transaction in chunks of at
 most 500 ops and 1 MiB, and splits further on `413`. A single op still too
@@ -362,17 +363,18 @@ The API applies each op in this order: validate, lock the caller's current row
    `cascade` log row. A task with a running time entry is refused `409`, so a
    timer running on another device does not lose its time.
 10. **A note's text is never overwritten unseen.** This is the exception to
-    rule 2. `body_rev` names a version of a note's text and `body_base` the one
-    it was written on top of. If `body_base` is not the stored `body_rev`, the
-    note keeps the stored text and the sent one becomes a second note with
-    `conflict_of` set (`<note id>:conflict:<body_rev>`); the op's other columns
-    still reach the note. If the op moves the note somewhere that is missing or
-    deleted, the second note stays where the note was, so it is always visible
-    when it is made. The device's next saves continue that copy, and a
-    text the server already held makes none. A deleted note gets no copy:
-    deleting wins. If a back-fill's text was written on top of the stored one
-    but rule 5 would ignore it as older, its text alone is written. Uploads
-    with notes run one at a time per account.
+    rule 2, and it runs before rules 3 to 6. `body_rev` names a version of a
+    note's text and `body_base` the one it was written on top of. If
+    `body_base` is not the stored `body_rev`, the note keeps the stored text
+    and the sent one becomes a second note with `conflict_of` set
+    (`<note id>:conflict:<body_rev>`); the op's other columns still reach the
+    note. If the op moves the note somewhere that is missing or deleted, the
+    second note stays where the note was, so it is always visible when made. The
+    device's next saves continue that copy, and a text the server already held
+    makes none. A deleted note gets no new copy: deleting wins. But a live copy
+    it already has is still continued. If a back-fill's text was written on top
+    of the stored one but rule 5 would ignore it as older, its text alone is
+    written. Uploads with notes run one at a time per account.
 
 Postgres has no foreign keys on purpose: a stale device can legitimately send
 a child whose parent was deleted elsewhere, and an enforced constraint would
