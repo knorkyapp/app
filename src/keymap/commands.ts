@@ -75,6 +75,7 @@ const NAV_ROUTES: Record<string, string> = {
   'nav.calendar': '/calendar',
   'nav.history': '/history',
   'nav.myDay': '/my-day',
+  'nav.notes': '/notes',
   'nav.clients': '/clients',
   'nav.workspaces': '/settings/workspaces',
   'nav.settings': '/settings',
@@ -98,6 +99,11 @@ export function createCommands(deps: CommandDeps): Map<string, Command> {
     define('timer.previous', () => deps.timerControls.startPrevious()),
     define('shortcuts.show', () => deps.ui.openShortcuts()),
     define('task.new', () => deps.ui.openAddTask(), { enabled: () => deps.canAddTask() }),
+    // the dialog lives on the notes page: go there, then open it
+    define('note.new', () => {
+      deps.router.push('/notes')
+      deps.ui.openNewNote()
+    }),
     define('timer.toggle', () => deps.timerControls.toggle(), { globalCapable: true }),
     define('timer.stopAll', () => deps.timerControls.stopAll()),
     define('sidebar.toggle', () => {

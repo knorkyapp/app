@@ -96,6 +96,7 @@ function routesFor(ids) {
     '/calendar',
     '/dashboard',
     '/my-day',
+    '/notes',
     '/ai-chat',
     '/day-review',
     `/day-review?day=${today}`,

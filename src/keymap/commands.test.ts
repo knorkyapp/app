@@ -11,6 +11,7 @@ import {
 import { DEFAULT_KEYMAP } from './defaults'
 import { validateKeymap } from './schema'
 import { useUiStore } from '@/stores/ui'
+import { i18n } from '@/i18n'
 
 function deps(over: Partial<CommandDeps> = {}): CommandDeps {
   return {
@@ -67,11 +68,13 @@ describe('createCommands', () => {
         'nav.history',
         'nav.issues',
         'nav.myDay',
+        'nav.notes',
         'nav.dashboard',
         'nav.dayReview',
         'nav.settings',
         'nav.tasks',
         'nav.workspaces',
+        'note.new',
         'palette.open',
         'search.open',
         'shortcuts.show',
@@ -91,6 +94,28 @@ describe('createCommands', () => {
         'timer.toggle',
       ].sort(),
     )
+  })
+
+  it('goes to the notes page', () => {
+    const router = { push: vi.fn() }
+    createCommands(deps({ router })).get('nav.notes')!.run()
+    expect(router.push).toHaveBeenCalledWith('/notes')
+  })
+
+  it('opens the new-note dialog on the notes page', () => {
+    const router = { push: vi.fn() }
+    const d = deps({ router })
+    createCommands(d).get('note.new')!.run()
+    expect(router.push).toHaveBeenCalledWith('/notes')
+    expect(d.ui.newNoteOpen).toBe(true)
+  })
+
+  it('labels the note commands in both languages', () => {
+    const t = (key: string, locale: 'en' | 'de') => i18n.global.t(key, {}, { locale })
+    expect(t('cmd.nav.notes', 'en')).toBe('Go to Notes')
+    expect(t('cmd.nav.notes', 'de')).toBe('Zu Notizen')
+    expect(t('cmd.note.new', 'en')).toBe('New note')
+    expect(t('cmd.note.new', 'de')).toBe('Neue Notiz')
   })
 
   it('mutes and unmutes the sounds', () => {
