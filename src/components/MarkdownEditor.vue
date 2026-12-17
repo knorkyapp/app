@@ -49,6 +49,8 @@ const props = defineProps<{
   placeholder?: string
   /** names the editor for assistive tech; the visible label sits outside it */
   label?: string
+  /** No spell checker, autocorrect or grammar tool: browsers may send the text to a server. */
+  private?: boolean
 }>()
 
 const emit = defineEmits<{ save: [] }>()
@@ -82,10 +84,16 @@ function cancel() {
   editing.value = false
 }
 
-function onInput(event: Event) {
+async function onInput(event: Event) {
   const el = event.target as HTMLTextAreaElement
   value.value = el.value
   autoGrow(el)
+  // An owner that refuses the text keeps its own: show that, not what was typed.
+  await nextTick()
+  if (area.value === el && el.value !== value.value) {
+    el.value = value.value
+    autoGrow(el)
+  }
 }
 
 /** The live selection, in the shape the commands in utils/markdownEdit take. */
@@ -189,6 +197,10 @@ function onKeydown(event: KeyboardEvent) {
         :value="value"
         :aria-label="props.label"
         :placeholder="props.placeholder"
+        :spellcheck="props.private ? 'false' : undefined"
+        :autocorrect="props.private ? 'off' : undefined"
+        :autocapitalize="props.private ? 'off' : undefined"
+        :data-gramm="props.private ? 'false' : undefined"
         @input="onInput"
         @keydown="onKeydown"
         @blur="commit"

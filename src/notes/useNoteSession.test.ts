@@ -185,6 +185,28 @@ describe('an open note', () => {
       expect(stored(note.id).body).toBe('typed again')
     })
 
+    it('is unsaved from typing until the text is handed over', async () => {
+      const { session } = await openNormal()
+      expect(session.unsaved.value).toBe(false)
+      session.text.value = 'a'
+      expect(session.unsaved.value).toBe(true)
+      await vi.advanceTimersByTimeAsync(NOTE_SAVE_DELAY_MS)
+      expect(session.unsaved.value).toBe(false)
+      session.text.value = 'ab'
+      expect(session.unsaved.value).toBe(true)
+      await session.flush()
+      expect(session.unsaved.value).toBe(false)
+    })
+
+    it('names the newest stored revision of the text, for the copy a conflict makes', async () => {
+      const { note, session } = await openNormal()
+      expect(session.lastRev()).toBe(note.bodyRev)
+      session.text.value = 'one'
+      await session.flush()
+      expect(session.lastRev()).toBe(w.saves.at(-1)!.rev)
+      expect(session.lastRev()).not.toBe(note.bodyRev)
+    })
+
     it("a second save is based on the first one's revision", async () => {
       const { note, session } = await openEncrypted()
       session.text.value = 'one'

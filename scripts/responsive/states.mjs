@@ -52,6 +52,42 @@ const API_KEYS_RESET = [
   { ...SIGNED_IN, value: null },
 ]
 
+/** The notes a note's own page is shown with: n1 normal, n2 encrypted, n3 a copy of n1, n4 unknown. */
+const noteRow = (over) => ({
+  workspaceId: '$workspace',
+  clientId: null,
+  projectId: null,
+  bodyRev: 'r1',
+  noteDate: '$today',
+  conflictOf: null,
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+  ...over,
+})
+const NOTE_PAGE_ITEMS = [
+  noteRow({
+    id: 'n1',
+    type: 'normal',
+    title: 'Kickoff call with the whole team about the new website and its launch plan',
+    projectId: '$project',
+    body: '# Agenda\n\nWe agreed on the budget and on a very long line that does not fit on a phone: https://example.com/a/very/long/address/that/goes/on/and/on\n\n- one\n- two',
+  }),
+  noteRow({
+    id: 'n2',
+    type: 'encrypted',
+    title: 'Passwords for the hosting account of the agency',
+    body: '{}',
+  }),
+  noteRow({
+    id: 'n3',
+    type: 'normal',
+    title: 'Kickoff call',
+    body: 'My version',
+    conflictOf: 'n1',
+  }),
+  noteRow({ id: 'n4', type: 'drawing', title: 'A note from a newer app', body: '' }),
+]
+
 const SHARE = 'ClientShareCard.vue'
 const SHARE_ROUTE = '/client/$client/edit'
 const shareLink = (over) => ({
@@ -481,6 +517,81 @@ export const STATES = [
       },
     ],
     reset: [{ target: 'store:notes', key: 'items', value: [] }],
+  },
+  {
+    // a note's own page: a normal note, open, with a long title and a long line
+    name: 'note: open',
+    route: '/notes/n1',
+    set: [{ wait: 800 }, { target: 'store:notes', key: 'items', value: NOTE_PAGE_ITEMS }],
+    reset: [{ target: 'store:notes', key: 'items', value: [] }],
+  },
+  {
+    // the same with the source and its toolbar showing
+    name: 'note: open, editing',
+    route: '/notes/n1',
+    set: [
+      { wait: 800 },
+      { target: 'store:notes', key: 'items', value: NOTE_PAGE_ITEMS },
+      { wait: 300 },
+      { target: 'MarkdownEditor.vue', key: 'editing', value: true },
+    ],
+    reset: [{ target: 'store:notes', key: 'items', value: [] }],
+  },
+  {
+    // an encrypted note, locked: title, day, place and the password form
+    name: 'note: locked',
+    route: '/notes/n2',
+    set: [{ wait: 800 }, { target: 'store:notes', key: 'items', value: NOTE_PAGE_ITEMS }],
+    reset: [{ target: 'store:notes', key: 'items', value: [] }],
+  },
+  {
+    // the message after a failed attempt (the wrong-password message has the same box)
+    name: 'note: locked, problem',
+    route: '/notes/n2',
+    set: [
+      { wait: 800 },
+      { target: 'store:notes', key: 'items', value: NOTE_PAGE_ITEMS },
+      { wait: 300 },
+      { target: 'NoteUnlockForm.vue', key: 'failed', value: true },
+    ],
+    reset: [{ target: 'store:notes', key: 'items', value: [] }],
+  },
+  {
+    // a second version of note n1, and a note of a type this app does not know
+    name: 'note: second version',
+    route: '/notes/n3',
+    set: [{ wait: 800 }, { target: 'store:notes', key: 'items', value: NOTE_PAGE_ITEMS }],
+    reset: [{ target: 'store:notes', key: 'items', value: [] }],
+  },
+  {
+    name: 'note: unknown type',
+    route: '/notes/n4',
+    set: [{ wait: 800 }, { target: 'store:notes', key: 'items', value: NOTE_PAGE_ITEMS }],
+    reset: [{ target: 'store:notes', key: 'items', value: [] }],
+  },
+  {
+    name: 'note: not found',
+    route: '/notes/nothing-here',
+    set: [{ wait: 800 }],
+    reset: [],
+  },
+  {
+    // the dialog is shown on the locked note: an open one needs the password typed
+    name: 'note: change password',
+    route: '/notes/n2',
+    set: [
+      { wait: 800 },
+      { target: 'store:notes', key: 'items', value: NOTE_PAGE_ITEMS },
+      { wait: 300 },
+      { target: '[id].vue', key: 'changing', value: true },
+      { wait: 300 },
+      { target: 'ChangeNotePasswordModal.vue', key: 'password', value: 'correct horse' },
+      { target: 'ChangeNotePasswordModal.vue', key: 'repeat', value: 'correct hors' },
+    ],
+    reset: [
+      { target: '[id].vue', key: 'changing', value: false },
+      { target: 'store:notes', key: 'items', value: [] },
+    ],
   },
   {
     name: 'new note',

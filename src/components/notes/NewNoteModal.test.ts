@@ -8,6 +8,7 @@ import { useNotesStore } from '@/stores/notes'
 import { localDay } from '@/utils/dueDate'
 import { axeViolations } from '@/a11y/axeTesting'
 import { announce } from '@/a11y/announcer'
+import { dropPendingBodies, takeNoteKey } from '@/notes/pendingBodies'
 import { control, holdCipher, unseal } from '@/notes/testing/fakeNoteCipher'
 import { cleanUpAfterEach, mountAttached, settle } from '@/components/ui/dialogTesting'
 import NewNoteModal from './NewNoteModal.vue'
@@ -223,6 +224,18 @@ describe('NewNoteModal: creating an encrypted note', () => {
     expect(w.emitted('created')).toEqual([[saved.id]])
     expect(announce).toHaveBeenCalledTimes(1)
     expect(vi.mocked(announce).mock.calls[0][0]).not.toContain('correct horse')
+  })
+
+  it('hands the key it made to the note’s page, and a normal note none', async () => {
+    const w = await open(await world())
+    await encrypted(w, 'correct horse')
+    await create(w).trigger('click')
+    await flushPromises()
+    const [saved] = useNotesStore().items
+    const key = takeNoteKey(saved.id)
+    expect(key).not.toBeNull()
+    expect(takeNoteKey(saved.id)).toBeNull()
+    dropPendingBodies()
   })
 
   it('shows a busy state while the key is made, and cannot be sent twice', async () => {

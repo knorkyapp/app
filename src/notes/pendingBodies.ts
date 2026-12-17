@@ -1,5 +1,6 @@
 import { shallowReactive } from 'vue'
 import type { Note } from '@/domain/notes'
+import type { NoteKey } from './crypto/noteCipher'
 import { useNotesStore } from '@/stores/notes'
 import { createLogger } from '@/utils/log'
 
@@ -15,6 +16,9 @@ import { createLogger } from '@/utils/log'
 export const NOTE_RETRY_MS = 5_000
 /** Retries wait twice as long each time, up to this. */
 export const NOTE_RETRY_MAX_MS = 5 * 60_000
+
+/** A key handed over and not taken within this long is dropped. */
+export const NOTE_KEY_HANDOVER_MS = 10_000
 
 const log = createLogger('notes')
 
@@ -163,10 +167,34 @@ export function waitingNoteCount(): number {
   return [...lines.values()].filter((line) => line.waiting.length > 0).length
 }
 
-/** Forgets every waiting body: the data they belong to was wiped here. */
+/** A new note's key, from the dialog that made it to the first session of that note. */
+const handedKeys = new Map<string, { key: NoteKey; timer: ReturnType<typeof setTimeout> }>()
+
+/**
+ * Hands over the key of a note just made, so its page opens without asking for
+ * the password again. Taken once by `takeNoteKey`; dropped after
+ * `NOTE_KEY_HANDOVER_MS`. The password itself never comes here.
+ */
+export function handOverNoteKey(id: string, key: NoteKey): void {
+  clearTimeout(handedKeys.get(id)?.timer)
+  handedKeys.set(id, { key, timer: setTimeout(() => handedKeys.delete(id), NOTE_KEY_HANDOVER_MS) })
+}
+
+/** The key handed over for this note, once; null when there is none (any more). */
+export function takeNoteKey(id: string): NoteKey | null {
+  const handed = handedKeys.get(id)
+  if (!handed) return null
+  clearTimeout(handed.timer)
+  handedKeys.delete(id)
+  return handed.key
+}
+
+/** Forgets every waiting body and handed-over key: the data they belong to was wiped here. */
 export function dropPendingBodies(): void {
   for (const line of lines.values()) clearTimeout(line.timer)
   lines.clear()
+  for (const handed of handedKeys.values()) clearTimeout(handed.timer)
+  handedKeys.clear()
 }
 
 function newLine(id: string): Line {

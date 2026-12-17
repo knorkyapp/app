@@ -158,4 +158,29 @@ describe('MarkdownEditor', () => {
     await wrapper.find('[data-test="md-view"] a').trigger('click')
     expect(wrapper.find('[data-test="md-input"]').exists()).toBe(false)
   })
+
+  it('turns off spell checking and the like for a private text only', async () => {
+    const plain = mountEditor('x')
+    const { input: normal } = await edit(plain.wrapper)
+    expect(normal.attributes('spellcheck')).toBeUndefined()
+    expect(normal.attributes('autocorrect')).toBeUndefined()
+
+    const wrapper = mount(MarkdownEditor, { props: { modelValue: 'x', private: true } })
+    const { input } = await edit(wrapper)
+    expect(input.attributes('spellcheck')).toBe('false')
+    expect(input.attributes('autocorrect')).toBe('off')
+    expect(input.attributes('autocapitalize')).toBe('off')
+    expect(input.attributes('data-gramm')).toBe('false')
+  })
+
+  it('shows the owner’s text again when the owner keeps its own', async () => {
+    const wrapper = mount(MarkdownEditor, {
+      // a one-way binding that refuses every change
+      props: { modelValue: 'kept', 'onUpdate:modelValue': () => {} },
+    })
+    const { input, el } = await edit(wrapper)
+    await input.setValue('kept and refused')
+    await flushPromises()
+    expect(el.value).toBe('kept')
+  })
 })

@@ -20,6 +20,7 @@ import {
   registerOpenNote,
   settled,
   storedVersion,
+  takeNoteKey,
   type NoteVersion,
 } from './pendingBodies'
 import { useAutoLock, usePageHidden } from './useAutoLock'
@@ -70,6 +71,8 @@ export function useNoteSession(note: Ref<Note | null>) {
   const wrongPassword = ref(false)
   const changedElsewhere = ref(false)
   const tooLong = ref(false)
+  /** Typed, and not handed to the queue yet. */
+  const unsaved = ref(false)
   const saving = computed(() => note.value !== null && isSaving(note.value.id))
   const saveFailed = computed(() => note.value !== null && hasFailed(note.value.id))
 
@@ -100,6 +103,7 @@ export function useNoteSession(note: Ref<Note | null>) {
   } as unknown as Ref<string>
 
   function scheduleSave(): void {
+    unsaved.value = true
     const now = Date.now()
     unsavedSince ??= now
     const wait = Math.min(NOTE_SAVE_DELAY_MS, unsavedSince + NOTE_SAVE_MAX_WAIT_MS - now)
@@ -110,6 +114,7 @@ export function useNoteSession(note: Ref<Note | null>) {
   function cancelSave(): void {
     clearTimeout(saveTimer)
     unsavedSince = null
+    unsaved.value = false
   }
 
   /** Gives the text to the queue when it differs from what was last given. */
@@ -156,7 +161,13 @@ export function useNoteSession(note: Ref<Note | null>) {
 
   function begin(next: Note | null): void {
     state.value = 'locked'
-    if (next === null || next.type === 'encrypted') return
+    if (next === null) return
+    if (next.type === 'encrypted') {
+      // a note just made: its key comes with it, and its text is empty
+      const key = takeNoteKey(next.id)
+      if (key) open({ id: next.id, key, version: storedVersion(next), kept: '' })
+      return
+    }
     if (next.type !== 'normal') {
       state.value = 'unreadable'
       return
@@ -254,6 +265,14 @@ export function useNoteSession(note: Ref<Note | null>) {
     await settled(id)
   }
 
+  /** The newest stored revision the open text was built on: names the copy a conflict makes. */
+  function lastRev(): string | null {
+    for (let v: NoteVersion | null | undefined = opened?.version; v; v = v.parent) {
+      if (v.rev !== null) return v.rev
+    }
+    return null
+  }
+
   const encrypted = computed(() => note.value?.type === 'encrypted')
   const unlocked = computed(
     () => encrypted.value && (state.value === 'open' || state.value === 'unlocking'),
@@ -274,6 +293,8 @@ export function useNoteSession(note: Ref<Note | null>) {
     wrongPassword: readonly(wrongPassword),
     saveFailed,
     saving,
+    unsaved: readonly(unsaved),
+    lastRev,
     changedElsewhere: readonly(changedElsewhere),
     tooLong: readonly(tooLong),
     unlock,

@@ -4,6 +4,7 @@ import type { Client, Project } from '@/domain/types'
 import type { NoteType } from '@/domain/notes'
 import { useNotesStore } from '@/stores/notes'
 import { createNoteKey, encryptNote, encryptionAvailable } from '@/notes/crypto/noteCipher'
+import { handOverNoteKey } from '@/notes/pendingBodies'
 import { passwordLongEnough, passwordsMatch } from '@/notes/password'
 import { announce } from '@/a11y/announcer'
 import { localDay, isDueDate } from '@/utils/dueDate'
@@ -79,8 +80,8 @@ export function useNewNoteForm(scope: NewNoteScope, onCreated: (id: string) => v
     const name = title.value.trim()
     try {
       // an encrypted note starts as the envelope of an empty text
-      const body =
-        type.value === 'encrypted' ? await encryptNote(await createNoteKey(password.value), '') : ''
+      const key = type.value === 'encrypted' ? await createNoteKey(password.value) : null
+      const body = key ? await encryptNote(key, '') : ''
       const note = await notes.create({
         workspaceId: workspaceId.value,
         clientId: client.value?.id ?? null,
@@ -90,6 +91,8 @@ export function useNewNoteForm(scope: NewNoteScope, onCreated: (id: string) => v
         body,
         noteDate: noteDate.value,
       })
+      // the page that opens takes the key, so it does not ask for the password again
+      if (key) handOverNoteKey(note.id, key)
       wipePassword()
       announce(t('notes.created', { title: name || t('notes.untitled') }))
       onCreated(note.id)
