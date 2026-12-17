@@ -70,12 +70,12 @@ The status indicator depends on both.
 
 PowerSync does not check the rules against the database. A misspelled table
 syncs nothing, silently. `server/tests/schema_consistency.rs` asserts that the
-rules, the publication and the API's `SYNCED_TABLES` name the same eighteen
+rules, the publication and the API's `SYNCED_TABLES` name the same nineteen
 tables.
 
 ## The local database
 
-The eighteen synced tables are PowerSync **raw tables**: ordinary SQLite tables
+The nineteen synced tables are PowerSync **raw tables**: ordinary SQLite tables
 owned by the app. `src/storage/schema.sql` stays the canonical DDL, every query
 in `src/storage/sql/` runs on them unchanged, and foreign keys stay enforced. Every `REFERENCES`
 clause is `DEFERRABLE INITIALLY DEFERRED`, because downloaded rows arrive in an
@@ -84,7 +84,7 @@ order the app does not control.
 The synced tables, parents first: `workspaces`, `clients`, `client_goals`,
 `projects`, `tasks`, `time_entries`, `task_links`, `tags`, `task_tags`,
 `task_fields`, `task_field_values`, `saved_views`, `invoice_exports`, `breaks`, `working_days`, `agent_work`, `account_settings`,
-`dashboard_widgets`. Settings in
+`dashboard_widgets`, `notes`. Settings in
 `settings.json` do not sync (those in `account_settings` do),
 and neither does the device id.
 

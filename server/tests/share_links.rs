@@ -4,7 +4,7 @@
 
 mod common;
 
-use common::upload::{new_id, patch, put, Device, Harness};
+use common::upload::{applied, new_id, patch, put, Device, Harness};
 use common::{free, set_capabilities, test_config, unique_user_id, MockIssuer, AUDIENCE};
 use reqwest::{Method, StatusCode};
 use serde_json::{json, Value};
@@ -286,6 +286,55 @@ async fn the_page_shows_that_clients_work_and_nothing_private() {
         report["goals"],
         json!([{"label": "Minimum", "minutes": 600}])
     );
+}
+
+/// A note of the shared client, and one of its project, hold text the owner
+/// wrote for themselves: no page of the link may carry it.
+#[tokio::test]
+async fn a_share_link_never_holds_a_note() {
+    let s = Share::start("share-note").await;
+    let ws = s.device.workspace.clone();
+    let project: String = sqlx::query_scalar(
+        "SELECT id FROM projects WHERE user_id = $1 AND client_id = $2 AND name = 'Website'",
+    )
+    .bind(&s.user)
+    .bind(&s.client)
+    .fetch_one(&s.h.pool)
+    .await
+    .unwrap();
+    let note = |op: i64, client: Option<&str>, project: Option<&str>| {
+        put(
+            op,
+            "notes",
+            &new_id("note"),
+            json!({"workspace_id": ws, "client_id": client, "project_id": project,
+                   "type": "normal", "title": "NOTE-CANARY", "body": "NOTE-CANARY-BODY",
+                   "body_rev": "r1", "note_date": "2020-03-10", "created_at": T, "updated_at": T}),
+        )
+    };
+    let stored =
+        s.h.upload_ok(
+            &s.device,
+            json!([
+                note(40, Some(&s.client), None),
+                note(41, None, Some(&project))
+            ]),
+        )
+        .await;
+    assert_eq!(stored, vec![applied(), applied()], "the notes are stored");
+
+    let link = s.link(&choices(&ALL, true)).await;
+    let (_, listed) = s.list().await;
+    for text in [
+        s.page(&link.token, Some(MONTH)).await.1,
+        s.page(&link.token, None).await.1,
+        listed.to_string(),
+    ] {
+        assert!(
+            !text.contains("NOTE-CANARY"),
+            "a note reached the link: {text}"
+        );
+    }
 }
 
 #[tokio::test]

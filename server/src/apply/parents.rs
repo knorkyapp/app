@@ -22,7 +22,7 @@ pub const MISSING_PARENT: &str = "its parent is missing";
 
 /// `(table, foreign-key column, parent table)` for every foreign key the
 /// app's own schema declares.
-const FOREIGN_KEYS: [(&str, &str, &str); 20] = [
+const FOREIGN_KEYS: [(&str, &str, &str); 23] = [
     ("clients", "workspace_id", "workspaces"),
     ("client_goals", "client_id", "clients"),
     ("projects", "workspace_id", "workspaces"),
@@ -43,6 +43,9 @@ const FOREIGN_KEYS: [(&str, &str, &str); 20] = [
     ("invoice_exports", "client_id", "clients"),
     ("agent_work", "task_id", "tasks"),
     ("agent_work", "project_id", "projects"),
+    ("notes", "workspace_id", "workspaces"),
+    ("notes", "client_id", "clients"),
+    ("notes", "project_id", "projects"),
 ];
 
 /// [`MISSING_PARENT`] when one of the foreign keys `op` writes points at no
@@ -151,6 +154,7 @@ mod tests {
             "saved_views",
             "invoice_exports",
             "agent_work",
+            "notes",
         ] {
             assert!(tables.contains(table), "{table}");
         }

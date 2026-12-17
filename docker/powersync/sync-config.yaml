@@ -38,3 +38,4 @@ streams:
       - SELECT * FROM agent_work WHERE user_id = auth.user_id()
       - SELECT * FROM account_settings WHERE user_id = auth.user_id()
       - SELECT * FROM dashboard_widgets WHERE user_id = auth.user_id()
+      - SELECT * FROM notes WHERE user_id = auth.user_id()

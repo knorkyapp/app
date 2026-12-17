@@ -32,7 +32,7 @@ use crate::changelog::{self, Entry, Status};
 
 /// `(descendant table, which of its rows belong to the deleted parent $1)`,
 /// in the app's own order. `$3` is the user.
-const WORKSPACE_DESCENDANTS: [(&str, &str); 4] = [
+const WORKSPACE_DESCENDANTS: [(&str, &str); 5] = [
     (
         "time_entries",
         "task_id IN (SELECT t.id FROM tasks t JOIN projects p ON t.project_id = p.id \
@@ -44,9 +44,10 @@ const WORKSPACE_DESCENDANTS: [(&str, &str); 4] = [
     ),
     ("projects", "workspace_id = $1"),
     ("clients", "workspace_id = $1"),
+    ("notes", "workspace_id = $1"),
 ];
 
-const CLIENT_DESCENDANTS: [(&str, &str); 3] = [
+const CLIENT_DESCENDANTS: [(&str, &str); 4] = [
     (
         "time_entries",
         "task_id IN (SELECT t.id FROM tasks t JOIN projects p ON t.project_id = p.id \
@@ -57,14 +58,21 @@ const CLIENT_DESCENDANTS: [(&str, &str); 3] = [
         "project_id IN (SELECT id FROM projects WHERE client_id = $1 AND user_id = $3)",
     ),
     ("projects", "client_id = $1"),
+    // In parentheses: `soft_delete` joins this with `AND`.
+    (
+        "notes",
+        "(client_id = $1 OR project_id IN \
+         (SELECT id FROM projects WHERE client_id = $1 AND user_id = $3))",
+    ),
 ];
 
-const PROJECT_DESCENDANTS: [(&str, &str); 2] = [
+const PROJECT_DESCENDANTS: [(&str, &str); 3] = [
     (
         "time_entries",
         "task_id IN (SELECT id FROM tasks WHERE project_id = $1 AND user_id = $3)",
     ),
     ("tasks", "project_id = $1"),
+    ("notes", "project_id = $1"),
 ];
 
 fn descendants(table: &str) -> &'static [(&'static str, &'static str)] {
@@ -83,6 +91,11 @@ fn parents(table: &str) -> &'static [(&'static str, &'static str)] {
         "clients" => &[("workspace_id", "workspaces")],
         "projects" => &[("client_id", "clients"), ("workspace_id", "workspaces")],
         "tasks" => &[("project_id", "projects")],
+        "notes" => &[
+            ("project_id", "projects"),
+            ("client_id", "clients"),
+            ("workspace_id", "workspaces"),
+        ],
         "time_entries" | "task_field_values" => &[("task_id", "tasks")],
         _ => &[],
     }
