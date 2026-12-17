@@ -12,7 +12,7 @@ use super::note_envelope::is_envelope;
 use super::validate::{OpKind, TypedValue, ValidOp};
 use super::write::CurrentRow;
 
-const NOTES: &str = "notes";
+pub(super) const NOTES: &str = "notes";
 const NORMAL: &str = "normal";
 const ENCRYPTED: &str = "encrypted";
 
@@ -70,7 +70,7 @@ pub fn refusal(op: &ValidOp, current: Option<&CurrentRow>) -> Option<(u16, &'sta
 
 /// `data` as the change log may keep it when nobody checked its text, or when
 /// the op was refused: a note's without its title, its body and anything the
-/// server does not know; any other table's unchanged.
+/// server does not know or would never store; any other table's unchanged.
 pub fn loggable(table: &str, data: &Value) -> Value {
     if table != NOTES {
         return data.clone();
@@ -79,15 +79,27 @@ pub fn loggable(table: &str, data: &Value) -> Value {
         .as_object()
         .into_iter()
         .flatten()
-        .filter(|(column, _)| COLUMNS_WITHOUT_TEXT.contains(&column.as_str()))
+        .filter(|(column, value)| {
+            COLUMNS_WITHOUT_TEXT.contains(&column.as_str()) && is_harmless(column, value)
+        })
         .map(|(column, value)| (column.clone(), value.clone()))
         .collect();
     Value::Object(kept)
 }
 
+/// Whether a column without text holds a value of its own kind: an object or
+/// an unknown type could carry text into the log.
+fn is_harmless(column: &str, value: &Value) -> bool {
+    match value {
+        Value::String(text) => column != "type" || matches!(text.as_str(), NORMAL | ENCRYPTED),
+        Value::Null => column != "type",
+        _ => false,
+    }
+}
+
 /// The text `op` sends for `column`: `None` when it does not name the
 /// column, `Some(None)` when it sends `NULL`.
-fn sent<'a>(op: &'a ValidOp, column: &str) -> Option<Option<&'a str>> {
+pub(super) fn sent<'a>(op: &'a ValidOp, column: &str) -> Option<Option<&'a str>> {
     op.values.iter().find_map(|(name, value)| match value {
         TypedValue::Text(text) if name == column => Some(text.as_deref()),
         _ => None,
@@ -116,5 +128,23 @@ mod tests {
         assert_eq!(loggable("notes", &json!("text")), json!({}));
         assert_eq!(loggable("notes", &Value::Null), json!({}));
         assert_eq!(loggable("tasks", &Value::Null), Value::Null);
+    }
+
+    #[test]
+    fn only_harmless_values_of_a_note_are_logged() {
+        let data = json!({
+            "type": "PLAIN-CANARY", "body_rev": { "text": "PLAIN-CANARY" },
+            "body_base": ["PLAIN-CANARY"], "note_date": 5, "updated_at": true,
+            "client_id": null, "project_id": "p1"
+        });
+        assert_eq!(
+            loggable("notes", &data),
+            json!({ "client_id": null, "project_id": "p1" })
+        );
+        for kept in ["normal", "encrypted"] {
+            let data = json!({ "type": kept });
+            assert_eq!(loggable("notes", &data), data);
+        }
+        assert_eq!(loggable("notes", &json!({ "type": null })), json!({}));
     }
 }

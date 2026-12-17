@@ -142,7 +142,7 @@ fn stopped_entry_heartbeat(op: &ValidOp, current: Option<&CurrentRow>) -> bool {
 
 /// Rule 3. Why a back-fill PUT must not overwrite the stored row, if it
 /// must not.
-fn older_backfill(op: &ValidOp, current: Option<&CurrentRow>) -> Option<&'static str> {
+pub(super) fn older_backfill(op: &ValidOp, current: Option<&CurrentRow>) -> Option<&'static str> {
     let current = current?;
     if op.kind != OpKind::Put || op.metadata.as_deref() != Some(BACKFILL) {
         return None;
@@ -197,7 +197,7 @@ fn value<'a>(op: &'a ValidOp, column: &str) -> Option<&'a TypedValue> {
         .map(|(_, value)| value)
 }
 
-fn with_value(mut op: ValidOp, column: &str, new: TypedValue) -> ValidOp {
+pub(super) fn with_value(mut op: ValidOp, column: &str, new: TypedValue) -> ValidOp {
     match op.values.iter_mut().find(|(name, _)| name == column) {
         Some((_, existing)) => *existing = new,
         None => op.values.push((column.to_string(), new)),
@@ -205,7 +205,7 @@ fn with_value(mut op: ValidOp, column: &str, new: TypedValue) -> ValidOp {
     op
 }
 
-fn is_set(value: Option<&Value>) -> bool {
+pub(super) fn is_set(value: Option<&Value>) -> bool {
     value.is_some_and(|v| !v.is_null())
 }
 

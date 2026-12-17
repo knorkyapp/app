@@ -180,7 +180,11 @@ async fn apply_batch(
     let op_ids: Vec<i64> = parsed.iter().flatten().map(|op| op.op_id).collect();
 
     let mut tx = pool.begin().await?;
-    enforce::lock_account(&mut tx, ctx.user_id, ctx.capabilities).await?;
+    if parsed.iter().flatten().any(|op| op.table == "notes") {
+        enforce::take_lock(&mut tx, ctx.user_id).await?;
+    } else {
+        enforce::lock_account(&mut tx, ctx.user_id, ctx.capabilities).await?;
+    }
     let logged = changelog::already_logged(&mut tx, ctx, &op_ids).await?;
     let mut results = Vec::with_capacity(ops.len());
     for op in &parsed {

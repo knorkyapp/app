@@ -176,7 +176,12 @@ async fn a_body_without_its_revision_is_refused() {
                 json!([
                     patch(2, "notes", &id, json!({ "body": body })),
                     patch(3, "notes", &id, json!({ "body": body, "body_rev": null })),
-                    patch(4, "notes", &id, json!({ "body": body, "body_rev": "r2" })),
+                    patch(
+                        4,
+                        "notes",
+                        &id,
+                        json!({ "body": body, "body_rev": "r2", "body_base": "r1" })
+                    ),
                 ]),
             )
             .await;
@@ -398,7 +403,7 @@ async fn a_normal_notes_text_is_logged_when_it_is_written() {
     let h = Harness::start().await;
     let device = h.device(&unique_user_id("note-normal"), "desktop");
     let id = stored(&h, &device, "normal").await;
-    let edit = json!({ "title": "New", "body": "New text", "body_rev": "r2" });
+    let edit = json!({ "title": "New", "body": "New text", "body_rev": "r2", "body_base": "r1" });
 
     let op = patch(2, "notes", &id, edit.clone());
     assert_eq!(upload_one(&h, &device, op).await, applied());
@@ -407,6 +412,6 @@ async fn a_normal_notes_text_is_logged_when_it_is_written() {
     assert_eq!(log[1]["changed"], edit);
     assert_eq!(
         log[1]["previous"],
-        json!({ "title": "Note", "body": "Body", "body_rev": "r1" })
+        json!({ "title": "Note", "body": "Body", "body_rev": "r1", "body_base": null })
     );
 }

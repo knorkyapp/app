@@ -10,7 +10,8 @@ use serde_json::{Map, Value};
 use sqlx::PgConnection;
 
 use crate::apply::failure::is_transient;
-use crate::apply::validate::{OpKind, ValidOp};
+use crate::apply::note_conflict::TEXT_COLUMNS;
+use crate::apply::validate::{OpKind, TypedValue, ValidOp};
 use crate::apply::write::CurrentRow;
 use crate::apply::{OpContext, OpResult, UploadOp};
 
@@ -30,7 +31,8 @@ pub enum Status {
     Applied,
     Ignored,
     Rejected,
-    /// A descendant soft-deleted by the op that deleted its parent.
+    /// A row the server wrote because of the op: a descendant soft-deleted
+    /// with its parent, or a note's conflict copy.
     Cascade,
 }
 
@@ -220,7 +222,7 @@ impl AlreadyLogged {
     /// and is evaluated afresh.
     pub fn replay(&self, op: &UploadOp) -> Option<OpResult> {
         let logged = self.0.get(&(op.op_id, op.table.clone(), op.id.clone()))?;
-        if logged.operation != op.op || !same_change(&logged.changed, &op.data) {
+        if logged.operation != op.op || !same_change(&op.table, &logged.changed, &op.data) {
             return None;
         }
         match logged.status.as_str() {
@@ -236,16 +238,35 @@ impl AlreadyLogged {
 
 /// Whether a logged `changed` records the op that sent `data`: equal to it,
 /// or equal to it without the `deleted_at: null` that "deleting wins" drops.
-fn same_change(logged: &Value, data: &Value) -> bool {
-    *logged == as_logged(data) || *logged == without_undelete(data)
+/// A note's may also lack its text, which went into a conflict copy, or hold
+/// nothing else (`apply::note_conflict`).
+fn same_change(table: &str, logged: &Value, data: &Value) -> bool {
+    *logged == as_logged(data)
+        || *logged == without_undelete(data)
+        || (table == "notes" && data.get("body").is_some() && same_but_for_the_text(logged, data))
+}
+
+fn same_but_for_the_text(logged: &Value, data: &Value) -> bool {
+    let is_text = |column: &str| TEXT_COLUMNS.contains(&column);
+    *logged == only_columns(data, |column| !is_text(column))
+        || *logged == only_columns(data, is_text)
 }
 
 fn without_undelete(data: &Value) -> Value {
+    if data.get("deleted_at").is_some_and(Value::is_null) {
+        only_columns(data, |column| column != "deleted_at")
+    } else {
+        as_logged(data)
+    }
+}
+
+/// `data` with only the columns `keep` names; what is no object stays as it is.
+fn only_columns(data: &Value, keep: impl Fn(&str) -> bool) -> Value {
     match data {
-        Value::Object(map) if map.get("deleted_at").is_some_and(Value::is_null) => Value::Object(
+        Value::Object(map) => Value::Object(
             map.iter()
-                .filter(|(k, _)| *k != "deleted_at")
-                .map(|(k, v)| (k.clone(), v.clone()))
+                .filter(|(column, _)| keep(column))
+                .map(|(column, value)| (column.clone(), value.clone()))
                 .collect(),
         ),
         other => as_logged(other),
@@ -265,6 +286,22 @@ pub fn changed_as_applied(data: &Value, applied: &ValidOp) -> Value {
         ),
         _ => as_logged(data),
     }
+}
+
+/// What the log keeps as `changed` for a row the server wrote itself: the
+/// columns of `op`.
+pub fn values_as_json(op: &ValidOp) -> Value {
+    let json = |value: &TypedValue| match value {
+        TypedValue::Text(text) => Value::from(text.clone()),
+        TypedValue::Integer(integer) => Value::from(*integer),
+        TypedValue::Real(real) => Value::from(*real),
+    };
+    Value::Object(
+        op.values
+            .iter()
+            .map(|(column, value)| (column.clone(), json(value)))
+            .collect(),
+    )
 }
 
 /// What the log keeps as `previous` for `op` against `current`: for a

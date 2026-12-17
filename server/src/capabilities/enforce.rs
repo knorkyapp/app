@@ -75,7 +75,10 @@ pub async fn lock_account(
     take_lock(conn, user_id).await
 }
 
-async fn take_lock(conn: &mut PgConnection, user_id: &str) -> Result<(), sqlx::Error> {
+/// Takes the account's lock whatever its limits, held to the end of the
+/// transaction. For an upload that writes notes: whether two texts conflict
+/// is only safe to decide for one writer at a time.
+pub async fn take_lock(conn: &mut PgConnection, user_id: &str) -> Result<(), sqlx::Error> {
     sqlx::query_scalar!(
         r#"SELECT 1 AS "locked!" FROM pg_advisory_xact_lock(hashtextextended($1, 0))"#,
         user_id

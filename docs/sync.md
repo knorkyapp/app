@@ -281,13 +281,13 @@ under [Conflict rules](#conflict-rules)); see
 
 Per-op results:
 
-| Result         | When                                                                                                                                                                                 |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `rejected 400` | Unknown table or column, a value of the wrong type, `data` naming `id`, a NUL character, or any other database refusal of the op itself.                                             |
-| `rejected 402` | The account's [capabilities](capabilities.md) do not allow it (`needs a paid plan`): a new or restored row past a limit, or a change under a read-only workspace, client or project. |
-| `rejected 403` | The row id belongs to another user.                                                                                                                                                  |
-| `rejected 409` | A unique index refused it, or a foreign key points at a row this user does not have (`its parent is missing`).                                                                       |
-| `ignored`      | Nothing to write: `no such row`, `deleted rows stay deleted`, `entry already stopped`, `server copy is newer`, `already present`, or `already recorded` for a re-sent op.            |
+| Result         | When                                                                                                                                                                                                 |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rejected 400` | Unknown table or column, a value of the wrong type, `data` naming `id`, a NUL character, or any other database refusal of the op itself.                                                             |
+| `rejected 402` | The account's [capabilities](capabilities.md) do not allow it (`needs a paid plan`): a new or restored row past a limit, or a change under a read-only workspace, client or project.                 |
+| `rejected 403` | The row id belongs to another user.                                                                                                                                                                  |
+| `rejected 409` | A unique index refused it, or a foreign key points at a row this user does not have (`its parent is missing`).                                                                                       |
+| `ignored`      | Nothing to write: `no such row`, `deleted rows stay deleted`, `entry already stopped`, `server copy is newer`, `kept as a separate copy`, `already present`, or `already recorded` for a re-sent op. |
 
 **How the API applies a batch.** One transaction per request, one savepoint per
 op. A rejected op rolls back alone and the rest apply. Table and column names
@@ -361,6 +361,16 @@ The API applies each op in this order: validate, lock the caller's current row
    delete arrived, and moves its subtasks to the task's own parent. Each is a
    `cascade` log row. A task with a running time entry is refused `409`, so a
    timer running on another device does not lose its time.
+10. **A note's text is never overwritten unseen.** This is the exception to
+    rule 2. `body_rev` names a version of a note's text and `body_base` the one
+    it was written on top of. If `body_base` is not the stored `body_rev`, the
+    note keeps the stored text and the sent one becomes a second note with
+    `conflict_of` set (`<note id>:conflict:<body_rev>`); the op's other columns
+    still reach the note. The device's next saves continue that copy, and a
+    text the server already held makes none. A deleted note gets no copy:
+    deleting wins. If a back-fill's text was written on top of the stored one
+    but rule 5 would ignore it as older, its text alone is written. Uploads
+    with notes run one at a time per account.
 
 Postgres has no foreign keys on purpose: a stale device can legitimately send
 a child whose parent was deleted elsewhere, and an enforced constraint would
