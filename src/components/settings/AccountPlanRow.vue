@@ -11,7 +11,6 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 // row: there is nothing to buy there.
 const plan = usePlanStore()
 
-const shown = computed(() => plan.answer !== null && (plan.upgradeUrl || plan.manageUrl))
 // Upgrading is the page's one primary action; managing a plan is not.
 const link = computed(() =>
   plan.limited && plan.upgradeUrl
@@ -24,7 +23,7 @@ const link = computed(() =>
 
 <template>
   <SettingRow
-    v-if="shown"
+    v-if="plan.offered"
     id="account-plan"
     label-key="plan.rowLabel"
     desc-key="plan.rowHint"

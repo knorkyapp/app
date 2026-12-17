@@ -38,6 +38,9 @@ use it. Each release's notes are also its text on the releases page.
   after another. Until now every entry started at 09:00, so a day with
   several tasks showed too few hours on its timesheet. The import page says
   which times are exact and which are estimates.
+- Your plan now stands next to your name at the foot of the sidebar, for
+  example Free or Plus, in its own colour. With the sidebar folded, hover
+  over your initials to see it.
 
 ## 0.11.0 — 2026-12-04
 

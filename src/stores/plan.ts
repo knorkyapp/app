@@ -96,6 +96,8 @@ export const usePlanStore = defineStore('plan', () => {
   const label = computed(() => answer.value?.capabilities.label ?? null)
   const upgradeUrl = computed(() => answer.value?.upgradeUrl ?? null)
   const manageUrl = computed(() => answer.value?.manageUrl ?? null)
+  /** Whether the server sells plans. A self-hosted one sends neither link: there is none to show. */
+  const offered = computed(() => upgradeUrl.value !== null || manageUrl.value !== null)
   const canDeleteAccount = computed(() => answer.value?.canDeleteAccount ?? false)
 
   /** Whether the signed-in account may use `feature`; without an answer, yes. */
@@ -393,6 +395,7 @@ export const usePlanStore = defineStore('plan', () => {
     label,
     upgradeUrl,
     manageUrl,
+    offered,
     canDeleteAccount,
     has,
     aiChat,

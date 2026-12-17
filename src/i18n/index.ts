@@ -1347,6 +1347,7 @@ const en = {
     accountSignOutDescWeb:
       'Signs this browser out and deletes the account’s data from it. Changes not yet uploaded are lost.',
     accountSignedInAs: 'Signed in as {who}',
+    accountSignedInAsOnPlan: 'Signed in as {who} · Plan: {plan}',
     accountSignedOut: 'Not signed in',
     accountNotConfigured: 'Fill in your server details below first.',
     accountSwitched: 'A different account signed in here',
@@ -3525,6 +3526,7 @@ const de: typeof en = {
     accountSignOutDescWeb:
       'Meldet diesen Browser ab und löscht die Daten des Kontos darin. Noch nicht hochgeladene Änderungen gehen verloren.',
     accountSignedInAs: 'Angemeldet als {who}',
+    accountSignedInAsOnPlan: 'Angemeldet als {who} · Tarif: {plan}',
     accountSignedOut: 'Nicht angemeldet',
     accountNotConfigured: 'Trage zuerst unten deine Serverdaten ein.',
     accountSwitched: 'Hier hat sich ein anderes Konto angemeldet',
