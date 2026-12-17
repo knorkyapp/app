@@ -134,7 +134,8 @@ async fn copy_it_came_from(
     }))
 }
 
-/// What the ids of a note's copies start with, and so those of their copies.
+/// What the ids of a note's copies start with, and so those of their copies:
+/// together they are the note's family.
 fn copy_prefix(note: &str) -> String {
     format!("{note}:conflict:")
 }
@@ -215,10 +216,9 @@ impl<'a> Edit<'a> {
         .await
     }
 
-    /// Whether the note or one of its copies once held this text: the device
-    /// then sends an old version and nothing new. Only log rows of texts that
-    /// were written count: the ops that reached the note, and the rows a copy
-    /// was written with, be it this note's or this note itself. A refused or
+    /// Whether the note, or any copy in the family of the note the op names,
+    /// once held this text: the device then sends an old version and nothing
+    /// new. Only log rows of texts that were written count. A refused or
     /// ignored op names its revision too, and so may a DELETE's data.
     ///
     /// The md5 is what the index holds (`0032_notes.sql`).
@@ -231,31 +231,33 @@ impl<'a> Edit<'a> {
             "SELECT EXISTS (SELECT 1 FROM sync_change_log \
              WHERE user_id = $1 AND table_name = 'notes' \
              AND md5(changed->>'body_rev') = md5($3) AND changed->>'body_rev' = $3 \
-             AND operation <> 'DELETE' \
-             AND ((row_id = $2 AND status IN ('applied', 'cascade')) \
-               OR (status = 'cascade' AND starts_with(row_id, $4))))",
+             AND operation <> 'DELETE' AND status IN ('applied', 'cascade') \
+             AND (row_id = $2 OR starts_with(row_id, $4)))",
         )
         .bind(ctx.user_id)
         .bind(self.note)
         .bind(self.rev)
-        .bind(copy_prefix(self.note))
+        .bind(copy_prefix(&self.op.id))
         .fetch_one(&mut *conn)
         .await
     }
 
-    /// The live copy whose text this one was written on top of.
+    /// The live copy, in the family of the note the op names, whose text this
+    /// one was written on top of.
     async fn copy_to_continue(
         &self,
         conn: &mut PgConnection,
         ctx: &OpContext<'_>,
     ) -> Result<Option<String>, sqlx::Error> {
         sqlx::query_scalar(
-            "SELECT id FROM notes WHERE user_id = $1 AND conflict_of = $2 AND body_rev = $3 \
+            "SELECT id FROM notes WHERE user_id = $1 AND body_rev = $3 \
+             AND (conflict_of = $2 OR starts_with(id, $4)) \
              AND deleted_at IS NULL ORDER BY id LIMIT 1 FOR UPDATE",
         )
         .bind(ctx.user_id)
         .bind(self.note)
         .bind(self.base)
+        .bind(copy_prefix(&self.op.id))
         .fetch_optional(&mut *conn)
         .await
     }
@@ -275,9 +277,11 @@ impl<'a> Edit<'a> {
     }
 
     /// Makes a copy: the stored note, which is live, with the op's values on
-    /// top, but not a deletion: that is the original's. It goes
-    /// where the op puts the note only if everything above that place exists
-    /// and is live, so that a copy is always visible.
+    /// top, but not a deletion: that is the original's.
+    ///
+    /// The place is taken whole. It is the op's only if everything above it
+    /// exists and is live, so that a copy is always visible, and if the op's
+    /// part of it and the stored rest do not name a client and a project.
     async fn insert_copy(
         &self,
         conn: &mut PgConnection,
@@ -294,9 +298,14 @@ impl<'a> Edit<'a> {
 
         let id = self.copy_id();
         let mut copy = self.copy_op(ctx, OpKind::Put, &id, &data)?;
+        let mixed = PLACE_COLUMNS
+            .iter()
+            .any(|column| self.op.data.get(column).is_none())
+            && text(&data, "client_id").is_some()
+            && text(&data, "project_id").is_some();
         let missing = parents::missing_parent(conn, ctx.user_id, &copy).await?;
         let deleted = cascade::deleted_ancestor(conn, ctx.user_id, &copy, None).await?;
-        if missing.is_some() || deleted.is_some() {
+        if mixed || missing.is_some() || deleted.is_some() {
             for column in PLACE_COLUMNS {
                 data.insert(column.to_string(), stored[column].clone());
             }

@@ -453,6 +453,72 @@ async fn a_copy_of_a_copy_is_visible_though_its_op_deletes_the_note() {
     assert_eq!(visible_texts(&n).await, ["c1", "b2"]);
 }
 
+/// C was edited to `c1` while the note was live, so `b2` became a second copy
+/// of the note, E. A then deletes the note, and maybe E.
+#[tokio::test]
+async fn a_text_kept_in_another_copy_is_not_copied_again() {
+    for e_is_deleted in [false, true] {
+        let n = Notes::after_a1().await;
+        let copy = |rev: &str| format!("{}:conflict:{rev}", n.id);
+        n.b_sends(1, save("b1", "r0"), ignored(KEPT)).await;
+        let edit = patch(4, "notes", &copy("b1"), save("c1", "b1"));
+        n.send(&n.a, edit, applied()).await;
+        n.b_sends(2, save("b2", "b1"), ignored(KEPT)).await;
+        n.send(&n.a, soft_delete(5, "notes", &n.id), applied())
+            .await;
+        let mut visible = vec!["c1", "b2"];
+        if e_is_deleted {
+            n.send(&n.a, soft_delete(6, "notes", &copy("b2")), applied())
+                .await;
+            visible.pop();
+        }
+        assert_eq!(visible_texts(&n).await, visible);
+
+        n.b_sends(3, save("b2", "b1"), ignored(KEPT)).await;
+
+        assert_eq!(visible_texts(&n).await, visible);
+    }
+}
+
+#[tokio::test]
+async fn a_restored_note_still_continues_the_copy_of_its_copy() {
+    let n = Notes::after_a1().await;
+    after_the_copy_moved_on(&n).await;
+    n.b_sends(2, save("b2", "b1"), ignored(KEPT)).await;
+    let restore = patch(6, "notes", &n.id, json!({ "deleted_at": null }));
+    n.send(&n.a, with_metadata(restore, "restore"), applied())
+        .await;
+
+    n.b_sends(3, save("b3", "b2"), ignored(KEPT)).await;
+
+    assert_eq!(visible_texts(&n).await, ["a1", "c1", "b3"]);
+}
+
+/// The note was in no client or project; its copy was moved to a client. B
+/// moved the note to a project: both at once would be no place at all.
+#[tokio::test]
+async fn a_move_on_top_of_a_moved_copy_is_not_refused() {
+    let n = Notes::at_r0("normal").await;
+    let nowhere = json!({ "client_id": null });
+    n.send(&n.a, patch(3, "notes", &n.id, nowhere), applied())
+        .await;
+    n.a_saves(10, "a1", "r0").await;
+    let copy = after_the_copy_moved_on(&n).await;
+    let moved = patch(6, "notes", &copy, json!({ "client_id": n.client }));
+    n.send(&n.a, moved, applied()).await;
+
+    let project = json!({ "project_id": n.a.project });
+    n.b_sends(2, with(save("b2", "b1"), project), applied())
+        .await;
+
+    assert_eq!(visible_texts(&n).await, ["c1", "b2"]);
+    let second = format!("{copy}:conflict:b2");
+    let row = n.h.row("notes", &second).await.expect("the second copy");
+    assert_eq!(row["client_id"], n.client);
+    assert_eq!(row["project_id"], Value::Null);
+    assert_eq!(n.note().await["project_id"], n.a.project);
+}
+
 #[tokio::test]
 async fn of_two_copies_the_one_still_at_the_base_is_continued() {
     let n = Notes::after_a1().await;
