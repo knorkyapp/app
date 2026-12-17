@@ -3,15 +3,18 @@ import { isTauri } from '@/storage'
 import { createLogger } from '@/utils/log'
 import { flushAllNotes } from './pendingBodies'
 
-/** The longest a quit waits for the notes; the desktop shell waits as long. */
+/** The longest a quit or a sign-out waits for the notes; the desktop shell waits as long. */
 export const NOTE_QUIT_WAIT_MS = 3_000
 /** Sent by the desktop shell (`tray.rs`) before it quits; answered with `notes_saved_for_quit`. */
 export const APP_QUIT_REQUESTED = 'app-quit-requested'
 
 const log = createLogger('notes')
 
-/** Saves what the open notes hold, for at most 3 s. Never rejects. */
-export async function saveNotesBeforeQuit(): Promise<void> {
+/**
+ * Saves what the open notes hold, for at most 3 s, before quitting or signing
+ * out. A save still running then stays waiting. Never rejects.
+ */
+export async function saveNotesInTime(): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const late = new Promise<void>((resolve) => (timer = setTimeout(resolve, NOTE_QUIT_WAIT_MS)))
   await Promise.race([flushAllNotes(), late])
@@ -28,7 +31,7 @@ export function useSaveNotesOnQuit(): void {
   let unlisten: (() => void) | null = null
 
   async function answer(): Promise<void> {
-    await saveNotesBeforeQuit()
+    await saveNotesInTime()
     const { invoke } = await import('@tauri-apps/api/core')
     await invoke('notes_saved_for_quit')
   }

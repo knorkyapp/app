@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
 
@@ -21,7 +22,7 @@ vi.mock('@tauri-apps/api/event', () => ({
 import {
   APP_QUIT_REQUESTED,
   NOTE_QUIT_WAIT_MS,
-  saveNotesBeforeQuit,
+  saveNotesInTime,
   useSaveNotesOnQuit,
 } from './quitSave'
 
@@ -37,7 +38,7 @@ describe('saving the notes before the app quits', () => {
     let done = () => {}
     world.flush = () => new Promise<void>((resolve) => (done = resolve))
     let quit = false
-    void saveNotesBeforeQuit().then(() => (quit = true))
+    void saveNotesInTime().then(() => (quit = true))
     await vi.advanceTimersByTimeAsync(NOTE_QUIT_WAIT_MS - 1)
     expect(quit).toBe(false)
     done()
@@ -49,7 +50,7 @@ describe('saving the notes before the app quits', () => {
   it('a save that hangs does not keep the app from quitting after 3 s', async () => {
     world.flush = () => new Promise<void>(() => {})
     let quit = false
-    void saveNotesBeforeQuit().then(() => (quit = true))
+    void saveNotesInTime().then(() => (quit = true))
     await vi.advanceTimersByTimeAsync(NOTE_QUIT_WAIT_MS - 1)
     expect(quit).toBe(false)
     await vi.advanceTimersByTimeAsync(1)

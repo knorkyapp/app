@@ -13,6 +13,8 @@ import { createLogger } from '@/utils/log'
  * older revision, and the server keeps both texts.
  */
 export const NOTE_RETRY_MS = 5_000
+/** Retries wait twice as long each time, up to this. */
+export const NOTE_RETRY_MAX_MS = 5 * 60_000
 
 const log = createLogger('notes')
 
@@ -34,6 +36,8 @@ interface Line {
   saving: boolean
   /** The last save failed; the bodies wait for the next try. */
   failed: boolean
+  /** How long the next retry waits. */
+  retryMs: number
   /** A text could not be encrypted, so there is no body to try again. */
   sealFailed: boolean
   timer: ReturnType<typeof setTimeout> | undefined
@@ -170,6 +174,7 @@ function newLine(id: string): Line {
     waiting: [],
     saving: false,
     failed: false,
+    retryMs: NOTE_RETRY_MS,
     sealFailed: false,
     timer: undefined,
     run: Promise.resolve(),
@@ -228,8 +233,11 @@ async function save(id: string, line: Line, version: Version, body: string): Pro
   try {
     version.rev = (await notes.saveBody(id, body, baseRev(version))).bodyRev
     release(version)
+    // Nothing later needs what came before a stored version.
+    version.parent = null
     line.waiting = line.waiting.filter((v) => v !== version)
     line.failed = false
+    line.retryMs = NOTE_RETRY_MS
     return lines.get(id) === line
   } catch (e) {
     await notes.load()
@@ -239,9 +247,11 @@ async function save(id: string, line: Line, version: Version, body: string): Pro
       lines.delete(id)
       return false
     }
-    log.warn('could not save a note, trying again', errorKind(e))
+    // once per note until it is stored again, not at every retry
+    if (!line.failed) log.warn('could not save a note, trying again', errorKind(e))
     line.failed = true
-    line.timer = setTimeout(() => start(id, line), NOTE_RETRY_MS)
+    line.timer = setTimeout(() => start(id, line), line.retryMs)
+    line.retryMs = Math.min(line.retryMs * 2, NOTE_RETRY_MAX_MS)
     return false
   }
 }

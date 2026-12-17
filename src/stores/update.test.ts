@@ -16,7 +16,7 @@ let desktop = true
 vi.mock('@/storage', () => ({ isTauri: () => desktop }))
 const notes = vi.hoisted(() => ({ saved: () => {}, waiting: false }))
 vi.mock('@/notes/quitSave', () => ({
-  saveNotesBeforeQuit: () =>
+  saveNotesInTime: () =>
     notes.waiting ? new Promise<void>((resolve) => (notes.saved = resolve)) : Promise.resolve(),
 }))
 

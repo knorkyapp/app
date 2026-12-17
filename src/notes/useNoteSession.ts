@@ -26,6 +26,22 @@ import { useAutoLock, usePageHidden } from './useAutoLock'
 
 export type NoteState = 'locked' | 'unlocking' | 'open' | 'unreadable'
 
+/** `changePassword` on a note that is not open, or not encrypted. */
+export class NoteNotOpen extends Error {
+  constructor() {
+    super('Only an open encrypted note can change its password.')
+    this.name = 'NoteNotOpen'
+  }
+}
+
+/** The note was locked while its new key was being made: nothing changed. */
+export class LockedDuringPasswordChange extends Error {
+  constructor() {
+    super('The note was locked before its password changed.')
+    this.name = 'LockedDuringPasswordChange'
+  }
+}
+
 export const NOTE_SAVE_DELAY_MS = 2_000
 export const NOTE_SAVE_MAX_WAIT_MS = 15_000
 
@@ -63,16 +79,25 @@ export function useNoteSession(note: Ref<Note | null>) {
   let saveTimer: ReturnType<typeof setTimeout> | undefined
   let unsavedSince: number | null = null
 
-  const text = computed<string>({
-    get: () => content.value,
-    set(next) {
-      if (state.value !== 'open') return
-      tooLong.value = new TextEncoder().encode(next).length > NOTE_TEXT_MAX_BYTES
-      if (tooLong.value || next === content.value) return
-      content.value = next
-      scheduleSave()
+  function setText(next: string): void {
+    if (state.value !== 'open') return
+    tooLong.value = new TextEncoder().encode(next).length > NOTE_TEXT_MAX_BYTES
+    if (tooLong.value || next === content.value) return
+    content.value = next
+    scheduleSave()
+  }
+
+  // A ref that keeps nothing of its own: `computed` and `customRef` both keep
+  // the last value read, which would hold the text past `lock()`.
+  const text = {
+    __v_isRef: true,
+    get value(): string {
+      return content.value
     },
-  })
+    set value(next: string) {
+      setText(next)
+    },
+  } as unknown as Ref<string>
 
   function scheduleSave(): void {
     const now = Date.now()
@@ -217,13 +242,13 @@ export function useNoteSession(note: Ref<Note | null>) {
     if (id !== undefined) await settled(id)
   }
 
-  /** Rejects when the note was locked before the new key was ready: nothing changed then. */
+  /** Rejects with `NoteNotOpen`, `LockedDuringPasswordChange`, or why no key could be made. */
   async function changePassword(next: string): Promise<void> {
-    if (!opened?.key) throw new Error('only an open encrypted note can change its password')
+    if (!opened?.key) throw new NoteNotOpen()
     const mine = turn
     const id = opened.id
     const key = await createNoteKey(next)
-    if (turn !== mine || !opened) throw new Error('the note was locked before its password changed')
+    if (turn !== mine || !opened) throw new LockedDuringPasswordChange()
     cancelSave()
     keep({ ...opened, key }, content.value)
     await settled(id)

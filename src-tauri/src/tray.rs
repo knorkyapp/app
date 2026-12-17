@@ -220,9 +220,11 @@ fn composite_badge(base: &Image<'_>, badge: &[u8], bsize: u32) -> Image<'static>
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
     fn a_quit_waits_for_the_answer_and_only_one_waits() {
-        let wait = super::QuitWait::default();
+        let wait = QuitWait::default();
         let answered = wait.begin().expect("the first quit waits");
         assert!(wait.begin().is_none(), "a second quit does not wait again");
         wait.answer();
@@ -232,16 +234,14 @@ mod tests {
 
     #[test]
     fn without_an_answer_the_wait_ends_by_time_and_a_late_answer_is_harmless() {
-        let wait = super::QuitWait::default();
+        let wait = QuitWait::default();
         let answered = wait.begin().unwrap();
-        let waited = answered.recv_timeout(std::time::Duration::from_millis(20));
+        let waited = answered.recv_timeout(Duration::from_millis(20));
         assert!(waited.is_err());
         wait.end();
         wait.answer();
         assert!(wait.begin().is_some());
     }
-
-    use super::*;
 
     #[test]
     fn the_tooltip_names_the_app_and_what_it_does() {

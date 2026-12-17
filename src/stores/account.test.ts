@@ -34,10 +34,13 @@ vi.mock('@/storage', () => ({
 }))
 
 const dropPendingBodies = vi.hoisted(() => vi.fn())
-const notesWorld = vi.hoisted(() => ({ waiting: 0 }))
+const notesWorld = vi.hoisted(() => ({ waiting: 0, hang: false }))
 vi.mock('@/notes/pendingBodies', () => ({
   dropPendingBodies,
-  flushAllNotes: async () => void calls.push({ cmd: 'flush notes' }),
+  flushAllNotes: async () => {
+    calls.push({ cmd: 'flush notes' })
+    if (notesWorld.hang) await new Promise(() => {})
+  },
   waitingNoteCount: () => notesWorld.waiting,
 }))
 
@@ -116,6 +119,7 @@ describe('account store', () => {
     reload = vi.fn()
     dropPendingBodies.mockClear()
     notesWorld.waiting = 0
+    notesWorld.hang = false
     Object.defineProperty(window, 'location', { configurable: true, value: { reload } })
     setActivePinia(createPinia())
     // A device that already syncs: sign-in just connects. Tests of the
@@ -974,6 +978,30 @@ describe('account store', () => {
       await account.signOut(true)
       expect(account.signedIn).toBe(false)
     })
+
+    it('a note save that never ends shows the guard after 3 s, and a forced sign-out goes through', async () => {
+      answers.auth_status = SIGNED_IN
+      answers.auth_sign_out = null
+      const account = await freshStore()
+      await account.load()
+      vi.useFakeTimers()
+      try {
+        notesWorld.hang = true
+        notesWorld.waiting = 1
+        const signingOut = account.signOut()
+        await vi.advanceTimersByTimeAsync(3_000)
+        await signingOut
+        expect(account.signOutPending).toBe(1)
+        expect(account.busy).toBe(false)
+
+        const forced = account.signOut(true)
+        await vi.advanceTimersByTimeAsync(3_000)
+        await forced
+        expect(account.signedIn).toBe(false)
+      } finally {
+        vi.useRealTimers()
+      }
+    }, 10_000)
 
     it('stays signed in and reports the waiting changes', async () => {
       answers.auth_status = SIGNED_IN

@@ -7,7 +7,8 @@ import { pendingCount } from '@/utils/syncErrors'
 import { useSyncStore, type Prepared } from './sync'
 import { usePlanStore } from './plan'
 import { settingKey } from '@/config/app'
-import { dropPendingBodies, flushAllNotes, waitingNoteCount } from '@/notes/pendingBodies'
+import { dropPendingBodies, waitingNoteCount } from '@/notes/pendingBodies'
+import { saveNotesInTime } from '@/notes/quitSave'
 import type { FirstScreen } from '@/auth/oidc'
 
 const MODE_KEY = settingKey('sync.mode')
@@ -454,8 +455,8 @@ export const useAccountStore = defineStore('account', () => {
     busy.value = true
     error.value = null
     // An open note's text joins the upload queue the guard counts; a text
-    // that could not even be stored counts as waiting too.
-    await flushAllNotes()
+    // that could not be stored in time counts as waiting too.
+    await saveNotesInTime()
     const unsavedNotes = waitingNoteCount()
     if (!force && unsavedNotes > 0) {
       signOutPending.value = unsavedNotes + (useSyncStore().status?.pending ?? 0)

@@ -1,9 +1,9 @@
-import { saveNotesBeforeQuit } from '@/notes/quitSave'
 import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
 import { isTauri } from '@/storage'
 import { APP_SLUG } from '@/config/app'
 import { useSettingsStore } from '@/stores/settings'
+import { saveNotesInTime } from '@/notes/quitSave'
 import { createLogger } from '@/utils/log'
 
 const log = createLogger('update')
@@ -124,8 +124,9 @@ export const useUpdateStore = defineStore('update', () => {
     if (view.value.state !== 'ready') return
     view.value = { state: 'installing' }
     try {
-      // the installer closes the app
-      await saveNotesBeforeQuit()
+      // The installer closes the app. This path does not go through
+      // `tray::quit`, which asks the window by itself.
+      await saveNotesInTime()
       await call<void>('update_install')
     } catch (e) {
       log.error('could not install the update', e)

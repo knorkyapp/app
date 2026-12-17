@@ -1,11 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ref, toRaw } from 'vue'
 import { __setRepository } from '@/storage'
 import { NOTE_TEXT_MAX_BYTES } from '@/domain/notes'
 import { createNoteKey } from './crypto/noteCipher'
 import { NOTE_RETRY_MS, dropPendingBodies, flushAllNotes, waitingNoteCount } from './pendingBodies'
 import { control, holdCipher, seal, unseal } from './testing/fakeNoteCipher'
 import { noteWorld, openPage, setVisibility } from './testing/noteHarness'
-import { NOTE_SAVE_DELAY_MS, NOTE_SAVE_MAX_WAIT_MS } from './useNoteSession'
+import {
+  LockedDuringPasswordChange,
+  NOTE_SAVE_DELAY_MS,
+  NOTE_SAVE_MAX_WAIT_MS,
+  NoteNotOpen,
+} from './useNoteSession'
 
 vi.mock('./crypto/noteCipher', async (original) => {
   const fake = await import('./testing/fakeNoteCipher')
@@ -18,6 +24,22 @@ vi.mock('./crypto/noteCipher', async (original) => {
 })
 
 const PASSWORD = 'correct horse'
+
+/**
+ * Whether `text` is in what `value` holds, a few steps deep. Reads only
+ * stored fields, never a getter: reading would refresh a cache.
+ */
+function holds(value: unknown, text: string, depth = 4, seen = new Set<object>()): boolean {
+  if (typeof value === 'string') return value.includes(text)
+  if (typeof value !== 'object' || value === null || depth === 0) return false
+  const raw = toRaw(value)
+  if (seen.has(raw)) return false
+  seen.add(raw)
+  return Reflect.ownKeys(raw).some((key) => {
+    const field = Object.getOwnPropertyDescriptor(raw, key)
+    return field !== undefined && 'value' in field && holds(field.value, text, depth - 1, seen)
+  })
+}
 const settle = () => vi.advanceTimersByTimeAsync(0)
 
 describe('an open note', () => {
@@ -243,6 +265,18 @@ describe('an open note', () => {
       await locking
       expect(session.saving.value).toBe(false)
       expect(unseal(stored(note.id).body).text).toBe('changed')
+    })
+
+    it('after lock nothing the session returns holds the text', async () => {
+      const { session } = await openEncrypted('first words')
+      session.text.value = 'typed words'
+      // read, as a screen does, so that a cache would keep it
+      expect(session.text.value).toBe('typed words')
+      // the search finds a text a ref keeps
+      expect(holds({ kept: ref('typed words') }, 'typed words')).toBe(true)
+      await session.lock()
+      expect(holds(session, 'typed words')).toBe(false)
+      expect(holds(session, 'first words')).toBe(false)
     })
 
     it('takes no text while it is locked', async () => {
@@ -496,13 +530,15 @@ describe('an open note', () => {
       const { note, session } = await openEncrypted()
       session.text.value = 'typed'
       const letGo = holdCipher()
-      const refused = expect(session.changePassword('battery staple')).rejects.toThrow('locked')
+      const refused = expect(session.changePassword('battery staple')).rejects.toBeInstanceOf(
+        LockedDuringPasswordChange,
+      )
       const locking = session.lock()
       letGo()
       await Promise.all([refused, locking])
       expect(session.text.value).toBe('')
       expect(unseal(stored(note.id).body)).toEqual({ password: PASSWORD, text: 'typed' })
-      await expect(session.changePassword('x')).rejects.toThrow('only an open')
+      await expect(session.changePassword('x')).rejects.toBeInstanceOf(NoteNotOpen)
     })
 
     it('passes on that a key could not be made, and the note stays open', async () => {

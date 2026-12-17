@@ -7,6 +7,7 @@ import type { Repository } from '@/storage/Repository'
 import type { Note } from '@/domain/notes'
 import { useNotesStore } from '@/stores/notes'
 import {
+  NOTE_RETRY_MAX_MS,
   NOTE_RETRY_MS,
   dropPendingBodies,
   hasFailed,
@@ -67,7 +68,7 @@ describe('bodies waiting to be stored', () => {
     return version
   }
 
-  it('tries a failed save again every 5 seconds until it is stored', async () => {
+  it('tries a failed save again until it is stored', async () => {
     failing = true
     const version = keepBody(note.id, storedVersion(note), 'typed')
     expect(isSaving(note.id)).toBe(true)
@@ -76,12 +77,45 @@ describe('bodies waiting to be stored', () => {
     await vi.advanceTimersByTimeAsync(NOTE_RETRY_MS)
     expect(saves).toHaveLength(2)
     failing = false
-    await vi.advanceTimersByTimeAsync(NOTE_RETRY_MS)
+    await vi.advanceTimersByTimeAsync(2 * NOTE_RETRY_MS)
     expect(useNotesStore().items[0].body).toBe('typed')
     expect(version.rev).toBe(useNotesStore().items[0].bodyRev)
     expect([version.body, version.sealed]).toEqual([null, null])
     expect(hasFailed(note.id)).toBe(false)
     expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('waits longer each time a save is refused, and warns once', async () => {
+    failing = true
+    keepBody(note.id, storedVersion(note), 'typed')
+    await settled(note.id)
+    const tries: number[] = []
+    for (const wait of [5, 10, 20, 40, 80, 160, 300, 300]) {
+      await vi.advanceTimersByTimeAsync(wait * 1000 - 1)
+      tries.push(saves.length)
+      await vi.advanceTimersByTimeAsync(1)
+    }
+    expect(tries).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
+    expect(saves).toHaveLength(9)
+    expect(NOTE_RETRY_MAX_MS).toBe(300_000)
+    expect(vi.mocked(console.warn)).toHaveBeenCalledOnce()
+    failing = false
+    await vi.advanceTimersByTimeAsync(NOTE_RETRY_MAX_MS)
+    expect(useNotesStore().items[0].body).toBe('typed')
+  })
+
+  it('keeps no chain of versions behind a stored one', async () => {
+    const first = keepBody(note.id, storedVersion(note), 'one')
+    await settled(note.id)
+    expect(first.parent).toBeNull()
+    failing = true
+    const second = keepBody(note.id, first, 'two')
+    await settled(note.id)
+    expect(second.parent).toBe(first)
+    failing = false
+    await vi.advanceTimersByTimeAsync(NOTE_RETRY_MS)
+    expect(second.rev).not.toBeNull()
+    expect(second.parent).toBeNull()
   })
 
   it('a newer body replaces the waiting one it was built on', async () => {
