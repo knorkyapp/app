@@ -49,7 +49,7 @@ sea-query = { version = "1.0.2", default-features = false, features = ["backend-
 # HTTP client `PowerSyncEnvironment` requires even while nothing connects,
 # which is why `reqwest` itself is a direct dependency too. Building it needs
 # libclang for bindgen; see docs/building.md.
-powersync = { version = "=0.2.0", default-features = false, features = ["rusqlite", "tokio", "reqwest"] }
+powersync = { version = "=0.2.2", default-features = false, features = ["rusqlite", "tokio", "reqwest"] }
 reqwest = "0.13"
 # `powersync::BackendConnector` is an `#[async_trait]` trait; implementing it
 # (sync/connector.rs) needs the same macro. Already in the tree via powersync.
@@ -68,7 +68,7 @@ chrono = { version = "0.4", default-features = false, features = ["clock"] }
 base64 = "0.23"
 sha2 = "0.11"
 rand = "0.10"
-jsonwebtoken = { version = "11", features = ["rust_crypto"] }
+jsonwebtoken = { version = "12", features = ["rust_crypto"] }
 # None of these backends are on by default (verified against keyring 3.6.3's own
 # Cargo.toml): with no features, keyring silently selects its in-process `mock`
 # store, which reports success but persists nothing. That's exactly the silent
