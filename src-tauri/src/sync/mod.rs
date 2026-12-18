@@ -9,6 +9,7 @@ pub mod commands;
 pub mod connector;
 pub mod controller;
 pub mod diagnostics;
+pub mod extra_columns;
 pub mod http;
 mod queue;
 pub mod rejections;

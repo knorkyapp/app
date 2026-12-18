@@ -356,3 +356,18 @@ fn wipe_and_rebuild_clear_working_days() {
     rebuild_database(&c).unwrap();
     assert_eq!(count_rows(&c, "working_days"), 0);
 }
+
+/// A file a newer build wrote, opened as it is: rebuilding it here would drop
+/// only the tables this build knows. Refused before anything is dropped.
+#[test]
+fn rebuild_refuses_a_file_a_newer_build_wrote() {
+    let c = mem();
+    rows::task_tree(&c);
+    c.execute("UPDATE schema_version SET version = version + 1", [])
+        .unwrap();
+
+    let err = rebuild_database(&c).unwrap_err();
+
+    assert!(err.starts_with("NEWER_SCHEMA"), "{err}");
+    assert_eq!(count_rows(&c, "tasks"), 1, "nothing was dropped");
+}

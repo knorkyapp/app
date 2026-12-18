@@ -10,6 +10,22 @@ use super::init;
 pub const SYNC_ACTIVE_WIPE: &str =
     "SYNC_ACTIVE: sign out before deleting all data — while signed in, this would delete it on every device";
 
+/// What `rebuild_database` returns for a file a newer build wrote. The
+/// frontend (`danger.vue`) matches on the prefix.
+pub const NEWER_SCHEMA_REBUILD: &str =
+    "NEWER_SCHEMA: a newer version wrote this database; update before rebuilding it";
+
+/// Refuse a rebuild of a file a newer build wrote, opened as it is: this
+/// build would drop only the tables it knows and rebuild them at its own,
+/// older version, leaving the newer tables behind for the newer build to trip
+/// over. Checked before anything is dropped.
+pub fn refuse_if_schema_ahead(conn: &Connection) -> Result<(), String> {
+    if crate::migrations::current_version(conn)? > crate::migrations::latest_version() {
+        return Err(NEWER_SCHEMA_REBUILD.to_string());
+    }
+    Ok(())
+}
+
 /// Danger Zone: permanently delete ALL rows from every table ("drop all data").
 /// This is a hard delete (not a soft delete) and cannot be undone.
 ///
@@ -81,6 +97,7 @@ fn wipe(conn: &Connection, with_rejections: bool) -> Result<(), String> {
 /// Whether sync's CRUD triggers exist is recorded before the drop and restored
 /// after `init`, or a rebuild would silently sign the device out.
 pub fn rebuild_database(conn: &Connection) -> Result<(), String> {
+    refuse_if_schema_ahead(conn)?;
     let had_triggers = crate::sync::triggers::installed(conn)?;
     // The batch below turns foreign_keys OFF as its first statement, and
     // `init` turns it back ON as its first (see below). If any DROP in
@@ -117,6 +134,7 @@ pub fn rebuild_database(conn: &Connection) -> Result<(), String> {
          -- without this the file still claims to be migrated, and init would
          -- recreate nothing, leaving an empty database that looks current
          DROP TABLE IF EXISTS schema_version;
+         DROP TABLE IF EXISTS schema_compat;
          -- without this the recovery is worthless: the stale revision would
          -- survive the rebuild and fail the very next open
          DROP TABLE IF EXISTS baseline_revision;",

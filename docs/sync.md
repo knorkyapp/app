@@ -985,9 +985,35 @@ and are run by sqlx when the API starts.
   version in that transaction. A failure rolls back and leaves the file as it
   was. `IMMEDIATE` stops two processes sharing one file from applying the same
   migration twice.
-- A file newer than the build is refused, with both versions in the message.
+- A file newer than the build is refused, with both versions in the message,
+  unless the newer build said older ones may open it (below).
 - Nothing is ever destroyed automatically. Rebuilding stays a button the user
-  presses.
+  presses, and is refused on a file a newer build wrote.
+
+**Older builds and newer files.** Every migration says whether a build that
+stops before it can keep working on the file (`older_builds` in
+`MIGRATIONS`): `CanOpen` for a migration that only adds a table, a nullable
+column or one with a default, or an index; `Refused` for anything else (a
+rebuilt table, a renamed or dropped column, a new NOT NULL column without a
+default, a column whose meaning changed). The runner records in
+`schema_compat` the oldest version a build must know to open the file: the
+newest `Refused` migration the file has. A build older than the file but not
+older than that opens it as it is, migrates nothing and writes neither table;
+the app says so in a notice until the user updates. Older builds still refuse
+a file that records no floor, which is every file before this existed.
+
+An older build that opened such a file downloads a column it does not know
+into `_extra`, like any server column it does not name. When a build that
+knows the column opens the file again, `src-tauri/src/sync/extra_columns.rs`
+moves those values into their columns, before sync connects and without
+queueing them for upload. Rows of a table the older build did not know wait
+in `ps_untyped` (see below).
+
+**When a newer build's file is refused**, the error screen
+(`NewerDatabaseActions.vue`) offers the ways out: check for an update and
+install it, show the file, or set the file aside (renamed to
+`<name>-schema-v<N>-<time>.db` beside it, with its sidecars) and restart with
+an empty database, which sync then fills again.
 
 **Migration 1 is frozen.** `src-tauri/migrations/0001_initial.sql` is the
 schema as it stood when real migrations began (edition 6), and a test pins its
@@ -997,7 +1023,7 @@ no migration can bring it up to date, and the message says to move the file
 aside.
 
 **Adding a change.** A new `src-tauri/migrations/NNNN_name.sql`, listed in
-`MIGRATIONS` as the next version, plus the same change in
+`MIGRATIONS` as the next version with its `older_builds`, plus the same change in
 `src/storage/schema.sql`. That file stays the full current schema: sync reads
 the synced tables' columns from it, and the web app and a sync rebuild create
 their tables from it. The test `the_migrations_and_schema_sql_build_the_same_tables`

@@ -1465,6 +1465,7 @@ const en = {
     rebuildDbDesc:
       'Dev only: drops and recreates all tables from the current schema. Use after a schema change while migrations are not yet in place. Deletes ALL data.',
     rebuildDbConfirm: 'This drops and recreates every table — all data will be lost. Continue?',
+    rebuildNewerSchema: `A newer version of ${APP_NAME} has updated this database. Update ${APP_NAME} before rebuilding it.`,
   },
   durationInput: {
     hint: 'e.g. 1:30, 1.5 or 1h 30m',
@@ -2241,6 +2242,27 @@ const en = {
     // throwaway stand-in, not on the file below.
     hint: `Your data has not been changed: ${APP_NAME} has not written anything to this file. Restore a backup over it, or move it somewhere safe and start ${APP_NAME} again to begin with an empty database.`,
     path: 'Database file:',
+    // A newer version wrote the file (`NewerDatabaseActions`), or this one
+    // opened it as it is (the toast).
+    newer: {
+      explain: `A newer version of ${APP_NAME} has already updated this database (schema {file}; this version knows {build}). Your data is fine. Update ${APP_NAME} to keep working with it.`,
+      update: 'Check for updates',
+      checking: 'Checking…',
+      downloading: 'Downloading {version}…',
+      install: 'Install {version} and restart',
+      none: `No newer version is published yet. If a test version of ${APP_NAME} wrote the file, keep using that one.`,
+      off: 'This build does not update itself.',
+      failed: 'The update could not be loaded.',
+      releases: 'Open the download page',
+      reveal: 'Show the file',
+      setAside: 'Start with an empty database',
+      setAsideTitle: 'Start with an empty database?',
+      setAsideConfirm: `The database file is renamed and stays in its folder, so the newer version can still open it. ${APP_NAME} then starts with an empty database. If you sync, your data downloads again from your account; changes that were only on this computer stay in the renamed file.`,
+      setAsideDone: 'The database file is now here:',
+      setAsideFailed: 'The file could not be renamed. Nothing was changed.',
+      restart: `Restart ${APP_NAME}`,
+      openedAsIs: `A newer version of ${APP_NAME} has already updated this database. Everything works, but what the newer version added is missing here until you update.`,
+    },
   },
   // The web app signed out: everything lives in the tab's memory only.
   demo: {
@@ -3735,6 +3757,7 @@ const de: typeof en = {
       'Nur Entwicklung: verwirft alle Tabellen und erstellt sie aus dem aktuellen Schema neu. Nach einer Schemaänderung verwenden, solange es noch keine Migrationen gibt. Löscht ALLE Daten.',
     rebuildDbConfirm:
       'Dies verwirft alle Tabellen und baut sie neu auf — alle Daten gehen verloren. Fortfahren?',
+    rebuildNewerSchema: `Eine neuere Version von ${APP_NAME} hat diese Datenbank aktualisiert. Aktualisiere ${APP_NAME}, bevor du sie neu aufbaust.`,
   },
   durationInput: {
     hint: 'z. B. 1:30, 1,5 oder 1h 30m',
@@ -4519,6 +4542,25 @@ const de: typeof en = {
     title: `${APP_NAME} kann seine Datenbank nicht öffnen`,
     hint: `Deine Daten wurden nicht verändert: ${APP_NAME} hat nichts in diese Datei geschrieben. Spiele ein Backup darüber ein, oder verschiebe die Datei an einen sicheren Ort und starte ${APP_NAME} erneut, um mit einer leeren Datenbank zu beginnen.`,
     path: 'Datenbankdatei:',
+    newer: {
+      explain: `Eine neuere Version von ${APP_NAME} hat diese Datenbank schon aktualisiert (Schema {file}; diese Version kennt {build}). Deine Daten sind in Ordnung. Aktualisiere ${APP_NAME}, um weiter damit zu arbeiten.`,
+      update: 'Nach Updates suchen',
+      checking: 'Suche…',
+      downloading: '{version} wird geladen…',
+      install: '{version} installieren und neu starten',
+      none: `Noch ist keine neuere Version veröffentlicht. Hat eine Testversion von ${APP_NAME} die Datei geschrieben, arbeite mit dieser weiter.`,
+      off: 'Dieser Build aktualisiert sich nicht selbst.',
+      failed: 'Das Update konnte nicht geladen werden.',
+      releases: 'Download-Seite öffnen',
+      reveal: 'Datei zeigen',
+      setAside: 'Mit leerer Datenbank beginnen',
+      setAsideTitle: 'Mit leerer Datenbank beginnen?',
+      setAsideConfirm: `Die Datenbankdatei wird umbenannt und bleibt in ihrem Ordner, damit die neuere Version sie weiter öffnen kann. ${APP_NAME} startet dann mit einer leeren Datenbank. Wenn du synchronisierst, werden deine Daten erneut aus deinem Konto geladen; Änderungen, die nur auf diesem Computer waren, bleiben in der umbenannten Datei.`,
+      setAsideDone: 'Die Datenbankdatei liegt jetzt hier:',
+      setAsideFailed: 'Die Datei konnte nicht umbenannt werden. Es wurde nichts verändert.',
+      restart: `${APP_NAME} neu starten`,
+      openedAsIs: `Eine neuere Version von ${APP_NAME} hat diese Datenbank schon aktualisiert. Alles funktioniert, aber was die neuere Version hinzugefügt hat, fehlt hier, bis du aktualisierst.`,
+    },
   },
   demo: {
     welcomeTitle: `Willkommen bei ${APP_NAME}`,
