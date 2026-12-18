@@ -6,7 +6,9 @@ import { useNotesStore } from '@/stores/notes'
  * The notes a note is linked to: the one it is a second version of (while that
  * is live), and after a change from another device the copy of this device's
  * text. A copy's id is `<note id>:conflict:<body rev>` (docs/sync.md, rule 10),
- * with the revision of the text this device sent.
+ * named after the first revision this device sent; later saves continue the
+ * same copy, so it is found by what it is a copy of and the revision this
+ * device saved last, not by its id.
  */
 export function useNoteCopy(
   note: Ref<Note | null>,
@@ -36,7 +38,7 @@ export function useNoteCopy(
   const copy = computed(() => {
     const id = note.value?.id
     if (!id || rev.value === null) return null
-    return notes.items.find((n) => n.id === `${id}:conflict:${rev.value}`) ?? null
+    return notes.items.find((n) => n.conflictOf === id && n.bodyRev === rev.value) ?? null
   })
 
   return { original, copy }
