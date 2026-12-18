@@ -54,11 +54,12 @@ const { values } = parseArgs({
     cdp: { type: 'string' },
   },
 })
+// --only picks states, so it needs them
+if (values.only) values.states = true
 if (values.cdp && values.states) {
   console.error('--states fakes data and sign-in; it never runs against the desktop app.')
   process.exit(2)
 }
-if (values.only) values.states = true
 const widths = (values.width ?? (values.cdp ? ['440', '560'] : ['390', '360'])).map(Number)
 const HEIGHT = 844
 const SETTLE_MS = 900

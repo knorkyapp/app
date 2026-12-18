@@ -151,6 +151,7 @@ describe('an encrypted note', () => {
     leave()
   }, 30_000)
 
+  // Guards the checkers above, not the app: they must be able to fail.
   it('is found by the check when a table does hold the text (the check can fail)', async () => {
     const workspace = await repo.createWorkspace({ name: 'W', color: '#000000' })
     await useNotesStore().create({

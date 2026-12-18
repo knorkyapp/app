@@ -16,8 +16,9 @@ import NewNoteModal from './NewNoteModal.vue'
 
 // The notes of what the tasks page shows, under its task groups: the selected
 // project's, else the selected client's and its projects' (on its "No project"
-// tab only its own); a page with neither shows none. At most six cards, newest first, then a way to all notes. With
-// no notes it is only the button that makes one for this client or project.
+// tab only its own); a page with neither shows none. At most six cards, newest
+// first, then a way to all notes. With no notes it is only the button that
+// makes one for this client or project.
 const SHOWN = 6
 const router = useRouter()
 const { t } = useI18n()
