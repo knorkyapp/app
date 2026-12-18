@@ -263,11 +263,16 @@ pub static MIGRATIONS: &[Migration] = &[
     Migration {
         version: 20,
         name: "notes",
+        // A new table. An older build keeps its synced rows in `ps_untyped`.
+        older_builds: OlderBuilds::CanOpen,
         steps: &[Step::Sql(include_str!("../migrations/0020_notes.sql"))],
     },
     Migration {
         version: 21,
         name: "task_note",
+        // A column added, nullable. An older build fills it into `_extra`
+        // from sync, and `sync::extra_columns` moves it back.
+        older_builds: OlderBuilds::CanOpen,
         steps: &[Step::Sql(include_str!("../migrations/0021_task_note.sql"))],
     },
 ];
@@ -799,7 +804,7 @@ mod tests {
             .filter(|m| m.older_builds == OlderBuilds::CanOpen)
             .map(|m| m.version)
             .collect();
-        assert_eq!(can_open, vec![19]);
+        assert_eq!(can_open, vec![19, 20, 21]);
     }
 
     #[test]
