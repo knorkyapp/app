@@ -96,6 +96,36 @@ const get = <T extends HTMLElement = HTMLElement>(test: string) => {
   return el
 }
 const text = () => document.body.textContent ?? ''
+/** The text fields other than the title's: where the note's own text would be. */
+const textFields = () =>
+  [...document.querySelectorAll<HTMLTextAreaElement>('textarea')].filter(
+    (t) => t.dataset.test !== 'note-title',
+  )
+
+/** An action from the note's "…" menu. */
+async function menu(test: string) {
+  get('note-more').click()
+  await settle()
+  return get(test)
+}
+
+/** Chooses an action from the note's "…" menu. */
+async function choose(test: string) {
+  const item = await menu(test)
+  item.click()
+}
+
+/** Opens a place's select box and picks the option with this text. */
+async function pick(testid: string, label: string) {
+  get(testid).click()
+  await settle()
+  const option = [...document.querySelectorAll<HTMLElement>(`[data-test="${testid}-opt"]`)].find(
+    (o) => o.textContent?.trim() === label,
+  )
+  if (!option) throw new Error(`no option ${label} in ${testid}`)
+  option.click()
+  await settle()
+}
 
 function type(el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement, value: string) {
   el.value = value
@@ -147,7 +177,7 @@ describe('the note page', () => {
       await openPage(w.vault.id)
       expect(get<HTMLInputElement>('note-title').value).toBe('Vault')
       expect(get<HTMLInputElement>('note-date').value).toBe('2026-12-17')
-      expect(document.querySelector('textarea')).toBeNull()
+      expect(textFields()).toEqual([])
       expect(document.body.innerHTML).not.toContain('hidden words')
       const field = get<HTMLInputElement>('note-unlock')
       expect(field.name).toBe('note-unlock')
@@ -230,7 +260,7 @@ describe('the note page', () => {
       type(get<HTMLInputElement>('note-date'), '2026-12-01')
       await vi.waitFor(async () => expect((await stored(w.vault.id)).noteDate).toBe('2026-12-01'))
       update.mockClear()
-      type(get<HTMLSelectElement>('note-project'), w.site.id)
+      await pick('note-project', 'Website')
       await vi.waitFor(async () => expect((await stored(w.vault.id)).projectId).toBe(w.site.id))
       expect(update).toHaveBeenCalledTimes(1)
       expect(await stored(w.vault.id)).toMatchObject({
@@ -239,7 +269,7 @@ describe('the note page', () => {
         clientId: null,
       })
       update.mockClear()
-      type(get<HTMLSelectElement>('note-client'), w.acme.id)
+      await pick('note-client', 'ACME')
       await vi.waitFor(async () => expect((await stored(w.vault.id)).clientId).toBe(w.acme.id))
       expect(await stored(w.vault.id)).toMatchObject({ projectId: null, workspaceId: w.work.id })
       expect(update).toHaveBeenCalledTimes(1)
@@ -250,11 +280,11 @@ describe('the note page', () => {
       const repo = await getRepository()
       vi.spyOn(repo, 'updateNote').mockRejectedValue(new Error('refused'))
       vi.spyOn(console, 'error').mockImplementation(() => {})
-      get<HTMLSelectElement>('note-project').focus()
-      type(get<HTMLSelectElement>('note-project'), w.site.id)
+      get('note-project').focus()
+      await pick('note-project', 'Website')
       await vi.waitFor(() => expect(find('note-meta-error')).not.toBeNull())
       await settle()
-      expect(get<HTMLSelectElement>('note-project').value).toBe('')
+      expect(get('note-project').textContent).toContain('No project')
       expect(document.activeElement).toBe(get('note-project'))
     })
 
@@ -296,7 +326,7 @@ describe('the note page', () => {
       setVisibility('hidden')
       await settle()
       expect(document.body.innerHTML).not.toContain('hidden words')
-      expect(document.querySelector('textarea')).toBeNull()
+      expect(textFields()).toEqual([])
       expect(find('note-unlock')).not.toBeNull()
     })
 
@@ -308,13 +338,13 @@ describe('the note page', () => {
       setVisibility('hidden')
       await settle()
       expect(document.body.innerHTML).not.toContain('typing')
-      expect([...document.querySelectorAll('textarea')]).toEqual([])
+      expect(textFields()).toEqual([])
     })
 
     it('closes the change-password dialog when the note locks', async () => {
       await openPage(w.vault.id)
       await unlock()
-      get('note-change-password').click()
+      await choose('note-change-password')
       await settle()
       expect(find('change-password-modal')).not.toBeNull()
       setVisibility('hidden')
@@ -336,8 +366,8 @@ describe('the note page', () => {
     it('has nothing to lock or change the password of in a normal note', async () => {
       await openPage(w.plain.id)
       expect(find('note-lock')).toBeNull()
+      expect(await menu('note-delete')).not.toBeNull()
       expect(find('note-change-password')).toBeNull()
-      expect(find('note-delete')).not.toBeNull()
       expect(get('md-view').textContent).toContain('Plain words')
     })
 
@@ -429,12 +459,12 @@ describe('the note page', () => {
 
     it('can be deleted after a confirmation, and goes back to the notes', async () => {
       await openPage(w.plain.id)
-      get('note-delete').click()
+      await choose('note-delete')
       await settle()
       get('confirm-cancel').click()
       await settle()
       expect(await stored(w.plain.id)).toBeDefined()
-      get('note-delete').click()
+      await choose('note-delete')
       await settle()
       get('confirm-ok').click()
       await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/notes'))
@@ -448,7 +478,7 @@ describe('the note page', () => {
     async function openDialog() {
       await openPage(w.vault.id)
       await unlock()
-      get('note-change-password').click()
+      await choose('note-change-password')
       await settle()
     }
 
@@ -509,7 +539,7 @@ describe('the note page', () => {
       get('change-password-cancel').click()
       await settle()
       expect(find('change-password-modal')).toBeNull()
-      get('note-change-password').click()
+      await choose('note-change-password')
       await settle()
       expect(get<HTMLInputElement>('note-password').value).toBe('')
     })
@@ -566,7 +596,8 @@ describe('the note page', () => {
       await openPage(w.unknown.id)
       expect(get('note-unreadable').textContent).toContain('Update the app')
       expect(find('note-unlock')).toBeNull()
-      expect(document.querySelector('textarea, [data-test="md-empty"]')).toBeNull()
+      expect(textFields()).toEqual([])
+      expect(find('md-empty')).toBeNull()
     })
 
     it('links a second version to the note it is a copy of', async () => {
@@ -647,7 +678,7 @@ describe('the note page', () => {
       await nextTick()
       await router.push(`/notes/${second.id}`)
       await settle()
-      expect(document.querySelector('textarea')).toBeNull()
+      expect(textFields()).toEqual([])
       expect(get('md-view').textContent).toContain('Other words')
       expect(get<HTMLInputElement>('note-title').value).toBe('Other')
     })
@@ -656,7 +687,7 @@ describe('the note page', () => {
       const second = await other()
       await useNotesStore().load()
       await openPage(w.plain.id)
-      get('note-delete').click()
+      await choose('note-delete')
       await settle()
       expect(find('confirm-dialog')).not.toBeNull()
       await router.push(`/notes/${second.id}`)
@@ -671,7 +702,7 @@ describe('the note page', () => {
       await useNotesStore().load()
       await openPage(w.vault.id)
       await unlock()
-      get('note-change-password').click()
+      await choose('note-change-password')
       await settle()
       await router.push(`/notes/${second.id}`)
       await settle()
@@ -689,7 +720,48 @@ describe('the note page', () => {
       await router.push(`/notes/${second.id}`)
       await settle()
       expect(document.body.innerHTML).not.toContain('hidden words')
-      expect([...document.querySelectorAll('textarea')].map((t) => t.value)).toEqual([])
+      expect(textFields().map((t) => t.value)).toEqual([])
+    })
+  })
+
+  describe('the layout', () => {
+    it('leads back to the notes, keeping an open side panel', async () => {
+      await openPage(w.plain.id)
+      expect(get('note-back').getAttribute('href')).toBe('/notes')
+      await router.push(`/notes/${w.plain.id}?panel=day-review`)
+      await settle()
+      expect(get('note-back').getAttribute('href')).toBe('/notes?panel=day-review')
+    })
+
+    it('keeps "Delete note" in the "…" menu, away from the text', async () => {
+      await openPage(w.plain.id)
+      expect(find('note-delete')).toBeNull()
+      expect(get('note-more').getAttribute('aria-label')).toBe('More actions for this note')
+      expect((await menu('note-delete')).textContent).toContain('Delete note')
+    })
+
+    it('says why a locked note shows no text, and marks it encrypted', async () => {
+      await openPage(w.vault.id)
+      const form = get('note-unlock-form')
+      expect(form.querySelector('h2')?.textContent).toBe('This note is encrypted')
+      expect(form.getAttribute('aria-labelledby')).toBe(form.querySelector('h2')?.id)
+      expect(get('note-encrypted-badge').textContent).toContain('Encrypted')
+      expect(find('note-more')).toBeNull()
+    })
+
+    it('shows a long title whole, in a field that wraps', async () => {
+      await openPage(w.plain.id)
+      expect(get('note-title').tagName).toBe('TEXTAREA')
+      expect(find('note-encrypted-badge')).toBeNull()
+    })
+
+    it('is in German', async () => {
+      i18n.global.locale.value = 'de'
+      await openPage(w.vault.id)
+      expect(get('note-unlock-form').querySelector('h2')?.textContent).toBe(
+        'Diese Notiz ist verschlüsselt',
+      )
+      expect(get('note-back').textContent?.trim()).toBe('Notizen')
     })
   })
 
@@ -704,7 +776,7 @@ describe('the note page', () => {
       await settle()
       expect(get('note-not-found').textContent).toContain('does not exist')
       expect(document.body.innerHTML).not.toContain('hidden words')
-      expect(document.querySelector('textarea')).toBeNull()
+      expect(textFields()).toEqual([])
     })
 
     it('shows not found for a normal note too', async () => {

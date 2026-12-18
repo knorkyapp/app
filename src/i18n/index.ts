@@ -987,6 +987,10 @@ const en = {
     wrongPassword: 'That password does not open this note. Try again.',
     unlockFailed: 'The note could not be opened.',
     lockNow: 'Lock now',
+    moreActions: 'More actions for this note',
+    lockedTitle: 'This note is encrypted',
+    lockedBody:
+      'Enter its password to read and change the text. The title, day and place stay visible.',
     locked: 'Note locked',
     changePassword: 'Change password',
     changePasswordBackups:
@@ -3261,6 +3265,10 @@ const de: typeof en = {
       'Mit diesem Passwort lässt sich die Notiz nicht öffnen. Versuche es noch einmal.',
     unlockFailed: 'Die Notiz konnte nicht geöffnet werden.',
     lockNow: 'Jetzt sperren',
+    moreActions: 'Weitere Aktionen für diese Notiz',
+    lockedTitle: 'Diese Notiz ist verschlüsselt',
+    lockedBody:
+      'Gib ihr Passwort ein, um den Text zu lesen und zu ändern. Titel, Tag und Ort bleiben sichtbar.',
     locked: 'Notiz gesperrt',
     changePassword: 'Passwort ändern',
     changePasswordBackups:

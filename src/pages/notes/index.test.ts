@@ -86,6 +86,17 @@ async function mountPage(select: (w: World) => string | null = (w) => w.work.id)
 }
 
 type Page = Awaited<ReturnType<typeof mountPage>>['wrapper']
+
+/** Opens a filter's select box and picks the option with this text. */
+async function pick(page: Page, testid: string, label: string) {
+  await page.get(`[data-test="${testid}"]`).trigger('click')
+  await settle()
+  const option = [...document.querySelectorAll<HTMLElement>(`[data-test="${testid}-opt"]`)].find(
+    (o) => o.textContent?.trim() === label,
+  )
+  option!.click()
+  await flushPromises()
+}
 const titles = (page: Page) => page.findAll('[data-test="note-card-title"]').map((t) => t.text())
 
 describe('Notes page', () => {
@@ -184,29 +195,29 @@ describe('Notes page', () => {
   it('filters by client, with the notes of its projects, and by project', async () => {
     const m = await mountPage()
     wrapper = m.wrapper
-    await m.wrapper.get('[data-test="notes-filter-client"]').setValue(m.w.acme.id)
+    await pick(m.wrapper, 'notes-filter-client', 'ACME')
     expect(titles(m.wrapper).sort()).toEqual(['Client wishes', 'Site map'])
-    await m.wrapper.get('[data-test="notes-filter-project"]').setValue(m.w.loose.id)
+    await pick(m.wrapper, 'notes-filter-project', 'Errands')
     expect(titles(m.wrapper)).toEqual(['Shopping'])
-    expect(
-      (m.wrapper.get('[data-test="notes-filter-client"]').element as HTMLSelectElement).value,
-    ).toBe('')
-    await m.wrapper.get('[data-test="notes-filter-project"]').setValue('')
+    expect(m.wrapper.get('[data-test="notes-filter-client"]').text()).toBe('All clients')
+    await pick(m.wrapper, 'notes-filter-project', 'All projects')
     expect(titles(m.wrapper)).toHaveLength(5)
   })
 
-  it('names its filter and search fields, and turns autofill off', async () => {
+  it('filters with the same select boxes as the new-task dialog', async () => {
     const m = await mountPage()
     wrapper = m.wrapper
-    for (const [test, name] of [
-      ['notes-search', 'notes-search'],
-      ['notes-filter-client', 'notes-filter-client'],
-      ['notes-filter-project', 'notes-filter-project'],
-    ]) {
-      const el = m.wrapper.get(`[data-test="${test}"]`)
-      expect(el.attributes('name')).toBe(name)
-      expect(el.attributes('autocomplete')).toBe('off')
-    }
+    expect(m.wrapper.find('select').exists()).toBe(false)
+    expect(m.wrapper.get('[data-test="notes-filter-client"]').text()).toBe('All clients')
+    expect(m.wrapper.get('[data-test="notes-filter-project"]').text()).toBe('All projects')
+  })
+
+  it('names its search field and turns autofill off', async () => {
+    const m = await mountPage()
+    wrapper = m.wrapper
+    const el = m.wrapper.get('[data-test="notes-search"]')
+    expect(el.attributes('name')).toBe('notes-search')
+    expect(el.attributes('autocomplete')).toBe('off')
   })
 
   it('invites to the first note when there are none, and opens the dialog', async () => {

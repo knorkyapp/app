@@ -222,14 +222,10 @@ describe('AppSidebar workspace hint', () => {
     expect(link.find('svg').classes()).toContain('lucide-sun')
   })
 
-  it('links to Notes with a sticky-note icon, right after My Day', async () => {
+  it('has no Notes link: notes open from the right rail', async () => {
     const { wrapper } = await mountSidebar()
-    const links = wrapper.findAll('a.navlink')
-    expect(links[0].attributes('href')).toBe('/my-day')
-    const link = links[1]
-    expect(link.attributes('href')).toBe('/notes')
-    expect(link.text()).toBe('Notes')
-    expect(link.find('svg').classes()).toContain('lucide-sticky-note')
+    expect(wrapper.find('a.navlink[href="/notes"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="nav-notes"]').exists()).toBe(false)
   })
 
   it('links to Reports with a bar-chart icon', async () => {

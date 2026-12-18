@@ -9,8 +9,14 @@ import {
   Ellipsis,
   History,
   SlidersHorizontal,
+  StickyNote,
 } from '@lucide/vue'
-import { DAY_REVIEW_PANEL_ID, ISSUES_PANEL_ID, REPORT_PANEL_ID } from '@/panels/registry'
+import {
+  DAY_REVIEW_PANEL_ID,
+  ISSUES_PANEL_ID,
+  NOTES_PANEL_ID,
+  REPORT_PANEL_ID,
+} from '@/panels/registry'
 import { usePanelToggle } from '@/composables/usePanelToggle'
 import AppDropdownContent from '@/components/ui/AppDropdownContent.vue'
 
@@ -58,6 +64,13 @@ const items = computed<Item[]>(() => [
     icon: CalendarCheck,
     active: openPanel.value === DAY_REVIEW_PANEL_ID,
     run: () => toggle(DAY_REVIEW_PANEL_ID),
+  },
+  {
+    id: 'notes',
+    label: 'notes.title',
+    icon: StickyNote,
+    active: openPanel.value === NOTES_PANEL_ID,
+    run: () => toggle(NOTES_PANEL_ID),
   },
   {
     id: 'history',
