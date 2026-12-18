@@ -4,6 +4,7 @@ import { localDateKey } from '@/utils/contributions'
 import { uuid } from '@/utils/uuid'
 import { localDay } from '@/utils/dueDate'
 import { DEMO, type DemoAgentWork, type DemoTask } from './demoData'
+import { seedDemoNotes } from './demoNotes'
 
 /**
  * Sample data for looking at the app with something in it — layout work,
@@ -133,6 +134,7 @@ export async function seedDemo(repo: Repository, now = new Date()): Promise<void
   const dayCursor = new Map<number, number>()
   const agentRows: SeedAgentWork[] = []
 
+  const projectId = new Map<string, string>()
   for (const p of DEMO.projects) {
     const project = await repo.createProject({
       workspaceId,
@@ -142,6 +144,7 @@ export async function seedDemo(repo: Repository, now = new Date()): Promise<void
       hourlyRateCents: p.hourlyRateCents ?? null,
       defaultTaskType: p.defaultTaskType,
     })
+    projectId.set(p.name, project.id)
     for (const t of p.tasks) {
       const task = await repo.createTask({
         projectId: project.id,
@@ -187,4 +190,5 @@ export async function seedDemo(repo: Repository, now = new Date()): Promise<void
     }
   }
   if (canSeedAgentWork(repo)) await repo.seedAgentWork(agentRows)
+  await seedDemoNotes(repo, { workspaceId, clientId, projectId, today: now })
 }

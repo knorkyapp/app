@@ -221,7 +221,7 @@ one forced refresh and one retry.
 
 ## Upload protocol
 
-The current version is 15. The server holds it in
+The current version is 18. The server holds it in
 `server/src/routes/upload.rs` (`PROTOCOL_VERSION`), the client in
 `src-tauri/src/sync/http.rs` (`PROTOCOL`). The server also takes every
 older version down to `MIN_PROTOCOL` (now 13, see the protocol-13 note
@@ -492,6 +492,63 @@ updates one row. It is never the person's working time: no total, goal,
 earning, invoice or export reads it. Its `task_id` and `project_id` are
 checked like any foreign key, but deleting a task on the server does not delete its agent
 work: the history stays.
+
+Since server migration 0032, desktop migration 20 and protocol 18 (which no
+release has shipped), `notes` holds the notes of a client or a project: its
+`title`, its `body`, `type` (`normal` or `encrypted`, fixed when the note is
+created), the day it is about (`note_date`), and the place it hangs under
+(`workspace_id`, plus at most one of `client_id` and `project_id`). `body_rev`
+names a version of the text and `body_base` the version it was written on top
+of; both belong to rule 10 under [Conflict rules](#conflict-rules). A normal
+note's `body` is Markdown. An encrypted note's `body` is a JSON envelope the
+device made with the note's own password (Argon2id for the key, AES-256-GCM
+for the text); only the title stays readable. The server never has a password
+and cannot open an envelope. The table follows the usual rules: no foreign
+keys, parents checked by the upload (a note's client or project), deleting is
+soft, and deleting a client or project cascades to its notes. A build before
+protocol 18 does not know the table: it downloads its rows into `ps_untyped`
+(see [Schema migrations](#schema-migrations)), so `MIN_PROTOCOL` stays 13.
+The app reads and writes it through `src/storage/sql/notes.ts`.
+
+What the server refuses for a note (`server/src/apply/notes.rs` and
+`note_envelope.rs`), checked before the conflict rules, so an op they would
+ignore is checked too:
+
+- A new note, or an op that names a `type`, with a type other than `normal` or
+  `encrypted`: `400`. Without a type nobody could tell whether the text had to
+  be encrypted.
+- An op that would change a stored note's type: `409`. An encrypted note
+  cannot be made readable by sending it again as a normal one.
+- A body for an encrypted note that is not an envelope: `400`. This is the
+  last line of defence against a device that sends the text readable. An
+  envelope has exactly one written form (no extra spaces, another key order,
+  or unknown fields), the app's own bounds for the key settings, and the exact
+  lengths of salt and nonce; the server and the app run the same list of
+  cases (`server/tests/fixtures/note_envelope_cases.json`).
+- A body without its `body_rev`, and a `body_rev` or `body_base` without a
+  body: `400`. A revision sent alone would give the stored text another name,
+  and a later save on top of that name would overwrite the text unseen.
+
+**What the change log keeps of a note.** An applied op is logged as applied:
+its checked text is the readable Markdown of a normal note or the envelope of
+an encrypted one, so the log never holds an encrypted note's text readable.
+Where nobody checked the text, the log keeps only a short list of columns that
+hold none: where the note hangs, its type, the two revisions, its day and its
+timestamps. The title and the body are left out, and so is a column the server
+does not know, because it could hold text under another name. That applies to
+an op the server refused (so a refused readable text is not kept), to an op
+ignored as `no such row` (without the stored note nobody can tell whether the
+text had to be encrypted) and to a delete (its data is never checked). On the
+device, `sync_rejections` keeps a rejected note's local row as it is stored,
+so an encrypted note's body there is the envelope too.
+
+**An op ignored as `no such row`** (a patch that reached the server before the
+note's own create did) stays ignored. Sending the same op again, even after the
+note exists, is answered `ignored` with the reason `already recorded` and does
+not apply it: the log row says it was seen, and the row is not looked at
+again. A note's logged columns lack its text (see above), so the comparison
+that tells a re-send from a new op with the same id skips the text columns for
+notes. What the note holds is decided by the ops that follow.
 
 Since server migration 0033 and desktop migration 21 (protocol 18, which no release has shipped), a task holds `note_id`: the id of the note a to-do was made from
 ("To-do from this line"). It is the account's own link: no foreign key and no parent

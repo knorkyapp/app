@@ -5,6 +5,15 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+- Clients and projects now have **notes**, shown as cards on their own page
+  and on a page of all notes. A note is written in Markdown, has a title and
+  a day, and can be searched. A line of a note becomes a to-do with
+  **To-do from this line**.
+- A note can be **encrypted** with its own password. Its text is encrypted
+  before it is saved or synced, and the note locks again after 5 minutes
+  without input or as soon as the window is hidden. Nobody can reset a lost
+  password, not even us: without it the note cannot be read again, so keep
+  it somewhere safe.
 - Each client in a month's report has a new **Timesheet** button. It shows
   the month as a timesheet: one row per day with start, end, break, hours
   and the tasks worked on, the month's total, and lines for your and your
