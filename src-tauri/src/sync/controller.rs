@@ -752,6 +752,9 @@ impl SyncController {
     pub async fn rebuild(&self, db: &AppDb, force: bool) -> Result<(), DisableError> {
         let mut state = self.inner.lock().await;
         let was_connected = state.connected;
+        // Before anything is halted or snapshotted: refused later, inside the
+        // drop below, it would read as a rebuild that needs a resync.
+        db.read(crate::db::refuse_if_schema_ahead).await?;
         let syncing = db.read(triggers::installed).await?;
         if syncing {
             refuse_pending(db, force).await?;

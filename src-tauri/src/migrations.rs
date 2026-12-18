@@ -75,7 +75,33 @@ pub enum Step {
 pub struct Migration {
     pub version: i64,
     pub name: &'static str,
+    /// Whether a build that stops before this migration can still open a file
+    /// that has it. Decided by whoever writes the migration; see
+    /// [`OlderBuilds`].
+    pub older_builds: OlderBuilds,
     pub steps: &'static [Step],
+}
+
+/// What a migration means for builds that do not know it yet.
+///
+/// A file records the oldest schema version a build must understand to open
+/// it (`schema_compat`, see [`compat_floor`]): the newest `Refused` migration
+/// it has. A build older than the file but not older than that opens it as it
+/// is, without migrating anything and without writing either table, and says
+/// so (`db_schema_ahead`). One that is older still refuses the file.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum OlderBuilds {
+    /// Older builds keep working on the file as it is: the migration only adds
+    /// a table, a nullable column or one with a default, or an index. Sync
+    /// copes: a server column an older build does not know lands in `_extra`
+    /// (`sync::extra_columns` moves it back), rows of a table it does not know
+    /// wait in `ps_untyped` (`sync::untyped`).
+    CanOpen,
+    /// Older builds must refuse the file: anything else, such as a rebuilt
+    /// table, a renamed or dropped column, a new NOT NULL column without a
+    /// default, or a column whose meaning changed. Every migration from
+    /// before this existed counts as `Refused`.
+    Refused,
 }
 
 /// Migration 1: the schema as it stood when it was frozen, and the edition stamp.
@@ -91,11 +117,13 @@ pub static MIGRATIONS: &[Migration] = &[
     Migration {
         version: 1,
         name: "initial",
+        older_builds: OlderBuilds::Refused,
         steps: INITIAL,
     },
     Migration {
         version: 2,
         name: "task_link_details_optional",
+        older_builds: OlderBuilds::Refused,
         steps: &[Step::Sql(include_str!(
             "../migrations/0002_task_link_details_optional.sql"
         ))],
@@ -103,11 +131,13 @@ pub static MIGRATIONS: &[Migration] = &[
     Migration {
         version: 3,
         name: "breaks",
+        older_builds: OlderBuilds::Refused,
         steps: &[Step::Sql(include_str!("../migrations/0003_breaks.sql"))],
     },
     Migration {
         version: 4,
         name: "task_link_status",
+        older_builds: OlderBuilds::Refused,
         steps: &[Step::Sql(include_str!(
             "../migrations/0004_task_link_status.sql"
         ))],
@@ -115,6 +145,7 @@ pub static MIGRATIONS: &[Migration] = &[
     Migration {
         version: 5,
         name: "task_links_many",
+        older_builds: OlderBuilds::Refused,
         steps: &[Step::Sql(include_str!(
             "../migrations/0005_task_links_many.sql"
         ))],
@@ -122,6 +153,7 @@ pub static MIGRATIONS: &[Migration] = &[
     Migration {
         version: 6,
         name: "working_days",
+        older_builds: OlderBuilds::Refused,
         steps: &[Step::Sql(include_str!(
             "../migrations/0006_working_days.sql"
         ))],
@@ -129,6 +161,7 @@ pub static MIGRATIONS: &[Migration] = &[
     Migration {
         version: 7,
         name: "working_day_minutes",
+        older_builds: OlderBuilds::Refused,
         steps: &[Step::Sql(include_str!(
             "../migrations/0007_working_day_minutes.sql"
         ))],
@@ -136,6 +169,7 @@ pub static MIGRATIONS: &[Migration] = &[
     Migration {
         version: 8,
         name: "invoice_contacts",
+        older_builds: OlderBuilds::Refused,
         steps: &[Step::Sql(include_str!(
             "../migrations/0008_invoice_contacts.sql"
         ))],
@@ -143,6 +177,7 @@ pub static MIGRATIONS: &[Migration] = &[
     Migration {
         version: 9,
         name: "task_fields",
+        older_builds: OlderBuilds::Refused,
         steps: &[Step::Sql(include_str!(
             "../migrations/0009_task_fields.sql"
         ))],
@@ -150,11 +185,13 @@ pub static MIGRATIONS: &[Migration] = &[
     Migration {
         version: 10,
         name: "agent_work",
+        older_builds: OlderBuilds::Refused,
         steps: &[Step::Sql(include_str!("../migrations/0010_agent_work.sql"))],
     },
     Migration {
         version: 11,
         name: "account_settings",
+        older_builds: OlderBuilds::Refused,
         steps: &[Step::Sql(include_str!(
             "../migrations/0011_account_settings.sql"
         ))],
@@ -162,6 +199,7 @@ pub static MIGRATIONS: &[Migration] = &[
     Migration {
         version: 12,
         name: "in_daily_total",
+        older_builds: OlderBuilds::Refused,
         steps: &[Step::Sql(include_str!(
             "../migrations/0012_in_daily_total.sql"
         ))],
@@ -169,11 +207,13 @@ pub static MIGRATIONS: &[Migration] = &[
     Migration {
         version: 13,
         name: "task_types",
+        older_builds: OlderBuilds::Refused,
         steps: &[Step::Sql(include_str!("../migrations/0013_task_types.sql"))],
     },
     Migration {
         version: 14,
         name: "shared_issue_links",
+        older_builds: OlderBuilds::Refused,
         steps: &[Step::Sql(include_str!(
             "../migrations/0014_shared_issue_links.sql"
         ))],
@@ -181,6 +221,7 @@ pub static MIGRATIONS: &[Migration] = &[
     Migration {
         version: 15,
         name: "task_field_scope",
+        older_builds: OlderBuilds::Refused,
         steps: &[Step::Sql(include_str!(
             "../migrations/0015_task_field_scope.sql"
         ))],
@@ -188,6 +229,7 @@ pub static MIGRATIONS: &[Migration] = &[
     Migration {
         version: 16,
         name: "task_due_date",
+        older_builds: OlderBuilds::Refused,
         steps: &[Step::Sql(include_str!(
             "../migrations/0016_task_due_date.sql"
         ))],
@@ -195,6 +237,7 @@ pub static MIGRATIONS: &[Migration] = &[
     Migration {
         version: 17,
         name: "dashboard_widgets",
+        older_builds: OlderBuilds::Refused,
         steps: &[Step::Sql(include_str!(
             "../migrations/0017_dashboard_widgets.sql"
         ))],
@@ -202,6 +245,7 @@ pub static MIGRATIONS: &[Migration] = &[
     Migration {
         version: 18,
         name: "task_star_my_day",
+        older_builds: OlderBuilds::Refused,
         steps: &[Step::Sql(include_str!(
             "../migrations/0018_task_star_my_day.sql"
         ))],
@@ -209,6 +253,9 @@ pub static MIGRATIONS: &[Migration] = &[
     Migration {
         version: 19,
         name: "task_numbers",
+        // A column added, nullable. An older build fills it into `_extra`
+        // from sync, and `sync::extra_columns` moves it back.
+        older_builds: OlderBuilds::CanOpen,
         steps: &[Step::Sql(include_str!(
             "../migrations/0019_task_numbers.sql"
         ))],
@@ -223,9 +270,7 @@ fn latest_in(list: &[Migration]) -> i64 {
     list.iter().map(|m| m.version).max().unwrap_or(0)
 }
 
-// Only the tests call this today. It stays public for the `db` tests, and for
-// a future "database is up to date" check outside of tests.
-#[allow(dead_code)]
+/// The newest schema version this build knows.
 pub fn latest_version() -> i64 {
     latest_in(MIGRATIONS)
 }
@@ -279,6 +324,79 @@ fn table_exists(conn: &Connection, name: &str) -> Result<bool, String> {
         .is_some())
 }
 
+/// The oldest schema version a build must understand to open a file at
+/// `version`: the newest migration up to it that older builds must refuse.
+fn compat_floor(list: &[Migration], version: i64) -> i64 {
+    list.iter()
+        .filter(|m| m.version <= version && m.older_builds == OlderBuilds::Refused)
+        .map(|m| m.version)
+        .max()
+        .unwrap_or(0)
+}
+
+/// The floor the file records, or `None` when it records none: a file from
+/// before `schema_compat`, which every older build must refuse.
+fn stored_compat_floor(conn: &Connection) -> Result<Option<i64>, String> {
+    if !table_exists(conn, "schema_compat")? {
+        return Ok(None);
+    }
+    conn.query_row("SELECT max(min_version) FROM schema_compat", [], |r| {
+        r.get::<_, Option<i64>>(0)
+    })
+    .map_err(|e| e.to_string())
+}
+
+/// Record the file's floor, if the file is at `list`'s latest version and does
+/// not already hold it. Under the write lock, like a migration: another
+/// process may have moved the file on since.
+fn stamp_compat_floor(conn: &Connection, list: &[Migration]) -> Result<(), String> {
+    let latest = latest_in(list);
+    if latest == 0 {
+        return Ok(());
+    }
+    let floor = compat_floor(list, latest);
+    if current_version(conn)? == latest && stored_compat_floor(conn)? == Some(floor) {
+        return Ok(()); // the usual launch: nothing to write
+    }
+    let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)
+        .map_err(|e| e.to_string())?;
+    if current_version(&tx)? != latest {
+        return Ok(()); // a newer build got there first; its floor stands
+    }
+    tx.execute_batch(
+        "CREATE TABLE IF NOT EXISTS schema_compat (min_version INTEGER NOT NULL);
+         DELETE FROM schema_compat;",
+    )
+    .map_err(|e| e.to_string())?;
+    tx.execute(
+        "INSERT INTO schema_compat (min_version) VALUES (?1)",
+        [floor],
+    )
+    .map_err(|e| e.to_string())?;
+    tx.commit().map_err(|e| e.to_string())
+}
+
+/// A file newer than this build: its version and the newest this build knows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SchemaAhead {
+    pub file_version: i64,
+    pub build_version: i64,
+}
+
+/// Whether the file at `path` is newer than this build, read without writing
+/// to it. `None` for a file that is not, and for one that cannot be read.
+pub fn schema_ahead(path: &std::path::Path) -> Option<SchemaAhead> {
+    let conn =
+        Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).ok()?;
+    let file_version = current_version(&conn).ok()?;
+    let build_version = latest_version();
+    (file_version > build_version).then_some(SchemaAhead {
+        file_version,
+        build_version,
+    })
+}
+
 fn ensure_version_table(conn: &Connection) -> Result<(), String> {
     conn.execute(
         "CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)",
@@ -327,6 +445,17 @@ fn run(conn: &Connection, list: &[Migration]) -> Result<i64, String> {
     let probed = current_version(conn)?;
 
     if probed > latest {
+        // A newer build wrote the file. Opened as it is if everything it did
+        // since this build's version leaves older builds working; nothing is
+        // migrated and nothing is written, so the newer build finds the file
+        // as it left it.
+        if stored_compat_floor(conn)?.is_some_and(|floor| floor <= latest) {
+            log::warn!(
+                "the database is at schema version {probed}, newer than this build's \
+                 {latest}; opening it as it is, as the newer version allows"
+            );
+            return Ok(probed);
+        }
         let tail = match MIGRATION_MODE {
             // Not "rebuild from Settings → Danger": this message is shown on a
             // screen that replaces the app shell, so Settings cannot be opened
@@ -390,6 +519,7 @@ fn run(conn: &Connection, list: &[Migration]) -> Result<i64, String> {
         .map_err(|e| e.to_string())?;
         tx.commit().map_err(|e| e.to_string())?;
     }
+    stamp_compat_floor(conn, list)?;
 
     Ok(latest)
 }
@@ -504,6 +634,7 @@ mod tests {
         let list = [Migration {
             version: 1,
             name: "probe",
+            older_builds: OlderBuilds::Refused,
             steps: OK_STEPS,
         }];
 
@@ -518,6 +649,7 @@ mod tests {
         let list = [Migration {
             version: 1,
             name: "probe",
+            older_builds: OlderBuilds::Refused,
             steps: OK_STEPS,
         }];
 
@@ -538,6 +670,7 @@ mod tests {
         let list = [Migration {
             version: 1,
             name: "probe",
+            older_builds: OlderBuilds::Refused,
             steps: OK_STEPS,
         }];
 
@@ -567,6 +700,119 @@ mod tests {
         assert!(!table_exists(&c, "probe"));
     }
 
+    /// Versions 1 and 2 older builds must refuse, 3 they can open.
+    fn compat_list() -> [Migration; 3] {
+        [
+            Migration {
+                version: 1,
+                name: "one",
+                older_builds: OlderBuilds::Refused,
+                steps: OK_STEPS,
+            },
+            Migration {
+                version: 2,
+                name: "two",
+                older_builds: OlderBuilds::Refused,
+                steps: PROBE2_STEPS,
+            },
+            Migration {
+                version: 3,
+                name: "three",
+                older_builds: OlderBuilds::CanOpen,
+                steps: PROBE3_STEPS,
+            },
+        ]
+    }
+
+    fn stored_floor(c: &Connection) -> Option<i64> {
+        stored_compat_floor(c).unwrap()
+    }
+
+    #[test]
+    fn the_floor_is_the_newest_migration_older_builds_must_refuse() {
+        let list = compat_list();
+        assert_eq!(compat_floor(&list, 1), 1);
+        assert_eq!(compat_floor(&list, 2), 2);
+        assert_eq!(compat_floor(&list, 3), 2);
+    }
+
+    #[test]
+    fn migrating_records_the_floor() {
+        let c = Connection::open_in_memory().unwrap();
+        run(&c, &compat_list()).unwrap();
+        assert_eq!(stored_floor(&c), Some(2));
+    }
+
+    #[test]
+    fn an_older_build_opens_a_file_it_is_allowed_to_untouched() {
+        let c = Connection::open_in_memory().unwrap();
+        let list = compat_list();
+        run(&c, &list).unwrap();
+
+        // the build that stops at 2 opens the file at 3 as it is
+        assert_eq!(run(&c, &list[..2]).unwrap(), 3);
+        assert_eq!(current_version(&c).unwrap(), 3, "the version stays");
+        assert_eq!(stored_floor(&c), Some(2), "the floor stays");
+        // the one that stops at 1 must not
+        let err = run(&c, &list[..1]).unwrap_err();
+        assert!(err.contains("schema version 3"), "{err}");
+    }
+
+    #[test]
+    fn a_newer_file_without_a_floor_is_refused() {
+        // A file from before `schema_compat`: nothing says older builds may.
+        let c = Connection::open_in_memory().unwrap();
+        let list = compat_list();
+        run(&c, &list).unwrap();
+        c.execute("DROP TABLE schema_compat", []).unwrap();
+
+        assert!(run(&c, &list[..2]).is_err());
+    }
+
+    #[test]
+    fn a_file_migrated_before_the_floor_existed_gets_one() {
+        let c = Connection::open_in_memory().unwrap();
+        let list = compat_list();
+        run(&c, &list).unwrap();
+        c.execute("DROP TABLE schema_compat", []).unwrap();
+
+        run(&c, &list).unwrap();
+        assert_eq!(stored_floor(&c), Some(2));
+    }
+
+    #[test]
+    fn only_column_and_table_additions_leave_older_builds_working() {
+        // `CanOpen` is a promise about what the migration does. Pinned for the
+        // ones that make it, so a change to one is looked at again.
+        let can_open: Vec<i64> = MIGRATIONS
+            .iter()
+            .filter(|m| m.older_builds == OlderBuilds::CanOpen)
+            .map(|m| m.version)
+            .collect();
+        assert_eq!(can_open, vec![19]);
+    }
+
+    #[test]
+    fn schema_ahead_reports_a_newer_file_and_nothing_else() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("z.db");
+        let c = Connection::open(&path).unwrap();
+        run(&c, MIGRATIONS).unwrap();
+        assert_eq!(schema_ahead(&path), None);
+
+        c.execute("UPDATE schema_version SET version = version + 1", [])
+            .unwrap();
+        let latest = latest_version();
+        assert_eq!(
+            schema_ahead(&path),
+            Some(SchemaAhead {
+                file_version: latest + 1,
+                build_version: latest,
+            })
+        );
+        assert_eq!(schema_ahead(&dir.path().join("missing.db")), None);
+    }
+
     #[test]
     fn a_failing_migration_rolls_back_and_leaves_the_version_alone() {
         let c = Connection::open_in_memory().unwrap();
@@ -577,6 +823,7 @@ mod tests {
         let list = [Migration {
             version: 1,
             name: "half_done",
+            older_builds: OlderBuilds::Refused,
             steps: STEPS,
         }];
 
@@ -604,6 +851,7 @@ mod tests {
         let list = [Migration {
             version: 2,
             name: "broken",
+            older_builds: OlderBuilds::Refused,
             steps: STEPS,
         }];
         let c = Connection::open_in_memory().unwrap();
@@ -647,6 +895,7 @@ mod tests {
         let list = [Migration {
             version: 1,
             name: "nested",
+            older_builds: OlderBuilds::Refused,
             steps: STEPS,
         }];
         let c = Connection::open_in_memory().unwrap();
@@ -672,16 +921,19 @@ mod tests {
             Migration {
                 version: 1,
                 name: "one",
+                older_builds: OlderBuilds::Refused,
                 steps: OK_STEPS,
             },
             Migration {
                 version: 2,
                 name: "two",
+                older_builds: OlderBuilds::Refused,
                 steps: PROBE2_STEPS,
             },
             Migration {
                 version: 3,
                 name: "three",
+                older_builds: OlderBuilds::Refused,
                 steps: PROBE3_STEPS,
             },
         ];
@@ -760,7 +1012,7 @@ mod tests {
             .prepare(
                 "SELECT name FROM sqlite_master WHERE type = 'table' \
                  AND name NOT LIKE 'sqlite_%' \
-                 AND name NOT IN ('schema_version', 'baseline_revision') ORDER BY name",
+                 AND name NOT IN ('schema_version', 'schema_compat', 'baseline_revision') ORDER BY name",
             )
             .unwrap()
             .query_map([], |r| r.get(0))

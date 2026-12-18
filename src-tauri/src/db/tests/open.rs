@@ -113,9 +113,13 @@ async fn relocating_to_a_database_that_refuses_to_open_puts_the_file_back() {
     {
         let c = Connection::open(&from).unwrap();
         init(&c).unwrap();
-        // a file written by a build newer than this one
-        c.execute("UPDATE schema_version SET version = 99", [])
-            .unwrap();
+        // a file written by a build newer than this one, which older builds
+        // must refuse
+        c.execute_batch(
+            "UPDATE schema_version SET version = 99;
+             UPDATE schema_compat SET min_version = 99;",
+        )
+        .unwrap();
     }
 
     let err = relocate(&from, &to)
@@ -215,4 +219,32 @@ async fn opening_a_file_that_is_not_a_database_reports_it() {
         err.to_lowercase().contains("not a database"),
         "the message must say what is wrong: {err}"
     );
+}
+
+#[test]
+fn a_set_aside_file_keeps_its_name_its_version_and_the_time() {
+    let path = std::path::Path::new("/data/knorky.db");
+    assert_eq!(
+        set_aside_name(path, 19, "20261218-141500"),
+        std::path::PathBuf::from("/data/knorky-schema-v19-20261218-141500.db")
+    );
+}
+
+#[tokio::test]
+async fn setting_a_file_aside_moves_it_with_its_sidecars_and_keeps_its_data() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("z.db");
+    std::fs::write(&path, b"db").unwrap();
+    std::fs::write(sidecar(&path, "-wal"), b"wal").unwrap();
+
+    let target = set_aside(&path, 19).unwrap();
+
+    assert!(!path.exists() && !sidecar(&path, "-wal").exists());
+    assert_eq!(std::fs::read(&target).unwrap(), b"db");
+    assert_eq!(std::fs::read(sidecar(&target, "-wal")).unwrap(), b"wal");
+    assert!(target
+        .file_name()
+        .unwrap()
+        .to_string_lossy()
+        .starts_with("z-schema-v19-"));
 }

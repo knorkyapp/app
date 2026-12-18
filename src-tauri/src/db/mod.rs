@@ -17,8 +17,10 @@ mod reset;
 mod schema;
 pub(crate) mod sql;
 
-pub use relocate::{db_target_is_taken, move_db_file, relocate, RelocateError};
-pub use reset::{rebuild_database, wipe_all_data, wipe_synced_data, SYNC_ACTIVE_WIPE};
+pub use relocate::{db_target_is_taken, move_db_file, relocate, set_aside, RelocateError};
+pub use reset::{
+    rebuild_database, refuse_if_schema_ahead, wipe_all_data, wipe_synced_data, SYNC_ACTIVE_WIPE,
+};
 pub use schema::stamp_baseline;
 
 /// Tauri-managed state: the current on-disk path of the database file.
@@ -102,6 +104,9 @@ pub async fn open<P: AsRef<Path>>(path: P) -> Result<Opened, String> {
     // Rows an older build downloaded for a table it did not know yet: taken
     // over before sync connects, or the tables would never see them.
     crate::sync::untyped::adopt(&writer)?;
+    // Column values an older build downloaded into `_extra`, for the same
+    // reason (`migrations::OlderBuilds::CanOpen`).
+    crate::sync::extra_columns::adopt(&writer)?;
     drop(writer);
     Ok(Opened { db, syncs: true })
 }

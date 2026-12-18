@@ -84,7 +84,12 @@ async function rebuildDatabase(force = false) {
       return
     }
     rebuildPending.value = pending
-    if (pending === null) rebuildError.value = e instanceof Error ? e.message : String(e)
+    const message = e instanceof Error ? e.message : String(e)
+    // A newer version wrote the file (`NEWER_SCHEMA_REBUILD` in src-tauri)
+    if (pending === null)
+      rebuildError.value = message.includes('NEWER_SCHEMA')
+        ? t('settings.rebuildNewerSchema')
+        : message
     rebuilding.value = false
     return
   }

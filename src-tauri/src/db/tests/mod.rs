@@ -11,7 +11,7 @@ use super::*;
 use rusqlite::Connection;
 
 // Helpers private to one topic file, `pub(super)` so these tests reach them.
-use super::relocate::{after_open_refused, sidecar};
+use super::relocate::{after_open_refused, set_aside_name, sidecar};
 
 fn mem() -> Connection {
     let conn = Connection::open_in_memory().unwrap();

@@ -103,7 +103,10 @@ even their comments.
   applied migration, and a server whose database ran the old text refuses to
   start.
 - **Desktop:** a new `src-tauri/migrations/NNNN_*.sql`, listed in `MIGRATIONS`
-  (`src-tauri/src/migrations.rs`), and the same change in
+  (`src-tauri/src/migrations.rs`) with `older_builds`: `CanOpen` only when it
+  just adds a table, a nullable or defaulted column, or an index, so the
+  previous release keeps working on the file; `Refused` otherwise. Also the
+  same change in
   `src/storage/schema.sql` — the full current schema, which the web app and
   sync build from. A test fails until the two agree.
 

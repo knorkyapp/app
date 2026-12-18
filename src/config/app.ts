@@ -28,6 +28,9 @@ export const APP_NAME: string = identity.name
  */
 export const APP_SLUG: string = identity.slug
 
+/** The public page of the newest release, where the desktop app is downloaded. */
+export const RELEASES_URL = `https://github.com/${identity.releases}/releases/latest`
+
 /** A settings key under the app's own prefix, e.g. `knorky.theme`. */
 export function settingKey(name: string): string {
   return `${APP_SLUG}.${name}`

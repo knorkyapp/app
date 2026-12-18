@@ -80,6 +80,56 @@ pub fn db_error(state: State<db::DbError>) -> Option<String> {
     state.reason()
 }
 
+/// Tauri-managed state: whether the database file is newer than this build,
+/// read once at launch. Set both when the file was refused and when it was
+/// opened as it is (`migrations::OlderBuilds::CanOpen`); `db_error` tells the
+/// two apart.
+pub struct DbSchemaAhead(pub Option<crate::migrations::SchemaAhead>);
+
+/// The database file's schema version and this build's, when the file is the
+/// newer of the two.
+#[tauri::command]
+pub fn db_schema_ahead(state: State<DbSchemaAhead>) -> Option<crate::migrations::SchemaAhead> {
+    state.0
+}
+
+/// Show the database file in the system's file manager.
+#[tauri::command]
+pub fn reveal_db_file(app: tauri::AppHandle, dbpath: State<DbPath>) -> R<()> {
+    use tauri_plugin_opener::OpenerExt as _;
+    let path = dbpath.0.lock().map_err(|e| e.to_string())?.clone();
+    app.opener()
+        .reveal_item_in_dir(&path)
+        .map_err(|e| e.to_string())
+}
+
+/// Move a database file a newer build wrote out of the way, so the next
+/// launch starts with an empty one; returns where it went. Only from the
+/// error screen: refused unless the file could not be opened (so nothing
+/// holds it) and is still newer than this build.
+#[tauri::command]
+pub fn set_aside_newer_db(dbpath: State<DbPath>, db_error: State<db::DbError>) -> R<String> {
+    if db_error.reason().is_none() {
+        return Err("the database is open; it is set aside only when it could not be".into());
+    }
+    let path = dbpath.0.lock().map_err(|e| e.to_string())?.clone();
+    let ahead = crate::migrations::schema_ahead(&path)
+        .ok_or("the database is not newer than this version")?;
+    let target = db::set_aside(&path, ahead.file_version)?;
+    log::warn!(
+        "set aside a database from a newer version (schema {}) to {}",
+        ahead.file_version,
+        target.display()
+    );
+    Ok(target.to_string_lossy().to_string())
+}
+
+/// Start the app again, e.g. after the database was set aside.
+#[tauri::command]
+pub fn restart_app(app: tauri::AppHandle) {
+    app.restart();
+}
+
 /// This machine's stable id (see `ensure_device_id` in lib.rs). Generated once
 /// on first launch and never replaced, so a running entry this device owns is
 /// never orphaned by a fresh id on a later launch.

@@ -1040,6 +1040,9 @@ pub fn run() {
             ));
             app.manage(AppDb::new(applied.opened));
             app.manage(DbPath(Mutex::new(applied.final_path.clone())));
+            app.manage(commands::DbSchemaAhead(migrations::schema_ahead(
+                &applied.final_path,
+            )));
             app.manage(db::DbError(Mutex::new(applied.db_error)));
             app.manage(commands::DbMoveResult(Mutex::new(
                 applied
@@ -1147,6 +1150,10 @@ pub fn run() {
             commands::set_db_path,
             commands::pending_db_move,
             commands::db_error,
+            commands::db_schema_ahead,
+            commands::reveal_db_file,
+            commands::set_aside_newer_db,
+            commands::restart_app,
             commands::db_move_result,
             commands::device_id,
             commands::wipe_all_data,

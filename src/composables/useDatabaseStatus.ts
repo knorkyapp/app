@@ -4,6 +4,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { isTauri } from '@/storage'
 import { useToastsStore } from '@/stores/toasts'
 import { createLogger } from '@/utils/log'
+import type { SchemaAhead } from '@/composables/useNewerDatabase'
 
 const log = createLogger('database')
 
@@ -41,6 +42,9 @@ export function useDatabaseStatus() {
   // Read regardless of `dbError`: a failed move and a database that refuses
   // to open are independent, and the error screen needs this too.
   const dbMoveResult = ref<DbMoveResultView | null>(null)
+  // The file's schema version and this build's, when a newer version wrote
+  // the file: refused (`dbError` set) or opened as it is.
+  const schemaAhead = ref<SchemaAhead | null>(null)
 
   onMounted(async () => {
     try {
@@ -59,6 +63,7 @@ export function useDatabaseStatus() {
     if (dbError.value) {
       dbPath.value = await invoke<string>('get_db_path').catch(() => '')
     }
+    schemaAhead.value = await invoke<SchemaAhead | null>('db_schema_ahead').catch(() => null)
     dbMoveResult.value = await invoke<DbMoveResultView | null>('db_move_result').catch(() => null)
     // A toast only when the shell mounts. With `dbError` set, the error screen
     // shows the same fact itself, since ToastHost never mounts behind it.
@@ -66,7 +71,12 @@ export function useDatabaseStatus() {
       const key = dbMoveResult.value.stuck ? 'settings.dbMoveStuck' : 'settings.dbMoveFailed'
       toasts.show({ message: t(key, { path: dbMoveResult.value.path }) }, 0)
     }
+    // Opened as it is: it works, but what the newer version added is missing
+    // here until this one is updated. Shown until dismissed.
+    if (!dbError.value && schemaAhead.value) {
+      toasts.show({ message: t('dbError.newer.openedAsIs') }, 0)
+    }
   })
 
-  return { dbError, dbPath, dbMoveResult }
+  return { dbError, dbPath, dbMoveResult, schemaAhead }
 }
