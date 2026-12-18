@@ -17,6 +17,7 @@ import {
   settled,
   storedVersion,
 } from './pendingBodies'
+import { notePlainText, plainTextCacheSize } from './preview'
 
 describe('bodies waiting to be stored', () => {
   let repo: Repository
@@ -178,5 +179,12 @@ describe('bodies waiting to be stored', () => {
     finish('sealed')
     await vi.advanceTimersByTimeAsync(NOTE_RETRY_MS)
     expect(saves).toEqual([])
+  })
+
+  it('dropping also forgets the remembered plain texts of the notes', () => {
+    notePlainText({ id: note.id, bodyRev: note.bodyRev, body: 'some words' })
+    expect(plainTextCacheSize()).toBeGreaterThan(0)
+    dropPendingBodies()
+    expect(plainTextCacheSize()).toBe(0)
   })
 })

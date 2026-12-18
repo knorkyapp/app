@@ -1,6 +1,7 @@
 import { shallowReactive } from 'vue'
 import type { Note } from '@/domain/notes'
 import type { NoteKey } from './crypto/noteCipher'
+import { clearPlainTextCache } from './preview'
 import { useNotesStore } from '@/stores/notes'
 import { createLogger } from '@/utils/log'
 
@@ -205,6 +206,7 @@ export function dropPendingBodies(): void {
   lines.clear()
   for (const handed of handedKeys.values()) clearTimeout(handed.timer)
   handedKeys.clear()
+  clearPlainTextCache()
 }
 
 function newLine(id: string): Line {

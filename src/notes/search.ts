@@ -11,5 +11,5 @@ export function noteMatches(note: Note, query: string): boolean {
   const needle = query.trim().toLocaleLowerCase()
   if (needle === '') return true
   if (note.title.toLocaleLowerCase().includes(needle)) return true
-  return note.type === 'normal' && notePlainText(note.body).toLocaleLowerCase().includes(needle)
+  return note.type === 'normal' && notePlainText(note).toLocaleLowerCase().includes(needle)
 }
