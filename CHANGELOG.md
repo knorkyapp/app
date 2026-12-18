@@ -5,6 +5,8 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+## 0.12.0 — 2026-12-18
+
 - Clients and projects now have **notes**, shown as cards under the new
   **Notes** tab of their page and in the **Notes** panel, opened from its
   button in the right-hand bar. A note opens beside the panel, and the
