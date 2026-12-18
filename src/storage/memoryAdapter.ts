@@ -942,6 +942,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
         dueDate: v.dueDate,
         starred: false,
         myDay: null,
+        noteId: v.noteId,
         notes: v.notes,
         tagIds,
         sortOrder: topOrder,

@@ -142,6 +142,30 @@ describe('TaskModal', () => {
     })
   })
 
+  it('starts with a preset title and type', async () => {
+    const wrapper = mountAttached(TaskModal, {
+      props: {
+        clients,
+        projects,
+        workspaces,
+        presetWorkspaceId: 'w1',
+        presetClientId: 'c1',
+        presetProjectId: 'p1',
+        presetTitle: 'Call **Anna**',
+        presetType: 'todo',
+      },
+    })
+    expect(
+      (wrapper.find('[data-test="task-title-input"]').element as HTMLTextAreaElement).value,
+    ).toBe('Call **Anna**')
+    await wrapper.find('[data-test="task-create"]').trigger('click')
+    expect(wrapper.emitted('create')?.[0]?.[0]).toEqual({
+      projectId: 'p1',
+      title: 'Call **Anna**',
+      taskType: 'todo',
+    })
+  })
+
   it('preselects a preset client even when it has zero projects yet', async () => {
     const projectless = client('c3', 'NoProj')
     const wrapper = mountAttached(TaskModal, {

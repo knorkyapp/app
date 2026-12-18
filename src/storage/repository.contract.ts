@@ -648,6 +648,24 @@ export function repositoryContract(name: string, createRepo: RepositoryFactory):
       expect((await repo.listTasks({ projectId: p.id }))[0]!.dueDate).toBeNull()
     })
 
+    it('a task made from a note remembers it, and other edits keep it', async () => {
+      const workspaceId = await seedWorkspace(repo)
+      const p = await repo.createProject({ workspaceId, name: 'P', color: '#00ff00' })
+      const plain = await repo.createTask({ projectId: p.id, title: 'plain' })
+      expect(plain.noteId ?? null).toBeNull()
+      const t = await repo.createTask({
+        projectId: p.id,
+        title: 'call',
+        taskType: 'todo',
+        noteId: 'note-1',
+      })
+      expect(t).toMatchObject({ taskType: 'todo', noteId: 'note-1' })
+      const renamed = await repo.updateTask({ ...t, title: 'call Anna' }, t)
+      expect(renamed.noteId).toBe('note-1')
+      const listed = (await repo.listTasks({ projectId: p.id })).find((x) => x.id === t.id)!
+      expect(listed.noteId).toBe('note-1')
+    })
+
     it('a star and a My Day are set, kept by other edits and cleared', async () => {
       const workspaceId = await seedWorkspace(repo)
       const p = await repo.createProject({ workspaceId, name: 'P', color: '#00ff00' })

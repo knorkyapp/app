@@ -477,6 +477,39 @@ export const STATES = [
     reset: [{ target: 'index.vue', key: 'showTaskModal', value: false }],
   },
   {
+    // the tasks page of a client with more notes than it shows (six, then
+    // "All notes"): a normal card with a long title and line, an encrypted one
+    name: 'tasks: with notes',
+    route: '/',
+    set: [
+      { wait: 800 },
+      {
+        target: 'store:notes',
+        key: 'items',
+        value: [
+          noteRow({
+            id: 'n1',
+            type: 'normal',
+            clientId: '$client',
+            title: 'Kickoff call with the whole team about the new website and its launch plan',
+            body: '# Agenda\n\nWe agreed on the budget and on a very long line that does not fit on a phone.\n\n- one\n- two',
+          }),
+          noteRow({
+            id: 'n2',
+            type: 'encrypted',
+            clientId: '$client',
+            title: 'Passwords for the hosting account of the agency',
+            body: '{}',
+          }),
+          ...['n3', 'n4', 'n5', 'n6', 'n7'].map((id) =>
+            noteRow({ id, type: 'normal', clientId: '$client', title: `Note ${id}`, body: 'Text' }),
+          ),
+        ],
+      },
+    ],
+    reset: [{ target: 'store:notes', key: 'items', value: [] }],
+  },
+  {
     // the notes page with a card of each look: normal, encrypted, a second version
     name: 'notes: cards',
     route: '/notes',

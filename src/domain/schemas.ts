@@ -77,6 +77,7 @@ export const newTaskSchema = z.object({
   taskType: z.enum(['timed', 'todo']).optional(),
   dueDate: dueDateSchema.nullable().default(null),
   notes: z.string().default(''),
+  noteId: z.string().min(1).nullable().default(null),
 })
 
 const issueIdentifier = z.string().trim().min(1, 'identifier is required')

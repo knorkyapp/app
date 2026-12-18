@@ -225,7 +225,14 @@ mod tests {
         ("projects", &["default_task_type"]),
         (
             "tasks",
-            &["task_type", "due_date", "starred", "my_day", "number"],
+            &[
+                "task_type",
+                "due_date",
+                "starred",
+                "my_day",
+                "number",
+                "note_id",
+            ],
         ),
         ("task_fields", &["client_id", "project_id"]),
     ];

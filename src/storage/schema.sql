@@ -103,7 +103,10 @@ CREATE TABLE IF NOT EXISTS tasks (
   my_day            TEXT,
   -- the task's number in its project, given out by the server; migration 19
   -- adds it after `my_day`
-  number            INTEGER
+  number            INTEGER,
+  -- the note this to-do was made from, if any; no foreign key, the task
+  -- outlives its note. Migration 21 adds it after `number`
+  note_id           TEXT
 );
 
 CREATE TABLE IF NOT EXISTS time_entries (

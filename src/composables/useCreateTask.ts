@@ -16,6 +16,8 @@ export interface NewTaskPayload {
   title: string
   /** Left out: the project's default type. */
   taskType?: TaskType
+  /** The note the task is made from; the dialog never sets it, its host does. */
+  noteId?: string
   /** Found by the dialog's `#` lookup; the task is created already linked. */
   issue?: ExternalIssue
 }
@@ -51,6 +53,7 @@ export function useCreateTask(leave: () => void = () => {}) {
       projectId: payload.projectId,
       title: payload.title,
       taskType: payload.taskType,
+      noteId: payload.noteId,
     }
     try {
       await ensureProject(payload.projectId)

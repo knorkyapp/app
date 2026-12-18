@@ -253,6 +253,46 @@ async fn a_share_link_never_holds_a_note() {
     }
 }
 
+/// A to-do made from a line of a note holds the note's id: it is the
+/// account's own link, and neither the page, a to-do's details nor a to-do
+/// the guest adds may carry it.
+#[tokio::test]
+async fn a_share_link_never_holds_the_note_a_task_came_from() {
+    let g = Guest::start("guest-note-id").await;
+    let stored =
+        g.h.upload_ok(
+            &g.device,
+            json!([patch(
+                31,
+                "tasks",
+                &g.todo,
+                json!({"note_id": "NOTE-ID-CANARY"})
+            )]),
+        )
+        .await;
+    assert_eq!(stored, vec![applied()], "the note id is stored");
+    let kept = g.h.row("tasks", &g.todo).await.unwrap();
+    assert_eq!(kept["note_id"], "NOTE-ID-CANARY", "the server keeps it");
+    let link = g.link("Anna").await;
+
+    let (status, page) = g.page(&link.token).await;
+    assert_eq!(status, StatusCode::OK, "{page}");
+    assert_eq!(page["tasks"][0]["title"], "Buy soil", "the task is listed");
+    let (status, details) = g.details(&link.token, &g.todo).await;
+    assert_eq!(status, StatusCode::OK, "{details}");
+    let (status, listed) = g.send(Method::GET, LINKS, &g.owner(), None).await;
+    assert_eq!(status, StatusCode::OK, "{listed}");
+    let (status, added) = g.add(&link.token, "A new to-do").await;
+    assert_eq!(status, StatusCode::OK, "{added}");
+    for text in [page, details, listed, added] {
+        let text = text.to_string();
+        assert!(
+            !text.contains("note_id") && !text.contains("NOTE-ID-CANARY"),
+            "a note id reached the link: {text}"
+        );
+    }
+}
+
 #[tokio::test]
 async fn the_page_names_everyone_the_projects_links_are_for() {
     let g = Guest::start("guest-people").await;

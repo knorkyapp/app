@@ -16,6 +16,9 @@ const props = defineProps<{
   projects: Project[]
   /** The workspace of a note that hangs on neither a client nor a project. */
   defaultWorkspaceId: string
+  /** Where the dialog starts: the client or the project the note is for. */
+  presetClientId?: string
+  presetProjectId?: string
 }>()
 const emit = defineEmits<{ created: [id: string]; close: [] }>()
 

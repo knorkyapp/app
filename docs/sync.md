@@ -493,6 +493,13 @@ earning, invoice or export reads it. Its `task_id` and `project_id` are
 checked like any foreign key, but deleting a task on the server does not delete its agent
 work: the history stays.
 
+Since server migration 0033 and desktop migration 21 (protocol 18, which no release has shipped), a task holds `note_id`: the id of the note a to-do was made from
+("To-do from this line"). It is the account's own link: no foreign key and no parent
+check, so the task outlives its note; the app shows nothing when the note is gone.
+It is never part of a guest or project share link's answer, of the MCP tools'
+task output or of an export. On the desktop the column follows `_extra`, as
+`number` does.
+
 Also since server migration 0018 and desktop migration 11 (still protocol 8,
 which no release had shipped yet), `account_settings` holds the settings that
 belong to the account rather than to one device: one row per `name`, its

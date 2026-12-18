@@ -1009,6 +1009,10 @@ const en = {
     actionFailed: 'That did not work. Try again.',
     textLabel: 'Text of the note',
     textPlaceholder: 'Write something…',
+    todoFromLine: 'To-do from this line',
+    todoCreated: 'To-do “{title}” created.',
+    fromNote: 'From note: {title}',
+    allNotes: 'All notes',
   },
   task: {
     new: 'New task',
@@ -3248,6 +3252,10 @@ const de: typeof en = {
     actionFailed: 'Das hat nicht geklappt. Versuche es noch einmal.',
     textLabel: 'Text der Notiz',
     textPlaceholder: 'Schreibe etwas…',
+    todoFromLine: 'To-do aus dieser Zeile',
+    todoCreated: 'To-do „{title}“ angelegt.',
+    fromNote: 'Aus Notiz: {title}',
+    allNotes: 'Alle Notizen',
   },
   task: {
     new: 'Neue Aufgabe',

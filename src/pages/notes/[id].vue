@@ -16,6 +16,7 @@ import MarkdownEditor from '@/components/MarkdownEditor.vue'
 import ChangeNotePasswordModal from '@/components/notes/ChangeNotePasswordModal.vue'
 import NoteMetaFields from '@/components/notes/NoteMetaFields.vue'
 import NoteStatusBar from '@/components/notes/NoteStatusBar.vue'
+import NoteTodoDialog from '@/components/notes/NoteTodoDialog.vue'
 import NoteUnlockForm from '@/components/notes/NoteUnlockForm.vue'
 
 // One note: its title, day and place, and its text. A normal note opens at
@@ -56,6 +57,8 @@ const unlockForm = useTemplateRef<InstanceType<typeof NoteUnlockForm>>('unlockFo
 const changing = ref(false)
 const confirming = ref(false)
 const failed = ref(false)
+/** The title of the to-do being made from a line of the text; null while none is. */
+const todoTitle = ref<string | null>(null)
 
 async function lockNow(): Promise<void> {
   await session.lock()
@@ -71,6 +74,7 @@ watch(
     changing.value = false
     confirming.value = false
     failed.value = false
+    todoTitle.value = null
   },
 )
 
@@ -81,7 +85,10 @@ const root = useTemplateRef<HTMLElement>('root')
 let openFor: string | undefined
 watch(session.state, async (now, was) => {
   if (now === 'open') openFor = note.value?.id
-  if (now !== 'open') changing.value = false
+  if (now !== 'open') {
+    changing.value = false
+    todoTitle.value = null
+  }
   if (now === 'open' && was === 'unlocking') {
     await nextTick()
     root.value?.querySelector<HTMLElement>('[data-test="md-view"], [data-test="md-empty"]')?.focus()
@@ -135,8 +142,8 @@ async function remove(): Promise<void> {
         {{ $t('notes.updateApp') }}
       </p>
       <NoteUnlockForm
-        :key="note.id"
         v-else-if="session.state.value !== 'open'"
+        :key="note.id"
         ref="unlockForm"
         :unlock="session.unlock"
         :wrong="session.wrongPassword.value"
@@ -162,9 +169,11 @@ async function remove(): Promise<void> {
           :key="note.id"
           v-model="text"
           :private="encrypted"
+          :todo-from-line="!encrypted"
           :label="$t('notes.textLabel')"
           :placeholder="$t('notes.textPlaceholder')"
           @save="session.flush()"
+          @todo="todoTitle = $event"
         />
         <p v-if="session.tooLong.value" class="muted" role="status" data-test="note-too-long">
           {{ $t('notes.tooLong') }}
@@ -178,6 +187,13 @@ async function remove(): Promise<void> {
     </div>
     <p v-else class="muted">{{ $t('common.loading') }}</p>
 
+    <NoteTodoDialog
+      v-if="todoTitle !== null && note && !encrypted"
+      :key="`todo-${note.id}`"
+      :note="note"
+      :title="todoTitle"
+      @close="todoTitle = null"
+    />
     <ChangeNotePasswordModal
       v-if="changing && encrypted && session.state.value === 'open'"
       :key="`password-${note?.id}`"

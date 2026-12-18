@@ -195,3 +195,67 @@ describe('MarkdownEditor', () => {
     expect([el.selectionStart, el.selectionEnd]).toEqual([1, 1])
   })
 })
+
+describe('MarkdownEditor: a to-do from the caret line', () => {
+  function mountTodo(initial: string, todoFromLine = true) {
+    const todos: string[] = []
+    const wrapper = mount(MarkdownEditor, {
+      props: {
+        modelValue: initial,
+        label: 'Text',
+        todoFromLine,
+        onTodo: (title: string) => todos.push(title),
+      },
+    })
+    return { wrapper, todos }
+  }
+
+  it('has no such action unless the host asks for it', async () => {
+    const { wrapper } = mountTodo('- [ ] Call **Anna**', false)
+    await edit(wrapper)
+    expect(wrapper.find('[data-test="md-tool-todo"]').exists()).toBe(false)
+  })
+
+  it('hands on the caret line, without its marks, and nothing else of the text', async () => {
+    const { wrapper, todos } = mountTodo('secret first\n- [ ] Call **Anna**\nsecret last')
+    const { el } = await edit(wrapper, 20)
+    el.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowDown', bubbles: true }))
+    await flushPromises()
+    await wrapper.find('[data-test="md-tool-todo"]').trigger('click')
+    expect(todos).toEqual(['Call **Anna**'])
+    expect(JSON.stringify(wrapper.emitted())).not.toContain('secret')
+  })
+
+  it('follows the caret from line to line', async () => {
+    const { wrapper, todos } = mountTodo('one\ntwo')
+    const { el } = await edit(wrapper, 0)
+    el.setSelectionRange(5, 5)
+    el.dispatchEvent(new Event('mouseup', { bubbles: true }))
+    await flushPromises()
+    await wrapper.find('[data-test="md-tool-todo"]').trigger('click')
+    expect(todos).toEqual(['two'])
+  })
+
+  it('is disabled on a line without words, and does nothing there', async () => {
+    const { wrapper, todos } = mountTodo('one\n- [ ] \ntwo')
+    const { el } = await edit(wrapper, 6)
+    el.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    const button = wrapper.find('[data-test="md-tool-todo"]')
+    expect((button.element as HTMLButtonElement).disabled).toBe(true)
+    el.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, shiftKey: true, bubbles: true }),
+    )
+    expect(todos).toEqual([])
+  })
+
+  it('has a key for it, Ctrl+Shift+Enter, which keeps the editor open', async () => {
+    const { wrapper, todos } = mountTodo('one\ntwo')
+    const { el } = await edit(wrapper, 5)
+    el.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, shiftKey: true, bubbles: true }),
+    )
+    expect(todos).toEqual(['two'])
+    expect(wrapper.find('[data-test="md-input"]').exists()).toBe(true)
+  })
+})

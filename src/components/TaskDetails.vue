@@ -34,6 +34,7 @@ import TaskDueDateField from '@/components/task/TaskDueDateField.vue'
 import TaskMarkToggles from '@/components/task/TaskMarkToggles.vue'
 import TaskFieldsSection from '@/components/task/TaskFieldsSection.vue'
 import TaskAgentWork from '@/components/task/TaskAgentWork.vue'
+import TaskNoteLink from '@/components/task/TaskNoteLink.vue'
 import { refreshAfterTimeEdit } from '@/composables/refreshAfterTimeEdit'
 import { useFieldValueHistory } from '@/composables/useFieldValueHistory'
 import TaskTitleEdit from '@/components/task/TaskTitleEdit.vue'
@@ -255,6 +256,8 @@ async function onTagsChange(tagIds: string[]) {
         @save="saveDescription"
       />
     </div>
+
+    <TaskNoteLink :task="task" />
 
     <TaskFieldsSection :task="task" />
 

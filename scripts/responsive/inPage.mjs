@@ -86,9 +86,10 @@ export function measure() {
 /**
  * Sets one piece of state: a component's setup state (`target` is its file
  * name, such as `ReportsOverview.vue`) or a Pinia store's (`store:<id>`). A
- * value of `'$task'`, `'$project'`, `'$workspace'` or `'$today'`, also deep inside an
+ * value of `'$task'`, `'$project'`, `'$client'`, `'$workspace'` or `'$today'`, also deep inside an
  * object or list, becomes the first task's id, the first real project's id (not a
- * client's no-project one), the selected (else first) workspace's id or today's date. Returns 'ok', or why it could not.
+ * client's no-project one), the selected (else first) client's id, the selected (else first)
+ * workspace's id or today's date. Returns 'ok', or why it could not.
  */
 export function setState({ target, key, value }) {
   const app = document.querySelector('#app').__vue_app__
@@ -103,11 +104,13 @@ export function setState({ target, key, value }) {
           : v === '$project'
             ? [...stores.get('projects').lookup.values()].find((p) => !p.id.endsWith(':no-project'))
                 ?.id
-            : v === '$workspace'
-              ? (stores.get('view').selectedWorkspaceId ?? stores.get('workspaces').items[0]?.id)
-              : v === '$today'
-                ? new Date().toLocaleDateString('sv')
-                : v
+            : v === '$client'
+              ? (stores.get('view').selectedClientId ?? stores.get('clients').items[0]?.id)
+              : v === '$workspace'
+                ? (stores.get('view').selectedWorkspaceId ?? stores.get('workspaces').items[0]?.id)
+                : v === '$today'
+                  ? new Date().toLocaleDateString('sv')
+                  : v
   const resolved = resolve(value)
 
   if (target.startsWith('store:')) {

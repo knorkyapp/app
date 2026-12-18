@@ -8,12 +8,15 @@ import {
   Link,
   List,
   ListOrdered,
+  ListPlus,
   ListTodo,
   Quote,
   type LucideIcon,
 } from '@lucide/vue'
 import MarkdownView from '@/components/MarkdownView.vue'
 import { autoGrow, vFocusEnd } from '@/utils/textarea'
+import { useCaretLine } from '@/composables/useCaretLine'
+import { lineAsTask } from '@/notes/noteLine'
 import {
   BULLET,
   NUMBER,
@@ -51,14 +54,21 @@ const props = defineProps<{
   label?: string
   /** No spell checker, autocorrect or grammar tool: browsers may send the text to a server. */
   private?: boolean
+  /**
+   * Offers "To-do from this line" in the toolbar (and as Ctrl+Shift+Enter): the
+   * line the caret is in, as a title. Only that line is handed on.
+   */
+  todoFromLine?: boolean
 }>()
 
-const emit = defineEmits<{ save: [] }>()
+// `todo`: the title of a to-do made from the caret's line
+const emit = defineEmits<{ save: []; todo: [title: string] }>()
 
 const { t } = useI18n()
 
 const editing = ref(false)
 const area = ref<HTMLTextAreaElement | null>(null)
+const { line: caretLine, track } = useCaretLine(area, () => value.value)
 /** what the text was when this edit began, so Escape can put it back */
 const original = ref('')
 
@@ -127,6 +137,14 @@ async function apply(next: MdSelection) {
   el.focus()
   el.setSelectionRange(next.start, next.end)
   autoGrow(el)
+  track()
+}
+
+/** The to-do of the caret's line, read from the live textarea; nothing for an empty line. */
+function todoFromCaret() {
+  const sel = selection()
+  const title = sel ? lineAsTask(sel.text, sel.start) : ''
+  if (title) emit('todo', title)
 }
 
 /** Run a command over the live selection. */
@@ -175,7 +193,8 @@ function onKeydown(event: KeyboardEvent) {
     // Ctrl+Enter finishes, plain Enter keeps a list going
     if (modified) {
       event.preventDefault()
-      commit()
+      if (event.shiftKey && props.todoFromLine) todoFromCaret()
+      else commit()
       return
     }
     // outside a list continueList returns null and the browser's own newline is
@@ -217,6 +236,9 @@ function onKeydown(event: KeyboardEvent) {
         @beforeinput="onBeforeInput"
         @input="onInput"
         @keydown="onKeydown"
+        @keyup="track"
+        @mouseup="track"
+        @focus="track"
         @blur="commit"
       ></textarea>
       <div class="md-toolbar" data-test="md-toolbar">
@@ -232,6 +254,17 @@ function onKeydown(event: KeyboardEvent) {
           @click="tool.run()"
         >
           <component :is="tool.icon" :size="15" />
+        </BaseButton>
+        <BaseButton
+          v-if="todoFromLine"
+          variant="plain"
+          class="md-tool md-todo"
+          :disabled="caretLine === ''"
+          data-test="md-tool-todo"
+          @mousedown.prevent
+          @click="todoFromCaret()"
+        >
+          <ListPlus :size="15" aria-hidden="true" />{{ t('notes.todoFromLine') }}
         </BaseButton>
       </div>
     </div>
@@ -353,6 +386,16 @@ function onKeydown(event: KeyboardEvent) {
   transition:
     background 0.12s ease,
     color 0.12s ease;
+}
+.md-todo {
+  width: auto;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  font-size: 0.8rem;
+}
+.md-todo:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 .md-tool:hover {
   background: var(--surface-hover);

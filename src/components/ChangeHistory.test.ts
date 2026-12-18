@@ -50,6 +50,21 @@ describe('ChangeHistory', () => {
     i18n.global.locale.value = 'en'
   })
 
+  it('leaves out the id of the note a to-do was made from', async () => {
+    const { wrapper } = setup([
+      record({
+        operation: 'PUT',
+        previous: null,
+        changed: { title: 'Call Anna', note_id: 'NOTE-ID-CANARY' },
+      }),
+    ])
+    await open(wrapper)
+    const text = wrapper.get('[data-test="change-row"]').text()
+    expect(text).toContain('Call Anna')
+    expect(text).not.toContain('note_id')
+    expect(text).not.toContain('NOTE-ID-CANARY')
+  })
+
   it('lists edits as the server returned them, newest first, with readable fields and from/to values', async () => {
     const { wrapper, history } = setup([
       record({

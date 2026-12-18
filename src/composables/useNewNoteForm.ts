@@ -17,6 +17,9 @@ export interface NewNoteScope {
   projects: Project[]
   /** Where a note goes when it has neither client nor project. */
   defaultWorkspaceId: string
+  /** Where the dialog starts: the client or the project the note is for. */
+  presetClientId?: string
+  presetProjectId?: string
 }
 
 /**
@@ -33,8 +36,9 @@ export function useNewNoteForm(scope: NewNoteScope, onCreated: (id: string) => v
   const type = ref<NoteType>('normal')
   const title = ref('')
   const noteDate = ref(localDay())
-  const clientId = ref('')
-  const projectId = ref('')
+  // at most one of the two: a project wins, as the form's own choice would
+  const clientId = ref(scope.presetProjectId ? '' : (scope.presetClientId ?? ''))
+  const projectId = ref(scope.presetProjectId ?? '')
   const password = ref('')
   const repeat = ref('')
   const busy = ref(false)

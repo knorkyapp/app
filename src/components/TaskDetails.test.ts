@@ -116,6 +116,27 @@ describe('TaskDetails', () => {
     expect(wrapper.find('[data-test="md-input"]').exists()).toBe(false)
   })
 
+  it('links a to-do to the note it was made from, and says nothing for a plain task', async () => {
+    const repo = await getRepository()
+    const ws = await repo.createWorkspace({ name: 'W', color: '#000000' })
+    const note = await repo.createNote({
+      workspaceId: ws.id,
+      clientId: null,
+      projectId: null,
+      type: 'normal',
+      title: 'Kickoff',
+      body: '',
+      noteDate: '2026-12-17',
+    })
+    const plain = mountAttached(TaskDetails, { props: { task: makeTask() } })
+    await flushPromises()
+    expect(plain.find('[data-test="task-note-link"]').exists()).toBe(false)
+
+    const linked = mountAttached(TaskDetails, { props: { task: makeTask({ noteId: note.id }) } })
+    await flushPromises()
+    expect(linked.get('[data-test="task-note-link"]').text()).toBe('From note: Kickoff')
+  })
+
   it("shows the task's own hourly rate, to override the client's", async () => {
     const wrapper = mountAttached(TaskDetails, {
       props: { task: makeTask({ hourlyRateCents: 9500 }) },

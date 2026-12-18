@@ -15,6 +15,7 @@ import { useUiStore } from '@/stores/ui'
 import { announce } from '@/a11y/announcer'
 import { i18n } from '@/i18n'
 import type { NewTaskPayload } from '@/composables/useCreateTask'
+import type { TaskType } from '@/domain/taskTypes'
 import TaskIssueLookup from './task/TaskIssueLookup.vue'
 import TaskTitleInput from './task/TaskTitleInput.vue'
 import TaskTypeControl from './task/TaskTypeControl.vue'
@@ -30,6 +31,9 @@ const props = defineProps<{
   presetWorkspaceId?: string
   presetClientId?: string
   presetProjectId?: string
+  /** A to-do made from somewhere (a line of a note): its title and type start filled in. */
+  presetTitle?: string
+  presetType?: TaskType
   /** Time goes onto the task being made, so it can only be a timed one: no choice. */
   timedOnly?: boolean
 }>()
@@ -56,8 +60,8 @@ const {
   confirmCreateProject,
 } = useTaskScopePicker(props, () => titleField.value?.focus())
 
-const taskType = useNewTaskType(projectId, () => props.projects)
-const title = ref('')
+const taskType = useNewTaskType(projectId, () => props.projects, props.presetType)
+const title = ref(props.presetTitle ?? '')
 const canCreate = computed(() => title.value.trim() !== '' && projectId.value !== '')
 
 // ---- the issue the title names ----

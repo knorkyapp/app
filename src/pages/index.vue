@@ -41,6 +41,7 @@ import { useNewLooseProject } from '@/composables/useNewLooseProject'
 import { restoreScope } from '@/composables/useScopeRestore'
 import type { Task, Project } from '@/domain/types'
 import { defaultProjectId } from '@/domain/defaultProject'
+import NotesSection from '@/components/notes/NotesSection.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 
 // The tasks page: the selected client's (or loose project's) open tasks per
@@ -301,6 +302,7 @@ useTaskListKeys(pageEl)
         :filtering="filtering"
         @add-task="openCreateTask"
       />
+      <NotesSection />
     </template>
 
     <ProjectModal

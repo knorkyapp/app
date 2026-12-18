@@ -339,6 +339,58 @@ async fn a_share_link_never_holds_a_note() {
     }
 }
 
+/// A to-do made from a line of a note holds the note's id: it is the
+/// account's own link, and no page of a client link may carry it.
+#[tokio::test]
+async fn a_share_link_never_holds_the_note_a_task_came_from() {
+    let s = Share::start("share-note-id").await;
+    let task: String =
+        sqlx::query_scalar("SELECT id FROM tasks WHERE user_id = $1 AND title = 'Build page'")
+            .bind(&s.user)
+            .fetch_one(&s.h.pool)
+            .await
+            .unwrap();
+    let stored =
+        s.h.upload_ok(
+            &s.device,
+            json!([patch(
+                50,
+                "tasks",
+                &task,
+                json!({"note_id": "NOTE-ID-CANARY"})
+            )]),
+        )
+        .await;
+    assert_eq!(stored, vec![applied()], "the note id is stored");
+    let kept: Option<String> =
+        sqlx::query_scalar("SELECT note_id FROM tasks WHERE user_id = $1 AND id = $2")
+            .bind(&s.user)
+            .bind(&task)
+            .fetch_one(&s.h.pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        kept.as_deref(),
+        Some("NOTE-ID-CANARY"),
+        "the server keeps it"
+    );
+
+    let link = s.link(&choices(&ALL, true)).await;
+    let (status, listed) = s.list().await;
+    assert_eq!(status, StatusCode::OK, "{listed}");
+    let (status, with_month) = s.page(&link.token, Some(MONTH)).await;
+    assert_eq!(status, StatusCode::OK, "{with_month}");
+    assert!(with_month.contains("Build page"), "the task is on the page");
+    let (status, without_month) = s.page(&link.token, None).await;
+    assert_eq!(status, StatusCode::OK, "{without_month}");
+    for text in [with_month, without_month, listed.to_string()] {
+        assert!(
+            !text.contains("note_id") && !text.contains("NOTE-ID-CANARY"),
+            "a note id reached the link: {text}"
+        );
+    }
+}
+
 #[tokio::test]
 async fn a_working_only_link_sends_no_month() {
     let s = Share::start("share-working").await;
