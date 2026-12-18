@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, ref, useId } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Plus } from '@lucide/vue'
+import { Plus, Search } from '@lucide/vue'
 import { useNotesPage } from '@/composables/useNotesPage'
 import { noteRoute } from '@/notes/noteRoute'
 import { useNotesStore } from '@/stores/notes'
@@ -71,7 +71,8 @@ onBeforeUnmount(() => {
 <template>
   <div class="notes-view stack" :class="{ 'in-panel': panel }" data-test="notes-view">
     <div class="tools">
-      <label class="field grow">
+      <label class="search">
+        <Search :size="16" class="search-icon" aria-hidden="true" />
         <span class="sr-only">{{ $t('notes.search') }}</span>
         <input
           v-model="page.query.value"
@@ -83,6 +84,12 @@ onBeforeUnmount(() => {
           data-test="notes-search"
         />
       </label>
+      <BaseButton variant="primary" data-test="notes-new" @click="openNew">
+        <Plus :size="14" aria-hidden="true" />
+        {{ $t('notes.new') }}
+      </BaseButton>
+    </div>
+    <div class="filters">
       <SelectPill
         v-model="page.clientId.value"
         :options="clientFilter"
@@ -95,10 +102,6 @@ onBeforeUnmount(() => {
         :label="$t('notes.filterProject')"
         testid="notes-filter-project"
       />
-      <BaseButton variant="primary" data-test="notes-new" @click="openNew">
-        <Plus :size="14" aria-hidden="true" />
-        {{ $t('notes.new') }}
-      </BaseButton>
     </div>
     <p v-if="page.hasEncrypted.value" :id="hintId" class="hint" data-test="notes-search-hint">
       {{ $t('notes.searchHint') }}
@@ -142,24 +145,32 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.tools {
+/* the search and "New note" on one row, the filters under them */
+.tools,
+.filters {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
 }
-.field {
+.search {
+  position: relative;
   display: flex;
+  flex: 1 1 12rem;
   min-width: 0;
 }
-.grow {
-  flex: 1 1 200px;
+.search-icon {
+  position: absolute;
+  top: 50%;
+  left: 0.8rem;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  pointer-events: none;
 }
-/* the side panel is narrow: the search takes a row of its own */
-.in-panel .grow {
-  flex-basis: 100%;
-}
-.field input {
+.search input {
   width: 100%;
+  padding-left: 2.3rem;
+  border-radius: 999px;
 }
 .hint {
   margin: 0;

@@ -6,10 +6,12 @@ import type { Note } from '@/domain/notes'
 import { seal } from '@/notes/testing/fakeNoteCipher'
 import { axeViolations } from '@/a11y/axeTesting'
 import { testRouter } from '@/components/ui/routerTesting'
+import { openedNote } from '@/router/viewTransition'
 import NoteCard from './NoteCard.vue'
 
 beforeEach(() => setActivePinia(createPinia()))
 afterEach(() => {
+  openedNote.value = null
   document.body.innerHTML = ''
   i18n.global.locale.value = 'en'
 })
@@ -41,15 +43,36 @@ function show(n: Note, context = '') {
 }
 
 describe('NoteCard', () => {
-  it('is one link to the note, with its title, date and place', () => {
+  it('is one link to the note, with its title and place but not its day', () => {
     const wrapper = show(note(), 'ACME')
     const card = wrapper.get('[data-test="note-card"]')
     expect(card.element.tagName).toBe('A')
     expect(card.attributes('href')).toBe('/notes/n1')
     expect(wrapper.findAll('a')).toHaveLength(1)
     expect(wrapper.get('[data-test="note-card-title"]').text()).toBe('Call notes')
-    expect(wrapper.get('time').attributes('datetime')).toBe('2026-12-17')
+    expect(wrapper.find('time').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('2026')
     expect(wrapper.get('[data-test="note-card-context"]').text()).toBe('ACME')
+  })
+
+  it('names its title for the move to the page once it is the note opened', async () => {
+    const wrapper = show(note())
+    const title = wrapper.get('[data-test="note-card-title"]')
+    expect(title.classes()).not.toContain('hero')
+    await wrapper.get('[data-test="note-card"]').trigger('click')
+    expect(openedNote.value).toBe('n1')
+    expect(title.classes()).toContain('hero')
+  })
+
+  it('leaves its title unnamed while a side panel is open', async () => {
+    const router = testRouter()
+    await router.push({ path: '/notes', query: { panel: 'notes' } })
+    openedNote.value = 'n1'
+    const wrapper = mount(NoteCard, {
+      props: { note: note(), context: '' },
+      global: { plugins: [router] },
+    })
+    expect(wrapper.get('[data-test="note-card-title"]').classes()).not.toContain('hero')
   })
 
   it('shows the first lines of a normal note as rendered text', () => {

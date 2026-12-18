@@ -3,27 +3,22 @@ import { computed, useId } from 'vue'
 import { useRoute } from 'vue-router'
 import { Lock } from '@lucide/vue'
 import type { Note } from '@/domain/notes'
-import { useSettingsStore } from '@/stores/settings'
 import { notePreview } from '@/notes/preview'
 import { noteRoute } from '@/notes/noteRoute'
+import { openedNote } from '@/router/viewTransition'
 
-// One note in the grid: its title, date, place and for a normal note the first
+// One note in the grid: its title, place and for a normal note the first
 // lines of its text. The whole card is one link to the note. An encrypted note
 // shows a lock and never its body; a note of a type this app does not know
 // says the app must be updated. An open side panel stays open.
 const props = defineProps<{ note: Note; context: string }>()
-const settings = useSettingsStore()
 const route = useRoute()
 const to = computed(() => noteRoute(props.note.id, route.query.panel))
 // the link is named by the title; the rest of the card describes it
 const titleId = useId()
 const restId = useId()
-
-const date = computed(() =>
-  new Date(`${props.note.noteDate}T00:00:00`).toLocaleDateString(settings.locale, {
-    dateStyle: 'medium',
-  }),
-)
+// the title of the note last opened moves into, and back from, its page
+const hero = computed(() => openedNote.value === props.note.id && !route.query.panel)
 const lines = computed(() => (props.note.type === 'normal' ? notePreview(props.note.body) : []))
 </script>
 
@@ -34,15 +29,13 @@ const lines = computed(() => (props.note.type === 'normal' ? notePreview(props.n
     :aria-labelledby="titleId"
     :aria-describedby="restId"
     data-test="note-card"
+    @click="openedNote = note.id"
   >
-    <span :id="titleId" class="title" data-test="note-card-title">
+    <span :id="titleId" class="title" :class="{ hero }" data-test="note-card-title">
       {{ note.title || $t('notes.untitled') }}
     </span>
     <span :id="restId" class="rest">
-      <span class="meta">
-        <time :datetime="note.noteDate">{{ date }}</time>
-        <span v-if="context" class="context" data-test="note-card-context">{{ context }}</span>
-      </span>
+      <span v-if="context" class="context" data-test="note-card-context">{{ context }}</span>
       <span v-if="note.conflictOf" class="badge" data-test="note-card-conflict">
         {{ $t('notes.conflict') }}
       </span>
@@ -63,6 +56,7 @@ const lines = computed(() => (props.note.type === 'normal' ? notePreview(props.n
   flex-direction: column;
   gap: var(--space-1);
   height: 100%;
+  min-height: 7rem;
   min-width: 0;
   padding: var(--space-3);
   background: var(--surface);
@@ -88,14 +82,12 @@ const lines = computed(() => (props.note.type === 'normal' ? notePreview(props.n
   font-weight: 600;
   overflow-wrap: anywhere;
 }
-.meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-2);
-  font-size: 0.8rem;
-  color: var(--text-muted);
+.hero {
+  view-transition-name: note-title;
 }
 .context {
+  font-size: 0.8rem;
+  color: var(--text-muted);
   overflow-wrap: anywhere;
 }
 .badge,
@@ -114,14 +106,17 @@ const lines = computed(() => (props.note.type === 'normal' ? notePreview(props.n
   border-radius: var(--radius-sm);
 }
 .preview {
-  display: flex;
-  flex-direction: column;
   font-size: 0.85rem;
   color: var(--text-muted);
-}
-.line {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+/* each line of the text on a line of its own, cut after four in all */
+.line {
+  display: block;
 }
 </style>

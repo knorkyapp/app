@@ -6,6 +6,7 @@ import { NOTE_TITLE_MAX, type Note } from '@/domain/notes'
 import type { Client, Project } from '@/domain/types'
 import { useNoteMeta } from '@/composables/useNoteMeta'
 import SelectPill, { type PillOption } from '@/components/SelectPill.vue'
+import { openedNote } from '@/router/viewTransition'
 
 // A note's title, as the page's heading, and under it its day and place as
 // small pills: the place with the select boxes of the new-task dialog. They
@@ -16,6 +17,14 @@ const meta = useNoteMeta(toRef(props, 'note'), {
   clients: toRef(props, 'clients'),
   projects: toRef(props, 'projects'),
 })
+
+// The title moves between this heading and the note's card (src/router/
+// viewTransition.ts): going back, the card of this note is the one it lands in.
+watch(
+  () => props.note.id,
+  (id) => (openedNote.value = id),
+  { immediate: true },
+)
 
 // A refused change remounts the day and place fields (they show what is
 // stored again); the focus goes back to the one that had it.
@@ -123,6 +132,9 @@ function pickProject(id: string): void {
 </template>
 
 <style scoped>
+.title-field {
+  view-transition-name: note-title;
+}
 .meta {
   display: flex;
   flex-direction: column;
