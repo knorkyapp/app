@@ -137,12 +137,12 @@ describe('ProjectTabs: tasks or notes', () => {
     }
   })
 
-  it('gives a project without a client only Tasks and Notes', async () => {
+  it('gives a project without a client only Notes and Tasks', async () => {
     const { wrapper, view } = mountTabs()
     view.selectLooseProject('p1')
     await wrapper.vm.$nextTick()
     const labels = wrapper.findAll('button.tab').map((b) => b.text())
-    expect(labels).toEqual(['Tasks', 'Notes'])
+    expect(labels).toEqual(['Notes', 'Tasks'])
     expect(pressed(wrapper)).toBe('Tasks')
     await wrapper.get('[data-test="tab-notes"]').trigger('click')
     expect(pressed(wrapper)).toBe('Notes')
@@ -171,7 +171,7 @@ describe('ProjectTabs: tasks or notes', () => {
     const { wrapper, view } = mountTabs()
     view.selectLooseProject('p1')
     await wrapper.vm.$nextTick()
-    expect(wrapper.findAll('button.tab').map((b) => b.text())).toEqual(['Aufgaben', 'Notizen'])
+    expect(wrapper.findAll('button.tab').map((b) => b.text())).toEqual(['Notizen', 'Aufgaben'])
     i18n.global.locale.value = 'en'
   })
 })

@@ -1194,7 +1194,7 @@ describe('Tasks page (merged timer + tasks)', () => {
 
     expect(wrapper.text()).toContain('Call back')
     // alone, the no-project tasks need no pill of their own: "All" is them
-    expect(wrapper.findAll('.tab').map((t) => t.text())).toEqual(['All', 'Notes'])
+    expect(wrapper.findAll('.tab').map((t) => t.text())).toEqual(['Notes', 'All'])
   })
 
   it('lists the tasks without a project first, as "No project", beside real projects', async () => {
@@ -1210,17 +1210,17 @@ describe('Tasks page (merged timer + tasks)', () => {
     await flushPromises()
 
     expect(wrapper.findAll('.tab').map((t) => t.text())).toEqual([
+      'Notes',
       'All',
       'No project',
       'Website',
-      'Notes',
     ])
     expect(wrapper.findAll('.group-head h2').map((h) => h.text())).toEqual([
       'No project',
       'Website',
     ])
     // its name is not the user's to edit
-    await wrapper.findAll('.tab')[1].trigger('click')
+    await wrapper.findAll('.tab')[2].trigger('click')
     expect(wrapper.find(`[data-test="edit-project-${own.id}"]`).exists()).toBe(false)
   })
 

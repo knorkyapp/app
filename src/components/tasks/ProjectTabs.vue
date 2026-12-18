@@ -8,10 +8,10 @@ import type { Project } from '@/domain/types'
 import { isDefaultProject } from '@/domain/defaultProject'
 import BaseButton from '@/components/ui/BaseButton.vue'
 
-// The tasks page's project pills: "All" and one per project of the scope,
-// "Notes" (the scope's notes in place of its tasks), a button to add a project,
-// and the in-page filter at the end of the row. A project without a client is
-// one project: it has only "Tasks" and "Notes".
+// The tasks page's pills: "Notes" first (the scope's notes in place of its
+// tasks), then "All" and one per project of the scope, a button to add a
+// project, and the in-page filter at the end of the row. A project without a client is
+// one project: it has only "Notes" and "Tasks".
 // The client's tasks without a project get a pill only beside real projects:
 // alone, "All" already is them. They have no name of their own to edit.
 const props = defineProps<{ projects: Project[] }>()
@@ -33,7 +33,7 @@ const tasksActive = (id: 'all' | string) => !onNotes.value && view.selectedProje
 // On a phone the row scrolls sideways (see the style): a project selected
 // near its edge brings itself, and the pencil it now shows, into view.
 const row = ref<HTMLElement>()
-// "Notes", at the end of the row, does the same.
+// "Notes" does the same.
 watch(
   () => [view.selectedProjectId, onNotes.value],
   async () => {
@@ -47,6 +47,20 @@ watch(
 
 <template>
   <div ref="row" class="tabs">
+    <!-- first: the scope's notes in place of its tasks; on a client's page all
+         of them, its projects' too -->
+    <BaseButton
+      v-if="hasScope"
+      variant="plain"
+      class="tab"
+      :class="{ active: onNotes }"
+      :aria-pressed="onNotes"
+      data-test="tab-notes"
+      @click="view.showTab('notes')"
+    >
+      <StickyNote :size="13" aria-hidden="true" />
+      {{ $t('notes.tabNotes') }}
+    </BaseButton>
     <BaseButton
       variant="plain"
       class="tab"
@@ -83,20 +97,6 @@ watch(
       </BaseButton>
     </span>
 
-    <!-- the scope's notes in place of its tasks: on a client's page all of
-         them, its projects' too -->
-    <BaseButton
-      v-if="hasScope"
-      variant="plain"
-      class="tab"
-      :class="{ active: onNotes }"
-      :aria-pressed="onNotes"
-      data-test="tab-notes"
-      @click="view.showTab('notes')"
-    >
-      <StickyNote :size="13" aria-hidden="true" />
-      {{ $t('notes.tabNotes') }}
-    </BaseButton>
     <!-- Adding a project extends this very list, so it sits at its end and
          wraps along with it. Dashed, not solid: the pills beside it are
          filters you select, this one is an action. -->
