@@ -117,6 +117,26 @@ describe('ProjectTabs: tasks or notes', () => {
     expect(pressed(wrapper)).toBe('Garden')
   })
 
+  it('scrolls a selected Notes pill into view, as a project pill does', async () => {
+    const scrolled: Element[] = []
+    const spy = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(function (
+      this: Element,
+    ) {
+      scrolled.push(this)
+    })
+    try {
+      const { wrapper, view } = mountTabs()
+      view.selectClient('c1')
+      await wrapper.vm.$nextTick()
+      await wrapper.get('[data-test="tab-notes"]').trigger('click')
+      await wrapper.vm.$nextTick()
+      await wrapper.vm.$nextTick()
+      expect(scrolled.at(-1)).toBe(wrapper.get('[data-test="tab-notes"]').element)
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
   it('gives a project without a client only Tasks and Notes', async () => {
     const { wrapper, view } = mountTabs()
     view.selectLooseProject('p1')

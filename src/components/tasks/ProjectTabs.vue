@@ -33,12 +33,14 @@ const tasksActive = (id: 'all' | string) => !onNotes.value && view.selectedProje
 // On a phone the row scrolls sideways (see the style): a project selected
 // near its edge brings itself, and the pencil it now shows, into view.
 const row = ref<HTMLElement>()
+// "Notes", at the end of the row, does the same.
 watch(
-  () => view.selectedProjectId,
+  () => [view.selectedProjectId, onNotes.value],
   async () => {
     await nextTick()
-    const group = row.value?.querySelector('.tab.active')?.closest('.tab-group')
-    group?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+    const active = row.value?.querySelector('.tab.active')
+    const target = active?.closest('.tab-group') ?? active
+    target?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
   },
 )
 </script>
