@@ -586,6 +586,21 @@ export const STATES = [
     reset: [{ target: 'store:notes', key: 'items', value: [] }],
   },
   {
+    // editing a normal note the way a person starts: a click on its text puts
+    // the caret in a line, so "To-do from this line" is enabled in the toolbar
+    // (run with --locale de-DE for "To-do aus dieser Zeile")
+    name: 'note: open, editing a line',
+    route: '/notes/n1',
+    set: [
+      { wait: 800 },
+      { target: 'store:notes', key: 'items', value: NOTE_PAGE_ITEMS },
+      { wait: 300 },
+      { click: '[data-test="md-view"] h1' },
+      { waitFor: '[data-test="md-tool-todo"]:not([disabled])' },
+    ],
+    reset: [{ target: 'store:notes', key: 'items', value: [] }],
+  },
+  {
     // an encrypted note, locked: title, day, place and the password form
     name: 'note: locked',
     route: '/notes/n2',
