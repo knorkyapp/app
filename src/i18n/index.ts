@@ -596,6 +596,8 @@ const en = {
     empty: 'No time tracked on this day.',
     running: 'Timer running',
     editTime: 'Edit the time of {task} on this day (e.g. 1h 30m)',
+    openTask: 'Open {task}',
+    agentsNoTask: 'Without a task',
   },
   report: {
     task: 'Task',
@@ -2848,6 +2850,8 @@ const de: typeof en = {
     empty: 'An diesem Tag wurde keine Zeit erfasst.',
     running: 'Timer läuft',
     editTime: 'Zeit von {task} an diesem Tag bearbeiten (z. B. 1h 30m)',
+    openTask: '{task} öffnen',
+    agentsNoTask: 'Ohne Aufgabe',
   },
   report: {
     task: 'Aufgabe',

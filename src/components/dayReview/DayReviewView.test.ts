@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
-import { createMemoryAdapter } from '@/storage/memoryAdapter'
+import { createMemoryAdapter, type MemoryRepository } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
 import { dayRange } from '@/utils/dayReview'
 import DayReviewView from './DayReviewView.vue'
@@ -38,7 +38,10 @@ async function mountAt(path: string) {
   setActivePinia(pinia)
   router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/', component: { template: '<div />' } }],
+    routes: [
+      { path: '/', component: { template: '<div />' } },
+      { path: '/task/:id/edit', component: { template: '<div />' } },
+    ],
   })
   await router.push(path)
   await router.isReady()
@@ -76,7 +79,7 @@ describe('DayReviewView', () => {
     const w = await mountAt('/?panel=day-review')
     expect(w.get('[data-test="day-review-count"]').text()).toBe('2 tasks')
     const segs = w.findAll('[data-test="day-review-bar"] .seg')
-    // Write 2 h, then Build 1 h, in the project's colour
+    // Write 2 h, then Build 1 h
     expect(segs.map((s) => (s.element as HTMLElement).style.flexGrow)).toEqual([
       String(2 * 3_600_000),
       String(3_600_000),
@@ -142,4 +145,81 @@ describe('DayReviewView', () => {
     expect(today.map((e) => e.durationMs)).toEqual([15 * 60_000])
     expect(total(w)).toContain('4h 0m')
   })
+
+  it('gives each task its own colour, in the bar and beside its row', async () => {
+    await seed()
+    const w = await mountAt('/?panel=day-review')
+    const segs = w.findAll('[data-test="day-review-seg"]').map((s) => s.attributes('style'))
+    const dots = w.findAll('[data-test="day-review-dot"]').map((d) => d.attributes('style'))
+    expect(new Set(segs).size).toBe(2)
+    expect(segs.map(bg).every(Boolean)).toBe(true)
+    expect(dots).toEqual(segs.map((style) => expect.stringContaining(bg(style))))
+  })
+
+  it('lights a task’s row while its segment of the bar is pointed at', async () => {
+    await seed()
+    const w = await mountAt('/?panel=day-review')
+    const rows = () => w.findAll('[data-test="day-review-row"]')
+    const seg = w.findAll('[data-test="day-review-seg"]')[1]
+
+    await seg.trigger('mouseenter')
+    expect(rows().map((r) => r.classes('active'))).toEqual([false, true])
+    await seg.trigger('mouseleave')
+    expect(rows().some((r) => r.classes('active'))).toBe(false)
+
+    await rows()[0].trigger('mouseenter')
+    expect(w.findAll('[data-test="day-review-seg"]')[0].classes('active')).toBe(true)
+  })
+
+  it('opens a task’s page from its row, keeping the panel and its day', async () => {
+    const { build } = await seed()
+    const w = await mountAt('/?panel=day-review&day=2026-12-03')
+    await w.findAll('[data-test="day-review-open"]')[1].trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe(`/task/${build.id}/edit`)
+    expect(router.currentRoute.value.query).toEqual({ panel: 'day-review', day: '2026-12-03' })
+  })
+
+  it('shows the coding agents’ work on that day under the tasks', async () => {
+    const { build } = await seed()
+    const repo = (await getRepository()) as MemoryRepository
+    const agentRow = {
+      agent: 'claude-code',
+      sessionId: 's1',
+      projectId: null,
+      model: 'unknown-model',
+      startedAt: at(3, 9),
+      lastAt: at(3, 10),
+      turns: 3,
+      inputTokens: 1_500,
+      outputTokens: 500,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+    }
+    await repo.seedAgentWork([
+      { ...agentRow, id: 'a1', day: '2026-12-03', taskId: build.id, workMs: 40 * 60_000 },
+      { ...agentRow, id: 'a2', day: '2026-12-02', taskId: build.id, workMs: 10 * 60_000 },
+    ])
+    const w = await mountAt('/?panel=day-review')
+
+    const agents = w.get('[data-test="day-review-agents"]')
+    expect(agents.get('[data-test="day-review-agents-total"]').text()).toContain('0:40')
+    expect(agents.get('[data-test="day-review-agent-task"]').text()).toBe('Build')
+    expect(agents.get('[data-test="day-review-agent-line"]').text()).toContain('Claude Code: 0:40')
+
+    await agents.get('[data-test="day-review-agent-task"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe(`/task/${build.id}/edit`)
+  })
+
+  it('shows no agents section on a day without agent work', async () => {
+    await seed()
+    const w = await mountAt('/?panel=day-review')
+    expect(w.find('[data-test="day-review-agents"]').exists()).toBe(false)
+  })
 })
+
+/** The background colour in an inline style. */
+function bg(style: string | undefined): string {
+  return /background:\s*([^;]+)/.exec(style ?? '')?.[1].trim() ?? ''
+}
