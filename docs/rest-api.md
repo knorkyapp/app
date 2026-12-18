@@ -64,8 +64,8 @@ there. The parameter names and rules are those of the MCP tools.
 | `DELETE /tasks/{task_id}`                         | delete a task with no tracked time and no running timer                                                                                      |
 | `GET /notes`                                      | notes, newest day first, without their text (`client_id`, `project_id`, `search`, `from`, `to`, `limit`)                                     |
 | `POST /notes`                                     | a new note (`title`, `text`, `note_date`, `client_id` or `project_id`, `workspace_id`); never encrypted                                      |
-| `GET /notes/{note_id}`                            | one note with its text; an encrypted note's text is `null`                                                                                   |
-| `PATCH /notes/{note_id}`                          | change a note (`title`, `text`, `note_date`, `client_id`, `project_id`); not an encrypted note's text                                        |
+| `GET /notes/{note_id}`                            | one note with its text and `text_rev`; an encrypted note's text is `null`                                                                    |
+| `PATCH /notes/{note_id}`                          | change a note (`title`, `text` with `base_rev`, `note_date`, `client_id`, `project_id`); not an encrypted note's text                        |
 | `DELETE /notes/{note_id}`                         | delete a note; an encrypted note is refused                                                                                                  |
 | `GET /timers`                                     | what runs now, and the running break                                                                                                         |
 | `POST /timers`                                    | start a timer (`task_id`, `note`, `mode`: `split`, the default, or `only`)                                                                   |

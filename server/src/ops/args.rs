@@ -357,9 +357,13 @@ pub struct UpdateNote {
     /// A new title, 1–200 characters.
     pub title: Option<String>,
     /// New text in Markdown, at most 200 KB, replacing the old text. To add
-    /// to it, read it with get_note first and send the whole text. Refused
-    /// for an encrypted note.
+    /// to it, read it with get_note first and send the whole text, with
+    /// base_rev. Refused for an encrypted note.
     pub text: Option<String>,
+    /// The text_rev get_note answered for the text this change was made on;
+    /// needed with text. Refused when the note's text changed since, so a
+    /// change made in the app is never overwritten: read it again then.
+    pub base_rev: Option<String>,
     /// A new day the note is about, YYYY-MM-DD.
     pub note_date: Option<String>,
     /// Put the note on this client (it leaves its project); null takes it

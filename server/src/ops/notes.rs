@@ -18,7 +18,7 @@ use super::channel::Channel;
 use super::clock::{iso, new_id};
 use super::error::OpError;
 use super::writes::Writer;
-use crate::capabilities::Capabilities;
+use crate::capabilities::{enforce, Capabilities};
 use crate::schema::Columns;
 
 /// A title's length, as the app's `NOTE_TITLE_MAX`.
@@ -35,13 +35,16 @@ const ENCRYPTED: &str = "encrypted";
 pub const SEALED: &str = "This note is encrypted with its own password: its text can only be read and changed in the app.";
 const SEALED_WRITE: &str =
     "This note is encrypted with its own password: its text can only be changed in the app.";
+const NEEDS_BASE: &str = "Give base_rev with text: the text_rev get_note answered, so a newer change made in the app is never overwritten.";
+const CHANGED: &str = "The note's text changed since it was read: read it again with get_note and make the change on top of the new text.";
 const SEALED_DELETE: &str =
     "This note is encrypted: delete it in the app, where its text can be seen first.";
 
 /// `title` trimmed, or refused when that leaves nothing or too much.
 fn valid_title(title: &str) -> Result<String, OpError> {
     let title = title.trim();
-    let chars = title.chars().count();
+    // counted as the app counts it (JavaScript's length: UTF-16 units)
+    let chars = title.encode_utf16().count();
     if chars == 0 || chars > TITLE_MAX_CHARS {
         return Err(OpError::Refused(format!(
             "A note's title must be 1–{TITLE_MAX_CHARS} characters."
@@ -96,28 +99,60 @@ async fn workspace_of(
     project: Option<&str>,
 ) -> Result<Option<String>, OpError> {
     if let Some(project) = project {
-        let ws = sqlx::query_scalar!(
-            "SELECT workspace_id FROM projects WHERE user_id = $1 AND id = $2 AND deleted_at IS NULL",
+        let row = sqlx::query!(
+            r#"SELECT p.workspace_id, w.archived AS "archived?"
+               FROM projects p
+               LEFT JOIN workspaces w ON w.user_id = p.user_id AND w.id = p.workspace_id
+               WHERE p.user_id = $1 AND p.id = $2 AND p.deleted_at IS NULL"#,
             user,
             project,
         )
         .fetch_optional(&mut *conn)
         .await?
         .ok_or(OpError::NotFound("project"))?;
-        return Ok(Some(ws));
+        return open_workspace(row.workspace_id, row.archived.unwrap_or(0) != 0).map(Some);
     }
     if let Some(client) = client {
-        let ws = sqlx::query_scalar!(
-            "SELECT workspace_id FROM clients WHERE user_id = $1 AND id = $2 AND deleted_at IS NULL",
+        let row = sqlx::query!(
+            r#"SELECT c.workspace_id, w.archived AS "archived?"
+               FROM clients c
+               LEFT JOIN workspaces w ON w.user_id = c.user_id AND w.id = c.workspace_id
+               WHERE c.user_id = $1 AND c.id = $2 AND c.deleted_at IS NULL"#,
             user,
             client,
         )
         .fetch_optional(&mut *conn)
         .await?
         .ok_or(OpError::NotFound("client"))?;
-        return Ok(Some(ws));
+        return open_workspace(row.workspace_id, row.archived.unwrap_or(0) != 0).map(Some);
     }
     Ok(None)
+}
+
+/// The workspace, refused when archived, as `workspace_for` refuses one.
+fn open_workspace(id: String, archived: bool) -> Result<String, OpError> {
+    if archived {
+        return Err(OpError::Refused(
+            "That workspace is archived; unarchive it in the app first.".to_string(),
+        ));
+    }
+    Ok(id)
+}
+
+/// The writer of a transaction that writes notes, holding the account's
+/// lock whatever its plan: as for a device's upload of notes
+/// (`routes/upload.rs`), whether two texts conflict is only safe to decide
+/// for one writer at a time.
+async fn note_writer<'c>(
+    conn: &mut PgConnection,
+    user: &str,
+    channel: Channel,
+    columns: &'c Columns,
+    default: &Capabilities,
+) -> Result<Writer<'c>, OpError> {
+    let writer = Writer::open(conn, user, channel, columns, default).await?;
+    enforce::take_lock(conn, user).await?;
+    Ok(writer)
 }
 
 /// Which notes [`fetch`] reads.
@@ -143,7 +178,7 @@ async fn fetch<'e>(
 ) -> Result<Vec<Value>, OpError> {
     let rows = sqlx::query!(
         r#"SELECT n.id, n.workspace_id, n.client_id, n.project_id, n.type AS kind,
-                  n.title, n.body, n.note_date, n.conflict_of, n.created_at, n.updated_at,
+                  n.title, n.body, n.body_rev, n.note_date, n.conflict_of, n.created_at, n.updated_at,
                   c.name AS "client?", p.name AS "project?"
            FROM notes n
            LEFT JOIN clients c ON c.user_id = n.user_id AND c.id = n.client_id
@@ -173,6 +208,9 @@ async fn fetch<'e>(
     Ok(rows
         .into_iter()
         .map(|r| {
+            // only a normal note's text is readable: a type this server does
+            // not know may be sealed too
+            let readable = r.kind == NORMAL;
             let encrypted = r.kind == ENCRYPTED;
             let mut note = json!({
                 "id": r.id, "title": r.title, "type": r.kind, "encrypted": encrypted,
@@ -183,11 +221,12 @@ async fn fetch<'e>(
                 "created_at": r.created_at, "updated_at": r.updated_at,
             });
             if with_text {
-                if encrypted {
+                if readable {
+                    note["text"] = json!(r.body);
+                    note["text_rev"] = json!(r.body_rev);
+                } else {
                     note["text"] = Value::Null;
                     note["why_no_text"] = json!(SEALED);
-                } else {
-                    note["text"] = json!(r.body);
                 }
             }
             note
@@ -260,7 +299,7 @@ pub async fn create(
     let (client, project) = (args.client_id.as_deref(), args.project_id.as_deref());
     one_place(client, project)?;
     let mut tx = pool.begin().await?;
-    let mut writer = Writer::open(&mut tx, user, channel, columns, default).await?;
+    let mut writer = note_writer(&mut tx, user, channel, columns, default).await?;
     let workspace = match workspace_of(&mut tx, user, client, project).await? {
         Some(ws) => ws,
         None => workspace_for(&mut *tx, user, args.workspace_id.as_deref()).await?,
@@ -287,6 +326,7 @@ pub async fn create(
 /// What a note is before a change: its type, text version and place.
 struct Current {
     kind: String,
+    body: String,
     body_rev: String,
     workspace_id: String,
     client_id: Option<String>,
@@ -295,7 +335,7 @@ struct Current {
 
 async fn current(conn: &mut PgConnection, user: &str, id: &str) -> Result<Current, OpError> {
     let row = sqlx::query!(
-        r#"SELECT type AS kind, body_rev, workspace_id, client_id, project_id
+        r#"SELECT type AS kind, body, body_rev, workspace_id, client_id, project_id
            FROM notes WHERE user_id = $1 AND id = $2 AND deleted_at IS NULL"#,
         user,
         id,
@@ -305,6 +345,7 @@ async fn current(conn: &mut PgConnection, user: &str, id: &str) -> Result<Curren
     .ok_or(OpError::NotFound("note"))?;
     Ok(Current {
         kind: row.kind,
+        body: row.body,
         body_rev: row.body_rev,
         workspace_id: row.workspace_id,
         client_id: row.client_id,
@@ -337,6 +378,35 @@ fn new_place(
         }
     }
     Ok((c, p))
+}
+
+/// Puts a new text into `set`, written on top of the stored one, and
+/// answers its revision. Refused for a note that is not normal, and when
+/// `base` is missing or not the stored version, so a change made in the app
+/// since the text was read is never overwritten. The same text again
+/// changes nothing: a new revision would make conflict copies of the
+/// devices' offline edits.
+fn text_change(
+    now: &Current,
+    text: String,
+    base: Option<&str>,
+    set: &mut Map<String, Value>,
+) -> Result<Option<String>, OpError> {
+    if now.kind != NORMAL {
+        return Err(OpError::Refused(SEALED_WRITE.to_string()));
+    }
+    if text == now.body {
+        return Ok(None);
+    }
+    let base = base.ok_or_else(|| OpError::Refused(NEEDS_BASE.to_string()))?;
+    if base != now.body_rev {
+        return Err(OpError::Refused(CHANGED.to_string()));
+    }
+    let rev = new_id();
+    set.insert("body".into(), json!(text));
+    set.insert("body_rev".into(), json!(rev));
+    set.insert("body_base".into(), json!(now.body_rev));
+    Ok(Some(rev))
 }
 
 /// Refused when the update names nothing to change.
@@ -374,17 +444,12 @@ pub async fn update(
     }
     let text = args.text.as_deref().map(valid_text).transpose()?;
     let mut tx = pool.begin().await?;
-    let mut writer = Writer::open(&mut tx, user, channel, columns, default).await?;
+    let mut writer = note_writer(&mut tx, user, channel, columns, default).await?;
     let now = current(&mut tx, user, &args.note_id).await?;
-    if let Some(text) = text {
-        if now.kind == ENCRYPTED {
-            return Err(OpError::Refused(SEALED_WRITE.to_string()));
-        }
-        // written on top of the stored version: no conflict copy
-        set.insert("body".into(), json!(text));
-        set.insert("body_rev".into(), json!(new_id()));
-        set.insert("body_base".into(), json!(now.body_rev));
-    }
+    let sent_rev = match text {
+        Some(text) => text_change(&now, text, args.base_rev.as_deref(), &mut set)?,
+        None => None,
+    };
     if args.client_id.is_some() || args.project_id.is_some() {
         let (client, project) = new_place(&now, args.client_id.as_ref(), args.project_id.as_ref())?;
         let workspace = workspace_of(&mut tx, user, client.as_deref(), project.as_deref())
@@ -398,6 +463,14 @@ pub async fn update(
     writer
         .patch(&mut tx, "notes", &args.note_id, Value::Object(set))
         .await?;
+    // The account's lock keeps any other writer out, so the text is the
+    // one sent. Should it have gone to a conflict copy instead, nothing is
+    // kept: the transaction ends without a commit.
+    if let Some(rev) = sent_rev {
+        if current(&mut tx, user, &args.note_id).await?.body_rev != rev {
+            return Err(OpError::Refused(CHANGED.to_string()));
+        }
+    }
     let answer = one(&mut tx, user, &args.note_id).await?;
     tx.commit().await?;
     Ok(answer)
@@ -414,9 +487,9 @@ pub async fn delete(
     args: &DeleteNote,
 ) -> Result<Value, OpError> {
     let mut tx = pool.begin().await?;
-    let mut writer = Writer::open(&mut tx, user, channel, columns, default).await?;
+    let mut writer = note_writer(&mut tx, user, channel, columns, default).await?;
     let now = current(&mut tx, user, &args.note_id).await?;
-    if now.kind == ENCRYPTED {
+    if now.kind != NORMAL {
         return Err(OpError::Refused(SEALED_DELETE.to_string()));
     }
     let at = iso(Utc::now());
@@ -439,6 +512,7 @@ mod tests {
     fn at(client: Option<&str>, project: Option<&str>) -> Current {
         Current {
             kind: NORMAL.into(),
+            body: "old".into(),
             body_rev: "r1".into(),
             workspace_id: "w1".into(),
             client_id: client.map(Into::into),
@@ -499,10 +573,48 @@ mod tests {
             note_id: "n1".into(),
             title: None,
             text: None,
+            base_rev: None,
             note_date: None,
             client_id: None,
             project_id: None,
         };
         assert!(names_something(&nothing).is_err());
+    }
+
+    #[test]
+    fn a_new_text_needs_the_version_it_was_written_on() {
+        let note = at(None, None);
+        let mut set = Map::new();
+        assert!(text_change(&note, "new".into(), None, &mut set).is_err());
+        assert!(text_change(&note, "new".into(), Some("r0"), &mut set).is_err());
+        assert!(set.is_empty());
+        let rev = text_change(&note, "new".into(), Some("r1"), &mut set)
+            .unwrap()
+            .unwrap();
+        assert_eq!(set["body_rev"], json!(rev));
+        assert_eq!(set["body_base"], "r1");
+    }
+
+    #[test]
+    fn the_same_text_again_changes_nothing() {
+        let mut set = Map::new();
+        let same = text_change(&at(None, None), "old".into(), None, &mut set).unwrap();
+        assert_eq!(same, None);
+        assert!(set.is_empty());
+    }
+
+    #[test]
+    fn only_a_normal_notes_text_changes() {
+        let mut note = at(None, None);
+        note.kind = "drawing".into();
+        let mut set = Map::new();
+        assert!(text_change(&note, "new".into(), Some("r1"), &mut set).is_err());
+    }
+
+    #[test]
+    fn a_title_counts_as_the_app_counts_it() {
+        // an emoji is two UTF-16 units, as in JavaScript
+        assert!(valid_title(&"😀".repeat(100)).is_ok());
+        assert!(valid_title(&"😀".repeat(101)).is_err());
     }
 }

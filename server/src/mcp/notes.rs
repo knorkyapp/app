@@ -38,7 +38,7 @@ impl Tools {
     }
 
     #[tool(
-        description = "One note as list_notes lists it, with its Markdown text. An encrypted note is sealed with its own password, which only the user's devices know: its text is null and why_no_text says so. Ask the user to open it in the app instead.",
+        description = "One note as list_notes lists it, with its Markdown text and text_rev, the version of that text (send it as base_rev to update_note). An encrypted note is sealed with its own password, which only the user's devices know: its text is null and why_no_text says so. Ask the user to open it in the app instead.",
         annotations(
             read_only_hint = true,
             destructive_hint = false,
@@ -88,7 +88,7 @@ impl Tools {
     }
 
     #[tool(
-        description = "Change a note's title, text, day or place (client or project). New text replaces the old: to add to it, read it with get_note first and send the whole text. An encrypted note's text cannot be changed here; its title, day and place can.",
+        description = "Change a note's title, text, day or place (client or project). New text replaces the old: read the note with get_note first and send the whole text with base_rev, its text_rev; if the note changed since, the change is refused and you read it again. An encrypted note's text cannot be changed here; its title, day and place can.",
         annotations(
             read_only_hint = false,
             destructive_hint = true,

@@ -234,7 +234,7 @@ pub fn routes() -> Vec<Route> {
             example: || {
                 json!({"note": {"id": "n1", "title": "Call with Acme", "type": "normal", "encrypted": false, "note_date": "2026-12-18",
                         "workspace_id": "w1", "client_id": "c1", "client": "Acme", "project_id": null, "project": null,
-                        "conflict_of": null, "created_at": "2026-12-18T09:00:00.000Z", "updated_at": "2026-12-18T09:30:00.000Z", "text": "Agreed: launch on Monday."}})
+                        "conflict_of": null, "created_at": "2026-12-18T09:00:00.000Z", "updated_at": "2026-12-18T09:30:00.000Z", "text": "Agreed: launch on Monday.", "text_rev": "4f1c…"}})
             },
             handler: || post(writes::create_note),
         },
@@ -248,7 +248,7 @@ pub fn routes() -> Vec<Route> {
             example: || {
                 json!({"note": {"id": "n1", "title": "Call with Acme", "type": "normal", "encrypted": false, "note_date": "2026-12-18",
                         "workspace_id": "w1", "client_id": "c1", "client": "Acme", "project_id": null, "project": null,
-                        "conflict_of": null, "created_at": "2026-12-18T09:00:00.000Z", "updated_at": "2026-12-18T09:30:00.000Z", "text": "Agreed: launch on Monday."}})
+                        "conflict_of": null, "created_at": "2026-12-18T09:00:00.000Z", "updated_at": "2026-12-18T09:30:00.000Z", "text": "Agreed: launch on Monday.", "text_rev": "4f1c…"}})
             },
             handler: || get(reads::note),
         },
@@ -256,13 +256,13 @@ pub fn routes() -> Vec<Route> {
             method: "PATCH",
             path: "/notes/{note_id}",
             tools: &["update_note"],
-            summary: "Change a note's title, text, day or place. A client clears its project and a project its client; null takes it off one. An encrypted note's text is refused.",
+            summary: "Change a note's title, text, day or place. New text needs base_rev, the text_rev GET /notes/{note_id} answered, and is refused when the text changed since. A client clears its project and a project its client; null takes it off one. An encrypted note's text is refused.",
             answer: "The note as it is now, with its text.",
             input: Input::Body(schema::<UpdateNote>),
             example: || {
                 json!({"note": {"id": "n1", "title": "Call with Acme", "type": "normal", "encrypted": false, "note_date": "2026-12-18",
                         "workspace_id": "w1", "client_id": "c1", "client": "Acme", "project_id": null, "project": null,
-                        "conflict_of": null, "created_at": "2026-12-18T09:00:00.000Z", "updated_at": "2026-12-18T09:30:00.000Z", "text": "Agreed: launch on Tuesday."}})
+                        "conflict_of": null, "created_at": "2026-12-18T09:00:00.000Z", "updated_at": "2026-12-18T09:30:00.000Z", "text": "Agreed: launch on Tuesday.", "text_rev": "9b2e…"}})
             },
             handler: || patch(writes::update_note),
         },

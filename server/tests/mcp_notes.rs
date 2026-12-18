@@ -7,11 +7,13 @@ mod common;
 use common::mcp::{seed_catalog, Catalog, McpHarness};
 use common::rest::RestHarness;
 use common::unique_user_id;
-use common::upload::{new_id, put};
+use common::upload::{new_id, patch, put};
 use reqwest::{Method, StatusCode};
 use serde_json::{json, Value};
 
 const T: &str = "2026-12-01T08:00:00.000Z";
+/// Later than any write the tests make through the tools.
+const LATER: &str = "2099-01-01T08:00:00.000Z";
 
 /// The body the app's own code wrote (`src/notes/crypto/noteCipher.ts`).
 fn envelope() -> String {
@@ -67,6 +69,7 @@ async fn a_note_is_created_read_changed_and_deleted() {
     assert_eq!(row["body_base"], Value::Null);
     let first_rev = row["body_rev"].clone();
     assert!(first_rev.is_string());
+    assert_eq!(note["text_rev"], first_rev);
     let log = h.inner.log("notes", &id).await;
     assert_eq!(log.last().unwrap()["device_id"], "ai-assistant");
 
@@ -74,7 +77,7 @@ async fn a_note_is_created_read_changed_and_deleted() {
         .call(
             &token,
             "update_note",
-            json!({"note_id": id, "text": "# Agenda\n- dates", "client_id": c.client}),
+            json!({"note_id": id, "text": "# Agenda\n- dates", "base_rev": first_rev, "client_id": c.client}),
         )
         .await;
     assert!(!changed.is_error, "{}", changed.text);
@@ -292,12 +295,13 @@ async fn the_rest_routes_do_what_the_tools_do_as_the_api() {
     );
 
     let path = format!("/api/v1/notes/{id}");
+    let rev = made.json["note"]["text_rev"].clone();
     let changed = h
         .send(
             &key,
             Method::PATCH,
             &path,
-            Some(&json!({"text": "hello again"})),
+            Some(&json!({"text": "hello again", "base_rev": rev})),
         )
         .await;
     assert_eq!(changed.status, StatusCode::OK, "{}", changed.json);
@@ -313,14 +317,212 @@ async fn the_rest_routes_do_what_the_tools_do_as_the_api() {
             &key,
             Method::PATCH,
             &format!("/api/v1/notes/{vault}"),
-            Some(&json!({"text": "x"})),
+            Some(&json!({"text": "x", "base_rev": "v1"})),
         )
         .await;
-    assert_ne!(sealed.status, StatusCode::OK);
+    assert_eq!(
+        sealed.status,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "{}",
+        sealed.json
+    );
+    assert_eq!(
+        h.mcp.inner.row("notes", &vault).await.unwrap()["body"],
+        json!(envelope())
+    );
 
     let gone = h.send(&key, Method::DELETE, &path, None).await;
     assert_eq!(gone.status, StatusCode::OK, "{}", gone.json);
     assert_eq!(gone.json["deleted"]["id"], json!(id));
     let after = h.send(&key, Method::GET, &path, None).await;
     assert_eq!(after.status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn a_text_written_on_an_old_version_is_refused_and_the_newer_one_kept() {
+    let h = McpHarness::start().await;
+    let user = unique_user_id("mcp-note-stale");
+    let c = seed_catalog(&h, &user).await;
+    let (plain, _) = seed_notes(&h, &c).await;
+    let token = h.token(&user);
+
+    let read = h.call(&token, "get_note", json!({"note_id": plain})).await;
+    assert_eq!(read.json["note"]["text_rev"], "r1");
+    // the user types on the desk meanwhile
+    h.inner
+        .upload_ok(
+            &c.device,
+            json!([patch(
+                30,
+                "notes",
+                &plain,
+                json!({"body": "Launch on Monday. Bring slides.",
+                "body_rev": "r2", "body_base": "r1", "updated_at": LATER})
+            )]),
+        )
+        .await;
+
+    let stale = h
+        .call(
+            &token,
+            "update_note",
+            json!({"note_id": plain, "text": "Launch on Tuesday.", "base_rev": "r1"}),
+        )
+        .await;
+    assert!(stale.is_error);
+    assert!(
+        stale.text.contains("changed since it was read"),
+        "{}",
+        stale.text
+    );
+    let without = h
+        .call(
+            &token,
+            "update_note",
+            json!({"note_id": plain, "text": "Launch on Tuesday."}),
+        )
+        .await;
+    assert!(without.is_error);
+    assert!(without.text.contains("base_rev"), "{}", without.text);
+    let row = h.inner.row("notes", &plain).await.unwrap();
+    assert_eq!(row["body"], "Launch on Monday. Bring slides.");
+    assert_eq!(row["body_rev"], "r2");
+}
+
+#[tokio::test]
+async fn a_devices_offline_edit_after_an_api_edit_becomes_a_copy_not_lost() {
+    let h = McpHarness::start().await;
+    let user = unique_user_id("mcp-note-offline");
+    let c = seed_catalog(&h, &user).await;
+    let (plain, _) = seed_notes(&h, &c).await;
+    let token = h.token(&user);
+
+    let api = h
+        .call(
+            &token,
+            "update_note",
+            json!({"note_id": plain, "text": "From the assistant.", "base_rev": "r1"}),
+        )
+        .await;
+    assert!(!api.is_error, "{}", api.text);
+    // the desk wrote on top of r1 while offline
+    h.inner
+        .upload_ok(
+            &c.device,
+            json!([patch(
+                40,
+                "notes",
+                &plain,
+                json!({"body": "Typed offline.",
+                "body_rev": "d1", "body_base": "r1", "updated_at": LATER})
+            )]),
+        )
+        .await;
+    assert_eq!(
+        h.inner.row("notes", &plain).await.unwrap()["body"],
+        "From the assistant."
+    );
+    let copy: String = sqlx::query_scalar("SELECT body FROM notes WHERE conflict_of = $1")
+        .bind(&plain)
+        .fetch_one(&h.inner.pool)
+        .await
+        .unwrap();
+    assert_eq!(copy, "Typed offline.");
+}
+
+#[tokio::test]
+async fn the_same_text_again_keeps_its_version() {
+    let h = McpHarness::start().await;
+    let user = unique_user_id("mcp-note-same");
+    let c = seed_catalog(&h, &user).await;
+    let (plain, _) = seed_notes(&h, &c).await;
+    let token = h.token(&user);
+
+    // an assistant renaming the note often sends the text it read along
+    let renamed = h
+        .call(
+            &token,
+            "update_note",
+            json!({"note_id": plain, "title": "Acme call", "text": "Launch on Monday."}),
+        )
+        .await;
+    assert!(!renamed.is_error, "{}", renamed.text);
+    let row = h.inner.row("notes", &plain).await.unwrap();
+    assert_eq!(row["title"], "Acme call");
+    assert_eq!(row["body_rev"], "r1");
+}
+
+#[tokio::test]
+async fn search_never_looks_into_an_encrypted_notes_text() {
+    let h = McpHarness::start().await;
+    let user = unique_user_id("mcp-note-search");
+    let c = seed_catalog(&h, &user).await;
+    seed_notes(&h, &c).await;
+    let token = h.token(&user);
+
+    for inside_the_envelope in ["argon2id", "aes-256-gcm", "nonce"] {
+        assert!(envelope().contains(inside_the_envelope));
+        let found = h
+            .call(&token, "list_notes", json!({"search": inside_the_envelope}))
+            .await;
+        assert_eq!(found.json, json!([]), "{inside_the_envelope}");
+    }
+    let by_title = h
+        .call(&token, "list_notes", json!({"search": "bank"}))
+        .await;
+    assert_eq!(by_title.json.as_array().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn a_notes_place_changes_within_the_account_only() {
+    let h = McpHarness::start().await;
+    let (a, b) = (
+        unique_user_id("mcp-note-place-a"),
+        unique_user_id("mcp-note-place-b"),
+    );
+    let c = seed_catalog(&h, &a).await;
+    let theirs = seed_catalog(&h, &b).await;
+    let (plain, vault) = seed_notes(&h, &c).await;
+    let token = h.token(&a);
+
+    let other = h
+        .call(
+            &token,
+            "update_note",
+            json!({"note_id": plain, "client_id": theirs.client}),
+        )
+        .await;
+    assert_eq!(other.text, "No client with that id in your account.");
+    let gone = h
+        .call(
+            &token,
+            "update_note",
+            json!({"note_id": plain, "project_id": c.gone}),
+        )
+        .await;
+    assert_eq!(gone.text, "No project with that id in your account.");
+
+    let off = h
+        .call(
+            &token,
+            "update_note",
+            json!({"note_id": plain, "client_id": null}),
+        )
+        .await;
+    assert!(!off.is_error, "{}", off.text);
+    assert_eq!(off.json["note"]["client_id"], Value::Null);
+
+    // an encrypted note moves, its text untouched
+    let moved = h
+        .call(
+            &token,
+            "update_note",
+            json!({"note_id": vault, "project_id": c.website}),
+        )
+        .await;
+    assert!(!moved.is_error, "{}", moved.text);
+    let row = h.inner.row("notes", &vault).await.unwrap();
+    assert_eq!(row["project_id"], json!(c.website));
+    assert_eq!(row["body"], json!(envelope()));
+    assert_eq!(row["body_rev"], "v1");
 }
