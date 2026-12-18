@@ -1,7 +1,16 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import type { TimeEntry } from '@/domain/types'
-import { dayRange, dayTotalMs, reviewDay, shiftDay, summarizeDay } from './dayReview'
+import type { AgentWork, TimeEntry } from '@/domain/types'
+import {
+  TASK_COLORS,
+  dayRange,
+  dayTotalMs,
+  groupAgentWorkByTask,
+  reviewDay,
+  shiftDay,
+  summarizeDay,
+  taskColor,
+} from './dayReview'
 
 function entry(over: Partial<TimeEntry> & Pick<TimeEntry, 'id' | 'taskId'>): TimeEntry {
   return {
@@ -79,5 +88,55 @@ describe('summarizeDay', () => {
 
   it('gives no rows for a day without entries', () => {
     expect(summarizeDay([], credited)).toEqual([])
+  })
+})
+
+describe('taskColor', () => {
+  it('gives the tasks different colours, starting over past the last', () => {
+    const first = TASK_COLORS.map((_, i) => taskColor(i))
+    expect(new Set(first).size).toBe(TASK_COLORS.length)
+    expect(taskColor(TASK_COLORS.length)).toBe(taskColor(0))
+  })
+})
+
+function work(over: Partial<AgentWork> & Pick<AgentWork, 'id'>): AgentWork {
+  return {
+    agent: 'claude-code',
+    sessionId: 's1',
+    day: '2026-12-03',
+    taskId: 't1',
+    projectId: null,
+    model: 'unknown-model',
+    startedAt: '2026-12-03T09:00:00.000Z',
+    lastAt: '2026-12-03T10:00:00.000Z',
+    workMs: 60_000,
+    turns: 1,
+    inputTokens: 10,
+    outputTokens: 0,
+    cacheReadTokens: 0,
+    cacheWriteTokens: 0,
+    ...over,
+  }
+}
+
+describe('groupAgentWorkByTask', () => {
+  it('sums each task’s agents, the most agent time first, work without a task last', () => {
+    const groups = groupAgentWorkByTask([
+      work({ id: 'a', taskId: 't1', workMs: 60_000 }),
+      work({ id: 'b', taskId: 't2', workMs: 120_000, agent: 'codex' }),
+      work({ id: 'c', taskId: 't1', workMs: 30_000, agent: 'codex' }),
+      work({ id: 'd', taskId: null, workMs: 600_000 }),
+      work({ id: 'e', taskId: 't1', workMs: 60_000 }),
+    ])
+    expect(groups.map((g) => [g.taskId, g.totals.workMs])).toEqual([
+      ['t1', 150_000],
+      ['t2', 120_000],
+      [null, 600_000],
+    ])
+    expect(groups[0].agents.map((a) => [a.agent, a.totals.workMs])).toEqual([
+      ['claude-code', 120_000],
+      ['codex', 30_000],
+    ])
+    expect(groups[0].totals.tokens).toBe(30)
   })
 })
