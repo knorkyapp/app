@@ -5,6 +5,11 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+- In the **Day review**, each task now has its own colour, in the bar and
+  beside its row. Point at a part of the bar and its task lights up in the
+  list (and the other way round); click a task to open it. Under the tasks,
+  the review shows what your coding agents did that day: their time, tokens
+  and estimated price for each task.
 - Each client in a month's report has a new **Timesheet** button. It shows
   the month as a timesheet: one row per day with start, end, break, hours
   and the tasks worked on, the month's total, and lines for your and your

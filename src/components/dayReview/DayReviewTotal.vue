@@ -4,16 +4,20 @@ import { useI18n } from 'vue-i18n'
 import { useFormat } from '@/composables/useFormat'
 import type { DayTaskRow } from '@/utils/dayReview'
 
-// The day's total, how many tasks it went to, and a bar in the tasks' project
-// colours that shows where the day went at a glance. The bar repeats what the
+// The day's total, how many tasks it went to, and a bar with a colour per task
+// that shows where the day went at a glance. Pointing at a segment lights its
+// task in the list below, and the other way round. The bar repeats what the
 // rows below say, so a screen reader skips it.
 const props = defineProps<{
   totalMs: number
   rows: readonly DayTaskRow[]
-  /** The colour and name of a row's task, from its project. */
+  /** The colour and name of a row's task. */
   colorOf: (row: DayTaskRow) => string
   nameOf: (row: DayTaskRow) => string
+  /** The task lit in the list, if any. */
+  highlighted: string | null
 }>()
+const emit = defineEmits<{ hover: [taskId: string | null] }>()
 
 const { t } = useI18n()
 const fmt = useFormat()
@@ -40,12 +44,20 @@ const count = computed(() => t('dayReview.taskCount', { n: props.rows.length }, 
       <span class="count" data-test="day-review-count">{{ count }}</span>
     </div>
     <div v-if="segments.length" class="bar" aria-hidden="true" data-test="day-review-bar">
+      <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -- hover only lights the same task elsewhere; nothing happens that the list does not already say -->
       <span
         v-for="seg in segments"
         :key="seg.id"
         class="seg"
+        data-test="day-review-seg"
+        :class="{
+          active: seg.id === highlighted,
+          dim: highlighted !== null && seg.id !== highlighted,
+        }"
         :title="seg.label"
         :style="{ flexGrow: seg.grow, background: seg.color }"
+        @mouseenter="emit('hover', seg.id)"
+        @mouseleave="emit('hover', null)"
       />
     </div>
   </div>
@@ -77,13 +89,17 @@ const count = computed(() => t('dayReview.taskCount', { n: props.rows.length }, 
 .bar {
   display: flex;
   gap: 2px;
-  height: 8px;
-  border-radius: 4px;
+  height: 10px;
+  border-radius: 5px;
   overflow: hidden;
 }
 /* a task of a few minutes still shows as a sliver */
 .seg {
   flex: 1 1 0;
   min-width: 3px;
+  transition: opacity 0.12s;
+}
+.seg.dim {
+  opacity: 0.35;
 }
 </style>
