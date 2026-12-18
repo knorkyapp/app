@@ -543,12 +543,17 @@ device, `sync_rejections` keeps a rejected note's local row as it is stored,
 so an encrypted note's body there is the envelope too.
 
 **An op ignored as `no such row`** (a patch that reached the server before the
-note's own create did) stays ignored. Sending the same op again, even after the
-note exists, is answered `ignored` with the reason `already recorded` and does
-not apply it: the log row says it was seen, and the row is not looked at
-again. A note's logged columns lack its text (see above), so the comparison
-that tells a re-send from a new op with the same id skips the text columns for
-notes. What the note holds is decided by the ops that follow.
+note's own create did) is logged `ignored`, with only the columns that hold no
+text (see above). Sending it again after the note exists is answered by the
+log only when the op has no text: a re-sent patch of the day or the place is
+`ignored` with `already recorded`. A re-sent op with a title or a body is
+different: the log's columns never equal what was sent, so the server does not
+recognise it as the same op, evaluates it again and applies it. Its log row
+stays `ignored` (a later row only replaces a `rejected` one). So a still later,
+old re-send of that text can be taken for a new op and make an extra copy of
+the note; no text is lost. A delete skips the note's refusals (type, envelope,
+revision), because its data is never checked; what the log keeps of it is the
+same list of columns.
 
 Since server migration 0033 and desktop migration 21 (protocol 18, which no release has shipped), a task holds `note_id`: the id of the note a to-do was made from
 ("To-do from this line"). It is the account's own link: no foreign key and no parent
