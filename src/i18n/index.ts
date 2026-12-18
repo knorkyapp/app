@@ -426,7 +426,7 @@ const en = {
     newSubtitle: 'Set a name, color, and billing details for the new client.',
     archiveHint:
       'Hide this client from the sidebar. Its running timers stop. You can restore it later.',
-    deleteHint: 'Permanently remove this client and all of its projects, tasks, and time.',
+    deleteHint: 'Permanently remove this client and all of its projects, tasks, notes, and time.',
     goalSection: 'Work-time goals',
     goalAdd: 'Add goal',
     goalNamePlaceholder: 'Name',
@@ -456,7 +456,7 @@ const en = {
     newSubtitle: 'Set a name, color, and default billing for the new workspace.',
     archiveHint: 'Hide this workspace from the sidebar. You can restore it later.',
     deleteHint:
-      'Permanently remove this workspace and all of its clients, projects, tasks, and time.',
+      'Permanently remove this workspace and all of its clients, projects, tasks, notes, and time.',
     emptyClients: 'No projects or clients here yet.',
     // the small buttons right under that line
     emptyAddProject: 'Project',
@@ -1434,12 +1434,12 @@ const en = {
     dropAllData: 'Delete all data',
     dropAccountData: 'Delete all data in your account',
     dropAccountDataDesc:
-      'Permanently deletes every client, project, task and time entry in your account — on all your devices. Your account and its sign-in stay, and connected services (Linear, GitHub, Lexware) stay connected. This cannot be undone.',
+      'Permanently deletes every client, project, task, note and time entry in your account — on all your devices. Your account and its sign-in stay, and connected services (Linear, GitHub, Lexware) stay connected. This cannot be undone.',
     dropAccountDataWaiting:
       '{n} changes from this device are still uploading. Wait until they are saved, then try again.',
     dropAccountDataFailed: 'Your data could not be deleted: {message}. Nothing was deleted.',
     dropAllDataDesc:
-      'Permanently deletes every client, project, task and time entry. Your app preferences (theme, language) are kept. This cannot be undone.',
+      'Permanently deletes every client, project, task, note and time entry. Your app preferences (theme, language) are kept. This cannot be undone.',
     dropAllDataSignedIn:
       'You are signed in, so deleting everything here would delete it on every device. Sign out first, then delete.',
     dropConfirmPrompt: 'Type {word} to confirm',
@@ -1953,7 +1953,7 @@ const en = {
         'The data on this device belongs to {previous}. It cannot be uploaded to the account you just signed in with.',
       confirmTitle: 'Delete this device’s data?',
       confirmMessage:
-        'Every workspace, client, project, task and time entry on this device is deleted, and your account’s data is downloaded in its place. This cannot be undone.',
+        'Every workspace, client, project, task, note and time entry on this device is deleted, and your account’s data is downloaded in its place. This cannot be undone.',
       confirmDiscard: 'Delete and download',
       back: 'Back',
     },
@@ -2672,7 +2672,7 @@ const de: typeof en = {
     newSubtitle: 'Lege Name, Farbe und Abrechnungsdetails für den neuen Kunden fest.',
     archiveHint:
       'Diesen Kunden aus der Seitenleiste ausblenden. Laufende Timer stoppen. Später wiederherstellbar.',
-    deleteHint: 'Diesen Kunden und alle Projekte, Aufgaben und Zeiten dauerhaft entfernen.',
+    deleteHint: 'Diesen Kunden und alle Projekte, Aufgaben, Notizen und Zeiten dauerhaft entfernen.',
     goalSection: 'Arbeitszeit-Ziele',
     goalAdd: 'Ziel hinzufügen',
     goalNamePlaceholder: 'Name',
@@ -2702,7 +2702,7 @@ const de: typeof en = {
     newSubtitle: 'Lege Name, Farbe und Standard-Abrechnung für den neuen Arbeitsbereich fest.',
     archiveHint: 'Diesen Arbeitsbereich aus der Seitenleiste ausblenden. Später wiederherstellbar.',
     deleteHint:
-      'Diesen Arbeitsbereich und alle Kunden, Projekte, Aufgaben und Zeiten dauerhaft entfernen.',
+      'Diesen Arbeitsbereich und alle Kunden, Projekte, Aufgaben, Notizen und Zeiten dauerhaft entfernen.',
     emptyClients: 'Noch keine Projekte oder Kunden.',
     emptyAddProject: 'Projekt',
     emptyAddClient: 'Kunde',
@@ -3694,13 +3694,13 @@ const de: typeof en = {
     dropAllData: 'Alle Daten löschen',
     dropAccountData: 'Alle Daten im Konto löschen',
     dropAccountDataDesc:
-      'Löscht dauerhaft alle Kunden, Projekte, Aufgaben und Zeiteinträge in deinem Konto – auf allen deinen Geräten. Dein Konto und deine Anmeldung bleiben, verbundene Dienste (Linear, GitHub, Lexware) bleiben verbunden. Das kann nicht rückgängig gemacht werden.',
+      'Löscht dauerhaft alle Kunden, Projekte, Aufgaben, Notizen und Zeiteinträge in deinem Konto – auf allen deinen Geräten. Dein Konto und deine Anmeldung bleiben, verbundene Dienste (Linear, GitHub, Lexware) bleiben verbunden. Das kann nicht rückgängig gemacht werden.',
     dropAccountDataWaiting:
       'Von diesem Gerät werden noch {n} Änderungen hochgeladen. Warte, bis sie gespeichert sind, und versuche es dann noch einmal.',
     dropAccountDataFailed:
       'Deine Daten konnten nicht gelöscht werden: {message}. Es wurde nichts gelöscht.',
     dropAllDataDesc:
-      'Löscht dauerhaft alle Kunden, Projekte, Aufgaben und Zeiteinträge. Deine App-Einstellungen (Design, Sprache) bleiben erhalten. Dies kann nicht rückgängig gemacht werden.',
+      'Löscht dauerhaft alle Kunden, Projekte, Aufgaben, Notizen und Zeiteinträge. Deine App-Einstellungen (Design, Sprache) bleiben erhalten. Dies kann nicht rückgängig gemacht werden.',
     dropAllDataSignedIn:
       'Du bist angemeldet – alles hier zu löschen würde es auf jedem Gerät löschen. Melde dich zuerst ab und lösche dann.',
     dropConfirmPrompt: 'Tippe {word} zum Bestätigen',
@@ -4221,7 +4221,7 @@ const de: typeof en = {
         'Die Daten auf diesem Gerät gehören zu {previous}. Sie können nicht in das Konto hochgeladen werden, mit dem du dich gerade angemeldet hast.',
       confirmTitle: 'Daten dieses Geräts löschen?',
       confirmMessage:
-        'Alle Arbeitsbereiche, Kunden, Projekte, Aufgaben und Zeiteinträge auf diesem Gerät werden gelöscht, und stattdessen werden die Daten deines Kontos heruntergeladen. Das lässt sich nicht rückgängig machen.',
+        'Alle Arbeitsbereiche, Kunden, Projekte, Aufgaben, Notizen und Zeiteinträge auf diesem Gerät werden gelöscht, und stattdessen werden die Daten deines Kontos heruntergeladen. Das lässt sich nicht rückgängig machen.',
       confirmDiscard: 'Löschen und herunterladen',
       back: 'Zurück',
     },
