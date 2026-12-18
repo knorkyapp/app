@@ -249,6 +249,28 @@ describe('MarkdownEditor: a to-do from the caret line', () => {
     expect(todos).toEqual([])
   })
 
+  it('follows the caret after an input, as a paste moves it', async () => {
+    const { wrapper } = mountTodo('one\ntwo')
+    const { el } = await edit(wrapper, 0)
+    el.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    const button = wrapper.find('[data-test="md-tool-todo"]')
+    expect((button.element as HTMLButtonElement).disabled).toBe(false)
+    el.value = 'one\n- [ ] \n'
+    el.setSelectionRange(el.value.length, el.value.length)
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+    await flushPromises()
+    expect((button.element as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('names its shortcut for assistive technology and in its title', async () => {
+    const { wrapper } = mountTodo('one')
+    await edit(wrapper)
+    const button = wrapper.find('[data-test="md-tool-todo"]')
+    expect(button.attributes('aria-keyshortcuts')).toBe('Control+Shift+Enter')
+    expect(button.attributes('title')).toContain('Ctrl+Shift+Enter')
+  })
+
   it('has a key for it, Ctrl+Shift+Enter, which keeps the editor open', async () => {
     const { wrapper, todos } = mountTodo('one\ntwo')
     const { el } = await edit(wrapper, 5)

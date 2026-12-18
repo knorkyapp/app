@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
+import { createLogger } from '@/utils/log'
 import { useI18n } from 'vue-i18n'
 import type { Note } from '@/domain/notes'
 import { defaultProjectId } from '@/domain/defaultProject'
@@ -22,7 +23,14 @@ const projects = useProjectsStore()
 const workspaces = useWorkspacesStore()
 const { createTask } = useCreateTask(() => emit('close'))
 
-onMounted(() => Promise.all([clients.load(), projects.load(), workspaces.load()]))
+const log = createLogger('notes')
+onMounted(async () => {
+  try {
+    await Promise.all([clients.load(), projects.load(), workspaces.load()])
+  } catch (e) {
+    log.warn('the to-do dialog could not read its choices', e)
+  }
+})
 
 /** A note of a client alone puts its to-do among that client's tasks without a project. */
 const presetProject =
@@ -46,6 +54,7 @@ async function onCreate(payload: NewTaskPayload): Promise<void> {
     :preset-project-id="presetProject || undefined"
     :preset-title="title"
     preset-type="todo"
+    hide-create-more
     @create="onCreate"
     @close="emit('close')"
   />

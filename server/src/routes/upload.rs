@@ -51,7 +51,7 @@ pub const PROTOCOL_VERSION: &str = "18";
 /// `dashboard_widgets` table, protocol 16 only a task's `starred` and
 /// `my_day`, protocol 17 only a task's `number` (which the server sets,
 /// never the app), and protocol 18 only the `notes` table (an older app
-/// parks its rows in `ps_untyped`), so none needs a raise.
+/// parks its rows in `ps_untyped`) and a task's `note_id` (parked in `_extra`), so none needs a raise.
 pub const MIN_PROTOCOL: u32 = 13;
 
 /// [`PROTOCOL_VERSION`] as a number.

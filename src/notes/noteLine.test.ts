@@ -36,6 +36,13 @@ describe('lineAsTask', () => {
     expect(lineAsTask(line, 0)).toBe(title)
   })
 
+  it.each(['---', '***', '___', '- - -', '* * *', '- ---', '-----'])(
+    'gives nothing for the horizontal rule %j',
+    (rule) => {
+      expect(lineAsTask(rule, 0)).toBe('')
+    },
+  )
+
   it('gives nothing for a line with only marks or blanks', () => {
     expect(lineAsTask('- [ ] ', 3)).toBe('')
     expect(lineAsTask('-', 0)).toBe('')

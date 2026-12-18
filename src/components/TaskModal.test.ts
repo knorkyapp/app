@@ -365,6 +365,23 @@ describe('TaskModal', () => {
       expect(wrapper.emitted('create')?.[0]?.[1]).toEqual({ more: false })
     })
 
+    it('is left out when the host always closes the dialog', async () => {
+      const wrapper = mountAttached(TaskModal, {
+        props: {
+          clients,
+          projects,
+          workspaces,
+          presetClientId: 'c1',
+          presetProjectId: 'p1',
+          hideCreateMore: true,
+        },
+      })
+      expect(wrapper.find('[data-test="task-create-more"]').exists()).toBe(false)
+      await wrapper.find('[data-test="task-title-input"]').setValue('One')
+      await wrapper.find('[data-test="task-create"]').trigger('click')
+      expect(wrapper.emitted('create')?.[0]?.[1]).toEqual({ more: false })
+    })
+
     it('switched on, asks to stay open for the next task', async () => {
       const wrapper = mountAttached(TaskModal, {
         props: { clients, projects, workspaces, presetClientId: 'c1', presetProjectId: 'p1' },

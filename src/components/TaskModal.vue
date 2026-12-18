@@ -36,6 +36,8 @@ const props = defineProps<{
   presetType?: TaskType
   /** Time goes onto the task being made, so it can only be a timed one: no choice. */
   timedOnly?: boolean
+  /** The host always closes the dialog after a create: no "Create more" switch. */
+  hideCreateMore?: boolean
 }>()
 // `more`: "Create more" is on, so the host keeps the dialog open after the
 // create and calls startNext() instead of closing it.
@@ -148,7 +150,7 @@ function submit() {
       taskType: props.timedOnly ? 'timed' : taskType.value,
       issue: matchedIssue.value ?? undefined,
     },
-    { more: !props.timedOnly && ui.createMoreTasks },
+    { more: !props.timedOnly && !props.hideCreateMore && ui.createMoreTasks },
   )
 }
 
@@ -257,7 +259,7 @@ defineExpose({ startNext })
       <div class="footer">
         <TaskTypeControl v-if="!timedOnly" v-model="taskType" name="task-type" subtle />
         <!-- a side option: small, beside the main action -->
-        <label v-if="!timedOnly" class="more">
+        <label v-if="!timedOnly && !hideCreateMore" class="more">
           <BaseSwitch v-model="ui.createMoreTasks" size="sm" data-test="task-create-more" />
           {{ $t('task.createMore') }}
         </label>

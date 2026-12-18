@@ -132,14 +132,14 @@ describe('the notes section of the tasks page', () => {
     expect(titles(wrapper)).toEqual(['Site note'])
   })
 
-  it('treats a client’s “No project” as the client', async () => {
+  it('shows only a client’s own notes on its “No project” tab', async () => {
     const { wrapper } = await mountSection(async (w, view) => {
       await w.add({ title: 'Client note', clientId: w.acme.id })
       await w.add({ title: 'Site note', projectId: w.site.id })
       view.selectClient(w.acme.id)
       view.selectProject(defaultProjectId(w.acme.id))
     })
-    expect(titles(wrapper)).toEqual(['Site note', 'Client note'])
+    expect(titles(wrapper)).toEqual(['Client note'])
   })
 
   it('holds a loose project’s notes', async () => {

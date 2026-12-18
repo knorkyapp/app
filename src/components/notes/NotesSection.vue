@@ -15,8 +15,8 @@ import NoteGrid from './NoteGrid.vue'
 import NewNoteModal from './NewNoteModal.vue'
 
 // The notes of what the tasks page shows, under its task groups: the selected
-// project's, else the selected client's and its projects'; a page with neither
-// shows none. At most six cards, newest first, then a way to all notes. With
+// project's, else the selected client's and its projects' (on its "No project"
+// tab only its own); a page with neither shows none. At most six cards, newest first, then a way to all notes. With
 // no notes it is only the button that makes one for this client or project.
 const SHOWN = 6
 const router = useRouter()
@@ -27,6 +27,8 @@ const projects = useProjectsStore()
 const workspaces = useWorkspacesStore()
 const view = useViewStore()
 
+// `projects.load` fills the choice in the new-note dialog (open projects),
+// `loadAll` the lookup a client's notes need (every project, archived too).
 onMounted(() =>
   // the projects must be read before a client's notes can include its projects'
   Promise.all([
@@ -44,10 +46,20 @@ const projectId = computed(() => {
   return id !== 'all' && !isDefaultProjectId(id) ? id : null
 })
 const clientId = computed(() => (projectId.value ? null : view.selectedClientId))
+/** A client's "No project" tab: only the client's own notes, those with no project. */
+const clientOnly = computed(
+  () =>
+    !projectId.value &&
+    !view.selectedLooseProjectId &&
+    clientId.value !== null &&
+    isDefaultProjectId(view.selectedProjectId),
+)
 
 const scoped = computed<Note[]>(() => {
   if (projectId.value) return notes.forProject(projectId.value)
-  return clientId.value ? notes.forClient(clientId.value) : []
+  if (!clientId.value) return []
+  const own = notes.forClient(clientId.value)
+  return clientOnly.value ? own.filter((n) => n.projectId === null) : own
 })
 const shown = computed(() => scoped.value.slice(0, SHOWN))
 

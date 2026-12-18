@@ -116,6 +116,8 @@ describe('To-do from this line', () => {
 
     // the dialog starts with the line as the title, a to-do, in the note's place
     expect(get<HTMLTextAreaElement>('task-title-input').value).toBe('Call **Anna**')
+    // the dialog always closes after a create: no "Create more" switch
+    expect(find('task-create-more')).toBeNull()
     expect(get('task-project').textContent).toContain('Website')
     expect(get('task-client').textContent).toContain('ACME')
     get('task-create').click()

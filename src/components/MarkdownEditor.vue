@@ -108,6 +108,7 @@ async function onInput(event: Event) {
   caret = null
   value.value = el.value
   autoGrow(el)
+  track()
   // An owner that refuses the text keeps its own: show that, not what was typed.
   await nextTick()
   if (area.value === el && el.value !== value.value) {
@@ -116,6 +117,7 @@ async function onInput(event: Event) {
     const [start, end] = before ?? own
     el.setSelectionRange(Math.min(start, el.value.length), Math.min(end, el.value.length))
     autoGrow(el)
+    track()
   }
 }
 
@@ -260,6 +262,8 @@ function onKeydown(event: KeyboardEvent) {
           variant="plain"
           class="md-tool md-todo"
           :disabled="caretLine === ''"
+          :title="t('notes.todoFromLineHint')"
+          aria-keyshortcuts="Control+Shift+Enter"
           data-test="md-tool-todo"
           @mousedown.prevent
           @click="todoFromCaret()"
