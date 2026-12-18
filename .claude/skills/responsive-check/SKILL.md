@@ -40,7 +40,8 @@ pnpm audit:phone --cdp http://127.0.0.1:9333       # 440 and 560 px
 ```
 
 `pnpm tauri dev` starts its own vite, so stop yours first: port 1420 must be
-free. The desktop app holds the user's **real data**, and in that mode the
+free. The dev app has a data folder of its own (the `dev` profile), but once
+signed in it syncs the user's **real data**, and in that mode the
 script only opens pages. Never add `--states` there (it refuses), never
 click through dialogs that save, send or delete, and keep its screenshots in
 the scratch folder.

@@ -56,6 +56,13 @@ pnpm install
 pnpm tauri dev
 ```
 
+The dev app runs under the `dev` profile (`scripts/tauri.mjs`): its own data
+folder, settings and WebView2 data (bundle identifier
+`dev.dantio.knorky.dev`) and its own sign-in in the credential store. It never
+opens the installed app's database, so both can run at once; sign in once in
+the dev app. Another profile: `$env:KNORKY_PROFILE = 'scratch'` (any name)
+before `pnpm tauri dev`.
+
 **Little memory?** The Rust build (PowerSync, SQLite bindings, Tauri) is heavy
 to link. If it runs out of memory or the machine grinds, limit parallel
 compile jobs: `CARGO_BUILD_JOBS=2 pnpm tauri dev` (PowerShell:
@@ -74,9 +81,9 @@ pnpm tauri dev
 
 The dev log says `KNORKY_DB_PATH is active`. The path is never written to
 `settings.json`, a pending database move is not applied, and a release build
-ignores the variable. Two things stay shared between instances: the app's
-`settings.json` and the OS credential store, so a second instance is already
-signed in as the same account. The first `pnpm tauri dev` after a clean
+ignores the variable. Two things stay shared between instances of one
+profile: the app's `settings.json` and the OS credential store, so a second
+instance is already signed in as the same account. The first `pnpm tauri dev` after a clean
 checkout can show a blank window for a minute while Vite transforms the app
 for the first time.
 
