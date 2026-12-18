@@ -1,16 +1,20 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
+import { useRoute } from 'vue-router'
 import { Lock } from '@lucide/vue'
 import type { Note } from '@/domain/notes'
 import { useSettingsStore } from '@/stores/settings'
 import { notePreview } from '@/notes/preview'
+import { noteRoute } from '@/notes/noteRoute'
 
 // One note in the grid: its title, date, place and for a normal note the first
 // lines of its text. The whole card is one link to the note. An encrypted note
 // shows a lock and never its body; a note of a type this app does not know
-// says the app must be updated.
+// says the app must be updated. An open side panel stays open.
 const props = defineProps<{ note: Note; context: string }>()
 const settings = useSettingsStore()
+const route = useRoute()
+const to = computed(() => noteRoute(props.note.id, route.query.panel))
 // the link is named by the title; the rest of the card describes it
 const titleId = useId()
 const restId = useId()
@@ -25,7 +29,7 @@ const lines = computed(() => (props.note.type === 'normal' ? notePreview(props.n
 
 <template>
   <RouterLink
-    :to="`/notes/${note.id}`"
+    :to="to"
     class="card"
     :aria-labelledby="titleId"
     :aria-describedby="restId"

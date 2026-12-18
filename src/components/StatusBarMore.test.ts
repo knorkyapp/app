@@ -56,6 +56,16 @@ describe('StatusBarMore', () => {
     expect(router.currentRoute.value.query.panel).toBe(ISSUES_PANEL_ID)
   })
 
+  it('opens the notes panel where you are', async () => {
+    const wrapper = await mountMore('/history')
+    await wrapper.get('[data-test="statusbar-more"]').trigger('click')
+    await settle()
+    menuItem('notes')!.click()
+    await settle()
+    expect(router.currentRoute.value.path).toBe('/history')
+    expect(router.currentRoute.value.query.panel).toBe('notes')
+  })
+
   it('marks where you are, on the button and in the menu', async () => {
     const wrapper = await mountMore('/calendar')
     const trigger = wrapper.get('[data-test="statusbar-more"]')

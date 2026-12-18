@@ -44,6 +44,19 @@ describe('RightBar', () => {
     expect(router.currentRoute.value.query.panel).toBe('issues')
   })
 
+  it('opens the notes panel where you are, on the web too', async () => {
+    await router.push('/client')
+    const wrapper = mountBar()
+
+    const button = wrapper.get('[data-test="rightbar-notes"]')
+    expect(button.find('svg').classes()).toContain('lucide-sticky-note')
+    await button.trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.path).toBe('/client')
+    expect(router.currentRoute.value.query.panel).toBe('notes')
+  })
+
   it('closes the panel when the icon is clicked again', async () => {
     pretendDesktop(true)
     await router.push('/client?panel=issues')

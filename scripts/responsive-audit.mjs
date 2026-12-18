@@ -108,6 +108,7 @@ function routesFor(ids) {
     '/day-review',
     `/day-review?day=${today}`,
     '/?panel=day-review',
+    '/?panel=notes',
     '/issues',
     '/sync',
     '/reports/detailed',

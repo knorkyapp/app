@@ -97,10 +97,14 @@ describe('createCommands', () => {
     )
   })
 
-  it('goes to the notes page', () => {
+  it('toggles the notes panel instead of going to the notes page', () => {
     const router = { push: vi.fn() }
-    void createCommands(deps({ router })).get('nav.notes')!.run()
-    expect(router.push).toHaveBeenCalledWith('/notes')
+    const d = deps({ router, desktop: false })
+    const command = createCommands(d).get('nav.notes')!
+    expect(command.desktopOnly).toBeFalsy()
+    command.run()
+    expect(d.togglePanel).toHaveBeenCalledWith('notes')
+    expect(router.push).not.toHaveBeenCalled()
   })
 
   it('opens the new-note dialog once the notes page is reached', async () => {

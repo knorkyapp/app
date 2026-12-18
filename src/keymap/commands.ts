@@ -76,7 +76,6 @@ const NAV_ROUTES: Record<string, string> = {
   'nav.calendar': '/calendar',
   'nav.history': '/history',
   'nav.myDay': '/my-day',
-  'nav.notes': '/notes',
   'nav.clients': '/clients',
   'nav.workspaces': '/settings/workspaces',
   'nav.settings': '/settings',
@@ -139,6 +138,8 @@ export function createCommands(deps: CommandDeps): Map<string, Command> {
       desktopOnly: true,
     }),
     define('nav.dayReview', () => deps.togglePanel('day-review')),
+    // the id stays: users' own key bindings are stored under it
+    define('nav.notes', () => deps.togglePanel('notes')),
     define('nav.aiChat', () => deps.togglePanel('ai-chat'), {
       enabled: () => deps.aiChatShown?.() ?? false,
     }),

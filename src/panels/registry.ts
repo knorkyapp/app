@@ -2,6 +2,7 @@ import { defineAsyncComponent, type Component } from 'vue'
 import IssuesView from '@/components/issues/IssuesView.vue'
 import ReportView from '@/components/report/ReportView.vue'
 import DayReviewView from '@/components/dayReview/DayReviewView.vue'
+import NotesPanel from '@/components/notes/NotesPanel.vue'
 
 export interface PanelDefinition {
   id: string
@@ -37,6 +38,13 @@ export const PANEL_REGISTRY: Record<string, PanelDefinition> = {
     fullRoute: '/day-review',
     titleKey: 'dayReview.title',
   },
+  // the notes of the selected workspace; a note opens beside the panel
+  notes: {
+    id: 'notes',
+    component: NotesPanel,
+    fullRoute: '/notes',
+    titleKey: 'notes.title',
+  },
   // Desktop and web: src/ai/aiKeys.ts keeps the key, and every request goes
   // through our server (aiFetch.ts). Loaded when first opened: the AI library stays out of the app's start.
   'ai-chat': {
@@ -52,6 +60,7 @@ export const PANEL_REGISTRY: Record<string, PanelDefinition> = {
 export const ISSUES_PANEL_ID = PANEL_REGISTRY.issues.id
 export const REPORT_PANEL_ID = PANEL_REGISTRY.report.id
 export const DAY_REVIEW_PANEL_ID = PANEL_REGISTRY['day-review'].id
+export const NOTES_PANEL_ID = PANEL_REGISTRY.notes.id
 export const AI_CHAT_PANEL_ID = PANEL_REGISTRY['ai-chat'].id
 
 /** `id` comes straight from a query value, so it may be anything. */

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest'
-import { ISSUES_PANEL_ID, PANEL_REGISTRY, resolvePanel } from './registry'
+import { ISSUES_PANEL_ID, NOTES_PANEL_ID, PANEL_REGISTRY, resolvePanel } from './registry'
 
 describe('panel registry', () => {
   it('resolves the issues panel', () => {
@@ -16,6 +16,14 @@ describe('panel registry', () => {
 
   it('exports the issues panel id for callers that toggle it directly', () => {
     expect(ISSUES_PANEL_ID).toBe('issues')
+  })
+
+  it('resolves the notes panel, whose full page is the notes page', () => {
+    const def = resolvePanel(NOTES_PANEL_ID)
+    expect(def?.id).toBe('notes')
+    expect(def?.fullRoute).toBe('/notes')
+    expect(def?.titleKey).toBe('notes.title')
+    expect(def?.desktopOnly).toBeFalsy()
   })
 
   it('returns null for an unknown id', () => {
