@@ -262,6 +262,8 @@ async fn reads_are_read_only_and_only_additive_writes_are_not_destructive() {
         "get_task",
         "list_workspaces",
         "list_tags",
+        "list_notes",
+        "get_note",
     ] {
         assert_eq!(hint(read, "readOnlyHint"), true, "{read}");
     }
@@ -285,6 +287,9 @@ async fn reads_are_read_only_and_only_additive_writes_are_not_destructive() {
         "update_client",
         "create_project",
         "update_project",
+        "create_note",
+        "update_note",
+        "delete_note",
     ] {
         assert_eq!(hint(write, "readOnlyHint"), false, "{write}");
     }
@@ -303,6 +308,8 @@ async fn reads_are_read_only_and_only_additive_writes_are_not_destructive() {
                     | "update_time_entry"
                     | "update_client"
                     | "update_project"
+                    | "update_note"
+                    | "delete_note"
                     | "set_working_day"
                     | "untag_task"
                     | "stop_timer"

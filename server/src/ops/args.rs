@@ -305,3 +305,76 @@ pub struct UpdateProject {
     /// true archives the project, false brings it back.
     pub archived: Option<bool>,
 }
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct ListNotes {
+    /// Only notes of this client (an id from list_clients). Notes of the
+    /// client's projects are not among them.
+    pub client_id: Option<String>,
+    /// Only notes of this project (an id from list_projects).
+    pub project_id: Option<String>,
+    /// Case-insensitive text the title or the text must contain. An
+    /// encrypted note's text is never searched, only its title.
+    pub search: Option<String>,
+    /// Only notes about this day or later, YYYY-MM-DD.
+    pub from: Option<String>,
+    /// Only notes about this day or earlier, YYYY-MM-DD.
+    pub to: Option<String>,
+    /// At most this many notes, 1–200; default 50.
+    pub limit: Option<i64>,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct GetNote {
+    /// The note to read (an id from list_notes).
+    pub note_id: String,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct CreateNote {
+    /// The note's title, 1–200 characters.
+    pub title: String,
+    /// Its text in Markdown, at most 200 KB; default empty.
+    pub text: Option<String>,
+    /// The day the note is about, YYYY-MM-DD in the user's calendar;
+    /// usually today.
+    pub note_date: String,
+    /// The client it is about (an id from list_clients); not with
+    /// project_id. Default none.
+    pub client_id: Option<String>,
+    /// The project it is about (an id from list_projects); not with
+    /// client_id. Default none.
+    pub project_id: Option<String>,
+    /// The workspace it belongs to (an id from list_workspaces); needed
+    /// only for a note of no client or project when the account has several.
+    pub workspace_id: Option<String>,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct UpdateNote {
+    /// The note to change (an id from list_notes).
+    pub note_id: String,
+    /// A new title, 1–200 characters.
+    pub title: Option<String>,
+    /// New text in Markdown, at most 200 KB, replacing the old text. To add
+    /// to it, read it with get_note first and send the whole text. Refused
+    /// for an encrypted note.
+    pub text: Option<String>,
+    /// A new day the note is about, YYYY-MM-DD.
+    pub note_date: Option<String>,
+    /// Put the note on this client (it leaves its project); null takes it
+    /// off its client. Left out, it stays.
+    #[serde(default, deserialize_with = "given")]
+    pub client_id: Option<Option<String>>,
+    /// Put the note on this project (it leaves its client); null takes it
+    /// off its project. Left out, it stays.
+    #[serde(default, deserialize_with = "given")]
+    pub project_id: Option<Option<String>>,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct DeleteNote {
+    /// The note to delete (an id from list_notes). An encrypted note is
+    /// refused.
+    pub note_id: String,
+}

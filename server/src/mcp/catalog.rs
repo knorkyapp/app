@@ -14,9 +14,9 @@ use crate::ops::channel::Channel;
 use crate::ops::{catalog, clients, lists, projects, tags, tasks};
 
 impl Tools {
-    /// Every tool: the time tools and the catalog's.
+    /// Every tool: the time tools, the catalog's and the notes'.
     pub(crate) fn all_tools() -> ToolRouter<Self> {
-        Self::tool_router() + Self::catalog_router()
+        Self::tool_router() + Self::catalog_router() + Self::notes_router()
     }
 }
 

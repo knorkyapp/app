@@ -12,13 +12,13 @@ use super::auth::RestUser;
 use super::error::RestError;
 use super::extract::{merged, only_known, parse, Body, Query};
 use crate::ops::args::{
-    AddEntryArgs, AgentWorkReport, CreateClient, CreateProject, CreateTag, CreateTask,
-    DeleteEntryArgs, DeleteTask, EndBreak, SetWorkingDay, StartBreak, StartTimer, StopTimer,
-    TaskTag, UpdateClient, UpdateEntryArgs, UpdateProject,
+    AddEntryArgs, AgentWorkReport, CreateClient, CreateNote, CreateProject, CreateTag, CreateTask,
+    DeleteEntryArgs, DeleteNote, DeleteTask, EndBreak, SetWorkingDay, StartBreak, StartTimer,
+    StopTimer, TaskTag, UpdateClient, UpdateEntryArgs, UpdateNote, UpdateProject,
 };
 use crate::ops::channel::Channel;
 use crate::ops::{
-    agent_work, breaks, clients, clock, entries, projects, tags, tasks, timers, workdays,
+    agent_work, breaks, clients, clock, entries, notes, projects, tags, tasks, timers, workdays,
 };
 use crate::AppState;
 
@@ -412,5 +412,47 @@ pub async fn update_project(
     let (pool, columns, default) = (&state.pool, &state.columns, &state.default_capabilities);
     Ok(Json(
         projects::update(pool, columns, default, &user, CHANNEL, &args).await?,
+    ))
+}
+
+/// `create_note`.
+pub async fn create_note(
+    State(state): State<AppState>,
+    Extension(RestUser(user)): Extension<RestUser>,
+    Body(body): Body,
+) -> Answer {
+    let args: CreateNote = parse(body)?;
+    let (pool, columns, default) = (&state.pool, &state.columns, &state.default_capabilities);
+    Ok(Json(
+        notes::create(pool, columns, default, &user, CHANNEL, &args).await?,
+    ))
+}
+
+/// `update_note`: the note's id comes from the path.
+pub async fn update_note(
+    State(state): State<AppState>,
+    Extension(RestUser(user)): Extension<RestUser>,
+    Path(note_id): Path<String>,
+    Body(body): Body,
+) -> Answer {
+    let args: UpdateNote = merged("note_id", &note_id, body)?;
+    let (pool, columns, default) = (&state.pool, &state.columns, &state.default_capabilities);
+    Ok(Json(
+        notes::update(pool, columns, default, &user, CHANNEL, &args).await?,
+    ))
+}
+
+/// `delete_note`: the note's id comes from the path.
+pub async fn delete_note(
+    State(state): State<AppState>,
+    Extension(RestUser(user)): Extension<RestUser>,
+    Path(note_id): Path<String>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Answer {
+    only_known::<DeleteNote>(query.keys().map(String::as_str), &["note_id"])?;
+    let (pool, columns, default) = (&state.pool, &state.columns, &state.default_capabilities);
+    let args = DeleteNote { note_id };
+    Ok(Json(
+        notes::delete(pool, columns, default, &user, CHANNEL, &args).await?,
     ))
 }
