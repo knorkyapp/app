@@ -41,7 +41,9 @@ export function usePageHidden(onHidden: () => void): void {
   })
 }
 
-const ACTIVITY = ['keydown', 'pointerdown', 'input'] as const
+// Scrolling a long note is input too: by wheel, or by a finger that moved
+// after its pointerdown.
+const ACTIVITY = ['keydown', 'pointerdown', 'input', 'wheel', 'touchmove'] as const
 const WAKE = ['focus', 'pageshow'] as const
 
 /**

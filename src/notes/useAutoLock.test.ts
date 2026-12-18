@@ -75,7 +75,7 @@ describe('useAutoLock', () => {
     expect(lock).toHaveBeenCalledOnce()
   })
 
-  it.each(['keydown', 'pointerdown', 'input'])(
+  it.each(['keydown', 'pointerdown', 'input', 'wheel', 'touchmove'])(
     'input after 4 minutes starts the 5 minutes again (%s)',
     (name) => {
       start()
