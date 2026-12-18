@@ -143,12 +143,8 @@ export function registerOpenNote(handOver: () => void): () => void {
   return () => openNotes.delete(handOver)
 }
 
-/**
- * Before quitting or signing out: every open session hands over its changed
- * text (encrypted, without locking), and every waiting body is tried once
- * more, at once. Resolves when those saves are over; never rejects.
- */
-export async function flushAllNotes(): Promise<void> {
+/** Every open session hands over its changed text at once (encrypted, without locking). */
+export function handOverOpenNotes(): void {
   for (const handOver of openNotes) {
     try {
       handOver()
@@ -156,6 +152,20 @@ export async function flushAllNotes(): Promise<void> {
       log.error('could not hand over a note', errorKind(e))
     }
   }
+}
+
+/** Whether a save of any note is running now. */
+export function noteSaveRunning(): boolean {
+  return [...lines.values()].some((line) => line.saving)
+}
+
+/**
+ * Before quitting or signing out: every open session hands over its changed
+ * text (encrypted, without locking), and every waiting body is tried once
+ * more, at once. Resolves when those saves are over; never rejects.
+ */
+export async function flushAllNotes(): Promise<void> {
+  handOverOpenNotes()
   for (const [id, line] of lines) {
     if (!line.saving && line.waiting.length > 0) start(id, line)
   }

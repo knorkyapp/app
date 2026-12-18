@@ -1,7 +1,7 @@
 import { onScopeDispose } from 'vue'
 import { isTauri } from '@/storage'
 import { createLogger } from '@/utils/log'
-import { flushAllNotes } from './pendingBodies'
+import { flushAllNotes, handOverOpenNotes, noteSaveRunning, waitingNoteCount } from './pendingBodies'
 
 /** The longest a quit or a sign-out waits for the notes; the desktop shell waits as long. */
 export const NOTE_QUIT_WAIT_MS = 3_000
@@ -50,4 +50,23 @@ export function useSaveNotesOnQuit(): void {
     disposed = true
     unlisten?.()
   })
+}
+
+/**
+ * Web: closing or reloading the tab. A save is asynchronous (encrypt, then a
+ * write), so the tab would be gone before it ends. The text is handed over at
+ * once and, while a body waits or a save runs, the browser asks "Leave site?",
+ * which gives the save its time. Not on the desktop: its close is handled by
+ * `useSaveNotesOnQuit`, and a prompt there would have no dialog to answer.
+ */
+export function useNoteUnloadGuard(): void {
+  if (isTauri()) return
+  function onBeforeUnload(event: BeforeUnloadEvent): void {
+    handOverOpenNotes()
+    if (waitingNoteCount() === 0 && !noteSaveRunning()) return
+    event.preventDefault()
+    event.returnValue = ''
+  }
+  window.addEventListener('beforeunload', onBeforeUnload)
+  onScopeDispose(() => window.removeEventListener('beforeunload', onBeforeUnload))
 }
