@@ -477,12 +477,13 @@ export const STATES = [
     reset: [{ target: 'index.vue', key: 'showTaskModal', value: false }],
   },
   {
-    // the tasks page of a client with more notes than it shows (six, then
-    // "All notes"): a normal card with a long title and line, an encrypted one
+    // a client's page on its "Notes" pill: every note of the client, a normal
+    // card with a long title and line, an encrypted one
     name: 'tasks: with notes',
     route: '/',
     set: [
       { wait: 800 },
+      { target: 'store:view', key: 'pageTab', value: 'notes' },
       {
         target: 'store:notes',
         key: 'items',
@@ -507,7 +508,44 @@ export const STATES = [
         ],
       },
     ],
-    reset: [{ target: 'store:notes', key: 'items', value: [] }],
+    reset: [
+      { target: 'store:notes', key: 'items', value: [] },
+      { target: 'store:view', key: 'pageTab', value: 'tasks' },
+    ],
+  },
+  {
+    // the new-note dialog as the new-task one: pills, title, text, and the
+    // type beside Create at the bottom
+    name: 'notes: new note',
+    route: '/notes',
+    set: [
+      { wait: 800 },
+      { target: 'store:ui', key: 'newNoteOpen', value: true },
+      { waitFor: '[data-test="new-note-modal"]' },
+      {
+        fill: '[data-test="note-title"]',
+        value: 'Kickoff call with the whole team about the launch',
+      },
+      {
+        fill: '[data-test="note-text"]',
+        value: 'Agenda\n- budget\n- a very long line that does not fit on a phone at all',
+      },
+    ],
+    reset: [{ target: 'store:ui', key: 'newNoteOpen', value: false }],
+  },
+  {
+    // the same, encrypted: the password twice above the footer, not matching yet
+    name: 'notes: new encrypted note',
+    route: '/notes',
+    set: [
+      { wait: 800 },
+      { target: 'store:ui', key: 'newNoteOpen', value: true },
+      { waitFor: '[data-test="new-note-modal"]' },
+      { click: 'input[value="encrypted"]' },
+      { fill: '[data-test="note-password"]', value: 'correct horse' },
+      { fill: '[data-test="note-password-repeat"]', value: 'correct horsX' },
+    ],
+    reset: [{ target: 'store:ui', key: 'newNoteOpen', value: false }],
   },
   {
     // the notes page with a card of each look: normal, encrypted, a second version

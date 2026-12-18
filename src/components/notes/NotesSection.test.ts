@@ -6,7 +6,6 @@ import { i18n } from '@/i18n'
 import { __setRepository, getRepository } from '@/storage'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { useViewStore } from '@/stores/view'
-import { defaultProjectId } from '@/domain/defaultProject'
 import { axeViolations } from '@/a11y/axeTesting'
 import { seal } from '@/notes/testing/fakeNoteCipher'
 import { settle } from '@/components/ui/dialogTesting'
@@ -98,12 +97,7 @@ describe('the notes section of the tasks page', () => {
     i18n.global.locale.value = 'en'
   })
 
-  it('shows nothing while no client and no project is selected', async () => {
-    const { wrapper } = await mountSection(() => {})
-    expect(wrapper.find('[data-test="notes-section"]').exists()).toBe(false)
-  })
-
-  it('holds the selected client’s notes and its projects’, newest first, and no one else’s', async () => {
+  it('holds every note of the selected client, its projects’ too, newest first', async () => {
     const { wrapper } = await mountSection(async (w, view) => {
       await w.add({ title: 'Old client note', clientId: w.acme.id })
       await w.add({ title: 'Site note', projectId: w.site.id })
@@ -117,29 +111,17 @@ describe('the notes section of the tasks page', () => {
     expect(wrapper.findAll('[data-test="note-card-context"]').map((c) => c.text())).toEqual([
       'Website',
     ])
-    expect(wrapper.find('[data-test="notes-section-all"]').text()).toBe('All notes')
-    expect(wrapper.find('h2').text()).toBe('Notes')
   })
 
-  it('holds only the selected project’s notes once a project tab is picked', async () => {
+  it('keeps all of the client’s notes whatever project pill was picked before', async () => {
     const { wrapper } = await mountSection(async (w, view) => {
       await w.add({ title: 'Client note', clientId: w.acme.id })
-      await w.add({ title: 'Site note', projectId: w.site.id })
       await w.add({ title: 'App note', projectId: w.app.id })
       view.selectClient(w.acme.id)
       view.selectProject(w.site.id)
+      view.showTab('notes')
     })
-    expect(titles(wrapper)).toEqual(['Site note'])
-  })
-
-  it('shows only a client’s own notes on its “No project” tab', async () => {
-    const { wrapper } = await mountSection(async (w, view) => {
-      await w.add({ title: 'Client note', clientId: w.acme.id })
-      await w.add({ title: 'Site note', projectId: w.site.id })
-      view.selectClient(w.acme.id)
-      view.selectProject(defaultProjectId(w.acme.id))
-    })
-    expect(titles(wrapper)).toEqual(['Client note'])
+    expect(titles(wrapper)).toEqual(['App note', 'Client note'])
   })
 
   it('holds a loose project’s notes', async () => {
@@ -148,38 +130,36 @@ describe('the notes section of the tasks page', () => {
       view.selectLooseProject(w.loose.id)
     })
     expect(titles(wrapper)).toEqual(['Shopping'])
+    expect(wrapper.find('[data-test="note-card-context"]').exists()).toBe(false)
   })
 
-  it('shows six cards at most, and an encrypted one without its text', async () => {
+  it('shows every card, and an encrypted one without its text', async () => {
     const sealed = seal('correct horse', 'hidden words')
     const { wrapper } = await mountSection(async (w, view) => {
       for (let n = 1; n <= 7; n++) await w.add({ title: `Note ${n}`, clientId: w.acme.id })
       await w.add({ title: 'Vault', type: 'encrypted', clientId: w.acme.id, body: sealed })
       view.selectClient(w.acme.id)
     })
-    expect(titles(wrapper)).toEqual(['Vault', 'Note 7', 'Note 6', 'Note 5', 'Note 4', 'Note 3'])
+    expect(titles(wrapper)).toHaveLength(8)
+    expect(titles(wrapper)[0]).toBe('Vault')
     expect(wrapper.html()).not.toContain('hidden words')
     expect(wrapper.find('[data-test="note-card-lock"]').exists()).toBe(true)
   })
 
-  it('is only the New note button when there are no notes', async () => {
+  it('says there are none yet, beside the New note button', async () => {
     const { wrapper } = await mountSection((w, view) => view.selectClient(w.globex.id))
-    expect(wrapper.find('[data-test="notes-section"]').exists()).toBe(true)
-    expect(wrapper.find('h2').exists()).toBe(false)
     expect(wrapper.find('[data-test="notes-grid"]').exists()).toBe(false)
-    expect(wrapper.find('[data-test="notes-section-all"]').exists()).toBe(false)
-    expect(wrapper.findAll('button')).toHaveLength(1)
+    expect(wrapper.find('[data-test="notes-section-empty"]').text()).toContain('No notes yet.')
     expect(wrapper.find('[data-test="notes-section-new"]').text()).toBe('New note')
   })
 
-  it('makes a note for the selected client, and opens it', async () => {
+  it('makes the client’s own note, on its “No project”, and opens it', async () => {
     const { wrapper, router, w } = await mountSection((w, view) => view.selectClient(w.acme.id))
     await wrapper.find('[data-test="notes-section-new"]').trigger('click')
     await settle()
-    const select = (name: string) =>
-      document.querySelector<HTMLSelectElement>(`[data-test="${name}"]`)!
-    expect(select('note-client').value).toBe(w.acme.id)
-    expect(select('note-project').value).toBe('')
+    const pill = (name: string) => document.querySelector(`[data-test="${name}"]`)!
+    expect(pill('note-client').textContent).toContain('ACME')
+    expect(pill('note-project').textContent).toContain('No project')
 
     document.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }))
     await vi.waitFor(async () => expect((await w.repo.listNotes()).length).toBe(2))
@@ -188,20 +168,14 @@ describe('the notes section of the tasks page', () => {
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe(`/notes/${made.id}`))
   })
 
-  it('makes a note for the selected project', async () => {
-    const { wrapper, w } = await mountSection(async (w, view) => {
-      view.selectClient(w.acme.id)
-      view.selectProject(w.site.id)
-    })
+  it('makes a note for the loose project that is open', async () => {
+    const { wrapper, w } = await mountSection((w, view) => view.selectLooseProject(w.loose.id))
     await wrapper.find('[data-test="notes-section-new"]').trigger('click')
     await settle()
-    expect(document.querySelector<HTMLSelectElement>('[data-test="note-project"]')!.value).toBe(
-      w.site.id,
-    )
-    expect(document.querySelector<HTMLSelectElement>('[data-test="note-client"]')!.value).toBe('')
+    expect(document.querySelector('[data-test="note-project"]')!.textContent).toContain('Errands')
     document.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }))
     await vi.waitFor(async () => expect((await w.repo.listNotes()).length).toBe(2))
-    expect((await w.repo.listNotes()).find((n) => n.projectId === w.site.id)).toBeTruthy()
+    expect((await w.repo.listNotes()).find((n) => n.projectId === w.loose.id)).toBeTruthy()
   })
 
   it('has no accessibility violations', async () => {

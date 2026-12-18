@@ -5,8 +5,9 @@ import { NOTE_TYPES, type NoteType } from '@/domain/notes'
 
 // The kind of note being made: one labelled radio per type, shown as the task
 // type control is. `encryptedDisabled`: this connection cannot encrypt, so
-// that choice is off and says why.
-defineProps<{ name: string; label?: string; encryptedDisabled?: boolean }>()
+// that choice is off and says why. `subtle`: the small form a dialog's footer
+// shows, as the task type control's.
+defineProps<{ name: string; label?: string; encryptedDisabled?: boolean; subtle?: boolean }>()
 const type = defineModel<NoteType>({ required: true })
 const ICONS = { normal: StickyNote, encrypted: Lock } as const satisfies Record<NoteType, unknown>
 const reasonId = useId()
@@ -14,7 +15,7 @@ const reasonId = useId()
 
 <template>
   <div class="control">
-    <fieldset class="types" data-test="note-type">
+    <fieldset class="types" :class="{ subtle }" data-test="note-type">
       <legend class="sr-only">{{ label ?? $t('notes.typeLabel') }}</legend>
       <label
         v-for="t in NOTE_TYPES"
@@ -32,7 +33,7 @@ const reasonId = useId()
           :disabled="t === 'encrypted' && encryptedDisabled"
           :aria-describedby="t === 'encrypted' && encryptedDisabled ? reasonId : undefined"
         />
-        <component :is="ICONS[t]" class="icon" :size="14" aria-hidden="true" />
+        <component :is="ICONS[t]" class="icon" :size="subtle ? 12 : 14" aria-hidden="true" />
         {{ $t(`notes.type.${t}`) }}
       </label>
     </fieldset>
@@ -85,6 +86,20 @@ const reasonId = useId()
 .type.off {
   cursor: not-allowed;
   opacity: 0.6;
+}
+.subtle {
+  gap: 2px;
+  padding: 0;
+  background: none;
+  border: none;
+}
+.subtle .type {
+  padding: 2px var(--space-2);
+  font-size: 0.72rem;
+}
+.subtle .type.active {
+  background: var(--bg);
+  border-color: transparent;
 }
 .type:has(input:focus-visible) {
   outline: 2px solid var(--primary);

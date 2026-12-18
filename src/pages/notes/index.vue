@@ -7,6 +7,9 @@ import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
 import { useNotesPage } from '@/composables/useNotesPage'
 import { useNotesStore } from '@/stores/notes'
 import { useUiStore } from '@/stores/ui'
+import { useClientsStore } from '@/stores/clients'
+import { useProjectsStore } from '@/stores/projects'
+import { useWorkspacesStore } from '@/stores/workspaces'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import NoteGrid from '@/components/notes/NoteGrid.vue'
 import NewNoteModal from '@/components/notes/NewNoteModal.vue'
@@ -19,6 +22,10 @@ const router = useRouter()
 const ui = useUiStore()
 const notes = useNotesStore()
 const page = useNotesPage()
+// the new-note dialog chooses among them as the new-task one does
+const clients = useClientsStore()
+const projects = useProjectsStore()
+const workspaces = useWorkspacesStore()
 const hintId = useId()
 useBreadcrumbs(() => [{ label: t('notes.title') }])
 
@@ -111,9 +118,12 @@ onBeforeUnmount(() => ui.closeNewNote())
 
     <NewNoteModal
       v-if="ui.newNoteOpen"
-      :clients="page.clientOptions.value"
-      :projects="page.projectOptions.value"
-      :default-workspace-id="page.defaultWorkspaceId.value"
+      :clients="clients.items"
+      :projects="projects.items"
+      :workspaces="workspaces.items"
+      :preset-workspace-id="page.defaultWorkspaceId.value || undefined"
+      :preset-client-id="page.clientId.value || undefined"
+      :preset-project-id="page.projectId.value || undefined"
       @created="onCreated"
       @close="ui.closeNewNote()"
     />

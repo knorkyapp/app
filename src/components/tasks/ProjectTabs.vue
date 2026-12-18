@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Pencil, Plus } from '@lucide/vue'
+import { Pencil, Plus, StickyNote } from '@lucide/vue'
 import TaskFilterBox from './TaskFilterBox.vue'
 import TaskSortMenu from './TaskSortMenu.vue'
 import { useViewStore } from '@/stores/view'
@@ -8,8 +8,10 @@ import type { Project } from '@/domain/types'
 import { isDefaultProject } from '@/domain/defaultProject'
 import BaseButton from '@/components/ui/BaseButton.vue'
 
-// The tasks page's project pills: "All" and one per project of the scope, a
-// button to add a project, and the in-page filter at the end of the row.
+// The tasks page's project pills: "All" and one per project of the scope,
+// "Notes" (the scope's notes in place of its tasks), a button to add a project,
+// and the in-page filter at the end of the row. A project without a client is
+// one project: it has only "Tasks" and "Notes".
 // The client's tasks without a project get a pill only beside real projects:
 // alone, "All" already is them. They have no name of their own to edit.
 const props = defineProps<{ projects: Project[] }>()
@@ -20,6 +22,13 @@ const emit = defineEmits<{ 'edit-project': [project: Project]; 'add-project': []
 /** What the filter field holds. */
 const query = defineModel<string>('query', { required: true })
 const view = useViewStore()
+/** A client's page or a client-less project's: only they have notes of their own here. */
+const hasScope = computed(
+  () => view.selectedClientId !== null || view.selectedLooseProjectId !== null,
+)
+const onNotes = computed(() => view.pageTab === 'notes' && hasScope.value)
+const loose = computed(() => view.selectedLooseProjectId !== null)
+const tasksActive = (id: 'all' | string) => !onNotes.value && view.selectedProjectId === id
 
 // On a phone the row scrolls sideways (see the style): a project selected
 // near its edge brings itself, and the pencil it now shows, into view.
@@ -39,27 +48,28 @@ watch(
     <BaseButton
       variant="plain"
       class="tab"
-      :class="{ active: view.selectedProjectId === 'all' }"
-      :aria-pressed="view.selectedProjectId === 'all'"
+      :class="{ active: tasksActive('all') }"
+      :aria-pressed="tasksActive('all')"
+      data-test="tab-tasks"
       @click="view.selectProject('all')"
     >
-      {{ $t('common.all') }}
+      {{ loose ? $t('notes.tabTasks') : $t('common.all') }}
     </BaseButton>
     <!-- The pencil is the pill's sibling, not its child: a button inside a
          button cannot be reached by keyboard or read by a screen reader. -->
-    <span v-for="p in pills" :key="p.id" class="tab-group">
+    <span v-for="p in loose ? [] : pills" :key="p.id" class="tab-group">
       <BaseButton
         variant="plain"
         class="tab"
-        :class="{ active: view.selectedProjectId === p.id }"
-        :aria-pressed="view.selectedProjectId === p.id"
+        :class="{ active: tasksActive(p.id) }"
+        :aria-pressed="tasksActive(p.id)"
         @click="view.selectProject(p.id)"
       >
         <span class="dot" :style="{ background: p.color }" />
         <span class="tab-name">{{ isDefaultProject(p) ? $t('task.noProject') : p.name }}</span>
       </BaseButton>
       <BaseButton
-        v-if="view.selectedProjectId === p.id && !isDefaultProject(p)"
+        v-if="tasksActive(p.id) && !isDefaultProject(p)"
         variant="plain"
         class="tab-edit"
         :data-test="`edit-project-${p.id}`"
@@ -71,6 +81,20 @@ watch(
       </BaseButton>
     </span>
 
+    <!-- the scope's notes in place of its tasks: on a client's page all of
+         them, its projects' too -->
+    <BaseButton
+      v-if="hasScope"
+      variant="plain"
+      class="tab"
+      :class="{ active: onNotes }"
+      :aria-pressed="onNotes"
+      data-test="tab-notes"
+      @click="view.showTab('notes')"
+    >
+      <StickyNote :size="13" aria-hidden="true" />
+      {{ $t('notes.tabNotes') }}
+    </BaseButton>
     <!-- Adding a project extends this very list, so it sits at its end and
          wraps along with it. Dashed, not solid: the pills beside it are
          filters you select, this one is an action. -->
@@ -89,8 +113,8 @@ watch(
 
     <!-- At the end of the project pills: the filter narrows what those pills
          scope, so it belongs on their row. -->
-    <TaskFilterBox v-if="projects.length > 0" v-model="query" />
-    <TaskSortMenu v-if="projects.length > 0" />
+    <TaskFilterBox v-if="projects.length > 0 && !onNotes" v-model="query" />
+    <TaskSortMenu v-if="projects.length > 0 && !onNotes" />
   </div>
 </template>
 

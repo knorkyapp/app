@@ -1,70 +1,68 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { Client, Project } from '@/domain/types'
 import type { NoteType } from '@/domain/notes'
+import { clientOfDefaultProject, isDefaultProjectId } from '@/domain/defaultProject'
 import { useNotesStore } from '@/stores/notes'
 import { createNoteKey, encryptNote, encryptionAvailable } from '@/notes/crypto/noteCipher'
 import { handOverNoteKey } from '@/notes/pendingBodies'
 import { passwordLongEnough, passwordsMatch } from '@/notes/password'
+import { NO_CLIENT_ID } from '@/composables/useTaskScopePicker'
 import { announce } from '@/a11y/announcer'
-import { localDay, isDueDate } from '@/utils/dueDate'
+import { localDay } from '@/utils/dueDate'
 import { createLogger } from '@/utils/log'
 
 const log = createLogger('notes')
 
-export interface NewNoteScope {
-  clients: Client[]
-  projects: Project[]
-  /** Where a note goes when it has neither client nor project. */
-  defaultWorkspaceId: string
-  /** Where the dialog starts: the client or the project the note is for. */
-  presetClientId?: string
-  presetProjectId?: string
+/** Where a new note goes: a client or a project (never both), else only its workspace. */
+export interface NoteTarget {
+  workspaceId: string
+  clientId: string | null
+  projectId: string | null
 }
 
 /**
- * The new-note dialog's state and its create. A note hangs on a client or on a
- * project, never both, and its workspace is that of the one it hangs on. The
- * password is held here, in the dialog, and nowhere else: it is wiped when the
- * dialog goes, and never reaches a store, a log, the route or a message.
+ * The place the workspace › client › project pills (useTaskScopePicker) name,
+ * as a note's: a client's "No project" is the client itself, a project is the
+ * project alone (its client follows from it), and "No client" with no project
+ * is the workspace.
  */
-export function useNewNoteForm(scope: NewNoteScope, onCreated: (id: string) => void) {
+export function noteTargetOf(workspaceId: string, bucketId: string, projectId: string): NoteTarget {
+  if (projectId !== '' && isDefaultProjectId(projectId)) {
+    return { workspaceId, clientId: clientOfDefaultProject(projectId), projectId: null }
+  }
+  if (projectId !== '') return { workspaceId, clientId: null, projectId }
+  const clientId = bucketId !== '' && bucketId !== NO_CLIENT_ID ? bucketId : null
+  return { workspaceId, clientId, projectId: null }
+}
+
+/**
+ * The new-note dialog's state and its create: type, title, text and, for an
+ * encrypted note, the password twice. The password and an encrypted note's
+ * text are held here, in the dialog, and nowhere else: they are wiped when the
+ * dialog goes, and never reach a store, a log, the route or a message. The
+ * note's day is the day it is made; its page can change it.
+ */
+export function useNewNoteForm(target: () => NoteTarget, onCreated: (id: string) => void) {
   const { t } = useI18n()
   const notes = useNotesStore()
 
   const canEncrypt = encryptionAvailable()
   const type = ref<NoteType>('normal')
   const title = ref('')
-  const noteDate = ref(localDay())
-  // at most one of the two: a project wins, as the form's own choice would
-  const clientId = ref(scope.presetProjectId ? '' : (scope.presetClientId ?? ''))
-  const projectId = ref(scope.presetProjectId ?? '')
+  const text = ref('')
   const password = ref('')
   const repeat = ref('')
   const busy = ref(false)
   const failed = ref(false)
 
-  // at most one of the two: the one chosen last stays
-  watch(clientId, (id) => id !== '' && (projectId.value = ''))
-  watch(projectId, (id) => id !== '' && (clientId.value = ''))
   // a note that is no longer encrypted keeps no password
   watch(type, (kind) => kind === 'normal' && wipePassword())
 
-  const project = computed(() => scope.projects.find((p) => p.id === projectId.value) ?? null)
-  const client = computed(() => scope.clients.find((c) => c.id === clientId.value) ?? null)
-  /** A chosen project's client, shown as text. */
-  const projectClientName = computed(
-    () => scope.clients.find((c) => c.id === project.value?.clientId)?.name ?? '',
-  )
-  const workspaceId = computed(
-    () => project.value?.workspaceId ?? client.value?.workspaceId ?? scope.defaultWorkspaceId,
-  )
-
+  const hasWorkspace = computed(() => target().workspaceId !== '')
   const canCreate = computed(
     () =>
       !busy.value &&
-      workspaceId.value !== '' &&
-      isDueDate(noteDate.value) &&
+      hasWorkspace.value &&
       (type.value === 'normal' ||
         (canEncrypt &&
           passwordLongEnough(password.value) &&
@@ -75,7 +73,10 @@ export function useNewNoteForm(scope: NewNoteScope, onCreated: (id: string) => v
     password.value = ''
     repeat.value = ''
   }
-  onBeforeUnmount(wipePassword)
+  onBeforeUnmount(() => {
+    wipePassword()
+    text.value = ''
+  })
 
   async function submit(): Promise<void> {
     if (!canCreate.value) return
@@ -83,21 +84,19 @@ export function useNewNoteForm(scope: NewNoteScope, onCreated: (id: string) => v
     failed.value = false
     const name = title.value.trim()
     try {
-      // an encrypted note starts as the envelope of an empty text
       const key = type.value === 'encrypted' ? await createNoteKey(password.value) : null
-      const body = key ? await encryptNote(key, '') : ''
+      const body = key ? await encryptNote(key, text.value) : text.value
       const note = await notes.create({
-        workspaceId: workspaceId.value,
-        clientId: client.value?.id ?? null,
-        projectId: project.value?.id ?? null,
+        ...target(),
         type: type.value,
         title: name,
         body,
-        noteDate: noteDate.value,
+        noteDate: localDay(),
       })
       // the page that opens takes the key, so it does not ask for the password again
       if (key) handOverNoteKey(note.id, key)
       wipePassword()
+      text.value = ''
       announce(t('notes.created', { title: name || t('notes.untitled') }))
       onCreated(note.id)
     } catch (e) {
@@ -114,14 +113,12 @@ export function useNewNoteForm(scope: NewNoteScope, onCreated: (id: string) => v
     canEncrypt,
     type,
     title,
-    noteDate,
-    clientId,
-    projectId,
+    text,
     password,
     repeat,
     busy,
     failed,
-    projectClientName,
+    hasWorkspace,
     canCreate,
     submit,
   }

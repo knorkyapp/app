@@ -11,6 +11,9 @@ import { announce } from '@/a11y/announcer'
 import { dropPendingBodies, takeNoteKey } from '@/notes/pendingBodies'
 import { control, holdCipher, unseal } from '@/notes/testing/fakeNoteCipher'
 import { cleanUpAfterEach, mountAttached, settle } from '@/components/ui/dialogTesting'
+import { defaultProjectId } from '@/domain/defaultProject'
+import { noteTargetOf } from '@/composables/useNewNoteForm'
+import { NO_CLIENT_ID } from '@/composables/useTaskScopePicker'
 import NewNoteModal from './NewNoteModal.vue'
 
 vi.mock('@/a11y/announcer', () => ({ announce: vi.fn() }))
@@ -42,12 +45,19 @@ async function world() {
 
 type World = Awaited<ReturnType<typeof world>>
 
-async function open(w: World, defaultWorkspaceId = w.home.id) {
+async function open(
+  w: World,
+  preset: { workspaceId?: string; clientId?: string; projectId?: string } = {},
+  workspaces = [w.home, w.work],
+) {
   const wrapper = mountAttached(NewNoteModal, {
     props: {
       clients: [w.acme],
       projects: [w.site],
-      defaultWorkspaceId,
+      workspaces,
+      presetWorkspaceId: preset.workspaceId ?? w.home.id,
+      presetClientId: preset.clientId,
+      presetProjectId: preset.projectId,
     },
   })
   await settle()
@@ -76,22 +86,40 @@ afterEach(() => {
 })
 
 describe('NewNoteModal: the fields', () => {
-  it('asks for type, title, client, project and date, today by default', async () => {
+  it('asks for title and text, normal by default, and no date', async () => {
     const w = await open(await world())
     expect(w.get('input[value="normal"]').element).toHaveProperty('checked', true)
-    expect((field(w, 'note-date').element as HTMLInputElement).value).toBe(localDay())
-    expect(field(w, 'note-title').attributes('name')).toBe('note-title')
-    expect(field(w, 'note-date').attributes('name')).toBe('note-date')
-    for (const name of ['note-title', 'note-date', 'note-client', 'note-project']) {
+    for (const name of ['note-title', 'note-text']) {
+      expect(field(w, name).attributes('name')).toBe(name)
       expect(field(w, name).attributes('autocomplete')).toBe('off')
     }
+    expect(w.find('input[type="date"]').exists()).toBe(false)
     expect(w.find('[data-test="note-password"]').exists()).toBe(false)
     expect(w.text()).toContain('You cannot change the type later.')
+  })
+
+  it('puts the type below the text, in the footer beside Create', async () => {
+    const w = await open(await world())
+    const footer = w.get('.footer')
+    expect(footer.find('[data-test="note-type"]').exists()).toBe(true)
+    expect(footer.find('[data-test="note-create"]').exists()).toBe(true)
   })
 
   it('puts the focus on the title', async () => {
     const w = await open(await world())
     expect(document.activeElement).toBe(field(w, 'note-title').element)
+  })
+
+  it('goes from the title to the text on Enter, and creates on Ctrl+Enter', async () => {
+    const w = await open(await world())
+    await field(w, 'note-title').setValue('Kickoff')
+    await field(w, 'note-title').trigger('keydown', { key: 'Enter' })
+    expect(document.activeElement).toBe(field(w, 'note-text').element)
+    expect(useNotesStore().items).toHaveLength(0)
+    await field(w, 'note-text').setValue('Agenda')
+    await field(w, 'note-text').trigger('keydown', { key: 'Enter', ctrlKey: true })
+    await flushPromises()
+    expect(useNotesStore().items[0]).toMatchObject({ title: 'Kickoff', body: 'Agenda' })
   })
 
   it('has two password fields for an encrypted note, named and marked as new passwords', async () => {
@@ -112,14 +140,11 @@ describe('NewNoteModal: the fields', () => {
     )
   })
 
-  it('takes the workspace of the project, and shows the project’s client as text', async () => {
+  it('makes a note on the project it starts on, in that project’s workspace, dated today', async () => {
     const w0 = await world()
-    const w = await open(w0)
-    await field(w, 'note-client').setValue(w0.acme.id)
-    await field(w, 'note-project').setValue(w0.site.id)
-    expect((field(w, 'note-client').element as HTMLSelectElement).value).toBe('')
-    expect(w.get('[data-test="note-project-client"]').text()).toContain('ACME')
+    const w = await open(w0, { projectId: w0.site.id })
     await field(w, 'note-title').setValue('Kickoff')
+    await field(w, 'note-text').setValue('First line')
     await create(w).trigger('click')
     await flushPromises()
     const [saved] = useNotesStore().items
@@ -129,17 +154,15 @@ describe('NewNoteModal: the fields', () => {
       clientId: null,
       title: 'Kickoff',
       type: 'normal',
-      body: '',
+      body: 'First line',
       noteDate: localDay(),
     })
   })
 
-  it('takes the workspace of the client, and picking a client clears the project', async () => {
+  it('makes the client’s own note when it starts on the client’s “No project”', async () => {
     const w0 = await world()
-    const w = await open(w0)
-    await field(w, 'note-project').setValue(w0.site.id)
-    await field(w, 'note-client').setValue(w0.acme.id)
-    expect((field(w, 'note-project').element as HTMLSelectElement).value).toBe('')
+    const w = await open(w0, { clientId: w0.acme.id, projectId: defaultProjectId(w0.acme.id) })
+    expect(field(w, 'note-project').text()).toContain('No project')
     await create(w).trigger('click')
     await flushPromises()
     expect(useNotesStore().items[0]).toMatchObject({
@@ -148,13 +171,35 @@ describe('NewNoteModal: the fields', () => {
       projectId: null,
     })
   })
+})
 
-  it('uses the default workspace when no client or project is chosen', async () => {
-    const w0 = await world()
-    const w = await open(w0)
-    await create(w).trigger('click')
-    await flushPromises()
-    expect(useNotesStore().items[0].workspaceId).toBe(w0.home.id)
+describe('noteTargetOf', () => {
+  it('reads the pills as a note’s place: client, project or the workspace alone', () => {
+    expect(noteTargetOf('w1', 'c1', defaultProjectId('c1'))).toEqual({
+      workspaceId: 'w1',
+      clientId: 'c1',
+      projectId: null,
+    })
+    expect(noteTargetOf('w1', 'c1', 'p1')).toEqual({
+      workspaceId: 'w1',
+      clientId: null,
+      projectId: 'p1',
+    })
+    expect(noteTargetOf('w1', NO_CLIENT_ID, 'p2')).toEqual({
+      workspaceId: 'w1',
+      clientId: null,
+      projectId: 'p2',
+    })
+    expect(noteTargetOf('w1', NO_CLIENT_ID, '')).toEqual({
+      workspaceId: 'w1',
+      clientId: null,
+      projectId: null,
+    })
+    expect(noteTargetOf('w1', 'c1', '')).toEqual({
+      workspaceId: 'w1',
+      clientId: 'c1',
+      projectId: null,
+    })
   })
 })
 
@@ -215,12 +260,13 @@ describe('NewNoteModal: creating an encrypted note', () => {
     const w0 = await world()
     const w = await open(w0)
     await field(w, 'note-title').setValue('Plan')
+    await field(w, 'note-text').setValue('The secret part')
     await encrypted(w, 'correct horse')
     await create(w).trigger('click')
     await flushPromises()
     const [saved] = useNotesStore().items
     expect(saved).toMatchObject({ type: 'encrypted', title: 'Plan' })
-    expect(unseal(saved.body)).toEqual({ password: 'correct horse', text: '' })
+    expect(unseal(saved.body)).toEqual({ password: 'correct horse', text: 'The secret part' })
     expect(w.emitted('created')).toEqual([[saved.id]])
     expect(announce).toHaveBeenCalledTimes(1)
     expect(vi.mocked(announce).mock.calls[0][0]).not.toContain('correct horse')
@@ -275,8 +321,9 @@ describe('NewNoteModal: creating an encrypted note', () => {
     expect(isDisabled(w)).toBe(false)
   })
 
-  it('does not put the password into the page', async () => {
+  it('does not put the password or the secret text into the page', async () => {
     const w = await open(await world())
+    await field(w, 'note-text').setValue('The secret part')
     await encrypted(w, 'correct horse')
     await create(w).trigger('click')
     await flushPromises()
@@ -285,8 +332,11 @@ describe('NewNoteModal: creating an encrypted note', () => {
     expect(location.href).not.toContain('correct')
     expect(JSON.stringify(localStorage)).not.toContain('correct')
     expect(JSON.stringify(getActivePinia()!.state.value)).not.toContain('correct horse')
+    expect(JSON.stringify(await repo.listNotes())).not.toContain('The secret part')
+    expect(JSON.stringify(getActivePinia()!.state.value)).not.toContain('The secret part')
     w.unmount()
     expect(document.body.innerHTML).not.toContain('correct horse')
+    expect(document.body.innerHTML).not.toContain('The secret part')
     expect(
       [...document.querySelectorAll('input')].some((i) => i.value.includes('correct horse')),
     ).toBe(false)
@@ -294,7 +344,7 @@ describe('NewNoteModal: creating an encrypted note', () => {
 
   it('says why Create is off when there is no workspace', async () => {
     const w0 = await world()
-    const w = await open(w0, '')
+    const w = await open(w0, { workspaceId: '' }, [])
     await field(w, 'note-title').setValue('Plain')
     expect(isDisabled(w)).toBe(true)
     const why = w.get('[data-test="note-no-workspace"]')
@@ -304,7 +354,8 @@ describe('NewNoteModal: creating an encrypted note', () => {
 
   it('is told in German when there is no workspace', async () => {
     i18n.global.locale.value = 'de'
-    const w = await open(await world(), '')
+    const w0 = await world()
+    const w = await open(w0, { workspaceId: '' }, [])
     expect(w.get('[data-test="note-no-workspace"]').text()).toBe(
       'Lege zuerst einen Arbeitsbereich an, dann kannst du Notizen hinzufügen.',
     )

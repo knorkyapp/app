@@ -237,9 +237,11 @@ useTaskListKeys(pageEl)
         @add-project="openCreateProject"
       />
 
+      <!-- the "Notes" pill: the scope's notes in place of its tasks -->
+      <NotesSection v-if="view.pageTab === 'notes' && (selectedClient || looseProject)" />
       <!-- nothing picked: a project is all it takes to track time, a client is optional -->
       <div
-        v-if="!selectedClient && !looseProject"
+        v-else-if="!selectedClient && !looseProject"
         class="card stack empty-start"
         data-test="tasks-start"
       >
@@ -279,7 +281,7 @@ useTaskListKeys(pageEl)
       <p v-else-if="groups.length === 0" class="card muted">{{ $t('tasks.noTasksInView') }}</p>
 
       <p
-        v-if="settings.taskSort !== 'own' && groups.length > 0"
+        v-if="view.pageTab !== 'notes' && settings.taskSort !== 'own' && groups.length > 0"
         class="sorted-hint muted"
         data-test="task-sorted-hint"
       >
@@ -295,14 +297,13 @@ useTaskListKeys(pageEl)
       </p>
 
       <ProjectTaskGroup
-        v-for="g in groups"
+        v-for="g in view.pageTab === 'notes' ? [] : groups"
         :key="g.project.id"
         :group="g"
         :show-head="view.selectedProjectId === 'all'"
         :filtering="filtering"
         @add-task="openCreateTask"
       />
-      <NotesSection />
     </template>
 
     <ProjectModal
