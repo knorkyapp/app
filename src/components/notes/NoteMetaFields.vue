@@ -28,6 +28,12 @@ function rememberFocus(event: FocusEvent): void {
   focused = (event.target as HTMLElement).dataset.test ?? ''
 }
 
+// Focus that moved on to another element is not to be given back. A field
+// that was removed while it had focus (a refused change) leaves no target.
+function forgetFocus(event: FocusEvent): void {
+  if (event.relatedTarget) focused = ''
+}
+
 function inputValue(event: Event): string {
   return (event.target as HTMLInputElement | HTMLSelectElement).value
 }
@@ -51,7 +57,7 @@ function inputValue(event: Event): string {
         @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"
       />
     </label>
-    <div ref="row" class="row" @focusin="rememberFocus">
+    <div ref="row" class="row" @focusin="rememberFocus" @focusout="forgetFocus">
       <label class="field">
         <span class="lbl">{{ $t('notes.noteDate') }}</span>
         <input

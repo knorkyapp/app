@@ -1,12 +1,24 @@
-import { ref, watch, type Ref } from 'vue'
+import { onScopeDispose, ref, watch, type Ref } from 'vue'
 import type { Note, NotePatch } from '@/domain/notes'
 import { NOTE_TITLE_MAX } from '@/domain/notes'
 import type { Client, Project } from '@/domain/types'
 import { useNotesStore } from '@/stores/notes'
+import { registerOpenNote } from '@/notes/pendingBodies'
+import { usePageHidden } from '@/notes/useAutoLock'
 import { isDueDate } from '@/utils/dueDate'
 import { createLogger } from '@/utils/log'
 
 const log = createLogger('notes')
+
+/** At most `NOTE_TITLE_MAX` UTF-16 units (the limit the schema checks), cut between characters. */
+function cutTitle(title: string): string {
+  let out = ''
+  for (const char of title) {
+    if (out.length + char.length > NOTE_TITLE_MAX) break
+    out += char
+  }
+  return out
+}
 
 /**
  * What can be changed on a note while it is locked: its title, its day and its
@@ -49,12 +61,25 @@ export function useNoteMeta(
     editingTitle = true
   }
 
-  async function saveTitle(): Promise<void> {
-    editingTitle = false
-    const next = title.value.trim().slice(0, NOTE_TITLE_MAX)
+  async function storeTitle(): Promise<void> {
+    const next = cutTitle(title.value.trim())
     title.value = next
     if (next !== note.value.title) await change({ title: next })
   }
+
+  async function saveTitle(): Promise<void> {
+    editingTitle = false
+    await storeTitle()
+  }
+
+  // A title typed but not left would be lost when the page goes away or the
+  // app quits: it is stored then, and the field stays being edited.
+  function saveTypedTitle(): void {
+    if (editingTitle) void storeTitle()
+  }
+  usePageHidden(saveTypedTitle)
+  const unregister = registerOpenNote(saveTypedTitle)
+  onScopeDispose(unregister)
 
   async function saveDate(day: string): Promise<void> {
     if (isDueDate(day) && day !== note.value.noteDate) await change({ noteDate: day })
