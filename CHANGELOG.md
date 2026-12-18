@@ -12,6 +12,10 @@ use it. Each release's notes are also its text on the releases page.
   note's text right in the dialog that makes it. A note is written in
   Markdown, has a title and a day, and can be searched. A line of a note becomes a to-do with
   **To-do from this line**.
+- A note's page reads like a document: its title is the heading, its day,
+  client and project sit under it as small buttons, and the text has room
+  to write. **Delete note** and **Change password** are in its **…** menu,
+  away from the text. A locked note says why its text is hidden.
 - A note can be **encrypted** with its own password. Its text is encrypted
   before it is saved or synced, and the note locks again after 5 minutes
   without input or as soon as the window is hidden. Nobody can reset a lost

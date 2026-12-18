@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { nextTick, ref, useId, useTemplateRef } from 'vue'
 import { createLogger } from '@/utils/log'
+import { Lock } from '@lucide/vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 
-// The password of a locked note. The field is emptied after every attempt;
-// after a wrong one it keeps the focus and the message names no password.
+// A locked note, in place of its text: what it is, and its password. The
+// field is emptied after every attempt; after a wrong one it keeps the focus
+// and the message names no password.
 const props = defineProps<{
   /** Opens the note; resolves when it is open or the password was wrong. */
   unlock: (password: string) => Promise<void>
@@ -17,6 +19,7 @@ const password = ref('')
 const busy = ref(false)
 const failed = ref(false)
 const messageId = useId()
+const headingId = useId()
 
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
 
@@ -46,7 +49,15 @@ defineExpose({ focus: () => field.value?.focus() })
 </script>
 
 <template>
-  <form class="unlock stack" data-test="note-unlock-form" @submit.prevent="submit()">
+  <form
+    class="unlock"
+    :aria-labelledby="headingId"
+    data-test="note-unlock-form"
+    @submit.prevent="submit()"
+  >
+    <span class="icon" aria-hidden="true"><Lock :size="20" /></span>
+    <h2 :id="headingId" class="heading">{{ $t('notes.lockedTitle') }}</h2>
+    <p class="explain">{{ $t('notes.lockedBody') }}</p>
     <label class="field">
       <span class="lbl">{{ $t('notes.password') }}</span>
       <input
@@ -68,7 +79,7 @@ defineExpose({ focus: () => field.value?.focus() })
     <p v-else-if="failed" :id="messageId" class="error" role="alert" data-test="note-unlock-error">
       {{ $t('notes.unlockFailed') }}
     </p>
-    <div>
+    <div class="actions">
       <BaseButton
         variant="primary"
         type="submit"
@@ -84,12 +95,44 @@ defineExpose({ focus: () => field.value?.focus() })
 
 <style scoped>
 .unlock {
-  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 400px;
+  margin: var(--space-4) auto 0;
+  padding: var(--space-6) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  text-align: center;
+}
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--surface-hover);
+  color: var(--text-muted);
+}
+.heading {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.explain {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--text-muted);
 }
 .field {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+  width: 100%;
+  text-align: left;
 }
 .lbl {
   font-size: 0.85rem;
@@ -102,5 +145,9 @@ defineExpose({ focus: () => field.value?.focus() })
   margin: 0;
   font-size: 0.85rem;
   color: var(--danger);
+}
+.actions,
+.actions :deep(button) {
+  width: 100%;
 }
 </style>
