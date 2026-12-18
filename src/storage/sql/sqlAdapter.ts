@@ -18,6 +18,7 @@ import * as tasks from './tasks'
 import * as workingDays from './workingDays'
 import * as accountSettings from './accountSettings'
 import * as dashboardWidgets from './dashboardWidgets'
+import * as notes from './notes'
 import * as workspaces from './workspaces'
 
 /**
@@ -137,6 +138,12 @@ export function createSqlAdapter(
     createDashboardWidget: (input) => dashboardWidgets.createDashboardWidget(ctx, input),
     updateDashboardWidget: (id, patch) => dashboardWidgets.updateDashboardWidget(ctx, id, patch),
     deleteDashboardWidget: (id) => dashboardWidgets.deleteDashboardWidget(ctx, id),
+
+    listNotes: () => notes.listNotes(ctx),
+    createNote: (input) => notes.createNote(ctx, input),
+    updateNote: (id, patch) => notes.updateNote(ctx, id, patch),
+    saveNoteBody: (id, body, baseRev) => notes.saveNoteBody(ctx, id, body, baseRev),
+    deleteNote: (id) => notes.deleteNote(ctx, id),
 
     search: (query) => search.search(ctx, query),
 

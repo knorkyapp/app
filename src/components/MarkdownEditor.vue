@@ -8,12 +8,17 @@ import {
   Link,
   List,
   ListOrdered,
+  ListPlus,
   ListTodo,
   Quote,
   type LucideIcon,
 } from '@lucide/vue'
 import MarkdownView from '@/components/MarkdownView.vue'
 import { autoGrow, vFocusEnd } from '@/utils/textarea'
+import { ariaKeyShortcut, formatBindingText } from '@/keymap/format'
+import { isMacPlatform } from '@/keymap/stroke'
+import { useCaretLine } from '@/composables/useCaretLine'
+import { lineAsTask } from '@/notes/noteLine'
 import {
   BULLET,
   NUMBER,
@@ -49,14 +54,27 @@ const props = defineProps<{
   placeholder?: string
   /** names the editor for assistive tech; the visible label sits outside it */
   label?: string
+  /** No spell checker, autocorrect or grammar tool: browsers may send the text to a server. */
+  private?: boolean
+  /**
+   * Offers "To-do from this line" in the toolbar (and as Ctrl+Shift+Enter): the
+   * line the caret is in, as a title. Only that line is handed on.
+   */
+  todoFromLine?: boolean
 }>()
 
-const emit = defineEmits<{ save: [] }>()
+// `todo`: the title of a to-do made from the caret's line
+const emit = defineEmits<{ save: []; todo: [title: string] }>()
 
 const { t } = useI18n()
+// The to-do key: Ctrl+Shift+Enter, and on a Mac ⌘⇧Enter (either key works).
+const isMac = isMacPlatform()
+const todoKeys = isMac ? formatBindingText('mod-shift-enter', true) : t('notes.todoFromLineKeys')
+const todoAria = ariaKeyShortcut('mod-shift-enter', isMac) ?? undefined
 
 const editing = ref(false)
 const area = ref<HTMLTextAreaElement | null>(null)
+const { line: caretLine, track } = useCaretLine(area, () => value.value)
 /** what the text was when this edit began, so Escape can put it back */
 const original = ref('')
 
@@ -82,10 +100,31 @@ function cancel() {
   editing.value = false
 }
 
-function onInput(event: Event) {
+/** The caret before the browser's edit, for the case that the edit is refused. */
+let caret: [number, number] | null = null
+function onBeforeInput(event: Event) {
   const el = event.target as HTMLTextAreaElement
+  caret = [el.selectionStart, el.selectionEnd]
+}
+
+async function onInput(event: Event) {
+  const el = event.target as HTMLTextAreaElement
+  // used once: an input without a `beforeinput` before it (some IMEs) keeps the browser's caret
+  const before = caret
+  caret = null
   value.value = el.value
   autoGrow(el)
+  track()
+  // An owner that refuses the text keeps its own: show that, not what was typed.
+  await nextTick()
+  if (area.value === el && el.value !== value.value) {
+    const own: [number, number] = [el.selectionStart, el.selectionEnd]
+    el.value = value.value
+    const [start, end] = before ?? own
+    el.setSelectionRange(Math.min(start, el.value.length), Math.min(end, el.value.length))
+    autoGrow(el)
+    track()
+  }
 }
 
 /** The live selection, in the shape the commands in utils/markdownEdit take. */
@@ -106,6 +145,14 @@ async function apply(next: MdSelection) {
   el.focus()
   el.setSelectionRange(next.start, next.end)
   autoGrow(el)
+  track()
+}
+
+/** The to-do of the caret's line, read from the live textarea; nothing for an empty line. */
+function todoFromCaret() {
+  const sel = selection()
+  const title = sel ? lineAsTask(sel.text, sel.start) : ''
+  if (title) emit('todo', title)
 }
 
 /** Run a command over the live selection. */
@@ -154,7 +201,8 @@ function onKeydown(event: KeyboardEvent) {
     // Ctrl+Enter finishes, plain Enter keeps a list going
     if (modified) {
       event.preventDefault()
-      commit()
+      if (event.shiftKey && props.todoFromLine) todoFromCaret()
+      else commit()
       return
     }
     // outside a list continueList returns null and the browser's own newline is
@@ -189,8 +237,16 @@ function onKeydown(event: KeyboardEvent) {
         :value="value"
         :aria-label="props.label"
         :placeholder="props.placeholder"
+        :spellcheck="props.private ? 'false' : undefined"
+        :autocorrect="props.private ? 'off' : undefined"
+        :autocapitalize="props.private ? 'off' : undefined"
+        :data-gramm="props.private ? 'false' : undefined"
+        @beforeinput="onBeforeInput"
         @input="onInput"
         @keydown="onKeydown"
+        @keyup="track"
+        @mouseup="track"
+        @focus="track"
         @blur="commit"
       ></textarea>
       <div class="md-toolbar" data-test="md-toolbar">
@@ -206,6 +262,19 @@ function onKeydown(event: KeyboardEvent) {
           @click="tool.run()"
         >
           <component :is="tool.icon" :size="15" />
+        </BaseButton>
+        <BaseButton
+          v-if="todoFromLine"
+          variant="plain"
+          class="md-tool md-todo"
+          :disabled="caretLine === ''"
+          :title="t('notes.todoFromLineHint', { keys: todoKeys })"
+          :aria-keyshortcuts="todoAria"
+          data-test="md-tool-todo"
+          @mousedown.prevent
+          @click="todoFromCaret()"
+        >
+          <ListPlus :size="15" aria-hidden="true" />{{ t('notes.todoFromLine') }}
         </BaseButton>
       </div>
     </div>
@@ -327,6 +396,16 @@ function onKeydown(event: KeyboardEvent) {
   transition:
     background 0.12s ease,
     color 0.12s ease;
+}
+.md-todo {
+  width: auto;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  font-size: 0.8rem;
+}
+.md-todo:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 .md-tool:hover {
   background: var(--surface-hover);

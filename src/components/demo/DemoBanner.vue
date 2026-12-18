@@ -58,11 +58,14 @@ const account = useAccountStore()
 }
 .actions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
+  max-width: 100%;
   margin-left: auto;
 }
 .actions button {
   padding: var(--space-1) var(--space-3);
-  white-space: nowrap;
+  max-width: 100%;
+  white-space: normal;
 }
 </style>

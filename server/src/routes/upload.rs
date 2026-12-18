@@ -27,7 +27,7 @@ use crate::AppState;
 
 /// The newest upload protocol this service speaks. A client sending a newer
 /// one gets `426` and pauses sync until the server is updated.
-pub const PROTOCOL_VERSION: &str = "17";
+pub const PROTOCOL_VERSION: &str = "18";
 
 /// The oldest upload protocol this service still takes. Raise it only for a
 /// change an older app cannot live with, such as a renamed or dropped
@@ -49,8 +49,9 @@ pub const PROTOCOL_VERSION: &str = "17";
 ///
 /// Protocol 14 only added a task's `due_date`, protocol 15 only the
 /// `dashboard_widgets` table, protocol 16 only a task's `starred` and
-/// `my_day`, and protocol 17 only a task's `number` (which the server sets,
-/// never the app), so none needs a raise.
+/// `my_day`, protocol 17 only a task's `number` (which the server sets,
+/// never the app), and protocol 18 only the `notes` table (an older app
+/// parks its rows in `ps_untyped`) and a task's `note_id` (parked in `_extra`), so none needs a raise.
 pub const MIN_PROTOCOL: u32 = 13;
 
 /// [`PROTOCOL_VERSION`] as a number.
@@ -179,7 +180,11 @@ async fn apply_batch(
     let op_ids: Vec<i64> = parsed.iter().flatten().map(|op| op.op_id).collect();
 
     let mut tx = pool.begin().await?;
-    enforce::lock_account(&mut tx, ctx.user_id, ctx.capabilities).await?;
+    if parsed.iter().flatten().any(|op| op.table == "notes") {
+        enforce::take_lock(&mut tx, ctx.user_id).await?;
+    } else {
+        enforce::lock_account(&mut tx, ctx.user_id, ctx.capabilities).await?;
+    }
     let logged = changelog::already_logged(&mut tx, ctx, &op_ids).await?;
     let mut results = Vec::with_capacity(ops.len());
     for op in &parsed {

@@ -6,7 +6,7 @@
 
 mod common;
 
-use common::tree::{client_put, project_put, task_put, workspace_put};
+use common::tree::{client_put, note_put, project_put, task_put, workspace_put};
 use common::unique_user_id;
 use common::upload::{applied, new_id, patch, put, statuses, Harness};
 use serde_json::{json, Value};
@@ -255,4 +255,132 @@ async fn a_task_field_of_a_missing_client_or_project_is_409() {
     assert!(h.row("task_fields", &of_both).await.is_none());
     let unchanged = h.row("task_fields", &of_client).await.expect("kept");
     assert_eq!(unchanged["project_id"], Value::Null);
+}
+
+#[tokio::test]
+async fn a_note_with_a_missing_workspace_client_or_project_is_409() {
+    let h = Harness::start().await;
+    let device = h.device(&unique_user_id("orphan-note"), "desktop");
+    let (no_client, no_project, no_workspace, fine) = (
+        new_id("note"),
+        new_id("note"),
+        new_id("note"),
+        new_id("note"),
+    );
+
+    let results = h
+        .upload_ok(
+            &device,
+            json!([
+                note_put(
+                    1,
+                    &no_client,
+                    &device.workspace,
+                    Some(&new_id("never")),
+                    None
+                ),
+                note_put(
+                    2,
+                    &no_project,
+                    &device.workspace,
+                    None,
+                    Some(&new_id("never"))
+                ),
+                note_put(3, &no_workspace, &new_id("never"), None, None),
+                note_put(4, &fine, &device.workspace, None, Some(&device.project)),
+            ]),
+        )
+        .await;
+
+    assert_eq!(
+        results,
+        vec![
+            missing_parent(),
+            missing_parent(),
+            missing_parent(),
+            applied()
+        ]
+    );
+    for id in [&no_client, &no_project, &no_workspace] {
+        assert!(h.row("notes", id).await.is_none());
+    }
+    assert!(h.row("notes", &fine).await.is_some());
+}
+
+#[tokio::test]
+async fn a_note_cannot_name_another_users_client() {
+    let h = Harness::start().await;
+    let alice = h.device(&unique_user_id("note-alice"), "desktop");
+    let mallory = h.device(&unique_user_id("note-mallory"), "desktop");
+    let client = new_id("client");
+    h.upload_ok(&alice, json!([client_put(1, &client, &alice.workspace)]))
+        .await;
+    let note = new_id("note");
+
+    let results = h
+        .upload_ok(
+            &mallory,
+            json!([note_put(1, &note, &mallory.workspace, Some(&client), None)]),
+        )
+        .await;
+
+    assert_eq!(results, vec![missing_parent()]);
+    assert!(h.row("notes", &note).await.is_none());
+}
+
+#[tokio::test]
+async fn a_note_belongs_to_one_client_or_one_project() {
+    let h = Harness::start().await;
+    let device = h.device(&unique_user_id("note-one-place"), "desktop");
+    let (client, project, note, both) = (
+        new_id("client"),
+        new_id("project"),
+        new_id("note"),
+        new_id("note"),
+    );
+    h.upload_ok(
+        &device,
+        json!([
+            client_put(1, &client, &device.workspace),
+            project_put(2, &project, &device.workspace, None),
+            note_put(3, &note, &device.workspace, Some(&client), None),
+        ]),
+    )
+    .await;
+
+    let results = h
+        .upload_ok(
+            &device,
+            json!([
+                note_put(4, &both, &device.workspace, Some(&client), Some(&project)),
+                patch(5, "notes", &note, json!({ "project_id": project })),
+            ]),
+        )
+        .await;
+
+    for result in &results {
+        assert_eq!(result["status"], json!("rejected"), "{results:?}");
+        assert_eq!(result["code"], json!(400), "{results:?}");
+    }
+    assert!(h.row("notes", &both).await.is_none());
+    let unchanged = h.row("notes", &note).await.expect("kept");
+    assert_eq!(unchanged["client_id"], json!(client));
+    assert_eq!(unchanged["project_id"], Value::Null);
+
+    // Moving it from the client to the project in one PATCH is fine.
+    let results = h
+        .upload_ok(
+            &device,
+            json!([patch(
+                6,
+                "notes",
+                &note,
+                json!({ "client_id": null, "project_id": project })
+            )]),
+        )
+        .await;
+    assert_eq!(results, vec![applied()]);
+    let moved = h.row("notes", &note).await.expect("kept");
+    assert_eq!(moved["client_id"], Value::Null);
+    assert_eq!(moved["project_id"], json!(project));
 }

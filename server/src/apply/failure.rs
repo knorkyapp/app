@@ -7,6 +7,15 @@ pub(crate) enum Failure {
     Transient(sqlx::Error),
 }
 
+impl Failure {
+    pub(crate) fn another_users_row() -> Failure {
+        Failure::Rejected {
+            code: 403,
+            reason: "the row belongs to another user".to_string(),
+        }
+    }
+}
+
 impl From<sqlx::Error> for Failure {
     fn from(err: sqlx::Error) -> Self {
         let sqlx::Error::Database(db) = &err else {

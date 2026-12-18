@@ -8,6 +8,7 @@ import { workingDaysContract } from './workingDays.contract'
 import { taskFieldsContract } from './taskFields.contract'
 import { agentWorkContract } from './agentWork.contract'
 import { dashboardWidgetsContract } from './dashboardWidgets.contract'
+import { notesContract } from './notes.contract'
 
 repositoryContract('memoryAdapter', createMemoryAdapter)
 breaksContract('memoryAdapter', createMemoryAdapter)
@@ -15,6 +16,7 @@ workingDaysContract('memoryAdapter', createMemoryAdapter)
 taskFieldsContract('memoryAdapter', createMemoryAdapter)
 agentWorkContract('memoryAdapter', createMemoryAdapter)
 dashboardWidgetsContract('memoryAdapter', createMemoryAdapter)
+notesContract('memoryAdapter', createMemoryAdapter)
 
 /** Deterministic seams. */
 function fixtures() {

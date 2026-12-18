@@ -70,12 +70,12 @@ The status indicator depends on both.
 
 PowerSync does not check the rules against the database. A misspelled table
 syncs nothing, silently. `server/tests/schema_consistency.rs` asserts that the
-rules, the publication and the API's `SYNCED_TABLES` name the same eighteen
+rules, the publication and the API's `SYNCED_TABLES` name the same nineteen
 tables.
 
 ## The local database
 
-The eighteen synced tables are PowerSync **raw tables**: ordinary SQLite tables
+The nineteen synced tables are PowerSync **raw tables**: ordinary SQLite tables
 owned by the app. `src/storage/schema.sql` stays the canonical DDL, every query
 in `src/storage/sql/` runs on them unchanged, and foreign keys stay enforced. Every `REFERENCES`
 clause is `DEFERRABLE INITIALLY DEFERRED`, because downloaded rows arrive in an
@@ -84,7 +84,7 @@ order the app does not control.
 The synced tables, parents first: `workspaces`, `clients`, `client_goals`,
 `projects`, `tasks`, `time_entries`, `task_links`, `tags`, `task_tags`,
 `task_fields`, `task_field_values`, `saved_views`, `invoice_exports`, `breaks`, `working_days`, `agent_work`, `account_settings`,
-`dashboard_widgets`. Settings in
+`dashboard_widgets`, `notes`. Settings in
 `settings.json` do not sync (those in `account_settings` do),
 and neither does the device id.
 
@@ -221,7 +221,7 @@ one forced refresh and one retry.
 
 ## Upload protocol
 
-The current version is 15. The server holds it in
+The current version is 18. The server holds it in
 `server/src/routes/upload.rs` (`PROTOCOL_VERSION`), the client in
 `src-tauri/src/sync/http.rs` (`PROTOCOL`). The server also takes every
 older version down to `MIN_PROTOCOL` (now 13, see the protocol-13 note
@@ -281,13 +281,13 @@ under [Conflict rules](#conflict-rules)); see
 
 Per-op results:
 
-| Result         | When                                                                                                                                                                                 |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `rejected 400` | Unknown table or column, a value of the wrong type, `data` naming `id`, a NUL character, or any other database refusal of the op itself.                                             |
-| `rejected 402` | The account's [capabilities](capabilities.md) do not allow it (`needs a paid plan`): a new or restored row past a limit, or a change under a read-only workspace, client or project. |
-| `rejected 403` | The row id belongs to another user.                                                                                                                                                  |
-| `rejected 409` | A unique index refused it, or a foreign key points at a row this user does not have (`its parent is missing`).                                                                       |
-| `ignored`      | Nothing to write: `no such row`, `deleted rows stay deleted`, `entry already stopped`, `server copy is newer`, `already present`, or `already recorded` for a re-sent op.            |
+| Result         | When                                                                                                                                                                                                 |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rejected 400` | Unknown table or column, a value of the wrong type, `data` naming `id`, a NUL character, or any other database refusal of the op itself.                                                             |
+| `rejected 402` | The account's [capabilities](capabilities.md) do not allow it (`needs a paid plan`): a new or restored row past a limit, or a change under a read-only workspace, client or project.                 |
+| `rejected 403` | The row id belongs to another user.                                                                                                                                                                  |
+| `rejected 409` | A unique index refused it, or a foreign key points at a row this user does not have (`its parent is missing`).                                                                                       |
+| `ignored`      | Nothing to write: `no such row`, `deleted rows stay deleted`, `entry already stopped`, `server copy is newer`, `kept as a separate copy`, `already present`, or `already recorded` for a re-sent op. |
 
 **How the API applies a batch.** One transaction per request, one savepoint per
 op. A rejected op rolls back alone and the rest apply. Table and column names
@@ -306,8 +306,9 @@ client retries. Anything else is the op's own fault and rejects it.
 
 **Re-sending is safe.** Before applying, the API looks up this client's op ids
 in the change log. An op already applied or ignored, with the same operation
-and data, is answered from the log and not written again. A previously
-rejected op is evaluated again.
+and data, is answered from the log and not written again. A note's log row may
+lack its text columns, because the text went into a second note (rule 10 below);
+it still counts as the same op. A previously rejected op is evaluated again.
 
 **The client side.** The connector sends one local transaction in chunks of at
 most 500 ops and 1 MiB, and splits further on `413`. A single op still too
@@ -361,6 +362,20 @@ The API applies each op in this order: validate, lock the caller's current row
    delete arrived, and moves its subtasks to the task's own parent. Each is a
    `cascade` log row. A task with a running time entry is refused `409`, so a
    timer running on another device does not lose its time.
+10. **A note's text is never overwritten unseen.** This is the exception to
+    rule 2, and it runs before rules 3 to 6. `body_rev` names a version of a
+    note's text and `body_base` the one it was written on top of. If
+    `body_base` is not the stored `body_rev`, the note keeps the stored text
+    and the sent one becomes a second note with `conflict_of` set
+    (`<note id>:conflict:<body_rev>`); the op's other columns still reach the
+    note. If the op moves the note somewhere that is missing or deleted, the
+    second note stays where the note was, so it is always visible when made. The
+    device's next saves continue that copy, and a text the server already held
+    makes none. A deleted note gets no new copy: deleting wins. But a text
+    written on top of a version that one of its live copies has or had is
+    treated as an edit of that copy. If a back-fill's text was written on top
+    of the stored one but rule 5 would ignore it as older, its text alone is
+    written. Uploads with notes run one at a time per account.
 
 Postgres has no foreign keys on purpose: a stale device can legitimately send
 a child whose parent was deleted elsewhere, and an enforced constraint would
@@ -477,6 +492,75 @@ updates one row. It is never the person's working time: no total, goal,
 earning, invoice or export reads it. Its `task_id` and `project_id` are
 checked like any foreign key, but deleting a task on the server does not delete its agent
 work: the history stays.
+
+Since server migration 0032, desktop migration 20 and protocol 18 (which no
+release has shipped), `notes` holds the notes of a client or a project: its
+`title`, its `body`, `type` (`normal` or `encrypted`, fixed when the note is
+created), the day it is about (`note_date`), and the place it hangs under
+(`workspace_id`, plus at most one of `client_id` and `project_id`). `body_rev`
+names a version of the text and `body_base` the version it was written on top
+of; both belong to rule 10 under [Conflict rules](#conflict-rules). A normal
+note's `body` is Markdown. An encrypted note's `body` is a JSON envelope the
+device made with the note's own password (Argon2id for the key, AES-256-GCM
+for the text); only the title stays readable. The server never has a password
+and cannot open an envelope. The table follows the usual rules: no foreign
+keys, parents checked by the upload (a note's client or project), deleting is
+soft, and deleting a client or project cascades to its notes. A build before
+protocol 18 does not know the table: it downloads its rows into `ps_untyped`
+(see [Schema migrations](#schema-migrations)), so `MIN_PROTOCOL` stays 13.
+The app reads and writes it through `src/storage/sql/notes.ts`.
+
+What the server refuses for a note (`server/src/apply/notes.rs` and
+`note_envelope.rs`), checked before the conflict rules, so an op they would
+ignore is checked too:
+
+- A new note, or an op that names a `type`, with a type other than `normal` or
+  `encrypted`: `400`. Without a type nobody could tell whether the text had to
+  be encrypted.
+- An op that would change a stored note's type: `409`. An encrypted note
+  cannot be made readable by sending it again as a normal one.
+- A body for an encrypted note that is not an envelope: `400`. This is the
+  last line of defence against a device that sends the text readable. An
+  envelope has exactly one written form (no extra spaces, another key order,
+  or unknown fields), the app's own bounds for the key settings, and the exact
+  lengths of salt and nonce; the server and the app run the same list of
+  cases (`server/tests/fixtures/note_envelope_cases.json`).
+- A body without its `body_rev`, and a `body_rev` or `body_base` without a
+  body: `400`. A revision sent alone would give the stored text another name,
+  and a later save on top of that name would overwrite the text unseen.
+
+**What the change log keeps of a note.** An applied op is logged as applied:
+its checked text is the readable Markdown of a normal note or the envelope of
+an encrypted one, so the log never holds an encrypted note's text readable.
+Where nobody checked the text, the log keeps only a short list of columns that
+hold none: where the note hangs, its type, the two revisions, its day and its
+timestamps. The title and the body are left out, and so is a column the server
+does not know, because it could hold text under another name. That applies to
+an op the server refused (so a refused readable text is not kept), to an op
+ignored as `no such row` (without the stored note nobody can tell whether the
+text had to be encrypted) and to a delete (its data is never checked). On the
+device, `sync_rejections` keeps a rejected note's local row as it is stored,
+so an encrypted note's body there is the envelope too.
+
+**An op ignored as `no such row`** (a patch that reached the server before the
+note's own create did) is logged `ignored`, with only the columns that hold no
+text (see above). Sending it again after the note exists is answered by the
+log only when the op has no text: a re-sent patch of the day or the place is
+`ignored` with `already recorded`. A re-sent op with a title or a body is
+different: the log's columns never equal what was sent, so the server does not
+recognise it as the same op, evaluates it again and applies it. Its log row
+stays `ignored` (a later row only replaces a `rejected` one). So a still later,
+old re-send of that text can be taken for a new op and make an extra copy of
+the note; no text is lost. A delete skips the note's refusals (type, envelope,
+revision), because its data is never checked; what the log keeps of it is the
+same list of columns.
+
+Since server migration 0033 and desktop migration 21 (protocol 18, which no release has shipped), a task holds `note_id`: the id of the note a to-do was made from
+("To-do from this line"). It is the account's own link: no foreign key and no parent
+check, so the task outlives its note; the app shows nothing when the note is gone.
+It is never part of a guest or project share link's answer, of the MCP tools'
+task output or of an export. On the desktop the column follows `_extra`, as
+`number` does.
 
 Also since server migration 0018 and desktop migration 11 (still protocol 8,
 which no release had shipped yet), `account_settings` holds the settings that

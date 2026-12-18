@@ -86,3 +86,92 @@ describe('ProjectTabs', () => {
     expect(view.selectedProjectId).toBe('p1')
   })
 })
+
+describe('ProjectTabs: tasks or notes', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+
+  const pressed = (w: ReturnType<typeof mountTabs>['wrapper']) =>
+    w
+      .findAll('button[aria-pressed="true"]')
+      .map((b) => b.text())
+      .join('|')
+
+  it('offers Notes beside a client’s projects, and it replaces their tasks', async () => {
+    const { wrapper, view } = mountTabs()
+    view.selectClient('c1')
+    await wrapper.vm.$nextTick()
+    const notes = wrapper.get('[data-test="tab-notes"]')
+    expect(notes.text()).toBe('Notes')
+    expect(wrapper.find('[data-test="task-sort-open"]').exists()).toBe(true)
+    await notes.trigger('click')
+    expect(view.pageTab).toBe('notes')
+    expect(pressed(wrapper)).toBe('Notes')
+    // the task filter and sort have nothing to act on there
+    expect(wrapper.find('[data-test="task-sort-open"]').exists()).toBe(false)
+    // a project pill brings its tasks back
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Garden')!
+      .trigger('click')
+    expect(view.pageTab).toBe('tasks')
+    expect(pressed(wrapper)).toBe('Garden')
+  })
+
+  it('scrolls a selected Notes pill into view, as a project pill does', async () => {
+    const scrolled: Element[] = []
+    const spy = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(function (
+      this: Element,
+    ) {
+      scrolled.push(this)
+    })
+    try {
+      const { wrapper, view } = mountTabs()
+      view.selectClient('c1')
+      await wrapper.vm.$nextTick()
+      await wrapper.get('[data-test="tab-notes"]').trigger('click')
+      await wrapper.vm.$nextTick()
+      await wrapper.vm.$nextTick()
+      expect(scrolled.at(-1)).toBe(wrapper.get('[data-test="tab-notes"]').element)
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it('gives a project without a client only Notes and Tasks', async () => {
+    const { wrapper, view } = mountTabs()
+    view.selectLooseProject('p1')
+    await wrapper.vm.$nextTick()
+    const labels = wrapper.findAll('button.tab').map((b) => b.text())
+    expect(labels).toEqual(['Notes', 'Tasks'])
+    expect(pressed(wrapper)).toBe('Tasks')
+    await wrapper.get('[data-test="tab-notes"]').trigger('click')
+    expect(pressed(wrapper)).toBe('Notes')
+    await wrapper.get('[data-test="tab-tasks"]').trigger('click')
+    expect(view.pageTab).toBe('tasks')
+  })
+
+  it('has no Notes while nothing is open', () => {
+    const { wrapper } = mountTabs()
+    expect(wrapper.find('[data-test="tab-notes"]').exists()).toBe(false)
+  })
+
+  it('keeps Notes open when the sidebar moves to another client', async () => {
+    const { view } = mountTabs()
+    view.selectClient('c1')
+    view.showTab('notes')
+    view.selectClient('c2')
+    expect(view.pageTab).toBe('notes')
+    // a task to be shown brings the tasks back
+    view.highlightTask('t1')
+    expect(view.pageTab).toBe('tasks')
+  })
+
+  it('is in German', async () => {
+    i18n.global.locale.value = 'de'
+    const { wrapper, view } = mountTabs()
+    view.selectLooseProject('p1')
+    await wrapper.vm.$nextTick()
+    expect(wrapper.findAll('button.tab').map((b) => b.text())).toEqual(['Notizen', 'Aufgaben'])
+    i18n.global.locale.value = 'en'
+  })
+})

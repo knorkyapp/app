@@ -142,6 +142,30 @@ describe('TaskModal', () => {
     })
   })
 
+  it('starts with a preset title and type', async () => {
+    const wrapper = mountAttached(TaskModal, {
+      props: {
+        clients,
+        projects,
+        workspaces,
+        presetWorkspaceId: 'w1',
+        presetClientId: 'c1',
+        presetProjectId: 'p1',
+        presetTitle: 'Call **Anna**',
+        presetType: 'todo',
+      },
+    })
+    expect(
+      (wrapper.find('[data-test="task-title-input"]').element as HTMLTextAreaElement).value,
+    ).toBe('Call **Anna**')
+    await wrapper.find('[data-test="task-create"]').trigger('click')
+    expect(wrapper.emitted('create')?.[0]?.[0]).toEqual({
+      projectId: 'p1',
+      title: 'Call **Anna**',
+      taskType: 'todo',
+    })
+  })
+
   it('preselects a preset client even when it has zero projects yet', async () => {
     const projectless = client('c3', 'NoProj')
     const wrapper = mountAttached(TaskModal, {
@@ -336,6 +360,23 @@ describe('TaskModal', () => {
       })
       expect(createMore(wrapper).attributes('role')).toBe('switch')
       expect(createMore(wrapper).attributes('aria-checked')).toBe('false')
+      await wrapper.find('[data-test="task-title-input"]').setValue('One')
+      await wrapper.find('[data-test="task-create"]').trigger('click')
+      expect(wrapper.emitted('create')?.[0]?.[1]).toEqual({ more: false })
+    })
+
+    it('is left out when the host always closes the dialog', async () => {
+      const wrapper = mountAttached(TaskModal, {
+        props: {
+          clients,
+          projects,
+          workspaces,
+          presetClientId: 'c1',
+          presetProjectId: 'p1',
+          hideCreateMore: true,
+        },
+      })
+      expect(wrapper.find('[data-test="task-create-more"]').exists()).toBe(false)
       await wrapper.find('[data-test="task-title-input"]').setValue('One')
       await wrapper.find('[data-test="task-create"]').trigger('click')
       expect(wrapper.emitted('create')?.[0]?.[1]).toEqual({ more: false })

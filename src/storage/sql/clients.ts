@@ -294,7 +294,7 @@ export async function archiveClient(ctx: SqlContext, id: string): Promise<void> 
   })
 }
 
-/** Permanently remove a client by soft-deleting it and all its projects, tasks and entries. */
+/** Permanently remove a client by soft-deleting it and all its projects, notes, tasks and entries. */
 export async function deleteClient(ctx: SqlContext, id: string): Promise<void> {
   return ctx.db.transaction(async (tx) => {
     const now = ctx.clock.nowIso()
@@ -308,6 +308,13 @@ export async function deleteClient(ctx: SqlContext, id: string): Promise<void> {
     await tx.run(
       `UPDATE tasks SET deleted_at=?1, updated_at=?1
        WHERE deleted_at IS NULL AND project_id IN (SELECT id FROM projects WHERE client_id = ?2)`,
+      [now, id],
+    )
+    await tx.run(
+      `UPDATE notes SET deleted_at=?1, updated_at=?1
+       WHERE deleted_at IS NULL AND (
+         client_id = ?2 OR project_id IN (SELECT id FROM projects WHERE client_id = ?2)
+       )`,
       [now, id],
     )
     await tx.run(

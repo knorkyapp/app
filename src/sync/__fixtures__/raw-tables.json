@@ -178,14 +178,15 @@
       "due_date",
       "starred",
       "my_day",
-      "number"
+      "number",
+      "note_id"
     ],
     "local_only": false,
     "insert_only": false,
     "ignore_empty_update": true,
     "include_metadata": false,
     "put": {
-      "sql": "INSERT INTO tasks (id, project_id, parent_id, title, estimate_minutes, billable, done, notes, sort_order, hourly_rate_cents, created_at, updated_at, deleted_at, task_type, due_date, starred, my_day, number, _extra) VALUES (?, ?, ?, ?, ?, COALESCE(?, 1), COALESCE(?, 0), COALESCE(?, ''), COALESCE(?, 0), ?, ?, ?, ?, COALESCE(?, 'timed'), ?, COALESCE(?, 0), ?, ?, ?) ON CONFLICT(id) DO UPDATE SET project_id = excluded.project_id, parent_id = excluded.parent_id, title = excluded.title, estimate_minutes = excluded.estimate_minutes, billable = excluded.billable, done = excluded.done, notes = excluded.notes, sort_order = excluded.sort_order, hourly_rate_cents = excluded.hourly_rate_cents, created_at = excluded.created_at, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at, task_type = excluded.task_type, due_date = excluded.due_date, starred = excluded.starred, my_day = excluded.my_day, number = excluded.number, _extra = excluded._extra",
+      "sql": "INSERT INTO tasks (id, project_id, parent_id, title, estimate_minutes, billable, done, notes, sort_order, hourly_rate_cents, created_at, updated_at, deleted_at, task_type, due_date, starred, my_day, number, note_id, _extra) VALUES (?, ?, ?, ?, ?, COALESCE(?, 1), COALESCE(?, 0), COALESCE(?, ''), COALESCE(?, 0), ?, ?, ?, ?, COALESCE(?, 'timed'), ?, COALESCE(?, 0), ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET project_id = excluded.project_id, parent_id = excluded.parent_id, title = excluded.title, estimate_minutes = excluded.estimate_minutes, billable = excluded.billable, done = excluded.done, notes = excluded.notes, sort_order = excluded.sort_order, hourly_rate_cents = excluded.hourly_rate_cents, created_at = excluded.created_at, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at, task_type = excluded.task_type, due_date = excluded.due_date, starred = excluded.starred, my_day = excluded.my_day, number = excluded.number, note_id = excluded.note_id, _extra = excluded._extra",
       "params": [
         "Id",
         { "Column": "project_id" },
@@ -205,6 +206,7 @@
         { "Column": "starred" },
         { "Column": "my_day" },
         { "Column": "number" },
+        { "Column": "note_id" },
         "Rest"
       ]
     },
@@ -634,6 +636,51 @@
       ]
     },
     "delete": { "sql": "DELETE FROM dashboard_widgets WHERE id = ?", "params": ["Id"] },
+    "clear": null
+  },
+  {
+    "name": "notes",
+    "table_name": "notes",
+    "synced_columns": [
+      "workspace_id",
+      "client_id",
+      "project_id",
+      "type",
+      "title",
+      "body",
+      "body_rev",
+      "body_base",
+      "note_date",
+      "conflict_of",
+      "created_at",
+      "updated_at",
+      "deleted_at"
+    ],
+    "local_only": false,
+    "insert_only": false,
+    "ignore_empty_update": true,
+    "include_metadata": false,
+    "put": {
+      "sql": "INSERT INTO notes (id, workspace_id, client_id, project_id, type, title, body, body_rev, body_base, note_date, conflict_of, created_at, updated_at, deleted_at, _extra) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET workspace_id = excluded.workspace_id, client_id = excluded.client_id, project_id = excluded.project_id, type = excluded.type, title = excluded.title, body = excluded.body, body_rev = excluded.body_rev, body_base = excluded.body_base, note_date = excluded.note_date, conflict_of = excluded.conflict_of, created_at = excluded.created_at, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at, _extra = excluded._extra",
+      "params": [
+        "Id",
+        { "Column": "workspace_id" },
+        { "Column": "client_id" },
+        { "Column": "project_id" },
+        { "Column": "type" },
+        { "Column": "title" },
+        { "Column": "body" },
+        { "Column": "body_rev" },
+        { "Column": "body_base" },
+        { "Column": "note_date" },
+        { "Column": "conflict_of" },
+        { "Column": "created_at" },
+        { "Column": "updated_at" },
+        { "Column": "deleted_at" },
+        "Rest"
+      ]
+    },
+    "delete": { "sql": "DELETE FROM notes WHERE id = ?", "params": ["Id"] },
     "clear": null
   }
 ]

@@ -4,7 +4,7 @@
 
 mod common;
 
-use common::upload::{new_id, patch, put, Device, Harness};
+use common::upload::{applied, new_id, patch, put, Device, Harness};
 use common::{free, set_capabilities, test_config, unique_user_id, MockIssuer, AUDIENCE};
 use reqwest::{Method, StatusCode};
 use serde_json::{json, Value};
@@ -286,6 +286,109 @@ async fn the_page_shows_that_clients_work_and_nothing_private() {
         report["goals"],
         json!([{"label": "Minimum", "minutes": 600}])
     );
+}
+
+/// A note of the shared client, and one of its project, hold text the owner
+/// wrote for themselves: no page of the link may carry it.
+#[tokio::test]
+async fn a_share_link_never_holds_a_note() {
+    let s = Share::start("share-note").await;
+    let ws = s.device.workspace.clone();
+    let project: String = sqlx::query_scalar(
+        "SELECT id FROM projects WHERE user_id = $1 AND client_id = $2 AND name = 'Website'",
+    )
+    .bind(&s.user)
+    .bind(&s.client)
+    .fetch_one(&s.h.pool)
+    .await
+    .unwrap();
+    let note = |op: i64, client: Option<&str>, project: Option<&str>| {
+        put(
+            op,
+            "notes",
+            &new_id("note"),
+            json!({"workspace_id": ws, "client_id": client, "project_id": project,
+                   "type": "normal", "title": "NOTE-CANARY", "body": "NOTE-CANARY-BODY",
+                   "body_rev": "r1", "note_date": "2020-03-10", "created_at": T, "updated_at": T}),
+        )
+    };
+    let stored =
+        s.h.upload_ok(
+            &s.device,
+            json!([
+                note(40, Some(&s.client), None),
+                note(41, None, Some(&project))
+            ]),
+        )
+        .await;
+    assert_eq!(stored, vec![applied(), applied()], "the notes are stored");
+
+    let link = s.link(&choices(&ALL, true)).await;
+    let (status, listed) = s.list().await;
+    assert_eq!(status, StatusCode::OK, "{listed}");
+    let (status, with_month) = s.page(&link.token, Some(MONTH)).await;
+    assert_eq!(status, StatusCode::OK, "{with_month}");
+    let (status, without_month) = s.page(&link.token, None).await;
+    assert_eq!(status, StatusCode::OK, "{without_month}");
+    assert!(with_month.contains("\"Acme\""), "the page is the client's");
+    for text in [with_month, without_month, listed.to_string()] {
+        assert!(
+            !text.contains("NOTE-CANARY"),
+            "a note reached the link: {text}"
+        );
+    }
+}
+
+/// A to-do made from a line of a note holds the note's id: it is the
+/// account's own link, and no page of a client link may carry it.
+#[tokio::test]
+async fn a_share_link_never_holds_the_note_a_task_came_from() {
+    let s = Share::start("share-note-id").await;
+    let task: String =
+        sqlx::query_scalar("SELECT id FROM tasks WHERE user_id = $1 AND title = 'Build page'")
+            .bind(&s.user)
+            .fetch_one(&s.h.pool)
+            .await
+            .unwrap();
+    let stored =
+        s.h.upload_ok(
+            &s.device,
+            json!([patch(
+                50,
+                "tasks",
+                &task,
+                json!({"note_id": "NOTE-ID-CANARY"})
+            )]),
+        )
+        .await;
+    assert_eq!(stored, vec![applied()], "the note id is stored");
+    let kept: Option<String> =
+        sqlx::query_scalar("SELECT note_id FROM tasks WHERE user_id = $1 AND id = $2")
+            .bind(&s.user)
+            .bind(&task)
+            .fetch_one(&s.h.pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        kept.as_deref(),
+        Some("NOTE-ID-CANARY"),
+        "the server keeps it"
+    );
+
+    let link = s.link(&choices(&ALL, true)).await;
+    let (status, listed) = s.list().await;
+    assert_eq!(status, StatusCode::OK, "{listed}");
+    let (status, with_month) = s.page(&link.token, Some(MONTH)).await;
+    assert_eq!(status, StatusCode::OK, "{with_month}");
+    assert!(with_month.contains("Build page"), "the task is on the page");
+    let (status, without_month) = s.page(&link.token, None).await;
+    assert_eq!(status, StatusCode::OK, "{without_month}");
+    for text in [with_month, without_month, listed.to_string()] {
+        assert!(
+            !text.contains("note_id") && !text.contains("NOTE-ID-CANARY"),
+            "a note id reached the link: {text}"
+        );
+    }
 }
 
 #[tokio::test]

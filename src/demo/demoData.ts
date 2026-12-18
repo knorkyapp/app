@@ -69,12 +69,29 @@ export interface DemoClient {
   goalHours?: number[]
 }
 
+/** A sample note on a client or project; the one marked `encrypted` opens with DEMO_NOTE_PASSWORD. */
+export interface DemoNote {
+  title: string
+  /** Markdown; for an encrypted note the text that gets sealed. */
+  text: string
+  /** A name from DEMO.clients, or from DEMO.projects when `project` is meant. */
+  client?: string
+  project?: string
+  encrypted?: boolean
+  /** The note is about the day this many days from today: 0 today, -1 yesterday. */
+  dayIn: number
+}
+
+/** The password of the encrypted sample note, known on purpose: it is demo data. */
+export const DEMO_NOTE_PASSWORD = 'Demo-Passwort-2026'
+
 export const DEMO: {
   workspaceRateCents: number
   tags: Array<{ name: string; color: string }>
   fields: DemoField[]
   clients: DemoClient[]
   projects: DemoProject[]
+  notes: DemoNote[]
 } = {
   workspaceRateCents: 9000,
   tags: [
@@ -290,6 +307,27 @@ export const DEMO: {
         },
         { title: 'Fachartikel zu Barrierefreiheit lesen', billable: false },
       ],
+    },
+  ],
+  notes: [
+    {
+      title: 'Abstimmung zum Relaunch',
+      text: [
+        '## Besprochen am Telefon',
+        '',
+        '- Bildmaterial kommt bis Freitag',
+        '- Farben sind mit dem Marketing abgestimmt',
+        '- **Offen:** Freigabe der Startseite durch Herrn Müller',
+      ].join('\n'),
+      project: 'Website Relaunch',
+      dayIn: 0,
+    },
+    {
+      title: 'Zugangsdaten Stadtwerke (verschlüsselt)',
+      text: 'Server-Zugang: stadtwerke-nord.example, Benutzer: wartung, Passwort wird nur mündlich genannt.',
+      client: 'Stadtwerke Nord',
+      encrypted: true,
+      dayIn: -1,
     },
   ],
 }

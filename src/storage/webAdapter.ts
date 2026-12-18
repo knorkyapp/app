@@ -1,3 +1,4 @@
+import { dropPendingBodies } from '@/notes/pendingBodies'
 import { wipeData } from '@/sync/wipe'
 import { webRuntime } from '@/sync/web/webRuntime'
 import type { Repository } from './Repository'
@@ -14,7 +15,10 @@ export async function createWebAdapter(): Promise<Repository | null> {
   return createSqlAdapter(createPowerSyncExecutor(rt.db), {
     // Refused while signed in (SYNC_ACTIVE), as on the desktop: it would
     // delete the account's data on every device.
-    wipeAllData: () => rt.db.writeTransaction((tx) => wipeData(tx, true)),
+    wipeAllData: async () => {
+      await rt.db.writeTransaction((tx) => wipeData(tx, true))
+      dropPendingBodies()
+    },
     rebuildDatabase: (force = false) => rt.controller.rebuild(force),
   })
 }

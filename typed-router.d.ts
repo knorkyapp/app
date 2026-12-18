@@ -121,6 +121,20 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/notes/': RouteRecordInfo<
+      '/notes/',
+      '/notes',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/notes/[id]': RouteRecordInfo<
+      '/notes/[id]',
+      '/notes/:id',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
     '/project/[id]/edit': RouteRecordInfo<
       '/project/[id]/edit',
       '/project/:id/edit',
@@ -484,6 +498,18 @@ declare module 'vue-router/auto-routes' {
     'src/pages/my-day.vue': {
       routes:
         | '/my-day'
+      views:
+        | never
+    }
+    'src/pages/notes/index.vue': {
+      routes:
+        | '/notes/'
+      views:
+        | never
+    }
+    'src/pages/notes/[id].vue': {
+      routes:
+        | '/notes/[id]'
       views:
         | never
     }

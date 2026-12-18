@@ -18,6 +18,8 @@ export interface StatusFlash {
 export const useUiStore = defineStore('ui', () => {
   const searchOpen = ref(false)
   const addTaskOpen = ref(false)
+  /** The new-note dialog, on the notes page. */
+  const newNoteOpen = ref(false)
   /**
    * "Create more" in the new-task dialog: after a create, the dialog stays
    * open and empty for the next one. Kept while the app runs, so a batch of
@@ -94,6 +96,12 @@ export const useUiStore = defineStore('ui', () => {
   function closeAddTask() {
     addTaskOpen.value = false
   }
+  function openNewNote() {
+    newNoteOpen.value = true
+  }
+  function closeNewNote() {
+    newNoteOpen.value = false
+  }
   function setPendingChord(text: string | null) {
     pendingChord.value = text
   }
@@ -116,6 +124,7 @@ export const useUiStore = defineStore('ui', () => {
   return {
     searchOpen,
     addTaskOpen,
+    newNoteOpen,
     createMoreTasks,
     shortcutsOpen,
     openShortcuts,
@@ -133,6 +142,8 @@ export const useUiStore = defineStore('ui', () => {
     openSearch,
     closeSearch,
     openAddTask,
+    openNewNote,
+    closeNewNote,
     closeAddTask,
     setPendingChord,
     setRecordingKeys,

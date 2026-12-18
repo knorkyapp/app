@@ -30,6 +30,7 @@ import type {
   DashboardWidgetPatch,
   NewDashboardWidget,
 } from '@/domain/dashboardWidgets'
+import type { NewNote, Note, NotePatch } from '@/domain/notes'
 import { uuid } from '@/utils/uuid'
 import type { RestoreCounts, TableDump } from './sql/tableDump'
 import { clockNowIso } from '@/utils/clock'
@@ -374,6 +375,19 @@ export interface Repository {
   // writes only the fields named that differ from the stored ones; refused for a deleted widget
   updateDashboardWidget(id: string, patch: DashboardWidgetPatch): Promise<DashboardWidget>
   deleteDashboardWidget(id: string): Promise<void> // soft delete
+
+  // notes — of a workspace, a client or a project (src/storage/sql/notes.ts)
+  listNotes(): Promise<Note[]> // not deleted; note_date, then created_at, newest first
+  // refused: both a client and a project; an encrypted body that is no envelope; a normal
+  // text over NOTE_TEXT_MAX_BYTES
+  createNote(input: NewNote): Promise<Note>
+  // writes only the named fields that differ from the stored ones; the merged result must keep
+  // at most one of client and project; refused for a missing or deleted note
+  updateNote(id: string, patch: NotePatch): Promise<Note>
+  // a new body_rev, body_base = baseRev (the revision the editor loaded, not the stored one);
+  // the stored text again writes nothing and returns the stored note
+  saveNoteBody(id: string, body: string, baseRev: string): Promise<Note>
+  deleteNote(id: string): Promise<void> // soft delete
 
   // search
   search(query: string): Promise<SearchResult[]>

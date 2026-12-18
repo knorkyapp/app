@@ -66,6 +66,22 @@ describe('describeRejection', () => {
     expect(text).not.toContain('dashboard_widgets')
   })
 
+  it('names a refused note by its title, in English and German', () => {
+    const r = rejection({
+      tableName: 'notes',
+      rowId: 'n1',
+      data: JSON.stringify({ title: 'Call with Anna' }),
+    })
+
+    const text = describeRejection(r, deps())
+    expect(text).toContain('note')
+    expect(text).toContain('Call with Anna')
+    expect(text).not.toContain('notes')
+
+    i18n.global.locale.value = 'de'
+    expect(describeRejection(r, deps())).toContain('Notiz')
+  })
+
   /** A server's refusal explains itself in its own words; nothing to translate. */
   it("shows a server's own reason as it is", () => {
     const reason = 'project belongs to another workspace'

@@ -33,6 +33,17 @@ vi.mock('@/storage', () => ({
   },
 }))
 
+const dropPendingBodies = vi.hoisted(() => vi.fn())
+const notesWorld = vi.hoisted(() => ({ waiting: 0, hang: false }))
+vi.mock('@/notes/pendingBodies', () => ({
+  dropPendingBodies,
+  flushAllNotes: async () => {
+    calls.push({ cmd: 'flush notes' })
+    if (notesWorld.hang) await new Promise(() => {})
+  },
+  waitingNoteCount: () => notesWorld.waiting,
+}))
+
 const HOSTED = {
   loginUrl: 'https://auth.example.com',
   clientId: 'hosted-app',
@@ -106,6 +117,9 @@ describe('account store', () => {
 
   beforeEach(() => {
     reload = vi.fn()
+    dropPendingBodies.mockClear()
+    notesWorld.waiting = 0
+    notesWorld.hang = false
     Object.defineProperty(window, 'location', { configurable: true, value: { reload } })
     setActivePinia(createPinia())
     // A device that already syncs: sign-in just connects. Tests of the
@@ -680,6 +694,7 @@ describe('account store', () => {
         await account.signIn()
 
         expect(enableCalls()).toEqual(['discard'])
+        expect(dropPendingBodies).toHaveBeenCalledOnce()
         expect(reload).toHaveBeenCalledOnce()
       })
 
@@ -708,6 +723,7 @@ describe('account store', () => {
 
         await account.answerFirstRun('discard')
 
+        expect(dropPendingBodies).not.toHaveBeenCalled()
         expect(reload).not.toHaveBeenCalled()
         expect(account.error).toContain('could not be reached')
       })
@@ -929,6 +945,63 @@ describe('account store', () => {
       expect(calls.find((c) => c.cmd === 'sync_disable')?.args).toEqual({ force: false })
       expect(account.signedIn).toBe(false)
     })
+
+    it('saves open notes first, so the guard sees their text', async () => {
+      answers.auth_status = SIGNED_IN
+      answers.sync_disable = () => {
+        throw 'PENDING:1'
+      }
+      const account = await freshStore()
+      await account.load()
+
+      await account.signOut()
+
+      const cmds = calls.map((c) => c.cmd)
+      expect(cmds.indexOf('flush notes')).toBeGreaterThan(-1)
+      expect(cmds.indexOf('flush notes')).toBeLessThan(cmds.indexOf('sync_disable'))
+      expect(account.signOutPending).toBe(1)
+    })
+
+    it('counts note texts that could not be saved as waiting changes', async () => {
+      answers.auth_status = SIGNED_IN
+      answers.auth_sign_out = null
+      notesWorld.waiting = 2
+      const account = await freshStore()
+      await account.load()
+
+      await account.signOut()
+
+      expect(account.signOutPending).toBe(2)
+      expect(account.signedIn).toBe(true)
+      expect(calls.some((c) => c.cmd === 'sync_disable')).toBe(false)
+
+      await account.signOut(true)
+      expect(account.signedIn).toBe(false)
+    })
+
+    it('a note save that never ends shows the guard after 3 s, and a forced sign-out goes through', async () => {
+      answers.auth_status = SIGNED_IN
+      answers.auth_sign_out = null
+      const account = await freshStore()
+      await account.load()
+      vi.useFakeTimers()
+      try {
+        notesWorld.hang = true
+        notesWorld.waiting = 1
+        const signingOut = account.signOut()
+        await vi.advanceTimersByTimeAsync(3_000)
+        await signingOut
+        expect(account.signOutPending).toBe(1)
+        expect(account.busy).toBe(false)
+
+        const forced = account.signOut(true)
+        await vi.advanceTimersByTimeAsync(3_000)
+        await forced
+        expect(account.signedIn).toBe(false)
+      } finally {
+        vi.useRealTimers()
+      }
+    }, 10_000)
 
     it('stays signed in and reports the waiting changes', async () => {
       answers.auth_status = SIGNED_IN

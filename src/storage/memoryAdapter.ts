@@ -67,6 +67,7 @@ import { BACKUP_UNAVAILABLE } from './sql/tableDump'
 import { checkMinutes } from './sql/workingDays'
 import { createMemoryTaskFields } from './memoryTaskFields'
 import { createMemoryDashboardWidgets } from './memoryDashboardWidgets'
+import { createMemoryNotes } from './memoryNotes'
 import { defaultProjectId } from '@/domain/defaultProject'
 import { DEFAULT_TASK_TYPE, tracksTime } from '@/domain/taskTypes'
 import { TaskHoldsNoTimeError } from './taskTypeErrors'
@@ -283,6 +284,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
   })
   const agentWork = new Map<string, StoredAgentWork>()
   const dashboardWidgets = createMemoryDashboardWidgets(clock, ids)
+  const notes = createMemoryNotes(clock, ids)
 
   const live = <T extends { deletedAt: string | null }>(rows: Iterable<T>): T[] =>
     [...rows].filter((r) => r.deletedAt === null)
@@ -439,6 +441,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
   return {
     ...taskFields.methods,
     ...dashboardWidgets.methods,
+    ...notes.methods,
 
     // ---- agent work (read only) ----
     async listAgentWork(fromDay: string, toDay: string) {
@@ -516,6 +519,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       if (!w) throw new Error(`workspace ${id} not found`)
       const now = clock.nowIso()
       workspaces.set(id, { ...w, deletedAt: now, updatedAt: now })
+      notes.deleteWhere((n) => n.workspaceId === id, now)
       // cascade: clients scoped to this workspace, and projects scoped to this
       // workspace (+ their tasks/entries) — mirrors deleteWorkspace in the SQL adapter,
       // which soft-deletes both independently rather than via client->project links.
@@ -619,7 +623,14 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       if (!c) throw new Error(`client ${id} not found`)
       const now = clock.nowIso()
       clients.set(id, { ...c, deletedAt: now, updatedAt: now })
-      // cascade: projects -> tasks -> entries
+      // cascade: notes of the client and of its projects, then projects -> tasks -> entries
+      const projectIds = new Set(
+        [...projects.values()].filter((p) => p.clientId === id).map((p) => p.id),
+      )
+      notes.deleteWhere(
+        (n) => n.clientId === id || (n.projectId !== null && projectIds.has(n.projectId)),
+        now,
+      )
       for (const p of projects.values()) {
         if (p.clientId !== id || p.deletedAt !== null) continue
         projects.set(p.id, { ...p, deletedAt: now, updatedAt: now })
@@ -931,6 +942,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
         dueDate: v.dueDate,
         starred: false,
         myDay: null,
+        noteId: v.noteId,
         notes: v.notes,
         tagIds,
         sortOrder: topOrder,
@@ -1478,6 +1490,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       agentWork.clear()
       accountSettings.clear()
       dashboardWidgets.clear()
+      notes.clear()
     },
     // No schema in the in-memory store, so a "rebuild" is equivalent to a wipe.
     async rebuildDatabase() {
@@ -1492,6 +1505,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       agentWork.clear()
       accountSettings.clear()
       dashboardWidgets.clear()
+      notes.clear()
     },
 
     // The signed-out web demo keeps nothing, so it has nothing to back up and

@@ -1,0 +1,266 @@
+{
+  "accept": [
+    {
+      "name": "a plain envelope",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "the smallest settings",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":8192,\"passes\":1,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "the largest settings",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":262144,\"passes\":10,\"lanes\":4,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "data of 17 bytes",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAwM=\"}"
+    },
+    {
+      "name": "data of 18 bytes",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAwMD\"}"
+    },
+    {
+      "name": "data with + and /",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"+/v7+/v7+/v7+/v7+/v7+/v7////////////////////////\"}"
+    }
+  ],
+  "refuse": [
+    {
+      "name": "readable text",
+      "body": "Buy oat milk"
+    },
+    {
+      "name": "an empty body",
+      "body": ""
+    },
+    {
+      "name": "an array",
+      "body": "[]"
+    },
+    {
+      "name": "null",
+      "body": "null"
+    },
+    {
+      "name": "a string",
+      "body": "\"{\\\"v\\\":1,\\\"kdf\\\":{\\\"name\\\":\\\"argon2id\\\",\\\"memoryKiB\\\":65536,\\\"passes\\\":3,\\\"lanes\\\":1,\\\"salt\\\":\\\"AQEBAQEBAQEBAQEBAQEBAQ==\\\"},\\\"cipher\\\":\\\"aes-256-gcm\\\",\\\"nonce\\\":\\\"AgICAgICAgICAgIC\\\",\\\"data\\\":\\\"AwMDAwMDAwMDAwMDAwMDAw==\\\"}\""
+    },
+    {
+      "name": "an empty object",
+      "body": "{}"
+    },
+    {
+      "name": "version 2",
+      "body": "{\"v\":2,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "version 0",
+      "body": "{\"v\":0,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "a version as a string",
+      "body": "{\"v\":\"1\",\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "another cipher",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-128-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "another kdf",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"scrypt\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "an unknown key",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\",\"extra\":1}"
+    },
+    {
+      "name": "an unknown key with readable text",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\",\"text\":\"Buy oat milk\"}"
+    },
+    {
+      "name": "an unknown kdf key",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\",\"extra\":1},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "a missing v",
+      "body": "{\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "a missing kdf",
+      "body": "{\"v\":1,\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "a missing cipher",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "a missing nonce",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "a missing data",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\"}"
+    },
+    {
+      "name": "a missing kdf name",
+      "body": "{\"v\":1,\"kdf\":{\"memoryKiB\":65536,\"passes\":3,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "a missing salt",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "a missing setting",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "a kdf that is an array",
+      "body": "{\"v\":1,\"kdf\":[\"argon2id\",65536,3,1,\"AQEBAQEBAQEBAQEBAQEBAQ==\"],\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "an envelope that is an array",
+      "body": "[1,{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"aes-256-gcm\",\"AgICAgICAgICAgIC\",\"AwMDAwMDAwMDAwMDAwMDAw==\"]"
+    },
+    {
+      "name": "a null nonce",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":null,\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "memory below the range",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":8191,\"passes\":3,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "memory above the range",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":262145,\"passes\":3,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "passes below the range",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":0,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "passes above the range",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":11,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "lanes below the range",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":0,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "lanes above the range",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":5,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "a negative setting",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":-1,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "a setting above 32 bits",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":4294967299,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "a fractional setting",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":2.5,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "a setting as a string",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":\"3\",\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "a number written 3.0",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3.0,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "a number written 3e0",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3e0,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "a repeated key",
+      "body": "{\"v\":1,\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "a repeated kdf key",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "another key order",
+      "body": "{\"cipher\":\"aes-256-gcm\",\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "another kdf key order",
+      "body": "{\"v\":1,\"kdf\":{\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\",\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "line breaks and spaces",
+      "body": "{\n \"v\": 1,\n \"kdf\": {\n  \"name\": \"argon2id\",\n  \"memoryKiB\": 65536,\n  \"passes\": 3,\n  \"lanes\": 1,\n  \"salt\": \"AQEBAQEBAQEBAQEBAQEBAQ==\"\n },\n \"cipher\": \"aes-256-gcm\",\n \"nonce\": \"AgICAgICAgICAgIC\",\n \"data\": \"AwMDAwMDAwMDAwMDAwMDAw==\"\n}"
+    },
+    {
+      "name": "a leading space",
+      "body": " {\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "a trailing line break",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}\n"
+    },
+    {
+      "name": "text after the envelope",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}Buy oat milk"
+    },
+    {
+      "name": "an escaped key letter",
+      "body": "{\"\\u0076\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "an escaped slash",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"\\////////////////////////\"}"
+    },
+    {
+      "name": "a salt of 15 bytes",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEB\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "a salt of 17 bytes",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQE=\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "a nonce of 11 bytes",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgI=\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "a nonce of 13 bytes",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgICAg==\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "data of 15 bytes",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMD\"}"
+    },
+    {
+      "name": "empty data",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"\"}"
+    },
+    {
+      "name": "a salt without padding",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "a url-safe salt",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1,\"salt\":\"-_-_-_-_-_-_-_-_-_-_-w==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "non-zero padding bits in the salt",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAR==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\"}"
+    },
+    {
+      "name": "non-zero padding bits in the data",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAwN=\"}"
+    },
+    {
+      "name": "readable text as data",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"Buy oat milk and some bread\"}"
+    },
+    {
+      "name": "a line break inside the data",
+      "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"AgICAgICAgICAgIC\",\"data\":\"AwMDAwMDAwMDAwMDAwMDAw==\\n\"}"
+    }
+  ]
+}

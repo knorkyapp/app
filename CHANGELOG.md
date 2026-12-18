@@ -5,6 +5,16 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+- Clients and projects now have **notes**, shown as cards under the new
+  **Notes** tab of their page and on a page of all notes. You write a new
+  note's text right in the dialog that makes it. A note is written in
+  Markdown, has a title and a day, and can be searched. A line of a note becomes a to-do with
+  **To-do from this line**.
+- A note can be **encrypted** with its own password. Its text is encrypted
+  before it is saved or synced, and the note locks again after 5 minutes
+  without input or as soon as the window is hidden. Nobody can reset a lost
+  password, not even us: without it the note cannot be read again, so keep
+  it somewhere safe.
 - In the **Day review**, each task now has its own colour, in the bar and
   beside its row. Point at a part of the bar and its task lights up in the
   list (and the other way round); click a task to open it. Under the tasks,

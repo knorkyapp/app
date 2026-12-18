@@ -441,7 +441,7 @@ pub fn withdraw_conflicts(
 
 /// `(table, foreign-key column, parent table)` for every foreign key the
 /// schema declares between synced tables (`src/storage/schema.sql`).
-const FOREIGN_KEYS: [(&str, &str, &str); 20] = [
+const FOREIGN_KEYS: [(&str, &str, &str); 23] = [
     ("clients", "workspace_id", "workspaces"),
     ("client_goals", "client_id", "clients"),
     ("projects", "workspace_id", "workspaces"),
@@ -462,6 +462,9 @@ const FOREIGN_KEYS: [(&str, &str, &str); 20] = [
     ("invoice_exports", "client_id", "clients"),
     ("agent_work", "task_id", "tasks"),
     ("agent_work", "project_id", "projects"),
+    ("notes", "workspace_id", "workspaces"),
+    ("notes", "client_id", "clients"),
+    ("notes", "project_id", "projects"),
 ];
 
 /// Why a refused insert's local descendant is recorded.

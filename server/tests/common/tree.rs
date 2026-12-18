@@ -66,6 +66,27 @@ pub fn entry_put(op_id: i64, id: &str, task: &str) -> Value {
     )
 }
 
+/// A note of the workspace, held by a client, by a project, or by neither.
+pub fn note_put(
+    op_id: i64,
+    id: &str,
+    workspace: &str,
+    client: Option<&str>,
+    project: Option<&str>,
+) -> Value {
+    put(
+        op_id,
+        "notes",
+        id,
+        json!({
+            "workspace_id": workspace, "client_id": client, "project_id": project,
+            "type": "normal", "title": "Note", "body": "Body", "body_rev": "r1",
+            "note_date": "2026-09-01", "created_at": CREATED, "updated_at": CREATED,
+            "deleted_at": null
+        }),
+    )
+}
+
 pub fn soft_delete(op_id: i64, table: &str, id: &str) -> Value {
     patch(
         op_id,

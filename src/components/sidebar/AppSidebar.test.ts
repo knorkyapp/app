@@ -32,6 +32,7 @@ async function mountSidebar(attachTo?: HTMLElement) {
     routes: [
       { path: '/', component: stub },
       { path: '/reports', component: stub },
+      { path: '/notes', component: stub },
       { path: '/workspaces/new', component: stub },
       { path: '/clients/new', component: stub },
     ],
@@ -219,6 +220,16 @@ describe('AppSidebar workspace hint', () => {
     expect(link.attributes('href')).toBe('/my-day')
     expect(link.text()).toBe('My Day')
     expect(link.find('svg').classes()).toContain('lucide-sun')
+  })
+
+  it('links to Notes with a sticky-note icon, right after My Day', async () => {
+    const { wrapper } = await mountSidebar()
+    const links = wrapper.findAll('a.navlink')
+    expect(links[0].attributes('href')).toBe('/my-day')
+    const link = links[1]
+    expect(link.attributes('href')).toBe('/notes')
+    expect(link.text()).toBe('Notes')
+    expect(link.find('svg').classes()).toContain('lucide-sticky-note')
   })
 
   it('links to Reports with a bar-chart icon', async () => {

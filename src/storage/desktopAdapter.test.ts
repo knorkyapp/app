@@ -3,6 +3,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
 import { invoke } from '@tauri-apps/api/core'
+vi.mock('@/notes/pendingBodies', () => ({ dropPendingBodies: vi.fn() }))
+import { dropPendingBodies } from '@/notes/pendingBodies'
 import { createDesktopAdapter } from './desktopAdapter'
 
 const invokeMock = invoke as unknown as ReturnType<typeof vi.fn>
@@ -89,7 +91,10 @@ describe('desktopAdapter', () => {
     invokeMock.mockRejectedValueOnce('SYNC_ACTIVE: sign out first')
     const repo = createDesktopAdapter()
     await expect(repo.wipeAllData()).rejects.toBe('SYNC_ACTIVE: sign out first')
+    expect(dropPendingBodies).not.toHaveBeenCalled()
     invokeMock.mockResolvedValue(undefined)
+    await repo.wipeAllData()
+    expect(dropPendingBodies).toHaveBeenCalledOnce()
     await repo.rebuildDatabase(true)
     expect(invokeMock).toHaveBeenLastCalledWith('rebuild_database', { force: true })
   })

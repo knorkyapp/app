@@ -160,13 +160,16 @@ function linesOf(r: ChangeRecord | LinedRecord): Line[] {
   const changed = asObject(r.changed)
   const previous = asObject(r.previous)
   const created = r.previous === null
-  return Object.keys(changed)
-    .filter((column) => column !== 'updated_at' && column !== 'id')
-    .map((column) => ({
-      field: fieldLabel(column),
-      from: created ? null : showValue(column, previous[column]),
-      to: showValue(column, changed[column]),
-    }))
+  return (
+    Object.keys(changed)
+      // `note_id` is a link to a note, not a value anyone reads
+      .filter((column) => column !== 'updated_at' && column !== 'id' && column !== 'note_id')
+      .map((column) => ({
+        field: fieldLabel(column),
+        from: created ? null : showValue(column, previous[column]),
+        to: showValue(column, changed[column]),
+      }))
+  )
 }
 
 function textOf(r: ChangeRecord): string | null {

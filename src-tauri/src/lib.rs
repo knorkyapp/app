@@ -25,10 +25,14 @@ mod update;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 
 use db::DbPath;
 use db_handle::AppDb;
+
+/// Told to the webview when the window goes to the tray or is minimised, where
+/// the page's own visibility may not change (`src/notes/useAutoLock.ts`).
+const NOTE_WINDOW_HIDDEN: &str = "note-window-hidden";
 
 /// Read the configured database path from the settings store, if any.
 fn read_stored_db_path(app: &tauri::AppHandle) -> Option<PathBuf> {
@@ -1130,8 +1134,15 @@ pub fn run() {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 #[cfg(desktop)]
                 startup::remember_window(window.app_handle());
+                let _ = window.emit(NOTE_WINDOW_HIDDEN, ());
                 let _ = window.hide();
                 api.prevent_close();
+            }
+            // Tauri has no event for minimising: it arrives as a resize.
+            if let tauri::WindowEvent::Resized(_) = event {
+                if window.is_minimized().unwrap_or(false) {
+                    let _ = window.emit(NOTE_WINDOW_HIDDEN, ());
+                }
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -1143,6 +1154,7 @@ pub fn run() {
             commands::set_overlay_badge,
             commands::set_tray_running,
             commands::quit_app,
+            tray::notes_saved_for_quit,
             tray::set_tray_labels,
             commands::open_emoji_picker,
             commands::thumbbar_update,

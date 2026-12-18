@@ -20,6 +20,10 @@ export const useViewStore = defineStore('view', () => {
   // ids of group-head tasks whose children are folded away on the Tasks screen;
   // survives route changes but is deliberately not persisted
   const collapsedGroups = ref(new Set<string>())
+  // what the Tasks screen shows of its client or project: the tasks or the
+  // notes. It stays as the sidebar moves to another client or project, so the
+  // sidebar walks through the notes as it does through the tasks.
+  const pageTab = ref<'tasks' | 'notes'>('tasks')
 
   function selectWorkspace(id: string | null) {
     selectedWorkspaceId.value = id
@@ -33,6 +37,11 @@ export const useViewStore = defineStore('view', () => {
 
   function selectProject(id: 'all' | string) {
     selectedProjectId.value = id
+    pageTab.value = 'tasks' // a project pill shows its tasks
+  }
+
+  function showTab(tab: 'tasks' | 'notes') {
+    pageTab.value = tab
   }
 
   function selectLooseProject(id: string | null) {
@@ -43,6 +52,7 @@ export const useViewStore = defineStore('view', () => {
 
   function highlightTask(id: string | null) {
     highlightTaskId.value = id
+    if (id) pageTab.value = 'tasks' // the task must be on the page to be shown
   }
 
   function toggleGroup(id: string) {
@@ -61,6 +71,8 @@ export const useViewStore = defineStore('view', () => {
     selectedLooseProjectId,
     lastTrackedProjectId,
     highlightTaskId,
+    pageTab,
+    showTab,
     selectWorkspace,
     selectClient,
     selectProject,

@@ -1,0 +1,237 @@
+<script setup lang="ts">
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
+import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
+import { useNotesStore } from '@/stores/notes'
+import { useClientsStore } from '@/stores/clients'
+import { useProjectsStore } from '@/stores/projects'
+import { isDefaultProject } from '@/domain/defaultProject'
+import { useNoteCopy } from '@/composables/useNoteCopy'
+import { useNoteSession } from '@/notes/useNoteSession'
+import { announce } from '@/a11y/announcer'
+import { createLogger } from '@/utils/log'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import MarkdownEditor from '@/components/MarkdownEditor.vue'
+import ChangeNotePasswordModal from '@/components/notes/ChangeNotePasswordModal.vue'
+import NoteMetaFields from '@/components/notes/NoteMetaFields.vue'
+import NoteStatusBar from '@/components/notes/NoteStatusBar.vue'
+import NoteTodoDialog from '@/components/notes/NoteTodoDialog.vue'
+import NoteUnlockForm from '@/components/notes/NoteUnlockForm.vue'
+
+// One note: its title, day and place, and its text. A normal note opens at
+// once; an encrypted one asks for its password first, and while it is locked
+// nothing on this page holds its text.
+const route = useRoute('/notes/[id]')
+const router = useRouter()
+const { t } = useI18n()
+const log = createLogger('notes')
+const notes = useNotesStore()
+const clients = useClientsStore()
+const projects = useProjectsStore()
+
+const note = computed(() => notes.items.find((n) => n.id === route.params.id) ?? null)
+const session = useNoteSession(note)
+const text = session.text
+const encrypted = computed(() => note.value?.type === 'encrypted')
+
+onMounted(() => Promise.all([notes.load(), clients.load(), projects.load()]))
+
+useBreadcrumbs(() => [
+  { label: t('notes.title'), to: '/notes' },
+  { label: note.value ? note.value.title || t('notes.untitled') : t('notes.title') },
+])
+
+const clientOptions = computed(() =>
+  clients.items.filter((c) => !c.archived || c.id === note.value?.clientId),
+)
+const projectOptions = computed(() =>
+  projects.items.filter(
+    (p) => (!p.archived && !isDefaultProject(p)) || p.id === note.value?.projectId,
+  ),
+)
+
+const { original, copy } = useNoteCopy(note, session)
+
+const unlockForm = useTemplateRef<InstanceType<typeof NoteUnlockForm>>('unlockForm')
+const changing = ref(false)
+const confirming = ref(false)
+const failed = ref(false)
+/** The title of the to-do being made from a line of the text; null while none is. */
+const todoTitle = ref<string | null>(null)
+
+async function lockNow(): Promise<void> {
+  await session.lock()
+  await nextTick()
+  unlockForm.value?.focus()
+}
+
+// Another note in the same page (a link, the back gesture): nothing of the
+// one before stays, neither its dialogs nor its messages.
+watch(
+  () => route.params.id,
+  () => {
+    changing.value = false
+    confirming.value = false
+    failed.value = false
+    todoTitle.value = null
+  },
+)
+
+const root = useTemplateRef<HTMLElement>('root')
+
+// A dialog about an open note goes when the note locks; locking is announced;
+// after a typed password the focus goes to the text, not to the page's body.
+let openFor: string | undefined
+watch(session.state, async (now, was) => {
+  if (now === 'open') openFor = note.value?.id
+  if (now !== 'open') {
+    changing.value = false
+    todoTitle.value = null
+  }
+  if (now === 'open' && was === 'unlocking') {
+    await nextTick()
+    root.value?.querySelector<HTMLElement>('[data-test="md-view"], [data-test="md-empty"]')?.focus()
+  }
+  if (was === 'open' && now === 'locked' && openFor === note.value?.id) {
+    announce(t('notes.locked'))
+  }
+})
+
+async function remove(): Promise<void> {
+  confirming.value = false
+  const id = note.value?.id
+  if (!id) return
+  failed.value = false
+  try {
+    await notes.remove(id)
+    await router.replace('/notes')
+  } catch (e) {
+    log.error('could not delete a note', e)
+    failed.value = true
+  }
+}
+</script>
+
+<template>
+  <section ref="root" class="page stack note-page">
+    <template v-if="note">
+      <h1 class="sr-only">{{ note.title || $t('notes.untitled') }}</h1>
+      <p v-if="note.conflictOf" class="conflict" data-test="note-conflict">
+        <i18n-t keypath="notes.secondVersionOf" tag="span">
+          <template #title>
+            <RouterLink v-if="original" :to="`/notes/${original.id}`" data-test="note-original">
+              {{ original.title || $t('notes.untitled') }}
+            </RouterLink>
+            <template v-else>{{ note.title || $t('notes.untitled') }}</template>
+          </template>
+        </i18n-t>
+      </p>
+
+      <NoteMetaFields
+        :key="note.id"
+        :note="note"
+        :clients="clientOptions"
+        :projects="projectOptions"
+      />
+      <p v-if="failed" class="error" role="alert" data-test="note-delete-error">
+        {{ $t('notes.actionFailed') }}
+      </p>
+
+      <p v-if="session.state.value === 'unreadable'" class="muted" data-test="note-unreadable">
+        {{ $t('notes.updateApp') }}
+      </p>
+      <NoteUnlockForm
+        v-else-if="session.state.value !== 'open'"
+        :key="note.id"
+        ref="unlockForm"
+        :unlock="session.unlock"
+        :wrong="session.wrongPassword.value"
+      />
+      <template v-else>
+        <p v-if="session.changedElsewhere.value" role="status" data-test="note-changed-elsewhere">
+          {{ $t('notes.changedElsewhere') }}
+          <RouterLink v-if="copy" :to="`/notes/${copy.id}`" data-test="note-copy">
+            {{ $t('notes.openCopy') }}
+          </RouterLink>
+        </p>
+        <NoteStatusBar
+          :key="note.id"
+          :encrypted="encrypted"
+          :saving="session.saving.value"
+          :unsaved="session.unsaved.value"
+          :save-failed="session.saveFailed.value"
+          @lock="lockNow()"
+          @change-password="changing = true"
+          @remove="confirming = true"
+        />
+        <MarkdownEditor
+          :key="note.id"
+          v-model="text"
+          :private="encrypted"
+          :todo-from-line="!encrypted"
+          :label="$t('notes.textLabel')"
+          :placeholder="$t('notes.textPlaceholder')"
+          @save="session.flush()"
+          @todo="todoTitle = $event"
+        />
+        <p v-if="session.tooLong.value" class="muted" role="status" data-test="note-too-long">
+          {{ $t('notes.tooLong') }}
+        </p>
+      </template>
+    </template>
+
+    <div v-else-if="notes.loaded" class="stack" data-test="note-not-found">
+      <p>{{ $t('notes.notFound') }}</p>
+      <RouterLink to="/notes">{{ $t('notes.backToNotes') }}</RouterLink>
+    </div>
+    <p v-else class="muted">{{ $t('common.loading') }}</p>
+
+    <NoteTodoDialog
+      v-if="todoTitle !== null && note && !encrypted"
+      :key="`todo-${note.id}`"
+      :note="note"
+      :title="todoTitle"
+      @close="todoTitle = null"
+    />
+    <ChangeNotePasswordModal
+      v-if="changing && encrypted && session.state.value === 'open'"
+      :key="`password-${note?.id}`"
+      :change="session.changePassword"
+      @close="changing = false"
+    />
+    <ConfirmDialog
+      v-if="confirming"
+      :key="`delete-${note?.id}`"
+      danger
+      :title="$t('notes.deleteTitle')"
+      :message="$t('notes.deleteBody')"
+      :confirm-label="$t('common.delete')"
+      @confirm="remove()"
+      @cancel="confirming = false"
+    />
+  </section>
+</template>
+
+<style scoped>
+.conflict,
+.muted {
+  margin: 0;
+  color: var(--text-muted);
+}
+.error {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--danger);
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+</style>

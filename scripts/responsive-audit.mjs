@@ -14,6 +14,9 @@
 //   --shots <folder>  also save a screenshot of each page and state there
 //   --states          also open the dialogs and problem states in responsive/states.mjs,
 //                     and the desktop-only invoice form (responsive/invoice.mjs)
+//   --only <text>     only the pages whose route and the states whose name contain this
+//                     (may be given more than once; implies --states): no invoice form
+//   --locale <code>   the browser's language, e.g. de-DE (default: the browser's own)
 //   --a11y            also run axe-core (WCAG 2.x A/AA) on each page and state; critical
 //                     and serious violations count as problems (each element is listed),
 //                     the rest are only named
@@ -45,10 +48,14 @@ const { values } = parseArgs({
     width: { type: 'string', multiple: true },
     shots: { type: 'string' },
     states: { type: 'boolean', default: false },
+    only: { type: 'string', multiple: true },
+    locale: { type: 'string' },
     a11y: { type: 'boolean', default: false },
     cdp: { type: 'string' },
   },
 })
+// --only picks states, so it needs them
+if (values.only) values.states = true
 if (values.cdp && values.states) {
   console.error('--states fakes data and sign-in; it never runs against the desktop app.')
   process.exit(2)
@@ -96,6 +103,7 @@ function routesFor(ids) {
     '/calendar',
     '/dashboard',
     '/my-day',
+    '/notes',
     '/ai-chat',
     '/day-review',
     `/day-review?day=${today}`,
@@ -149,7 +157,10 @@ const fullHeight = (info) => Math.min(Math.max(HEIGHT, info.height + 220), 5000)
 /** Opens each route at this width; `resize` sets the page's size. */
 async function auditPages(page, width, resize) {
   const ids = await page.evaluate(readIds)
-  for (const route of routesFor(ids)) {
+  const routes = routesFor(ids).filter(
+    (route) => !values.only || values.only.some((text) => route.includes(text)),
+  )
+  for (const route of routes) {
     await resize(HEIGHT)
     await page.evaluate(go, route)
     await page.waitForTimeout(SETTLE_MS)
@@ -190,6 +201,20 @@ async function auditStates(context, page, width, states) {
       // `{ wait: ms }`: let the page finish what the settings before started
       if (s.wait) {
         await page.waitForTimeout(s.wait)
+        continue
+      }
+      // `{ click }`, `{ fill, value }`, `{ waitFor }`: drive the page like a person, for a
+      // state that has to be reached through the app (an open encrypted note)
+      if (s.click || s.fill || s.waitFor) {
+        const selector = s.click ?? s.fill ?? s.waitFor
+        try {
+          const target = page.locator(selector).first()
+          if (s.waitFor) await target.waitFor({ timeout: 90_000 })
+          else if (s.fill) await target.fill(s.value)
+          else await target.click({ force: true })
+        } catch (e) {
+          refused.push(`${selector}: ${e.message.split('\n')[0]}`)
+        }
         continue
       }
       const result = await page.evaluate(setState, s)
@@ -277,6 +302,7 @@ async function auditWeb() {
         viewport: { width, height: HEIGHT },
         hasTouch: true,
         isMobile: true,
+        ...(values.locale ? { locale: values.locale } : {}),
       })
       const page = await openDemo(context)
 
@@ -285,10 +311,14 @@ async function auditWeb() {
       if (values.states) {
         console.log(`\n${width} px, states`)
         await page.setViewportSize({ width, height: HEIGHT })
-        await auditStates(context, page, width, STATES)
+        const states = values.only
+          ? STATES.filter((st) => values.only.some((text) => st.name.includes(text)))
+          : STATES
+        if (values.only && states.length === 0) throw new Error('--only matches no state')
+        await auditStates(context, page, width, states)
       }
       await context.close()
-      if (values.states) await auditInvoice(browser, width)
+      if (values.states && !values.only) await auditInvoice(browser, width)
     }
   } finally {
     await browser.close()

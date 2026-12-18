@@ -4,7 +4,8 @@
 //! when it comes back into view. A newer version is only announced
 //! (`Available`); it is downloaded when the user asks, or at once when they
 //! chose automatic downloads (`update_download`), and kept here until the
-//! user restarts (`update_install`) or quits (`install_if_ready`, from the
+//! user restarts (`update_install`, after the window saved its notes) or
+//! quits (`install_if_ready`, after the window saved its notes, from the
 //! tray and the app menu). Every change of state is emitted as
 //! `UPDATE_STATE_EVENT`.
 //!

@@ -15,6 +15,7 @@ import { useUiStore } from '@/stores/ui'
 import { announce } from '@/a11y/announcer'
 import { i18n } from '@/i18n'
 import type { NewTaskPayload } from '@/composables/useCreateTask'
+import type { TaskType } from '@/domain/taskTypes'
 import TaskIssueLookup from './task/TaskIssueLookup.vue'
 import TaskTitleInput from './task/TaskTitleInput.vue'
 import TaskTypeControl from './task/TaskTypeControl.vue'
@@ -30,8 +31,13 @@ const props = defineProps<{
   presetWorkspaceId?: string
   presetClientId?: string
   presetProjectId?: string
+  /** A to-do made from somewhere (a line of a note): its title and type start filled in. */
+  presetTitle?: string
+  presetType?: TaskType
   /** Time goes onto the task being made, so it can only be a timed one: no choice. */
   timedOnly?: boolean
+  /** The host always closes the dialog after a create: no "Create more" switch. */
+  hideCreateMore?: boolean
 }>()
 // `more`: "Create more" is on, so the host keeps the dialog open after the
 // create and calls startNext() instead of closing it.
@@ -56,8 +62,8 @@ const {
   confirmCreateProject,
 } = useTaskScopePicker(props, () => titleField.value?.focus())
 
-const taskType = useNewTaskType(projectId, () => props.projects)
-const title = ref('')
+const taskType = useNewTaskType(projectId, () => props.projects, props.presetType)
+const title = ref(props.presetTitle ?? '')
 const canCreate = computed(() => title.value.trim() !== '' && projectId.value !== '')
 
 // ---- the issue the title names ----
@@ -144,7 +150,7 @@ function submit() {
       taskType: props.timedOnly ? 'timed' : taskType.value,
       issue: matchedIssue.value ?? undefined,
     },
-    { more: !props.timedOnly && ui.createMoreTasks },
+    { more: !props.timedOnly && !props.hideCreateMore && ui.createMoreTasks },
   )
 }
 
@@ -253,7 +259,7 @@ defineExpose({ startNext })
       <div class="footer">
         <TaskTypeControl v-if="!timedOnly" v-model="taskType" name="task-type" subtle />
         <!-- a side option: small, beside the main action -->
-        <label v-if="!timedOnly" class="more">
+        <label v-if="!timedOnly && !hideCreateMore" class="more">
           <BaseSwitch v-model="ui.createMoreTasks" size="sm" data-test="task-create-more" />
           {{ $t('task.createMore') }}
         </label>

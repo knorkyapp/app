@@ -7,8 +7,8 @@
 mod common;
 
 use common::tree::{
-    assert_alive, assert_deleted, entry_put, project_put, seed, soft_delete, task_put, Branch,
-    DELETED_AT,
+    assert_alive, assert_deleted, entry_put, note_put, project_put, seed, soft_delete, task_put,
+    Branch, DELETED_AT,
 };
 use common::unique_user_id;
 use common::upload::{applied, new_id, patch, with_metadata, Harness};
@@ -189,4 +189,91 @@ async fn deleting_an_already_deleted_parent_again_cascades_nothing() {
     .await;
 
     assert_alive(&h, "tasks", &branch.task).await;
+}
+
+#[tokio::test]
+async fn a_deleted_client_takes_its_notes_and_its_projects_notes() {
+    let h = Harness::start().await;
+    let alice = h.device(&unique_user_id("cascade-notes"), "desktop");
+    let mallory = h.device(&unique_user_id("cascade-notes-other"), "desktop");
+    let workspace = new_id("workspace");
+    let (doomed, kept) = (Branch::new(), Branch::new());
+    seed(&h, &alice, &workspace, &[&doomed, &kept]).await;
+    let (own, under_project, other_client, other_project, workspace_note) = (
+        new_id("note"),
+        new_id("note"),
+        new_id("note"),
+        new_id("note"),
+        new_id("note"),
+    );
+    h.upload_ok(
+        &alice,
+        json!([
+            note_put(60, &own, &workspace, Some(&doomed.client), None),
+            note_put(61, &under_project, &workspace, None, Some(&doomed.project)),
+            note_put(62, &other_client, &workspace, Some(&kept.client), None),
+            note_put(63, &other_project, &workspace, None, Some(&kept.project)),
+            note_put(64, &workspace_note, &workspace, None, None),
+        ]),
+    )
+    .await;
+    // The API refuses a note under a client that is not Mallory's, so it is
+    // written straight into Postgres.
+    let foreign = new_id("foreign-note");
+    sqlx::query(
+        "INSERT INTO notes (id, workspace_id, client_id, type, title, body, body_rev, note_date, \
+         created_at, updated_at, user_id) VALUES ($1, $2, $3, 'normal', 'T', 'B', 'r1', \
+         '2026-09-01', $4, $4, $5)",
+    )
+    .bind(&foreign)
+    .bind(&workspace)
+    .bind(&doomed.client)
+    .bind(common::tree::CREATED)
+    .bind(&mallory.user_id)
+    .execute(&h.pool)
+    .await
+    .expect("writing Mallory's note");
+
+    h.upload_ok(&alice, json!([soft_delete(99, "clients", &doomed.client)]))
+        .await;
+
+    for id in [&own, &under_project] {
+        assert_deleted(&h, "notes", id, DELETED_AT).await;
+        let cascade = h.log("notes", id).await.pop().expect("a cascade log row");
+        assert_eq!(cascade["status"], "cascade");
+        assert_eq!(cascade["op_id"], 99);
+    }
+    for id in [&other_client, &other_project, &workspace_note, &foreign] {
+        assert_alive(&h, "notes", id).await;
+    }
+}
+
+#[tokio::test]
+async fn a_deleted_project_takes_its_notes_and_a_deleted_workspace_all_of_them() {
+    let h = Harness::start().await;
+    let device = h.device(&unique_user_id("cascade-notes-up"), "desktop");
+    let workspace = new_id("workspace");
+    let branch = Branch::new();
+    seed(&h, &device, &workspace, &[&branch]).await;
+    let (project_note, client_note) = (new_id("note"), new_id("note"));
+    h.upload_ok(
+        &device,
+        json!([
+            note_put(60, &project_note, &workspace, None, Some(&branch.project)),
+            note_put(61, &client_note, &workspace, Some(&branch.client), None),
+        ]),
+    )
+    .await;
+
+    h.upload_ok(
+        &device,
+        json!([soft_delete(98, "projects", &branch.project)]),
+    )
+    .await;
+    assert_deleted(&h, "notes", &project_note, DELETED_AT).await;
+    assert_alive(&h, "notes", &client_note).await;
+
+    h.upload_ok(&device, json!([soft_delete(99, "workspaces", &workspace)]))
+        .await;
+    assert_deleted(&h, "notes", &client_note, DELETED_AT).await;
 }

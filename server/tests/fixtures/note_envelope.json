@@ -1,0 +1,5 @@
+{
+  "password": "correct horse",
+  "text": "# Shopping\n\n- oat milk\n- Käse 🧀",
+  "body": "{\"v\":1,\"kdf\":{\"name\":\"argon2id\",\"memoryKiB\":65536,\"passes\":3,\"lanes\":1,\"salt\":\"6G0HPI7976M0/nH1Db1tgw==\"},\"cipher\":\"aes-256-gcm\",\"nonce\":\"C/6z0co/TEgLEQcC\",\"data\":\"RzzNavbxdR17r03PZva22TUK+TyJpHxgEXd2BZKSK7J5Mbc/oRcQbcNnwfATvwhG/G6i\"}"
+}

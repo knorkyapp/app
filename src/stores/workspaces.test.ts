@@ -5,6 +5,7 @@ import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository } from '@/storage'
 import { i18n } from '@/i18n'
 import { useWorkspacesStore } from './workspaces'
+import { useNotesStore } from './notes'
 
 describe('useWorkspacesStore loadAll', () => {
   it('never lets an older read overwrite a newer one', async () => {
@@ -81,6 +82,22 @@ describe('workspacesStore', () => {
     await store.loadAll()
     expect(store.items).toHaveLength(0)
     expect(store.allItems).toHaveLength(0)
+  })
+
+  it('remove() takes the notes of the workspace off the screen', async () => {
+    const workspaces = useWorkspacesStore()
+    const notes = useNotesStore()
+    const gone = await workspaces.create({ name: 'Gone', color: '#ff0000' })
+    const kept = await workspaces.create({ name: 'Kept', color: '#00ff00' })
+    const base = { type: 'normal' as const, body: '', noteDate: '2026-12-17' }
+    for (const [title, w] of [
+      ['in gone', gone],
+      ['in kept', kept],
+    ] as const) {
+      await notes.create({ ...base, title, workspaceId: w.id, clientId: null, projectId: null })
+    }
+    await workspaces.remove(gone.id)
+    expect(notes.items.map((n) => n.title)).toEqual(['in kept'])
   })
 
   it('allItems lists active first then archived', async () => {

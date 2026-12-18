@@ -7,8 +7,8 @@
 mod common;
 
 use common::tree::{
-    client_put, entry_put, project_put, seed, soft_delete, task_put, workspace_put, Branch,
-    DELETED_AT,
+    client_put, entry_put, note_put, project_put, seed, soft_delete, task_put, workspace_put,
+    Branch, DELETED_AT,
 };
 use common::unique_user_id;
 use common::upload::{applied, new_id, patch, with_metadata, Harness};
@@ -355,4 +355,70 @@ async fn a_re_sent_put_that_arrived_deleted_is_answered_from_the_log_not_applied
         "Renamed later"
     );
     assert_eq!(h.log_count(&user).await, logged);
+}
+
+#[tokio::test]
+async fn a_note_landing_under_a_deleted_project_is_written_deleted() {
+    let h = Harness::start().await;
+    let user = unique_user_id("late-note");
+    let desktop = h.device(&user, "desktop");
+    let laptop = h.device(&user, "laptop");
+    let workspace = new_id("workspace");
+    let branch = Branch::new();
+    seed(&h, &desktop, &workspace, &[&branch]).await;
+    h.upload_ok(
+        &desktop,
+        json!([soft_delete(99, "projects", &branch.project)]),
+    )
+    .await;
+
+    let (late, alive) = (new_id("note"), new_id("note"));
+    let results = h
+        .upload_ok(
+            &laptop,
+            json!([
+                note_put(1, &late, &workspace, None, Some(&branch.project)),
+                note_put(2, &alive, &workspace, None, None),
+            ]),
+        )
+        .await;
+
+    assert_eq!(results, vec![applied(), applied()]);
+    assert_eq!(
+        h.row("notes", &late).await.unwrap()["deleted_at"],
+        DELETED_AT
+    );
+    assert_inherited_delete_logged(&h, "notes", &late, 1, DELETED_AT).await;
+    assert_eq!(
+        h.row("notes", &alive).await.unwrap()["deleted_at"],
+        serde_json::Value::Null,
+        "a note under no deleted ancestor stays alive"
+    );
+}
+
+#[tokio::test]
+async fn a_note_landing_under_a_deleted_client_or_workspace_is_written_deleted() {
+    let h = Harness::start().await;
+    let device = h.device(&unique_user_id("late-note-client"), "desktop");
+    let workspace = new_id("workspace");
+    let branch = Branch::new();
+    seed(&h, &device, &workspace, &[&branch]).await;
+    h.upload_ok(&device, json!([soft_delete(98, "clients", &branch.client)]))
+        .await;
+    let (under_client, under_workspace) = (new_id("note"), new_id("note"));
+    let gone_workspace = new_id("workspace");
+    h.upload_ok(
+        &device,
+        json!([
+            workspace_put(1, &gone_workspace),
+            soft_delete(2, "workspaces", &gone_workspace),
+            note_put(3, &under_client, &workspace, Some(&branch.client), None),
+            note_put(4, &under_workspace, &gone_workspace, None, None),
+        ]),
+    )
+    .await;
+
+    for id in [&under_client, &under_workspace] {
+        assert_eq!(h.row("notes", id).await.unwrap()["deleted_at"], DELETED_AT);
+    }
 }

@@ -15,12 +15,17 @@ export const SYNC_ACTIVE_WIPE =
  * Refused while the CRUD triggers are installed: a wipe would queue a DELETE
  * for every row, and once uploaded that deletes the same data on every other
  * device of the account.
+ *
+ * Note texts still waiting to be stored belong to these rows: the caller drops
+ * them (`dropPendingBodies`) once its transaction is committed, not before, so
+ * a wipe that fails loses none.
  */
 export async function wipeData(db: SyncSql, withRejections: boolean): Promise<void> {
   if (await triggersInstalled(db)) throw new Error(SYNC_ACTIVE_WIPE)
   // invoice_exports before clients: it references clients(id) without
   // ON DELETE CASCADE, so deleting the clients first fails the foreign key.
   for (const table of [
+    'notes',
     'agent_work',
     'account_settings',
     'dashboard_widgets',

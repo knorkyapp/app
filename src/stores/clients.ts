@@ -4,6 +4,7 @@ import { onlyTidies } from '@/capabilities/tidyOnly'
 import { ref } from 'vue'
 import { getRepository } from '@/storage'
 import { useTimerStore } from '@/stores/timer'
+import { useNotesStore } from '@/stores/notes'
 import type { Client, ClientUpdate, NewClient } from '@/domain/types'
 
 export const useClientsStore = defineStore('clients', () => {
@@ -98,7 +99,9 @@ export const useClientsStore = defineStore('clients', () => {
     try {
       const repo = await getRepository()
       await repo.deleteClient(id)
-      await Promise.all([load(), loadAll()])
+      const notes = useNotesStore()
+      // the client's notes went with it; read them only if they were read before
+      await Promise.all([load(), loadAll(), notes.loaded ? notes.load() : undefined])
     } catch (e) {
       error.value = (e as Error).message
       throw e

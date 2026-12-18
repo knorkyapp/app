@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import MarkdownEditor from './MarkdownEditor.vue'
 
@@ -157,5 +157,138 @@ describe('MarkdownEditor', () => {
     const { wrapper } = mountEditor('see [docs](https://a.example)')
     await wrapper.find('[data-test="md-view"] a').trigger('click')
     expect(wrapper.find('[data-test="md-input"]').exists()).toBe(false)
+  })
+
+  it('turns off spell checking and the like for a private text only', async () => {
+    const plain = mountEditor('x')
+    const { input: normal } = await edit(plain.wrapper)
+    expect(normal.attributes('spellcheck')).toBeUndefined()
+    expect(normal.attributes('autocorrect')).toBeUndefined()
+
+    const wrapper = mount(MarkdownEditor, { props: { modelValue: 'x', private: true } })
+    const { input } = await edit(wrapper)
+    expect(input.attributes('spellcheck')).toBe('false')
+    expect(input.attributes('autocorrect')).toBe('off')
+    expect(input.attributes('autocapitalize')).toBe('off')
+    expect(input.attributes('data-gramm')).toBe('false')
+  })
+
+  it('shows the owner’s text again when the owner keeps its own', async () => {
+    const wrapper = mount(MarkdownEditor, {
+      // a one-way binding that refuses every change
+      props: { modelValue: 'kept', 'onUpdate:modelValue': () => {} },
+    })
+    const { input, el } = await edit(wrapper)
+    el.setSelectionRange(2, 3)
+    el.dispatchEvent(new Event('beforeinput', { bubbles: true }))
+    await input.setValue('kept and refused')
+    await flushPromises()
+    expect(el.value).toBe('kept')
+    expect([el.selectionStart, el.selectionEnd]).toEqual([2, 3])
+
+    // the next input comes without a `beforeinput`: the old caret is not used again
+    el.value = 'kept and refused again'
+    el.setSelectionRange(1, 1)
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+    await flushPromises()
+    expect(el.value).toBe('kept')
+    expect([el.selectionStart, el.selectionEnd]).toEqual([1, 1])
+  })
+})
+
+describe('MarkdownEditor: a to-do from the caret line', () => {
+  function mountTodo(initial: string, todoFromLine = true) {
+    const todos: string[] = []
+    const wrapper = mount(MarkdownEditor, {
+      props: {
+        modelValue: initial,
+        label: 'Text',
+        todoFromLine,
+        onTodo: (title: string) => todos.push(title),
+      },
+    })
+    return { wrapper, todos }
+  }
+
+  it('has no such action unless the host asks for it', async () => {
+    const { wrapper } = mountTodo('- [ ] Call **Anna**', false)
+    await edit(wrapper)
+    expect(wrapper.find('[data-test="md-tool-todo"]').exists()).toBe(false)
+  })
+
+  it('hands on the caret line, without its marks, and nothing else of the text', async () => {
+    const { wrapper, todos } = mountTodo('secret first\n- [ ] Call **Anna**\nsecret last')
+    const { el } = await edit(wrapper, 20)
+    el.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowDown', bubbles: true }))
+    await flushPromises()
+    await wrapper.find('[data-test="md-tool-todo"]').trigger('click')
+    expect(todos).toEqual(['Call **Anna**'])
+    expect(JSON.stringify(wrapper.emitted())).not.toContain('secret')
+  })
+
+  it('follows the caret from line to line', async () => {
+    const { wrapper, todos } = mountTodo('one\ntwo')
+    const { el } = await edit(wrapper, 0)
+    el.setSelectionRange(5, 5)
+    el.dispatchEvent(new Event('mouseup', { bubbles: true }))
+    await flushPromises()
+    await wrapper.find('[data-test="md-tool-todo"]').trigger('click')
+    expect(todos).toEqual(['two'])
+  })
+
+  it('is disabled on a line without words, and does nothing there', async () => {
+    const { wrapper, todos } = mountTodo('one\n- [ ] \ntwo')
+    const { el } = await edit(wrapper, 6)
+    el.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    const button = wrapper.find('[data-test="md-tool-todo"]')
+    expect((button.element as HTMLButtonElement).disabled).toBe(true)
+    el.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, shiftKey: true, bubbles: true }),
+    )
+    expect(todos).toEqual([])
+  })
+
+  it('follows the caret after an input, as a paste moves it', async () => {
+    const { wrapper } = mountTodo('one\ntwo')
+    const { el } = await edit(wrapper, 0)
+    el.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    const button = wrapper.find('[data-test="md-tool-todo"]')
+    expect((button.element as HTMLButtonElement).disabled).toBe(false)
+    el.value = 'one\n- [ ] \n'
+    el.setSelectionRange(el.value.length, el.value.length)
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+    await flushPromises()
+    expect((button.element as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('names its shortcut for assistive technology and in its title', async () => {
+    const { wrapper } = mountTodo('one')
+    await edit(wrapper)
+    const button = wrapper.find('[data-test="md-tool-todo"]')
+    expect(button.attributes('aria-keyshortcuts')).toBe('Control+Shift+Enter')
+    expect(button.attributes('title')).toContain('Ctrl+Shift+Enter')
+  })
+
+  it('names ⌘⇧Enter on a Mac, and says Meta for assistive technology', async () => {
+    const platform = vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel')
+    const { wrapper } = mountTodo('one')
+    await edit(wrapper)
+    const button = wrapper.find('[data-test="md-tool-todo"]')
+    expect(button.attributes('aria-keyshortcuts')).toBe('Shift+Meta+Enter')
+    expect(button.attributes('title')).toContain('⌘⇧Enter')
+    expect(button.attributes('title')).not.toContain('Ctrl')
+    platform.mockRestore()
+  })
+
+  it('has a key for it, Ctrl+Shift+Enter, which keeps the editor open', async () => {
+    const { wrapper, todos } = mountTodo('one\ntwo')
+    const { el } = await edit(wrapper, 5)
+    el.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, shiftKey: true, bubbles: true }),
+    )
+    expect(todos).toEqual(['two'])
+    expect(wrapper.find('[data-test="md-input"]').exists()).toBe(true)
   })
 })

@@ -110,6 +110,13 @@ export interface Task {
    * device); cleared when the task moves to another project.
    */
   number?: number | null
+  /**
+   * The note this to-do was made from (a line of it), or null. Only a link:
+   * the task outlives its note, so the note may be gone. Optional so a task
+   * built without one needs no extra field; never in a share link, an export
+   * or the MCP tools' output.
+   */
+  noteId?: string | null
   notes: string
   /**
    * Tag ids carried by this task. Entries inherit them.
@@ -281,6 +288,8 @@ export interface NewTask {
   dueDate?: string | null
   notes?: string
   tagIds?: string[]
+  /** The note the task is made from; left out, none. */
+  noteId?: string | null
 }
 
 // Filters & query inputs.

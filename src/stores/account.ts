@@ -7,6 +7,8 @@ import { pendingCount } from '@/utils/syncErrors'
 import { useSyncStore, type Prepared } from './sync'
 import { usePlanStore } from './plan'
 import { settingKey } from '@/config/app'
+import { dropPendingBodies, waitingNoteCount } from '@/notes/pendingBodies'
+import { saveNotesInTime } from '@/notes/quitSave'
 import type { FirstScreen } from '@/auth/oidc'
 
 const MODE_KEY = settingKey('sync.mode')
@@ -391,7 +393,11 @@ export const useAccountStore = defineStore('account', () => {
       await plan.dropBlockedUpload()
     }
     await useSyncStore().enable(choice)
-    if (choice === 'discard') window.location.reload()
+    if (choice === 'discard') {
+      // the notes they belong to went with the local rows
+      dropPendingBodies()
+      window.location.reload()
+    }
   }
 
   /** Settings' *Turn on sync*, for a signed-in device whose sync is off —
@@ -448,6 +454,15 @@ export const useAccountStore = defineStore('account', () => {
     if (busy.value) return
     busy.value = true
     error.value = null
+    // An open note's text joins the upload queue the guard counts; a text
+    // that could not be stored in time counts as waiting too.
+    await saveNotesInTime()
+    const unsavedNotes = waitingNoteCount()
+    if (!force && unsavedNotes > 0) {
+      signOutPending.value = unsavedNotes + (useSyncStore().status?.pending ?? 0)
+      busy.value = false
+      return
+    }
     try {
       await useSyncStore().disable(force)
     } catch (e) {

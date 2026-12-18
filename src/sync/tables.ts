@@ -23,6 +23,7 @@ export const SYNCED_TABLES = [
   'agent_work',
   'account_settings',
   'dashboard_widgets',
+  'notes',
 ] as const
 
 export type SyncedTable = (typeof SYNCED_TABLES)[number]
@@ -61,6 +62,9 @@ export const FOREIGN_KEYS: ReadonlyArray<readonly [SyncedTable, string, SyncedTa
   ['invoice_exports', 'client_id', 'clients'],
   ['agent_work', 'task_id', 'tasks'],
   ['agent_work', 'project_id', 'projects'],
+  ['notes', 'workspace_id', 'workspaces'],
+  ['notes', 'client_id', 'clients'],
+  ['notes', 'project_id', 'projects'],
 ]
 
 /** One column of a synced table, as `pragma_table_info` reports it. */

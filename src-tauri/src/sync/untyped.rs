@@ -221,6 +221,65 @@ mod tests {
         );
     }
 
+    /// A build before notes existed parks them; this one takes them over, an
+    /// encrypted note's envelope as the JSON text it arrived as.
+    #[tokio::test]
+    async fn parked_notes_are_taken_over() {
+        let dir = tempfile::tempdir().unwrap();
+        let opened = open_db(&dir).await;
+        let conn = opened.db.writer().await.unwrap();
+        let ws = rows::workspace(&conn);
+        let at = "2026-12-17T10:00:00.000Z";
+        park(
+            &conn,
+            "notes",
+            "n1",
+            json!({ "workspace_id": ws, "client_id": null, "project_id": null,
+                    "type": "encrypted", "title": "Call", "body": "{\"v\":1}",
+                    "body_rev": "r2", "body_base": "r1", "note_date": "2026-12-17",
+                    "conflict_of": null, "created_at": at, "updated_at": at,
+                    "deleted_at": null, "user_id": "u1" }),
+        );
+
+        assert_eq!(adopt(&conn).unwrap(), 1);
+
+        let row: (
+            String,
+            String,
+            String,
+            String,
+            Option<String>,
+            Option<String>,
+        ) = conn
+            .query_row(
+                "SELECT type, title, body, body_rev, body_base, _extra
+                 FROM notes WHERE id = 'n1'",
+                [],
+                |r| {
+                    Ok((
+                        r.get(0)?,
+                        r.get(1)?,
+                        r.get(2)?,
+                        r.get(3)?,
+                        r.get(4)?,
+                        r.get(5)?,
+                    ))
+                },
+            )
+            .unwrap();
+        assert_eq!(
+            row,
+            (
+                "encrypted".into(),
+                "Call".into(),
+                "{\"v\":1}".into(),
+                "r2".into(),
+                Some("r1".into()),
+                Some(r#"{"user_id":"u1"}"#.into())
+            )
+        );
+    }
+
     #[tokio::test]
     async fn nothing_parked_changes_nothing() {
         let dir = tempfile::tempdir().unwrap();

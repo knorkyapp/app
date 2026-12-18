@@ -1194,7 +1194,7 @@ describe('Tasks page (merged timer + tasks)', () => {
 
     expect(wrapper.text()).toContain('Call back')
     // alone, the no-project tasks need no pill of their own: "All" is them
-    expect(wrapper.findAll('.tab').map((t) => t.text())).toEqual(['All'])
+    expect(wrapper.findAll('.tab').map((t) => t.text())).toEqual(['Notes', 'All'])
   })
 
   it('lists the tasks without a project first, as "No project", beside real projects', async () => {
@@ -1209,14 +1209,41 @@ describe('Tasks page (merged timer + tasks)', () => {
     const wrapper = mountAttached(Tasks, { global: { plugins: [createPinia()] } })
     await flushPromises()
 
-    expect(wrapper.findAll('.tab').map((t) => t.text())).toEqual(['All', 'No project', 'Website'])
+    expect(wrapper.findAll('.tab').map((t) => t.text())).toEqual([
+      'Notes',
+      'All',
+      'No project',
+      'Website',
+    ])
     expect(wrapper.findAll('.group-head h2').map((h) => h.text())).toEqual([
       'No project',
       'Website',
     ])
     // its name is not the user's to edit
-    await wrapper.findAll('.tab')[1].trigger('click')
+    await wrapper.findAll('.tab')[2].trigger('click')
     expect(wrapper.find(`[data-test="edit-project-${own.id}"]`).exists()).toBe(false)
+  })
+
+  it('shows the client’s notes in place of its tasks under "Notes", never both', async () => {
+    const repo = await getRepository()
+    const acme = (await repo.listClients())[0]
+    const own = await repo.ensureDefaultProject({ clientId: acme.id, name: 'No project' })
+    await repo.createTask({ projectId: own.id, title: 'Loose end' })
+
+    const wrapper = mountAttached(Tasks, { global: { plugins: [createPinia()] } })
+    await flushPromises()
+    expect(wrapper.text()).toContain('Loose end')
+    expect(wrapper.find('[data-test="notes-section"]').exists()).toBe(false)
+
+    await wrapper.get('[data-test="tab-notes"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-test="notes-section"]').exists()).toBe(true)
+    expect(wrapper.text()).not.toContain('Loose end')
+
+    await wrapper.get('[data-test="tab-tasks"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Loose end')
+    expect(wrapper.find('[data-test="notes-section"]').exists()).toBe(false)
   })
 
   it('goes back to all once "No project" is picked and its last neighbour is archived', async () => {

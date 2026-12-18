@@ -34,6 +34,7 @@ function mapTask(row: SqlRow): Task {
     starred: bool(row, 'starred'),
     myDay: optStr(row, 'my_day'),
     number: optNum(row, 'number'),
+    noteId: optStr(row, 'note_id'),
     notes: str(row, 'notes'),
     // task_tags is a separate table: callers fill this in afterwards.
     tagIds: [],
@@ -186,8 +187,8 @@ export async function insertTask(ctx: SqlContext, tx: SqlTx, t: ValidTask): Prom
   const now = ctx.clock.nowIso()
   await tx.savepoint(async (sp) => {
     await sp.run(
-      `INSERT INTO tasks (id, project_id, title, estimate_minutes, billable, done, notes, sort_order, hourly_rate_cents, task_type, due_date, created_at, updated_at, deleted_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6, ?7, ?8, ?10, ?11, ?9, ?9, NULL)`,
+      `INSERT INTO tasks (id, project_id, title, estimate_minutes, billable, done, notes, sort_order, hourly_rate_cents, task_type, due_date, created_at, updated_at, deleted_at, note_id)
+       VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6, ?7, ?8, ?10, ?11, ?9, ?9, NULL, ?12)`,
       [
         id,
         t.projectId,
@@ -200,6 +201,7 @@ export async function insertTask(ctx: SqlContext, tx: SqlTx, t: ValidTask): Prom
         now,
         taskType,
         t.dueDate,
+        t.noteId,
       ],
     )
     await replaceTaskTags(sp, id, t.tagIds)

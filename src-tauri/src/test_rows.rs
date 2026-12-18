@@ -97,6 +97,13 @@ pub fn insert(conn: &Connection, table: &str, cols: &[(&str, Value)]) -> String 
             ("layout", text_static("{\"x\":0,\"y\":0,\"w\":4,\"h\":2}")),
             ("catalog_version", Value::Integer(1)),
         ],
+        "notes" => &[
+            ("type", text_static("normal")),
+            ("title", text_static("Call")),
+            ("body", text_static("Agreed")),
+            ("body_rev", text_static("r1")),
+            ("note_date", text_static("2026-01-05")),
+        ],
         _ => &[],
     };
     for (col, value) in defaults {

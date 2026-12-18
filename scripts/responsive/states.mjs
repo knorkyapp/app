@@ -6,6 +6,8 @@
 // value that opens it. Find them in the template's `v-if`.
 // A `{ wait: ms }` among the settings pauses, for a component whose own
 // loading would otherwise overwrite what was set.
+// `{ click: selector }`, `{ fill: selector, value }` and `{ waitFor: selector }` drive the
+// page like a person, for a state only the app's own flow reaches.
 
 const minutesAgo = (m) => new Date(Date.now() - m * 60_000).toISOString()
 
@@ -50,6 +52,55 @@ const API_KEYS_READY = [
 const API_KEYS_RESET = [
   { target: API_KEYS, key: 'list', value: [] },
   { ...SIGNED_IN, value: null },
+]
+
+/** The notes a note's own page is shown with: n1 normal, n2 encrypted, n3 a copy of n1, n4 unknown. */
+const noteRow = (over) => ({
+  workspaceId: '$workspace',
+  clientId: null,
+  projectId: null,
+  bodyRev: 'r1',
+  noteDate: '$today',
+  conflictOf: null,
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+  ...over,
+})
+const NOTE_PAGE_ITEMS = [
+  noteRow({
+    id: 'n1',
+    type: 'normal',
+    title: 'Kickoff call with the whole team about the new website and its launch plan',
+    projectId: '$project',
+    body: '# Agenda\n\nWe agreed on the budget and on a very long line that does not fit on a phone: https://example.com/a/very/long/address/that/goes/on/and/on\n\n- one\n- two',
+  }),
+  noteRow({
+    id: 'n2',
+    type: 'encrypted',
+    title: 'Passwords for the hosting account of the agency',
+    body: '{}',
+  }),
+  noteRow({
+    id: 'n3',
+    type: 'normal',
+    title: 'Kickoff call',
+    body: 'My version',
+    conflictOf: 'n1',
+  }),
+  noteRow({ id: 'n4', type: 'drawing', title: 'A note from a newer app', body: '' }),
+]
+
+/** Makes an encrypted note in the new-note dialog; its page opens with the note unlocked. */
+const MAKE_ENCRYPTED_NOTE = [
+  { wait: 800 },
+  { click: '[data-test="notes-new"]' },
+  { waitFor: '[data-test="new-note-modal"]' },
+  { click: 'input[value="encrypted"]' },
+  { fill: '[data-test="note-title"]', value: 'Passwords for the hosting account of the agency' },
+  { fill: '[data-test="note-password"]', value: 'correct horse' },
+  { fill: '[data-test="note-password-repeat"]', value: 'correct horse' },
+  { click: '[data-test="note-create"]' },
+  { waitFor: '[data-test="note-lock"]' },
 ]
 
 const SHARE = 'ClientShareCard.vue'
@@ -424,6 +475,267 @@ export const STATES = [
     route: '/',
     set: [{ target: 'index.vue', key: 'showTaskModal', value: true }],
     reset: [{ target: 'index.vue', key: 'showTaskModal', value: false }],
+  },
+  {
+    // a client's page on its "Notes" pill: every note of the client, a normal
+    // card with a long title and line, an encrypted one
+    name: 'tasks: with notes',
+    route: '/',
+    set: [
+      { wait: 800 },
+      { target: 'store:view', key: 'pageTab', value: 'notes' },
+      {
+        target: 'store:notes',
+        key: 'items',
+        value: [
+          noteRow({
+            id: 'n1',
+            type: 'normal',
+            clientId: '$client',
+            title: 'Kickoff call with the whole team about the new website and its launch plan',
+            body: '# Agenda\n\nWe agreed on the budget and on a very long line that does not fit on a phone.\n\n- one\n- two',
+          }),
+          noteRow({
+            id: 'n2',
+            type: 'encrypted',
+            clientId: '$client',
+            title: 'Passwords for the hosting account of the agency',
+            body: '{}',
+          }),
+          ...['n3', 'n4', 'n5', 'n6', 'n7'].map((id) =>
+            noteRow({ id, type: 'normal', clientId: '$client', title: `Note ${id}`, body: 'Text' }),
+          ),
+        ],
+      },
+    ],
+    reset: [
+      { target: 'store:notes', key: 'items', value: [] },
+      { target: 'store:view', key: 'pageTab', value: 'tasks' },
+    ],
+  },
+  {
+    // the new-note dialog as the new-task one: pills, title, text, and the
+    // type beside Create at the bottom
+    name: 'notes: new note',
+    route: '/notes',
+    set: [
+      { wait: 800 },
+      { target: 'store:ui', key: 'newNoteOpen', value: true },
+      { waitFor: '[data-test="new-note-modal"]' },
+      {
+        fill: '[data-test="note-title"]',
+        value: 'Kickoff call with the whole team about the launch',
+      },
+      {
+        fill: '[data-test="note-text"]',
+        value: 'Agenda\n- budget\n- a very long line that does not fit on a phone at all',
+      },
+    ],
+    reset: [{ target: 'store:ui', key: 'newNoteOpen', value: false }],
+  },
+  {
+    // the same, encrypted: the password twice above the footer, not matching yet
+    name: 'notes: new encrypted note',
+    route: '/notes',
+    set: [
+      { wait: 800 },
+      { target: 'store:ui', key: 'newNoteOpen', value: true },
+      { waitFor: '[data-test="new-note-modal"]' },
+      { click: 'input[value="encrypted"]' },
+      { fill: '[data-test="note-password"]', value: 'correct horse' },
+      { fill: '[data-test="note-password-repeat"]', value: 'correct horsX' },
+    ],
+    reset: [{ target: 'store:ui', key: 'newNoteOpen', value: false }],
+  },
+  {
+    // the notes page with a card of each look: normal, encrypted, a second version
+    name: 'notes: cards',
+    route: '/notes',
+    set: [
+      { wait: 800 },
+      {
+        target: 'store:notes',
+        key: 'items',
+        value: [
+          {
+            id: 'n1',
+            workspaceId: '$workspace',
+            clientId: null,
+            projectId: null,
+            type: 'normal',
+            title: 'Kickoff call with the whole team about the new website and its launch plan',
+            body: '# Agenda\n\nWe agreed on the budget and on a very long line that does not fit on a phone.\n\n- one\n- two',
+            bodyRev: 'r1',
+            noteDate: '$today',
+            conflictOf: null,
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z',
+          },
+          {
+            id: 'n2',
+            workspaceId: '$workspace',
+            clientId: null,
+            projectId: '$project',
+            type: 'encrypted',
+            title: 'Passwords for the hosting account',
+            body: '{}',
+            bodyRev: 'r1',
+            noteDate: '$today',
+            conflictOf: 'n1',
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z',
+          },
+          {
+            id: 'n3',
+            workspaceId: '$workspace',
+            clientId: null,
+            projectId: null,
+            type: 'drawing',
+            title: 'A note from a newer app',
+            body: '',
+            bodyRev: 'r1',
+            noteDate: '$today',
+            conflictOf: null,
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z',
+          },
+        ],
+      },
+    ],
+    reset: [{ target: 'store:notes', key: 'items', value: [] }],
+  },
+  {
+    // a note's own page: a normal note, open, with a long title and a long line
+    name: 'note: open',
+    route: '/notes/n1',
+    set: [{ wait: 800 }, { target: 'store:notes', key: 'items', value: NOTE_PAGE_ITEMS }],
+    reset: [{ target: 'store:notes', key: 'items', value: [] }],
+  },
+  {
+    // the same with the source and its toolbar showing
+    name: 'note: open, editing',
+    route: '/notes/n1',
+    set: [
+      { wait: 800 },
+      { target: 'store:notes', key: 'items', value: NOTE_PAGE_ITEMS },
+      { wait: 300 },
+      { target: 'MarkdownEditor.vue', key: 'editing', value: true },
+    ],
+    reset: [{ target: 'store:notes', key: 'items', value: [] }],
+  },
+  {
+    // editing a normal note the way a person starts: a click on its text puts
+    // the caret in a line, so "To-do from this line" is enabled in the toolbar
+    // (run with --locale de-DE for "To-do aus dieser Zeile")
+    name: 'note: open, editing a line',
+    route: '/notes/n1',
+    set: [
+      { wait: 800 },
+      { target: 'store:notes', key: 'items', value: NOTE_PAGE_ITEMS },
+      { wait: 300 },
+      { click: '[data-test="md-view"] h1' },
+      { waitFor: '[data-test="md-tool-todo"]:not([disabled])' },
+    ],
+    reset: [{ target: 'store:notes', key: 'items', value: [] }],
+  },
+  {
+    // an encrypted note, locked: title, day, place and the password form
+    name: 'note: locked',
+    route: '/notes/n2',
+    set: [{ wait: 800 }, { target: 'store:notes', key: 'items', value: NOTE_PAGE_ITEMS }],
+    reset: [{ target: 'store:notes', key: 'items', value: [] }],
+  },
+  {
+    // the message after a failed attempt (the wrong-password message has the same box)
+    name: 'note: locked, problem',
+    route: '/notes/n2',
+    set: [
+      { wait: 800 },
+      { target: 'store:notes', key: 'items', value: NOTE_PAGE_ITEMS },
+      { wait: 300 },
+      { target: 'NoteUnlockForm.vue', key: 'failed', value: true },
+    ],
+    reset: [{ target: 'store:notes', key: 'items', value: [] }],
+  },
+  {
+    // a second version of note n1, and a note of a type this app does not know
+    name: 'note: second version',
+    route: '/notes/n3',
+    set: [{ wait: 800 }, { target: 'store:notes', key: 'items', value: NOTE_PAGE_ITEMS }],
+    reset: [{ target: 'store:notes', key: 'items', value: [] }],
+  },
+  {
+    name: 'note: unknown type',
+    route: '/notes/n4',
+    set: [{ wait: 800 }, { target: 'store:notes', key: 'items', value: NOTE_PAGE_ITEMS }],
+    reset: [{ target: 'store:notes', key: 'items', value: [] }],
+  },
+  {
+    name: 'note: not found',
+    route: '/notes/nothing-here',
+    set: [{ wait: 800 }],
+    reset: [],
+  },
+  {
+    // typed text on n1, then another device's text arrives: the "changed
+    // elsewhere" message. The 2 s save would reload the demo store, so the
+    // screenshot has to come before it.
+    name: 'note: changed elsewhere',
+    route: '/notes/n1',
+    set: [
+      { wait: 800 },
+      { target: 'store:notes', key: 'items', value: NOTE_PAGE_ITEMS },
+      { wait: 300 },
+      { target: 'MarkdownEditor.vue', key: 'value', value: 'My version, typed on this phone' },
+      {
+        target: 'store:notes',
+        key: 'items',
+        value: [
+          { ...NOTE_PAGE_ITEMS[0], body: 'Their version', bodyRev: 'r2' },
+          ...NOTE_PAGE_ITEMS.slice(1),
+        ],
+      },
+    ],
+    reset: [{ target: 'store:notes', key: 'items', value: [] }],
+  },
+  {
+    // An open encrypted note is reached the way a person does: the new-note
+    // dialog makes it with a password and hands its key to the page.
+    name: 'note: open, encrypted',
+    route: '/notes',
+    set: [...MAKE_ENCRYPTED_NOTE, { waitFor: '[data-test="note-lock"]' }],
+    reset: [],
+  },
+  {
+    name: 'note: change password',
+    route: '/notes',
+    set: [
+      ...MAKE_ENCRYPTED_NOTE,
+      { click: '[data-test="note-change-password"]' },
+      { waitFor: '[data-test="change-password-modal"]' },
+      { fill: '[data-test="note-password"]', value: 'another password' },
+      { fill: '[data-test="note-password-repeat"]', value: 'another passwor' },
+    ],
+    reset: [],
+  },
+  {
+    name: 'new note',
+    route: '/notes',
+    set: [{ target: 'store:ui', key: 'newNoteOpen', value: true }],
+    reset: [{ target: 'store:ui', key: 'newNoteOpen', value: false }],
+  },
+  {
+    // the encrypted choice: two password fields, the mismatch and the warning
+    name: 'new note, encrypted',
+    route: '/notes',
+    set: [
+      { target: 'store:ui', key: 'newNoteOpen', value: true },
+      { wait: 300 },
+      { target: 'NewNoteModal.vue', key: 'type', value: 'encrypted' },
+      { target: 'NewNoteModal.vue', key: 'password', value: 'correct horse' },
+      { target: 'NewNoteModal.vue', key: 'repeat', value: 'correct hors' },
+    ],
+    reset: [{ target: 'store:ui', key: 'newNoteOpen', value: false }],
   },
   {
     name: 'day tasks',

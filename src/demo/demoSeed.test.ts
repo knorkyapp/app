@@ -2,7 +2,8 @@
 import { describe, it, expect } from 'vitest'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { seedDemo } from './demoSeed'
-import { DEMO } from './demoData'
+import { DEMO, DEMO_NOTE_PASSWORD } from './demoData'
+import { openNote, WrongNotePassword } from '@/notes/crypto/noteCipher'
 import { priceOf } from '@/config/modelPrices'
 import type { Repository } from '@/storage/Repository'
 
@@ -150,5 +151,25 @@ describe('seedDemo', () => {
     expect(tasks.filter((t) => t.done)).toHaveLength(1)
     const entries = await Promise.all(tasks.map((t) => repo.listEntriesByTask(t.id)))
     expect(entries.flat()).toEqual([])
+  })
+
+  it('has a normal note with a list and an encrypted one that opens with its demo password', async () => {
+    const repo = createMemoryAdapter()
+
+    await seedDemo(repo, NOW)
+
+    const notes = await repo.listNotes()
+    expect(notes.map((n) => n.type).sort()).toEqual(['encrypted', 'normal'])
+    const normal = notes.find((n) => n.type === 'normal')!
+    expect(normal.body).toMatch(/^- /m)
+    expect(normal.projectId).not.toBeNull()
+    const sealed = notes.find((n) => n.type === 'encrypted')!
+    expect(sealed.clientId).not.toBeNull()
+    expect(sealed.body).not.toContain('stadtwerke-nord.example')
+    const opened = await openNote(DEMO_NOTE_PASSWORD, sealed.body)
+    expect(opened.text).toContain('stadtwerke-nord.example')
+    await expect(openNote('not the password', sealed.body)).rejects.toBeInstanceOf(
+      WrongNotePassword,
+    )
   })
 })

@@ -5,6 +5,7 @@ import { ref } from 'vue'
 import { getRepository } from '@/storage'
 import type { Workspace, NewWorkspace } from '@/domain/types'
 import { i18n } from '@/i18n'
+import { useNotesStore } from '@/stores/notes'
 
 export const useWorkspacesStore = defineStore('workspaces', () => {
   const items = ref<Workspace[]>([]) // active only
@@ -99,7 +100,9 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
     try {
       const repo = await getRepository()
       await repo.deleteWorkspace(id)
-      await Promise.all([load(), loadAll()])
+      const notes = useNotesStore()
+      // the workspace's notes went with it; read them only if they were read before
+      await Promise.all([load(), loadAll(), notes.loaded ? notes.load() : undefined])
     } catch (e) {
       error.value = (e as Error).message
       throw e
