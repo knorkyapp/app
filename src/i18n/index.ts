@@ -2674,7 +2674,8 @@ const de: typeof en = {
     newSubtitle: 'Lege Name, Farbe und Abrechnungsdetails für den neuen Kunden fest.',
     archiveHint:
       'Diesen Kunden aus der Seitenleiste ausblenden. Laufende Timer stoppen. Später wiederherstellbar.',
-    deleteHint: 'Diesen Kunden und alle Projekte, Aufgaben, Notizen und Zeiten dauerhaft entfernen.',
+    deleteHint:
+      'Diesen Kunden und alle Projekte, Aufgaben, Notizen und Zeiten dauerhaft entfernen.',
     goalSection: 'Arbeitszeit-Ziele',
     goalAdd: 'Ziel hinzufügen',
     goalNamePlaceholder: 'Name',

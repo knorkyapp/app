@@ -1,7 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { effectScope, nextTick, ref, type EffectScope } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
-import { NOTE_TITLE_MAX, type Note } from '@/domain/notes'
+import { NOTE_TITLE_MAX, type Note, type NotePatch } from '@/domain/notes'
 import { useNotesStore } from '@/stores/notes'
 import { flushAllNotes } from '@/notes/pendingBodies'
 import { useNoteMeta } from './useNoteMeta'
@@ -25,13 +25,11 @@ function makeNote(title: string): Note {
 
 describe('a note’s title', () => {
   let scope: EffectScope
-  let update: ReturnType<typeof vi.fn>
+  let update: Mock<(id: string, patch: NotePatch) => Promise<Note>>
   const note = ref(makeNote('Old'))
 
   function start() {
-    return scope.run(() =>
-      useNoteMeta(note, { clients: ref([]), projects: ref([]) }),
-    )!
+    return scope.run(() => useNoteMeta(note, { clients: ref([]), projects: ref([]) }))!
   }
 
   beforeEach(() => {

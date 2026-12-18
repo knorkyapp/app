@@ -1,7 +1,12 @@
 import { onScopeDispose } from 'vue'
 import { isTauri } from '@/storage'
 import { createLogger } from '@/utils/log'
-import { flushAllNotes, handOverOpenNotes, noteSaveRunning, waitingNoteCount } from './pendingBodies'
+import {
+  flushAllNotes,
+  handOverOpenNotes,
+  noteSaveRunning,
+  waitingNoteCount,
+} from './pendingBodies'
 
 /** The longest a quit or a sign-out waits for the notes; the desktop shell waits as long. */
 export const NOTE_QUIT_WAIT_MS = 3_000
