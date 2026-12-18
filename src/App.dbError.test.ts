@@ -9,6 +9,7 @@ import App from './App.vue'
 const message = 'This database is at schema version 9, but this build understands version 1.'
 const dbPath = 'C:\\Users\\someone\\AppData\\Roaming\\app\\data.db'
 let reported: string | null = message
+let ahead: { fileVersion: number; buildVersion: number } | null = null
 /** The web app: no Tauri, so every backend call fails this way. */
 let noBackend = false
 
@@ -17,6 +18,8 @@ vi.mock('@tauri-apps/api/core', () => ({
     if (noBackend) throw new TypeError("Cannot read properties of undefined (reading 'invoke')")
     if (cmd === 'db_error') return reported
     if (cmd === 'get_db_path') return dbPath
+    if (cmd === 'db_schema_ahead') return ahead
+    if (cmd === 'db_move_result') return null
     throw new Error(`unexpected command: ${cmd}`)
   }),
 }))
@@ -32,6 +35,7 @@ describe('App database error screen', () => {
     setActivePinia(createPinia())
     __setRepository(createMemoryAdapter())
     reported = message
+    ahead = null
     noBackend = false
   })
 
@@ -84,5 +88,29 @@ describe('App database error screen', () => {
       expect.anything(),
     )
     logged.mockRestore()
+  })
+
+  it('offers the ways out when a newer version wrote the file', async () => {
+    ahead = { fileVersion: 19, buildVersion: 18 }
+
+    const wrapper = mount(App, { global: { plugins: [router] } })
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="newer-db"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('schema 19; this version knows 18')
+    expect(wrapper.find('[data-test="newer-db-update"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="newer-db-set-aside"]').exists()).toBe(true)
+  })
+
+  it('shows the app and says so when a newer version allowed opening the file as it is', async () => {
+    reported = null
+    ahead = { fileVersion: 20, buildVersion: 19 }
+
+    const wrapper = mount(App, { global: { plugins: [router] }, attachTo: document.body })
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="app-shell"]').exists()).toBe(true)
+    expect(document.body.textContent).toContain('A newer version of')
+    wrapper.unmount()
   })
 })

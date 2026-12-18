@@ -66,6 +66,37 @@ pub fn move_db_file(current: &Path, new: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// The name `set_aside` gives a file a newer build wrote: beside it, named
+/// for its schema version and the time, e.g. `knorky-schema-v19-20261218-141500.db`.
+pub(super) fn set_aside_name(path: &Path, file_version: i64, at: &str) -> PathBuf {
+    let stem = path
+        .file_stem()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_default();
+    let name = match path.extension() {
+        Some(ext) => format!(
+            "{stem}-schema-v{file_version}-{at}.{}",
+            ext.to_string_lossy()
+        ),
+        None => format!("{stem}-schema-v{file_version}-{at}"),
+    };
+    path.with_file_name(name)
+}
+
+/// Move a database file a newer build wrote out of the way, with its
+/// sidecars, so the next launch starts with an empty one. Nothing is deleted:
+/// the file keeps its data beside the old name, for the newer version to open
+/// or for a backup. Returns where it went.
+pub fn set_aside(path: &Path, file_version: i64) -> Result<PathBuf, String> {
+    let at = chrono::Local::now().format("%Y%m%d-%H%M%S").to_string();
+    let target = set_aside_name(path, file_version, &at);
+    if db_target_is_taken(&target) {
+        return Err(format!("{} already exists.", target.display()));
+    }
+    move_db_file(path, &target)?;
+    Ok(target)
+}
+
 /// Why `relocate` could not open the database at `new_path`, and — critically
 /// — where the file actually is as a result.
 #[derive(Debug, Clone)]

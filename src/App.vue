@@ -79,7 +79,7 @@ const plan = usePlanStore()
 const sync = useSyncStore()
 const updates = useUpdateStore()
 
-const { dbError, dbPath, dbMoveResult } = useDatabaseStatus()
+const { dbError, dbPath, dbMoveResult, schemaAhead } = useDatabaseStatus()
 // Before the heartbeat below: it reads the previous session's last beat.
 const timePrompt = useTimePrompt()
 const { prompt } = timePrompt
@@ -183,7 +183,13 @@ onMounted(async () => {
 <template>
   <!-- one provider for every tooltip: they share its delay (AppTooltip) -->
   <TooltipProvider :delay-duration="TOOLTIP_DELAY">
-    <DbErrorScreen v-if="dbError" :message="dbError" :path="dbPath" :move-result="dbMoveResult" />
+    <DbErrorScreen
+      v-if="dbError"
+      :message="dbError"
+      :path="dbPath"
+      :move-result="dbMoveResult"
+      :ahead="schemaAhead"
+    />
     <!-- `dbError === undefined` is "not answered yet" and renders neither branch:
        mounting the shell before the answer arrives lets its children write. -->
     <div

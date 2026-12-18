@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import NewerDatabaseActions from '@/components/NewerDatabaseActions.vue'
 import type { DbMoveResultView } from '@/composables/useDatabaseStatus'
+import type { SchemaAhead } from '@/composables/useNewerDatabase'
 
 // Replaces the shell entirely (never sits beside it): the stand-in database
 // the backend mounts on a failed open is never meant to be written to, and an
@@ -8,6 +10,8 @@ defineProps<{
   message: string
   path: string
   moveResult: DbMoveResultView | null
+  /** Set when a newer version wrote the file: then the screen offers ways out. */
+  ahead?: SchemaAhead | null
 }>()
 </script>
 
@@ -15,7 +19,8 @@ defineProps<{
   <div class="db-error" role="alert">
     <h1>{{ $t('dbError.title') }}</h1>
     <p class="db-error__message">{{ message }}</p>
-    <p>{{ $t('dbError.hint') }}</p>
+    <NewerDatabaseActions v-if="ahead" :ahead="ahead" />
+    <p v-else>{{ $t('dbError.hint') }}</p>
     <p v-if="path" class="db-error__path">
       <span>{{ $t('dbError.path') }}</span>
       <code>{{ path }}</code>
