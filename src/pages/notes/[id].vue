@@ -242,10 +242,13 @@ async function remove(): Promise<void> {
   background: var(--surface-hover);
   font-size: 0.875rem;
 }
-/* the text is what the page is for: room to write without growing first */
+/* the text is what the page is for: room to write without growing first.
+   The editor's recessed fill is the page's own colour here, so the text
+   sits on a card of its own. */
 .body :deep(.md-rest),
 .body :deep(.md-box) {
   min-height: 16rem;
+  background: var(--surface);
 }
 .body :deep(.md-input) {
   min-height: calc(16rem - 2px - var(--md-toolbar-h));
