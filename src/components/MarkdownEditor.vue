@@ -15,6 +15,8 @@ import {
 } from '@lucide/vue'
 import MarkdownView from '@/components/MarkdownView.vue'
 import { autoGrow, vFocusEnd } from '@/utils/textarea'
+import { ariaKeyShortcut, formatBindingText } from '@/keymap/format'
+import { isMacPlatform } from '@/keymap/stroke'
 import { useCaretLine } from '@/composables/useCaretLine'
 import { lineAsTask } from '@/notes/noteLine'
 import {
@@ -65,6 +67,10 @@ const props = defineProps<{
 const emit = defineEmits<{ save: []; todo: [title: string] }>()
 
 const { t } = useI18n()
+// The to-do key: Ctrl+Shift+Enter, and on a Mac ⌘⇧Enter (either key works).
+const isMac = isMacPlatform()
+const todoKeys = isMac ? formatBindingText('mod-shift-enter', true) : t('notes.todoFromLineKeys')
+const todoAria = ariaKeyShortcut('mod-shift-enter', isMac) ?? undefined
 
 const editing = ref(false)
 const area = ref<HTMLTextAreaElement | null>(null)
@@ -262,8 +268,8 @@ function onKeydown(event: KeyboardEvent) {
           variant="plain"
           class="md-tool md-todo"
           :disabled="caretLine === ''"
-          :title="t('notes.todoFromLineHint')"
-          aria-keyshortcuts="Control+Shift+Enter"
+          :title="t('notes.todoFromLineHint', { keys: todoKeys })"
+          :aria-keyshortcuts="todoAria"
           data-test="md-tool-todo"
           @mousedown.prevent
           @click="todoFromCaret()"

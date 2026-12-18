@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import MarkdownEditor from './MarkdownEditor.vue'
 
@@ -269,6 +269,17 @@ describe('MarkdownEditor: a to-do from the caret line', () => {
     const button = wrapper.find('[data-test="md-tool-todo"]')
     expect(button.attributes('aria-keyshortcuts')).toBe('Control+Shift+Enter')
     expect(button.attributes('title')).toContain('Ctrl+Shift+Enter')
+  })
+
+  it('names ⌘⇧Enter on a Mac, and says Meta for assistive technology', async () => {
+    const platform = vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel')
+    const { wrapper } = mountTodo('one')
+    await edit(wrapper)
+    const button = wrapper.find('[data-test="md-tool-todo"]')
+    expect(button.attributes('aria-keyshortcuts')).toBe('Shift+Meta+Enter')
+    expect(button.attributes('title')).toContain('⌘⇧Enter')
+    expect(button.attributes('title')).not.toContain('Ctrl')
+    platform.mockRestore()
   })
 
   it('has a key for it, Ctrl+Shift+Enter, which keeps the editor open', async () => {
