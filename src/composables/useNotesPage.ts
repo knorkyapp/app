@@ -71,8 +71,6 @@ export function useNotesPage() {
         : scoped.value
     return place.filter((n) => inWorkspace(n) && noteMatches(n, query.value))
   })
-  /** The search skips the text of these, so the page says so. */
-  const hasEncrypted = computed(() => scoped.value.some((n) => n.type === 'encrypted'))
 
   /** The project's name, else the client's: where the note hangs, as a card says it. */
   function contextOf(note: Note): string {
@@ -92,7 +90,6 @@ export function useNotesPage() {
     defaultWorkspaceId,
     scoped,
     visible,
-    hasEncrypted,
     contextOf,
   }
 }

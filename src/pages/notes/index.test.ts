@@ -167,29 +167,13 @@ describe('Notes page', () => {
     expect(titles(m.wrapper)).toEqual(['Vault'])
   })
 
-  it('tells that encrypted notes are searched by title only, when there are some', async () => {
+  it('says nothing about how encrypted notes are searched', async () => {
     const m = await mountPage()
     wrapper = m.wrapper
-    expect(m.wrapper.get('[data-test="notes-search-hint"]').text()).toBe(
-      'Encrypted notes are searched by title only.',
-    )
-    useViewStore().selectWorkspace(m.w.home.id)
-    await flushPromises()
-    expect(m.wrapper.find('[data-test="notes-search-hint"]').exists()).toBe(false)
-  })
-
-  it('ties the search hint to the search field while it is shown', async () => {
-    const m = await mountPage()
-    wrapper = m.wrapper
-    const hint = m.wrapper.get('[data-test="notes-search-hint"]')
+    expect(m.wrapper.text()).not.toContain('searched by title only')
     expect(m.wrapper.get('[data-test="notes-search"]').attributes('aria-describedby')).toBe(
-      hint.attributes('id'),
+      undefined,
     )
-    useViewStore().selectWorkspace(m.w.home.id)
-    await flushPromises()
-    expect(
-      m.wrapper.get('[data-test="notes-search"]').attributes('aria-describedby'),
-    ).toBeUndefined()
   })
 
   it('filters by client, with the notes of its projects, and by project', async () => {
@@ -264,9 +248,7 @@ describe('Notes page', () => {
     const m = await mountPage()
     wrapper = m.wrapper
     expect(m.wrapper.get('h1').text()).toBe('Notizen')
-    expect(m.wrapper.get('[data-test="notes-search-hint"]').text()).toBe(
-      'Verschlüsselte Notizen werden nur nach dem Titel durchsucht.',
-    )
+    expect(m.wrapper.get('[data-test="notes-new"]').text()).toBe('Neue Notiz')
   })
 
   it('has nothing axe finds wrong', async () => {
