@@ -20,6 +20,11 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # The other half of the '@tauri-apps/api' rule above: the two minor
+      # versions move together, by hand.
+      - dependency-name: tauri
+        update-types: [version-update:semver-minor]
 
   - package-ecosystem: cargo
     directory: /server

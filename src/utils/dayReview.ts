@@ -1,4 +1,5 @@
-import type { DateRange, TimeEntry } from '@/domain/types'
+import type { AgentWork, DateRange, TimeEntry } from '@/domain/types'
+import { byAgent, sumAgentWork, type AgentTotals } from '@/utils/agentWork'
 import { isDueDate, localDay } from '@/utils/dueDate'
 
 // The day review: what was tracked on one local day, one row per task.
@@ -76,4 +77,59 @@ export function summarizeDay(
 /** The time of every row together. */
 export function dayTotalMs(rows: readonly DayTaskRow[]): number {
   return rows.reduce((sum, row) => sum + row.totalMs, 0)
+}
+
+/**
+ * The colours that tell the day's tasks apart, in the bar and beside each
+ * row: the most-worked task gets the first. Mid-tone, so they read on a light
+ * and a dark background alike; past the last, they start over.
+ */
+export const TASK_COLORS = [
+  '#3b82f6',
+  '#f59e0b',
+  '#10b981',
+  '#ef4444',
+  '#8b5cf6',
+  '#06b6d4',
+  '#ec4899',
+  '#84cc16',
+  '#f97316',
+  '#6366f1',
+] as const
+
+/** The colour of the row at `index` in the day's order. */
+export function taskColor(index: number): string {
+  return TASK_COLORS[index % TASK_COLORS.length]
+}
+
+/** The coding agents' work on one task (or none) on the day under review. */
+export interface DayAgentGroup {
+  /** null: work recorded without a task. */
+  taskId: string | null
+  totals: AgentTotals
+  /** Each agent's share, the most time first. */
+  agents: { agent: string; totals: AgentTotals }[]
+}
+
+/**
+ * The day's agent work as one group per task, the most agent time first;
+ * the work without a task comes last.
+ */
+export function groupAgentWorkByTask(rows: readonly AgentWork[]): DayAgentGroup[] {
+  const byTask = new Map<string | null, AgentWork[]>()
+  for (const row of rows) byTask.set(row.taskId, [...(byTask.get(row.taskId) ?? []), row])
+  return [...byTask]
+    .map(([taskId, list]) => ({
+      taskId,
+      totals: sumAgentWork(list),
+      agents: [...byAgent(list)]
+        .map(([agent, totals]) => ({ agent, totals }))
+        .sort((a, b) => b.totals.workMs - a.totals.workMs || a.agent.localeCompare(b.agent)),
+    }))
+    .sort(
+      (a, b) =>
+        Number(a.taskId === null) - Number(b.taskId === null) ||
+        b.totals.workMs - a.totals.workMs ||
+        (a.taskId ?? '').localeCompare(b.taskId ?? ''),
+    )
 }
