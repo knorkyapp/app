@@ -9,10 +9,10 @@ use super::auth::RestUser;
 use super::error::RestError;
 use super::extract::Query;
 use crate::ops::args::{
-    DayLogArgs, EarningsArgs, GetTask, GoalProgressArgs, ListClients, ListProjects, ListTags,
-    ListTasks, TotalsArgs,
+    DayLogArgs, EarningsArgs, GetNote, GetTask, GoalProgressArgs, ListClients, ListNotes,
+    ListProjects, ListTags, ListTasks, TotalsArgs,
 };
-use crate::ops::{catalog, clock, daylog, earnings, goals, lists, tags, timers, totals};
+use crate::ops::{catalog, clock, daylog, earnings, goals, lists, notes, tags, timers, totals};
 use crate::AppState;
 
 type Answer = Result<Json<Value>, RestError>;
@@ -123,5 +123,25 @@ pub async fn day_log(
 ) -> Answer {
     Ok(Json(
         daylog::log(&state.pool, &user, &args, clock::now()).await?,
+    ))
+}
+
+/// `list_notes`.
+pub async fn notes(
+    State(state): State<AppState>,
+    Extension(RestUser(user)): Extension<RestUser>,
+    Query(args): Query<ListNotes>,
+) -> Answer {
+    Ok(Json(notes::list(&state.pool, &user, args).await?))
+}
+
+/// `get_note`: the note's id comes from the path.
+pub async fn note(
+    State(state): State<AppState>,
+    Extension(RestUser(user)): Extension<RestUser>,
+    Path(note_id): Path<String>,
+) -> Answer {
+    Ok(Json(
+        notes::get(&state.pool, &user, GetNote { note_id }).await?,
     ))
 }

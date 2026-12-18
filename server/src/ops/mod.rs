@@ -1,5 +1,5 @@
 //! The operations the MCP tools (and the REST API) run on a user's data:
-//! reads, the timer, break, task, entry and working-day writes, a coding
+//! reads, the timer, break, task, entry, note and working-day writes, a coding
 //! agent's work reports, and the banker. Knows nothing of MCP or REST; both
 //! call it.
 
@@ -21,6 +21,7 @@ pub mod goals;
 pub mod guest;
 pub mod limits;
 pub mod lists;
+pub mod notes;
 pub mod projects;
 pub mod reads;
 pub mod tags;

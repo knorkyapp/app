@@ -212,6 +212,72 @@ pub fn routes() -> Vec<Route> {
         },
         Route {
             method: "GET",
+            path: "/notes",
+            tools: &["list_notes"],
+            summary: "List the notes, newest day first, without their text, optionally of one client or project, in a day range, or containing some text (an encrypted note's title only).",
+            answer: "The notes: id, title, type, encrypted, note_date, client, project.",
+            input: Input::Query(schema::<ListNotes>),
+            example: || {
+                json!([{"id": "n1", "title": "Call with Acme", "type": "normal", "encrypted": false, "note_date": "2026-12-18",
+                        "workspace_id": "w1", "client_id": "c1", "client": "Acme", "project_id": null, "project": null,
+                        "conflict_of": null, "created_at": "2026-12-18T09:00:00.000Z", "updated_at": "2026-12-18T09:30:00.000Z"}])
+            },
+            handler: || get(reads::notes),
+        },
+        Route {
+            method: "POST",
+            path: "/notes",
+            tools: &["create_note"],
+            summary: "Create a normal note: a title, its Markdown text and the day it is about, optionally on a client or a project. An encrypted note can only be made in the app.",
+            answer: "The new note with its text.",
+            input: Input::Body(schema::<CreateNote>),
+            example: || {
+                json!({"note": {"id": "n1", "title": "Call with Acme", "type": "normal", "encrypted": false, "note_date": "2026-12-18",
+                        "workspace_id": "w1", "client_id": "c1", "client": "Acme", "project_id": null, "project": null,
+                        "conflict_of": null, "created_at": "2026-12-18T09:00:00.000Z", "updated_at": "2026-12-18T09:30:00.000Z", "text": "Agreed: launch on Monday.", "text_rev": "4f1c…"}})
+            },
+            handler: || post(writes::create_note),
+        },
+        Route {
+            method: "GET",
+            path: "/notes/{note_id}",
+            tools: &["get_note"],
+            summary: "One note as GET /notes lists it, with its Markdown text. An encrypted note's text is null: only the user's devices hold its password.",
+            answer: "The note with its text, or for an encrypted note text null and why_no_text.",
+            input: Input::Nothing,
+            example: || {
+                json!({"note": {"id": "n1", "title": "Call with Acme", "type": "normal", "encrypted": false, "note_date": "2026-12-18",
+                        "workspace_id": "w1", "client_id": "c1", "client": "Acme", "project_id": null, "project": null,
+                        "conflict_of": null, "created_at": "2026-12-18T09:00:00.000Z", "updated_at": "2026-12-18T09:30:00.000Z", "text": "Agreed: launch on Monday.", "text_rev": "4f1c…"}})
+            },
+            handler: || get(reads::note),
+        },
+        Route {
+            method: "PATCH",
+            path: "/notes/{note_id}",
+            tools: &["update_note"],
+            summary: "Change a note's title, text, day or place. New text needs base_rev, the text_rev GET /notes/{note_id} answered, and is refused when the text changed since. A client clears its project and a project its client; null takes it off one. An encrypted note's text is refused.",
+            answer: "The note as it is now, with its text.",
+            input: Input::Body(schema::<UpdateNote>),
+            example: || {
+                json!({"note": {"id": "n1", "title": "Call with Acme", "type": "normal", "encrypted": false, "note_date": "2026-12-18",
+                        "workspace_id": "w1", "client_id": "c1", "client": "Acme", "project_id": null, "project": null,
+                        "conflict_of": null, "created_at": "2026-12-18T09:00:00.000Z", "updated_at": "2026-12-18T09:30:00.000Z", "text": "Agreed: launch on Tuesday.", "text_rev": "9b2e…"}})
+            },
+            handler: || patch(writes::update_note),
+        },
+        Route {
+            method: "DELETE",
+            path: "/notes/{note_id}",
+            tools: &["delete_note"],
+            summary: "Delete a note for good, in every app. An encrypted note is refused: it can only be deleted in the app.",
+            answer: "The id of the note that was deleted.",
+            input: Input::Query(schema::<DeleteNote>),
+            example: || json!({"deleted": {"id": "n1"}}),
+            handler: || delete(writes::delete_note),
+        },
+        Route {
+            method: "GET",
             path: "/timers",
             tools: &["get_running_timers"],
             summary: "What runs now: each running timer and who started it (\"app\", \"api\" or \"ai_assistant\"), and the running break.",

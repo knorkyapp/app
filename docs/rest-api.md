@@ -1,7 +1,7 @@
 # The REST API
 
 Scripts, automation tools (Zapier, n8n, a cron job with `curl`) and AI
-assistants can use your clients, tasks, timers and tracked time over plain
+assistants can use your clients, tasks, notes, timers and tracked time over plain
 HTTP: the REST API on the data server, at `https://api.knorky.com/api/v1`
 for the hosted service. It does everything the [AI assistant](ai-assistant.md)
 can, through the same operations: what "start a timer" does is the same
@@ -62,6 +62,11 @@ there. The parameter names and rules are those of the MCP tools.
 | `PUT /tasks/{task_id}/tags/{tag_id}` / `DELETE …` | put a tag on a task / take it off                                                                                                            |
 | `PATCH /tasks/{task_id}`                          | rename (`title`), mark done or open (`done`), set or clear (`null`) the due date (`due_date`), replace the notes (`notes`; `""` clears them) |
 | `DELETE /tasks/{task_id}`                         | delete a task with no tracked time and no running timer                                                                                      |
+| `GET /notes`                                      | notes, newest day first, without their text (`client_id`, `project_id`, `search`, `from`, `to`, `limit`)                                     |
+| `POST /notes`                                     | a new note (`title`, `text`, `note_date`, `client_id` or `project_id`, `workspace_id`); never encrypted                                      |
+| `GET /notes/{note_id}`                            | one note with its text and `text_rev`; an encrypted note's text is `null`                                                                    |
+| `PATCH /notes/{note_id}`                          | change a note (`title`, `text` with `base_rev`, `note_date`, `client_id`, `project_id`); not an encrypted note's text                        |
+| `DELETE /notes/{note_id}`                         | delete a note; an encrypted note is refused                                                                                                  |
 | `GET /timers`                                     | what runs now, and the running break                                                                                                         |
 | `POST /timers`                                    | start a timer (`task_id`, `note`, `mode`: `split`, the default, or `only`)                                                                   |
 | `POST /timers/{task_id}/stop`                     | stop a task's timer (`note`)                                                                                                                 |
