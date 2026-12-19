@@ -40,6 +40,12 @@ export const useViewStore = defineStore('view', () => {
     pageTab.value = 'tasks' // a project pill shows its tasks
   }
 
+  // a project pill on the tasks page: a filter on whichever side is open,
+  // tasks or notes; picked again, it lets go and every project shows
+  function toggleProject(id: string) {
+    selectedProjectId.value = selectedProjectId.value === id ? 'all' : id
+  }
+
   function showTab(tab: 'tasks' | 'notes') {
     pageTab.value = tab
   }
@@ -76,6 +82,7 @@ export const useViewStore = defineStore('view', () => {
     selectWorkspace,
     selectClient,
     selectProject,
+    toggleProject,
     selectLooseProject,
     highlightTask,
     collapsedGroups,

@@ -233,11 +233,10 @@ useTaskListKeys(pageEl)
       <ProjectTabs
         v-model:query="filterQuery"
         :projects="scopedProjects"
-        @edit-project="openEditProject"
         @add-project="openCreateProject"
       />
 
-      <!-- the "Notes" pill: the scope's notes in place of its tasks -->
+      <!-- the switch on notes: the scope's notes in place of its tasks -->
       <NotesSection v-if="view.pageTab === 'notes' && (selectedClient || looseProject)" />
       <!-- nothing picked: a project is all it takes to track time, a client is optional -->
       <div

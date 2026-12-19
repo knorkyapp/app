@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Plus } from '@lucide/vue'
 import type { Note } from '@/domain/notes'
-import { defaultProjectId } from '@/domain/defaultProject'
+import { defaultProjectId, isDefaultProjectId } from '@/domain/defaultProject'
 import { useNotesStore } from '@/stores/notes'
 import { useClientsStore } from '@/stores/clients'
 import { useProjectsStore } from '@/stores/projects'
@@ -14,9 +14,10 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 import NoteGrid from './NoteGrid.vue'
 import NewNoteModal from './NewNoteModal.vue'
 
-// The tasks page's "Notes" tab: every note of the client the sidebar has open,
+// The tasks page's notes side: every note of the client the sidebar has open,
 // its projects' too (each card names its project), or of the project without a
-// client that is open; newest first. "New note" makes one there.
+// client that is open; newest first. A project pill narrows a client's notes to
+// that project's ("No project": the client's own). "New note" makes one there.
 const router = useRouter()
 const { t } = useI18n()
 const notes = useNotesStore()
@@ -39,19 +40,34 @@ onMounted(() =>
 
 const projectId = computed(() => view.selectedLooseProjectId)
 const clientId = computed(() => (projectId.value ? null : view.selectedClientId))
+/** The project pill picked on a client's page, or null for every project. */
+const pickedId = computed(() =>
+  clientId.value && view.selectedProjectId !== 'all' ? view.selectedProjectId : null,
+)
+function inPicked(note: Note): boolean {
+  const id = pickedId.value
+  if (!id) return true
+  if (note.projectId === id) return true
+  // the client's own notes: in its no-project project, or in none at all
+  return isDefaultProjectId(id) && note.projectId === null
+}
 const scoped = computed<Note[]>(() => {
   if (projectId.value) return notes.forProject(projectId.value)
-  return clientId.value ? notes.forClient(clientId.value) : []
+  return clientId.value ? notes.forClient(clientId.value).filter(inPicked) : []
 })
 function contextOf(note: Note): string {
-  if (!note.projectId || projectId.value) return ''
+  if (!note.projectId || projectId.value || pickedId.value) return ''
+  if (isDefaultProjectId(note.projectId)) return '' // the client's own note
   return projects.lookup.get(note.projectId)?.name ?? t('common.unnamedProject')
 }
 
 const creating = ref(false)
 /** A note made on a client's page is the client's own until a project is picked. */
 const presetProjectId = computed(
-  () => projectId.value ?? (clientId.value ? defaultProjectId(clientId.value) : undefined),
+  () =>
+    projectId.value ??
+    pickedId.value ??
+    (clientId.value ? defaultProjectId(clientId.value) : undefined),
 )
 function onCreated(id: string) {
   creating.value = false

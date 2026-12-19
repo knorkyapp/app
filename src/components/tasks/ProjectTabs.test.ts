@@ -3,6 +3,8 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { i18n } from '@/i18n'
 import { useViewStore } from '@/stores/view'
+import { useTasksStore } from '@/stores/tasks'
+import type { Task } from '@/domain/types'
 import type { Project } from '@/domain/types'
 import ProjectTabs from './ProjectTabs.vue'
 
@@ -23,139 +25,87 @@ function project(id: string, name: string): Project {
   }
 }
 
-function mountTabs() {
+function mountTabs(projects = [project('p1', 'Website'), project('p2', 'Garden')]) {
   const pinia = createPinia()
   setActivePinia(pinia)
   const wrapper = mount(ProjectTabs, {
-    props: { projects: [project('p1', 'Website'), project('p2', 'Garden')], query: '' },
+    props: { projects, query: '' },
     global: { plugins: [pinia, i18n] },
   })
-  return { wrapper, view: useViewStore() }
+  return { wrapper, view: useViewStore(), tasks: useTasksStore() }
 }
 
-describe('ProjectTabs', () => {
+/** The client's place for tasks without a project. */
+const noProject = () => project('c1:no-project', 'No project')
+const taskIn = (projectId: string) => ({ id: `t-${projectId}`, projectId }) as unknown as Task
+
+const pills = (w: ReturnType<typeof mountTabs>['wrapper']) => w.findAll('.tab').map((b) => b.text())
+
+describe('ProjectTabs: the switch', () => {
   beforeEach(() => setActivePinia(createPinia()))
 
-  it('project_pill_is_a_pressed_button_and_space_selects_it', async () => {
-    const { wrapper, view } = mountTabs()
-    const pills = wrapper.findAll('.tab')
-    expect(pills.map((p) => p.element.tagName)).toEqual(['BUTTON', 'BUTTON', 'BUTTON'])
-    expect(pills.every((p) => p.attributes('type') === 'button')).toBe(true)
-    expect(pills[0].attributes('aria-pressed')).toBe('true') // All
-    expect(pills[1].attributes('aria-pressed')).toBe('false')
-
-    // a real button turns Space/Enter into a click; the click is what selects
-    await pills[1].trigger('click')
-    expect(view.selectedProjectId).toBe('p1')
-    expect(wrapper.findAll('.tab')[1].attributes('aria-pressed')).toBe('true')
-    expect(wrapper.findAll('.tab')[0].attributes('aria-pressed')).toBe('false')
-  })
-
-  it('a_selected_project_scrolls_itself_and_its_pencil_into_view', async () => {
-    const scrolled: Element[] = []
-    const spy = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(function (
-      this: Element,
-    ) {
-      scrolled.push(this)
-    })
-    try {
-      const { wrapper, view } = mountTabs()
-      view.selectProject('p2')
-      await wrapper.vm.$nextTick()
-      await wrapper.vm.$nextTick()
-      expect(scrolled).toHaveLength(1)
-      expect(scrolled[0].contains(wrapper.find('[data-test="edit-project-p2"]').element)).toBe(true)
-    } finally {
-      spy.mockRestore()
-    }
-  })
-
-  it('the_edit_pencil_is_not_inside_the_pill', async () => {
-    const { wrapper, view } = mountTabs()
-    view.selectProject('p1')
-    await wrapper.vm.$nextTick()
-    const pencil = wrapper.find('[data-test="edit-project-p1"]')
-    expect(pencil.exists()).toBe(true)
-    expect(pencil.element.closest('.tab')).toBeNull()
-    expect(pencil.attributes('aria-label')).toBe('Edit project Website')
-    // right after the active pill
-    expect(wrapper.findAll('.tab')[1].element.nextElementSibling).toBe(pencil.element)
-
-    await pencil.trigger('click')
-    expect(wrapper.emitted('edit-project')?.[0]).toEqual([project('p1', 'Website')])
-    expect(view.selectedProjectId).toBe('p1')
-  })
-})
-
-describe('ProjectTabs: tasks or notes', () => {
-  beforeEach(() => setActivePinia(createPinia()))
-
-  const pressed = (w: ReturnType<typeof mountTabs>['wrapper']) =>
-    w
-      .findAll('button[aria-pressed="true"]')
-      .map((b) => b.text())
-      .join('|')
-
-  it('offers Notes beside a client’s projects, and it replaces their tasks', async () => {
+  it('switches between tasks and notes with two named icons', async () => {
     const { wrapper, view } = mountTabs()
     view.selectClient('c1')
     await wrapper.vm.$nextTick()
     const notes = wrapper.get('[data-test="tab-notes"]')
-    expect(notes.text()).toBe('Notes')
+    const tasks = wrapper.get('[data-test="tab-tasks"]')
+    // icons only, each with its name for a screen reader and a tooltip
+    expect(notes.text()).toBe('')
+    expect(notes.attributes('aria-label')).toBe('Notes')
+    expect(tasks.attributes('aria-label')).toBe('Tasks')
+    expect(tasks.attributes('aria-pressed')).toBe('true')
+    // tasks first, then notes
+    expect(wrapper.findAll('[role="group"] button').map((b) => b.attributes('data-test'))).toEqual([
+      'tab-tasks',
+      'tab-notes',
+    ])
     expect(wrapper.find('[data-test="task-sort-open"]').exists()).toBe(true)
+
     await notes.trigger('click')
     expect(view.pageTab).toBe('notes')
-    expect(pressed(wrapper)).toBe('Notes')
+    expect(notes.attributes('aria-pressed')).toBe('true')
+    expect(tasks.attributes('aria-pressed')).toBe('false')
     // the task filter and sort have nothing to act on there
     expect(wrapper.find('[data-test="task-sort-open"]').exists()).toBe(false)
-    // a project pill brings its tasks back
-    await wrapper
-      .findAll('button')
-      .find((b) => b.text() === 'Garden')!
-      .trigger('click')
+    await tasks.trigger('click')
     expect(view.pageTab).toBe('tasks')
-    expect(pressed(wrapper)).toBe('Garden')
   })
 
-  it('scrolls a selected Notes pill into view, as a project pill does', async () => {
-    const scrolled: Element[] = []
-    const spy = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(function (
-      this: Element,
-    ) {
-      scrolled.push(this)
-    })
-    try {
-      const { wrapper, view } = mountTabs()
-      view.selectClient('c1')
-      await wrapper.vm.$nextTick()
-      await wrapper.get('[data-test="tab-notes"]').trigger('click')
-      await wrapper.vm.$nextTick()
-      await wrapper.vm.$nextTick()
-      expect(scrolled.at(-1)).toBe(wrapper.get('[data-test="tab-notes"]').element)
-    } finally {
-      spy.mockRestore()
-    }
-  })
-
-  it('gives a project without a client only Notes and Tasks', async () => {
+  it('has no "All" pill: the tasks half took its place', async () => {
     const { wrapper, view } = mountTabs()
+    view.selectClient('c1')
+    await wrapper.vm.$nextTick()
+    expect(pills(wrapper)).toEqual(['Website', 'Garden'])
+  })
+
+  it('keeps the picked project when switching sides', async () => {
+    const { wrapper, view } = mountTabs()
+    view.selectClient('c1')
+    await wrapper.vm.$nextTick()
+    await wrapper.get('[data-test="project-pill-p2"]').trigger('click')
+    await wrapper.get('[data-test="tab-notes"]').trigger('click')
+    expect(view.selectedProjectId).toBe('p2')
+    // a pill picked on the notes side stays on the notes side
+    await wrapper.get('[data-test="project-pill-p1"]').trigger('click')
+    expect(view.pageTab).toBe('notes')
+    expect(view.selectedProjectId).toBe('p1')
+  })
+
+  it('gives a project without a client only the switch', async () => {
+    const { wrapper, view } = mountTabs([project('p1', 'Website')])
     view.selectLooseProject('p1')
     await wrapper.vm.$nextTick()
-    const labels = wrapper.findAll('button.tab').map((b) => b.text())
-    expect(labels).toEqual(['Notes', 'Tasks'])
-    expect(pressed(wrapper)).toBe('Tasks')
-    await wrapper.get('[data-test="tab-notes"]').trigger('click')
-    expect(pressed(wrapper)).toBe('Notes')
-    await wrapper.get('[data-test="tab-tasks"]').trigger('click')
-    expect(view.pageTab).toBe('tasks')
+    expect(wrapper.find('[data-test="tab-notes"]').exists()).toBe(true)
+    expect(pills(wrapper)).toEqual([])
   })
 
-  it('has no Notes while nothing is open', () => {
+  it('has no switch while nothing is open', () => {
     const { wrapper } = mountTabs()
     expect(wrapper.find('[data-test="tab-notes"]').exists()).toBe(false)
   })
 
-  it('keeps Notes open when the sidebar moves to another client', async () => {
+  it('keeps notes open when the sidebar moves to another client', async () => {
     const { view } = mountTabs()
     view.selectClient('c1')
     view.showTab('notes')
@@ -168,10 +118,91 @@ describe('ProjectTabs: tasks or notes', () => {
 
   it('is in German', async () => {
     i18n.global.locale.value = 'de'
+    try {
+      const { wrapper, view } = mountTabs()
+      view.selectClient('c1')
+      await wrapper.vm.$nextTick()
+      expect(wrapper.get('[data-test="tab-notes"]').attributes('aria-label')).toBe('Notizen')
+      expect(wrapper.get('[data-test="tab-tasks"]').attributes('aria-label')).toBe('Aufgaben')
+      expect(wrapper.get('[role="group"]').attributes('aria-label')).toBe(
+        'Aufgaben oder Notizen zeigen',
+      )
+    } finally {
+      i18n.global.locale.value = 'en'
+    }
+  })
+})
+
+describe('ProjectTabs: project pills filter', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+
+  it('a pill is a pressed button; picked again it lets go', async () => {
     const { wrapper, view } = mountTabs()
-    view.selectLooseProject('p1')
+    view.selectClient('c1')
     await wrapper.vm.$nextTick()
-    expect(wrapper.findAll('button.tab').map((b) => b.text())).toEqual(['Notizen', 'Aufgaben'])
-    i18n.global.locale.value = 'en'
+    const pill = wrapper.get('[data-test="project-pill-p1"]')
+    expect(pill.element.tagName).toBe('BUTTON')
+    expect(pill.attributes('aria-pressed')).toBe('false')
+    await pill.trigger('click')
+    expect(view.selectedProjectId).toBe('p1')
+    expect(pill.attributes('aria-pressed')).toBe('true')
+    await pill.trigger('click')
+    expect(view.selectedProjectId).toBe('all')
+    expect(pill.attributes('aria-pressed')).toBe('false')
+  })
+
+  it('has no pencil: a project is edited from the header', async () => {
+    const { wrapper, view } = mountTabs()
+    view.selectClient('c1')
+    view.toggleProject('p1')
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('[data-test="edit-project-p1"]').exists()).toBe(false)
+  })
+
+  it('shows no pills for one project and no tasks without a project', async () => {
+    const { wrapper, view } = mountTabs([noProject(), project('p1', 'Website')])
+    view.selectClient('c1')
+    await wrapper.vm.$nextTick()
+    expect(pills(wrapper)).toEqual([])
+  })
+
+  it('shows the pills for one project beside tasks without a project', async () => {
+    const { wrapper, view, tasks } = mountTabs([noProject(), project('p1', 'Website')])
+    tasks.lookup = new Map([['t1', taskIn('c1:no-project')]])
+    view.selectClient('c1')
+    await wrapper.vm.$nextTick()
+    expect(pills(wrapper)).toEqual(['No project', 'Website'])
+  })
+
+  it('lets go of a picked project whose pill is no longer shown', async () => {
+    const { wrapper, view, tasks } = mountTabs([noProject(), project('p1', 'Website')])
+    tasks.lookup = new Map([['t1', taskIn('c1:no-project')]])
+    tasks.allLoaded = true
+    view.selectClient('c1')
+    view.toggleProject('p1')
+    await wrapper.vm.$nextTick()
+    expect(view.selectedProjectId).toBe('p1')
+    tasks.lookup = new Map()
+    await wrapper.vm.$nextTick()
+    expect(view.selectedProjectId).toBe('all')
+  })
+
+  it('scrolls a picked pill into view', async () => {
+    const scrolled: Element[] = []
+    const spy = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(function (
+      this: Element,
+    ) {
+      scrolled.push(this)
+    })
+    try {
+      const { wrapper, view } = mountTabs()
+      view.selectClient('c1')
+      view.toggleProject('p2')
+      await wrapper.vm.$nextTick()
+      await wrapper.vm.$nextTick()
+      expect(scrolled.at(-1)).toBe(wrapper.get('[data-test="project-pill-p2"]').element)
+    } finally {
+      spy.mockRestore()
+    }
   })
 })

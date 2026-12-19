@@ -8,6 +8,9 @@ import type { DashboardStats } from '@/utils/clientStats'
 import type { Project } from '@/domain/types'
 import { scopeOfView, scopeToQuery } from '@/utils/reportScope'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import { computed } from 'vue'
+import { useProjectsStore } from '@/stores/projects'
+import { isDefaultProject } from '@/domain/defaultProject'
 
 // The tasks page's header: who you are looking at (badge + name), the one
 // number that qualifies it, and what you can do about it.
@@ -16,6 +19,16 @@ const emit = defineEmits<{ 'edit-project': [project: Project] }>()
 const router = useRouter()
 const view = useViewStore()
 const { looseProject, scopeHeading, scopeDot } = useTaskScope()
+const projects = useProjectsStore()
+
+// the client's project its pill has picked: edited from here, beside the
+// heading, not from the row of pills (they only filter)
+const pickedProject = computed(() => {
+  const id = view.selectedProjectId
+  if (!view.selectedClientId || id === 'all') return null
+  const p = projects.items.find((x) => x.id === id)
+  return p && !isDefaultProject(p) ? p : null
+})
 
 // the reports of what is open: this client on its open project tab, or a
 // project without a client
@@ -72,6 +85,22 @@ function openClientSettings() {
         >
           <Pencil :size="15" />
         </BaseButton>
+        <!-- the project its pill picked, right after the client's name -->
+        <template v-if="pickedProject">
+          <span class="crumb" aria-hidden="true">/</span>
+          <BaseButton
+            variant="plain"
+            class="quiet project-edit"
+            :title="$t('tasks.editProjectNamed', { name: pickedProject.name })"
+            :aria-label="$t('tasks.editProjectNamed', { name: pickedProject.name })"
+            :data-test="`edit-project-${pickedProject.id}`"
+            @click="emit('edit-project', pickedProject)"
+          >
+            <span class="dot project-dot" :style="{ background: pickedProject.color }" />
+            <span class="project-name">{{ pickedProject.name }}</span>
+            <Pencil :size="14" aria-hidden="true" />
+          </BaseButton>
+        </template>
       </div>
       <StatsBar v-if="view.selectedClientId" class="scope-stats" :stats="stats" />
     </div>
@@ -196,5 +225,46 @@ function openClientSettings() {
   height: 34px;
   padding: 0 var(--space-3);
   font-size: 0.85rem;
+}
+.crumb {
+  flex: none;
+  color: var(--text-muted);
+  font-size: 1.1rem;
+}
+/* the picked project: its dot, name and pencil, one quiet button */
+.project-edit {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 16rem;
+  height: 30px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+.project-dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+}
+.project-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* on a phone the client's name needs the room: the project's dot and pencil
+   stay, its name is in the button's label and tooltip */
+@media (max-width: 640px) {
+  .project-name {
+    display: none;
+  }
+  .project-edit {
+    flex: none;
+  }
 }
 </style>
