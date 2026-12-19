@@ -815,7 +815,7 @@ mod tests {
             .filter(|m| m.older_builds == OlderBuilds::CanOpen)
             .map(|m| m.version)
             .collect();
-        assert_eq!(can_open, vec![19, 20, 21]);
+        assert_eq!(can_open, vec![19, 20, 21, 22]);
     }
 
     #[test]
