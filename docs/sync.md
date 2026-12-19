@@ -562,6 +562,16 @@ It is never part of a guest or project share link's answer, of the MCP tools'
 task output or of an export. On the desktop the column follows `_extra`, as
 `number` does.
 
+Since server migration 0034, desktop migration 22 and protocol 19, a note holds
+`pinned` (0 or 1: first in every list of notes) and `color`: the name of its
+card's colour (`red`, `orange`, `yellow`, `green`, `teal`, `blue`, `purple`,
+`pink`, `brown` or `gray`), or none. Neither holds any of the note's text, so
+both stay readable on an encrypted note. The server refuses a pin other than 0
+or 1 and a colour outside that list (`400`), so neither can carry text, and
+keeps both in the change log. On the desktop both columns follow `_extra`, as
+a task's do. A build before protocol 19 parks them in `_extra` and neither
+shows nor clears them, so `MIN_PROTOCOL` stays 13.
+
 Also since server migration 0018 and desktop migration 11 (still protocol 8,
 which no release had shipped yet), `account_settings` holds the settings that
 belong to the account rather than to one device: one row per `name`, its

@@ -765,6 +765,66 @@ describe('the note page', () => {
     })
   })
 
+  describe('pin and colour', () => {
+    const stored = async (id: string) =>
+      (await (await getRepository()).listNotes()).find((n) => n.id === id)
+
+    it('pins a locked encrypted note and colours it, without opening it', async () => {
+      await openPage(w.vault.id)
+      const pin = get('note-pin')
+      expect(pin.getAttribute('aria-pressed')).toBe('false')
+      expect(pin.getAttribute('aria-label')).toBe('Pin “Vault”')
+      pin.click()
+      await settle()
+      expect((await stored(w.vault.id))?.pinned).toBe(true)
+      expect(get('note-pin').getAttribute('aria-pressed')).toBe('true')
+      await vi.waitFor(() => expect(announcements.value.polite).toBe('Note pinned'))
+
+      get('note-color').click()
+      await settle()
+      expect(get('note-color-yellow').getAttribute('aria-checked')).toBe('false')
+      expect(get('note-color-none').getAttribute('aria-checked')).toBe('true')
+      get('note-color-yellow').click()
+      await settle()
+      expect((await stored(w.vault.id))?.color).toBe('yellow')
+      const page = document.querySelector<HTMLElement>('.note-page')!
+      expect(page.style.getPropertyValue('--note-bg')).toContain('--note-yellow')
+      // still locked: nothing of the text came onto the page
+      expect(find('note-unlock-form')).not.toBeNull()
+      expect(document.body.innerHTML).not.toContain('hidden words')
+    })
+
+    it('takes the pin and the colour off again', async () => {
+      await (await getRepository()).updateNote(w.plain.id, { pinned: true, color: 'blue' })
+      await openPage(w.plain.id)
+      expect(get('note-pin').getAttribute('aria-label')).toBe('Unpin “Plain”')
+      get('note-pin').click()
+      await settle()
+      get('note-color').click()
+      await settle()
+      expect(get('note-color-blue').getAttribute('aria-checked')).toBe('true')
+      get('note-color-none').click()
+      await settle()
+      const note = await stored(w.plain.id)
+      expect(note?.pinned).toBe(false)
+      expect(note?.color).toBeNull()
+      expect(
+        document.querySelector<HTMLElement>('.note-page')!.style.getPropertyValue('--note-bg'),
+      ).toBe('')
+    })
+
+    it('names each colour, in German too', async () => {
+      i18n.global.locale.value = 'de'
+      await openPage(w.plain.id)
+      expect(get('note-pin').getAttribute('aria-label')).toBe('„Plain“ anheften')
+      expect(get('note-color').getAttribute('aria-label')).toBe('Farbe der Notiz')
+      get('note-color').click()
+      await settle()
+      expect(get('note-color-green').textContent).toContain('Grün')
+      expect(get('note-color-none').textContent).toContain('Keine Farbe')
+    })
+  })
+
   describe('a note deleted while its page is open', () => {
     it('shows not found, and an encrypted note’s text is gone from the page', async () => {
       await openPage(w.vault.id)

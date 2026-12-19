@@ -275,6 +275,17 @@ pub static MIGRATIONS: &[Migration] = &[
         older_builds: OlderBuilds::CanOpen,
         steps: &[Step::Sql(include_str!("../migrations/0021_task_note.sql"))],
     },
+    Migration {
+        version: 22,
+        name: "note_pin_color",
+        // Two columns added, one defaulted and one nullable. An older build
+        // fills them into `_extra` from sync, and `sync::extra_columns` moves
+        // them back.
+        older_builds: OlderBuilds::CanOpen,
+        steps: &[Step::Sql(include_str!(
+            "../migrations/0022_note_pin_color.sql"
+        ))],
+    },
 ];
 
 /// The highest version in a list. Written once and shared with `run`, so the
@@ -1356,6 +1367,46 @@ mod tests {
         assert_eq!(task("t2"), (Some(7), None));
         assert_eq!(task("t3"), (Some(8), Some("{\"x\":1}".into())));
         assert_eq!(task("t4"), (None, Some("{\"x\":1}".into())));
+    }
+
+    #[test]
+    fn migration_22_moves_pin_and_color_out_of_extra() {
+        // A file at migration 21: a plain note, and notes whose pin or colour
+        // arrived from sync before this build knew the columns.
+        let c = Connection::open_in_memory().unwrap();
+        run(&c, &MIGRATIONS[..21]).unwrap();
+        c.execute_batch(
+            "INSERT INTO workspaces (id, name, color, created_at, updated_at)
+               VALUES ('w1', 'W', '#000000', 't', 't');
+             INSERT INTO notes (id, workspace_id, type, title, body, body_rev, note_date,
+                                created_at, updated_at, _extra)
+               VALUES ('n1', 'w1', 'normal', 'Plain', '', 'r', '2026-12-19', 't', 't', NULL),
+                      ('n2', 'w1', 'normal', 'Both', '', 'r', '2026-12-19', 't', 't',
+                       '{\"pinned\":1,\"color\":\"yellow\"}'),
+                      ('n3', 'w1', 'normal', 'And more', '', 'r', '2026-12-19', 't', 't',
+                       '{\"color\":\"blue\",\"x\":1}'),
+                      ('n4', 'w1', 'normal', 'Other', '', 'r', '2026-12-19', 't', 't',
+                       '{\"x\":1}');",
+        )
+        .unwrap();
+
+        assert_eq!(run(&c, &MIGRATIONS[..22]).unwrap(), 22);
+
+        let note = |id: &str| -> (i64, Option<String>, Option<String>) {
+            c.query_row(
+                "SELECT pinned, color, _extra FROM notes WHERE id = ?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap()
+        };
+        assert_eq!(note("n1"), (0, None, None));
+        assert_eq!(note("n2"), (1, Some("yellow".into()), None));
+        assert_eq!(
+            note("n3"),
+            (0, Some("blue".into()), Some("{\"x\":1}".into()))
+        );
+        assert_eq!(note("n4"), (0, None, Some("{\"x\":1}".into())));
     }
 
     #[test]

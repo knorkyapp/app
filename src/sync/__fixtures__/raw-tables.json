@@ -654,14 +654,16 @@
       "conflict_of",
       "created_at",
       "updated_at",
-      "deleted_at"
+      "deleted_at",
+      "pinned",
+      "color"
     ],
     "local_only": false,
     "insert_only": false,
     "ignore_empty_update": true,
     "include_metadata": false,
     "put": {
-      "sql": "INSERT INTO notes (id, workspace_id, client_id, project_id, type, title, body, body_rev, body_base, note_date, conflict_of, created_at, updated_at, deleted_at, _extra) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET workspace_id = excluded.workspace_id, client_id = excluded.client_id, project_id = excluded.project_id, type = excluded.type, title = excluded.title, body = excluded.body, body_rev = excluded.body_rev, body_base = excluded.body_base, note_date = excluded.note_date, conflict_of = excluded.conflict_of, created_at = excluded.created_at, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at, _extra = excluded._extra",
+      "sql": "INSERT INTO notes (id, workspace_id, client_id, project_id, type, title, body, body_rev, body_base, note_date, conflict_of, created_at, updated_at, deleted_at, pinned, color, _extra) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 0), ?, ?) ON CONFLICT(id) DO UPDATE SET workspace_id = excluded.workspace_id, client_id = excluded.client_id, project_id = excluded.project_id, type = excluded.type, title = excluded.title, body = excluded.body, body_rev = excluded.body_rev, body_base = excluded.body_base, note_date = excluded.note_date, conflict_of = excluded.conflict_of, created_at = excluded.created_at, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at, pinned = excluded.pinned, color = excluded.color, _extra = excluded._extra",
       "params": [
         "Id",
         { "Column": "workspace_id" },
@@ -677,6 +679,8 @@
         { "Column": "created_at" },
         { "Column": "updated_at" },
         { "Column": "deleted_at" },
+        { "Column": "pinned" },
+        { "Column": "color" },
         "Rest"
       ]
     },

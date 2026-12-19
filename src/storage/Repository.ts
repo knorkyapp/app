@@ -377,7 +377,7 @@ export interface Repository {
   deleteDashboardWidget(id: string): Promise<void> // soft delete
 
   // notes — of a workspace, a client or a project (src/storage/sql/notes.ts)
-  listNotes(): Promise<Note[]> // not deleted; note_date, then created_at, newest first
+  listNotes(): Promise<Note[]> // not deleted; pinned first, then note_date, then created_at, newest first
   // refused: both a client and a project; an encrypted body that is no envelope; a normal
   // text over NOTE_TEXT_MAX_BYTES
   createNote(input: NewNote): Promise<Note>

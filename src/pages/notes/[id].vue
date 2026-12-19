@@ -16,6 +16,9 @@ import MarkdownEditor from '@/components/MarkdownEditor.vue'
 import ChangeNotePasswordModal from '@/components/notes/ChangeNotePasswordModal.vue'
 import NoteMetaFields from '@/components/notes/NoteMetaFields.vue'
 import NoteToolbar from '@/components/notes/NoteToolbar.vue'
+import NoteColorMenu from '@/components/notes/NoteColorMenu.vue'
+import NotePinButton from '@/components/notes/NotePinButton.vue'
+import { noteTint } from '@/notes/noteTint'
 import NoteTodoDialog from '@/components/notes/NoteTodoDialog.vue'
 import NoteUnlockForm from '@/components/notes/NoteUnlockForm.vue'
 
@@ -54,6 +57,7 @@ const projectOptions = computed(() =>
 )
 
 const { original, copy } = useNoteCopy(note, session)
+const tint = computed(() => (note.value ? noteTint(note.value) : {}))
 
 const unlockForm = useTemplateRef<InstanceType<typeof NoteUnlockForm>>('unlockForm')
 const changing = ref(false)
@@ -116,7 +120,7 @@ async function remove(): Promise<void> {
 </script>
 
 <template>
-  <section ref="root" class="page note-page">
+  <section ref="root" class="page note-page" :class="{ tinted: tint['--note-bg'] }" :style="tint">
     <div class="sheet">
       <template v-if="note">
         <h1 class="sr-only">{{ note.title || $t('notes.untitled') }}</h1>
@@ -130,7 +134,10 @@ async function remove(): Promise<void> {
           @lock="lockNow()"
           @change-password="changing = true"
           @remove="confirming = true"
-        />
+        >
+          <NotePinButton :note="note" />
+          <NoteColorMenu :note="note" />
+        </NoteToolbar>
         <p v-if="note.conflictOf" class="callout" data-test="note-conflict">
           <i18n-t keypath="notes.secondVersionOf" tag="span">
             <template #title>
@@ -248,13 +255,20 @@ async function remove(): Promise<void> {
 .body :deep(.md-rest),
 .body :deep(.md-box) {
   min-height: 16rem;
-  background: var(--surface);
+  background: var(--note-bg, var(--surface));
 }
 .body :deep(.md-input) {
   min-height: calc(16rem - 2px - var(--md-toolbar-h));
 }
 .body :deep(.md-rest) {
   line-height: 1.6;
+}
+/* the grey text darker on a colour (see noteTint) */
+.tinted .body {
+  --text-muted: var(--note-muted);
+}
+.body :deep(.md-rest:not(:hover)) {
+  border-color: var(--note-edge, var(--border));
 }
 .muted {
   margin: 0;

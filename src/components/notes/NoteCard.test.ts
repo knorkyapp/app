@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { i18n } from '@/i18n'
@@ -7,6 +7,7 @@ import { seal } from '@/notes/testing/fakeNoteCipher'
 import { axeViolations } from '@/a11y/axeTesting'
 import { testRouter } from '@/components/ui/routerTesting'
 import { openedNote } from '@/router/viewTransition'
+import { useNotesStore } from '@/stores/notes'
 import NoteCard from './NoteCard.vue'
 
 beforeEach(() => setActivePinia(createPinia()))
@@ -28,6 +29,8 @@ function note(over: Partial<Note> = {}): Note {
     bodyRev: 'r1',
     noteDate: '2026-12-17',
     conflictOf: null,
+    pinned: false,
+    color: null,
     createdAt: '2026-12-17T10:00:00.000Z',
     updatedAt: '2026-12-17T10:00:00.000Z',
     ...over,
@@ -124,6 +127,39 @@ describe('NoteCard', () => {
     expect(wrapper.text()).toContain('Update the app to open this note.')
     expect(wrapper.find('[data-test="note-card-preview"]').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('private words')
+  })
+
+  it("has its colour, and the theme's own look without one or with one it does not know", () => {
+    const box = (n: Note) =>
+      show(n).get<HTMLElement>('[data-test="note-card"]').element.parentElement!
+    expect(box(note({ color: 'yellow' })).style.getPropertyValue('--note-bg')).toContain(
+      'var(--note-yellow)',
+    )
+    expect(box(note()).style.getPropertyValue('--note-bg')).toBe('')
+    expect(box(note({ color: 'neon' })).style.getPropertyValue('--note-bg')).toBe('')
+  })
+
+  it('has a pin of its own beside the link, named after the note', async () => {
+    const wrapper = show(note())
+    const update = vi.spyOn(useNotesStore(), 'update').mockResolvedValue(note({ pinned: true }))
+    const pin = wrapper.get('[data-test="note-pin"]')
+    expect(wrapper.get('[data-test="note-card"]').element.contains(pin.element)).toBe(false)
+    expect(pin.attributes('aria-label')).toBe('Pin “Call notes”')
+    expect(pin.attributes('aria-pressed')).toBe('false')
+    expect(pin.classes()).not.toContain('shown')
+    await pin.trigger('click')
+    expect(update).toHaveBeenCalledWith('n1', { pinned: true })
+  })
+
+  it('shows the pin of a pinned note, which unpins it', async () => {
+    const wrapper = show(note({ pinned: true }))
+    const update = vi.spyOn(useNotesStore(), 'update').mockResolvedValue(note())
+    const pin = wrapper.get('[data-test="note-pin"]')
+    expect(pin.attributes('aria-label')).toBe('Unpin “Call notes”')
+    expect(pin.attributes('aria-pressed')).toBe('true')
+    expect(pin.classes()).toContain('shown')
+    await pin.trigger('click')
+    expect(update).toHaveBeenCalledWith('n1', { pinned: false })
   })
 
   it('names a note without a title', () => {

@@ -5,6 +5,10 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+- A note can be pinned and given a colour. Pinned notes
+  come first, in a group of their own above the others. Pin a note with the
+  pin on its card (on hover) or on its page; pick one of ten colours with the
+  palette on its page. Both work on a locked encrypted note too.
 - On a client's page, one switch with two icons flips between its tasks and
   its notes, in place of "Notes" and "All"; the side that is open is filled
   in. The project pills filter either

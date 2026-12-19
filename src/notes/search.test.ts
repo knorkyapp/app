@@ -16,6 +16,8 @@ function note(over: Partial<Note>): Note {
     bodyRev: 'r1',
     noteDate: '2026-12-17',
     conflictOf: null,
+    pinned: false,
+    color: null,
     createdAt: '2026-12-17T10:00:00.000Z',
     updatedAt: '2026-12-17T10:00:00.000Z',
     ...over,

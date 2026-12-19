@@ -37,11 +37,14 @@ const toNote = (n: StoredNote): Note => ({
   bodyRev: n.bodyRev,
   noteDate: n.noteDate,
   conflictOf: n.conflictOf,
+  pinned: n.pinned,
+  color: n.color,
   createdAt: n.createdAt,
   updatedAt: n.updatedAt,
 })
 
 const newest = (a: StoredNote, b: StoredNote) =>
+  Number(b.pinned) - Number(a.pinned) ||
   b.noteDate.localeCompare(a.noteDate) ||
   b.createdAt.localeCompare(a.createdAt) ||
   b.id.localeCompare(a.id)
@@ -73,6 +76,8 @@ export function createMemoryNotes(clock: Clock, ids: IdGen): MemoryNotes {
         ...n,
         bodyRev: ids.next(),
         conflictOf: null,
+        pinned: false,
+        color: null,
         createdAt: now,
         updatedAt: now,
         deletedAt: null,
@@ -91,6 +96,8 @@ export function createMemoryNotes(clock: Clock, ids: IdGen): MemoryNotes {
         workspaceId: p.workspaceId ?? before.workspaceId,
         clientId: p.clientId === undefined ? before.clientId : p.clientId,
         projectId: p.projectId === undefined ? before.projectId : p.projectId,
+        pinned: p.pinned ?? before.pinned,
+        color: p.color === undefined ? before.color : p.color,
       }
       assertNotePlace(after)
       const changed =
@@ -98,7 +105,9 @@ export function createMemoryNotes(clock: Clock, ids: IdGen): MemoryNotes {
         after.noteDate !== before.noteDate ||
         after.workspaceId !== before.workspaceId ||
         after.clientId !== before.clientId ||
-        after.projectId !== before.projectId
+        after.projectId !== before.projectId ||
+        after.pinned !== before.pinned ||
+        after.color !== before.color
       if (!changed) return toNote(before)
       const written = { ...after, updatedAt: clock.nowIso() }
       notes.set(id, written)

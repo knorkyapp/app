@@ -43,6 +43,22 @@
   --radius-lg: 8px;
   --gutter: var(--space-2);
   --font: 'Iosevka', ui-monospace, 'Cascadia Code', 'SFMono-Regular', Menlo, Consolas, monospace;
+
+  /* The colours of notes' cards (NOTE_COLORS in src/domain/notes.ts): one
+     hue each, the same in every theme. A card mixes a little of it into the
+     theme's own surface (`noteTint`), and its grey text is a little darker
+     (`--note-muted`): both keep 4.5:1 in every theme. */
+  --note-mix: 16%;
+  --note-red: #e5534b;
+  --note-orange: #ec8b3a;
+  --note-yellow: #e3b341;
+  --note-green: #3fb950;
+  --note-teal: #2bb5a8;
+  --note-blue: #4493f8;
+  --note-purple: #a371f7;
+  --note-pink: #db61a2;
+  --note-brown: #a5734a;
+  --note-gray: #8b949e;
 }
 
 /* base: dark */

@@ -389,7 +389,11 @@ CREATE TABLE IF NOT EXISTS notes (
   created_at   TEXT NOT NULL,
   updated_at   TEXT NOT NULL,
   deleted_at   TEXT,
-  _extra       TEXT
+  _extra       TEXT,
+  -- pinned first in every list of notes (0 or 1), and the colour of its card:
+  -- a name from NOTE_COLORS, or none. Migration 22 adds both after `_extra`
+  pinned       INTEGER NOT NULL DEFAULT 0,
+  color        TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_notes_workspace ON notes(workspace_id);
 

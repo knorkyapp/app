@@ -18,6 +18,8 @@ function makeNote(title: string): Note {
     bodyRev: 'r0',
     noteDate: '2026-12-17',
     conflictOf: null,
+    pinned: false,
+    color: null,
     createdAt: '',
     updatedAt: '',
   }
