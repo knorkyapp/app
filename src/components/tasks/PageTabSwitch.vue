@@ -48,7 +48,9 @@ const view = useViewStore()
   gap: 2px;
   border: 1px solid var(--border);
   border-radius: 999px;
-  background: var(--surface);
+  /* no fill of its own: the half that is on stands against the page, which
+     gives it more contrast than the surface tint would */
+  background: transparent;
 }
 .half {
   display: inline-flex;

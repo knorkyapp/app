@@ -145,7 +145,9 @@ watch(
 }
 .tab.active {
   background: var(--primary-soft);
-  color: var(--primary);
+  /* the text in the text colour: the accent itself on its own soft tint
+     falls under 4.5:1 in the dark themes. Border and tint mark the pick. */
+  color: var(--text);
   border-color: var(--primary);
   font-weight: 600;
 }
