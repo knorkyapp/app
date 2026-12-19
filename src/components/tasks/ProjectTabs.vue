@@ -1,101 +1,90 @@
 <script setup lang="ts">
-import { Pencil, Plus, StickyNote } from '@lucide/vue'
+import { Plus } from '@lucide/vue'
 import TaskFilterBox from './TaskFilterBox.vue'
 import TaskSortMenu from './TaskSortMenu.vue'
+import PageTabSwitch from './PageTabSwitch.vue'
 import { useViewStore } from '@/stores/view'
+import { useTasksStore } from '@/stores/tasks'
 import { computed, nextTick, ref, watch } from 'vue'
 import type { Project } from '@/domain/types'
 import { isDefaultProject } from '@/domain/defaultProject'
 import BaseButton from '@/components/ui/BaseButton.vue'
 
-// The tasks page's pills: "Notes" first (the scope's notes in place of its
-// tasks), then "All" and one per project of the scope, a button to add a
-// project, and the in-page filter at the end of the row. A project without a client is
-// one project: it has only "Notes" and "Tasks".
-// The client's tasks without a project get a pill only beside real projects:
-// alone, "All" already is them. They have no name of their own to edit.
+// The tasks page's row: the switch between tasks and notes, then one pill per
+// project of the client as a filter on either side, a button to add a project,
+// and the in-page filter at the end. A pill picked again lets go: no pill
+// picked is every project. The pencil for the picked project is in the
+// header (TasksScopeBar).
+// The pills show only when there is something to choose between: two real
+// projects, or one beside tasks without a project.
 const props = defineProps<{ projects: Project[] }>()
-const pills = computed(() =>
-  props.projects.length === 1 && isDefaultProject(props.projects[0]) ? [] : props.projects,
-)
-const emit = defineEmits<{ 'edit-project': [project: Project]; 'add-project': [] }>()
+const emit = defineEmits<{ 'add-project': [] }>()
 /** What the filter field holds. */
 const query = defineModel<string>('query', { required: true })
 const view = useViewStore()
+const tasks = useTasksStore()
+
 /** A client's page or a client-less project's: only they have notes of their own here. */
 const hasScope = computed(
   () => view.selectedClientId !== null || view.selectedLooseProjectId !== null,
 )
 const onNotes = computed(() => view.pageTab === 'notes' && hasScope.value)
 const loose = computed(() => view.selectedLooseProjectId !== null)
-const tasksActive = (id: 'all' | string) => !onNotes.value && view.selectedProjectId === id
+
+/** The projects that hold a task, done ones too (`lookup` has every task). */
+const withTasks = computed(() => new Set([...tasks.lookup.values()].map((t) => t.projectId)))
+/** The client's tasks without a project count as a choice only while there are some. */
+function inUse(p: Project): boolean {
+  return !isDefaultProject(p) || withTasks.value.has(p.id)
+}
+const pills = computed(() => {
+  if (loose.value) return []
+  const choices = props.projects.filter(inUse)
+  return choices.length >= 2 ? choices : []
+})
+const picked = (id: string) => view.selectedProjectId === id
+
+// a filter with no pill left to show it would hide things with nothing on
+// screen to say so: the view goes back to every project
+watch(
+  () => [pills.value, tasks.allLoaded] as const,
+  ([shown, loaded]) => {
+    const id = view.selectedProjectId
+    if (id === 'all' || props.projects.length === 0 || !loaded) return
+    if (!shown.some((p) => p.id === id)) view.selectedProjectId = 'all'
+  },
+)
 
 // On a phone the row scrolls sideways (see the style): a project selected
-// near its edge brings itself, and the pencil it now shows, into view.
+// near its edge brings itself into view.
 const row = ref<HTMLElement>()
-// "Notes" does the same.
 watch(
-  () => [view.selectedProjectId, onNotes.value],
+  () => view.selectedProjectId,
   async () => {
     await nextTick()
-    const active = row.value?.querySelector('.tab.active')
-    const target = active?.closest('.tab-group') ?? active
-    target?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+    row.value
+      ?.querySelector('.tab.active')
+      ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
   },
 )
 </script>
 
 <template>
   <div ref="row" class="tabs">
-    <!-- first: the scope's notes in place of its tasks; on a client's page all
-         of them, its projects' too -->
+    <PageTabSwitch v-if="hasScope" />
     <BaseButton
-      v-if="hasScope"
+      v-for="p in pills"
+      :key="p.id"
       variant="plain"
       class="tab"
-      :class="{ active: onNotes }"
-      :aria-pressed="onNotes"
-      data-test="tab-notes"
-      @click="view.showTab('notes')"
+      :class="{ active: picked(p.id) }"
+      :aria-pressed="picked(p.id)"
+      :data-test="`project-pill-${p.id}`"
+      @click="view.toggleProject(p.id)"
     >
-      <StickyNote :size="13" aria-hidden="true" />
-      {{ $t('notes.tabNotes') }}
+      <span class="dot" :style="{ background: p.color }" />
+      <span class="tab-name">{{ isDefaultProject(p) ? $t('task.noProject') : p.name }}</span>
     </BaseButton>
-    <BaseButton
-      variant="plain"
-      class="tab"
-      :class="{ active: tasksActive('all') }"
-      :aria-pressed="tasksActive('all')"
-      data-test="tab-tasks"
-      @click="view.selectProject('all')"
-    >
-      {{ loose ? $t('notes.tabTasks') : $t('common.all') }}
-    </BaseButton>
-    <!-- The pencil is the pill's sibling, not its child: a button inside a
-         button cannot be reached by keyboard or read by a screen reader. -->
-    <span v-for="p in loose ? [] : pills" :key="p.id" class="tab-group">
-      <BaseButton
-        variant="plain"
-        class="tab"
-        :class="{ active: tasksActive(p.id) }"
-        :aria-pressed="tasksActive(p.id)"
-        @click="view.selectProject(p.id)"
-      >
-        <span class="dot" :style="{ background: p.color }" />
-        <span class="tab-name">{{ isDefaultProject(p) ? $t('task.noProject') : p.name }}</span>
-      </BaseButton>
-      <BaseButton
-        v-if="tasksActive(p.id) && !isDefaultProject(p)"
-        variant="plain"
-        class="tab-edit"
-        :data-test="`edit-project-${p.id}`"
-        :title="$t('tasks.editProject')"
-        :aria-label="$t('tasks.editProjectNamed', { name: p.name })"
-        @click="emit('edit-project', p)"
-      >
-        <Pencil :size="13" />
-      </BaseButton>
-    </span>
 
     <!-- Adding a project extends this very list, so it sits at its end and
          wraps along with it. Dashed, not solid: the pills beside it are
@@ -167,38 +156,6 @@ watch(
 }
 .tab-name {
   white-space: nowrap;
-}
-/* a pill and its pencil wrap together, as far apart as any two pills */
-.tab-group {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-/* the pencil: a circle as tall as the pill beside it, in the pills' frame */
-.tab-edit {
-  display: inline-flex;
-  flex: none;
-  width: var(--pill-h);
-  height: var(--pill-h);
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--text-muted);
-  cursor: pointer;
-  filter: none;
-  transition:
-    background 0.12s ease,
-    color 0.12s ease,
-    border-color 0.12s ease;
-}
-.tab-edit:hover {
-  background: var(--surface-hover);
-  color: var(--text);
-  border-color: color-mix(in srgb, var(--primary) 35%, var(--border));
-  filter: none;
 }
 @media (pointer: coarse) {
   .tabs {

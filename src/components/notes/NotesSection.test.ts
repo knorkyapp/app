@@ -113,15 +113,36 @@ describe('the notes section of the tasks page', () => {
     ])
   })
 
-  it('keeps all of the client’s notes whatever project pill was picked before', async () => {
-    const { wrapper } = await mountSection(async (w, view) => {
+  it('narrows the client’s notes to the project its pill picked', async () => {
+    const { wrapper, view, w } = await mountSection(async (w, view) => {
       await w.add({ title: 'Client note', clientId: w.acme.id })
       await w.add({ title: 'App note', projectId: w.app.id })
+      await w.add({ title: 'Site note', projectId: w.site.id })
       view.selectClient(w.acme.id)
-      view.selectProject(w.site.id)
       view.showTab('notes')
+      view.toggleProject(w.app.id)
     })
-    expect(titles(wrapper)).toEqual(['App note', 'Client note'])
+    expect(titles(wrapper)).toEqual(['App note'])
+    // the pill names the project already: the card does not repeat it
+    expect(wrapper.find('[data-test="note-card-context"]').exists()).toBe(false)
+    // "No project": the client's own notes
+    view.toggleProject(`${w.acme.id}:no-project`)
+    await flushPromises()
+    expect(titles(wrapper)).toEqual(['Client note'])
+    // picked again, it lets go: every note of the client
+    view.toggleProject(`${w.acme.id}:no-project`)
+    await flushPromises()
+    expect(titles(wrapper)).toEqual(['Site note', 'App note', 'Client note'])
+  })
+
+  it('makes a new note in the project its pill picked', async () => {
+    const { wrapper } = await mountSection((w, view) => {
+      view.selectClient(w.acme.id)
+      view.toggleProject(w.app.id)
+    })
+    await wrapper.find('[data-test="notes-section-new"]').trigger('click')
+    await settle()
+    expect(document.querySelector('[data-test="note-project"]')!.textContent).toContain('App')
   })
 
   it('holds a loose project’s notes', async () => {

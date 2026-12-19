@@ -1193,8 +1193,8 @@ describe('Tasks page (merged timer + tasks)', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('Call back')
-    // alone, the no-project tasks need no pill of their own: "All" is them
-    expect(wrapper.findAll('.tab').map((t) => t.text())).toEqual(['Notes', 'All'])
+    // alone, the no-project tasks are nothing to choose between: no pills
+    expect(wrapper.findAll('.tab').map((t) => t.text())).toEqual([])
   })
 
   it('lists the tasks without a project first, as "No project", beside real projects', async () => {
@@ -1209,18 +1209,13 @@ describe('Tasks page (merged timer + tasks)', () => {
     const wrapper = mountAttached(Tasks, { global: { plugins: [createPinia()] } })
     await flushPromises()
 
-    expect(wrapper.findAll('.tab').map((t) => t.text())).toEqual([
-      'Notes',
-      'All',
-      'No project',
-      'Website',
-    ])
+    expect(wrapper.findAll('.tab').map((t) => t.text())).toEqual(['No project', 'Website'])
     expect(wrapper.findAll('.group-head h2').map((h) => h.text())).toEqual([
       'No project',
       'Website',
     ])
     // its name is not the user's to edit
-    await wrapper.findAll('.tab')[2].trigger('click')
+    await wrapper.findAll('.tab')[0].trigger('click')
     expect(wrapper.find(`[data-test="edit-project-${own.id}"]`).exists()).toBe(false)
   })
 
@@ -1281,7 +1276,7 @@ describe('Tasks page (merged timer + tasks)', () => {
     expect(wrapper.find('[data-test="project-name-input"]').exists()).toBe(false)
   })
 
-  it('edits a project name via the tab edit icon', async () => {
+  it('edits the picked project from the header', async () => {
     const pinia = createPinia()
     setActivePinia(pinia)
     const repo = await getRepository()
@@ -1291,7 +1286,7 @@ describe('Tasks page (merged timer + tasks)', () => {
     await flushPromises()
 
     setActivePinia(pinia) // ensure pinia context is stable before calling store
-    useViewStore().selectProject(projId) // select so the edit icon shows
+    useViewStore().selectProject(projId) // pick it so its edit button shows
     await flushPromises()
     await wrapper.find(`[data-test="edit-project-${projId}"]`).trigger('click')
     await wrapper.find('[data-test="project-name-input"]').setValue('Website v2')
