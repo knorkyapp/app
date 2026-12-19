@@ -6,6 +6,7 @@ import { i18n } from './i18n'
 import { installPanelGuard } from './router/panelGuard'
 import { installOverlayGuard } from './router/overlayHistory'
 import { installSettingsBackground } from './router/settingsModal'
+import { installViewTransitions } from './router/viewTransition'
 import { appHistory } from './router/history'
 import { REDIRECTS } from './router/redirects'
 import App from './App.vue'
@@ -27,6 +28,7 @@ function createAppRouter() {
   installPanelGuard(router)
   installOverlayGuard(router) // a link followed inside a drawer replaces its Back entry
   installSettingsBackground(router) // the page the settings modal shows over
+  installViewTransitions(router) // a note's card grows into its page
   return router
 }
 

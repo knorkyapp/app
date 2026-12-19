@@ -5,6 +5,14 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+- Notes show as a grid of two columns on a phone and in the side panel, and
+  more on a wide screen. A note's card no longer shows its day. The search
+  is round and has a row of its own, with the client and project filters
+  and "New note" under it. The Notes panel opened beside a client's or a
+  project's page shows only that one's notes, without the filters. Opening
+  a note moves its title from the card into the page, and going back moves
+  it back.
+
 ## 0.12.0 — 2026-12-18
 
 - Clients and projects now have **notes**, shown as cards under the new

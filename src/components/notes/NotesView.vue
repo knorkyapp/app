@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, useId } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Plus } from '@lucide/vue'
+import { Plus, Search } from '@lucide/vue'
 import { useNotesPage } from '@/composables/useNotesPage'
 import { noteRoute } from '@/notes/noteRoute'
 import { useNotesStore } from '@/stores/notes'
@@ -10,6 +10,7 @@ import { useUiStore } from '@/stores/ui'
 import { useClientsStore } from '@/stores/clients'
 import { useProjectsStore } from '@/stores/projects'
 import { useWorkspacesStore } from '@/stores/workspaces'
+import { useViewStore } from '@/stores/view'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import SelectPill, { type PillOption } from '@/components/SelectPill.vue'
 import NoteGrid from '@/components/notes/NoteGrid.vue'
@@ -18,7 +19,8 @@ import NewNoteModal from '@/components/notes/NewNoteModal.vue'
 // The notes of the workspace the sidebar has selected, with a search, a
 // filter by client or project and "New note". Shown in the side panel and on
 // its full page, so it owns no page chrome. A made note opens at once, the
-// panel staying open beside it.
+// panel staying open beside it. The panel opened over a client's or a
+// project's page shows that one's notes only, without the filters.
 const props = defineProps<{
   /** In the side panel: its own new-note dialog, so the page's never opens twice. */
   panel?: boolean
@@ -26,6 +28,8 @@ const props = defineProps<{
 
 const { t } = useI18n()
 const router = useRouter()
+const route = useRoute()
+const view = useViewStore()
 const ui = useUiStore()
 const notes = useNotesStore()
 const page = useNotesPage()
@@ -33,7 +37,34 @@ const page = useNotesPage()
 const clients = useClientsStore()
 const projects = useProjectsStore()
 const workspaces = useWorkspacesStore()
-const hintId = useId()
+
+// The tasks page (`/`) of the client or project the sidebar has open.
+const fixedPlace = computed(() => {
+  if (!props.panel || route.path !== '/') return null
+  if (view.selectedLooseProjectId) {
+    const id = view.selectedLooseProjectId
+    return { clientId: '', projectId: id, name: projects.lookup.get(id)?.name ?? '' }
+  }
+  if (view.selectedClientId) {
+    const id = view.selectedClientId
+    return { clientId: id, projectId: '', name: clients.lookup.get(id)?.name ?? '' }
+  }
+  return null
+})
+// set again after a change of workspace, which clears the filters first
+watch(
+  () =>
+    [
+      fixedPlace.value?.clientId ?? '',
+      fixedPlace.value?.projectId ?? '',
+      view.selectedWorkspaceId ?? '',
+    ] as const,
+  ([clientId, projectId]) => {
+    page.clientId.value = clientId
+    page.projectId.value = projectId
+  },
+  { immediate: true },
+)
 
 // The filters pick as the new-task dialog does: "All" first, then each one
 // in its colour.
@@ -71,7 +102,8 @@ onBeforeUnmount(() => {
 <template>
   <div class="notes-view stack" :class="{ 'in-panel': panel }" data-test="notes-view">
     <div class="tools">
-      <label class="field grow">
+      <label class="search">
+        <Search :size="16" class="search-icon" aria-hidden="true" />
         <span class="sr-only">{{ $t('notes.search') }}</span>
         <input
           v-model="page.query.value"
@@ -79,30 +111,33 @@ onBeforeUnmount(() => {
           name="notes-search"
           autocomplete="off"
           :placeholder="$t('notes.searchPlaceholder')"
-          :aria-describedby="page.hasEncrypted.value ? hintId : undefined"
           data-test="notes-search"
         />
       </label>
-      <SelectPill
-        v-model="page.clientId.value"
-        :options="clientFilter"
-        :label="$t('notes.filterClient')"
-        testid="notes-filter-client"
-      />
-      <SelectPill
-        v-model="page.projectId.value"
-        :options="projectFilter"
-        :label="$t('notes.filterProject')"
-        testid="notes-filter-project"
-      />
-      <BaseButton variant="primary" data-test="notes-new" @click="openNew">
+    </div>
+    <div class="filters">
+      <p v-if="fixedPlace" class="place" data-test="notes-place">
+        {{ $t('notes.shownFor', { place: fixedPlace.name }) }}
+      </p>
+      <template v-else>
+        <SelectPill
+          v-model="page.clientId.value"
+          :options="clientFilter"
+          :label="$t('notes.filterClient')"
+          testid="notes-filter-client"
+        />
+        <SelectPill
+          v-model="page.projectId.value"
+          :options="projectFilter"
+          :label="$t('notes.filterProject')"
+          testid="notes-filter-project"
+        />
+      </template>
+      <BaseButton variant="primary" size="sm" class="new" data-test="notes-new" @click="openNew">
         <Plus :size="14" aria-hidden="true" />
         {{ $t('notes.new') }}
       </BaseButton>
     </div>
-    <p v-if="page.hasEncrypted.value" :id="hintId" class="hint" data-test="notes-search-hint">
-      {{ $t('notes.searchHint') }}
-    </p>
 
     <p v-if="notes.failed" class="status" role="alert" data-test="notes-failed">
       {{ $t('notes.loadFailed') }}
@@ -142,29 +177,41 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.tools {
+/* the search on a row of its own, the filters and "New note" under it */
+.tools,
+.filters {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
 }
-.field {
+.search {
+  position: relative;
   display: flex;
+  flex: 1 1 100%;
   min-width: 0;
 }
-.grow {
-  flex: 1 1 200px;
+.new {
+  margin-left: auto;
 }
-/* the side panel is narrow: the search takes a row of its own */
-.in-panel .grow {
-  flex-basis: 100%;
-}
-.field input {
-  width: 100%;
-}
-.hint {
+.place {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: 0.85rem;
   color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.search-icon {
+  position: absolute;
+  top: 50%;
+  left: 0.8rem;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+.search input {
+  width: 100%;
+  padding-left: 2.3rem;
+  border-radius: 999px;
 }
 .status {
   display: flex;
