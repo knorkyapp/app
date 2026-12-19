@@ -85,23 +85,26 @@ function openClientSettings() {
         >
           <Pencil :size="15" />
         </BaseButton>
+        <!-- the project its pill picked, right after the client's name -->
+        <template v-if="pickedProject">
+          <span class="crumb" aria-hidden="true">/</span>
+          <BaseButton
+            variant="plain"
+            class="quiet project-edit"
+            :title="$t('tasks.editProjectNamed', { name: pickedProject.name })"
+            :aria-label="$t('tasks.editProjectNamed', { name: pickedProject.name })"
+            :data-test="`edit-project-${pickedProject.id}`"
+            @click="emit('edit-project', pickedProject)"
+          >
+            <span class="dot project-dot" :style="{ background: pickedProject.color }" />
+            <span class="project-name">{{ pickedProject.name }}</span>
+            <Pencil :size="14" aria-hidden="true" />
+          </BaseButton>
+        </template>
       </div>
       <StatsBar v-if="view.selectedClientId" class="scope-stats" :stats="stats" />
     </div>
     <div class="scopebar-actions">
-      <BaseButton
-        v-if="pickedProject"
-        variant="plain"
-        class="quiet action-btn project-edit"
-        :title="$t('tasks.editProjectNamed', { name: pickedProject.name })"
-        :aria-label="$t('tasks.editProjectNamed', { name: pickedProject.name })"
-        :data-test="`edit-project-${pickedProject.id}`"
-        @click="emit('edit-project', pickedProject)"
-      >
-        <span class="dot project-dot" :style="{ background: pickedProject.color }" />
-        <span class="project-name">{{ pickedProject.name }}</span>
-        <Pencil :size="14" aria-hidden="true" />
-      </BaseButton>
       <BaseButton
         v-if="view.selectedClientId || looseProject"
         variant="plain"
@@ -223,8 +226,24 @@ function openClientSettings() {
   padding: 0 var(--space-3);
   font-size: 0.85rem;
 }
+.crumb {
+  flex: none;
+  color: var(--text-muted);
+  font-size: 1.1rem;
+}
+/* the picked project: its dot, name and pencil, one quiet button */
 .project-edit {
-  max-width: 14rem;
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 16rem;
+  height: 30px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: 0.95rem;
+  font-weight: 500;
 }
 .project-dot {
   width: 8px;
@@ -243,6 +262,9 @@ function openClientSettings() {
 @media (max-width: 640px) {
   .project-name {
     display: none;
+  }
+  .project-edit {
+    flex: none;
   }
 }
 </style>

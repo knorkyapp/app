@@ -55,6 +55,11 @@ describe('ProjectTabs: the switch', () => {
     expect(notes.attributes('aria-label')).toBe('Notes')
     expect(tasks.attributes('aria-label')).toBe('Tasks')
     expect(tasks.attributes('aria-pressed')).toBe('true')
+    // tasks first, then notes
+    expect(wrapper.findAll('[role="group"] button').map((b) => b.attributes('data-test'))).toEqual([
+      'tab-tasks',
+      'tab-notes',
+    ])
     expect(wrapper.find('[data-test="task-sort-open"]').exists()).toBe(true)
 
     await notes.trigger('click')

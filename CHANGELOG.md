@@ -6,10 +6,11 @@ use it. Each release's notes are also its text on the releases page.
 ## Unreleased
 
 - On a client's page, one switch with two icons flips between its tasks and
-  its notes, in place of "Notes" and "All". The project pills filter either
+  its notes, in place of "Notes" and "All"; the side that is open is filled
+  in. The project pills filter either
   side; a pill clicked again shows every project. With only one project and
   no tasks without a project, there are no pills. The pencil for the picked
-  project is in the header, beside "Reports".
+  project is in the header, after the client's name.
 - Notes show as a grid of two columns on a phone and in the side panel, and
   more on a wide screen. A note's card no longer shows its day. The search
   is round and has a row of its own, with the client and project filters

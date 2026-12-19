@@ -4,25 +4,13 @@ import { useViewStore } from '@/stores/view'
 import BaseButton from '@/components/ui/BaseButton.vue'
 
 // The tasks page's switch between the open client's or project's tasks and
-// its notes: one pill, two icons, one of them always on. The project pills
-// beside it filter whichever side is open.
+// its notes: one pill, two icons, tasks first; the one that is on is filled
+// in. The project pills beside it filter whichever side is open.
 const view = useViewStore()
 </script>
 
 <template>
   <div class="switch" role="group" :aria-label="$t('tasks.showWhat')">
-    <BaseButton
-      variant="plain"
-      class="half"
-      :class="{ on: view.pageTab === 'notes' }"
-      :aria-pressed="view.pageTab === 'notes'"
-      :title="$t('notes.tabNotes')"
-      :aria-label="$t('notes.tabNotes')"
-      data-test="tab-notes"
-      @click="view.showTab('notes')"
-    >
-      <StickyNote :size="15" aria-hidden="true" />
-    </BaseButton>
     <BaseButton
       variant="plain"
       class="half"
@@ -34,6 +22,18 @@ const view = useViewStore()
       @click="view.showTab('tasks')"
     >
       <ListTodo :size="15" aria-hidden="true" />
+    </BaseButton>
+    <BaseButton
+      variant="plain"
+      class="half"
+      :class="{ on: view.pageTab === 'notes' }"
+      :aria-pressed="view.pageTab === 'notes'"
+      :title="$t('notes.tabNotes')"
+      :aria-label="$t('notes.tabNotes')"
+      data-test="tab-notes"
+      @click="view.showTab('notes')"
+    >
+      <StickyNote :size="15" aria-hidden="true" />
     </BaseButton>
   </div>
 </template>
@@ -71,7 +71,11 @@ const view = useViewStore()
   filter: none;
 }
 .half.on {
-  background: var(--primary-soft);
-  color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+}
+.half.on:hover {
+  color: var(--on-primary);
 }
 </style>
