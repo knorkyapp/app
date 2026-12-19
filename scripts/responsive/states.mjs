@@ -711,6 +711,10 @@ export const STATES = [
     route: '/notes',
     set: [
       ...MAKE_ENCRYPTED_NOTE,
+      // "Change password" is in the note's "…" menu; a click while the page
+      // still moves in (a view transition) lands on nothing
+      { wait: 800 },
+      { click: '[data-test="note-more"]' },
       { click: '[data-test="note-change-password"]' },
       { waitFor: '[data-test="change-password-modal"]' },
       { fill: '[data-test="note-password"]', value: 'another password' },

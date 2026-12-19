@@ -15,6 +15,32 @@ export const NOTE_TITLE_MAX = 200
 export const NOTE_TEXT_MAX_BYTES = 200 * 1024
 export const NOTE_PASSWORD_MIN = 8
 
+/**
+ * The colours a note's card can have. Stored by name: each theme draws its
+ * own shade of it. The server takes these names only (`COLORS` in
+ * `server/src/apply/notes.rs`).
+ */
+export const NOTE_COLORS = [
+  'red',
+  'orange',
+  'yellow',
+  'green',
+  'teal',
+  'blue',
+  'purple',
+  'pink',
+  'brown',
+  'gray',
+] as const
+export type NoteColor = (typeof NOTE_COLORS)[number]
+
+/** The colour to draw: none for a name this app does not know (a newer app's). */
+export function noteColor(note: Pick<Note, 'color'>): NoteColor | null {
+  return (NOTE_COLORS as readonly string[]).includes(note.color ?? '')
+    ? (note.color as NoteColor)
+    : null
+}
+
 /** One stored note. */
 export interface Note {
   id: string
@@ -33,6 +59,10 @@ export interface Note {
   noteDate: string
   /** The note this one is a conflicting copy of. */
   conflictOf: string | null
+  /** Pinned notes come first in every list of notes. */
+  pinned: boolean
+  /** A `NoteColor`, one a newer app made, or none. */
+  color: string | null
   createdAt: string
   updatedAt: string
 }
@@ -44,7 +74,9 @@ export type NewNote = Pick<
 
 /** The fields to change; the body goes through `saveNoteBody`, the type never changes. */
 export type NotePatch = Partial<
-  Pick<Note, 'title' | 'noteDate' | 'workspaceId' | 'clientId' | 'projectId'>
+  Pick<Note, 'title' | 'noteDate' | 'workspaceId' | 'clientId' | 'projectId' | 'pinned'> & {
+    color: NoteColor | null
+  }
 >
 
 const title = z.string().trim().max(NOTE_TITLE_MAX, `title is at most ${NOTE_TITLE_MAX} characters`)
@@ -66,6 +98,8 @@ export const notePatchSchema = z.object({
   workspaceId: id.optional(),
   clientId: id.nullable().optional(),
   projectId: id.nullable().optional(),
+  pinned: z.boolean().optional(),
+  color: z.enum(NOTE_COLORS).nullable().optional(),
 })
 
 export const noteRevSchema = z.string().min(1, 'base revision is required')

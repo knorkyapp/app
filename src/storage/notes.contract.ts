@@ -79,6 +79,8 @@ export function notesContract(
         bodyRev: expect.any(String),
         noteDate: '2026-12-17',
         conflictOf: null,
+        pinned: false,
+        color: null,
         createdAt: '2026-12-17T10:00:00.000Z',
         updatedAt: '2026-12-17T10:00:00.000Z',
       })
@@ -96,6 +98,51 @@ export function notesContract(
       advance(1000)
       const later = await repo.createNote(note({ title: 'later', noteDate: '2026-12-20' }))
       expect((await repo.listNotes()).map((x) => x.id)).toEqual([later.id, b.id, a.id, old.id])
+    })
+
+    it('lists the pinned notes first, each group newest first', async () => {
+      const { repo, advance, note } = await setup()
+      const old = await repo.createNote(note({ title: 'old', noteDate: '2026-12-01' }))
+      advance(1000)
+      const mid = await repo.createNote(note({ title: 'mid', noteDate: '2026-12-10' }))
+      advance(1000)
+      const late = await repo.createNote(note({ title: 'late', noteDate: '2026-12-20' }))
+      await repo.updateNote(old.id, { pinned: true })
+      await repo.updateNote(mid.id, { pinned: true })
+      expect((await repo.listNotes()).map((x) => x.id)).toEqual([mid.id, old.id, late.id])
+    })
+
+    it('pins, colours and clears a note, also an encrypted one', async () => {
+      const { repo, advance, note } = await setup()
+      const created = await repo.createNote(note({ type: 'encrypted', body: ENVELOPE }))
+      advance(1000)
+      const marked = await repo.updateNote(created.id, { pinned: true, color: 'yellow' })
+      expect(marked).toEqual({
+        ...created,
+        pinned: true,
+        color: 'yellow',
+        updatedAt: '2026-12-17T10:00:01.000Z',
+      })
+      // the same pin and colour again write nothing
+      advance(1000)
+      expect(await repo.updateNote(created.id, { pinned: true, color: 'yellow' })).toEqual(marked)
+      const cleared = await repo.updateNote(created.id, { pinned: false, color: null })
+      expect(cleared).toEqual({
+        ...marked,
+        pinned: false,
+        color: null,
+        updatedAt: '2026-12-17T10:00:02.000Z',
+      })
+      expect(cleared.body).toBe(ENVELOPE)
+    })
+
+    it('refuses a colour it does not know', async () => {
+      const { repo, note } = await setup()
+      const created = await repo.createNote(note())
+      await expect(
+        repo.updateNote(created.id, { color: 'neon' as unknown as 'red' }),
+      ).rejects.toThrow()
+      expect((await repo.listNotes())[0]?.color).toBeNull()
     })
 
     it('orders notes of the same day and the same instant by id, newest first', async () => {

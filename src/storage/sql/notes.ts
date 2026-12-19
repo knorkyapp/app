@@ -15,7 +15,7 @@ import {
   type NotePatch,
 } from '@/domain/notes'
 import type { SqlRow, SqlTx } from './executor'
-import { SetClause, first, optStr, str, type SqlContext } from './common'
+import { SetClause, bool, first, optStr, str, type SqlContext } from './common'
 
 function mapNote(row: SqlRow): Note {
   return {
@@ -29,6 +29,8 @@ function mapNote(row: SqlRow): Note {
     bodyRev: str(row, 'body_rev'),
     noteDate: str(row, 'note_date'),
     conflictOf: optStr(row, 'conflict_of'),
+    pinned: bool(row, 'pinned'),
+    color: optStr(row, 'color'),
     createdAt: str(row, 'created_at'),
     updatedAt: str(row, 'updated_at'),
   }
@@ -40,10 +42,13 @@ async function liveRow(tx: Pick<SqlTx, 'all'>, id: string): Promise<SqlRow> {
   return row
 }
 
-/** The notes not deleted: by the day they are about, then by creation, newest first. */
+/**
+ * The notes not deleted: the pinned ones first, then by the day they are
+ * about, then by creation, newest first.
+ */
 export async function listNotes(ctx: SqlContext): Promise<Note[]> {
   const rows = await ctx.db.all(
-    'SELECT * FROM notes WHERE deleted_at IS NULL ORDER BY note_date DESC, created_at DESC, id DESC',
+    'SELECT * FROM notes WHERE deleted_at IS NULL ORDER BY pinned DESC, note_date DESC, created_at DESC, id DESC',
   )
   return rows.map(mapNote)
 }
@@ -97,6 +102,8 @@ export async function updateNote(ctx: SqlContext, id: string, patch: NotePatch):
     }
     if (p.clientId !== undefined) set.set('client_id', p.clientId, optStr(stored, 'client_id'))
     if (p.projectId !== undefined) set.set('project_id', p.projectId, optStr(stored, 'project_id'))
+    if (p.pinned !== undefined) set.set('pinned', p.pinned, bool(stored, 'pinned'))
+    if (p.color !== undefined) set.set('color', p.color, optStr(stored, 'color'))
     await set.apply(tx, 'notes', id, ctx.clock.nowIso())
     return mapNote(await liveRow(tx, id))
   })

@@ -17,6 +17,8 @@ const TYPE_FIXED: &str = "a note's type is fixed";
 const NOT_ENCRYPTED: &str = "an encrypted note's body must be encrypted";
 const NO_REVISION: &str = "a note's body needs its revision";
 const NO_BODY: &str = "a note's revision needs its body";
+const UNKNOWN_COLOR: &str = "unknown note colour";
+const BAD_PIN: &str = "a note is pinned (1) or not (0)";
 
 const OLDER: &str = "2026-08-01T10:00:00.000Z";
 const NEWER: &str = "2026-10-01T10:00:00.000Z";
@@ -106,6 +108,48 @@ async fn an_unknown_note_type_is_refused() {
 
     assert_eq!(results, vec![refused(400, UNKNOWN_TYPE); 3]);
     assert_eq!(h.row("notes", &id).await, None);
+}
+
+/// A pin and a colour are taken on an encrypted note as on a normal one, but
+/// only a pin of 0 or 1 and a colour the app knows: neither column can carry
+/// text, not even into the log of a refused op.
+#[tokio::test]
+async fn a_note_is_pinned_and_coloured_but_never_with_text() {
+    let h = Harness::start().await;
+    let device = h.device(&unique_user_id("note-pin-color"), "desktop");
+    let id = stored(&h, &device, "encrypted").await;
+
+    let results = h
+        .upload_ok(
+            &device,
+            json!([
+                patch(2, "notes", &id, json!({ "pinned": 1, "color": "yellow" })),
+                patch(3, "notes", &id, json!({ "color": "PLAIN-CANARY" })),
+                patch(4, "notes", &id, json!({ "pinned": 2 })),
+                patch(5, "notes", &id, json!({ "color": "Yellow" })),
+            ]),
+        )
+        .await;
+
+    assert_eq!(
+        results,
+        vec![
+            applied(),
+            refused(400, UNKNOWN_COLOR),
+            refused(400, BAD_PIN),
+            refused(400, UNKNOWN_COLOR),
+        ]
+    );
+    let row = h.row("notes", &id).await.unwrap();
+    assert_eq!(row["pinned"], 1);
+    assert_eq!(row["color"], "yellow");
+    assert_logged_without_text(&h, &device, &id, "rejected").await;
+
+    let cleared = patch(6, "notes", &id, json!({ "pinned": 0, "color": null }));
+    assert_eq!(upload_one(&h, &device, cleared).await, applied());
+    let row = h.row("notes", &id).await.unwrap();
+    assert_eq!(row["pinned"], 0);
+    assert_eq!(row["color"], Value::Null);
 }
 
 #[tokio::test]

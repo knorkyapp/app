@@ -219,6 +219,8 @@ mod tests {
     /// Columns a migration had to add to a table other tables point at:
     /// rebuilding it to put them before `_extra` would drop it while foreign
     /// keys are on (see migration 8), so `ALTER TABLE` puts them after.
+    /// `notes` is added to the same way, so an older build can still open
+    /// the file (migration 22).
     const ADDED_AFTER_EXTRA: &[(&str, &[&str])] = &[
         ("clients", &["sevdesk_contact_id", "easybill_customer_id"]),
         ("workspaces", &["in_daily_total"]),
@@ -235,6 +237,7 @@ mod tests {
             ],
         ),
         ("task_fields", &["client_id", "project_id"]),
+        ("notes", &["pinned", "color"]),
     ];
 
     #[test]

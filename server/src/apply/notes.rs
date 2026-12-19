@@ -5,6 +5,8 @@
 //! against a device that sends the text readable: such an op is refused, and
 //! the change log keeps none of its text. A note's type is fixed when it is
 //! created, so an encrypted note cannot be turned into a normal one either.
+//! A note's pin and colour hold none of its text: the pin is 0 or 1 and the
+//! colour one of a few names, so neither can carry text past these checks.
 
 use serde_json::{Map, Value};
 
@@ -21,11 +23,19 @@ const TYPE_FIXED: &str = "a note's type is fixed";
 const NOT_ENCRYPTED: &str = "an encrypted note's body must be encrypted";
 const NO_REVISION: &str = "a note's body needs its revision";
 const NO_BODY: &str = "a note's revision needs its body";
+const UNKNOWN_COLOR: &str = "unknown note colour";
+const BAD_PIN: &str = "a note is pinned (1) or not (0)";
+
+/// The colours a note's card can have, as the app names them (`NOTE_COLORS`
+/// in `src/domain/notes.ts`). A note without one has none (`NULL`).
+const COLORS: [&str; 10] = [
+    "red", "orange", "yellow", "green", "teal", "blue", "purple", "pink", "brown", "gray",
+];
 
 /// The columns of a note that hold none of its text. A list of what may be
 /// kept, not of what must go: a column the server does not know could hold
 /// text under another name.
-const COLUMNS_WITHOUT_TEXT: [&str; 11] = [
+const COLUMNS_WITHOUT_TEXT: [&str; 13] = [
     "workspace_id",
     "client_id",
     "project_id",
@@ -37,6 +47,8 @@ const COLUMNS_WITHOUT_TEXT: [&str; 11] = [
     "created_at",
     "updated_at",
     "deleted_at",
+    "pinned",
+    "color",
 ];
 
 /// Why the op is refused, as code and reason, or `None`. Asked before the
@@ -58,6 +70,15 @@ pub fn refusal(op: &ValidOp, current: Option<&CurrentRow>) -> Option<(u16, &'sta
     let wanted = wanted.flatten();
     if stored.is_some() && wanted.is_some() && wanted != stored {
         return Some((409, TYPE_FIXED));
+    }
+    if sent(op, "color")
+        .flatten()
+        .is_some_and(|color| !COLORS.contains(&color))
+    {
+        return Some((400, UNKNOWN_COLOR));
+    }
+    if sent_integer(op, "pinned").is_some_and(|pin| !matches!(pin, Some(0 | 1))) {
+        return Some((400, BAD_PIN));
     }
     let Some(body) = sent(op, "body") else {
         // A revision alone would give the stored text another name, and a save
@@ -98,9 +119,13 @@ pub fn loggable(table: &str, data: &Value) -> Value {
 /// Whether a column without text holds a value of its own kind: an object or
 /// an unknown type could carry text into the log.
 fn is_harmless(column: &str, value: &Value) -> bool {
-    match value {
-        Value::String(text) => column != "type" || matches!(text.as_str(), NORMAL | ENCRYPTED),
-        Value::Null => column != "type",
+    match (column, value) {
+        ("pinned", Value::Number(pin)) => matches!(pin.as_i64(), Some(0 | 1)),
+        ("pinned", _) => false,
+        ("type", Value::String(text)) => matches!(text.as_str(), NORMAL | ENCRYPTED),
+        ("color", Value::String(text)) => COLORS.contains(&text.as_str()),
+        ("type", Value::Null) => false,
+        (_, Value::String(_) | Value::Null) => true,
         _ => false,
     }
 }
@@ -112,6 +137,19 @@ pub(super) fn sent<'a>(op: &'a ValidOp, column: &str) -> Option<Option<&'a str>>
         TypedValue::Text(text) if name == column => Some(text.as_deref()),
         _ => None,
     })
+}
+
+/// The whole number `op` sends for `column`: `None` when it does not name
+/// the column, `Some(None)` when it sends `NULL`. Text where a number belongs
+/// counts as no number at all.
+fn sent_integer(op: &ValidOp, column: &str) -> Option<Option<i64>> {
+    op.values
+        .iter()
+        .find(|(name, _)| name == column)
+        .map(|(_, value)| match value {
+            TypedValue::Integer(number) => *number,
+            _ => None,
+        })
 }
 
 #[cfg(test)]
@@ -154,5 +192,19 @@ mod tests {
             assert_eq!(loggable("notes", &data), data);
         }
         assert_eq!(loggable("notes", &json!({ "type": null })), json!({}));
+    }
+
+    #[test]
+    fn a_pin_and_a_known_colour_are_logged_and_nothing_else_in_them() {
+        let data = json!({ "pinned": 1, "color": "yellow" });
+        assert_eq!(loggable("notes", &data), data);
+        assert_eq!(
+            loggable("notes", &json!({ "pinned": 0, "color": null })),
+            json!({ "pinned": 0, "color": null })
+        );
+        let data = json!({ "pinned": 7, "color": "PLAIN-CANARY" });
+        assert_eq!(loggable("notes", &data), json!({}));
+        let data = json!({ "pinned": "PLAIN-CANARY", "color": ["yellow"] });
+        assert_eq!(loggable("notes", &data), json!({}));
     }
 }
