@@ -5,6 +5,8 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+- In a narrow window, the new-note dialog fills the whole window, and the
+  text field takes all the room left.
 - A note can be pinned and given a colour. Pinned notes
   come first, in a group of their own above the others. Pin a note with the
   pin on its card (on hover) or on its page; pick one of ten colours with the

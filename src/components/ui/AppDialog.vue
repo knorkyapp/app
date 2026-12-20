@@ -36,6 +36,9 @@ const props = withDefaults(
     /** A click on the backdrop closes the dialog (Escape always does). Off for
      *  a dialog an accidental click would cost something: a key shown once. */
     backdropCloses?: boolean
+    /** On a phone (up to 640 px wide) the box fills the whole screen. Only
+     *  for a `bare` dialog, whose slot then fills it too. */
+    fullOnPhone?: boolean
   }>(),
   {
     hiddenTitle: undefined,
@@ -66,7 +69,7 @@ function keepOpen(event: Event) {
   <DialogRoot :open="true" @update:open="onOpenChange">
     <DialogOverlay
       class="app-dialog-overlay"
-      :class="[`place-${placement}`, { blurred: blur }]"
+      :class="[`place-${placement}`, { blurred: blur, 'full-on-phone': fullOnPhone }]"
       :style="{ zIndex }"
       :data-test="overlayTest"
       @click.self="backdropCloses && emit('close')"
@@ -120,5 +123,17 @@ function keepOpen(event: Event) {
   position: relative;
   max-width: 100%;
   outline: none;
+}
+@media (max-width: 640px) {
+  .app-dialog-overlay.full-on-phone {
+    align-items: stretch;
+    padding: 0;
+  }
+  .full-on-phone > .app-dialog-bare {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100dvh;
+  }
 }
 </style>

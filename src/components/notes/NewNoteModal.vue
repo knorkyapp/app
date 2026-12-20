@@ -18,6 +18,7 @@ import NotePasswordFields from './NotePasswordFields.vue'
 // project pills on top, then the title and the text, and at the bottom the
 // type (normal or encrypted, fixed once made) beside Create. An encrypted note
 // asks for its password twice above the footer. It makes the note and says its id.
+// On a phone it fills the screen: the text takes all the room the rest leaves.
 const props = defineProps<{
   clients: Client[]
   projects: Project[]
@@ -99,6 +100,7 @@ function onKeydown(e: KeyboardEvent, inTitle: boolean) {
     bare
     blur
     placement="top"
+    full-on-phone
     :hidden-title="$t('notes.new')"
     :initial-focus="() => titleEl"
     data-test="new-note-modal"
@@ -337,6 +339,30 @@ function onKeydown(e: KeyboardEvent, inTitle: boolean) {
   .title,
   .text {
     font-size: 16px; /* under 16px, iOS zooms the page into the field */
+  }
+  /* the whole screen: no box, the text grows, the footer sits at the bottom */
+  .dialog {
+    flex: 1 1 auto;
+    width: 100%;
+    min-height: 0;
+    padding: var(--space-4);
+    padding-top: max(var(--space-4), env(safe-area-inset-top));
+    padding-bottom: max(var(--space-4), env(safe-area-inset-bottom));
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    overflow-y: auto;
+  }
+  .text {
+    flex: 1 1 auto;
+    min-height: 6rem;
+    resize: none;
+  }
+}
+/* a touch screen has no Ctrl+Enter to hint at */
+@media (hover: none) and (pointer: coarse) {
+  .keys {
+    display: none;
   }
 }
 </style>
