@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useClientsStore } from '@/stores/clients'
 import { useTasksStore } from '@/stores/tasks'
@@ -16,6 +16,7 @@ import TaskDrawer from '@/components/TaskDrawer.vue'
 import AddDayTimeModal from '@/components/AddDayTimeModal.vue'
 
 const route = useRoute()
+const router = useRouter()
 const { t } = useI18n()
 const clients = useClientsStore()
 const tasks = useTasksStore()
@@ -55,6 +56,30 @@ async function onTimeAdded() {
 const scopeClient = computed(() =>
   scopeClientId.value ? (clients.lookup.get(scopeClientId.value) ?? null) : null,
 )
+
+// the view and its first day in the address (?view=&date=), so Back returns
+// to the week or month before and a reload keeps it
+const queryText = (key: string) => {
+  const q = route.query[key]
+  return typeof q === 'string' && q.length ? q : undefined
+}
+const addressView = computed(() => queryText('view'))
+const addressDate = computed(() => queryText('date'))
+// what the calendar moved to itself; any other address (Back, Forward, a
+// link) builds the calendar anew on it, as vue-cal, told a new view and day
+// one after the other, would pass through a range in between
+let ownMove = `${addressView.value}|${addressDate.value}`
+const calendarKey = ref(0)
+watch([addressView, addressDate], ([view, date]) => {
+  const next = `${view}|${date}`
+  if (next !== ownMove) calendarKey.value++
+  ownMove = next
+})
+function onNavigate(view: string, date: string) {
+  if (view === addressView.value && date === addressDate.value) return
+  ownMove = `${view}|${date}`
+  void router.push({ path: route.path, query: { ...route.query, view, date }, hash: route.hash })
+}
 
 // the week, day or month on screen, and what it adds up to
 const shown = ref<{ view: string; from: Date; to: Date } | null>(null)
@@ -115,6 +140,7 @@ clients.loadAll()
         :goal-ms="goalMs"
       />
       <CalendarView
+        :key="calendarKey"
         :events="calendarEvents"
         :clickable="true"
         :task-label="taskCountLabel"
@@ -123,7 +149,10 @@ clients.loadAll()
         height="calc(100vh - 300px)"
         @select="openTaskDrawer"
         @add-time="openAddTime"
+        :view="addressView"
+        :date="addressDate"
         @range="onRange"
+        @navigate="onNavigate"
       />
     </div>
 

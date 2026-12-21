@@ -50,13 +50,16 @@ async function mountPage(pinia: Pinia) {
       plugins: [pinia, router],
       stubs: {
         CalendarView: {
-          props: ['events'],
+          props: ['events', 'view', 'date'],
           template: `<div>
+            <span data-test="shown">{{ view }} {{ date }}</span>
+            <button data-test="fake-next" @click="$emit('navigate', 'week', '2026-07-20')" />
+            <button data-test="fake-month" @click="$emit('navigate', 'month', '2026-07-01')" />
             <span data-test="event-count">{{ events.length }}</span>
             <button data-test="fake-event" @click="$emit('select', '${taskId}')" />
             <button data-test="fake-day" @click="$emit('add-time', '2026-07-14', 600)" />
           </div>`,
-          emits: ['select', 'add-time'],
+          emits: ['select', 'add-time', 'navigate'],
         },
       },
     },
@@ -72,6 +75,19 @@ describe('Calendar page', () => {
     setActivePinia(pinia)
     __setRepository(createMemoryAdapter())
     taskId = await seed()
+  })
+
+  it('keeps the shown week and view in the address, so Back returns to them', async () => {
+    const wrapper = await mountPage(pinia)
+    await wrapper.find('[data-test="fake-next"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({ view: 'week', date: '2026-07-20' })
+    await wrapper.find('[data-test="fake-month"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-test="shown"]').text()).toBe('month 2026-07-01')
+    router.back()
+    await flushPromises()
+    expect(wrapper.find('[data-test="shown"]').text()).toBe('week 2026-07-20')
   })
 
   it('opens the task sidebar when a calendar event is selected', async () => {

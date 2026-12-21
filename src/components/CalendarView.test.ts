@@ -6,8 +6,16 @@ import CalendarView from './CalendarView.vue'
 
 // vue-cal itself is stubbed: these tests are about what a click on it means
 const VueCalStub = {
-  props: ['activeView', 'onEventCreate', 'editableEvents', 'dragToCreateEvent', 'events', 'locale'],
-  emits: ['cell-click', 'event-click', 'view-change'],
+  props: [
+    'activeView',
+    'selectedDate',
+    'onEventCreate',
+    'editableEvents',
+    'dragToCreateEvent',
+    'events',
+    'locale',
+  ],
+  emits: ['cell-click', 'event-click', 'view-change', 'ready'],
   template: '<div data-test="vue-cal" />',
 }
 
@@ -150,6 +158,32 @@ describe('CalendarView', () => {
       clickOn(cal.vm, cal.props('events')[0])
       expect(wrapper.emitted('select')).toEqual([['t1']])
       wrapper.unmount()
+    })
+  })
+
+  describe('the view and day it shows', () => {
+    it('shows the view and day it is given', () => {
+      const cal = mountCalendar({ view: 'month', date: '2026-10-01' }).findComponent(VueCalStub)
+      expect(cal.props('activeView')).toBe('month')
+      expect(cal.props('selectedDate')).toBe('2026-10-01')
+    })
+
+    it('reports a move by the user, not the first range when it opens', () => {
+      const wrapper = mountCalendar()
+      const cal = wrapper.findComponent(VueCalStub)
+      const week = {
+        view: 'week',
+        startDate: new Date(2026, 9, 5),
+        endDate: new Date(2026, 9, 11, 23, 59),
+      }
+      cal.vm.$emit('ready', week)
+      expect(wrapper.emitted('navigate')).toBeUndefined()
+      cal.vm.$emit('view-change', {
+        ...week,
+        startDate: new Date(2026, 9, 12),
+        endDate: new Date(2026, 9, 18, 23, 59),
+      })
+      expect(wrapper.emitted('navigate')).toEqual([['week', '2026-10-12']])
     })
   })
 })

@@ -29,6 +29,10 @@ const props = withDefaults(
     addable?: boolean
     /** time worked per local day ("YYYY-MM-DD"), shown under the week's day names */
     dailyMs?: Map<string, number>
+    /** the view to show ('day', 'week', 'month'); unset: the first one for the screen */
+    view?: string
+    /** a day ("YYYY-MM-DD") of the range to show; unset: today */
+    date?: string
   }>(),
   {
     clickable: false,
@@ -36,6 +40,8 @@ const props = withDefaults(
     taskLabel: undefined,
     addable: false,
     dailyMs: undefined,
+    view: undefined,
+    date: undefined,
   },
 )
 const emit = defineEmits<{
@@ -44,6 +50,8 @@ const emit = defineEmits<{
   addTime: [dayKey: string, startMinutes: number, durationMs?: number]
   /** the view and the days it shows, `to` exclusive, on every change */
   range: [view: string, from: Date, to: Date]
+  /** the user moved to another view or range: its first day ("YYYY-MM-DD") */
+  navigate: [view: string, date: string]
 }>()
 
 const settings = useSettingsStore()
@@ -130,7 +138,15 @@ const hours = computed(() =>
     ? visibleHours(props.events, shownRange.value.from, shownRange.value.to)
     : DEFAULT_HOURS,
 )
-function onViewChange(e: { view?: string; startDate?: Date; endDate?: Date }) {
+// no day asked for: today's range (vue-cal reads an empty one as an invalid date)
+const today = localDateKey(new Date())
+type ViewChange = { view?: string; startDate?: Date; endDate?: Date }
+// a move after the first range (vue-cal's `ready`) is the user's, or Back's
+function onNavigate(e: ViewChange) {
+  onViewChange(e)
+  if (e?.startDate) emit('navigate', currentView.value, localDateKey(e.startDate))
+}
+function onViewChange(e: ViewChange) {
   if (e?.view) currentView.value = e.view
   openBlock.value = null
   if (!e?.startDate || !e?.endDate) return
@@ -194,7 +210,8 @@ function onDragCreate(event: { start: Date; end: Date }) {
     class="app-cal"
     :class="{ clickable, addable }"
     :style="{ height }"
-    :active-view="firstView"
+    :active-view="view || firstView"
+    :selected-date="date || today"
     :locale="calLocale"
     :disable-views="disabledViews"
     :events="vcEvents"
@@ -215,7 +232,7 @@ function onDragCreate(event: { start: Date; end: Date }) {
     @cell-click="onCellClick"
     @event-drag-create="onDragCreate"
     @event-click="onEventClick"
-    @view-change="onViewChange"
+    @view-change="onNavigate"
     @ready="onViewChange"
   >
     <!-- a month's headings are weekdays, not days: no date, no total -->
