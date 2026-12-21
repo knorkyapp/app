@@ -40,7 +40,7 @@ import { useTaskListKeys } from '@/composables/useTaskListKeys'
 import { useNewLooseProject } from '@/composables/useNewLooseProject'
 import { restoreScope } from '@/composables/useScopeRestore'
 import type { Task, Project } from '@/domain/types'
-import { defaultProjectId } from '@/domain/defaultProject'
+import { defaultProjectId, isDefaultProject } from '@/domain/defaultProject'
 import NotesSection from '@/components/notes/NotesSection.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 
@@ -213,7 +213,12 @@ useTaskListKeys(pageEl)
   <section ref="pageEl" class="page stack">
     <TasksPageSkeleton v-if="pageLoading" />
     <template v-else>
-      <TasksScopeBar :stats="clientStats" @edit-project="openEditProject" />
+      <TasksScopeBar
+        :stats="clientStats"
+        @edit-project="openEditProject"
+        @new-project="openCreateProject"
+        @add-task="openCreateTask"
+      />
       <PlanReadOnlyNotice />
 
       <ClientTopSlot v-if="selectedClient" :client-id="selectedClient.id">
@@ -299,9 +304,10 @@ useTaskListKeys(pageEl)
         v-for="g in view.pageTab === 'notes' ? [] : groups"
         :key="g.project.id"
         :group="g"
-        :show-head="view.selectedProjectId === 'all'"
+        :show-head="!looseProject && (groups.length > 1 || !isDefaultProject(g.project))"
         :filtering="filtering"
         @add-task="openCreateTask"
+        @edit-project="openEditProject"
       />
     </template>
 

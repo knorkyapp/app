@@ -4,17 +4,19 @@ import DoneSection from './DoneSection.vue'
 import type { TaskGroup } from '@/composables/useTaskGroups'
 import { isDefaultProject } from '@/domain/defaultProject'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import ProjectMenu from './ProjectMenu.vue'
+import type { Project } from '@/domain/types'
 
 // One project's block on the tasks page: its open tasks under last-worked
 // headings, and its done ones folded away below them.
 defineProps<{
   group: TaskGroup
-  /** the project's name above it, when several projects are listed */
+  /** the project's name above it, with its menu: always for a real project */
   showHead: boolean
   /** a filter is running: the Done section is hidden, see below */
   filtering: boolean
 }>()
-const emit = defineEmits<{ 'add-task': [projectId: string] }>()
+const emit = defineEmits<{ 'add-task': [projectId: string]; 'edit-project': [project: Project] }>()
 </script>
 
 <template>
@@ -22,6 +24,13 @@ const emit = defineEmits<{ 'add-task': [projectId: string] }>()
     <div v-if="showHead" class="group-head">
       <span class="swatch" :style="{ background: group.project.color }" />
       <h2>{{ isDefaultProject(group.project) ? $t('task.noProject') : group.project.name }}</h2>
+      <!-- "No project" is the client's own place, not the user's to edit -->
+      <ProjectMenu
+        v-if="!isDefaultProject(group.project)"
+        :project="group.project"
+        @edit="emit('edit-project', $event)"
+        @add-task="emit('add-task', $event)"
+      />
     </div>
 
     <ul class="cards">
@@ -62,6 +71,7 @@ const emit = defineEmits<{ 'add-task': [projectId: string] }>()
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
   margin-top: var(--space-2);
 }
 .group-head h2 {
