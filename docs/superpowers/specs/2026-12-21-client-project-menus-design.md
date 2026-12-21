@@ -41,10 +41,16 @@ menus, placed beside the thing they act on.
   and when more than one group is listed (so "No project" still gets its
   heading beside others). A "⋯" follows the heading's name; "No project" has
   none.
-- **Client menu** (my call): Edit client (opens `/client/:id/edit`), Archive
-  client. Reports is left out: the header already has a Reports button.
-- **Project menu** (my call): Edit project (the existing name/colour dialog),
-  New task in this project, Archive project.
+- **Client menu** (agreed with the owner): Edit client (opens
+  `/client/:id/edit`), New project (the existing project dialog, for this
+  client), Create invoice (`/invoice/:client`), Timesheet
+  (`/timesheet/:client`), a divider, Archive client. Reports and sharing are
+  left out: the header has a Reports button, and sharing stays on the
+  settings page.
+- **Project menu** (agreed with the owner): Edit project (the existing
+  name/colour dialog), New task in this project, New note in this project
+  (the new-note dialog with the project set), Reports (`/reports?project=`,
+  scoped to this project), a divider, Archive project.
 - Archive asks for confirmation first, then uses the stores' existing
   `archive()`. If the archived project was picked, the page falls back to
   "all".
