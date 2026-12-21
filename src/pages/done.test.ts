@@ -120,6 +120,17 @@ describe('Done page', () => {
     expect(rows(wrapper)).toHaveLength(10)
   })
 
+  it('each page is a history step: Back returns to the page before', async () => {
+    await seedDone(projectId, 60, 'T')
+    const { wrapper, router } = await mountDone(`?project=${projectId}`)
+    await wrapper.find('[data-test="done-next"]').trigger('click')
+    await flushPromises()
+    router.back()
+    await flushPromises()
+    expect(router.currentRoute.value.query.page).toBeUndefined()
+    expect(rows(wrapper)).toHaveLength(50)
+  })
+
   it('disables Prev on the first page and Next on the last', async () => {
     await seedDone(projectId, 60, 'T')
     const { wrapper } = await mountDone(`?project=${projectId}`)
