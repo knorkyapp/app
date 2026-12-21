@@ -35,6 +35,7 @@ describe('ReportsOverview', () => {
   let acmeId: string
 
   beforeEach(async () => {
+    await router.push('/') // no view left in the address by a test before
     setActivePinia(createPinia())
     __setRepository(createMemoryAdapter())
     const repo = await getRepository()
@@ -129,10 +130,15 @@ describe('ReportsOverview', () => {
     expect(wrapper.find('[data-test="view-graph"]').attributes('aria-selected')).toBe('true')
     expect(wrapper.find('[data-test="calendar-stub"]').exists()).toBe(false)
 
-    // switch to calendar
+    // switch to calendar: a step in the address, so Back returns to the graph
     await wrapper.find('[data-test="view-calendar"]').trigger('mousedown')
+    await flushPromises()
     expect(wrapper.find('[data-test="view-calendar"]').attributes('aria-selected')).toBe('true')
     expect(wrapper.find('[data-test="calendar-stub"]').exists()).toBe(true)
+    expect(router.currentRoute.value.query).toEqual({ activity: 'calendar' })
+    router.back()
+    await flushPromises()
+    expect(wrapper.find('[data-test="view-graph"]').attributes('aria-selected')).toBe('true')
   })
 
   it('links each Activity view to its panel and moves between them with the arrow keys', async () => {
@@ -186,6 +192,7 @@ describe('ReportsOverview', () => {
     })
     await flushPromises()
     await wrapper.find('[data-test="view-calendar"]').trigger('mousedown')
+    await flushPromises() // the view goes through the address
     expect(wrapper.find('[data-test="add-day-time"]').exists()).toBe(false)
 
     await wrapper.find('[data-test="fake-day"]').trigger('click')

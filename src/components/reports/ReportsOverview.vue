@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useAddressValue } from '@/composables/useAddressValue'
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui'
@@ -48,7 +49,11 @@ const agentsRead = ref(false)
 const ready = computed(() => loaded.value && agentsRead.value)
 
 // Activity view switch: contribution graph (default) or calendar
-const activityView = ref<'graph' | 'calendar'>('graph')
+// in the address (?activity=), so Back returns to the view before
+const activityView = useAddressValue('activity', {
+  fallback: 'graph',
+  allowed: ['graph', 'calendar'],
+})
 // summary-calendar label for a block's distinct-task count
 const taskCountLabel = (n: number) =>
   n === 1 ? t('dashboard.taskCountOne') : t('dashboard.taskCount', { n })
