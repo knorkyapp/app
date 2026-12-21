@@ -5,7 +5,7 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
-- In the new-task dialog, the "Create more" switch sits right after the
+- In the new-task dialog, the "Create more" switch sits right before the
   Create button, and both are at the right end of the dialog.
 - On the tasks page, a client and each of its projects have a "⋯" menu, in
   place of the pencils: the client's after its Reports button, a project's at

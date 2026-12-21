@@ -262,6 +262,11 @@ defineExpose({ startNext })
         <!-- Create and its side option stay together at the right end, also
              when the footer wraps -->
         <div class="actions">
+          <!-- a side option: small, right before the main action it changes -->
+          <label v-if="!timedOnly && !hideCreateMore" class="more">
+            <BaseSwitch v-model="ui.createMoreTasks" size="sm" data-test="task-create-more" />
+            {{ $t('task.createMore') }}
+          </label>
           <BaseButton
             variant="primary"
             class="create"
@@ -271,11 +276,6 @@ defineExpose({ startNext })
           >
             {{ $t('common.create') }}
           </BaseButton>
-          <!-- a side option: small, right after the main action it changes -->
-          <label v-if="!timedOnly && !hideCreateMore" class="more">
-            <BaseSwitch v-model="ui.createMoreTasks" size="sm" data-test="task-create-more" />
-            {{ $t('task.createMore') }}
-          </label>
         </div>
       </div>
     </div>
