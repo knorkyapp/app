@@ -5,7 +5,8 @@ import {
   enableAutoUnmount,
   type DOMWrapper,
 } from '@vue/test-utils'
-import { mountAttached as baseMountAttached } from '@/components/ui/dialogTesting'
+import { mountAttached as baseMountAttached, settle } from '@/components/ui/dialogTesting'
+import { page } from '@/components/ui/menuTesting'
 import { createPinia, setActivePinia } from 'pinia'
 import { nextTick } from 'vue'
 import { createRouter, createMemoryHistory } from 'vue-router'
@@ -79,7 +80,9 @@ describe('Tasks page (merged timer + tasks)', () => {
     await router.isReady()
     await flushPromises()
 
-    await wrapper.find('[data-test="client-settings"]').trigger('click')
+    await wrapper.find('[data-test="client-menu"]').trigger('click')
+    await settle()
+    await page().get('[data-test="client-menu-settings"]').trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.path).toMatch(/^\/client\/.+\/edit$/)
   })
@@ -318,13 +321,70 @@ describe('Tasks page (merged timer + tasks)', () => {
     expect(wrapper.find('[data-test="earned"]').exists()).toBe(false)
   })
 
-  it('keeps the client settings pencil in the DOM without needing hover', async () => {
+  it("keeps the client's menu in the DOM without needing hover, and no pencil", async () => {
     const wrapper = mountAttached(Tasks, { global: { plugins: [createPinia()] } })
     await flushPromises()
-    const edit = wrapper.find('[data-test="client-settings"]')
-    expect(edit.exists()).toBe(true)
+    const menu = wrapper.find('[data-test="client-menu"]')
+    expect(menu.exists()).toBe(true)
     // no opacity-0 / hover-gated class left on it
-    expect(edit.attributes('class')).toBe('quiet scope-edit')
+    expect(menu.attributes('class')).toBe('more-btn')
+    expect(wrapper.find('.scopebar .lucide-pencil').exists()).toBe(false)
+  })
+
+  it('puts the client menu right after the Reports button', async () => {
+    const wrapper = mountAttached(Tasks, { global: { plugins: [createPinia()] } })
+    await flushPromises()
+    const actions = wrapper.get('.scopebar-actions')
+    const tests = actions.findAll('[data-test]').map((e) => e.attributes('data-test'))
+    expect(tests).toEqual(['scope-reports', 'client-menu'])
+    expect(wrapper.find('.scope-title [data-test="client-menu"]').exists()).toBe(false)
+  })
+
+  it("the heading's plus opens a new task in that project", async () => {
+    const repo = await getRepository()
+    const website = (await repo.listProjects()).find((p) => p.name === 'Website')!
+    const wrapper = mountAttached(Tasks, { global: { plugins: [createPinia()] } })
+    await flushPromises()
+    const plus = wrapper.get(`.group-head [data-test="group-add-task-${website.id}"]`)
+    expect(plus.attributes('aria-label')).toBe('New task in Website')
+    await plus.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-test="task-title-input"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="task-project"]').text()).toContain('Website')
+  })
+
+  it("a client's only project shows its heading with a menu", async () => {
+    const repo = await getRepository()
+    const website = (await repo.listProjects()).find((p) => p.name === 'Website')!
+    const wrapper = mountAttached(Tasks, { global: { plugins: [createPinia()] } })
+    await flushPromises()
+    expect(wrapper.findAll('.group-head h2').map((h) => h.text())).toEqual(['Website'])
+    expect(wrapper.find(`.group-head [data-test="project-menu-${website.id}"]`).exists()).toBe(true)
+  })
+
+  it("a picked pill keeps its project's heading", async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const repo = await getRepository()
+    const website = (await repo.listProjects()).find((p) => p.name === 'Website')!
+    const wrapper = mountAttached(Tasks, { global: { plugins: [pinia] } })
+    await flushPromises()
+    useViewStore().selectProject(website.id)
+    await flushPromises()
+    expect(wrapper.findAll('.group-head h2').map((h) => h.text())).toEqual(['Website'])
+  })
+
+  it('tasks without a project alone show no heading', async () => {
+    const repo = await getRepository()
+    const acme = (await repo.listClients())[0]
+    const website = (await repo.listProjects()).find((p) => p.name === 'Website')!
+    await repo.archiveProject(website.id)
+    const own = await repo.ensureDefaultProject({ clientId: acme.id, name: 'No project' })
+    await repo.createTask({ projectId: own.id, title: 'Loose end' })
+    const wrapper = mountAttached(Tasks, { global: { plugins: [createPinia()] } })
+    await flushPromises()
+    expect(wrapper.text()).toContain('Loose end')
+    expect(wrapper.find('.group-head').exists()).toBe(false)
   })
 
   it('renders the scope header as a page title, not a card', async () => {
@@ -1216,7 +1276,7 @@ describe('Tasks page (merged timer + tasks)', () => {
     ])
     // its name is not the user's to edit
     await wrapper.findAll('.tab')[0].trigger('click')
-    expect(wrapper.find(`[data-test="edit-project-${own.id}"]`).exists()).toBe(false)
+    expect(wrapper.find(`[data-test="project-menu-${own.id}"]`).exists()).toBe(false)
   })
 
   it('shows the client’s notes in place of its tasks under "Notes", never both', async () => {
@@ -1276,7 +1336,7 @@ describe('Tasks page (merged timer + tasks)', () => {
     expect(wrapper.find('[data-test="project-name-input"]').exists()).toBe(false)
   })
 
-  it('edits the picked project from the header', async () => {
+  it("renames a project from its heading's menu", async () => {
     const pinia = createPinia()
     setActivePinia(pinia)
     const repo = await getRepository()
@@ -1285,10 +1345,10 @@ describe('Tasks page (merged timer + tasks)', () => {
     const wrapper = mountAttached(Tasks, { global: { plugins: [pinia] } })
     await flushPromises()
 
-    setActivePinia(pinia) // ensure pinia context is stable before calling store
-    useViewStore().selectProject(projId) // pick it so its edit button shows
+    await wrapper.find(`.group-head [data-test="project-menu-${projId}"]`).trigger('click')
+    await settle()
+    await page().get('[data-test="project-menu-rename"]').trigger('click')
     await flushPromises()
-    await wrapper.find(`[data-test="edit-project-${projId}"]`).trigger('click')
     await wrapper.find('[data-test="project-name-input"]').setValue('Website v2')
     await wrapper.find('[data-test="project-create"]').trigger('click')
     await flushPromises()
@@ -1357,8 +1417,10 @@ describe('Tasks page (merged timer + tasks)', () => {
     expect(wrapper.text()).toContain('Loose Task')
     expect(wrapper.text()).not.toContain('Build') // the client-scoped task stays out of view
     expect(wrapper.text()).toContain('Freelance')
-    expect(wrapper.find('[data-test="client-settings"]').exists()).toBe(false)
-    expect(wrapper.find('[data-test="edit-loose-project"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="client-menu"]').exists()).toBe(false)
+    expect(wrapper.find(`.scopebar [data-test="project-menu-${loose.id}"]`).exists()).toBe(true)
+    // the header names the project: the list repeats no heading for it
+    expect(wrapper.find('.group-head').exists()).toBe(false)
     expect(wrapper.find('[data-test="add-project"]').exists()).toBe(false)
   })
 
@@ -1417,7 +1479,7 @@ describe('Tasks page (merged timer + tasks)', () => {
     // the scopebar must show the newly created loose project's name and its
     // edit affordance, proving `looseProject`/`scopedProjects` resolved it from
     // `items` rather than the stale `lookup`
-    expect(wrapper.find('[data-test="edit-loose-project"]').exists()).toBe(true)
+    expect(wrapper.find(`.scopebar [data-test^="project-menu-"]`).exists()).toBe(true)
     expect(wrapper.text()).toContain('Freelance')
   })
 
