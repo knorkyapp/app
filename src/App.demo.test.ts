@@ -100,7 +100,9 @@ describe('App demo mode (the signed-out web app)', () => {
     const wrapper = await open(true, '/?demo&lang=de')
     await vi.waitFor(() => expect(useClientsStore().items).toHaveLength(DEMO.clients.length))
     expect(wrapper.find('[data-test="demo-welcome"]').exists()).toBe(false)
-    expect(router.currentRoute.value.query).toEqual({ lang: 'de' })
+    // ?demo is gone; the tasks page names its client there now
+    expect(router.currentRoute.value.query).not.toHaveProperty('demo')
+    expect(router.currentRoute.value.query.lang).toBe('de')
     wrapper.unmount()
   })
 

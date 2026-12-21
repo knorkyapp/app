@@ -32,6 +32,7 @@ import { useBackupScheduler } from '@/composables/useBackupScheduler'
 import { usePendingLinkFill } from '@/composables/usePendingLinkFill'
 import { useIssueStatusSync } from '@/composables/useIssueStatusSync'
 import { useScopeRestore } from '@/composables/useScopeRestore'
+import { useTasksViewInAddress } from '@/composables/useTasksViewInAddress'
 import { useDemoMode } from '@/composables/useDemoMode'
 import { useTimerAnnouncements } from '@/composables/useTimerAnnouncements'
 import LiveAnnouncer from '@/components/LiveAnnouncer.vue'
@@ -117,6 +118,8 @@ useIssueStatusSync()
 // Open on the client or project used last — also once a sign-in's download is
 // in, which a pick made here at launch would come too early for.
 useScopeRestore()
+// The tasks page's client, project and tab in its address, for Back and reload.
+useTasksViewInAddress()
 // Usage statistics and error reports, only with the switches in Settings on.
 useTelemetry()
 // Screen readers hear a timer or a break start and stop (LiveAnnouncer below).

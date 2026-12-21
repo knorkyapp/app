@@ -1,6 +1,14 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
+/** What the tasks page shows: a client (and maybe one of its projects) or a loose project, and which side. */
+export interface TasksView {
+  clientId: string | null
+  looseProjectId: string | null
+  projectId: 'all' | string
+  tab: 'tasks' | 'notes'
+}
+
 /** UI view state shared between the sidebar (client selection) and the Tasks screen. */
 export const useViewStore = defineStore('view', () => {
   // a workspace id, or null when none is selected yet
@@ -56,6 +64,14 @@ export const useViewStore = defineStore('view', () => {
     selectedProjectId.value = 'all'
   }
 
+  /** Shows exactly this view of the tasks page (from its address, see useTasksViewInAddress). */
+  function showView(next: TasksView) {
+    selectedClientId.value = next.clientId
+    selectedLooseProjectId.value = next.looseProjectId
+    selectedProjectId.value = next.projectId
+    pageTab.value = next.tab
+  }
+
   function highlightTask(id: string | null) {
     highlightTaskId.value = id
     if (id) pageTab.value = 'tasks' // the task must be on the page to be shown
@@ -84,6 +100,7 @@ export const useViewStore = defineStore('view', () => {
     selectProject,
     toggleProject,
     selectLooseProject,
+    showView,
     highlightTask,
     collapsedGroups,
     toggleGroup,
