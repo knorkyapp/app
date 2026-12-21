@@ -1,4 +1,5 @@
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch, type Ref } from 'vue'
+import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import type { Note } from '@/domain/notes'
 import { isDefaultProject } from '@/domain/defaultProject'
@@ -15,7 +16,7 @@ import { noteMatches } from '@/notes/search'
  * client or a project. Which clients and projects it offers follows the same
  * workspace.
  */
-export function useNotesPage() {
+export function useNotesPage(options: { inAddress?: boolean } = {}) {
   const { t } = useI18n()
   const notes = useNotesStore()
   const clients = useClientsStore()
@@ -23,20 +24,11 @@ export function useNotesPage() {
   const workspaces = useWorkspacesStore()
   const view = useViewStore()
 
-  const query = ref('')
-  const clientId = ref('')
-  const projectId = ref('')
-  // one place at a time, the one chosen last
-  watch(clientId, (id) => id !== '' && (projectId.value = ''))
-  watch(projectId, (id) => id !== '' && (clientId.value = ''))
+  const { query, clientId, projectId, clearPlace } = options.inAddress
+    ? filtersInAddress()
+    : filtersInMemory()
   // a client or project of another workspace is no longer on offer
-  watch(
-    () => view.selectedWorkspaceId,
-    () => {
-      clientId.value = ''
-      projectId.value = ''
-    },
-  )
+  watch(() => view.selectedWorkspaceId, clearPlace)
 
   // the projects must be read before a client's notes can include its projects'
   onMounted(() =>
@@ -92,4 +84,61 @@ export function useNotesPage() {
     visible,
     contextOf,
   }
+}
+
+interface NotesFilters {
+  query: Ref<string>
+  clientId: Ref<string>
+  projectId: Ref<string>
+  clearPlace: () => void
+}
+
+/** The side panel's filters: its own, as the page under it owns the address. */
+function filtersInMemory(): NotesFilters {
+  const query = ref('')
+  const clientId = ref('')
+  const projectId = ref('')
+  // one place at a time, the one chosen last
+  watch(clientId, (id) => id !== '' && (projectId.value = ''))
+  watch(projectId, (id) => id !== '' && (clientId.value = ''))
+  const clearPlace = () => {
+    clientId.value = ''
+    projectId.value = ''
+  }
+  return { query, clientId, projectId, clearPlace }
+}
+
+/**
+ * The notes page's filters in its address (`?client=` or `?project=`, `?q=`):
+ * a place picked is a history step, for Back; the search replaces the entry,
+ * not a step per letter.
+ */
+function filtersInAddress(): NotesFilters {
+  const route = useRoute()
+  const router = useRouter()
+  const read = (key: string): string => {
+    const raw = route.query[key]
+    return (Array.isArray(raw) ? raw[0] : raw) ?? ''
+  }
+  function write(change: Record<string, string>, how: 'push' | 'replace'): void {
+    if (Object.entries(change).every(([key, value]) => read(key) === value)) return
+    const query: LocationQueryRaw = { ...route.query, ...change }
+    for (const key of Object.keys(change)) if (!query[key]) delete query[key]
+    void router[how]({ path: route.path, query, hash: route.hash })
+  }
+  // one place at a time, the one chosen last
+  const clientId = computed({
+    get: () => read('client'),
+    set: (id: string) => write({ client: id, project: id ? '' : read('project') }, 'push'),
+  })
+  const projectId = computed({
+    get: () => read('project'),
+    set: (id: string) => write({ project: id, client: id ? '' : read('client') }, 'push'),
+  })
+  // the field's own, read from the address once: a value coming back from the
+  // router a moment later would overwrite letters typed meanwhile
+  const query = ref(read('q'))
+  watch(query, (text) => write({ q: text }, 'replace'))
+  const clearPlace = () => write({ client: '', project: '' }, 'replace')
+  return { query, clientId, projectId, clearPlace }
 }

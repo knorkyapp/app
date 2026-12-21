@@ -32,7 +32,8 @@ const route = useRoute()
 const view = useViewStore()
 const ui = useUiStore()
 const notes = useNotesStore()
-const page = useNotesPage()
+// on the notes page its filters are in the address; the panel keeps its own
+const page = useNotesPage({ inAddress: !props.panel })
 // the new-note dialog chooses among them as the new-task one does
 const clients = useClientsStore()
 const projects = useProjectsStore()
@@ -60,6 +61,7 @@ watch(
       view.selectedWorkspaceId ?? '',
     ] as const,
   ([clientId, projectId]) => {
+    if (!props.panel) return // the page's filters are in its address
     page.clientId.value = clientId
     page.projectId.value = projectId
   },
