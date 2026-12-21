@@ -1,10 +1,14 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { mount as baseMount, flushPromises } from '@vue/test-utils'
+import { withTestRouter } from '@/components/ui/routerTesting'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
 import { i18n } from '@/i18n'
 import History from './history.vue'
+
+// the page keeps its range and filters in the address
+const mount = withTestRouter(baseMount)
 
 async function seed() {
   const repo = await getRepository()
