@@ -48,9 +48,10 @@ export function useDayReview() {
   const isToday = computed(() => day.value === today.value)
   const yesterday = computed(() => shiftDay(today.value, -1))
 
+  // each day is a history step, so Back returns to the day before
   function setDay(next: string): void {
     if (next > today.value) return
-    void router.replace({
+    void router.push({
       path: route.path,
       query: { ...route.query, day: next === yesterday.value ? undefined : next },
     })

@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui'
+import { useAddressValue } from '@/composables/useAddressValue'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
 import { useMyDayPage } from '@/composables/useMyDayPage'
 import { useTaskListKeys } from '@/composables/useTaskListKeys'
@@ -19,7 +20,8 @@ const { t } = useI18n()
 const page = useMyDayPage()
 useBreadcrumbs(() => [{ label: t('myDay.title') }])
 
-const tab = ref<'myDay' | 'important' | 'due'>('myDay')
+// the open tab is in the address (?tab=), so Back returns to the one before
+const tab = useAddressValue('tab', { fallback: 'myDay', allowed: ['myDay', 'important', 'due'] })
 // the arrow keys move between the cards, as on the tasks page
 const pageEl = ref<HTMLElement | null>(null)
 useTaskListKeys(pageEl)

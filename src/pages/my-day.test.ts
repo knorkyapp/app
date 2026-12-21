@@ -8,6 +8,7 @@ import { useToastsStore } from '@/stores/toasts'
 import { useTasksStore } from '@/stores/tasks'
 import { localDay } from '@/utils/dueDate'
 import { DONE_FOLD_MS, DONE_HOLD_MS } from '@/utils/doneTransition'
+import { testRouter } from '@/components/ui/routerTesting'
 import MyDay from './my-day.vue'
 
 vi.mock('@/composables/useBreadcrumbs', () => ({ useBreadcrumbs: () => {} }))
@@ -35,12 +36,16 @@ async function seed() {
   return { home }
 }
 
+let router = testRouter()
+
 async function mountPage() {
   const { home } = await seed()
   useViewStore().selectWorkspace(home.id)
+  router = testRouter()
+  await router.push('/my-day')
   const wrapper = mount(MyDay, {
     attachTo: document.body,
-    global: { stubs: { TaskDrawer: true } },
+    global: { stubs: { TaskDrawer: true }, plugins: [router] },
   })
   await flushPromises()
   return wrapper
@@ -112,6 +117,21 @@ describe('My Day page', () => {
     await w.get('[data-test="my-day-tab-due"]').trigger('mousedown', { button: 0 })
     await flushPromises()
     expect(titles(w, 'my-day-due')).toEqual(['Due today'])
+  })
+
+  it('keeps the tab in the address, so Back shows the tab before', async () => {
+    const w = (wrapper = await mountPage())
+    await w.get('[data-test="my-day-tab-important"]').trigger('mousedown', { button: 0 })
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/my-day?tab=important')
+    await w.get('[data-test="my-day-tab-due"]').trigger('mousedown', { button: 0 })
+    await flushPromises()
+    router.back()
+    await flushPromises()
+    expect(w.get('[data-test="my-day-tab-important"]').attributes('data-state')).toBe('active')
+    router.back()
+    await flushPromises()
+    expect(w.get('[data-test="my-day-tab-day"]').attributes('data-state')).toBe('active')
   })
 
   it('ticks a pick off, keeps it on the day crossed out, and offers Undo', async () => {
