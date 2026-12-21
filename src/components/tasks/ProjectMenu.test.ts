@@ -115,6 +115,21 @@ describe('ProjectMenu', () => {
     expect(view.selectedLooseProjectId).toBeNull()
   })
 
+  // the dialog goes with the project: closed first, it would hand the focus
+  // back to this button just before the archive takes the button away
+  it('keeps the confirmation open until the archive is done', async () => {
+    const { wrapper, archive } = await mountMenu()
+    let finish = () => {}
+    archive.mockImplementation(() => new Promise<void>((resolve) => (finish = resolve)))
+    await pick(wrapper, 'archive')
+    await page().get('[data-test="confirm-ok"]').trigger('click')
+    await flushPromises()
+    expect(page().find('[data-test="confirm-dialog"]').exists()).toBe(true)
+    finish()
+    await flushPromises()
+    expect(page().find('[data-test="confirm-dialog"]').exists()).toBe(false)
+  })
+
   it('cancelling the confirmation archives nothing', async () => {
     const { wrapper, view, archive } = await mountMenu()
     view.selectClient('c1')

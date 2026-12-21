@@ -42,11 +42,16 @@ function onNoteCreated(id: string) {
 // an archived project must not stay selected, or the page would list
 // nothing under a project it no longer shows
 async function archive() {
-  asking.value = false
   const id = props.project.id
-  await projects.archive(id)
-  if (view.selectedLooseProjectId === id) view.selectLooseProject(null)
-  if (view.selectedProjectId === id) view.selectProject('all')
+  try {
+    await projects.archive(id)
+    if (view.selectedLooseProjectId === id) view.selectLooseProject(null)
+    if (view.selectedProjectId === id) view.selectProject('all')
+  } finally {
+    // closed with the project gone: the dialog's focus return then falls
+    // back to the list, not to this button the archive just removed
+    asking.value = false
+  }
 }
 </script>
 

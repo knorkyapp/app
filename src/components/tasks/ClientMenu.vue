@@ -29,9 +29,12 @@ const asking = ref(false)
 const thisMonth = () => monthKeyOf(new Date())
 
 async function archive() {
-  asking.value = false
-  await clients.archive(props.client.id)
-  view.selectClient(clients.items[0]?.id ?? null)
+  try {
+    await clients.archive(props.client.id)
+    view.selectClient(clients.items[0]?.id ?? null)
+  } finally {
+    asking.value = false // closed once done, as the project's menu does
+  }
 }
 </script>
 
