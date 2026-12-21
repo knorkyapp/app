@@ -163,7 +163,9 @@ describe('CalendarView', () => {
 
   describe('the view and day it shows', () => {
     it('shows the view and day it is given', () => {
-      const cal = mountCalendar({ view: 'month', date: '2026-10-01' }).findComponent(VueCalStub)
+      const cal = mountCalendar({ shownView: 'month', shownDate: '2026-10-01' }).findComponent(
+        VueCalStub,
+      )
       expect(cal.props('activeView')).toBe('month')
       expect(cal.props('selectedDate')).toBe('2026-10-01')
     })

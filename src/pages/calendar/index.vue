@@ -147,10 +147,10 @@ clients.loadAll()
         :addable="true"
         :daily-ms="daily"
         height="calc(100vh - 300px)"
+        :shown-view="addressView"
+        :shown-date="addressDate"
         @select="openTaskDrawer"
         @add-time="openAddTime"
-        :view="addressView"
-        :date="addressDate"
         @range="onRange"
         @navigate="onNavigate"
       />

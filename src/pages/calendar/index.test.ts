@@ -50,9 +50,9 @@ async function mountPage(pinia: Pinia) {
       plugins: [pinia, router],
       stubs: {
         CalendarView: {
-          props: ['events', 'view', 'date'],
+          props: ['events', 'shownView', 'shownDate'],
           template: `<div>
-            <span data-test="shown">{{ view }} {{ date }}</span>
+            <span data-test="shown">{{ shownView }} {{ shownDate }}</span>
             <button data-test="fake-next" @click="$emit('navigate', 'week', '2026-07-20')" />
             <button data-test="fake-month" @click="$emit('navigate', 'month', '2026-07-01')" />
             <span data-test="event-count">{{ events.length }}</span>

@@ -30,9 +30,9 @@ const props = withDefaults(
     /** time worked per local day ("YYYY-MM-DD"), shown under the week's day names */
     dailyMs?: Map<string, number>
     /** the view to show ('day', 'week', 'month'); unset: the first one for the screen */
-    view?: string
+    shownView?: string
     /** a day ("YYYY-MM-DD") of the range to show; unset: today */
-    date?: string
+    shownDate?: string
   }>(),
   {
     clickable: false,
@@ -40,8 +40,8 @@ const props = withDefaults(
     taskLabel: undefined,
     addable: false,
     dailyMs: undefined,
-    view: undefined,
-    date: undefined,
+    shownView: undefined,
+    shownDate: undefined,
   },
 )
 const emit = defineEmits<{
@@ -210,8 +210,8 @@ function onDragCreate(event: { start: Date; end: Date }) {
     class="app-cal"
     :class="{ clickable, addable }"
     :style="{ height }"
-    :active-view="view || firstView"
-    :selected-date="date || today"
+    :active-view="shownView || firstView"
+    :selected-date="shownDate || today"
     :locale="calLocale"
     :disable-views="disabledViews"
     :events="vcEvents"
