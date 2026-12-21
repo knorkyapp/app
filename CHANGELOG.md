@@ -5,6 +5,12 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+- On the tasks page, a client and each of its projects have a "⋯" menu
+  beside their names, in place of the pencils. The client's menu edits the
+  client, adds a project, makes an invoice (desktop app) or a timesheet, and
+  archives it. A project's menu edits it, adds a task or a note, opens its
+  reports, and archives it. Archiving asks first. Every project now shows its
+  heading, even a client's only one.
 - In a narrow window, the new-note dialog fills the whole window, and the
   text field takes all the room left.
 - A note can be pinned and given a colour. Pinned notes
