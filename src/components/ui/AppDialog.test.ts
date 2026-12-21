@@ -133,6 +133,24 @@ describe('AppDialog', () => {
     expect(document.activeElement).toBe(opener)
   })
 
+  it('closes on Back, keeping the page under it', async () => {
+    const before = window.location.href
+    const { w } = await openFrom()
+    const popped = new Promise((r) => window.addEventListener('popstate', r, { once: true }))
+    window.history.back()
+    await popped
+    await settle()
+    expect((w.vm as unknown as { closes: number }).closes).toBe(1)
+    expect(dialog()).toBeNull()
+    expect(window.location.href).toBe(before)
+  })
+
+  it('takes no Back step of its own when its address is its own (the settings)', async () => {
+    const length = window.history.length
+    await openFrom({ ownAddress: true })
+    expect(window.history.length).toBe(length)
+  })
+
   it('closes on a click on the backdrop, not on one inside the box', async () => {
     const { w } = await openFrom({ overlayTest: 'backdrop' })
     await w.get('[data-test="last"]').trigger('click')

@@ -60,7 +60,13 @@ onUnmounted(resetSettingsSearch)
 </script>
 
 <template>
-  <AppDialog bare overlay-test="settings-overlay" @close="close" @escape-key-down="onEscapeKey">
+  <AppDialog
+    bare
+    own-address
+    overlay-test="settings-overlay"
+    @close="close"
+    @escape-key-down="onEscapeKey"
+  >
     <div class="settings-modal" data-test="settings-modal">
       <header class="head">
         <RouterLink v-if="!showNav" to="/settings" class="back" data-test="settings-back">

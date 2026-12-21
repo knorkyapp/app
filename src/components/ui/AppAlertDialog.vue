@@ -7,6 +7,7 @@ import {
   AlertDialogTitle,
 } from 'reka-ui'
 import { useDialogFocus, type InitialFocus } from '@/composables/useDialogFocus'
+import { useBackCloses } from '@/composables/useBackCloses'
 import { ALERT_LAYER } from './layers'
 
 // A question the user must answer before going on: a title, a line of text,
@@ -37,6 +38,9 @@ const props = withDefaults(
   },
 )
 const emit = defineEmits<{ cancel: [] }>()
+
+// Back answers "cancel", as Escape does, and leaves the page under it
+useBackCloses(() => emit('cancel'))
 
 const { onOpenAutoFocus, onCloseAutoFocus } = useDialogFocus(() => props.initialFocus)
 
