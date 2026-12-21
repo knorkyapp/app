@@ -354,6 +354,19 @@ describe('TaskModal', () => {
     const createMore = (w: ReturnType<typeof mountAttached>) =>
       w.get('[data-test="task-create-more"]')
 
+    it("sits right after Create, at the footer's right end", () => {
+      const wrapper = mountAttached(TaskModal, {
+        props: { clients, projects, workspaces, presetClientId: 'c1', presetProjectId: 'p1' },
+      })
+      // one group at the footer's end, so a wrap moves both together
+      const group = wrapper.get('.footer').element.lastElementChild
+      expect(group?.classList.contains('actions')).toBe(true)
+      expect(group?.firstElementChild?.getAttribute('data-test')).toBe('task-create')
+      expect(
+        group?.lastElementChild?.querySelector('[data-test="task-create-more"]'),
+      ).not.toBeNull()
+    })
+
     it('is a small switch, off at first, and the create says so', async () => {
       const wrapper = mountAttached(TaskModal, {
         props: { clients, projects, workspaces, presetClientId: 'c1', presetProjectId: 'p1' },

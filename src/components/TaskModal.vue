@@ -258,21 +258,25 @@ defineExpose({ startNext })
 
       <div class="footer">
         <TaskTypeControl v-if="!timedOnly" v-model="taskType" name="task-type" subtle />
-        <!-- a side option: small, beside the main action -->
-        <label v-if="!timedOnly && !hideCreateMore" class="more">
-          <BaseSwitch v-model="ui.createMoreTasks" size="sm" data-test="task-create-more" />
-          {{ $t('task.createMore') }}
-        </label>
         <span class="hint">{{ $t('task.enterToCreate') }}</span>
-        <BaseButton
-          variant="primary"
-          class="create"
-          data-test="task-create"
-          :disabled="!canCreate"
-          @click="submit"
-        >
-          {{ $t('common.create') }}
-        </BaseButton>
+        <!-- Create and its side option stay together at the right end, also
+             when the footer wraps -->
+        <div class="actions">
+          <BaseButton
+            variant="primary"
+            class="create"
+            data-test="task-create"
+            :disabled="!canCreate"
+            @click="submit"
+          >
+            {{ $t('common.create') }}
+          </BaseButton>
+          <!-- a side option: small, right after the main action it changes -->
+          <label v-if="!timedOnly && !hideCreateMore" class="more">
+            <BaseSwitch v-model="ui.createMoreTasks" size="sm" data-test="task-create-more" />
+            {{ $t('task.createMore') }}
+          </label>
+        </div>
       </div>
     </div>
   </AppDialog>
@@ -352,8 +356,15 @@ defineExpose({ startNext })
   padding-top: var(--space-3);
   border-top: 1px solid var(--border);
 }
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-left: auto;
+}
 .more {
   display: inline-flex;
+  white-space: nowrap;
   align-items: center;
   gap: var(--space-2);
   font-size: 0.75rem;
