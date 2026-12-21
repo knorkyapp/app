@@ -1,0 +1,25 @@
+/* The "⋯" that opens a client's or a project's menu: quiet until pointed at,
+   so a row of headings does not read as a row of buttons. */
+.more-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.more-btn:hover,
+.more-btn[data-state='open'] {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.more-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
