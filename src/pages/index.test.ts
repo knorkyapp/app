@@ -82,7 +82,7 @@ describe('Tasks page (merged timer + tasks)', () => {
 
     await wrapper.find('[data-test="client-menu"]').trigger('click')
     await settle()
-    await page().get('[data-test="client-menu-edit"]').trigger('click')
+    await page().get('[data-test="client-menu-settings"]').trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.path).toMatch(/^\/client\/.+\/edit$/)
   })
@@ -329,6 +329,28 @@ describe('Tasks page (merged timer + tasks)', () => {
     // no opacity-0 / hover-gated class left on it
     expect(menu.attributes('class')).toBe('more-btn')
     expect(wrapper.find('.scopebar .lucide-pencil').exists()).toBe(false)
+  })
+
+  it('puts the client menu right after the Reports button', async () => {
+    const wrapper = mountAttached(Tasks, { global: { plugins: [createPinia()] } })
+    await flushPromises()
+    const actions = wrapper.get('.scopebar-actions')
+    const tests = actions.findAll('[data-test]').map((e) => e.attributes('data-test'))
+    expect(tests).toEqual(['scope-reports', 'client-menu'])
+    expect(wrapper.find('.scope-title [data-test="client-menu"]').exists()).toBe(false)
+  })
+
+  it("the heading's plus opens a new task in that project", async () => {
+    const repo = await getRepository()
+    const website = (await repo.listProjects()).find((p) => p.name === 'Website')!
+    const wrapper = mountAttached(Tasks, { global: { plugins: [createPinia()] } })
+    await flushPromises()
+    const plus = wrapper.get(`.group-head [data-test="group-add-task-${website.id}"]`)
+    expect(plus.attributes('aria-label')).toBe('New task in Website')
+    await plus.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-test="task-title-input"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="task-project"]').text()).toContain('Website')
   })
 
   it("a client's only project shows its heading with a menu", async () => {
@@ -1314,7 +1336,7 @@ describe('Tasks page (merged timer + tasks)', () => {
     expect(wrapper.find('[data-test="project-name-input"]').exists()).toBe(false)
   })
 
-  it("edits a project from its heading's menu", async () => {
+  it("renames a project from its heading's menu", async () => {
     const pinia = createPinia()
     setActivePinia(pinia)
     const repo = await getRepository()
@@ -1325,7 +1347,7 @@ describe('Tasks page (merged timer + tasks)', () => {
 
     await wrapper.find(`.group-head [data-test="project-menu-${projId}"]`).trigger('click')
     await settle()
-    await page().get('[data-test="project-menu-edit"]').trigger('click')
+    await page().get('[data-test="project-menu-rename"]').trigger('click')
     await flushPromises()
     await wrapper.find('[data-test="project-name-input"]').setValue('Website v2')
     await wrapper.find('[data-test="project-create"]').trigger('click')

@@ -68,10 +68,17 @@ async function archive() {
     <AppDropdownContent align="start" data-test="project-menu-list">
       <DropdownMenuItem
         class="app-menu-item"
-        data-test="project-menu-edit"
+        data-test="project-menu-rename"
         @select="emit('edit', project)"
       >
-        {{ $t('project.edit') }}
+        {{ $t('project.rename') }}
+      </DropdownMenuItem>
+      <DropdownMenuItem
+        class="app-menu-item"
+        data-test="project-menu-settings"
+        @select="router.push(`/project/${project.id}/edit`)"
+      >
+        {{ $t('project.settings') }}
       </DropdownMenuItem>
       <DropdownMenuItem
         class="app-menu-item"

@@ -829,7 +829,7 @@ const en = {
     addProject: 'Project',
     newProject: 'New project',
     editProject: 'Edit project',
-    editProjectNamed: 'Edit project {name}',
+    newTaskIn: 'New task in {name}',
     showWhat: 'Show tasks or notes',
     startHint:
       'Create a project and track time on it right away. A client is optional: add one when you bill the work to someone.',
@@ -928,6 +928,7 @@ const en = {
     namePlaceholder: 'Project name',
     color: 'Color',
     edit: 'Edit project',
+    rename: 'Rename',
     settings: 'Project settings',
     actionsFor: 'Actions for {name}',
     archiveConfirmTitle: 'Archive {name}?',
@@ -3130,7 +3131,7 @@ const de: typeof en = {
     addProject: 'Projekt',
     newProject: 'Neues Projekt',
     editProject: 'Projekt bearbeiten',
-    editProjectNamed: 'Projekt {name} bearbeiten',
+    newTaskIn: 'Neue Aufgabe in {name}',
     showWhat: 'Aufgaben oder Notizen zeigen',
     startHint:
       'Lege ein Projekt an und erfasse sofort Zeit darauf. Ein Kunde ist optional: Lege einen an, wenn du die Arbeit jemandem in Rechnung stellst.',
@@ -3231,6 +3232,7 @@ const de: typeof en = {
     namePlaceholder: 'Projektname',
     color: 'Farbe',
     edit: 'Projekt bearbeiten',
+    rename: 'Umbenennen',
     settings: 'Projekteinstellungen',
     actionsFor: 'Aktionen für {name}',
     archiveConfirmTitle: '{name} archivieren?',

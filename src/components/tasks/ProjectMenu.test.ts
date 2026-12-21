@@ -39,6 +39,7 @@ async function mountMenu(p = project('c1')) {
     routes: [
       { path: '/', component: { template: '<div />' } },
       { path: '/reports', component: { template: '<div />' } },
+      { path: '/project/:id/edit', component: { template: '<div />' } },
       { path: '/notes/:id', component: { template: '<div />' } },
     ],
   })
@@ -62,10 +63,24 @@ async function pick(wrapper: Awaited<ReturnType<typeof mountMenu>>['wrapper'], i
 }
 
 describe('ProjectMenu', () => {
-  it('asks the page to edit the project', async () => {
+  it('asks the page to rename the project', async () => {
     const { wrapper, p } = await mountMenu()
-    await pick(wrapper, 'edit')
+    await pick(wrapper, 'rename')
     expect(wrapper.emitted('edit')?.[0]).toEqual([p])
+  })
+
+  it("opens the project's settings page", async () => {
+    const { wrapper, router } = await mountMenu()
+    await pick(wrapper, 'settings')
+    expect(router.currentRoute.value.path).toBe('/project/p1/edit')
+  })
+
+  it('names its first items Rename and Project settings', async () => {
+    const { wrapper } = await mountMenu()
+    await wrapper.get('[data-test="project-menu-p1"]').trigger('click')
+    await settle()
+    expect(page().get('[data-test="project-menu-rename"]').text()).toBe('Rename')
+    expect(page().get('[data-test="project-menu-settings"]').text()).toBe('Project settings')
   })
 
   it('asks the page for a new task in it', async () => {

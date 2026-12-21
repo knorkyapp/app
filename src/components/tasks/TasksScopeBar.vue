@@ -52,18 +52,6 @@ function openReports() {
           </a>
           <template v-else>{{ scopeHeading }}</template>
         </h2>
-        <!-- what can be done with the client, or with a project without one -->
-        <ClientMenu
-          v-if="selectedClient"
-          :client="selectedClient"
-          @new-project="emit('new-project')"
-        />
-        <ProjectMenu
-          v-else-if="looseProject"
-          :project="looseProject"
-          @edit="emit('edit-project', $event)"
-          @add-task="emit('add-task', $event)"
-        />
       </div>
       <StatsBar v-if="view.selectedClientId" class="scope-stats" :stats="stats" />
     </div>
@@ -78,6 +66,18 @@ function openReports() {
         <ChartColumn :size="15" />
         {{ $t('nav.reports') }}
       </BaseButton>
+      <!-- what can be done with the client, or with a project without one -->
+      <ClientMenu
+        v-if="selectedClient"
+        :client="selectedClient"
+        @new-project="emit('new-project')"
+      />
+      <ProjectMenu
+        v-else-if="looseProject"
+        :project="looseProject"
+        @edit="emit('edit-project', $event)"
+        @add-task="emit('add-task', $event)"
+      />
     </div>
   </header>
 </template>

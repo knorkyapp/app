@@ -51,10 +51,10 @@ async function archive() {
     <AppDropdownContent align="start" data-test="client-menu-list">
       <DropdownMenuItem
         class="app-menu-item"
-        data-test="client-menu-edit"
+        data-test="client-menu-settings"
         @select="router.push(`/client/${client.id}/edit`)"
       >
-        {{ $t('client.edit') }}
+        {{ $t('client.settings') }}
       </DropdownMenuItem>
       <DropdownMenuItem
         class="app-menu-item"

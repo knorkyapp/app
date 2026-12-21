@@ -65,9 +65,13 @@ async function pick(wrapper: Awaited<ReturnType<typeof mountMenu>>['wrapper'], i
 }
 
 describe('ClientMenu', () => {
-  it("opens the client's settings page from Edit", async () => {
+  it("opens the client's settings page from Client settings", async () => {
     const { wrapper, router } = await mountMenu()
-    await pick(wrapper, 'edit')
+    await wrapper.get('[data-test="client-menu"]').trigger('click')
+    await settle()
+    expect(page().get('[data-test="client-menu-settings"]').text()).toBe('Client settings')
+    await page().get('[data-test="client-menu-settings"]').trigger('click')
+    await flushPromises()
     expect(router.currentRoute.value.path).toBe('/client/c1/edit')
   })
 
