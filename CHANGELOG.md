@@ -41,6 +41,8 @@ use it. Each release's notes are also its text on the releases page.
   it back.
 - The app opens faster, and more so the longer you have used it: it no longer reads every
   time entry you ever tracked to show today's screen. Long lists of notes open faster too.
+- Editing a task, and changes from your other devices, show faster on a large account. A task's
+  description that changed on another device now shows while the task is open.
 
 ## 0.12.0 — 2026-12-18
 

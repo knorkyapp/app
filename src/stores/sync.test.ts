@@ -53,7 +53,7 @@ vi.mock('./timer', () => ({
 
 const reloadSynced = vi.fn().mockResolvedValue(undefined)
 // `null` by default: no fingerprint to compare, so every checkpoint reloads.
-const fingerprint = vi.fn<() => Promise<string | null>>().mockResolvedValue(null)
+const fingerprint = vi.fn<() => Promise<Record<string, string> | null>>().mockResolvedValue(null)
 vi.mock('./reloadSynced', () => ({
   reloadSynced: (...args: unknown[]) => reloadSynced(...args),
   syncedDataFingerprint: () => fingerprint(),
@@ -252,7 +252,7 @@ describe('sync store', () => {
   })
 
   it('only re-reads the running timers when a checkpoint left the fingerprint unchanged', async () => {
-    fingerprint.mockResolvedValue('a')
+    fingerprint.mockResolvedValue({ tasks: 'a', notes: 'n' })
     const sync = await freshStore()
     await sync.load()
 
@@ -265,17 +265,22 @@ describe('sync store', () => {
     expect(timerDiscover).toHaveBeenCalledTimes(2)
     expect(sync.revision).toBe(1)
 
-    fingerprint.mockResolvedValue('b') // a real change
+    fingerprint.mockResolvedValue({ tasks: 'b', notes: 'n' }) // a real change
     fire(SYNC_APPLIED_EVENT, null)
     await vi.advanceTimersByTimeAsync(RELOAD_DEBOUNCE_MS)
 
     expect(reloadSynced).toHaveBeenCalledTimes(2)
     expect(sync.revision).toBe(2)
+    // the first time everything, then only what moved
+    expect(reloadSynced.mock.calls[0][0]).toBeNull()
+    expect([...reloadSynced.mock.calls[1][0]]).toEqual(['tasks'])
+    expect(sync.reloadedAny(['tasks', 'time_entries'])).toBe(true)
+    expect(sync.reloadedAny(['notes'])).toBe(false)
   })
 
   it('reloads again after a failed reload, even with an unchanged fingerprint', async () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {})
-    fingerprint.mockResolvedValue('a')
+    fingerprint.mockResolvedValue({ tasks: 'a', notes: 'n' })
     reloadSynced.mockRejectedValueOnce(new Error('db gone'))
     const sync = await freshStore()
     await sync.load()
@@ -380,7 +385,7 @@ describe('sync store', () => {
     })
 
     it('ends after a reload that found nothing new, too', async () => {
-      fingerprint.mockResolvedValue('same')
+      fingerprint.mockResolvedValue({ tasks: 'same', notes: 'n' })
       const sync = await freshStore()
       await sync.load()
       fire(SYNC_APPLIED_EVENT, null)

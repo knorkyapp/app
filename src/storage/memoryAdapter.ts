@@ -21,6 +21,7 @@ import type {
   SearchResult,
   Tag,
   Task,
+  TaskEdit,
   TaskFilter,
   TimeEntry,
   Workspace,
@@ -79,9 +80,19 @@ export interface MemoryDeps {
   ids?: IdGen
 }
 
+/** A task as it is kept here: with its description, which no list hands out. */
+type StoredTask = Task & { notes: string }
+
+function withoutText(stored: StoredTask): Task {
+  const task: TaskEdit = { ...stored }
+  delete task.notes
+  return task
+}
+
 // The columns `updateTask` diffs `next` against `baseline` for — every scalar
 // column `SetClause` in the SQL adapter's `updateTask` sets, in the same order. `tagIds`
-// is deliberately excluded: it lives in its own store and is diffed on its own.
+// is deliberately excluded: it lives in its own store and is diffed on its own;
+// so is the description, which an edit may leave out.
 const TASK_DIFF_FIELDS = [
   'projectId',
   'parentId',
@@ -92,7 +103,6 @@ const TASK_DIFF_FIELDS = [
   'starred',
   'myDay',
   'done',
-  'notes',
   'sortOrder',
   'hourlyRateCents',
 ] as const satisfies ReadonlyArray<keyof Task>
@@ -194,6 +204,7 @@ export type MemoryRepository = Repository & {
   setEntryHeartbeat(id: string, heartbeatAt: string): Promise<TimeEntry>
   /** Test seam: any type string, as a newer app might have synced. */
   setTaskType(id: string, taskType: string): Promise<void>
+  setTaskNumber(id: string, number: number): Promise<void>
   /** Test seam: puts agent work in. Only the server writes it in the product. */
   seedAgentWork(rows: SeedAgentWork[]): Promise<void>
 }
@@ -214,7 +225,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
   const workspaces = new Map<string, Workspace>()
   const clients = new Map<string, Client>()
   const projects = new Map<string, Project>()
-  const tasks = new Map<string, Task>()
+  const tasks = new Map<string, StoredTask>()
   const entries = new Map<string, TimeEntry>()
   /** The entry, unless it was deleted: a deleted entry takes no timer write. */
   function liveEntry(id: string): TimeEntry {
@@ -909,8 +920,16 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
               a.createdAt.localeCompare(b.createdAt) ||
               a.id.localeCompare(b.id),
           )
-          .map((t) => ({ ...t, tagIds: taskTags.get(t.id) ?? [] }))
+          .map((t) => ({ ...withoutText(t), tagIds: taskTags.get(t.id) ?? [] }))
       )
+    },
+    async taskDescription(id: string) {
+      const t = tasks.get(id)
+      return t && t.deletedAt === null ? t.notes : ''
+    },
+    async listTaskDescriptions() {
+      const written = live(tasks.values()).filter((t) => t.notes !== '')
+      return new Map(written.map((t) => [t.id, t.notes]))
     },
     async createTask(input: NewTask) {
       const v = newTaskSchema.parse(input)
@@ -932,7 +951,7 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       // `createTask` also goes through `replaceTaskTags` and reads the result
       // back in tag-id order, so a new task's tag ids must come back the same way.
       const tagIds = diffTaskTags([], input.tagIds ?? [])
-      const task: Task = {
+      const task: StoredTask = {
         id: ids.next(),
         projectId: v.projectId,
         parentId: null,
@@ -955,22 +974,26 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       }
       tasks.set(task.id, task)
       taskTags.set(task.id, tagIds)
-      return task
+      return withoutText(task)
     },
     // `baseline` is the row the caller loaded before editing. Only the columns
     // that differ from it are written — mirrors `SetClause` in sql/common.ts. Diffing
     // against the *stored* row instead would see whatever another device wrote
     // since `baseline` was loaded and write it right back out as this device's
     // edit.
-    async updateTask(task: Task, baseline: Task) {
+    async updateTask(task: TaskEdit, baseline: TaskEdit) {
       const current = tasks.get(task.id)
       if (!current || current.deletedAt !== null) throw new Error(`task ${task.id} not found`)
       if (task.dueDate !== baseline.dueDate) dueDateSchema.nullable().parse(task.dueDate)
       if (task.myDay !== baseline.myDay) dueDateSchema.nullable().parse(task.myDay)
       let changed = false
-      const patch: Partial<Task> = {}
+      const patch: Partial<StoredTask> = {}
       for (const key of TASK_DIFF_FIELDS) {
         if (setIfChanged(patch, key, task, baseline)) changed = true
+      }
+      if (task.notes !== undefined && task.notes !== baseline.notes) {
+        patch.notes = task.notes
+        changed = true
       }
       // The tag list is its own store, diffed independently of the other
       // columns, and skipped entirely when the caller never touched it — so a
@@ -998,9 +1021,9 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       }
       tasks.set(next.id, next)
       if (tagIdsTouched) taskTags.set(next.id, tagIds)
-      return next
+      return withoutText(next)
     },
-    async updateTasks(pairs: Array<[Task, Task]>) {
+    async updateTasks(pairs: Array<[TaskEdit, TaskEdit]>) {
       const out: Task[] = []
       for (const [task, baseline] of pairs) out.push(await this.updateTask(task, baseline))
       return out
@@ -1008,7 +1031,9 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
     async setTaskDone(id: string, done: boolean) {
       const t = tasks.get(id)
       if (!t || t.deletedAt !== null) throw new Error(`task ${id} not found`)
-      tasks.set(id, { ...t, done, updatedAt: clock.nowIso() })
+      const next = { ...t, done, updatedAt: clock.nowIso() }
+      tasks.set(id, next)
+      return { ...withoutText(next), tagIds: taskTags.get(id) ?? [] }
     },
 
     async deleteTask(id: string) {
@@ -1019,16 +1044,17 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
         throw new Error(`task ${id} has a running timer`)
       }
       const now = clock.nowIso()
-      for (const child of tasks.values()) {
-        if (child.parentId === id)
-          tasks.set(child.id, { ...child, parentId: t.parentId, updatedAt: now })
-      }
+      const moved = [...tasks.values()]
+        .filter((child) => child.parentId === id)
+        .map((child) => ({ ...child, parentId: t.parentId, updatedAt: now }))
+      for (const child of moved) tasks.set(child.id, child)
       for (const e of own) entries.delete(e.id)
       taskTags.delete(id)
       for (const l of [...taskLinks.values()]) if (l.taskId === id) taskLinks.delete(l.id)
       taskFields.dropTask(id)
       for (const w of [...agentWork.values()]) if (w.taskId === id) agentWork.delete(w.id)
       tasks.delete(id)
+      return live(moved).map((c) => ({ ...withoutText(c), tagIds: taskTags.get(c.id) ?? [] }))
     },
 
     // ---- task links ----
@@ -1329,6 +1355,12 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       const t = tasks.get(id)
       if (!t) throw new Error(`task ${id} not found`)
       tasks.set(id, { ...t, taskType })
+    },
+    /** Test seam: gives a task the number only the server assigns. */
+    async setTaskNumber(id: string, number: number) {
+      const t = tasks.get(id)
+      if (!t) throw new Error(`task ${id} not found`)
+      tasks.set(id, { ...t, number })
     },
     /** Test seam: produces a heartbeat no product path writes directly — see
      *  Repository.ts. Lets a test manufacture a silent owner without waiting

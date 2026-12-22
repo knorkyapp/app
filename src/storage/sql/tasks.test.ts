@@ -37,7 +37,7 @@ describe('task saves in the database', () => {
 
     const saved = await repo.updateTask({ ...loaded, notes: 'a note' }, loaded)
 
-    expect(saved.notes).toBe('a note')
+    expect(await repo.taskDescription(loaded.id)).toBe('a note')
     expect(saved.title).toBe('renamed elsewhere')
   })
 

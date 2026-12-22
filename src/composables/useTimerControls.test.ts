@@ -96,7 +96,7 @@ describe('useTimerControls', () => {
     expect(ui.resumingExtra).toBe(1)
   })
 
-  it('reloads entries and task data exactly once after a toggle', async () => {
+  it('reloads the entries and totals once after a toggle, and no task', async () => {
     const timer = useTimerStore()
     const tasks = useTasksStore()
     const entries = useEntriesStore()
@@ -114,7 +114,7 @@ describe('useTimerControls', () => {
 
     expect(loadEntriesSpy).toHaveBeenCalledTimes(1)
     expect(loadTotalsSpy).toHaveBeenCalledTimes(1)
-    expect(loadAllSpy).toHaveBeenCalledTimes(1)
+    expect(loadAllSpy).not.toHaveBeenCalled() // a timer changes no task
   })
 
   it('pauses a timer running on another device: the timers are one shared set', async () => {

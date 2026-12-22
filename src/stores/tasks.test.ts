@@ -1,3 +1,4 @@
+import { flushPromises } from '@vue/test-utils'
 // @vitest-environment node
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
@@ -14,20 +15,98 @@ describe('tasksStore', () => {
     __setRepository(createMemoryAdapter())
   })
 
-  it('loads tasks for a project and toggles done', async () => {
+  it('shows a new task, and it done, without reading every task again', async () => {
     const projects = useProjectsStore()
     await projects.create({ workspaceId: 'w1', name: 'Website', color: '#00ff00' })
     const projectId = projects.items[0].id
-
     const tasks = useTasksStore()
-    await tasks.create({ projectId, title: 'Build' })
-    await tasks.load(projectId)
-    expect(tasks.items).toHaveLength(1)
+    await tasks.loadAll()
+    const list = vi.spyOn(await getRepository(), 'listTasks')
 
-    await tasks.toggleDone(tasks.items[0].id, true)
-    // default load hides done tasks
-    await tasks.load(projectId)
-    expect(tasks.items).toHaveLength(0)
+    const { id } = await tasks.create({ projectId, title: 'Build' })
+    expect(tasks.lookup.get(id)?.done).toBe(false)
+    await tasks.toggleDone(id, true)
+    expect(tasks.lookup.get(id)?.done).toBe(true)
+    expect(list).not.toHaveBeenCalled()
+  })
+
+  describe('after its own writes', () => {
+    async function threeTasks() {
+      const projects = useProjectsStore()
+      await projects.create({ workspaceId: 'w1', name: 'P', color: '#00ff00' })
+      const projectId = projects.items[0].id
+      const tasks = useTasksStore()
+      const [a, b, c] = [
+        await tasks.create({ projectId, title: 'A' }),
+        await tasks.create({ projectId, title: 'B' }),
+        await tasks.create({ projectId, title: 'C' }),
+      ]
+      const repo = await getRepository()
+      const list = vi.spyOn(repo, 'listTasks')
+      /** What the store shows, against a full read: rows and order. */
+      const matchesStorage = async () => {
+        expect(list).not.toHaveBeenCalled()
+        const all = await repo.listTasks({ includeDone: true })
+        expect([...tasks.lookup.values()]).toEqual(all)
+        list.mockClear()
+      }
+      return { tasks, repo, a, b, c, matchesStorage }
+    }
+
+    it('holds just what a full read would, in its order', async () => {
+      const { tasks, a, b, c, matchesStorage } = await threeTasks()
+      await matchesStorage()
+      await tasks.reorder([a.id, b.id, c.id])
+      await matchesStorage()
+      await tasks.move(c.id, a.id, 'group')
+      await matchesStorage()
+      await tasks.update({ ...tasks.lookup.get(b.id)!, title: 'B2' }, tasks.lookup.get(b.id)!)
+      await matchesStorage()
+      await tasks.remove(a.id) // its subtask C moves up
+      await matchesStorage()
+      expect(tasks.lookup.get(c.id)?.parentId).toBeNull()
+    })
+
+    /** The read's answer is from before the write: showing it would undo the edit. */
+    it('is not undone by a full read that began before the write', async () => {
+      const { tasks, repo, a } = await threeTasks()
+      const old = await repo.listTasks({ includeDone: true })
+      let answer!: () => void
+      vi.mocked(repo.listTasks).mockImplementationOnce(
+        () => new Promise((resolve) => (answer = () => resolve(old))),
+      )
+      const slow = tasks.loadAll()
+      await flushPromises()
+      await tasks.update({ ...a, title: 'Edited' }, a)
+      answer()
+      await slow
+      expect(tasks.lookup.get(a.id)?.title).toBe('Edited')
+    })
+
+    it('keeps the newer of two full reads, whichever ends last', async () => {
+      const { tasks, repo, a } = await threeTasks()
+      const old = await repo.listTasks({ includeDone: true })
+      let answer!: () => void
+      vi.mocked(repo.listTasks).mockImplementationOnce(
+        () => new Promise((resolve) => (answer = () => resolve(old))),
+      )
+      const slow = tasks.loadAll()
+      await flushPromises()
+      await repo.updateTask({ ...a, title: 'From another device' }, a)
+      await tasks.loadAll()
+      answer()
+      await slow
+      expect(tasks.lookup.get(a.id)?.title).toBe('From another device')
+    })
+  })
+
+  it('reads every task when the first thing it does is a write', async () => {
+    const repo = await getRepository()
+    const p = await repo.createProject({ workspaceId: 'w1', name: 'P', color: '#00ff00' })
+    await repo.createTask({ projectId: p.id, title: 'There before' })
+    const tasks = useTasksStore()
+    await tasks.create({ projectId: p.id, title: 'New' })
+    expect([...tasks.lookup.values()].map((t) => t.title)).toEqual(['New', 'There before'])
   })
 
   it('loadAll fills the lookup map across projects (including done)', async () => {
@@ -38,7 +117,7 @@ describe('tasksStore', () => {
     const tasks = useTasksStore()
     await tasks.create({ projectId, title: 'Build' })
     await tasks.create({ projectId, title: 'Ship' })
-    await tasks.toggleDone(tasks.items.find((t) => t.title === 'Ship')!.id, true)
+    await tasks.toggleDone([...tasks.lookup.values()].find((t) => t.title === 'Ship')!.id, true)
 
     await tasks.loadAll()
     expect(tasks.lookup.size).toBe(2) // includes the done one
@@ -67,14 +146,13 @@ describe('tasksStore', () => {
     })
     const created = await repo.createTask({ projectId: project.id, title: 'Foo' })
     const tasks = useTasksStore()
-    await tasks.load(project.id)
+    await tasks.loadAll()
 
     // exactly what TaskDetails.vue does: an already-edited copy, plus the row it
-    // rendered from as the baseline
-    await tasks.update({ ...created, notes: 'a note' }, created)
+    // rendered from as the baseline, with the text it read
+    await tasks.update({ ...created, notes: 'a note' }, { ...created, notes: '' })
 
-    const stored = (await repo.listTasks({ includeDone: true })).find((t) => t.id === created.id)!
-    expect(stored.notes).toBe('a note')
+    expect(await repo.taskDescription(created.id)).toBe('a note')
   })
 
   it('loadTotals sums finished entry durations (seconds) per task', async () => {

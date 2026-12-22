@@ -101,17 +101,16 @@ export function useCreateTask(leave: () => void = () => {}) {
 /**
  * The handler a host of the new-task dialog wires to its `create`: creates,
  * then closes the dialog, or with "Create more" on keeps it open, empty for
- * the next task. The host gives the dialog `ref="taskModal"`. `reload`
- * refreshes what the host shows.
+ * the next task. The host gives the dialog `ref="taskModal"`. The stores show
+ * the new task and its link by themselves.
  */
-export function useNewTaskDialog(close: () => void, reload: () => Promise<unknown>) {
+export function useNewTaskDialog(close: () => void) {
   const { createTask } = useCreateTask(close)
   const taskModal = useTemplateRef<{ startNext: () => void }>('taskModal')
   async function onCreate(payload: NewTaskPayload, { more }: { more: boolean }) {
     if (!(await createTask(payload))) return // the toast said why; keep the dialog
     if (more) taskModal.value?.startNext()
     else close()
-    await reload()
   }
   return { onCreate }
 }

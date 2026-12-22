@@ -1,7 +1,7 @@
 import { ref, watch } from 'vue'
 import { getRepository } from '@/storage'
 import { useReportQuery } from '@/composables/useReportQuery'
-import { useSyncStore } from '@/stores/sync'
+import { useSyncedChange } from '@/composables/useSyncedChange'
 import { breakMsInRange } from '@/utils/report/breakTime'
 import { clockNow } from '@/utils/clock'
 
@@ -11,7 +11,6 @@ import { clockNow } from '@/utils/clock'
  */
 export function useBreakTotal() {
   const { state } = useReportQuery()
-  const sync = useSyncStore()
   const ms = ref(0)
   let seq = 0
 
@@ -28,6 +27,6 @@ export function useBreakTotal() {
   }
 
   watch([() => state.value.query.from, () => state.value.query.to], reload, { immediate: true })
-  watch(() => sync.revision, reload)
+  useSyncedChange(['breaks'], reload)
   return { ms }
 }

@@ -751,8 +751,62 @@ export function repositoryContract(name: string, createRepo: RepositoryFactory):
       // the caller still holds the original and edits only the notes
       const saved = await repo.updateTask({ ...loaded, notes: 'a note' }, loaded)
 
-      expect(saved.notes).toBe('a note')
+      expect(await repo.taskDescription(loaded.id)).toBe('a note')
       expect(saved.title).toBe(current.title)
+    })
+
+    it('hands a description out on request only, never with a task', async () => {
+      const { repo, taskId } = await setup()
+      const { projectId } = (await repo.listTasks())[0]
+      const made = await repo.createTask({ projectId, title: 'Written', notes: '# Plan' })
+
+      const handedOut = [
+        made,
+        await repo.updateTask({ ...made, title: 'Renamed' }, made),
+        await repo.setTaskDone(made.id, true),
+        ...(await repo.updateTasks([[{ ...made, sortOrder: 5 }, made]])),
+        ...(await repo.listTasks({ includeDone: true })),
+      ]
+      for (const task of handedOut) expect(task).not.toHaveProperty('notes')
+
+      // none of those saves named the text, so it is as it was
+      expect(await repo.taskDescription(made.id)).toBe('# Plan')
+      expect(await repo.taskDescription(taskId)).toBe('')
+      expect(await repo.taskDescription('gone')).toBe('')
+      expect(await repo.listTaskDescriptions()).toEqual(new Map([[made.id, '# Plan']]))
+    })
+
+    it('clears a description, and leaves one saved unchanged alone', async () => {
+      const { repo } = await setup()
+      const { projectId } = (await repo.listTasks())[0]
+      const made = await repo.createTask({ projectId, title: 'Written', notes: 'text' })
+      const same = await repo.updateTask({ ...made, notes: 'text' }, { ...made, notes: 'text' })
+      expect(same.updatedAt).toBe(made.updatedAt)
+      await repo.updateTask({ ...made, notes: '' }, { ...made, notes: 'text' })
+      expect(await repo.taskDescription(made.id)).toBe('')
+    })
+
+    it('answers each write with the task as a list shows it', async () => {
+      const { repo, tick, taskId, workspaceId } = await setup()
+      const tag = await repo.createTag({ workspaceId, name: 'a', color: '#ff0000' })
+      const before = (await repo.listTasks())[0]
+      const listed = async () =>
+        (await repo.listTasks({ includeDone: true })).find((t) => t.id === taskId)
+      tick()
+      const saved = await repo.updateTask({ ...before, title: 'New', tagIds: [tag.id] }, before)
+      expect(saved).toEqual(await listed())
+      tick()
+      expect(await repo.setTaskDone(taskId, true)).toEqual(await listed())
+    })
+
+    it('answers a delete with the subtasks, moved up', async () => {
+      const { repo, taskId } = await setup()
+      const { projectId } = (await repo.listTasks())[0]
+      const child = await repo.createTask({ projectId, title: 'Child' })
+      await repo.updateTask({ ...child, parentId: taskId }, child)
+      const moved = await repo.deleteTask(taskId)
+      expect(moved.map((t) => [t.id, t.parentId])).toEqual([[child.id, null]])
+      expect(moved).toEqual(await repo.listTasks())
     })
 
     it('a tag another device added survives an unrelated save', async () => {
@@ -778,7 +832,7 @@ export function repositoryContract(name: string, createRepo: RepositoryFactory):
       // the caller still holds the untagged snapshot and edits only the notes
       const saved = await repo.updateTask({ ...loaded, notes: 'a note' }, loaded)
 
-      expect(saved.notes).toBe('a note')
+      expect(await repo.taskDescription(loaded.id)).toBe('a note')
       expect(saved.tagIds).toEqual([tag.id])
     })
 
@@ -1783,7 +1837,7 @@ export function repositoryContract(name: string, createRepo: RepositoryFactory):
       await repo.deleteClient(c.id)
       tick()
       const before = await repo.dataFingerprint()
-      const unchanged = async () => expect(await repo.dataFingerprint()).toBe(before)
+      const unchanged = async () => expect(await repo.dataFingerprint()).toEqual(before)
       return { repo, workspaceId, c, p, t, tag, entry, unchanged }
     }
 
@@ -1835,7 +1889,7 @@ export function repositoryContract(name: string, createRepo: RepositoryFactory):
       await expect(repo.stopTimer(e.id, 1000)).rejects.toThrow(/not found/i)
       await expect(repo.setEntryDuration(e.id, 1000, 'device-a')).rejects.toThrow(/not found/i)
       await expect(repo.claimRunningEntry(e.id, 'device-b')).rejects.toThrow(/not found/i)
-      expect(await repo.dataFingerprint()).toBe(before)
+      expect(await repo.dataFingerprint()).toEqual(before)
     })
 
     it('a workspace', async () => {
@@ -1846,7 +1900,7 @@ export function repositoryContract(name: string, createRepo: RepositoryFactory):
       tick()
       const before = await repo.dataFingerprint()
       await expect(repo.updateWorkspace({ ...w, name: 'Renamed' }, w)).rejects.toThrow(/not found/i)
-      expect(await repo.dataFingerprint()).toBe(before)
+      expect(await repo.dataFingerprint()).toEqual(before)
     })
 
     it('a saved view', async () => {
@@ -1865,7 +1919,7 @@ export function repositoryContract(name: string, createRepo: RepositoryFactory):
       await expect(repo.updateSavedView({ ...view, name: 'Renamed' }, view)).rejects.toThrow(
         /not found/i,
       )
-      expect(await repo.dataFingerprint()).toBe(before)
+      expect(await repo.dataFingerprint()).toEqual(before)
     })
   })
 

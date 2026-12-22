@@ -13,66 +13,64 @@ import { useWorkingDaysStore } from './workingDays'
 import { useTaskFieldsStore } from './taskFields'
 import { useDashboardStore } from './dashboard'
 import { useNotesStore } from './notes'
+import type { DataFingerprint } from '@/storage/Repository'
+import type { SyncedTable } from '@/sync/tables'
 import { forgetReadsUnderWay } from '@/storage/sql/sharedReads'
 import { createLogger } from '@/utils/log'
 
 const log = createLogger('sync')
 
 /**
- * Re-reads every store that mirrors a table PowerSync can write to from
- * another device, after `<slug>://sync-applied` says a checkpoint landed.
+ * Re-reads the stores that mirror a table PowerSync can write to from another
+ * device, after `<slug>://sync-applied` says a checkpoint landed: those of the
+ * tables in `changed`, or every one without it.
  *
  * There is no per-row diff on this side: PowerSync's own bucket download
  * already applied the change to SQLite, so "another device's edit is now
- * visible" is exactly "re-run the same loads every store already runs after
- * its own writes". Each store decides for itself what "reload" means for its
- * shape (`load()` + `loadAll()` for the active/all-including-archived split,
- * `reload()` for a store that remembers what was last asked for).
+ * visible" is exactly "re-run the same loads the store already runs". Each
+ * store decides for itself what "reload" means for its shape (`load()` +
+ * `loadAll()` for the active/all-including-archived split, `reload()` for a
+ * store that remembers what was last asked for). What a screen reads without
+ * a store it reads again itself (`useSyncedChange`).
  */
-export async function reloadSynced(): Promise<void> {
+export async function reloadSynced(changed: ReadonlySet<SyncedTable> | null = null): Promise<void> {
   forgetReadsUnderWay() // a read begun before the checkpoint may lack its rows
   const workspaces = useWorkspacesStore()
   const clients = useClientsStore()
   const projects = useProjectsStore()
   const tasks = useTasksStore()
   const tags = useTagsStore()
-  const taskLinks = useTaskLinksStore()
-  const savedViews = useSavedViewsStore()
-  const invoiceExports = useInvoiceExportsStore()
-  const entries = useEntriesStore()
-  const breaks = useBreaksStore()
-  const workingDays = useWorkingDaysStore()
-  const taskFields = useTaskFieldsStore()
 
-  await Promise.all([
-    workspaces.load(),
-    workspaces.loadAll(),
-    clients.load(),
-    clients.loadAll(),
-    projects.load(),
-    projects.loadAll(),
-    tasks.loadAll(),
-    tasks.reload(),
-    tasks.loadTotals(), // time entries from elsewhere change the totals
-    tags.load(),
-    tags.loadAll(),
-    taskLinks.loadAll(),
-    savedViews.load(),
-    invoiceExports.load(),
-    entries.reload(),
-    breaks.load(), // a break started or ended on another device
-    workingDays.load(), // a day switched in or out of the month plan elsewhere
-    taskFields.loadAll(), // a task field defined, renamed or removed elsewhere
-    useDashboardStore().load(), // a widget the chat built on another device
-    useNotesStore().reload(), // a note written, changed or copied on another device
-  ])
+  const loads: ReadonlyArray<readonly [readonly SyncedTable[], () => Promise<unknown>]> = [
+    [['workspaces'], () => Promise.all([workspaces.load(), workspaces.loadAll()])],
+    [['clients', 'client_goals'], () => Promise.all([clients.load(), clients.loadAll()])],
+    [['projects'], () => Promise.all([projects.load(), projects.loadAll()])],
+    [['tasks', 'task_tags'], () => tasks.loadAll()],
+    // time from elsewhere changes the totals, and the range an entry list shows
+    [['time_entries'], () => Promise.all([tasks.loadTotals(), useEntriesStore().reload()])],
+    [['tags'], () => Promise.all([tags.load(), tags.loadAll()])],
+    [['task_links'], () => useTaskLinksStore().loadAll()],
+    [['saved_views'], () => useSavedViewsStore().load()],
+    [['invoice_exports'], () => useInvoiceExportsStore().load()],
+    [['breaks'], () => useBreaksStore().load()],
+    [['working_days'], () => useWorkingDaysStore().load()],
+    [['task_fields'], () => useTaskFieldsStore().loadAll()],
+    // a widget the chat built on another device
+    [['dashboard_widgets'], () => useDashboardStore().load()],
+    [['notes'], () => useNotesStore().reload()],
+  ]
+  await Promise.all(
+    loads
+      .filter(([tables]) => changed === null || tables.some((t) => changed.has(t)))
+      .map(([, load]) => load()),
+  )
 }
 
 /**
  * The repository's summary of the synced data (`dataFingerprint`), or `null`
  * when it cannot be read — then the caller reloads, as it would without one.
  */
-export async function syncedDataFingerprint(): Promise<string | null> {
+export async function syncedDataFingerprint(): Promise<DataFingerprint | null> {
   forgetReadsUnderWay() // as in `reloadSynced`
   try {
     return await (await getRepository()).dataFingerprint()

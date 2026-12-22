@@ -1,6 +1,6 @@
 import { ref, watch } from 'vue'
 import { getRepository } from '@/storage'
-import { useSyncStore } from '@/stores/sync'
+import { useSyncedChange } from '@/composables/useSyncedChange'
 import { usePlanStore } from '@/stores/plan'
 import { createLogger } from '@/utils/log'
 
@@ -12,7 +12,6 @@ const log = createLogger('task-fields')
  * straight from the repository, which no store reloads.
  */
 export function useTaskFieldValues(taskId: () => string) {
-  const sync = useSyncStore()
   const values = ref<Map<string, string>>(new Map())
   // Only the newest load may write: a slow answer for the previous task must
   // never show on the next one.
@@ -43,10 +42,7 @@ export function useTaskFieldValues(taskId: () => string) {
   }
 
   watch(taskId, () => void reload(), { immediate: true })
-  watch(
-    () => sync.revision,
-    () => void reload(),
-  )
+  useSyncedChange(['task_field_values'], reload)
 
   return { values, set, reload }
 }

@@ -1,12 +1,12 @@
 /**
- * A short summary of the synced data that changes whenever a row does —
+ * A short summary of each synced table that changes whenever a row does —
  * except when a running timer's heartbeat banks it.
  *
  * Why: while a timer runs, its device writes `duration_ms`, `heartbeat_at`
  * and `updated_at` of the running entry every 15 seconds. Each write reaches
  * every signed-in device as a sync checkpoint, and each checkpoint used to
  * reload every store. The sync store compares this summary before and after a
- * checkpoint: equal means the checkpoint carried nothing but heartbeats, and
+ * checkpoint and reloads what shows a table that moved: none means the checkpoint carried nothing but heartbeats, and
  * the timer store's own re-read of the running set is enough.
  *
  * How, per table, in one read:
@@ -22,6 +22,8 @@
  *   row. Both stay small.
  */
 
+import { SYNCED_TABLES, type SyncedTable } from '@/sync/tables'
+import type { DataFingerprint } from '../Repository'
 import type { SqlContext } from './common'
 
 /** `updated_at` as epoch milliseconds, an INTEGER so the sum is exact. */
@@ -101,8 +103,22 @@ const FINGERPRINT_SQL = [
   listed('task_tags', TASK_TAG_COLUMNS),
 ].join('\nUNION ALL\n')
 
-/** The summary, as one string to compare. See the module comment. */
-export async function dataFingerprint(ctx: SqlContext): Promise<string> {
+/** The summary, one text to compare per table. See the module comment. */
+export async function dataFingerprint(ctx: SqlContext): Promise<DataFingerprint> {
   const rows = await ctx.db.all(FINGERPRINT_SQL)
-  return rows.map((r) => `${r.t}:${r.n ?? ''}:${r.v ?? ''}`).join('|')
+  const text = new Map(rows.map((r) => [r.t, `${r.n ?? ''}:${r.v ?? ''}`]))
+  return Object.fromEntries(
+    SYNCED_TABLES.map((table) => [
+      table,
+      // two of the rows are about entries: the finished ones, and those running
+      table === 'time_entries'
+        ? `${text.get(table)}|${text.get('running')}`
+        : (text.get(table) ?? ''),
+    ]),
+  ) as DataFingerprint
+}
+
+/** The tables whose rows differ between two summaries. */
+export function changedTables(before: DataFingerprint, after: DataFingerprint): Set<SyncedTable> {
+  return new Set(SYNCED_TABLES.filter((table) => before[table] !== after[table]))
 }

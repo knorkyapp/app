@@ -5,7 +5,7 @@ import { getRepository } from '@/storage'
 import { useTasksStore } from '@/stores/tasks'
 import { useProjectsStore } from '@/stores/projects'
 import { useTimerStore } from '@/stores/timer'
-import { useSyncStore } from '@/stores/sync'
+import { useSyncedChange } from '@/composables/useSyncedChange'
 import { useToastsStore } from '@/stores/toasts'
 import { useDeviceStore } from '@/stores/device'
 import { usePlanStore } from '@/stores/plan'
@@ -39,7 +39,6 @@ export function useDayReview() {
   const tasks = useTasksStore()
   const projects = useProjectsStore()
   const timer = useTimerStore()
-  const sync = useSyncStore()
   const toasts = useToastsStore()
   const plan = usePlanStore()
   const today = useToday()
@@ -79,7 +78,7 @@ export function useDayReview() {
   void Promise.all([tasks.loadAll(), projects.loadAll()])
   watch(day, reload, { immediate: true })
   // another device's change, or a timer started or stopped here
-  watch(() => sync.revision, reload)
+  useSyncedChange(['time_entries'], reload)
   watch(() => timer.runningEntries.map((e) => e.id).join(), reload)
 
   // ---- a running timer's time moves on ----

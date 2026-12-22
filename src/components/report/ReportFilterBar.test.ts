@@ -61,7 +61,6 @@ function task(id: string, projectId: string, title: string): Task {
     dueDate: null,
     starred: false,
     myDay: null,
-    notes: '',
     tagIds: [] as string[],
     sortOrder: 0,
     hourlyRateCents: null,
