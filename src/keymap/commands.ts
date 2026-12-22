@@ -30,6 +30,8 @@ export interface CommandDeps {
     soundsMuted: boolean
     taskSort: TaskSort
     taskGrouping: TaskGrouping
+    /** off: the user hid My Day, so nothing leads there */
+    showMyDay: boolean
   }
   ui: ReturnType<typeof useUiStore>
   timerControls: {
@@ -75,7 +77,6 @@ const NAV_ROUTES: Record<string, string> = {
   'nav.dashboard': '/reports',
   'nav.calendar': '/calendar',
   'nav.history': '/history',
-  'nav.myDay': '/my-day',
   'nav.clients': '/clients',
   'nav.workspaces': '/settings/workspaces',
   'nav.settings': '/settings',
@@ -130,6 +131,9 @@ export function createCommands(deps: CommandDeps): Map<string, Command> {
         deps.router.push(path)
       }),
     ),
+    define('nav.myDay', () => void deps.router.push('/my-day'), {
+      enabled: () => deps.settings.showMyDay,
+    }),
     // the Issues panel talks to Linear/GitHub over @tauri-apps/plugin-http and needs
     // the OS credential store — neither exists on web, so the command must be
     // unreachable there the same way app.quit is

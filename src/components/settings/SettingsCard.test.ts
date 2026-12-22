@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { History } from '@lucide/vue'
 import { resetSettingsSearch, useSettingsSearch } from '@/composables/useSettingsSearch'
 import SettingsCard from './SettingsCard.vue'
@@ -12,7 +13,10 @@ function mountCard(props: Record<string, unknown> = {}, slots: Record<string, st
 }
 
 describe('SettingsCard', () => {
-  beforeEach(() => resetSettingsSearch())
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    resetSettingsSearch()
+  })
 
   it('renders the translated title, the description and an icon', () => {
     const w = mountCard({ descKey: 'settings.idleDesc' })

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { useSettingsSearch, resetSettingsSearch } from './useSettingsSearch'
 
 type Api = ReturnType<typeof useSettingsSearch>
@@ -20,7 +21,10 @@ function mountHarness() {
 }
 
 describe('useSettingsSearch', () => {
-  beforeEach(() => resetSettingsSearch())
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    resetSettingsSearch()
+  })
 
   it('starts empty and inactive', () => {
     const { api } = mountHarness()

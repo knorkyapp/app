@@ -5,6 +5,7 @@ import { __resetIsPhone, PHONE_MAX_WIDTH } from '@/composables/useIsPhone'
 import TaskCard from './TaskCard.vue'
 import type { Task } from '@/domain/types'
 import { localDay } from '@/utils/dueDate'
+import { useSettingsStore } from '@/stores/settings'
 
 // The star (Important) and the sun (My Day) on a task card: a pill under the
 // title when set, buttons over the title's end on hover, and on a phone a
@@ -82,6 +83,18 @@ describe('the marks under the title', () => {
   it('leaves a to-do’s star to its lane, and shows its sun', () => {
     const w = mountCard({ task: makeTask({ taskType: 'todo', starred: true, myDay: TODAY }) })
     expect(labels(w, '[data-test="task-marks"]')).toEqual(['On My Day'])
+  })
+})
+
+describe('with My Day hidden in the settings', () => {
+  it('shows no sun, offers none and ignores D, and keeps the star', async () => {
+    useSettingsStore().showMyDay = false
+    const w = mountCard({ task: makeTask({ starred: true, myDay: TODAY }) })
+    expect(labels(w, '[data-test="task-marks"]')).toEqual(['Important'])
+    expect(w.find('[data-test="mark-sun"]').exists()).toBe(false)
+    expect(w.find('[data-test="mark-star"]').exists()).toBe(true)
+    await w.get('[data-test="task-card"]').trigger('keydown', { key: 'd' })
+    expect(setOnMyDay).not.toHaveBeenCalled()
   })
 })
 

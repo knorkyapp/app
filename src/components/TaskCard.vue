@@ -13,6 +13,7 @@ import TaskUngroupButton from '@/components/task/TaskUngroupButton.vue'
 import { useCardStrip } from '@/composables/useCardStrip'
 import { useTaskMarks } from '@/composables/useTaskMarks'
 import { useToday } from '@/composables/useToday'
+import { useSettingsStore } from '@/stores/settings'
 import TaskTotal from '@/components/task/TaskTotal.vue'
 import TaskDoneLane from '@/components/task/TaskDoneLane.vue'
 import TaskSwipeHint from '@/components/task/TaskSwipeHint.vue'
@@ -122,7 +123,10 @@ const canTrackAlongside = computed(() => timed.value && props.anyRunning && !pro
 // ---- the star and the sun (TaskTitleCell); a phone's ⋯ opens their strip ----
 const marks = useTaskMarks()
 const today = useToday()
-const onMyDay = computed(() => props.task.myDay === today.value)
+const settings = useSettingsStore()
+const onMyDay = computed(() => settings.showMyDay && props.task.myDay === today.value)
+/** The card offers the sun: not on My Day (its own sun), nor with My Day hidden. */
+const sun = computed(() => settings.showMyDay && !props.myDayButton)
 const strip = useCardStrip(() => props.task.id)
 /** The open strip covers the working time as well (TaskTitleCell). */
 const stripCovers = ref(false)
@@ -131,7 +135,7 @@ function onMarkKey(e: KeyboardEvent, key: 's' | 'd') {
   if (e.repeat || editing.value) return
   e.preventDefault()
   if (key === 's') void marks.setStarred(props.task, !props.task.starred)
-  else if (!props.myDayButton) void marks.setOnMyDay(props.task, !onMyDay.value, today.value)
+  else if (sun.value) void marks.setOnMyDay(props.task, !onMyDay.value, today.value)
 }
 
 // ---- leaving the list ----
@@ -257,7 +261,7 @@ function onF2(e: KeyboardEvent) {
       <TaskTitleCell
         :task="task"
         :star="timed"
-        :sun="!myDayButton"
+        :sun="sun"
         :strip-open="strip.open.value"
         :alongside="canTrackAlongside"
         @alongside="emit('trackAlongside', task.id)"
@@ -288,7 +292,7 @@ function onF2(e: KeyboardEvent) {
         @edit="emit('edit-time')"
       />
       <BaseButton
-        v-if="isPhone && (timed || !myDayButton)"
+        v-if="isPhone && (timed || sun)"
         variant="plain"
         class="icon more-btn"
         data-test="card-more"

@@ -1176,6 +1176,12 @@ const en = {
     fontLoading: 'Downloading the font…',
     fontFailed: 'Could not download the font. Check the connection.',
     fontRetry: 'Try again',
+    showMyDay: 'Show My Day',
+    showMyDayDesc:
+      'Off hides the My Day page and the sun on tasks. Nothing is deleted. It applies on all your devices.',
+    showDashboard: 'Show Dashboard',
+    showDashboardDesc:
+      'Off hides the Dashboard in the sidebar. Its widgets stay. It applies on all your devices.',
     clockStyle: 'Clock style',
     clockStyleDesc: 'How the running clocks are drawn — the same time either way.',
     clockStyles: {
@@ -3488,6 +3494,12 @@ const de: typeof en = {
     fontLoading: 'Die Schriftart wird geladen …',
     fontFailed: 'Die Schriftart konnte nicht geladen werden. Prüfe die Verbindung.',
     fontRetry: 'Erneut versuchen',
+    showMyDay: '„Mein Tag“ anzeigen',
+    showMyDayDesc:
+      'Aus blendet die Seite „Mein Tag“ und die Sonne an Aufgaben aus. Es wird nichts gelöscht. Gilt auf all deinen Geräten.',
+    showDashboard: 'Dashboard anzeigen',
+    showDashboardDesc:
+      'Aus blendet das Dashboard in der Seitenleiste aus. Seine Widgets bleiben erhalten. Gilt auf all deinen Geräten.',
     clockStyle: 'Uhr-Stil',
     clockStyleDesc: 'Wie die laufenden Uhren gezeichnet werden — die Zeit bleibt dieselbe.',
     clockStyles: {

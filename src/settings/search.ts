@@ -9,6 +9,8 @@ export interface SettingsSearchEnv {
   dev: boolean
   /** Whether this build offers usage statistics and error reports. */
   telemetry: boolean
+  /** Whether the account has the dashboard. */
+  dashboard: boolean
 }
 
 export interface SettingsSearchResult {
@@ -31,6 +33,7 @@ function applies(entry: SettingEntry, env: SettingsSearchEnv): boolean {
   if (entry.devOnly && !env.dev) return false
   if (entry.feature && !featureEnabled(entry.feature)) return false
   if (entry.telemetryOnly && !env.telemetry) return false
+  if (entry.dashboardOnly && !env.dashboard) return false
   return true
 }
 

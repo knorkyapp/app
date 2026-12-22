@@ -6,6 +6,7 @@ import { computed, ref, type ComputedRef, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { isTauri } from '@/storage'
 import { searchSettings, type SettingsSearchResult } from '@/settings/search'
+import { useAiChatAvailability } from '@/composables/useAiChatAvailability'
 import { telemetry } from '@/telemetry/telemetry'
 
 const query = ref('')
@@ -28,6 +29,7 @@ export function useSettingsSearch(): {
       desktop: isTauri(),
       dev: import.meta.env.DEV,
       telemetry: telemetry.offered,
+      dashboard: useAiChatAvailability().pro.value,
     }),
   )
   return { query, results, active }

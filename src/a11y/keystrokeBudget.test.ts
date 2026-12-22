@@ -77,6 +77,7 @@ describe('keystroke budget: start a task from the palette', () => {
         soundsMuted: false,
         taskSort: 'own',
         taskGrouping: 'lastWorked',
+        showMyDay: true,
       },
       ui,
       timerControls: { toggle: vi.fn(), stopAll: vi.fn(), startPrevious: vi.fn() },

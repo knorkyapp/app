@@ -5,12 +5,16 @@ import SettingRow from '@/components/settings/SettingRow.vue'
 import FontSetting from '@/components/settings/FontSetting.vue'
 import { CLOCK_STYLES } from '@/styles/clock'
 import LiveClock from '@/components/LiveClock.vue'
+import BaseSwitch from '@/components/ui/BaseSwitch.vue'
+import { useAiChatAvailability } from '@/composables/useAiChatAvailability'
 
 // A fixed, recognisable reading for the clock preview beside the picker: 2h07
 // shows digits, the colon and a leading-zero minute without depending on live state.
 const PREVIEW_MS = 2 * 3_600_000 + 7 * 60_000
 
 const settings = useSettingsStore()
+// only an account whose plan has the dashboard sees its link, so only it can hide it
+const { pro: hasDashboard } = useAiChatAvailability()
 </script>
 
 <template>
@@ -80,6 +84,19 @@ const settings = useSettingsStore()
           {{ $t(`settings.clockStyles.${c}`) }}
         </option>
       </select>
+    </SettingRow>
+
+    <SettingRow id="show-my-day" label-key="settings.showMyDay" desc-key="settings.showMyDayDesc">
+      <BaseSwitch v-model="settings.showMyDay" data-test="show-my-day" />
+    </SettingRow>
+
+    <SettingRow
+      v-if="hasDashboard"
+      id="show-dashboard"
+      label-key="settings.showDashboard"
+      desc-key="settings.showDashboardDesc"
+    >
+      <BaseSwitch v-model="settings.showDashboard" data-test="show-dashboard" />
     </SettingRow>
   </section>
 </template>
