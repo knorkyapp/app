@@ -31,6 +31,9 @@ const router = createRouter({
   ],
 })
 
+/** Sealing the encrypted sample note takes a while, longer on a busy machine. */
+const SEEDED = { timeout: 5000 }
+
 async function open(demo: boolean, address = '/') {
   await router.replace(address)
   __setRepository(createMemoryAdapter(), { demo })
@@ -70,7 +73,10 @@ describe('App demo mode (the signed-out web app)', () => {
   it('fills the demo with the sample data from "Try with demo data" and opens a client', async () => {
     const wrapper = await open(true)
     await wrapper.find('[data-test="demo-welcome-try-demo"]').trigger('click')
-    await vi.waitFor(() => expect(useClientsStore().items).toHaveLength(DEMO.clients.length))
+    await vi.waitFor(
+      () => expect(useClientsStore().items).toHaveLength(DEMO.clients.length),
+      SEEDED,
+    )
     expect(wrapper.find('[data-test="demo-welcome"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="demo-banner"]').exists()).toBe(true)
     expect(useViewStore().selectedClientId).toBe(useClientsStore().items[0].id)
@@ -91,14 +97,17 @@ describe('App demo mode (the signed-out web app)', () => {
 
     await wrapper.find('[data-test="demo-welcome-try-demo"]').trigger('click')
 
-    await vi.waitFor(() => expect(Number(figures.text())).toBeGreaterThan(0))
+    await vi.waitFor(() => expect(Number(figures.text())).toBeGreaterThan(0), SEEDED)
     figures.unmount()
     wrapper.unmount()
   })
 
   it('loads the sample data at once from ?demo, skips the welcome and drops ?demo', async () => {
     const wrapper = await open(true, '/?demo&lang=de')
-    await vi.waitFor(() => expect(useClientsStore().items).toHaveLength(DEMO.clients.length))
+    await vi.waitFor(
+      () => expect(useClientsStore().items).toHaveLength(DEMO.clients.length),
+      SEEDED,
+    )
     expect(wrapper.find('[data-test="demo-welcome"]').exists()).toBe(false)
     // ?demo is gone; the tasks page names its client there now
     expect(router.currentRoute.value.query).not.toHaveProperty('demo')

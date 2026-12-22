@@ -1,9 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { nextTick } from 'vue'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { i18n } from '@/i18n'
 import type { Note } from '@/domain/notes'
 import { testRouter } from '@/components/ui/routerTesting'
+import { openedNote } from '@/router/viewTransition'
 import NoteGrid from './NoteGrid.vue'
 
 beforeEach(() => setActivePinia(createPinia()))
@@ -55,6 +57,52 @@ describe('NoteGrid', () => {
     expect(others.text()).toBe('Others')
     expect(lists[0]!.attributes('aria-labelledby')).toBe(pinned.attributes('id'))
     expect(lists[1]!.attributes('aria-labelledby')).toBe(others.attributes('id'))
+  })
+
+  describe('a long list', () => {
+    let near: () => void
+    beforeEach(() => {
+      vi.stubGlobal(
+        'IntersectionObserver',
+        class {
+          constructor(seen: (entries: { isIntersecting: boolean }[]) => void) {
+            near = () => seen([{ isIntersecting: true }])
+          }
+          observe() {}
+          disconnect() {}
+        },
+      )
+    })
+    afterEach(() => {
+      vi.unstubAllGlobals()
+      openedNote.value = null
+    })
+    const many = (n: number, pinned = 0) =>
+      Array.from({ length: n }, (_, i) => note(`n${i}`, i < pinned))
+    const cards = (w: ReturnType<typeof show>) => w.findAll('[data-test="note-card"]').length
+
+    it('draws a batch at a time, as its end comes near', async () => {
+      const wrapper = show(many(130))
+      await nextTick() // the end is watched once it is drawn
+      expect(cards(wrapper)).toBe(60)
+      near()
+      await nextTick()
+      expect(cards(wrapper)).toBe(120)
+      near()
+      await nextTick()
+      expect(cards(wrapper)).toBe(130)
+    })
+
+    it('names the groups from the start, also when only pinned notes are drawn', () => {
+      const wrapper = show(many(100, 70))
+      expect(wrapper.find('[data-test="notes-group-pinned"]').exists()).toBe(true)
+      expect(wrapper.find('[data-test="notes-group-others"]').exists()).toBe(false)
+    })
+
+    it('draws as far as the note just come back from', () => {
+      openedNote.value = 'n99'
+      expect(cards(show(many(130)))).toBe(100)
+    })
   })
 
   it('shows one list without names when all or none are pinned', () => {

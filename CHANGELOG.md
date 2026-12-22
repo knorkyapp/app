@@ -39,6 +39,8 @@ use it. Each release's notes are also its text on the releases page.
   project's page shows only that one's notes, without the filters. Opening
   a note moves its title from the card into the page, and going back moves
   it back.
+- The app opens faster, and more so the longer you have used it: it no longer reads every
+  time entry you ever tracked to show today's screen. Long lists of notes open faster too.
 
 ## 0.12.0 — 2026-12-18
 

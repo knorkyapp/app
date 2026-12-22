@@ -26,7 +26,7 @@ import TasksScopeBar from '@/components/tasks/TasksScopeBar.vue'
 import ProjectTabs from '@/components/tasks/ProjectTabs.vue'
 import ProjectTaskGroup from '@/components/tasks/ProjectTaskGroup.vue'
 import { provideTaskList } from '@/components/tasks/taskListContext'
-import { useDashboardStats } from '@/composables/useDashboardStats'
+import { goalCardRange, useDashboardStats } from '@/composables/useDashboardStats'
 import { clientScope } from '@/utils/reportScope'
 import { refreshAfterTimeEdit } from '@/composables/refreshAfterTimeEdit'
 import { useNewTaskDialog } from '@/composables/useCreateTask'
@@ -77,6 +77,8 @@ const listLoading = computed(
 const firstLoadDone = ref(false)
 const pageLoading = computed(() => !firstLoadDone.value || listLoading.value)
 
+// the goal widget starts compact; the header chevron expands it to the full card in place
+const goalExpanded = ref(false)
 // compact client dashboard above the tasks; refresh when a timer starts/stops
 const {
   stats: clientStats,
@@ -84,9 +86,10 @@ const {
   weekMs,
   monthMs,
   reload: reloadStats,
-} = useDashboardStats(() => clientScope(view.selectedClientId))
-// the goal widget starts compact; the header chevron expands it to the full card in place
-const goalExpanded = ref(false)
+} = useDashboardStats(
+  () => clientScope(view.selectedClientId),
+  () => goalCardRange(goalExpanded.value, settings.weekStart),
+)
 watch(
   () => timer.runningEntries.length > 0,
   () => void reloadStats(),

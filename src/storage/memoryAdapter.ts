@@ -7,6 +7,7 @@ import type {
   Client,
   ClientGoal,
   ClientUpdate,
+  DateRange,
   EntryQuery,
   NewClient,
   NewClientGoal,
@@ -58,6 +59,7 @@ import {
   type TaskLinkDetails,
   type TaskLinkStatusChange,
   type TaskLinkStatusUpdate,
+  type TaskTime,
   systemClock,
   taskLinkRowId,
   uuidGen,
@@ -1209,6 +1211,31 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
       return live(entries.values())
         .filter((e) => e.startTime >= query.from && e.startTime < query.to)
         .sort((a, b) => a.startTime.localeCompare(b.startTime))
+    },
+    async taskTimeTotals(today: DateRange, writtenSince: string) {
+      const byTask = new Map<string, TaskTime>()
+      for (const e of live(entries.values())) {
+        const sum = byTask.get(e.taskId) ?? {
+          taskId: e.taskId,
+          finishedMs: 0,
+          finishedSeconds: 0,
+          todaySeconds: 0,
+          lastStarted: e.startTime,
+          recentIds: [],
+        }
+        const seconds = e.endTime ? Math.round(e.durationMs / 1000) : 0
+        const isToday = e.startTime >= today.from && e.startTime < today.to
+        const isRecent = e.endTime !== null && e.updatedAt >= writtenSince
+        byTask.set(e.taskId, {
+          ...sum,
+          finishedMs: sum.finishedMs + (e.endTime ? e.durationMs : 0),
+          finishedSeconds: sum.finishedSeconds + seconds,
+          todaySeconds: sum.todaySeconds + (isToday ? seconds : 0),
+          lastStarted: e.startTime > sum.lastStarted ? e.startTime : sum.lastStarted,
+          recentIds: isRecent ? [...sum.recentIds, e.id] : sum.recentIds,
+        })
+      }
+      return [...byTask.values()]
     },
     async listEntriesByTask(taskId: string) {
       return live(entries.values())

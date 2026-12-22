@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
@@ -44,6 +44,17 @@ describe('__seedDemo', () => {
     expect((await (await getRepository()).listClients()).length).toBeGreaterThan(0)
     expect(window.location.search).toBe('')
     expect(window.location.hash).toBe('#/')
+  })
+
+  it('hands the size on from ?seed=large', async () => {
+    const seed = vi.fn(async () => 'done')
+    window.__seedDemo = seed
+    window.history.replaceState(null, '', '/?seed=large')
+
+    await seedFromUrl()
+
+    expect(seed).toHaveBeenCalledWith({ size: 'large' })
+    expect(window.location.search).toBe('')
   })
 
   it('does nothing without ?seed', async () => {

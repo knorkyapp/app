@@ -1,4 +1,4 @@
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { getRepository } from '@/storage'
 import { useProjectsStore } from '@/stores/projects'
@@ -23,7 +23,8 @@ import {
   type SpanOwner,
   type WorkedSpan,
 } from '@/utils/calendarSummary'
-import type { TimeEntry } from '@/domain/types'
+import type { DateRange, TimeEntry } from '@/domain/types'
+import type { WeekStart } from '@/utils/formatLocale'
 import { useTimerStore } from '@/stores/timer'
 import { useElapsed } from '@/composables/useElapsed'
 import { weekRange, monthRange, finishedMsInRange, type Range } from '@/utils/workGoal'
@@ -37,12 +38,51 @@ export interface DayTaskRow {
   ms: number
 }
 
+/** Every entry there is. */
+export const ALL_TIME: DateRange = {
+  from: '1970-01-01T00:00:00.000Z',
+  to: '2999-12-31T00:00:00.000Z',
+}
+
+/**
+ * The entries this month's and this week's figures need, and everything after:
+ * the month that begins while the app is open is then in it too.
+ */
+export function currentRange(now: Date, weekStart: WeekStart): DateRange {
+  const from = Math.min(monthRange(now).fromMs, weekRange(now, weekStart).fromMs)
+  return { from: new Date(from).toISOString(), to: ALL_TIME.to }
+}
+
+/**
+ * What a goal card needs: folded, this month and week; expanded, everything,
+ * as its month plan goes back to any month.
+ */
+export function goalCardRange(expanded: boolean, weekStart: WeekStart): DateRange {
+  return expanded ? ALL_TIME : currentRange(new Date(clockNow()), weekStart)
+}
+
+/** The entries of a local month ("YYYY-MM"); every entry for a key that is no month. */
+export function rangeOfMonth(monthKey: string): DateRange {
+  const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(monthKey)
+  if (!match) return ALL_TIME
+  const { fromMs, toMs } = monthRange(new Date(Number(match[1]), Number(match[2]) - 1, 1))
+  return { from: new Date(fromMs).toISOString(), to: new Date(toMs).toISOString() }
+}
+
 /**
  * Reactive report stats for a scope: a workspace, client and/or project, or
  * everything (`ALL_SCOPE`). Powers the Reports page and the per-client widgets
  * (`clientScope(id)`).
+ *
+ * `range` says which entries to read, by when they start: a page that shows one
+ * month reads that month, not years. Every figure counts only what was read, so
+ * `stats.totalMs`, `daily` and the rest are all-time only without it. A
+ * range that changes is read anew; until it is in, the figures stay.
  */
-export function useDashboardStats(scope: () => ReportScope) {
+export function useDashboardStats(
+  scope: () => ReportScope,
+  range: () => DateRange = () => ALL_TIME,
+) {
   const projects = useProjectsStore()
   const tasks = useTasksStore()
   const { t } = useI18n()
@@ -51,7 +91,8 @@ export function useDashboardStats(scope: () => ReportScope) {
   const taskLinks = useTaskLinksStore()
   const settings = useSettingsStore()
   const sync = useSyncStore()
-  const entries = ref<TimeEntry[]>([])
+  // replaced as a whole, never changed in place: thousands of rows need no proxies
+  const entries = shallowRef<TimeEntry[]>([])
   // true once the first read is in, so a page can wait for its figures
   const loaded = ref(false)
 
@@ -233,22 +274,24 @@ export function useDashboardStats(scope: () => ReportScope) {
     return buildTimesheet(entries.value, monthKey, clientId, reportMetaOf)
   }
 
+  // Reads can finish out of order: only the one started last is kept.
+  let latestRead = 0
+
   async function reload() {
+    const mine = ++latestRead
     try {
       const repo = await getRepository()
-      await Promise.all([
+      const [read] = await Promise.all([
+        repo.listEntries(range()),
         projects.loadAll(),
         tasks.loadAll(),
         clients.loadAll(),
         workspaces.loadAll(),
         taskLinks.loadAll(),
       ])
-      entries.value = await repo.listEntries({
-        from: '1970-01-01T00:00:00.000Z',
-        to: '2999-12-31T00:00:00.000Z',
-      })
+      if (mine === latestRead) entries.value = read
     } finally {
-      loaded.value = true
+      if (mine === latestRead) loaded.value = true
     }
   }
 
@@ -258,6 +301,10 @@ export function useDashboardStats(scope: () => ReportScope) {
   // `reloadSynced` already refreshes on its own — so another device's change
   // needs its own re-fetch here.
   watch(() => sync.revision, reload)
+  watch(
+    () => `${range().from}|${range().to}`,
+    () => void reload(),
+  )
 
   return {
     stats,

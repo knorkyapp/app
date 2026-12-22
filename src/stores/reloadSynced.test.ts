@@ -55,7 +55,7 @@ describe('reloadSynced', () => {
       // A task field defined, renamed or removed on another device.
       vi.spyOn(taskFields, 'loadAll').mockResolvedValue(undefined),
       // A note written, changed or copied on another device.
-      vi.spyOn(notes, 'load').mockResolvedValue(undefined),
+      vi.spyOn(notes, 'reload').mockResolvedValue(undefined),
     ]
 
     await reloadSynced()

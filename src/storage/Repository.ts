@@ -2,6 +2,7 @@ import type {
   Break,
   Client,
   ClientUpdate,
+  DateRange,
   EntryQuery,
   NewClient,
   NewProject,
@@ -34,6 +35,21 @@ import type { NewNote, Note, NotePatch } from '@/domain/notes'
 import { uuid } from '@/utils/uuid'
 import type { RestoreCounts, TableDump } from './sql/tableDump'
 import { clockNowIso } from '@/utils/clock'
+
+/** One task's tracked time, summed by the database (`taskTimeTotals`). */
+export interface TaskTime {
+  taskId: string
+  /** Its finished entries' time in ms: exact, for a figure rounded once at the end. */
+  finishedMs: number
+  /** The same in seconds, each entry rounded on its own, as the task clocks count. */
+  finishedSeconds: number
+  /** Those of the finished entries that started in `today`, in the same seconds. */
+  todaySeconds: number
+  /** When its latest entry started, a running one included. */
+  lastStarted: string
+  /** The finished entries written since `writtenSince`. */
+  recentIds: string[]
+}
 
 /** Injectable seams so adapters are deterministic under test. */
 export interface Clock {
@@ -332,6 +348,12 @@ export interface Repository {
    * superset is corrected and a subset is silently wrong.
    */
   listEntries(query: EntryQuery): Promise<TimeEntry[]>
+  /**
+   * Every task's tracked time over all entries ever, summed where they are
+   * stored. One read, so the sums and `recentIds` agree. `today` is the local
+   * day's range, `writtenSince` how far back an entry's id is of interest.
+   */
+  taskTimeTotals(today: DateRange, writtenSince: string): Promise<TaskTime[]>
   listEntriesByTask(taskId: string): Promise<TimeEntry[]> // full history of one task, newest first
   /** The project of the entry that started last, running or not; null: no time tracked yet. */
   lastTrackedProjectId(): Promise<string | null>

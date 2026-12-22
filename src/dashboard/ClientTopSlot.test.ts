@@ -10,6 +10,16 @@ import WidgetFrame from './WidgetFrame.vue'
 
 const account = vi.hoisted(() => ({ signedIn: true }))
 vi.mock('@/stores/account', () => ({ useAccountStore: () => account }))
+vi.mock('./WidgetFrame.vue', () => ({
+  __esModule: true,
+  __isTeleport: false,
+  __isKeepAlive: false,
+  default: {
+    props: { widget: Object, clientId: String, pinnable: Boolean, pinned: Boolean },
+    emits: ['pin'],
+    template: '<div />',
+  },
+}))
 
 const NEW = {
   title: 'Hours',
@@ -22,8 +32,13 @@ function mountSlot() {
   return mount(ClientTopSlot, {
     props: { clientId: 'c1' },
     slots: { default: '<p data-test="goal">goal card</p>' },
-    global: { stubs: { WidgetFrame: true } },
   })
+}
+/** The widget's code is loaded on demand: waits for that too. */
+async function settled() {
+  await flushPromises()
+  await vi.dynamicImportSettled()
+  await flushPromises()
 }
 
 describe('ClientTopSlot', () => {
@@ -35,7 +50,7 @@ describe('ClientTopSlot', () => {
 
   it('shows the goal card while no widget is pinned', async () => {
     const wrapper = mountSlot()
-    await flushPromises()
+    await settled()
     expect(wrapper.find('[data-test="goal"]').exists()).toBe(true)
     expect(wrapper.findComponent(WidgetFrame).exists()).toBe(false)
   })
@@ -45,11 +60,12 @@ describe('ClientTopSlot', () => {
     const created = await dashboard.widgetStore.create(NEW)
     dashboard.setClientSlot(created.id)
     const wrapper = mountSlot()
-    await flushPromises()
+    await settled()
     expect(wrapper.find('[data-test="goal"]').exists()).toBe(false)
     const frame = wrapper.findComponent(WidgetFrame)
     expect(frame.props()).toMatchObject({ clientId: 'c1', pinned: true })
-    expect(frame.attributes('style')).toContain('height: 240px')
+    // on the box around it, which stands before the widget's code is there
+    expect(wrapper.attributes('style')).toContain('height: 240px')
   })
 
   it('brings the goal card back when the pin is taken off', async () => {
@@ -57,9 +73,9 @@ describe('ClientTopSlot', () => {
     const created = await dashboard.widgetStore.create(NEW)
     dashboard.setClientSlot(created.id)
     const wrapper = mountSlot()
-    await flushPromises()
+    await settled()
     wrapper.findComponent(WidgetFrame).vm.$emit('pin', created.id, false)
-    await flushPromises()
+    await settled()
     expect(wrapper.find('[data-test="goal"]').exists()).toBe(true)
   })
 
@@ -69,7 +85,7 @@ describe('ClientTopSlot', () => {
     dashboard.setClientSlot(created.id)
     account.signedIn = false
     const wrapper = mountSlot()
-    await flushPromises()
+    await settled()
     expect(wrapper.find('[data-test="goal"]').exists()).toBe(true)
   })
 })

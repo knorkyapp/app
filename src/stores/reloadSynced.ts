@@ -13,6 +13,7 @@ import { useWorkingDaysStore } from './workingDays'
 import { useTaskFieldsStore } from './taskFields'
 import { useDashboardStore } from './dashboard'
 import { useNotesStore } from './notes'
+import { forgetReadsUnderWay } from '@/storage/sql/sharedReads'
 import { createLogger } from '@/utils/log'
 
 const log = createLogger('sync')
@@ -29,6 +30,7 @@ const log = createLogger('sync')
  * `reload()` for a store that remembers what was last asked for).
  */
 export async function reloadSynced(): Promise<void> {
+  forgetReadsUnderWay() // a read begun before the checkpoint may lack its rows
   const workspaces = useWorkspacesStore()
   const clients = useClientsStore()
   const projects = useProjectsStore()
@@ -62,7 +64,7 @@ export async function reloadSynced(): Promise<void> {
     workingDays.load(), // a day switched in or out of the month plan elsewhere
     taskFields.loadAll(), // a task field defined, renamed or removed elsewhere
     useDashboardStore().load(), // a widget the chat built on another device
-    useNotesStore().load(), // a note written, changed or copied on another device
+    useNotesStore().reload(), // a note written, changed or copied on another device
   ])
 }
 
@@ -71,6 +73,7 @@ export async function reloadSynced(): Promise<void> {
  * when it cannot be read — then the caller reloads, as it would without one.
  */
 export async function syncedDataFingerprint(): Promise<string | null> {
+  forgetReadsUnderWay() // as in `reloadSynced`
   try {
     return await (await getRepository()).dataFingerprint()
   } catch (e) {

@@ -62,6 +62,8 @@ async function seed() {
 
 type World = Awaited<ReturnType<typeof seed>>
 
+let mounted: ReturnType<typeof mount> | null = null
+
 async function mountSection(
   select: (w: World, view: ReturnType<typeof useViewStore>) => void | Promise<void>,
 ) {
@@ -80,6 +82,7 @@ async function mountSection(
   await w.add({}) // a note of no one: never in a section
   await select(w, view)
   const wrapper = mount(NotesSection, { attachTo: document.body, global: { plugins: [router] } })
+  mounted = wrapper
   await flushPromises()
   return { wrapper, router, w, view }
 }
@@ -93,6 +96,9 @@ describe('the notes section of the tasks page', () => {
     __setRepository(createMemoryAdapter())
   })
   afterEach(() => {
+    // before the page is cleared: a dialog still closing would look for its place in it
+    mounted?.unmount()
+    mounted = null
     document.body.innerHTML = ''
     i18n.global.locale.value = 'en'
   })

@@ -3,8 +3,10 @@ import { usePlanStore } from '@/stores/plan'
 import { ref } from 'vue'
 import { getRepository } from '@/storage'
 import type { Repository } from '@/storage/Repository'
-import type { Task, NewTask } from '@/domain/types'
+import type { DateRange, Task, NewTask } from '@/domain/types'
 import { clockNow } from '@/utils/clock'
+import { localDateKey } from '@/utils/contributions'
+import { dayRange } from '@/utils/dayReview'
 import { playSoundEffect } from '@/sound/soundEffects'
 import { telemetry } from '@/telemetry/telemetry'
 
@@ -25,16 +27,26 @@ function groupRootOf(tasks: Map<string, Task>, id: string): string {
   return t?.id ?? id
 }
 
+/** The local day it is now, as the range its entries start in. */
+const today = (): DateRange => dayRange(localDateKey(new Date(clockNow())))
+
 /** Whether an entry that started at `iso` counts toward today, in local time. */
 function startedToday(iso: string): boolean {
-  const s = new Date(iso)
-  const now = new Date(clockNow())
-  return (
-    s.getFullYear() === now.getFullYear() &&
-    s.getMonth() === now.getMonth() &&
-    s.getDate() === now.getDate()
-  )
+  const { from, to } = today()
+  const started = new Date(iso).toISOString()
+  return started >= from && started < to
 }
+
+/**
+ * How far back `countedEntryIds` reaches. Only an entry that has just stopped
+ * can still be in the running list, or on its way to `recordFinished`; two
+ * days also cover another device whose clock is off.
+ */
+const HOUR_MS = 60 * 60 * 1000
+const COUNTED_WINDOW_MS = 48 * HOUR_MS
+/** Its start, on the full hour: asked for twice at once, it is one read (`shareReads`). */
+const countedSince = () =>
+  new Date(Math.floor(clockNow() / HOUR_MS) * HOUR_MS - COUNTED_WINDOW_MS).toISOString()
 
 /** The parent a row may sit under: null stays null, a child resolves to its root. */
 function clampToGroupRoot(tasks: Map<string, Task>, parentId: string | null): string | null {
@@ -48,7 +60,7 @@ export const useTasksStore = defineStore('tasks', () => {
   const totals = ref<Map<string, number>>(new Map()) // taskId -> total tracked seconds (finished entries)
   const todayTotals = ref<Map<string, number>>(new Map()) // taskId -> tracked seconds today (finished)
   const lastWorked = ref<Map<string, string>>(new Map()) // taskId -> ISO start of most recent session
-  // ids of the finished entries `totals` holds: a stop already counted by
+  // ids of the finished entries of late that `totals` holds: a stop already counted by
   // recordFinished is not counted again, and a running clock knows to stop adding
   const countedEntryIds = ref<Set<string>>(new Set())
   const loading = ref(false)
@@ -86,28 +98,13 @@ export const useTasksStore = defineStore('tasks', () => {
   async function loadTotals() {
     try {
       const repo = await getRepository()
-      const all = await repo.listEntries({
-        from: '1970-01-01T00:00:00.000Z',
-        to: '2999-12-31T00:00:00.000Z',
-      })
-      const m = new Map<string, number>()
-      const today = new Map<string, number>()
-      const lw = new Map<string, string>()
-      const counted = new Set<string>()
-      for (const e of all) {
-        if (e.endTime) {
-          const secs = Math.round(e.durationMs / 1000)
-          m.set(e.taskId, (m.get(e.taskId) ?? 0) + secs)
-          if (startedToday(e.startTime)) today.set(e.taskId, (today.get(e.taskId) ?? 0) + secs)
-          counted.add(e.id)
-        }
-        const prev = lw.get(e.taskId)
-        if (!prev || e.startTime > prev) lw.set(e.taskId, e.startTime)
-      }
-      totals.value = m
-      todayTotals.value = today
-      lastWorked.value = lw
-      countedEntryIds.value = counted
+      const sums = await repo.taskTimeTotals(today(), countedSince())
+      totals.value = new Map(sums.map((s) => [s.taskId, s.finishedSeconds]))
+      todayTotals.value = new Map(
+        sums.filter((s) => s.todaySeconds > 0).map((s) => [s.taskId, s.todaySeconds]),
+      )
+      lastWorked.value = new Map(sums.map((s) => [s.taskId, s.lastStarted]))
+      countedEntryIds.value = new Set(sums.flatMap((s) => s.recentIds))
     } catch (e) {
       error.value = (e as Error).message
     }
