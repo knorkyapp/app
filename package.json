@@ -29,6 +29,7 @@
     "tauri": "node scripts/tauri.mjs",
     "icons": "node scripts/icons.mjs",
     "audit:phone": "node scripts/responsive-audit.mjs",
+    "perf:startup": "node scripts/perf-startup.mjs",
     "release": "node scripts/release.mjs"
   },
   "dependencies": {

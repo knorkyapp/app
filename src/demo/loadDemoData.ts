@@ -1,4 +1,5 @@
 import { getRepository } from '@/storage'
+import type { Repository } from '@/storage/Repository'
 import { useClientsStore } from '@/stores/clients'
 import { useSyncStore } from '@/stores/sync'
 import { useViewStore } from '@/stores/view'
@@ -11,8 +12,10 @@ import { seedDemo } from './demoSeed'
  * code every visit loads. The caller decides whether this repository may take
  * it: the signed-out web demo always may, a signed-in one would sync it.
  */
-export async function loadDemoData(): Promise<void> {
-  await seedDemo(await getRepository())
+export async function loadDemoData(
+  seed: (repo: Repository) => Promise<void> = seedDemo,
+): Promise<void> {
+  await seed(await getRepository())
   await reloadSynced()
   // A page already open reads straight from the repository, as the month
   // overview does, and only reads again on this.
