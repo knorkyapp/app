@@ -10,7 +10,8 @@ import { installViewTransitions } from './router/viewTransition'
 import { appHistory } from './router/history'
 import { REDIRECTS } from './router/redirects'
 import App from './App.vue'
-import { isTauri } from './storage'
+import { getRepository, isTauri } from './storage'
+import { hasStoredSession } from './sync/web/webStorage'
 import { reportUncaughtErrors, reportVueErrors } from './telemetry/errorReports'
 import { installContextMenuRule } from './utils/contextMenu'
 import './styles/iosevka.css'
@@ -57,6 +58,18 @@ async function start(): Promise<void> {
   // A dev build keeps the menu: it holds the developer tools' Inspect.
   if (isTauri() && import.meta.env.PROD) installContextMenuRule()
   const app = createApp(App).use(createPinia()).use(router).use(i18n)
+  // Signed in on the web, opening the database takes longer than anything else
+  // here, and most of it in a worker: begun before the app is drawn, both
+  // run at once. Whoever needs it waits for this same opening, and hears of
+  // its failure there.
+  if (!isTauri() && hasStoredSession()) {
+    await Promise.all([import('./storage/webAdapter'), import('./sync/web/webDatabase')]).catch(
+      () => undefined,
+    )
+    getRepository().catch(() => undefined)
+    // its code is there: one turn of the event loop and the worker is starting
+    await new Promise((resolve) => setTimeout(resolve))
+  }
   reportVueErrors(app)
   app.mount('#app')
   // Dev server only: `__seedDemo()` in the console, or `?seed` in the address,

@@ -354,9 +354,29 @@ describe('sync store', () => {
       fire(SYNC_STATUS_EVENT, syncedNow())
       fire(SYNC_APPLIED_EVENT, null)
       expect(sync.catchingUp).toBe(true) // the screens still hold the old data
-      await vi.advanceTimersByTimeAsync(RELOAD_DEBOUNCE_MS)
+      await vi.advanceTimersByTimeAsync(0)
       expect(reloadSynced).toHaveBeenCalledTimes(1)
       expect(sync.catchingUp).toBe(false)
+    })
+
+    /** The whole first sync is in: no burst is left to wait for. */
+    it('reads the first sync at once, not after the debounce', async () => {
+      const sync = await freshStore()
+      await sync.load()
+      sync.beginCatchUp()
+      await vi.advanceTimersByTimeAsync(100)
+      fire(SYNC_STATUS_EVENT, syncedNow())
+      fire(SYNC_APPLIED_EVENT, null)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(reloadSynced).toHaveBeenCalledTimes(1)
+      expect(sync.catchingUp).toBe(false)
+
+      // and later changes wait for their burst again
+      fire(SYNC_APPLIED_EVENT, null)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(reloadSynced).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(RELOAD_DEBOUNCE_MS)
+      expect(reloadSynced).toHaveBeenCalledTimes(2)
     })
 
     it('ends after a reload that found nothing new, too', async () => {
@@ -373,6 +393,14 @@ describe('sync store', () => {
       expect(reloadSynced).toHaveBeenCalledTimes(1) // only the first
       expect(sync.catchingUp).toBe(false)
       fingerprint.mockResolvedValue(null)
+    })
+
+    it('holds the screens from the start, until there is something to wait for or not', async () => {
+      const sync = await freshStore()
+      sync.holdScreens()
+      expect(sync.catchingUp).toBe(true)
+      sync.endCatchUp()
+      expect(sync.catchingUp).toBe(false)
     })
 
     it('stops waiting when the sync cannot arrive', async () => {

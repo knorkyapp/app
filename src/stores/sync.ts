@@ -15,6 +15,7 @@ import type { Prepared, FirstRunChoice } from '@/sync/controller'
 import type { Rejection } from '@/sync/rejections'
 import type { ChangeRecord } from '@/sync/api'
 import { createLogger } from '@/utils/log'
+import { keepReads } from '@/storage/sql/sharedReads'
 import { CATCH_UP_LIMIT_MS, catchUpState } from '@/sync/catchUp'
 import { appendEvent, eventsBetween, type SyncLogEntry, type SyncLogEvent } from '@/sync/syncLog'
 import type { SyncDiagnostics } from '@/sync/diagnostics'
@@ -43,6 +44,10 @@ export const RELOAD_DEBOUNCE_MS = 500
  * `RELOAD_MAX_WAIT_MS`, however long the stream continues.
  */
 export const RELOAD_MAX_WAIT_MS = 2000
+
+/** How long after the launch's wait the page's first reads may use what the
+ *  wait has read already (`keepReads`), in ms. */
+const FIRST_READS_MS = 1000
 
 /**
  * The sync store: the status the UI shows, the changes the server refused,
@@ -81,6 +86,9 @@ export const useSyncStore = defineStore('sync', () => {
    */
   const catchingUp = ref(false)
   let catchUpSince = 0
+  /** Whether the reload for the launch's first sync has begun. */
+  let launchReadBegun = false
+  let stopKeepingReads: (() => void) | null = null
   let catchUpTimer: ReturnType<typeof setTimeout> | null = null
   /** What happened to sync since the app started, oldest first (`syncLog.ts`). */
   const events = ref<SyncLogEntry[]>([])
@@ -97,9 +105,22 @@ export const useSyncStore = defineStore('sync', () => {
     if (catchingUp.value && catchUpState(view, catchUpSince) === 'cannot') endCatchUp()
   }
 
+  /**
+   * Holds the screens back from the app's first moment, before the browser's
+   * database is open. Without it the page mounts, reads everything, makes
+   * way for `beginCatchUp` and reads it all again afterwards. Who calls this
+   * ends it: with `beginCatchUp`, or `endCatchUp` when there is nothing to
+   * wait for.
+   */
+  function holdScreens(): void {
+    catchingUp.value = true
+    stopKeepingReads ??= keepReads()
+  }
+
   /** Starts waiting for the launch's first sync, for `CATCH_UP_LIMIT_MS` at most. */
   function beginCatchUp(): void {
     catchingUp.value = true
+    launchReadBegun = false
     catchUpSince = Date.now()
     if (catchUpTimer !== null) clearTimeout(catchUpTimer)
     catchUpTimer = setTimeout(endCatchUp, CATCH_UP_LIMIT_MS)
@@ -108,13 +129,20 @@ export const useSyncStore = defineStore('sync', () => {
   /** Stops waiting: the screens show what the browser has. */
   function endCatchUp(): void {
     catchingUp.value = false
+    if (stopKeepingReads !== null) {
+      // the pages mount now, and read
+      setTimeout(stopKeepingReads, FIRST_READS_MS)
+      stopKeepingReads = null
+    }
     if (catchUpTimer !== null) clearTimeout(catchUpTimer)
     catchUpTimer = null
   }
 
+  const isCaughtUp = () => catchUpState(status.value, catchUpSince) === 'caught-up'
+
   /** After a reload: the screens read fresh data now, if the sync was in. */
   function settleCatchUp(): void {
-    if (catchingUp.value && catchUpState(status.value, catchUpSince) === 'caught-up') endCatchUp()
+    if (catchingUp.value && isCaughtUp()) endCatchUp()
   }
 
   // Guards against subscribing twice: `load()` can be called from more than
@@ -198,8 +226,16 @@ export const useSyncStore = defineStore('sync', () => {
    * after the last event, but never later than `RELOAD_MAX_WAIT_MS` after the
    * first one in the current burst, so a continuous stream still reloads
    * regularly instead of waiting forever for a gap that never comes.
+   *
+   * The launch's first sync is read at once: it is complete when it is
+   * announced, and the screens wait for nothing else.
    */
   function scheduleReload(): void {
+    if (!launchReadBegun && catchingUp.value && isCaughtUp()) {
+      launchReadBegun = true
+      runReload()
+      return
+    }
     const now = Date.now()
     if (burstStartedAt === null) burstStartedAt = now
     clearReloadTimer()
@@ -350,6 +386,7 @@ export const useSyncStore = defineStore('sync', () => {
     resyncError,
     firstSyncWaiting,
     catchingUp,
+    holdScreens,
     beginCatchUp,
     endCatchUp,
     events,

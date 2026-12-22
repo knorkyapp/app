@@ -566,6 +566,35 @@ describe('App defers the default workspace to the sync gate', () => {
     expect(wrapper.findComponent(stub).exists()).toBe(true)
   })
 
+  // The page used to mount, read everything, make way for the wait and then
+  // mount and read it all again.
+  it('mounts the page of the signed-in web app once, after the wait', async () => {
+    let mounts = 0
+    const page = { template: '<div />', mounted: () => void mounts++ }
+    router.addRoute({ path: '/counted', component: page })
+    localStorage.setItem(settingKey('web.session'), JSON.stringify({ subject: 'u' }))
+    const sync = useSyncStore(pinia)
+    vi.spyOn(sync, 'load').mockResolvedValue(undefined)
+    vi.spyOn(sync, 'firstSyncPending').mockResolvedValue(false)
+    const end = vi.spyOn(sync, 'endCatchUp').mockImplementation(() => {})
+    await router.push('/counted')
+    const wrapper = mountAttached(App, { global: { plugins: [pinia, router] } })
+    try {
+      expect(sync.catchingUp).toBe(true) // from the first moment
+      await flushPromises()
+      expect(mounts).toBe(0)
+
+      end.mockRestore()
+      sync.endCatchUp()
+      await flushPromises()
+      expect(mounts).toBe(1)
+    } finally {
+      wrapper.unmount()
+      localStorage.removeItem(settingKey('web.session'))
+      await router.push('/')
+    }
+  })
+
   it('applies the saved theme before it waits for the database', async () => {
     const sync = useSyncStore(pinia)
     vi.spyOn(sync, 'load').mockResolvedValue(undefined)

@@ -61,6 +61,7 @@ import DemoBanner from '@/components/demo/DemoBanner.vue'
 import DemoWelcomeDialog from '@/components/demo/DemoWelcomeDialog.vue'
 import { createLogger } from '@/utils/log'
 import { tookFreshUpdateMarker } from '@/utils/updateMarker'
+import { hasStoredSession } from '@/sync/web/webStorage'
 import { useTelemetry } from '@/composables/useTelemetry'
 import { useAiChatSettings } from '@/ai/aiChatSettings'
 
@@ -133,10 +134,15 @@ async function startCatchUp(): Promise<void> {
   try {
     await getRepository()
   } catch {
+    sync.endCatchUp()
     return // the database error screen says what went wrong
   }
-  if (!isMemoryDemo()) sync.beginCatchUp()
+  if (isMemoryDemo()) sync.endCatchUp()
+  else sync.beginCatchUp()
 }
+// Signed in on the web, that wait is certain: from the start, so no page mounts
+// and reads its data only to be taken away again.
+if (!isTauri() && hasStoredSession()) sync.holdScreens()
 
 onMounted(async () => {
   // First: the settings hold the theme, and until they are read the page shows
