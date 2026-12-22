@@ -5,6 +5,11 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+- The menu at the top left is gone: it only held Settings, which has its own
+  icon at the top right, and Quit. Quit is now at the bottom of the settings.
+- A new switch in Settings → General decides what the window's X does. On, as
+  before, it hides the window and the app keeps running in the tray. Off, it
+  quits the app.
 - My Day and the Dashboard can be hidden, each with its own switch in
   Settings → Appearance. Hiding My Day also takes the sun off the tasks.
   Nothing is deleted, and the choice applies on all your devices.

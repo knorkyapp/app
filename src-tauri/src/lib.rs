@@ -1130,13 +1130,18 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            // close-to-tray: hide the window instead of quitting (use the tray's Quit to exit)
+            // Never closes the window itself: it goes to the tray, or the app
+            // quits, which saves the open notes first.
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 #[cfg(desktop)]
                 startup::remember_window(window.app_handle());
-                let _ = window.emit(NOTE_WINDOW_HIDDEN, ());
-                let _ = window.hide();
                 api.prevent_close();
+                if tray::closes_to_tray(window.app_handle()) {
+                    let _ = window.emit(NOTE_WINDOW_HIDDEN, ());
+                    let _ = window.hide();
+                } else {
+                    tray::quit(window.app_handle());
+                }
             }
             // Tauri has no event for minimising: it arrives as a resize.
             if let tauri::WindowEvent::Resized(_) = event {

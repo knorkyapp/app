@@ -125,6 +125,14 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     desktopOnly: true,
   },
   {
+    id: 'close-to-tray',
+    sectionId: 'general',
+    labelKey: 'settings.closeToTray',
+    descKey: 'settings.closeToTrayDesc',
+    keywordKeys: ['cmd.app.quit'],
+    desktopOnly: true,
+  },
+  {
     id: 'update-auto-download',
     sectionId: 'general',
     labelKey: 'update.autoDownload',

@@ -235,10 +235,11 @@ describe('TitleBar', () => {
     expect(settings.attributes('href')).toContain('/settings')
   })
 
-  it('has no app menu on the web: it only repeated the settings icon', async () => {
+  it('starts with the logo on a wide screen: no burger before it', async () => {
     wrapper = mountBar()
     await flushPromises()
-    expect(wrapper.find('[data-test="app-menu"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="titlebar-brand"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="open-sidebar"]').exists()).toBe(false)
   })
 
   it('leads from the logo back to the client used last, from anywhere', async () => {

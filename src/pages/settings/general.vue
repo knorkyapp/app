@@ -26,6 +26,15 @@ const telemetryOffered = telemetry.offered
 
     <AutostartRow v-if="desktop" />
 
+    <SettingRow
+      v-if="desktop"
+      id="close-to-tray"
+      label-key="settings.closeToTray"
+      desc-key="settings.closeToTrayDesc"
+    >
+      <BaseSwitch v-model="settings.closeToTray" data-test="close-to-tray" />
+    </SettingRow>
+
     <AppUpdateRow v-if="desktop" />
 
     <SettingRow

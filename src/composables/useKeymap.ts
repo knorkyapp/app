@@ -17,6 +17,7 @@ import { useAiChatAvailability } from '@/composables/useAiChatAvailability'
 import { useBreakToggle } from '@/composables/useBreakToggle'
 import { useTimerControls } from '@/composables/useTimerControls'
 import { createLogger } from '@/utils/log'
+import { quitApp } from '@/utils/quitApp'
 
 const log = createLogger('keymap')
 
@@ -55,11 +56,7 @@ export function useCommandRegistry(): {
       const { invoke } = await import('@tauri-apps/api/core')
       await invoke('open_keymap_file').catch(() => {})
     },
-    quit: async () => {
-      if (!desktop) return
-      const { invoke } = await import('@tauri-apps/api/core')
-      await invoke('quit_app').catch(() => {})
-    },
+    quit: quitApp,
     aiChatShown: () => aiChat.shown.value,
     togglePanel: (id: string) => {
       const route = router.currentRoute.value
