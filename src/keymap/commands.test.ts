@@ -22,6 +22,7 @@ function deps(over: Partial<CommandDeps> = {}): CommandDeps {
       soundsMuted: false,
       taskSort: 'own',
       taskGrouping: 'lastWorked',
+      showMyDay: true,
     },
     ui: useUiStore(),
     timerControls: {
@@ -48,6 +49,7 @@ describe('createCommands', () => {
       soundsMuted: false,
       taskSort: 'own',
       taskGrouping: 'lastWorked',
+      showMyDay: true,
     }
     const commands = createCommands(deps({ settings }))
     commands.get('tasks.sort.due')!.run()
@@ -150,6 +152,7 @@ describe('createCommands', () => {
       soundsMuted: false,
       taskSort: 'own',
       taskGrouping: 'lastWorked',
+      showMyDay: true,
     }
     const mute = createCommands(deps({ settings })).get('sound.mute')!
     mute.run()
@@ -273,6 +276,15 @@ describe('createCommands', () => {
     const d = deps()
     createCommands(d).get('nav.aiChat')!.run()
     expect(d.togglePanel).toHaveBeenCalledWith('ai-chat')
+  })
+
+  it('offers My Day only while it is not hidden, following the setting live', () => {
+    const d = deps()
+    const myDay = createCommands(d).get('nav.myDay')!
+    runCommand(myDay, 'nav.myDay')
+    expect(d.router.push).toHaveBeenCalledWith('/my-day')
+    d.settings.showMyDay = false
+    expect(myDay.enabled!()).toBe(false)
   })
 
   it('disables task.new when there is nowhere to put a task, the same guard the Add Task button uses', () => {

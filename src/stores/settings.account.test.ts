@@ -63,6 +63,22 @@ describe('settings that belong to the account', () => {
     expect(await repo.getAccountSetting('breaks_enabled')).toBe(false)
   })
 
+  it('shows My Day and the dashboard until the account hides them', async () => {
+    const s = useSettingsStore()
+    await s.loadAccountSettings()
+    expect([s.showMyDay, s.showDashboard]).toEqual([true, true])
+    s.showMyDay = false
+    s.showDashboard = false
+    await flushPromises()
+    expect(await repo.getAccountSetting('show_my_day')).toBe(false)
+    expect(await repo.getAccountSetting('show_dashboard')).toBe(false)
+
+    setActivePinia(createPinia()) // another device of the account
+    const other = useSettingsStore()
+    await other.loadAccountSettings()
+    expect([other.showMyDay, other.showDashboard]).toEqual([false, false])
+  })
+
   it('a change before loading is not written over what the account says', async () => {
     await repo.setAccountSetting('breaks_enabled', true)
     const s = useSettingsStore()

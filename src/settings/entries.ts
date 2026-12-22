@@ -29,6 +29,8 @@ export interface SettingEntry {
   feature?: Feature
   /** Rendered only where the build has somewhere to send them (`telemetry.offered`). */
   telemetryOnly?: boolean
+  /** Rendered only for an account whose plan has the dashboard. */
+  dashboardOnly?: boolean
 }
 
 export const SETTING_ENTRIES: SettingEntry[] = [
@@ -64,6 +66,19 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     labelKey: 'settings.clockStyle',
     descKey: 'settings.clockStyleDesc',
     keywordKeys: CLOCK_STYLES.map((c) => `settings.clockStyles.${c}`),
+  },
+  {
+    id: 'show-my-day',
+    sectionId: 'appearance',
+    labelKey: 'settings.showMyDay',
+    descKey: 'settings.showMyDayDesc',
+  },
+  {
+    id: 'show-dashboard',
+    sectionId: 'appearance',
+    labelKey: 'settings.showDashboard',
+    descKey: 'settings.showDashboardDesc',
+    dashboardOnly: true,
   },
   {
     id: 'sound-add',

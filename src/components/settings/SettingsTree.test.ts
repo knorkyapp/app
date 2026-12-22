@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import { SETTINGS_TREE } from '@/settings/tree'
 import { resetSettingsSearch, useSettingsSearch } from '@/composables/useSettingsSearch'
@@ -54,7 +55,10 @@ const ids = (w: Awaited<ReturnType<typeof mountTree>>['wrapper']) =>
   w.findAll('[data-test="tree-node"]').map((n) => n.attributes('data-node'))
 
 describe('SettingsTree', () => {
-  beforeEach(() => resetSettingsSearch())
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    resetSettingsSearch()
+  })
 
   it('shows the desktopOnly Integrations node under Tauri', async () => {
     ;(window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {}

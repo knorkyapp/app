@@ -220,6 +220,10 @@ export interface AccountSettings {
   /** The dashboard widgets shown at the top of every client's page, in
    *  order; only the first shows for now. The goal card when empty. */
   client_slot_widgets: string[]
+  /** My Day is offered: its link, its shortcut and the sun on tasks. On when never set. */
+  show_my_day: boolean
+  /** The sidebar links to the dashboard. On when never set. */
+  show_dashboard: boolean
 }
 
 export type AccountSettingName = keyof AccountSettings

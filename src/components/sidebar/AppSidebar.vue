@@ -6,6 +6,7 @@ import { useUiStore } from '@/stores/ui'
 import { useViewStore } from '@/stores/view'
 import { useAccountStore } from '@/stores/account'
 import { usePlanStore } from '@/stores/plan'
+import { useSettingsStore } from '@/stores/settings'
 import { useSidebarMode } from '@/composables/useSidebarMode'
 import { useSidebarTree } from '@/composables/useSidebarTree'
 import { useDataLoading } from '@/composables/useDataLoading'
@@ -33,6 +34,7 @@ const view = useViewStore()
 // the dashboard the AI chat builds: there for an account whose plan has it
 const account = useAccountStore()
 const plan = usePlanStore()
+const settings = useSettingsStore()
 const mode = useSidebarMode()
 const tree = useSidebarTree()
 const loading = useDataLoading()
@@ -89,7 +91,13 @@ useBackCloses(
   >
     <SidebarDrawerHead v-if="mode.isPhone.value" />
     <nav>
-      <RouterLink to="/my-day" class="navlink" data-test="nav-my-day" :title="$t('myDay.title')">
+      <RouterLink
+        v-if="settings.showMyDay"
+        to="/my-day"
+        class="navlink"
+        data-test="nav-my-day"
+        :title="$t('myDay.title')"
+      >
         <Sun :size="16" />
         <span class="label">{{ $t('myDay.title') }}</span>
       </RouterLink>
@@ -98,7 +106,7 @@ useBackCloses(
         <span class="label">{{ $t('nav.reports') }}</span>
       </RouterLink>
       <RouterLink
-        v-if="plan.aiChat && account.signedIn"
+        v-if="plan.aiChat && account.signedIn && settings.showDashboard"
         to="/dashboard"
         class="navlink"
         data-test="nav-dashboard"

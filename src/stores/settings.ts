@@ -87,6 +87,7 @@ const START_SOUND_KEY = settingKey('startSound')
 const DONE_SOUND_KEY = settingKey('doneSound')
 const SOUNDS_MUTED_KEY = settingKey('soundsMuted')
 
+const isBoolean = (v: unknown): v is boolean => typeof v === 'boolean'
 const DEFAULT_INDICATOR_COLOR = '#2ea043'
 const isHexColor = (v: unknown): v is string => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v)
 
@@ -120,6 +121,9 @@ export const useSettingsStore = defineStore('settings', () => {
   // how every task list is sorted and grouped; the account's, not the device's
   const taskSort = accountSetting('task_sort', isTaskSort, DEFAULT_TASK_SORT)
   const taskGrouping = accountSetting('task_grouping', isTaskGrouping, DEFAULT_TASK_GROUPING)
+  // pages a user may not need, hidden without losing their data; the account's too
+  const showMyDay = accountSetting('show_my_day', isBoolean, true)
+  const showDashboard = accountSetting('show_dashboard', isBoolean, true)
   const collapsedWorkspaceIds = ref<string[]>([]) // sidebar workspace sections collapsed by the user (ids)
   // workspace ids whose saved-view group in the sidebar is folded away. Keyed by
   // workspace, not by group, because a workspace has exactly one such group.
@@ -328,7 +332,9 @@ export const useSettingsStore = defineStore('settings', () => {
     }
     accountBreaks = breaks === true
     breaksEnabled.value = accountBreaks
-    await Promise.all([taskSort.load(), taskGrouping.load()])
+    await Promise.all(
+      [taskSort, taskGrouping, showMyDay, showDashboard].map((setting) => setting.load()),
+    )
   }
   watch(collapsedWorkspaceIds, (v) => {
     if (isLoaded.value) void settingsPersistence.set(COLLAPSED_WORKSPACES_KEY, v)
@@ -515,6 +521,8 @@ export const useSettingsStore = defineStore('settings', () => {
     breaksEnabled,
     taskSort: taskSort.value,
     taskGrouping: taskGrouping.value,
+    showMyDay: showMyDay.value,
+    showDashboard: showDashboard.value,
     loadAccountSettings,
     collapsedWorkspaceIds,
     collapsedViewGroupIds,

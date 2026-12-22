@@ -5,6 +5,9 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+- My Day and the Dashboard can be hidden, each with its own switch in
+  Settings → Appearance. Hiding My Day also takes the sun off the tasks.
+  Nothing is deleted, and the choice applies on all your devices.
 - The Back button now undoes what you picked on a page: the client, project
   and tasks or notes on the tasks page, a tab in My Day, the week and view in
   the calendar, a day in the day review, the filters in history, notes,

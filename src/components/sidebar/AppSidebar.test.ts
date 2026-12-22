@@ -9,6 +9,8 @@ import { useWorkspacesStore } from '@/stores/workspaces'
 import { useClientsStore } from '@/stores/clients'
 import { useProjectsStore } from '@/stores/projects'
 import { useViewStore } from '@/stores/view'
+import { useAccountStore } from '@/stores/account'
+import { useSettingsStore } from '@/stores/settings'
 import type { Project, Workspace } from '@/domain/types'
 import AppSidebar from './AppSidebar.vue'
 import SidebarWorkspace from './SidebarWorkspace.vue'
@@ -221,6 +223,25 @@ describe('AppSidebar workspace hint', () => {
     expect(link.attributes('href')).toBe('/my-day')
     expect(link.text()).toBe('My Day')
     expect(link.find('svg').classes()).toContain('lucide-sun')
+  })
+
+  it('drops the links to My Day and the dashboard once they are hidden', async () => {
+    const { wrapper } = await mountSidebar()
+    await vi.waitFor(() => expect(useAccountStore().loaded).toBe(true))
+    await flushPromises() // the sidebar has read who is signed in: nobody
+    // no plan answer limits nothing, so signing in is all the dashboard needs
+    useAccountStore().account = { subject: 'u1', email: null, name: null } as never
+    await flushPromises()
+    const links = () => wrapper.findAll('a.navlink').map((a) => a.attributes('href'))
+    expect(links()).toEqual(['/my-day', '/reports', '/dashboard'])
+
+    useSettingsStore().showMyDay = false
+    await flushPromises()
+    expect(links()).toEqual(['/reports', '/dashboard'])
+
+    useSettingsStore().showDashboard = false
+    await flushPromises()
+    expect(links()).toEqual(['/reports'])
   })
 
   it('has no Notes link: notes open from the right rail', async () => {

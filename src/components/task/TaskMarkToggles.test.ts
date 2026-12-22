@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import { useSettingsStore } from '@/stores/settings'
 import { useTasksStore } from '@/stores/tasks'
 import type { Task } from '@/domain/types'
 import { localDay } from '@/utils/dueDate'
@@ -46,6 +47,13 @@ describe('TaskMarkToggles', () => {
     await flushPromises()
     expect(update).toHaveBeenCalledWith({ ...task, myDay: localDay() }, task)
     expect(update).toHaveBeenCalledWith({ ...task, starred: true }, task)
+  })
+
+  it('offers only the star while My Day is hidden', () => {
+    useSettingsStore().showMyDay = false
+    const w = mount(TaskMarkToggles, { props: { task: makeTask() } })
+    expect(w.find('[data-test="task-mark-star"]').exists()).toBe(true)
+    expect(w.find('[data-test="task-mark-my-day"]').exists()).toBe(false)
   })
 
   it("takes a task off today's My Day, but counts an earlier pick as off", async () => {

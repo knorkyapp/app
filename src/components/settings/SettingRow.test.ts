@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { resetSettingsSearch, useSettingsSearch } from '@/composables/useSettingsSearch'
 import SettingRow from './SettingRow.vue'
 
@@ -11,7 +12,10 @@ function mountRow(props: Record<string, unknown>) {
 }
 
 describe('SettingRow', () => {
-  beforeEach(() => resetSettingsSearch())
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    resetSettingsSearch()
+  })
 
   it('renders the translated label, the control and the data-setting hook', () => {
     const w = mountRow({})

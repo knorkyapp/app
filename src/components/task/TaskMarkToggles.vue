@@ -3,6 +3,7 @@ import { Star, Sun } from '@lucide/vue'
 import type { Task } from '@/domain/types'
 import { useTaskMarks } from '@/composables/useTaskMarks'
 import { useToday } from '@/composables/useToday'
+import { useSettingsStore } from '@/stores/settings'
 import BaseButton from '@/components/ui/BaseButton.vue'
 
 // In a task's details: mark it important and put it on today's My Day. The
@@ -10,6 +11,7 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 const props = defineProps<{ task: Task }>()
 const marks = useTaskMarks()
 const today = useToday()
+const settings = useSettingsStore()
 </script>
 
 <template>
@@ -27,6 +29,7 @@ const today = useToday()
       {{ $t('myDay.important') }}
     </BaseButton>
     <BaseButton
+      v-if="settings.showMyDay"
       variant="outline"
       size="sm"
       class="mark"
