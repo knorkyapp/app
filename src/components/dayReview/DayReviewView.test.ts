@@ -115,6 +115,23 @@ describe('DayReviewView', () => {
     expect(w.find('[data-test="day-review-today"]').exists()).toBe(false)
   })
 
+  it('each day is a history step: Back shows the day before', async () => {
+    await seed()
+    const w = await mountAt('/?panel=day-review')
+    await w.get('[data-test="day-review-previous"]').trigger('click')
+    await flushPromises()
+    await w.get('[data-test="day-review-previous"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.day).toBe('2026-12-01')
+    router.back()
+    await flushPromises()
+    expect(router.currentRoute.value.query.day).toBe('2026-12-02')
+    router.back()
+    await flushPromises()
+    expect(router.currentRoute.value.query.day).toBeUndefined()
+    expect(taskNames(w)).toEqual(['Write', 'Build'])
+  })
+
   it('stepping forward to yesterday leaves the day out of the link', async () => {
     await seed()
     const w = await mountAt('/?panel=day-review&day=2026-12-02')

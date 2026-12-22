@@ -17,6 +17,13 @@ export function isSettingsPath(path: string): boolean {
 
 /** The last page outside the settings; null until one was shown. */
 const background = shallowRef<RouteLocationNormalizedLoaded | null>(null)
+/** That page's place in the browser's history, where the router keeps one. */
+let backgroundPosition: number | null = null
+
+function historyPosition(router: Router): number | null {
+  const position = (router.options.history.state as { position?: unknown }).position
+  return typeof position === 'number' ? position : null
+}
 
 export function settingsBackground(): RouteLocationNormalizedLoaded | null {
   return background.value
@@ -30,8 +37,21 @@ export function backgroundRoute(router: Router): RouteLocationNormalizedLoaded {
   return background.value ?? (router.resolve(START_PATH) as RouteLocationNormalizedLoaded)
 }
 
-/** Close the modal: back to the page under it. */
+/**
+ * Close the modal: back to the page under it. In history that is Back past
+ * every settings step, so the settings are Forward's and Back goes on to the
+ * page before; a new step would make Back open them again. Opened on an
+ * address of its own, with nothing under it: on to the start page.
+ */
 export function closeSettings(router: Router): Promise<unknown> {
+  const here = historyPosition(router)
+  if (background.value && here !== null && backgroundPosition !== null) {
+    const steps = here - backgroundPosition
+    if (steps > 0) {
+      router.go(-steps)
+      return Promise.resolve()
+    }
+  }
   return router.push(background.value?.fullPath ?? START_PATH)
 }
 
@@ -39,7 +59,9 @@ export function installSettingsBackground(router: Router): void {
   // a route that matches no page (the router's placeholder before its first
   // navigation) would leave nothing to show behind the modal
   const remember = (route: RouteLocationNormalizedLoaded) => {
-    if (route.matched.length && !isSettingsPath(route.path)) background.value = route
+    if (!route.matched.length || isSettingsPath(route.path)) return
+    background.value = route
+    backgroundPosition = historyPosition(router)
   }
   remember(router.currentRoute.value)
   router.afterEach((to, _from, failure) => {
@@ -50,4 +72,5 @@ export function installSettingsBackground(router: Router): void {
 /** For tests: forget the remembered page. */
 export function __resetSettingsBackground(): void {
   background.value = null
+  backgroundPosition = null
 }

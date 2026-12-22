@@ -83,6 +83,7 @@ describe('AppSidebar on a phone', () => {
     const back = vi.spyOn(window.history, 'back')
     await wrapper.find('[data-test="sidebar-backdrop"]').trigger('click')
     await flushPromises()
+    await new Promise((r) => setTimeout(r, 0)) // the entry goes a moment later
     expect(back).toHaveBeenCalledTimes(1)
     back.mockRestore()
   })

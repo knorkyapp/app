@@ -137,23 +137,24 @@ const crumbs = computed(() => {
 
 useBreadcrumbs(crumbs)
 
+// each filter and page is a history step, so Back returns to the one before;
 // every filter change drops `page`, so the user never lands on a page that no
 // longer exists for the narrowed result set
 function onClientChange(value: string) {
-  void router.replace({ query: { ...route.query, client: value, project: 'all', page: undefined } })
+  void router.push({ query: { ...route.query, client: value, project: 'all', page: undefined } })
 }
 function onProjectChange(value: string) {
   // pin the currently resolved client explicitly: `clientId` above derives the
   // client from the project in the query, and once `project` is 'all' there is
   // nothing to derive from, so the client would fall back to the sidebar's.
-  void router.replace({
+  void router.push({
     query: { ...route.query, client: clientId.value || 'all', project: value, page: undefined },
   })
 }
 const pageEl = ref<HTMLElement | null>(null)
 
 function goPage(page: number) {
-  void router.replace({ query: { ...route.query, page: String(page) } })
+  void router.push({ query: { ...route.query, page: String(page) } })
   // paging swaps the rows under the pager, which sits at the bottom; without
   // this you land mid-list looking at row 30 of the new page. `.page-scroll` in
   // App.vue is the scroller rather than the window, so scrollIntoView is used:
@@ -171,7 +172,7 @@ function goPage(page: number) {
 const filtered = computed(() => !!clientId.value || !!projectId.value)
 
 function clearFilters() {
-  void router.replace({ query: { ...route.query, client: 'all', project: 'all', page: undefined } })
+  void router.push({ query: { ...route.query, client: 'all', project: 'all', page: undefined } })
 }
 </script>
 

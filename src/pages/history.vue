@@ -9,6 +9,7 @@ import { isoToLocalInput, localInputToIso, localDateStartToIso, formatDate } fro
 import { useSettingsStore } from '@/stores/settings'
 import { useFormat } from '@/composables/useFormat'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
+import { useHistoryFilters } from '@/composables/useHistoryFilters'
 import { startOfWeek } from '@/utils/week'
 import type { TimeEntry } from '@/domain/types'
 import { tracksTime } from '@/domain/taskTypes'
@@ -41,10 +42,11 @@ function defaultTo() {
   return toDateInput(new Date(now.getFullYear(), now.getMonth(), now.getDate()))
 }
 
-const fromDate = ref(defaultFrom())
-const toDate = ref(defaultTo())
-const clientId = ref('')
-const projectId = ref('')
+// in the address, so Back and a reload keep them (useHistoryFilters)
+const { fromDate, toDate, clientId, projectId } = useHistoryFilters({
+  from: defaultFrom,
+  to: defaultTo,
+})
 
 function range() {
   // inclusive of the 'to' day: add one day to the exclusive upper bound
@@ -65,10 +67,6 @@ const projectOptions = computed(() =>
     ? [...projects.lookup.values()]
     : [...projects.lookup.values()].filter((p) => p.clientId === clientId.value),
 )
-watch(clientId, () => {
-  const stillValid = projectOptions.value.some((p) => p.id === projectId.value)
-  if (!stillValid) projectId.value = ''
-})
 
 interface Row {
   entry: TimeEntry

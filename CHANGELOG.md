@@ -5,6 +5,11 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+- The Back button now undoes what you picked on a page: the client, project
+  and tasks or notes on the tasks page, a tab in My Day, the week and view in
+  the calendar, a day in the day review, the filters in history, notes,
+  reports and done tasks. A reload keeps them too. Back also closes an open
+  dialog, and after closing the settings it no longer opens them again.
 - In the new-task dialog, the "Create more" switch sits right before the
   Create button, and both are at the right end of the dialog.
 - On the tasks page, a client and each of its projects have a "⋯" menu, in

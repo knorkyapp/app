@@ -183,7 +183,15 @@ export function useReportQuery() {
   function apply(query: EntryQuery, dimensions: GroupDimension[], mode: ReportMode) {
     const foreign: LocationQueryRaw = { ...route.query }
     for (const key of REPORT_QUERY_KEYS) delete foreign[key]
-    router.replace({ query: { ...foreign, ...routeQueryFrom(query, dimensions, mode) } })
+    // A choice is a history step, so Back undoes it; the text filter, typed
+    // letter by letter, changes the entry instead.
+    const before = state.value
+    const typing =
+      before.mode === mode &&
+      before.dimensions.join() === dimensions.join() &&
+      JSON.stringify({ ...before.query, text: '' }) === JSON.stringify({ ...query, text: '' })
+    const to = { query: { ...foreign, ...routeQueryFrom(query, dimensions, mode) } }
+    void (typing ? router.replace(to) : router.push(to))
   }
 
   return { state, apply }

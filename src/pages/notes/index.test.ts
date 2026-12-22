@@ -188,6 +188,36 @@ describe('Notes page', () => {
     expect(titles(m.wrapper)).toHaveLength(5)
   })
 
+  it('keeps the filter in the address, so Back undoes it and a reload keeps it', async () => {
+    const m = await mountPage()
+    wrapper = m.wrapper
+    await pick(m.wrapper, 'notes-filter-client', 'ACME')
+    expect(m.router.currentRoute.value.query).toEqual({ client: m.w.acme.id })
+    await pick(m.wrapper, 'notes-filter-project', 'Errands')
+    expect(m.router.currentRoute.value.query).toEqual({ project: m.w.loose.id })
+    m.router.back()
+    await flushPromises()
+    expect(titles(m.wrapper).sort()).toEqual(['Client wishes', 'Site map'])
+    m.router.back()
+    await flushPromises()
+    expect(titles(m.wrapper)).toHaveLength(5)
+  })
+
+  it('a search changes the address without a step per letter', async () => {
+    const m = await mountPage()
+    wrapper = m.wrapper
+    await m.router.push('/notes?client=' + m.w.acme.id) // a step to go back to
+    await flushPromises()
+    const search = m.wrapper.get('input[type="search"]')
+    await search.setValue('S')
+    await search.setValue('Sh')
+    await flushPromises()
+    expect(m.router.currentRoute.value.query).toEqual({ client: m.w.acme.id, q: 'Sh' })
+    m.router.back()
+    await flushPromises()
+    expect(m.router.currentRoute.value.query).toEqual({})
+  })
+
   it('filters with the same select boxes as the new-task dialog', async () => {
     const m = await mountPage()
     wrapper = m.wrapper

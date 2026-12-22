@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { DialogContent, DialogOverlay, DialogRoot, DialogTitle, VisuallyHidden } from 'reka-ui'
 import { useDialogFocus, type InitialFocus } from '@/composables/useDialogFocus'
+import { useBackCloses } from '@/composables/useBackCloses'
 import { MODAL_LAYER } from './layers'
 
 // A modal dialog: the dark backdrop, the box, and the keyboard — Tab stays
@@ -39,6 +40,9 @@ const props = withDefaults(
     /** On a phone (up to 640 px wide) the box fills the whole screen. Only
      *  for a `bare` dialog, whose slot then fills it too. */
     fullOnPhone?: boolean
+    /** The dialog has an address of its own (the settings): Back already
+     *  leaves it, so it takes no history entry of its own. */
+    ownAddress?: boolean
   }>(),
   {
     hiddenTitle: undefined,
@@ -51,6 +55,10 @@ const props = withDefaults(
   },
 )
 const emit = defineEmits<{ close: [] }>()
+
+// Back closes the dialog, as Escape does, and leaves the page under it
+// (router/overlayHistory)
+if (!props.ownAddress) useBackCloses(() => emit('close'))
 
 const { onOpenAutoFocus, onCloseAutoFocus } = useDialogFocus(() => props.initialFocus)
 
