@@ -1,12 +1,18 @@
 <script setup lang="ts">
-import { Minus, Square, X } from '@lucide/vue'
+import { computed } from 'vue'
+import { Copy, Minus, Square, X } from '@lucide/vue'
 import { useWindowControls } from '@/composables/useWindowControls'
+import { useWindowMaximized } from '@/composables/useWindowMaximized'
 import AppTooltip from '@/components/ui/AppTooltip.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import { useI18n } from 'vue-i18n'
 
 // The desktop app draws its own title bar (no system frame), so it draws the
 // window's minimize, maximize and close buttons too.
 const { minimize, toggleMaximize, close } = useWindowControls()
+const { t } = useI18n()
+const maximized = useWindowMaximized()
+const maximizeLabel = computed(() => t(maximized.value ? 'window.restore' : 'window.maximize'))
 </script>
 
 <template>
@@ -22,15 +28,16 @@ const { minimize, toggleMaximize, close } = useWindowControls()
         <Minus :size="16" />
       </BaseButton>
     </AppTooltip>
-    <AppTooltip :label="$t('window.maximize')">
+    <AppTooltip :label="maximizeLabel">
       <BaseButton
         variant="plain"
         class="winbtn"
-        :aria-label="$t('window.maximize')"
+        :aria-label="maximizeLabel"
         data-test="win-max"
         @click="toggleMaximize"
       >
-        <Square :size="13" />
+        <Copy v-if="maximized" :size="14" class="restore" data-test="win-restore-icon" />
+        <Square v-else :size="13" />
       </BaseButton>
     </AppTooltip>
     <AppTooltip :label="$t('window.close')">
@@ -76,6 +83,11 @@ const { minimize, toggleMaximize, close } = useWindowControls()
 .winbtn.close:hover {
   background: #e11826;
   color: #fff;
+}
+/* two overlapping squares; mirrored, the back one is at the top right, as
+   Windows draws it */
+.restore {
+  transform: scaleX(-1);
 }
 /* a narrow window (the phone layout): full-size buttons left the logo too
    little room, and the controls on the right slid over it */
