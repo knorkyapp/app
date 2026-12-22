@@ -69,11 +69,9 @@ describe('memoryAdapter — task numbers', () => {
     const { repo, workspaceId } = await setup()
     const project = await repo.createProject({ workspaceId, name: 'Home', color: '#00ff00' })
     const other = await repo.createProject({ workspaceId, name: 'Other', color: '#0000ff' })
-    // No client can set a number, so write it on the stored task the way a
-    // synced row would hold it (createTask hands back the stored object).
-    const stored = await repo.createTask({ projectId: project.id, title: 'Numbered' })
-    stored.number = 7
-    const loaded = { ...stored }
+    const { id } = await repo.createTask({ projectId: project.id, title: 'Numbered' })
+    await repo.setTaskNumber(id, 7) // as a synced row would hold it
+    const loaded = (await repo.listTasks()).find((t) => t.id === id)!
 
     const kept = await repo.updateTask({ ...loaded, notes: 'x' }, loaded)
     expect(kept.number).toBe(7)

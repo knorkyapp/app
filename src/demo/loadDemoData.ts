@@ -19,7 +19,7 @@ export async function loadDemoData(
   await reloadSynced()
   // A page already open reads straight from the repository, as the month
   // overview does, and only reads again on this.
-  useSyncStore().revision++
+  useSyncStore().announceReload()
   const first = useClientsStore().items[0]
   if (first) useViewStore().selectClient(first.id)
 }

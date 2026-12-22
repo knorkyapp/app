@@ -1,6 +1,6 @@
 // Tasks and their tag lists.
 
-import type { NewTask, Task, TaskFilter } from '@/domain/types'
+import type { NewTask, Task, TaskEdit, TaskFilter } from '@/domain/types'
 import { z } from 'zod'
 import { dueDateSchema, newTaskSchema } from '@/domain/schemas'
 import { DEFAULT_TASK_TYPE, tracksTime } from '@/domain/taskTypes'
@@ -20,6 +20,31 @@ import {
   type SqlContext,
 } from './common'
 
+/**
+ * What `mapTask` reads. Named one by one, for a list to leave the descriptions
+ * (`notes`) in the database: only a task's details show one.
+ */
+const TASK_COLUMNS = [
+  'id',
+  'project_id',
+  'parent_id',
+  'title',
+  'estimate_minutes',
+  'billable',
+  'done',
+  'task_type',
+  'due_date',
+  'starred',
+  'my_day',
+  'number',
+  'note_id',
+  'sort_order',
+  'hourly_rate_cents',
+  'created_at',
+  'updated_at',
+  'deleted_at',
+].join(', ')
+
 function mapTask(row: SqlRow): Task {
   return {
     id: str(row, 'id'),
@@ -35,7 +60,6 @@ function mapTask(row: SqlRow): Task {
     myDay: optStr(row, 'my_day'),
     number: optNum(row, 'number'),
     noteId: optStr(row, 'note_id'),
-    notes: str(row, 'notes'),
     // task_tags is a separate table: callers fill this in afterwards.
     tagIds: [],
     sortOrder: num(row, 'sort_order'),
@@ -117,7 +141,7 @@ async function taskTagIndex(tx: Pick<SqlTx, 'all'>): Promise<Map<string, string[
 }
 
 export async function listTasks(ctx: SqlContext, filter: TaskFilter = {}): Promise<Task[]> {
-  let sql = 'SELECT * FROM tasks WHERE deleted_at IS NULL'
+  let sql = `SELECT ${TASK_COLUMNS} FROM tasks WHERE deleted_at IS NULL`
   const params: SqlValue[] = []
   if (filter.projectId !== undefined && filter.projectId !== null) {
     sql += ' AND project_id = ?'
@@ -137,9 +161,23 @@ export async function listTasks(ctx: SqlContext, filter: TaskFilter = {}): Promi
 }
 
 export async function getTask(tx: Pick<SqlTx, 'all'>, id: string): Promise<Task> {
-  const row = await first(tx, 'SELECT * FROM tasks WHERE id = ?', [id])
+  const row = await first(tx, `SELECT ${TASK_COLUMNS} FROM tasks WHERE id = ?`, [id])
   if (!row) throw new Error(`task ${id} not found`)
   return { ...mapTask(row), tagIds: await taskTagsFor(tx, id) }
+}
+
+export async function taskDescription(ctx: SqlContext, id: string): Promise<string> {
+  const row = await first(ctx.db, 'SELECT notes FROM tasks WHERE id = ? AND deleted_at IS NULL', [
+    id,
+  ])
+  return row ? str(row, 'notes') : ''
+}
+
+export async function listTaskDescriptions(ctx: SqlContext): Promise<Map<string, string>> {
+  const rows = await ctx.db.all(
+    "SELECT id, notes FROM tasks WHERE deleted_at IS NULL AND notes <> ''",
+  )
+  return new Map(rows.map((row) => [str(row, 'id'), str(row, 'notes')]))
 }
 
 /**
@@ -223,7 +261,7 @@ export async function createTask(ctx: SqlContext, input: NewTask): Promise<Task>
  * swap that fails partway (a stale tag id) must not leave the task re-tagged
  * with only some of the requested tags.
  */
-function saveTask(ctx: SqlContext, tx: SqlTx, t: Task, baseline: Task): Promise<Task> {
+function saveTask(ctx: SqlContext, tx: SqlTx, t: TaskEdit, baseline: TaskEdit): Promise<Task> {
   return tx.savepoint(async (sp) => {
     const now = ctx.clock.nowIso()
     const set = new SetClause()
@@ -237,7 +275,7 @@ function saveTask(ctx: SqlContext, tx: SqlTx, t: Task, baseline: Task): Promise<
     set.set('estimate_minutes', t.estimateMinutes, baseline.estimateMinutes)
     set.set('billable', t.billable, baseline.billable)
     set.set('done', t.done, baseline.done)
-    set.set('notes', t.notes, baseline.notes)
+    if (t.notes !== undefined) set.set('notes', t.notes, baseline.notes ?? null)
     set.set('sort_order', t.sortOrder, baseline.sortOrder)
     set.set('hourly_rate_cents', t.hourlyRateCents, baseline.hourlyRateCents)
     if (t.dueDate !== baseline.dueDate) {
@@ -275,7 +313,7 @@ function saveTask(ctx: SqlContext, tx: SqlTx, t: Task, baseline: Task): Promise<
   })
 }
 
-export async function updateTask(ctx: SqlContext, t: Task, baseline: Task): Promise<Task> {
+export async function updateTask(ctx: SqlContext, t: TaskEdit, baseline: TaskEdit): Promise<Task> {
   return ctx.db.transaction((tx) => saveTask(ctx, tx, t, baseline))
 }
 
@@ -286,7 +324,7 @@ export async function updateTask(ctx: SqlContext, t: Task, baseline: Task): Prom
  */
 export async function updateTasks(
   ctx: SqlContext,
-  pairs: ReadonlyArray<readonly [Task, Task]>,
+  pairs: ReadonlyArray<readonly [TaskEdit, TaskEdit]>,
 ): Promise<Task[]> {
   return ctx.db.transaction(async (tx) => {
     const out: Task[] = []
@@ -295,7 +333,8 @@ export async function updateTasks(
   })
 }
 
-export async function deleteTask(ctx: SqlContext, id: string): Promise<void> {
+/** Answers the subtasks, moved up to where the task was. */
+export async function deleteTask(ctx: SqlContext, id: string): Promise<Task[]> {
   return ctx.db.transaction(async (tx) => {
     const task = await first(
       tx,
@@ -309,6 +348,10 @@ export async function deleteTask(ctx: SqlContext, id: string): Promise<void> {
       [id],
     )
     if (running) throw new Error(`task ${id} has a running timer`)
+    const children = await tx.all(
+      'SELECT id FROM tasks WHERE parent_id = ? AND deleted_at IS NULL',
+      [id],
+    )
     // its subtasks move up to where it was, rather than going with it
     await tx.run('UPDATE tasks SET parent_id = ?2, updated_at = ?3 WHERE parent_id = ?1', [
       id,
@@ -321,15 +364,19 @@ export async function deleteTask(ctx: SqlContext, id: string): Promise<void> {
     await tx.run('DELETE FROM task_field_values WHERE task_id = ?', [id])
     await tx.run('DELETE FROM agent_work WHERE task_id = ?', [id])
     await tx.run('DELETE FROM tasks WHERE id = ?', [id])
+    const moved: Task[] = []
+    for (const child of children) moved.push(await getTask(tx, str(child, 'id')))
+    return moved
   })
 }
 
-export async function setTaskDone(ctx: SqlContext, id: string, done: boolean): Promise<void> {
+export async function setTaskDone(ctx: SqlContext, id: string, done: boolean): Promise<Task> {
   return ctx.db.transaction(async (tx) => {
     const changed = await tx.run(
       'UPDATE tasks SET done=?2, updated_at=?3 WHERE id=?1 AND deleted_at IS NULL',
       [id, done, ctx.clock.nowIso()],
     )
     if (changed === 0) throw new Error(`task ${id} not found`)
+    return getTask(tx, id)
   })
 }

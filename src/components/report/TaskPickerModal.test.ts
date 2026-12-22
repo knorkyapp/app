@@ -30,7 +30,6 @@ function task(id: string, title: string, done = false): Task {
     dueDate: null,
     starred: false,
     myDay: null,
-    notes: '',
     tagIds: [] as string[],
     sortOrder: 0,
     hourlyRateCents: null,

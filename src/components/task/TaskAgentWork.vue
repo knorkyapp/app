@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { getRepository } from '@/storage'
 import type { AgentWork, TimeEntry } from '@/domain/types'
-import { useSyncStore } from '@/stores/sync'
+import { useSyncedChange } from '@/composables/useSyncedChange'
 import { useTimerStore } from '@/stores/timer'
 import { useFormat } from '@/composables/useFormat'
 import { agentLabel, byAgent } from '@/utils/agentWork'
@@ -24,7 +24,6 @@ const props = defineProps<{ taskId: string; entries: TimeEntry[]; timed: boolean
 
 const { t } = useI18n()
 const log = createLogger('agent-work')
-const sync = useSyncStore()
 const timer = useTimerStore()
 const format = useAgentWorkFormat()
 const { numberLocale } = useFormat()
@@ -45,7 +44,7 @@ async function load(): Promise<void> {
 
 watch(() => props.taskId, load, { immediate: true })
 // read straight from the repository, which no store reloads after a sync
-watch(() => sync.revision, load)
+useSyncedChange(['agent_work'], load)
 
 // as the task's history counts it: a running entry with its live share
 function entryMs(e: TimeEntry): number {

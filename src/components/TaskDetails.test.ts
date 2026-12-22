@@ -42,7 +42,6 @@ function makeTask(over: Partial<Task> = {}): Task {
     dueDate: null,
     starred: false,
     myDay: null,
-    notes: 'hello',
     tagIds: [],
     sortOrder: 0,
     hourlyRateCents: null,
@@ -86,6 +85,13 @@ async function seedTask(title: string): Promise<Task> {
   return repo.createTask({ projectId: p.id, title })
 }
 
+async function describedTask(notes: string): Promise<Task> {
+  __setRepository(createMemoryAdapter())
+  const repo = await getRepository()
+  const p = await repo.createProject({ name: 'Web', color: '#00ff00', workspaceId: 'w1' })
+  return repo.createTask({ projectId: p.id, title: 'Build', notes })
+}
+
 async function storedTitle(taskId: string): Promise<string | undefined> {
   const repo = await getRepository()
   const all = await repo.listTasks({ includeDone: true })
@@ -108,8 +114,12 @@ describe('TaskDetails', () => {
   beforeEach(() => setActivePinia(createPinia()))
   afterEach(() => __setRepository(null))
 
-  it('shows the creation date and current description', () => {
-    const wrapper = mountAttached(TaskDetails, { props: { task: makeTask() } })
+  it('shows the creation date and current description', async () => {
+    const task = await describedTask('hello')
+    const wrapper = mountAttached(TaskDetails, { props: { task } })
+    // the text is not there yet: nothing to click into, so nothing to save over it
+    expect(wrapper.find('[data-test="md-empty"]').exists()).toBe(false)
+    await flushPromises()
     expect(wrapper.find('[data-test="drawer-created"]').text()).toMatch(/\d{2}\/\d{2}\/\d{4}/)
     // the description is rendered markdown until it is clicked into
     expect(wrapper.find('[data-test="md-view"]').text()).toBe('hello')
@@ -332,7 +342,41 @@ describe('TaskDetails', () => {
     await ta.setValue('updated notes')
     await ta.trigger('blur')
     await flushPromises()
-    expect(useTasksStore().lookup.get(task.id)?.notes).toBe('updated notes')
+    expect(await repo.taskDescription(task.id)).toBe('updated notes')
+  })
+
+  describe('a description changed on another device', () => {
+    async function opened() {
+      const task = await describedTask('old')
+      const repo = await getRepository()
+      const wrapper = mountAttached(TaskDetails, { props: { task } })
+      await flushPromises()
+      const fromElsewhere = async (notes: string) => {
+        await repo.updateTask({ ...task, notes }, { ...task, notes: 'old' })
+        useSyncStore().announceReload(new Set(['tasks'] as const))
+        await flushPromises()
+      }
+      return { task, repo, wrapper, fromElsewhere }
+    }
+
+    it('shows here, and is not written over by a look into the field', async () => {
+      const { task, repo, wrapper, fromElsewhere } = await opened()
+      await fromElsewhere('new')
+      expect(wrapper.find('[data-test="md-view"]').text()).toBe('new')
+      await wrapper.find('[data-test="md-view"]').trigger('click')
+      await wrapper.find('[data-test="md-input"]').trigger('blur')
+      await flushPromises()
+      expect(await repo.taskDescription(task.id)).toBe('new')
+    })
+
+    it('leaves words typed here and not saved yet alone', async () => {
+      const { wrapper, fromElsewhere } = await opened()
+      await wrapper.find('[data-test="md-view"]').trigger('click')
+      const field = wrapper.find('[data-test="md-input"]')
+      await field.setValue('typing')
+      await fromElsewhere('new')
+      expect((field.element as HTMLTextAreaElement).value).toBe('typing')
+    })
   })
 
   it('does not save when the description is unchanged', async () => {

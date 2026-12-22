@@ -1,5 +1,4 @@
 import { ref } from 'vue'
-import { useTasksStore } from '@/stores/tasks'
 import { useTaskLinksStore } from '@/stores/taskLinks'
 import { toTaskLink, type ExternalIssue } from '@/integrations/issues/types'
 import { useLinkRefusal, type LinkRefusal } from './useLinkRefusal'
@@ -7,7 +6,6 @@ import { isPlanLimitError } from '@/capabilities/planLimitError'
 
 /** The Issues panel's Add: an issue becomes a task, linked to it. */
 export function useIssueAdd() {
-  const tasks = useTasksStore()
   const links = useTaskLinksStore()
   const refusal = useLinkRefusal()
 
@@ -34,11 +32,6 @@ export function useIssueAdd() {
         issue.externalId,
         issue.identifier,
       )
-      // The panel outlives the page it sits next to, so a task list rendered
-      // before this click is holding stale data. `lookup` is what the task list
-      // renders; `reload` keeps `items` consistent for the store's own project.
-      // Both swallow their errors internally, so neither can mask an Add failure.
-      await Promise.all([tasks.loadAll(), tasks.reload()])
     } catch (err) {
       // the plan's upgrade window says why
       if (!isPlanLimitError(err)) addNote.value = refusal.describe(err, 'issues.addFailed')

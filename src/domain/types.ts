@@ -117,7 +117,6 @@ export interface Task {
    * or the MCP tools' output.
    */
   noteId?: string | null
-  notes: string
   /**
    * Tag ids carried by this task. Entries inherit them.
    *
@@ -132,6 +131,13 @@ export interface Task {
   updatedAt: string
   deletedAt: string | null
 }
+
+/**
+ * A task with its description (Markdown), for an edit that may change it. Every
+ * list of tasks leaves the text out, as only a task's details show it: read it
+ * with `taskDescription`.
+ */
+export type TaskEdit = Task & { notes?: string }
 
 export interface TimeEntry {
   id: string

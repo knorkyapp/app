@@ -15,6 +15,9 @@ import type { Prepared, FirstRunChoice } from '@/sync/controller'
 import type { Rejection } from '@/sync/rejections'
 import type { ChangeRecord } from '@/sync/api'
 import { createLogger } from '@/utils/log'
+import { changedTables } from '@/storage/sql/dataFingerprint'
+import type { DataFingerprint } from '@/storage/Repository'
+import type { SyncedTable } from '@/sync/tables'
 import { keepReads } from '@/storage/sql/sharedReads'
 import { CATCH_UP_LIMIT_MS, catchUpState } from '@/sync/catchUp'
 import { appendEvent, eventsBetween, type SyncLogEntry, type SyncLogEvent } from '@/sync/syncLog'
@@ -63,8 +66,23 @@ export const useSyncStore = defineStore('sync', () => {
   // A screen that reads straight from the repository instead of through a
   // store that itself refreshes on `sync-applied` (`ReportView.vue`,
   // `useDashboardStats.ts`, `pages/clients/index.vue`, `TaskHistory.vue`)
-  // watches this to know when to refetch.
+  // is told by this to refetch, through `useSyncedChange`.
   const revision = ref(0)
+  // The tables the last reload was for; null: all of them. For `useSyncedChange`.
+  let reloadedTables: ReadonlySet<SyncedTable> | null = null
+
+  /** The stores are fresh: the screens that read for themselves read again. */
+  function announceReload(changed: ReadonlySet<SyncedTable> | null = null): void {
+    reloadedTables = changed
+    revision.value++
+  }
+
+  /** Whether the reload just announced was for one of `tables`. */
+  function reloadedAny(tables: readonly SyncedTable[]): boolean {
+    const reloaded = reloadedTables
+    return reloaded === null || tables.some((table) => reloaded.has(table))
+  }
+
   // *Resync from the server*, shared by every place that offers it (status
   // bar, Settings → Sync), so two of them can never run at once. Set to
   // the waiting count when changes still waiting to upload refused it
@@ -158,7 +176,7 @@ export const useSyncStore = defineStore('sync', () => {
   let burstStartedAt: number | null = null
   // The data's fingerprint when the stores were last reloaded (see
   // `reloadAfterSync`); null until the first reload.
-  let reloadedFingerprint: string | null = null
+  let reloadedFingerprint: DataFingerprint | null = null
 
   /**
    * Whether the launch-time `ensureDefault` gate (`App.vue`) must still
@@ -187,6 +205,8 @@ export const useSyncStore = defineStore('sync', () => {
    *  the next heartbeat. The timer comes after the tasks on purpose: a timer
    *  for a task that also just arrived would otherwise show without a name.
    *
+   *  Only what shows a table that changed is read again.
+   *
    *  A checkpoint that carried only heartbeats — every 15 s while a timer runs
    *  anywhere — leaves the data's fingerprint where the last reload found it.
    *  Then the timer's re-read alone brings the running entry up to date. The
@@ -194,15 +214,19 @@ export const useSyncStore = defineStore('sync', () => {
    *  still differs next time. */
   async function reloadAfterSync(): Promise<void> {
     const fingerprint = await syncedDataFingerprint()
-    if (fingerprint !== null && fingerprint === reloadedFingerprint) {
+    const changed =
+      fingerprint !== null && reloadedFingerprint !== null
+        ? changedTables(reloadedFingerprint, fingerprint)
+        : null
+    if (changed?.size === 0) {
       await useTimerStore().discover()
       settleCatchUp()
       return
     }
-    await reloadSynced()
+    await reloadSynced(changed)
     reloadedFingerprint = fingerprint
     await useTimerStore().discover()
-    revision.value++
+    announceReload(changed)
     settleCatchUp()
   }
 
@@ -349,7 +373,7 @@ export const useSyncStore = defineStore('sync', () => {
     await (await getSyncBackend()).restoreRejection(id)
     await loadRejections()
     await reloadSynced()
-    revision.value++
+    announceReload()
   }
 
   /**
@@ -363,7 +387,7 @@ export const useSyncStore = defineStore('sync', () => {
     } finally {
       await loadRejections()
       await reloadSynced()
-      revision.value++
+      announceReload()
     }
   }
 
@@ -381,6 +405,8 @@ export const useSyncStore = defineStore('sync', () => {
     status,
     rejections,
     revision,
+    announceReload,
+    reloadedAny,
     resyncPending,
     resyncBusy,
     resyncError,

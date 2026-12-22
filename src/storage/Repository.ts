@@ -19,6 +19,7 @@ import type {
   TaskFieldValue,
   NewTaskField,
   Task,
+  TaskEdit,
   TaskFilter,
   TimeEntry,
   WorkingDay,
@@ -35,6 +36,10 @@ import type { NewNote, Note, NotePatch } from '@/domain/notes'
 import { uuid } from '@/utils/uuid'
 import type { RestoreCounts, TableDump } from './sql/tableDump'
 import { clockNowIso } from '@/utils/clock'
+import type { SyncedTable } from '@/sync/tables'
+
+/** A summary per synced table, that differs once the table's rows do. */
+export type DataFingerprint = Readonly<Record<SyncedTable, string>>
 
 /** One task's tracked time, summed by the database (`taskTimeTotals`). */
 export interface TaskTime {
@@ -286,19 +291,24 @@ export interface Repository {
   // `baseline` is the row the caller loaded before editing; only fields that
   // differ from it are written, so a value another device changed in the
   // meantime survives. Pass the loaded row itself, never `task` — that finds
-  // no differences and writes nothing.
-  updateTask(task: Task, baseline: Task): Promise<Task>
+  // no differences and writes nothing. The description is written only when the
+  // edit names one; its baseline is the text as it was read.
+  updateTask(task: TaskEdit, baseline: TaskEdit): Promise<Task>
   // whole batch in one transaction / one IPC round trip; each pair is
   // (edited, as-loaded), same rule as updateTask
-  updateTasks(pairs: Array<[Task, Task]>): Promise<Task[]>
-  setTaskDone(id: string, done: boolean): Promise<void>
+  updateTasks(pairs: Array<[TaskEdit, TaskEdit]>): Promise<Task[]>
+  setTaskDone(id: string, done: boolean): Promise<Task>
+  /** A task's description; '' for none, and for a task that is gone. */
+  taskDescription(id: string): Promise<string>
+  /** Every description that is not empty, by task id: for an export. */
+  listTaskDescriptions(): Promise<Map<string, string>>
   /**
    * Removes a task for good, not soft-deleted: its time entries, tags and
    * issue link go with it. Its subtasks stay, moved up to where it was.
    * Refused while one of its entries is running (on any device: stop it
-   * first) and for a task that does not exist.
+   * first) and for a task that does not exist. Answers the subtasks, moved.
    */
-  deleteTask(id: string): Promise<void>
+  deleteTask(id: string): Promise<Task[]>
 
   // task links (external issue provenance)
   createTaskFromIssue(input: NewTask, link: NewTaskLink): Promise<Task> // one transaction
@@ -438,7 +448,7 @@ export interface Repository {
    * unchanged and every other write changes (src/storage/sql/dataFingerprint.ts).
    * `null` where nothing syncs, so nothing can be compared.
    */
-  dataFingerprint(): Promise<string | null>
+  dataFingerprint(): Promise<DataFingerprint | null>
 }
 
 /** A row for the `seedAgentWork` test seam (memory adapter and the SQL test

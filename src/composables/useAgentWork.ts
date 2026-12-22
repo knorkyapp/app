@@ -4,7 +4,7 @@ import type { AgentWork } from '@/domain/types'
 import { useProjectsStore } from '@/stores/projects'
 import { useTasksStore } from '@/stores/tasks'
 import { useSettingsStore } from '@/stores/settings'
-import { useSyncStore } from '@/stores/sync'
+import { useSyncedChange } from '@/composables/useSyncedChange'
 import { byAgent, sumAgentWork } from '@/utils/agentWork'
 import { localDateKey } from '@/utils/contributions'
 import { monthRange, weekRange } from '@/utils/workGoal'
@@ -31,7 +31,6 @@ export function useAgentWork(scope: () => ReportScope) {
   const projects = useProjectsStore()
   const tasks = useTasksStore()
   const settings = useSettingsStore()
-  const sync = useSyncStore()
   const rows = ref<AgentWork[]>([])
   // true once the first read is in, failed or not
   const loaded = ref(false)
@@ -79,7 +78,7 @@ export function useAgentWork(scope: () => ReportScope) {
 
   onMounted(reload)
   // read straight from the repository, which no store reloads after a sync
-  watch(() => sync.revision, reload)
+  useSyncedChange(['agent_work'], reload)
   watch(() => settings.weekStart, reload)
 
   return { today, week, month, agents, hasAny, loaded, reload }

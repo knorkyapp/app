@@ -26,7 +26,7 @@ import ReportEntryTable from '@/components/report/ReportEntryTable.vue'
 import SavedViewMenu from '@/components/report/SavedViewMenu.vue'
 import { useSavedViewsStore } from '@/stores/savedViews'
 import { useToastsStore } from '@/stores/toasts'
-import { useSyncStore } from '@/stores/sync'
+import { useSyncedChange } from '@/composables/useSyncedChange'
 import { toOverviewCsv, toDetailedCsv, reportFileName } from '@/utils/report/exportCsv'
 import type { CsvLabels } from '@/utils/report/exportCsv'
 import { saveTextFile } from '@/utils/saveTextFile'
@@ -43,7 +43,6 @@ const tags = useTagsStore()
 const taskLinks = useTaskLinksStore()
 const savedViews = useSavedViewsStore()
 const toasts = useToastsStore()
-const sync = useSyncStore()
 
 // The unresolved-entries notice is derived from the meta index (built from
 // these stores) matched against the loaded entries. If the entry fetch
@@ -98,7 +97,7 @@ watch([() => state.value.query.from, () => state.value.query.to], reload, { imme
 // not through a store `reloadSynced` already refreshes on its own — so
 // another device's change landing here needs its own re-fetch of the
 // current range.
-watch(() => sync.revision, reload)
+useSyncedChange(['time_entries'], reload)
 
 const index = computed(() =>
   buildMetaIndex({

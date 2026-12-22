@@ -280,7 +280,6 @@ describe('buildSuperProductivityBackup', () => {
           dueDate: null,
           starred: false,
           myDay: null,
-          notes: '',
           tagIds: [],
           sortOrder: 0,
           hourlyRateCents: null,
@@ -289,6 +288,7 @@ describe('buildSuperProductivityBackup', () => {
           deletedAt: null,
         },
       ],
+      descriptions: new Map(),
       entries: [],
       links: [],
     }

@@ -450,7 +450,6 @@ export const useTimerStore = defineStore('timer', () => {
     const tasks = useTasksStore()
     if (tasks.lookup.get(taskId)?.done) {
       await tasks.toggleDone(taskId, false)
-      await tasks.loadAll()
     }
   }
 

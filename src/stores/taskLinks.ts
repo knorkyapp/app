@@ -44,7 +44,7 @@ export const useTaskLinksStore = defineStore('taskLinks', () => {
       const task = await repo.createTaskFromIssue(input, link)
       playSoundEffect('add')
       // the tasks too: the plan counts them, and the next create must see this one
-      await Promise.all([loadAll(), useTasksStore().loadAll()])
+      await Promise.all([loadAll(), useTasksStore().show([task])])
       return task
     } catch (e) {
       error.value = (e as Error).message

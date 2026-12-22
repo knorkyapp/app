@@ -70,7 +70,7 @@ const inBar = computed(() => fit.value !== 'float')
 watch(inBar, (v) => ui.setPlayerFloats(!v), { immediate: true })
 
 async function onTimerChanged() {
-  await Promise.all([entries.load(todayRange()), tasks.loadTotals(), tasks.loadAll()])
+  await Promise.all([entries.load(todayRange()), tasks.loadTotals()])
 }
 
 // global Add Task modal: opens on what the tasks page shows — the selected
@@ -94,10 +94,7 @@ const addTaskLabel = computed(() =>
 function openTaskModal() {
   runCommand(commands.get('task.new'), 'task.new')
 }
-const { onCreate: createTask } = useNewTaskDialog(
-  () => ui.closeAddTask(),
-  () => tasks.loadAll(),
-)
+const { onCreate: createTask } = useNewTaskDialog(() => ui.closeAddTask())
 
 // Until the timers and their tasks are read, the player's place holds a
 // skeleton: an empty set would say "no timer running" for a moment first.

@@ -446,6 +446,7 @@ describe('Tasks page (merged timer + tasks)', () => {
 
     await wrapper.find('[data-test="task-card"]').trigger('click')
     expect(wrapper.find('[data-test="task-drawer"]').exists()).toBe(true)
+    await flushPromises() // the drawer reads the description
 
     await wrapper.find('[data-test="md-empty"]').trigger('click')
     const ta = wrapper.find('[data-test="md-input"]')
@@ -455,7 +456,7 @@ describe('Tasks page (merged timer + tasks)', () => {
 
     const repo = await getRepository()
     const build = (await repo.listTasks({ includeDone: true })).find((t) => t.title === 'Build')!
-    expect(build.notes).toBe('Spec notes')
+    expect(await repo.taskDescription(build.id)).toBe('Spec notes')
   })
 
   it('shows the task card and starts/stops its timer', async () => {

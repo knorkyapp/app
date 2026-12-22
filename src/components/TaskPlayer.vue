@@ -75,7 +75,6 @@ onMounted(() => void tasks.loadTotals())
 // rather than a side effect of starting the timer.
 async function onReopen(): Promise<void> {
   await tasks.toggleDone(props.task.id, false)
-  await tasks.loadAll() // refresh `lookup`, which is what feeds our `task` prop
 }
 
 async function onToggle(): Promise<void> {

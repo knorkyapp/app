@@ -3,7 +3,7 @@ import { usePlanStore } from '@/stores/plan'
 import { ref } from 'vue'
 import { getRepository } from '@/storage'
 import type { Repository } from '@/storage/Repository'
-import type { DateRange, Task, NewTask } from '@/domain/types'
+import type { DateRange, Task, TaskEdit, NewTask } from '@/domain/types'
 import { clockNow } from '@/utils/clock'
 import { localDateKey } from '@/utils/contributions'
 import { dayRange } from '@/utils/dayReview'
@@ -52,8 +52,15 @@ const countedSince = () =>
 function clampToGroupRoot(tasks: Map<string, Task>, parentId: string | null): string | null {
   return parentId ? groupRootOf(tasks, parentId) : null
 }
+
+/** The order `listTasks` answers in, for rows put in beside it. */
+function byPlace(a: Task, b: Task): number {
+  if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder
+  if (a.createdAt !== b.createdAt) return a.createdAt < b.createdAt ? -1 : 1
+  return a.id < b.id ? -1 : 1
+}
+
 export const useTasksStore = defineStore('tasks', () => {
-  const items = ref<Task[]>([])
   const lookup = ref<Map<string, Task>>(new Map())
   /** Set once `lookup` has been read: before that, a task missing from it says nothing. */
   const allLoaded = ref(false)
@@ -63,35 +70,51 @@ export const useTasksStore = defineStore('tasks', () => {
   // ids of the finished entries of late that `totals` holds: a stop already counted by
   // recordFinished is not counted again, and a running clock knows to stop adding
   const countedEntryIds = ref<Set<string>>(new Set())
-  const loading = ref(false)
   const error = ref<string | null>(null)
-  const projectId = ref<string | null>(null)
 
-  async function load(forProjectId: string, includeDone = false) {
-    projectId.value = forProjectId
-    loading.value = true
-    error.value = null
-    try {
-      const repo = await getRepository()
-      items.value = await repo.listTasks({ projectId: forProjectId, includeDone })
-    } catch (e) {
-      error.value = (e as Error).message
-    } finally {
-      loading.value = false
-    }
-  }
+  // How many times rows written here went into `lookup`: a full read begun before
+  // one of them may lack it, and then reads again.
+  let written = 0
+  /** Whether a full read has succeeded: `lookup` holds every task. */
+  let complete = false
+  // Full reads can end out of order: an older one never replaces a newer one's rows.
+  let lastBegun = 0
+  let lastShown = 0
 
-  /** Load every task (including done) into `lookup`, keyed by id — for resolving titles in Timer/History. */
+  /** Load every task (done ones too) into `lookup`, by id. */
   async function loadAll() {
+    const mine = ++lastBegun
     try {
       const repo = await getRepository()
-      const all = await repo.listTasks({ includeDone: true })
+      let all: Task[]
+      let before: number
+      do {
+        before = written
+        all = await repo.listTasks({ includeDone: true })
+      } while (before !== written)
+      if (mine < lastShown) return
+      lastShown = mine
       lookup.value = new Map(all.map((t) => [t.id, t]))
+      complete = true
     } catch (e) {
       error.value = (e as Error).message
     } finally {
       allLoaded.value = true
     }
+  }
+
+  /**
+   * Puts tasks as storage has just written them into `lookup`, and takes a
+   * deleted one out: an edit costs its own rows, not a read of every task.
+   */
+  async function show(saved: readonly Task[], removedId?: string) {
+    written++
+    // nothing to put them into yet
+    if (!complete) return loadAll()
+    const next = new Map(lookup.value)
+    for (const task of saved) next.set(task.id, task)
+    if (removedId !== undefined) next.delete(removedId)
+    lookup.value = new Map([...next].sort(([, a], [, b]) => byPlace(a, b)))
   }
 
   /** Sum finished entry durations (seconds) per task across all time, into `totals`. */
@@ -130,11 +153,8 @@ export const useTasksStore = defineStore('tasks', () => {
     countedEntryIds.value = new Set(countedEntryIds.value).add(entry.id)
   }
 
-  async function reload() {
-    if (projectId.value) await load(projectId.value)
-  }
-
-  async function update(next: Task, baseline: Task) {
+  /** An edit to the description (`notes`) names the text as it was read in `baseline`. */
+  async function update(next: TaskEdit, baseline: TaskEdit) {
     usePlanStore().guardTask(next.id)
     usePlanStore().guardProject(next.projectId)
     error.value = null
@@ -142,12 +162,11 @@ export const useTasksStore = defineStore('tasks', () => {
       const repo = await getRepository()
       // groups are one level deep: a parent that is itself somebody's child is
       // re-pointed at that child's root rather than forming a chain
-      await repo.updateTask(
+      const saved = await repo.updateTask(
         { ...next, parentId: clampToGroupRoot(lookup.value, next.parentId) },
         baseline, // what the caller loaded - never `next`, or nothing is written
       )
-      await loadAll()
-      await reload()
+      await show([saved])
     } catch (e) {
       error.value = (e as Error).message
       throw e
@@ -170,9 +189,7 @@ export const useTasksStore = defineStore('tasks', () => {
     try {
       const repo = await getRepository()
       // same batching as saveLayout — one IPC round trip, one transaction
-      if (dirty.length) await repo.updateTasks(dirty)
-      await loadAll()
-      await reload()
+      if (dirty.length) await show(await repo.updateTasks(dirty))
     } catch (e) {
       error.value = (e as Error).message
       throw e
@@ -204,7 +221,7 @@ export const useTasksStore = defineStore('tasks', () => {
     }
     // one round trip for the whole layout: a drag rewrites many rows, and
     // per-row IPC + autocommit fsyncs are what made ungroup/reorder crawl
-    if (dirty.length) await repo.updateTasks(dirty)
+    if (dirty.length) await show(await repo.updateTasks(dirty))
   }
 
   /**
@@ -260,8 +277,6 @@ export const useTasksStore = defineStore('tasks', () => {
             .map((t, i) => ({ id: t.id, parentId: drag.parentId, sortOrder: i }))
         : []
       await saveLayout(repo, [...oldList, ...wanted])
-      await loadAll()
-      await reload()
     } catch (e) {
       error.value = (e as Error).message
       throw e
@@ -288,8 +303,6 @@ export const useTasksStore = defineStore('tasks', () => {
         })),
       ]
       await saveLayout(repo, wanted)
-      await loadAll()
-      await reload()
     } catch (e) {
       error.value = (e as Error).message
       throw e
@@ -304,9 +317,7 @@ export const useTasksStore = defineStore('tasks', () => {
       const task = await repo.createTask(input)
       playSoundEffect('add')
       telemetry.track('task_created')
-      if (!projectId.value) projectId.value = input.projectId
-      // the lookup too: the plan counts tasks from it
-      await Promise.all([reload(), loadAll()])
+      await show([task])
       return task
     } catch (e) {
       error.value = (e as Error).message
@@ -316,16 +327,16 @@ export const useTasksStore = defineStore('tasks', () => {
 
   /**
    * Deletes a task for good (Repository.deleteTask). `deleted` runs between
-   * the delete and the reload: the reload unmounts every screen showing the
+   * the delete and the list losing it: that unmounts every screen showing the
    * task, and a component that is gone can no longer tell its host.
    */
   async function remove(id: string, deleted?: () => void) {
     error.value = null
     try {
       const repo = await getRepository()
-      await repo.deleteTask(id)
+      const moved = await repo.deleteTask(id)
       deleted?.()
-      await Promise.all([reload(), loadAll()])
+      await show(moved, id)
     } catch (e) {
       error.value = (e as Error).message
       throw e
@@ -337,9 +348,9 @@ export const useTasksStore = defineStore('tasks', () => {
     error.value = null
     try {
       const repo = await getRepository()
-      await repo.setTaskDone(id, done)
+      const saved = await repo.setTaskDone(id, done)
       if (done) playSoundEffect('done')
-      await reload()
+      await show([saved])
     } catch (e) {
       error.value = (e as Error).message
       throw e
@@ -347,21 +358,17 @@ export const useTasksStore = defineStore('tasks', () => {
   }
 
   return {
-    items,
     lookup,
     allLoaded,
     totals,
     todayTotals,
     lastWorked,
     countedEntryIds,
-    loading,
     error,
-    projectId,
-    load,
     loadAll,
+    show,
     loadTotals,
     recordFinished,
-    reload,
     create,
     update,
     reorder,

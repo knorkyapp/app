@@ -97,6 +97,8 @@ export function createSqlAdapter(
     updateProject: (p, baseline) => projects.updateProject(ctx, p, baseline),
     archiveProject: (id) => projects.archiveProject(ctx, id),
 
+    taskDescription: (id) => tasks.taskDescription(ctx, id),
+    listTaskDescriptions: () => tasks.listTaskDescriptions(ctx),
     listTasks: (filter) => tasks.listTasks(ctx, filter),
     createTask: (input) => tasks.createTask(ctx, input),
     updateTask: (t, baseline) => tasks.updateTask(ctx, t, baseline),

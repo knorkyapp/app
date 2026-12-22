@@ -6,6 +6,7 @@ import { SYNCED_TABLES } from '@/sync/tables'
 import { exec, frozen, makeTask, makeWorkspace, rows } from './testing/fixtures'
 import type { TestSqlRepository } from './testing/testRepository'
 import {
+  changedTables,
   HEARTBEAT_COLUMNS,
   RUNNING_ENTRY_COLUMNS,
   STAMPED_TABLES,
@@ -56,7 +57,7 @@ describe('dataFingerprint', () => {
     tick()
     await repo.setEntryDuration(entry.id, 120_000, 'device-a')
 
-    expect(await repo.dataFingerprint()).toBe(before)
+    expect(await repo.dataFingerprint()).toEqual(before)
   })
 
   it('moves when a running entry is edited, even with a heartbeat after the edit', async () => {
@@ -72,7 +73,7 @@ describe('dataFingerprint', () => {
     tick()
     await repo.setEntryDuration(entry.id, 60_000, 'device-a')
 
-    expect(await repo.dataFingerprint()).not.toBe(before)
+    expect(await repo.dataFingerprint()).not.toEqual(before)
   })
 
   it('moves when another device claims a running entry', async () => {
@@ -81,7 +82,7 @@ describe('dataFingerprint', () => {
 
     exec(repo, `UPDATE time_entries SET owner_device_id = 'device-b' WHERE id = ?`, entry.id)
 
-    expect(await repo.dataFingerprint()).not.toBe(before)
+    expect(await repo.dataFingerprint()).not.toEqual(before)
   })
 
   it('moves when a timer starts or stops', async () => {
@@ -90,10 +91,10 @@ describe('dataFingerprint', () => {
 
     await repo.stopTimer(entry.id, 60_000)
     const stopped = await repo.dataFingerprint()
-    expect(stopped).not.toBe(running)
+    expect(stopped).not.toEqual(running)
 
     await repo.startTimer(task.id, '', 'device-a')
-    expect(await repo.dataFingerprint()).not.toBe(stopped)
+    expect(await repo.dataFingerprint()).not.toEqual(stopped)
   })
 
   it('moves when a finished entry changes, whatever its updated_at', async () => {
@@ -113,7 +114,7 @@ describe('dataFingerprint', () => {
       entry.id,
     )
 
-    expect(await repo.dataFingerprint()).not.toBe(before)
+    expect(await repo.dataFingerprint()).not.toEqual(before)
   })
 
   it.each(STAMPED_TABLES)('moves when a row of %s is written, added or removed', async (table) => {
@@ -196,7 +197,7 @@ describe('dataFingerprint', () => {
 
     exec(repo, 'PRAGMA foreign_keys = OFF')
     exec(repo, `DELETE FROM ${table} WHERE rowid = (SELECT min(rowid) FROM ${table})`)
-    expect(await repo.dataFingerprint()).not.toBe(written)
+    expect(await repo.dataFingerprint()).not.toEqual(written)
   })
 
   it.each([
@@ -219,5 +220,22 @@ describe('dataFingerprint', () => {
       exec(repo, `UPDATE ${table} SET ${column} = 'changed-${column}'`)
       expect(await repo.dataFingerprint(), column).not.toBe(before)
     }
+  })
+
+  it('says which tables changed, and only those', async () => {
+    const { repo, tick } = frozen()
+    const task = await makeTask(repo, await makeWorkspace(repo))
+    const before = (await repo.dataFingerprint())!
+    expect(changedTables(before, (await repo.dataFingerprint())!)).toEqual(new Set())
+
+    tick()
+    await repo.updateTask({ ...task, title: 'Renamed' }, task)
+    const renamed = (await repo.dataFingerprint())!
+    expect(changedTables(before, renamed)).toEqual(new Set(['tasks']))
+
+    await repo.startTimer(task.id, '', 'device-a')
+    expect(changedTables(renamed, (await repo.dataFingerprint())!)).toEqual(
+      new Set(['time_entries']),
+    )
   })
 })

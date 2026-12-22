@@ -1,7 +1,7 @@
 import { computed, ref, watch, type Ref } from 'vue'
 import { getRepository } from '@/storage'
 import type { AgentWork } from '@/domain/types'
-import { useSyncStore } from '@/stores/sync'
+import { useSyncedChange } from '@/composables/useSyncedChange'
 import { sumAgentWork } from '@/utils/agentWork'
 import { groupAgentWorkByTask } from '@/utils/dayReview'
 import { createLogger } from '@/utils/log'
@@ -13,7 +13,6 @@ const log = createLogger('agent-work')
  * time and tokens, never the person's working time.
  */
 export function useDayAgentWork(day: Ref<string>) {
-  const sync = useSyncStore()
   const rows = ref<AgentWork[]>([])
 
   // Only the newest load may write: a slow answer for the day before must
@@ -31,7 +30,7 @@ export function useDayAgentWork(day: Ref<string>) {
   }
   watch(day, reload, { immediate: true })
   // read straight from the repository, which no store reloads after a sync
-  watch(() => sync.revision, reload)
+  useSyncedChange(['agent_work'], reload)
 
   const groups = computed(() => groupAgentWorkByTask(rows.value))
   const totals = computed(() => sumAgentWork(rows.value))

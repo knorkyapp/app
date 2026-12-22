@@ -13,6 +13,9 @@ import { useBreaksStore } from './breaks'
 import { useTaskFieldsStore } from './taskFields'
 import { useNotesStore } from './notes'
 import { reloadSynced } from './reloadSynced'
+import { flushPromises } from '@vue/test-utils'
+import { __setRepository } from '@/storage'
+import { SYNCED_TABLES } from '@/sync/tables'
 
 describe('reloadSynced', () => {
   beforeEach(() => {
@@ -41,7 +44,6 @@ describe('reloadSynced', () => {
       vi.spyOn(projects, 'load').mockResolvedValue(undefined),
       vi.spyOn(projects, 'loadAll').mockResolvedValue(undefined),
       vi.spyOn(tasks, 'loadAll').mockResolvedValue(undefined),
-      vi.spyOn(tasks, 'reload').mockResolvedValue(undefined),
       // Time entries from elsewhere change the per-task and "work today" totals.
       vi.spyOn(tasks, 'loadTotals').mockResolvedValue(undefined),
       vi.spyOn(tags, 'load').mockResolvedValue(undefined),
@@ -62,4 +64,42 @@ describe('reloadSynced', () => {
 
     for (const spy of spies) expect(spy).toHaveBeenCalledTimes(1)
   })
+
+  it('reloads only what shows the tables that changed', async () => {
+    const tasks = useTasksStore()
+    const load = vi.spyOn(tasks, 'loadAll').mockResolvedValue(undefined)
+    const others = [
+      vi.spyOn(tasks, 'loadTotals').mockResolvedValue(undefined),
+      vi.spyOn(useClientsStore(), 'loadAll').mockResolvedValue(undefined),
+      vi.spyOn(useNotesStore(), 'reload').mockResolvedValue(undefined),
+    ]
+
+    // a tag put on a task shows on the task
+    await reloadSynced(new Set(['task_tags']))
+
+    expect(load).toHaveBeenCalledTimes(1)
+    for (const spy of others) expect(spy).not.toHaveBeenCalled()
+  })
+
+  /** Read by the screens themselves (`useSyncedChange`), or by the settings. */
+  const NO_STORE = ['agent_work', 'task_field_values', 'account_settings']
+
+  it.each(SYNCED_TABLES.filter((t) => !NO_STORE.includes(t)))(
+    'reloads something for %s',
+    async (table) => {
+      const calls = vi.fn(async () => [])
+      __setRepository(
+        new Proxy({}, { get: (_, key) => (key === 'then' ? undefined : calls) }) as never,
+      )
+      // stores that re-read only what was asked for before
+      useNotesStore().load()
+      await flushPromises()
+      calls.mockClear()
+
+      await reloadSynced(new Set([table]))
+
+      expect(calls).toHaveBeenCalled()
+      __setRepository(null)
+    },
+  )
 })

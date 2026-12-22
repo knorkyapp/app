@@ -6,7 +6,7 @@ import { useProjectsStore } from '@/stores/projects'
 import { useTasksStore } from '@/stores/tasks'
 import { useTagsStore } from '@/stores/tags'
 import { useTaskLinksStore } from '@/stores/taskLinks'
-import { useSyncStore } from '@/stores/sync'
+import { useSyncedChange } from '@/composables/useSyncedChange'
 import { useFormat } from '@/composables/useFormat'
 import { clockNow } from '@/utils/clock'
 import { buildMetaIndex } from '@/utils/report/meta'
@@ -45,7 +45,6 @@ export function useReportSource(source: () => ReportSource, withPrevious = () =>
     tags: useTagsStore(),
     taskLinks: useTaskLinksStore(),
   }
-  const sync = useSyncStore()
 
   const range = computed(() =>
     resolveRange(source().range, new Date(clockNow()), fmt.weekStart.value),
@@ -79,7 +78,7 @@ export function useReportSource(source: () => ReportSource, withPrevious = () =>
   watch([() => range.value.from, () => range.value.to, () => before.value?.from], reload, {
     immediate: true,
   })
-  watch(() => sync.revision, reload)
+  useSyncedChange(['time_entries'], reload)
 
   const index = computed(() =>
     buildMetaIndex({

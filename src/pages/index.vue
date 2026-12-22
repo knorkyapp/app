@@ -165,10 +165,7 @@ function openCreateTask(projectId: string) {
   taskPreselect.value = projectId
   showTaskModal.value = true
 }
-const { onCreate: createTask } = useNewTaskDialog(
-  () => (showTaskModal.value = false),
-  () => Promise.all([tasks.loadAll(), tasks.loadTotals(), taskLinks.loadAll()]),
-)
+const { onCreate: createTask } = useNewTaskDialog(() => (showTaskModal.value = false))
 
 const actions = useTaskTimerActions()
 provideTaskList({

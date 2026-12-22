@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Plus, Pencil } from '@lucide/vue'
@@ -9,7 +9,7 @@ import { useProjectsStore } from '@/stores/projects'
 import { useTasksStore } from '@/stores/tasks'
 import { useSettingsStore } from '@/stores/settings'
 import { useViewStore } from '@/stores/view'
-import { useSyncStore } from '@/stores/sync'
+import { useSyncedChange } from '@/composables/useSyncedChange'
 import { useFormat } from '@/composables/useFormat'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
 import { isDefaultProject } from '@/domain/defaultProject'
@@ -24,7 +24,6 @@ const projects = useProjectsStore()
 const tasks = useTasksStore()
 const settings = useSettingsStore()
 const view = useViewStore()
-const sync = useSyncStore()
 const fmt = useFormat()
 
 useBreadcrumbs(() => [{ label: t('nav.clients') }])
@@ -33,17 +32,18 @@ const times = ref<TaskTime[]>([])
 
 async function reload() {
   const repo = await getRepository()
-  await Promise.all([clients.load(), clients.loadAll(), projects.loadAll(), tasks.loadAll()])
   // only the sums are shown here, so today and recent entries do not matter
   const now = clockNowIso()
   times.value = await repo.taskTimeTotals({ from: now, to: now }, now)
 }
 
-onMounted(reload)
+onMounted(() =>
+  Promise.all([clients.load(), clients.loadAll(), projects.loadAll(), tasks.loadAll(), reload()]),
+)
 // `times` is fetched straight from the repository, not through a store that
 // `reloadSynced` refreshes, so another device's change needs its own re-fetch
 // here.
-watch(() => sync.revision, reload)
+useSyncedChange(['time_entries'], reload)
 
 // total tracked ms per client (finished entries only)
 const trackedByClient = computed(() => {

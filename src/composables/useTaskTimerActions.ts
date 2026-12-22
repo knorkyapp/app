@@ -53,7 +53,7 @@ export function useTaskTimerActions() {
   }
 
   async function reloadTotals() {
-    await Promise.all([tasks.loadTotals(), entries.load(todayRange()), tasks.loadAll()])
+    await Promise.all([tasks.loadTotals(), entries.load(todayRange())])
   }
 
   // a completed task pending a "reopen and start?" confirmation (null = no prompt)
@@ -96,7 +96,6 @@ export function useTaskTimerActions() {
 
   async function undoDone(taskId: string) {
     await tasks.toggleDone(taskId, false)
-    await tasks.loadAll()
   }
   async function toggleDone(task: Task) {
     const wasDone = task.done
@@ -110,7 +109,6 @@ export function useTaskTimerActions() {
       await reloadTotals()
     }
     await tasks.toggleDone(task.id, !wasDone)
-    await tasks.loadAll()
     // offer an undo when a task is completed (it leaves the active list)
     if (!wasDone) {
       toasts.show({

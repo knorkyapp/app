@@ -7,7 +7,7 @@ import { useClientsStore } from '@/stores/clients'
 import { useWorkspacesStore } from '@/stores/workspaces'
 import { useTaskLinksStore } from '@/stores/taskLinks'
 import { useSettingsStore } from '@/stores/settings'
-import { useSyncStore } from '@/stores/sync'
+import { useSyncedChange } from '@/composables/useSyncedChange'
 import { computeDashboardTotals, type DashboardStats, type EntryOwner } from '@/utils/clientStats'
 import { dailyTotalsMs, localDateKey } from '@/utils/contributions'
 import { dayTaskTotals } from '@/utils/dayTasks'
@@ -90,7 +90,6 @@ export function useDashboardStats(
   const workspaces = useWorkspacesStore()
   const taskLinks = useTaskLinksStore()
   const settings = useSettingsStore()
-  const sync = useSyncStore()
   // replaced as a whole, never changed in place: thousands of rows need no proxies
   const entries = shallowRef<TimeEntry[]>([])
   // true once the first read is in, so a page can wait for its figures
@@ -277,33 +276,38 @@ export function useDashboardStats(
   // Reads can finish out of order: only the one started last is kept.
   let latestRead = 0
 
-  async function reload() {
+  async function readEntries() {
     const mine = ++latestRead
     try {
       const repo = await getRepository()
-      const [read] = await Promise.all([
-        repo.listEntries(range()),
-        projects.loadAll(),
-        tasks.loadAll(),
-        clients.loadAll(),
-        workspaces.loadAll(),
-        taskLinks.loadAll(),
-      ])
+      const read = await repo.listEntries(range())
       if (mine === latestRead) entries.value = read
     } finally {
       if (mine === latestRead) loaded.value = true
     }
   }
 
+  /** The entries, and the lists that say whose they are. */
+  async function reload() {
+    await Promise.all([
+      projects.loadAll(),
+      tasks.loadAll(),
+      clients.loadAll(),
+      workspaces.loadAll(),
+      taskLinks.loadAll(),
+      readEntries(),
+    ])
+  }
+
   onMounted(reload)
 
   // `entries` is fetched straight from the repository, not through a store
-  // `reloadSynced` already refreshes on its own — so another device's change
-  // needs its own re-fetch here.
-  watch(() => sync.revision, reload)
+  // `reloadSynced` already refreshes on its own, as it does the lists — so
+  // another device's change needs its own re-fetch here.
+  useSyncedChange(['time_entries'], readEntries)
   watch(
     () => `${range().from}|${range().to}`,
-    () => void reload(),
+    () => void readEntries(),
   )
 
   return {

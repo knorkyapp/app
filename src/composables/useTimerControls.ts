@@ -85,7 +85,7 @@ export function useTimerControls() {
 
   /** reload everything a timer change invalidates */
   async function refresh(): Promise<void> {
-    await Promise.all([entries.load(todayRange()), tasks.loadTotals(), tasks.loadAll()])
+    await Promise.all([entries.load(todayRange()), tasks.loadTotals()])
   }
 
   async function toggle(): Promise<void> {

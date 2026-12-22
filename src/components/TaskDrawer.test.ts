@@ -24,7 +24,6 @@ function makeTask(over: Partial<Task> = {}): Task {
     dueDate: null,
     starred: false,
     myDay: null,
-    notes: 'hello',
     tagIds: [],
     sortOrder: 0,
     hourlyRateCents: null,
@@ -170,7 +169,16 @@ describe('TaskDrawer, the keyboard', () => {
   })
 
   it('leaves Escape to the description being edited: it puts the text back, the drawer stays', async () => {
-    const { wrapper } = await openFromRow()
+    const repo = createMemoryAdapter()
+    __setRepository(repo)
+    const { id: projectId } = await repo.createProject({
+      name: 'P',
+      color: '#00ff00',
+      workspaceId: 'w1',
+    })
+    const { wrapper } = await openFromRow(
+      await repo.createTask({ projectId, title: 'Build', notes: 'hello' }),
+    )
     await wrapper.get('[data-test="md-view"]').trigger('click')
     const input = wrapper.get<HTMLTextAreaElement>('[data-test="md-input"]')
     await input.setValue('scribbled over')

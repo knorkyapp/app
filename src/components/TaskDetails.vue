@@ -15,7 +15,7 @@ import { useWorkspacesStore } from '@/stores/workspaces'
 import { effectiveCurrency } from '@/utils/report/rate'
 import { useProjectsStore } from '@/stores/projects'
 import { useToastsStore } from '@/stores/toasts'
-import { useSyncStore } from '@/stores/sync'
+import { useSyncedChange } from '@/composables/useSyncedChange'
 import { stripIssueReference } from '@/integrations/issues/issueReference'
 import { SOURCE_NAME, type ExternalIssue } from '@/integrations/issues/types'
 import ChangeHistory from '@/components/ChangeHistory.vue'
@@ -36,6 +36,7 @@ import TaskFieldsSection from '@/components/task/TaskFieldsSection.vue'
 import TaskAgentWork from '@/components/task/TaskAgentWork.vue'
 import TaskNoteLink from '@/components/task/TaskNoteLink.vue'
 import { refreshAfterTimeEdit } from '@/composables/refreshAfterTimeEdit'
+import { useTaskDescription } from '@/composables/useTaskDescription'
 import { useFieldValueHistory } from '@/composables/useFieldValueHistory'
 import TaskTitleEdit from '@/components/task/TaskTitleEdit.vue'
 import { clockNow } from '@/utils/clock'
@@ -59,8 +60,11 @@ const projects = useProjectsStore()
 const clients = useClientsStore()
 const workspaces = useWorkspacesStore()
 const toasts = useToastsStore()
-const sync = useSyncStore()
-const description = ref(props.task.notes)
+const {
+  description,
+  ready: descriptionReady,
+  save: saveDescription,
+} = useTaskDescription(() => props.task)
 const history = ref<TimeEntry[]>([])
 // every issue and pull request the task is linked to, in the order linked
 const issueLinks = computed(() => taskLinks.linksFor(props.task.id))
@@ -118,7 +122,6 @@ async function loadHistory(taskId: string) {
 watch(
   () => props.task.id,
   (id) => {
-    description.value = props.task.notes
     void loadHistory(id)
   },
   { immediate: true },
@@ -127,16 +130,7 @@ watch(
 // `history` is fetched straight from the repository, not through a store
 // `reloadSynced` already refreshes on its own — so another device's change
 // to this task's entries needs its own re-fetch.
-watch(
-  () => sync.revision,
-  () => void loadHistory(props.task.id),
-)
-
-async function saveDescription() {
-  if (description.value !== props.task.notes) {
-    await tasks.update({ ...props.task, notes: description.value }, props.task)
-  }
-}
+useSyncedChange(['time_entries'], () => loadHistory(props.task.id))
 
 // Editing today's time from here, the same way clicking the total on a task
 // card does. The modal is mounted by these details rather than by each host, so
@@ -250,6 +244,7 @@ async function onTagsChange(tagIds: string[]) {
          for screen readers. -->
     <div class="field" data-test="task-description">
       <MarkdownEditor
+        v-if="descriptionReady"
         v-model="description"
         :label="$t('taskInfo.description')"
         :placeholder="$t('taskInfo.descriptionPlaceholder')"

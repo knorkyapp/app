@@ -228,9 +228,7 @@ describe('IssuesView', () => {
   it('pushes the new task into the tasks store so an open list picks it up', async () => {
     const wrapper = await mountPage(provider(), pinia)
     const tasks = useTasksStore()
-    const project = (await (await getRepository()).listProjects())[0]
     // the list loaded before the Add, exactly as a mounted page would have
-    await tasks.load(project.id)
     await tasks.loadAll()
     expect(tasks.lookup.size).toBe(0)
 
@@ -241,7 +239,6 @@ describe('IssuesView', () => {
     await flushPromises()
 
     expect([...tasks.lookup.values()].map((t) => t.title)).toEqual(['Fix login'])
-    expect(tasks.items.map((t) => t.title)).toEqual(['Fix login'])
   })
 
   it('shows Added instead of adding the same issue twice', async () => {

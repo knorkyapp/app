@@ -29,7 +29,6 @@ function makeTask(over: Partial<Task> = {}): Task {
     dueDate: null,
     starred: false,
     myDay: null,
-    notes: '',
     tagIds: [],
     sortOrder: 0,
     hourlyRateCents: null,

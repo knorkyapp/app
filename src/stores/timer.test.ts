@@ -352,6 +352,7 @@ describe('timerStore', () => {
     const taskId = await seedTask()
     const timer = useTimerStore()
     const controls = useTimerControls()
+    await useTasksStore().loadAll() // as the title bar does at launch
     await timer.start(taskId, '')
     expect(timer.primaryEntry).not.toBeNull()
     await controls.toggle()

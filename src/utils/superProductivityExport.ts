@@ -38,6 +38,8 @@ const DEFAULT_COLOR = '#3257e8'
 export interface BackupSnapshot {
   workspaces: Workspace[]
   clients: Client[]
+  /** Each task's text, by its id; a task without one is left out. */
+  descriptions: ReadonlyMap<string, string>
   projects: Project[]
   tasks: Task[]
   entries: TimeEntry[]
@@ -62,16 +64,18 @@ export interface SpBackup {
 
 /** Read every entity the backup needs, archived and done included. */
 export async function collectBackupSnapshot(repo: Repository): Promise<BackupSnapshot> {
-  const [workspaces, clients, projects, tasks, entries, links, breaks] = await Promise.all([
-    repo.listAllWorkspaces(),
-    repo.listAllClients(),
-    repo.listAllProjects(),
-    repo.listTasks({ includeDone: true }),
-    repo.listEntries(ALL_TIME),
-    repo.listTaskLinks(),
-    repo.listBreaks(ALL_TIME.from, ALL_TIME.to),
-  ])
-  return { workspaces, clients, projects, tasks, entries, links, breaks }
+  const [workspaces, clients, projects, tasks, descriptions, entries, links, breaks] =
+    await Promise.all([
+      repo.listAllWorkspaces(),
+      repo.listAllClients(),
+      repo.listAllProjects(),
+      repo.listTasks({ includeDone: true }),
+      repo.listTaskDescriptions(),
+      repo.listEntries(ALL_TIME),
+      repo.listTaskLinks(),
+      repo.listBreaks(ALL_TIME.from, ALL_TIME.to),
+    ])
+  return { workspaces, clients, projects, tasks, descriptions, entries, links, breaks }
 }
 
 interface EntityStore<T> {
@@ -253,7 +257,7 @@ export function buildSuperProductivityBackup(
       isDone: t.done,
       ...(t.dueDate ? { dueDay: t.dueDate } : {}),
       ...(t.done ? { doneOn: msOrZero(t.updatedAt) || nowMs } : {}),
-      notes: t.notes ?? '',
+      notes: snapshot.descriptions.get(t.id) ?? '',
       timeSpentOnDay,
       timeSpent,
       timeEstimate: (t.estimateMinutes ?? 0) * 60_000,
