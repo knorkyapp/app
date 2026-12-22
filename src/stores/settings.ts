@@ -75,6 +75,8 @@ const WORKSPACE_ORDER_KEY = settingKey('workspaceOrder')
 const STRIP_ISSUE_REFERENCE_KEY = settingKey('stripIssueReference')
 const ISSUE_STATUS_SYNC_KEY = settingKey('issueStatusSync')
 const LINK_GITHUB_FROM_LINEAR_KEY = settingKey('linkGithubFromLinear')
+// Also read by the desktop itself when the window closes (`tray::closes_to_tray`).
+const CLOSE_TO_TRAY_KEY = settingKey('closeToTray')
 const AUTO_DOWNLOAD_UPDATES_KEY = settingKey('autoDownloadUpdates')
 const SHARE_USAGE_KEY = settingKey('shareUsageStats')
 const SEND_ERRORS_KEY = settingKey('sendErrorReports')
@@ -136,6 +138,8 @@ export const useSettingsStore = defineStore('settings', () => {
   // whether the Linear status sync also links the GitHub pull requests and
   // issues Linear has connected to an issue (src/integrations/issues/linearGithubLinks.ts)
   const linkGithubFromLinear = ref(true)
+  /** Desktop: the window's X hides it and the app stays in the tray; off, it quits. */
+  const closeToTray = ref(true)
   /** Desktop: download a new version as soon as it is found, not on request. */
   const autoDownloadUpdates = ref(false)
   // Opt-in, per device: what src/telemetry/telemetry.ts may send to PostHog.
@@ -358,6 +362,9 @@ export const useSettingsStore = defineStore('settings', () => {
   watch(linkGithubFromLinear, (v) => {
     if (isLoaded.value) void settingsPersistence.set(LINK_GITHUB_FROM_LINEAR_KEY, v)
   })
+  watch(closeToTray, (v) => {
+    if (isLoaded.value) void settingsPersistence.set(CLOSE_TO_TRAY_KEY, v)
+  })
   watch(autoDownloadUpdates, (v) => {
     if (isLoaded.value) void settingsPersistence.set(AUTO_DOWNLOAD_UPDATES_KEY, v)
   })
@@ -467,6 +474,8 @@ export const useSettingsStore = defineStore('settings', () => {
     }
     const lgl = await settingsPersistence.get<boolean>(LINK_GITHUB_FROM_LINEAR_KEY)
     if (typeof lgl === 'boolean') linkGithubFromLinear.value = lgl
+    const ctt = await settingsPersistence.get<boolean>(CLOSE_TO_TRAY_KEY)
+    if (typeof ctt === 'boolean') closeToTray.value = ctt
     const adu = await settingsPersistence.get<boolean>(AUTO_DOWNLOAD_UPDATES_KEY)
     if (typeof adu === 'boolean') autoDownloadUpdates.value = adu
     const sus = await settingsPersistence.get<boolean>(SHARE_USAGE_KEY)
@@ -530,6 +539,7 @@ export const useSettingsStore = defineStore('settings', () => {
     stripIssueReference,
     issueStatusSync,
     linkGithubFromLinear,
+    closeToTray,
     autoDownloadUpdates,
     shareUsageStats,
     sendErrorReports,

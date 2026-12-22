@@ -5,17 +5,20 @@ import { DialogTitle } from 'reka-ui'
 import { ChevronLeft, X } from '@lucide/vue'
 import AppDialog from '@/components/ui/AppDialog.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import SettingsQuit from '@/components/settings/SettingsQuit.vue'
 import SettingsSearch from '@/components/settings/SettingsSearch.vue'
 import SettingsTree from '@/components/settings/SettingsTree.vue'
 import { resetSettingsSearch, useSettingsSearch } from '@/composables/useSettingsSearch'
 import { useIsPhone } from '@/composables/useIsPhone'
 import { closeSettings } from '@/router/settingsModal'
+import { isTauri } from '@/storage'
 
 // The settings are a modal over the page the user came from (App.vue keeps
 // that page behind it). Each section keeps its own address, /settings/<id>.
 const route = useRoute()
 const router = useRouter()
 const { results, query } = useSettingsSearch()
+const desktop = isTauri()
 
 // A phone has room for one pane: /settings is the list of sections (the
 // search and the tree), a section's address is that section alone, with a way
@@ -87,9 +90,12 @@ onUnmounted(resetSettingsSearch)
       </header>
 
       <div class="panes" :class="{ single: isPhone }">
-        <aside v-if="showNav" class="nav-pane stack">
-          <SettingsSearch />
-          <SettingsTree />
+        <aside v-if="showNav" class="nav-pane">
+          <div class="nav-scroll stack">
+            <SettingsSearch />
+            <SettingsTree />
+          </div>
+          <SettingsQuit v-if="desktop" />
         </aside>
         <div v-show="showDetail" ref="detail" class="detail-pane" data-test="settings-detail">
           <RouterView />
@@ -133,10 +139,18 @@ onUnmounted(resetSettingsSearch)
   grid-template-columns: 240px minmax(0, 1fr);
 }
 .nav-pane {
-  gap: var(--space-3);
-  padding: var(--space-4) var(--space-3);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   border-right: 1px solid var(--border);
   background: var(--bg);
+}
+/* the sections scroll; Quit under them always shows */
+.nav-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-3);
   overflow-y: auto;
 }
 .detail-pane {

@@ -60,6 +60,19 @@ describe('settings: general', () => {
     expect(wrapper.find('[data-test="autostart"]').exists()).toBe(false)
   })
 
+  it('keeps running in the tray when closed, until switched off', async () => {
+    const wrapper = mount(General)
+    const box = wrapper.get('[data-test="close-to-tray"]')
+    expect(isOn(box)).toBe(true)
+    await setSwitch(box, false)
+    expect(useSettingsStore().closeToTray).toBe(false)
+  })
+
+  it('shows no close-to-tray setting in the web app', () => {
+    desktop = false
+    expect(mount(General).find('[data-test="close-to-tray"]').exists()).toBe(false)
+  })
+
   it('switches automatic update downloads on and off', async () => {
     const wrapper = mount(General)
     const box = wrapper.get('[data-test="update-auto-download"]')

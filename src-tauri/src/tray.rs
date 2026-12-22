@@ -55,9 +55,29 @@ impl QuitWait {
     }
 }
 
-/// Quit, from the tray or the app menu. The window saves its open notes
-/// first: it is asked, and the app quits once it answers or after
-/// `QUIT_WAIT`, waiting on a thread of its own, never on the event loop.
+/// Whether closing the window only hides it: the switch in Settings → General,
+/// which the window keeps in the shared settings store. Unreadable counts as
+/// on: a broken file never makes the app quit by surprise.
+pub fn closes_to_tray(app: &AppHandle) -> bool {
+    use tauri_plugin_store::StoreExt;
+    match app.store("settings.json") {
+        Ok(store) => stays_in_tray(store.get(crate::identity::setting_key!("closeToTray"))),
+        Err(e) => {
+            log::warn!("tray: could not read the settings, so the app keeps running: {e}");
+            true
+        }
+    }
+}
+
+/// On until the user has switched it off.
+fn stays_in_tray(stored: Option<serde_json::Value>) -> bool {
+    stored.and_then(|v| v.as_bool()).unwrap_or(true)
+}
+
+/// Quit, from the tray, the settings or, when it does not go to the tray, the
+/// window's X. The window saves its open notes first: it is asked, and the app
+/// quits once it answers or after `QUIT_WAIT`, waiting on a thread of its own,
+/// never on the event loop.
 /// Without a window it quits at once.
 pub fn quit(app: &AppHandle) {
     let Some(window) = app.get_webview_window("main") else {
@@ -241,6 +261,14 @@ mod tests {
         wait.end();
         wait.answer();
         assert!(wait.begin().is_some());
+    }
+
+    #[test]
+    fn closing_keeps_the_app_running_until_switched_off() {
+        assert!(stays_in_tray(None));
+        assert!(stays_in_tray(Some(true.into())));
+        assert!(stays_in_tray(Some("broken".into())));
+        assert!(!stays_in_tray(Some(false.into())));
     }
 
     #[test]

@@ -780,9 +780,6 @@ const en = {
     off: 'Updates are off in a development build.',
     restart: 'Restart and update',
   },
-  menu: {
-    quit: 'Quit',
-  },
   top: {
     backToWork: 'Back to your tasks',
     noTimer: 'No timer running',
@@ -1251,6 +1248,9 @@ const en = {
     autostart: 'Start when you sign in',
     autostartDesc: 'The app starts when you sign in to your computer and waits in the tray.',
     autostartFailed: 'Your computer did not accept this setting. Please try again.',
+    closeToTray: 'Keep running in the tray when the window is closed',
+    closeToTrayDesc:
+      'The X only hides the window: the app stays in the tray, and timers and reminders carry on. When this is off, the X quits the app.',
     english: 'English',
     german: 'German',
     clients: 'Clients',
@@ -3090,9 +3090,6 @@ const de: typeof en = {
     off: 'In einer Entwicklungsversion sind Updates aus.',
     restart: 'Neu starten und aktualisieren',
   },
-  menu: {
-    quit: 'Beenden',
-  },
   top: {
     backToWork: 'Zurück zu deinen Aufgaben',
     noTimer: 'Kein Timer läuft',
@@ -3574,6 +3571,9 @@ const de: typeof en = {
       'Die App startet, wenn du dich an deinem Computer anmeldest, und wartet im Infobereich.',
     autostartFailed:
       'Dein Computer hat diese Einstellung nicht übernommen. Bitte versuche es noch einmal.',
+    closeToTray: 'Beim Schließen im Infobereich weiterlaufen',
+    closeToTrayDesc:
+      'Das X blendet nur das Fenster aus: Die App bleibt im Infobereich, Timer und Erinnerungen laufen weiter. Ist das aus, beendet das X die App.',
     english: 'Englisch',
     german: 'Deutsch',
     clients: 'Kunden',

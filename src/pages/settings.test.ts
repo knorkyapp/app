@@ -86,6 +86,20 @@ describe('Settings shell', () => {
     expect(dialog.find('h1').text()).toBe('Settings')
   })
 
+  it('offers Quit under the sections on the desktop only', async () => {
+    const web = await mountShell('/settings/appearance')
+    expect(web.wrapper.find('[data-test="settings-quit"]').exists()).toBe(false)
+    web.wrapper.unmount()
+
+    vi.stubGlobal('__TAURI_INTERNALS__', {})
+    try {
+      const { wrapper } = await mountShell('/settings/appearance')
+      expect(wrapper.find('[data-test="settings-quit"]').exists()).toBe(true)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('goes back to the page it was opened from when closed', async () => {
     const { wrapper, router } = await mountShell('/settings/appearance', '/history')
     await wrapper.find('[data-node="keymap"]').trigger('click')

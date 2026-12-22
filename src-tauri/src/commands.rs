@@ -5,8 +5,8 @@ use crate::db_handle::AppDb;
 
 type R<T> = Result<T, String>;
 
-/// Quit the whole app (bypasses close-to-tray) from the window menu. A
-/// downloaded update installs first (`tray::quit`).
+/// Quit the whole app (bypasses close-to-tray) from the settings or the
+/// command palette. A downloaded update installs first (`tray::quit`).
 #[tauri::command]
 pub fn quit_app(app: tauri::AppHandle) {
     crate::tray::quit(&app);

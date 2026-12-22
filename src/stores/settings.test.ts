@@ -66,6 +66,21 @@ describe('settingsStore', () => {
     expect(again.soundsMuted).toBe(true)
   })
 
+  // the desktop reads this key itself when the window closes (tray.rs)
+  it('keeps running in the tray unless switched off, and remembers that', async () => {
+    const s = useSettingsStore()
+    await s.load()
+    expect(s.closeToTray).toBe(true)
+    s.closeToTray = false
+    await flushPromises()
+    expect(localStorage.getItem(settingKey('closeToTray'))).toBe('false')
+
+    setActivePinia(createPinia())
+    const again = useSettingsStore()
+    await again.load()
+    expect(again.closeToTray).toBe(false)
+  })
+
   it('does not persist before load (avoids overwriting stored values with defaults)', async () => {
     const s = useSettingsStore()
     s.idleThresholdMinutes = 9

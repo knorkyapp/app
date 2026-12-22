@@ -20,7 +20,6 @@ import { restoreScope } from '@/composables/useScopeRestore'
 import { runCommand } from '@/keymap/commands'
 import { todayRange } from '@/utils/datetime'
 import TaskSearch from '@/components/TaskSearch.vue'
-import AppMenu from '@/components/AppMenu.vue'
 import AppBrand from '@/components/AppBrand.vue'
 import TaskModal from '@/components/TaskModal.vue'
 import NowPlaying from '@/components/NowPlaying.vue'
@@ -49,8 +48,7 @@ const workspaces = useWorkspacesStore()
 const view = useViewStore()
 const ui = useUiStore()
 const account = useAccountStore()
-// On a phone the burger opens the sidebar: the app menu only repeats Settings
-// there, which has its own button on the right.
+// On a phone a burger opens the sidebar; a wide screen shows it already.
 const sidebarMode = useSidebarMode()
 
 const { desktop } = useWindowControls()
@@ -117,9 +115,8 @@ onMounted(async () => {
 
 <template>
   <header ref="barEl" class="titlebar" data-tauri-drag-region>
-    <!-- left: burger menu (on a phone: the sidebar; on the web's wide screen
-         none — the app menu there only repeats the settings icon), then the
-         logo, which leads back to the client or project last worked in -->
+    <!-- left: on a phone the burger that opens the sidebar, then the logo,
+         which leads back to the client or project last worked in -->
     <div ref="leftEl" class="tb-left" data-tauri-drag-region>
       <AppTooltip v-if="sidebarMode.isPhone.value" :label="$t('nav.menu')">
         <BaseButton
@@ -133,7 +130,6 @@ onMounted(async () => {
           <Menu :size="20" />
         </BaseButton>
       </AppTooltip>
-      <AppMenu v-else-if="desktop" />
       <AppTooltip :label="$t('top.backToWork')">
         <RouterLink
           to="/"
@@ -261,7 +257,7 @@ onMounted(async () => {
 .tb-brand.wordmark {
   padding: var(--space-1) var(--space-2);
 }
-/* with no burger before it (the web, wide): the logo on the sidebar rows'
+/* with no burger before it (a wide screen): the logo on the sidebar rows'
    edge below, 20px in (16px less the wider padding) */
 .tb-brand:first-child {
   margin-left: calc(var(--space-4) - var(--space-1));
