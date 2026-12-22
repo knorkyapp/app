@@ -43,6 +43,8 @@ use it. Each release's notes are also its text on the releases page.
   time entry you ever tracked to show today's screen. Long lists of notes open faster too.
 - Editing a task, and changes from your other devices, show faster on a large account. A task's
   description that changed on another device now shows while the task is open.
+- While the window is maximized, the maximize button shows the restore icon (two squares) and is
+  called "Restore".
 
 ## 0.12.0 — 2026-12-18
 

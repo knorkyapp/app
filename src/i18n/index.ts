@@ -727,6 +727,7 @@ const en = {
   window: {
     minimize: 'Minimize',
     maximize: 'Maximize',
+    restore: 'Restore',
     close: 'Close',
   },
   tray: {
@@ -3032,6 +3033,7 @@ const de: typeof en = {
   window: {
     minimize: 'Minimieren',
     maximize: 'Maximieren',
+    restore: 'Wiederherstellen',
     close: 'Schließen',
   },
   tray: {
