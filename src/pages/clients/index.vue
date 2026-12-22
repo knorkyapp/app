@@ -13,7 +13,8 @@ import { useSyncStore } from '@/stores/sync'
 import { useFormat } from '@/composables/useFormat'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
 import { isDefaultProject } from '@/domain/defaultProject'
-import type { TimeEntry } from '@/domain/types'
+import type { TaskTime } from '@/storage/Repository'
+import { clockNowIso } from '@/utils/clock'
 import BaseButton from '@/components/ui/BaseButton.vue'
 
 const { t } = useI18n()
@@ -28,19 +29,18 @@ const fmt = useFormat()
 
 useBreadcrumbs(() => [{ label: t('nav.clients') }])
 
-const entries = ref<TimeEntry[]>([])
+const times = ref<TaskTime[]>([])
 
 async function reload() {
   const repo = await getRepository()
   await Promise.all([clients.load(), clients.loadAll(), projects.loadAll(), tasks.loadAll()])
-  entries.value = await repo.listEntries({
-    from: '1970-01-01T00:00:00.000Z',
-    to: '2999-12-31T00:00:00.000Z',
-  })
+  // only the sums are shown here, so today and recent entries do not matter
+  const now = clockNowIso()
+  times.value = await repo.taskTimeTotals({ from: now, to: now }, now)
 }
 
 onMounted(reload)
-// `entries` is fetched straight from the repository, not through a store that
+// `times` is fetched straight from the repository, not through a store that
 // `reloadSynced` refreshes, so another device's change needs its own re-fetch
 // here.
 watch(() => sync.revision, reload)
@@ -48,12 +48,11 @@ watch(() => sync.revision, reload)
 // total tracked ms per client (finished entries only)
 const trackedByClient = computed(() => {
   const map = new Map<string, number>()
-  for (const e of entries.value) {
-    if (!e.endTime) continue
-    const task = tasks.lookup.get(e.taskId)
+  for (const time of times.value) {
+    const task = tasks.lookup.get(time.taskId)
     const cid = task ? projects.lookup.get(task.projectId)?.clientId : undefined
     if (!cid) continue
-    map.set(cid, (map.get(cid) ?? 0) + e.durationMs)
+    map.set(cid, (map.get(cid) ?? 0) + time.finishedMs)
   }
   return map
 })

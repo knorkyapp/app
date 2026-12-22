@@ -2,7 +2,7 @@
 
 import type { DateRange, TimeEntry } from '@/domain/types'
 import { entryEditSchema, newEntrySchema } from '@/domain/schemas'
-import type { EntryPatch, NewEntry, StopOptions } from '../Repository'
+import type { EntryPatch, NewEntry, StopOptions, TaskTime } from '../Repository'
 import type { SqlRow, SqlTx } from './executor'
 import { SetClause, first, num, optStr, str, type SqlContext } from './common'
 import { assertTaskTracksTime, taskExists } from './tasks'
@@ -225,6 +225,39 @@ export async function listEntries(ctx: SqlContext, range: DateRange): Promise<Ti
     [range.from, range.to],
   )
   return rows.map(mapEntry)
+}
+
+/**
+ * Every task's tracked time (see `taskTimeTotals` in Repository.ts). Summed
+ * here, not from rows handed over: a few years of entries are tens of
+ * thousands of rows, for one line per task.
+ */
+export async function taskTimeTotals(
+  ctx: SqlContext,
+  today: DateRange,
+  writtenSince: string,
+): Promise<TaskTime[]> {
+  const rows = await ctx.db.all(
+    `SELECT task_id,
+       SUM(CASE WHEN end_time IS NOT NULL THEN duration_ms ELSE 0 END) AS finished_ms,
+       SUM(CASE WHEN end_time IS NOT NULL THEN CAST((duration_ms + 500) / 1000 AS INTEGER) ELSE 0 END)
+         AS finished_seconds,
+       SUM(CASE WHEN end_time IS NOT NULL AND start_time >= ?1 AND start_time < ?2
+         THEN CAST((duration_ms + 500) / 1000 AS INTEGER) ELSE 0 END) AS today_seconds,
+       MAX(start_time) AS last_started,
+       GROUP_CONCAT(CASE WHEN end_time IS NOT NULL AND updated_at >= ?3 THEN id END, ' ')
+         AS recent_ids
+     FROM time_entries WHERE deleted_at IS NULL GROUP BY task_id`,
+    [today.from, today.to, writtenSince],
+  )
+  return rows.map((row) => ({
+    taskId: str(row, 'task_id'),
+    finishedMs: num(row, 'finished_ms'),
+    finishedSeconds: num(row, 'finished_seconds'),
+    todaySeconds: num(row, 'today_seconds'),
+    lastStarted: str(row, 'last_started'),
+    recentIds: optStr(row, 'recent_ids')?.split(' ') ?? [],
+  }))
 }
 
 /** The full history of one task, newest first. */

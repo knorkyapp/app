@@ -1,27 +1,36 @@
 <script setup lang="ts">
-import { computed, useId } from 'vue'
+import { computed, ref, useId } from 'vue'
 import type { Note } from '@/domain/notes'
+import { useGrowingCount } from '@/composables/useGrowingCount'
+import { openedNote } from '@/router/viewTransition'
 import NoteCard from './NoteCard.vue'
 
 // The notes as a grid of cards: two columns on a phone and in the side panel,
 // more as the width allows. When some notes are pinned and some are not, the
 // pinned ones form a group of their own above the others, each group named.
 // The notes come in pinned first (`listNotes`); the order within each group
-// is kept.
+// is kept. A long list is drawn in batches, as it is scrolled.
 const props = defineProps<{ notes: Note[]; contextOf: (note: Note) => string }>()
+
+const end = ref<HTMLElement | null>(null)
+const batches = useGrowingCount(end, () => props.notes.length)
+// the note just come back from is drawn too: its title moves into its card
+const openedAt = props.notes.findIndex((n) => n.id === openedNote.value)
+const drawn = computed(() => props.notes.slice(0, Math.max(batches.value, openedAt + 1)))
 
 const pinnedId = useId()
 const othersId = useId()
 const groups = computed(() => {
-  const pinned = props.notes.filter((n) => n.pinned)
-  const others = props.notes.filter((n) => !n.pinned)
-  if (pinned.length === 0 || others.length === 0) {
-    return [{ key: 'all', label: null, labelId: undefined, notes: props.notes }]
+  const pinned = drawn.value.filter((n) => n.pinned)
+  const others = drawn.value.filter((n) => !n.pinned)
+  // named by all the notes, drawn yet or not: no heading comes in while scrolling
+  if (props.notes.every((n) => n.pinned === props.notes[0].pinned)) {
+    return [{ key: 'all', label: null, labelId: undefined, notes: drawn.value }]
   }
   return [
     { key: 'pinned', label: 'notes.pinnedGroup', labelId: pinnedId, notes: pinned },
     { key: 'others', label: 'notes.othersGroup', labelId: othersId, notes: others },
-  ]
+  ].filter((group) => group.notes.length > 0)
 })
 </script>
 
@@ -42,6 +51,7 @@ const groups = computed(() => {
         </li>
       </ul>
     </template>
+    <div ref="end" aria-hidden="true" />
   </div>
 </template>
 

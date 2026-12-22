@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { FileSpreadsheet, Printer } from '@lucide/vue'
 import { useClientsStore } from '@/stores/clients'
 import { useSettingsStore } from '@/stores/settings'
-import { useDashboardStats } from '@/composables/useDashboardStats'
+import { rangeOfMonth, useDashboardStats } from '@/composables/useDashboardStats'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
 import { useFormat } from '@/composables/useFormat'
 import { clientScope } from '@/utils/reportScope'
@@ -32,7 +32,10 @@ const monthKey = computed(() => String(route.params.month)) // "YYYY-MM"
 const monthLabel = computed(() => fmt.month(monthKey.value))
 const client = computed(() => clients.lookup.get(clientId.value) ?? null)
 
-const { timesheet, reload } = useDashboardStats(() => clientScope(clientId.value))
+const { timesheet, reload } = useDashboardStats(
+  () => clientScope(clientId.value),
+  () => rangeOfMonth(monthKey.value),
+)
 const validMonth = computed(() => /^\d{4}-(0[1-9]|1[0-2])$/.test(monthKey.value))
 const rows = computed<SheetRow[]>(() =>
   validMonth.value ? sheetRows(timesheet(monthKey.value, clientId.value)) : [],

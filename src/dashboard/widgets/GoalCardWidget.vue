@@ -3,7 +3,8 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import WorkGoalCard from '@/components/WorkGoalCard.vue'
 import { useClientsStore } from '@/stores/clients'
-import { useDashboardStats } from '@/composables/useDashboardStats'
+import { useSettingsStore } from '@/stores/settings'
+import { goalCardRange, useDashboardStats } from '@/composables/useDashboardStats'
 import { clientScope } from '@/utils/reportScope'
 import type { GoalCardProps } from '../catalog/props'
 
@@ -16,10 +17,13 @@ const clients = useClientsStore()
 onMounted(() => clients.loadAll())
 
 const client = computed(() => clients.lookup.get(props.config.clientId) ?? null)
-const { daily, weekMs, monthMs, loaded } = useDashboardStats(() =>
-  clientScope(props.config.clientId),
-)
+const settings = useSettingsStore()
 const expanded = ref(props.config.variant === 'full')
+// this month and week; the expanded card can go back to any month
+const { daily, weekMs, monthMs, loaded } = useDashboardStats(
+  () => clientScope(props.config.clientId),
+  () => goalCardRange(expanded.value, settings.weekStart),
+)
 </script>
 
 <template>

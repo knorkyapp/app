@@ -20,6 +20,7 @@ import * as accountSettings from './accountSettings'
 import * as dashboardWidgets from './dashboardWidgets'
 import * as notes from './notes'
 import * as workspaces from './workspaces'
+import { shareReads } from './sharedReads'
 
 /**
  * The Danger-zone resets. They stay with the host, not in SQL here: they drop
@@ -43,7 +44,11 @@ export function createSqlAdapter(
   maintenance: Maintenance,
   deps: SqlAdapterDeps = {},
 ): Repository {
-  const ctx: SqlContext = { db, clock: deps.clock ?? systemClock, ids: deps.ids ?? uuidGen }
+  const ctx: SqlContext = {
+    db: shareReads(db),
+    clock: deps.clock ?? systemClock,
+    ids: deps.ids ?? uuidGen,
+  }
   return {
     listWorkspaces: () => workspaces.listWorkspaces(ctx),
     listAllWorkspaces: () => workspaces.listAllWorkspaces(ctx),
@@ -117,6 +122,7 @@ export function createSqlAdapter(
       entries.setEntryDuration(ctx, id, durationMs, deviceId),
     getRunningEntries: () => entries.getRunningEntries(ctx),
     listEntries: (query) => entries.listEntries(ctx, query),
+    taskTimeTotals: (today, since) => entries.taskTimeTotals(ctx, today, since),
     listEntriesByTask: (taskId) => entries.listEntriesByTask(ctx, taskId),
     lastTrackedProjectId: () => entries.lastTrackedProjectId(ctx),
     updateEntry: (id, patch, baseline) => entries.updateEntry(ctx, id, patch, baseline),

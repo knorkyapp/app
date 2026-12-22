@@ -962,6 +962,67 @@ export function repositoryContract(name: string, createRepo: RepositoryFactory):
     })
   })
 
+  describe(`${name} — time per task`, () => {
+    const TODAY = { from: '2026-06-04T00:00:00.000Z', to: '2026-06-05T00:00:00.000Z' }
+    const finished = (taskId: string, startTime: string, ms: number) => ({
+      taskId,
+      startTime,
+      endTime: new Date(Date.parse(startTime) + ms).toISOString(),
+    })
+
+    it('sums finished entries, today apart, and names the latest start', async () => {
+      const { repo, taskId } = await setup()
+      await repo.createEntry(finished(taskId, '2026-05-01T08:00:00.000Z', 60_400))
+      await repo.createEntry(finished(taskId, '2026-06-04T06:00:00.000Z', 90_500))
+      // its day begins with it, and the next day's does not count
+      await repo.createEntry(finished(taskId, '2026-06-04T00:00:00.000Z', 1_000))
+      await repo.createEntry(finished(taskId, '2026-06-05T00:00:00.000Z', 1_000))
+
+      const [sum, ...rest] = await repo.taskTimeTotals(TODAY, '2027-01-01T00:00:00.000Z')
+
+      expect(rest).toEqual([])
+      expect(sum).toEqual({
+        taskId,
+        finishedMs: 152_900,
+        finishedSeconds: 60 + 91 + 1 + 1, // each entry rounded on its own
+        todaySeconds: 91 + 1,
+        lastStarted: '2026-06-05T00:00:00.000Z',
+        recentIds: [],
+      })
+    })
+
+    it('counts a running entry as started, not as time, and leaves deleted ones out', async () => {
+      const { repo, taskId } = await setup()
+      const running = await repo.startTimer(taskId, '', 'test-device')
+      await repo.setEntryDuration(running.id, 5_000, 'test-device')
+      const gone = await repo.createEntry(finished(taskId, '2026-06-20T08:00:00.000Z', 9_000))
+      await repo.deleteEntry(gone.id)
+
+      const [sum] = await repo.taskTimeTotals(TODAY, '2020-01-01T00:00:00.000Z')
+
+      expect(sum.finishedMs).toBe(0)
+      expect(sum.lastStarted).toBe(running.startTime)
+      expect(sum.recentIds).toEqual([])
+    })
+
+    it('names the finished entries written since a moment', async () => {
+      const { repo, tick, taskId } = await setup()
+      await repo.createEntry(finished(taskId, '2026-06-04T06:00:00.000Z', 1_000))
+      tick()
+      const later = await repo.createEntry(finished(taskId, '2026-06-01T06:00:00.000Z', 1_000))
+      const latest = await repo.createEntry(finished(taskId, '2026-06-02T06:00:00.000Z', 1_000))
+
+      const [sum] = await repo.taskTimeTotals(TODAY, later.updatedAt)
+
+      expect([...sum.recentIds].sort()).toEqual([later.id, latest.id].sort())
+    })
+
+    it('says nothing for a task without entries', async () => {
+      const { repo } = await setup()
+      expect(await repo.taskTimeTotals(TODAY, TODAY.from)).toEqual([])
+    })
+  })
+
   describe(`${name} — timer & entries`, () => {
     it('start sets endTime null; stop sets endTime', async () => {
       const { repo, tick } = fixtures()

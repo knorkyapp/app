@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { __setRepository } from '@/storage'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
@@ -155,5 +155,19 @@ describe('the notes store', () => {
     expect(notes.failed).toBe(true)
     expect(notes.loaded).toBe(true)
     expect(notes.items).toHaveLength(1)
+  })
+
+  it('re-reads after a sync only once a screen has asked for the notes', async () => {
+    const { repo, note } = await setup()
+    const list = vi.spyOn(repo, 'listNotes')
+    const notes = useNotesStore()
+
+    await notes.reload()
+    expect(list).not.toHaveBeenCalled()
+
+    await notes.load()
+    await repo.createNote(note({ title: 'From another device' }))
+    await notes.reload()
+    expect(notes.items.map((n) => n.title)).toEqual(['From another device'])
   })
 })

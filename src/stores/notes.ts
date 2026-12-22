@@ -37,6 +37,14 @@ export const useNotesStore = defineStore('notes', () => {
     }
   }
 
+  /**
+   * Re-reads the notes if a screen has asked for them before; else there is
+   * nothing to refresh, and every note's whole text is a lot to read for that.
+   */
+  async function reload(): Promise<void> {
+    if (latestLoad > 0) await load()
+  }
+
   async function create(input: NewNote): Promise<Note> {
     const created = await (await getRepository()).createNote(input)
     await load()
@@ -79,5 +87,17 @@ export const useNotesStore = defineStore('notes', () => {
     return items.value.filter((n) => n.projectId === projectId)
   }
 
-  return { items, loaded, failed, load, create, update, saveBody, remove, forClient, forProject }
+  return {
+    items,
+    loaded,
+    failed,
+    load,
+    reload,
+    create,
+    update,
+    saveBody,
+    remove,
+    forClient,
+    forProject,
+  }
 })
