@@ -267,6 +267,20 @@ pub fn routes() -> Vec<Route> {
             handler: || patch(writes::update_note),
         },
         Route {
+            method: "POST",
+            path: "/notes/{note_id}/append",
+            tools: &["append_to_note"],
+            summary: "Add Markdown to the end of a note, on a new line, without reading or sending the text it has. Each call adds the text again. An encrypted note is refused.",
+            answer: "The note as it is now, with its text.",
+            input: Input::Body(schema::<AppendNote>),
+            example: || {
+                json!({"note": {"id": "n1", "title": "Call with Acme", "type": "normal", "encrypted": false, "note_date": "2026-12-18",
+                        "workspace_id": "w1", "client_id": "c1", "client": "Acme", "project_id": null, "project": null,
+                        "conflict_of": null, "created_at": "2026-12-18T09:00:00.000Z", "updated_at": "2026-12-18T09:30:00.000Z", "text": "Agreed: launch on Monday.\nBring slides.", "text_rev": "9b2e…"}})
+            },
+            handler: || post(writes::append_to_note),
+        },
+        Route {
             method: "DELETE",
             path: "/notes/{note_id}",
             tools: &["delete_note"],

@@ -1,5 +1,5 @@
-//! The MCP tools for notes: list, read, create, change and delete them. A
-//! tool set of its own beside `server.rs`'s and `catalog.rs`'s, joined into
+//! The MCP tools for notes: list, read, create, change, add to and delete
+//! them. A tool set of its own beside `server.rs`'s and `catalog.rs`'s, joined into
 //! one in [`Tools::all_tools`].
 //!
 //! An encrypted note's text never reaches the server readable: these tools
@@ -88,7 +88,7 @@ impl Tools {
     }
 
     #[tool(
-        description = "Change a note's title, text, day or place (client or project). New text replaces the old: read the note with get_note first and send the whole text with base_rev, its text_rev; if the note changed since, the change is refused and you read it again. An encrypted note's text cannot be changed here; its title, day and place can.",
+        description = "Change a note's title, text, day or place (client or project). New text replaces the old (to only add to the end, use append_to_note): read the note with get_note first and send the whole text with base_rev, its text_rev; if the note changed since, the change is refused and you read it again. An encrypted note's text cannot be changed here; its title, day and place can.",
         annotations(
             read_only_hint = false,
             destructive_hint = true,
@@ -106,6 +106,36 @@ impl Tools {
             Err(answer) => return answer,
         };
         let outcome = notes::update(
+            &self.pool,
+            &self.columns,
+            &self.default_capabilities,
+            &user,
+            Channel::Assistant,
+            &args,
+        )
+        .await;
+        respond(outcome)
+    }
+
+    #[tool(
+        description = "Add Markdown to the end of a note, on a new line: a log entry, a list item, a paragraph. Send only the new part; the text already there stays as it is, so there is no need to read the note first. Each call adds the text again. An encrypted note is refused.",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = false,
+            open_world_hint = false
+        )
+    )]
+    async fn append_to_note(
+        &self,
+        Parameters(args): Parameters<AppendNote>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        let user = match self.caller(&ctx).await {
+            Ok(user) => user,
+            Err(answer) => return answer,
+        };
+        let outcome = notes::append(
             &self.pool,
             &self.columns,
             &self.default_capabilities,

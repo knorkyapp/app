@@ -66,6 +66,7 @@ there. The parameter names and rules are those of the MCP tools.
 | `POST /notes`                                     | a new note (`title`, `text`, `note_date`, `client_id` or `project_id`, `workspace_id`); never encrypted                                      |
 | `GET /notes/{note_id}`                            | one note with its text and `text_rev`; an encrypted note's text is `null`                                                                    |
 | `PATCH /notes/{note_id}`                          | change a note (`title`, `text` with `base_rev`, `note_date`, `client_id`, `project_id`); not an encrypted note's text                        |
+| `POST /notes/{note_id}/append`                    | add Markdown (`text`) to the end of a note, on a new line; an encrypted note is refused                                                      |
 | `DELETE /notes/{note_id}`                         | delete a note; an encrypted note is refused                                                                                                  |
 | `GET /timers`                                     | what runs now, and the running break                                                                                                         |
 | `POST /timers`                                    | start a timer (`task_id`, `note`, `mode`: `split`, the default, or `only`)                                                                   |

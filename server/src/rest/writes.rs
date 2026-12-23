@@ -12,9 +12,9 @@ use super::auth::RestUser;
 use super::error::RestError;
 use super::extract::{merged, only_known, parse, Body, Query};
 use crate::ops::args::{
-    AddEntryArgs, AgentWorkReport, CreateClient, CreateNote, CreateProject, CreateTag, CreateTask,
-    DeleteEntryArgs, DeleteNote, DeleteTask, EndBreak, SetWorkingDay, StartBreak, StartTimer,
-    StopTimer, TaskTag, UpdateClient, UpdateEntryArgs, UpdateNote, UpdateProject,
+    AddEntryArgs, AgentWorkReport, AppendNote, CreateClient, CreateNote, CreateProject, CreateTag,
+    CreateTask, DeleteEntryArgs, DeleteNote, DeleteTask, EndBreak, SetWorkingDay, StartBreak,
+    StartTimer, StopTimer, TaskTag, UpdateClient, UpdateEntryArgs, UpdateNote, UpdateProject,
 };
 use crate::ops::channel::Channel;
 use crate::ops::{
@@ -439,6 +439,20 @@ pub async fn update_note(
     let (pool, columns, default) = (&state.pool, &state.columns, &state.default_capabilities);
     Ok(Json(
         notes::update(pool, columns, default, &user, CHANNEL, &args).await?,
+    ))
+}
+
+/// `append_to_note`: the note's id comes from the path.
+pub async fn append_to_note(
+    State(state): State<AppState>,
+    Extension(RestUser(user)): Extension<RestUser>,
+    Path(note_id): Path<String>,
+    Body(body): Body,
+) -> Answer {
+    let args: AppendNote = merged("note_id", &note_id, body)?;
+    let (pool, columns, default) = (&state.pool, &state.columns, &state.default_capabilities);
+    Ok(Json(
+        notes::append(pool, columns, default, &user, CHANNEL, &args).await?,
     ))
 }
 

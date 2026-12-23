@@ -12,7 +12,7 @@ use chrono::Utc;
 use serde_json::{json, Map, Value};
 use sqlx::{PgConnection, PgExecutor, PgPool};
 
-use super::args::{CreateNote, DeleteNote, GetNote, ListNotes, UpdateNote};
+use super::args::{AppendNote, CreateNote, DeleteNote, GetNote, ListNotes, UpdateNote};
 use super::catalog::workspace_for;
 use super::channel::Channel;
 use super::clock::{iso, new_id};
@@ -409,6 +409,16 @@ fn text_change(
     Ok(Some(rev))
 }
 
+/// `body` with `added` after it, starting on a new line.
+fn appended(body: &str, added: &str) -> String {
+    let gap = if body.is_empty() || body.ends_with('\n') {
+        ""
+    } else {
+        "\n"
+    };
+    format!("{body}{gap}{added}")
+}
+
 /// Refused when the update names nothing to change.
 fn names_something(args: &UpdateNote) -> Result<(), OpError> {
     let nothing = args.title.is_none()
@@ -471,6 +481,38 @@ pub async fn update(
             return Err(OpError::Refused(CHANGED.to_string()));
         }
     }
+    let answer = one(&mut tx, user, &args.note_id).await?;
+    tx.commit().await?;
+    Ok(answer)
+}
+
+/// Adds text to the end of a live normal note of the caller. The caller
+/// never sends the old text, so it cannot lose any of it, and needs no
+/// `base_rev`: the account's lock keeps every other writer out between
+/// reading the text and writing it.
+pub async fn append(
+    pool: &PgPool,
+    columns: &Columns,
+    default: &Capabilities,
+    user: &str,
+    channel: Channel,
+    args: &AppendNote,
+) -> Result<Value, OpError> {
+    if args.text.trim().is_empty() {
+        return Err(OpError::Refused("Give the text to add.".to_string()));
+    }
+    let mut tx = pool.begin().await?;
+    let mut writer = note_writer(&mut tx, user, channel, columns, default).await?;
+    let now = current(&mut tx, user, &args.note_id).await?;
+    let text = appended(&now.body, &args.text);
+    let mut set = Map::new();
+    // before the length: an encrypted note is refused for what it is
+    text_change(&now, text.clone(), Some(&now.body_rev), &mut set)?;
+    valid_text(&text)?;
+    set.insert("updated_at".into(), json!(iso(Utc::now())));
+    writer
+        .patch(&mut tx, "notes", &args.note_id, Value::Object(set))
+        .await?;
     let answer = one(&mut tx, user, &args.note_id).await?;
     tx.commit().await?;
     Ok(answer)
@@ -601,6 +643,14 @@ mod tests {
         let same = text_change(&at(None, None), "old".into(), None, &mut set).unwrap();
         assert_eq!(same, None);
         assert!(set.is_empty());
+    }
+
+    #[test]
+    fn added_text_starts_on_a_new_line() {
+        assert_eq!(appended("", "- new"), "- new");
+        assert_eq!(appended("- old", "- new"), "- old\n- new");
+        assert_eq!(appended("- old\n", "- new"), "- old\n- new");
+        assert_eq!(appended("Old", "\nNew"), "Old\n\nNew");
     }
 
     #[test]
