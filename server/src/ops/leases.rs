@@ -36,6 +36,9 @@ pub struct KeepTimers {
 /// Notes that the running timers of `args.task_ids` are still in use. Only
 /// those started through `channel` count: a timer an app runs is not the
 /// caller's to end. Answers the tasks whose timers were kept.
+///
+/// `clock` is asked under the running set's lock: a time from before the wait
+/// for it could lie before the start of a timer begun meanwhile.
 pub async fn keep(
     pool: &PgPool,
     columns: &Columns,
@@ -43,7 +46,7 @@ pub async fn keep(
     user: &str,
     channel: Channel,
     args: &KeepTimers,
-    now: DateTime<Utc>,
+    clock: impl Fn() -> DateTime<Utc>,
 ) -> Result<Value, OpError> {
     if args.task_ids.is_empty() || args.task_ids.len() > TASKS_MAX {
         return Err(OpError::Refused(format!(
@@ -53,6 +56,7 @@ pub async fn keep(
     let mut tx = pool.begin().await?;
     Writer::open(&mut tx, user, channel, columns, default).await?;
     let running = lock_running(&mut tx, user).await?;
+    let now = clock();
     let mut kept = Vec::new();
     for entry in running
         .iter()
@@ -74,6 +78,17 @@ pub async fn keep(
     }
     tx.commit().await?;
     Ok(json!({ "kept": kept }))
+}
+
+/// Forgets who kept `entry_id`: it was started anew, so an earlier starter's
+/// silence says nothing about it any more.
+pub async fn forget(conn: &mut PgConnection, user: &str, entry_id: &str) -> Result<(), OpError> {
+    sqlx::query("DELETE FROM timer_leases WHERE user_id = $1 AND entry_id = $2")
+        .bind(user)
+        .bind(entry_id)
+        .execute(conn)
+        .await?;
+    Ok(())
 }
 
 /// Ends every user's timers whose starter has been silent for too long, and

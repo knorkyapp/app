@@ -15,7 +15,7 @@ use super::channel::Channel;
 use super::clock::{self, credited_ms, hm, iso, minutes, new_id};
 use super::error::OpError;
 use super::writes::Writer;
-use super::{reads, tasks};
+use super::{leases, reads, tasks};
 use crate::capabilities::Capabilities;
 use crate::schema::Columns;
 use crate::task_types::tracks_time;
@@ -291,6 +291,7 @@ pub async fn start(
         }
     }
     if let Some(entry) = running.iter().find(|e| e.task_id == task.id) {
+        leases::forget(&mut tx, user, &entry.id).await?;
         tx.commit().await?;
         return Ok(json!({
             "already_running": true,
