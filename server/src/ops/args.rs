@@ -356,9 +356,9 @@ pub struct UpdateNote {
     pub note_id: String,
     /// A new title, 1–200 characters.
     pub title: Option<String>,
-    /// New text in Markdown, at most 200 KB, replacing the old text. To add
-    /// to it, read it with get_note first and send the whole text, with
-    /// base_rev. Refused for an encrypted note.
+    /// New text in Markdown, at most 200 KB, replacing the old text. Read it
+    /// with get_note first and send the whole text, with base_rev; to only
+    /// add to the end, use append_to_note. Refused for an encrypted note.
     pub text: Option<String>,
     /// The text_rev get_note answered for the text this change was made on;
     /// needed with text. Refused when the note's text changed since, so a
@@ -374,6 +374,17 @@ pub struct UpdateNote {
     /// off its project. Left out, it stays.
     #[serde(default, deserialize_with = "given")]
     pub project_id: Option<Option<String>>,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct AppendNote {
+    /// The note to add to (an id from list_notes). An encrypted note is
+    /// refused.
+    pub note_id: String,
+    /// The Markdown to add, starting on a new line after the note's text.
+    /// Only the new part, not the text the note already has. The note stays
+    /// at most 200 KB.
+    pub text: String,
 }
 
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]

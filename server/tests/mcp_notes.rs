@@ -307,6 +307,16 @@ async fn the_rest_routes_do_what_the_tools_do_as_the_api() {
     assert_eq!(changed.status, StatusCode::OK, "{}", changed.json);
     let read = h.send(&key, Method::GET, &path, None).await;
     assert_eq!(read.json["note"]["text"], "hello again");
+    let added = h
+        .send(
+            &key,
+            Method::POST,
+            &format!("{path}/append"),
+            Some(&json!({"text": "- one more"})),
+        )
+        .await;
+    assert_eq!(added.status, StatusCode::OK, "{}", added.json);
+    assert_eq!(added.json["note"]["text"], "hello again\n- one more");
     let list = h
         .send(&key, Method::GET, "/api/v1/notes?search=script", None)
         .await;
@@ -525,4 +535,105 @@ async fn a_notes_place_changes_within_the_account_only() {
     assert_eq!(row["project_id"], json!(c.website));
     assert_eq!(row["body"], json!(envelope()));
     assert_eq!(row["body_rev"], "v1");
+}
+
+#[tokio::test]
+async fn added_text_goes_after_the_newest_text_and_makes_no_copy() {
+    let h = McpHarness::start().await;
+    let user = unique_user_id("mcp-note-append");
+    let c = seed_catalog(&h, &user).await;
+    let (plain, vault) = seed_notes(&h, &c).await;
+    let token = h.token(&user);
+    // the user types on the desk; the assistant never reads the note
+    h.inner
+        .upload_ok(
+            &c.device,
+            json!([patch(
+                30,
+                "notes",
+                &plain,
+                json!({"body": "Launch on Tuesday.",
+                "body_rev": "r2", "body_base": "r1", "updated_at": T})
+            )]),
+        )
+        .await;
+
+    // two at once: neither may lose the other's line
+    let (one, two) = tokio::join!(
+        h.call(
+            &token,
+            "append_to_note",
+            json!({"note_id": plain, "text": "- slides"})
+        ),
+        h.call(
+            &token,
+            "append_to_note",
+            json!({"note_id": plain, "text": "- coffee"})
+        ),
+    );
+    assert!(!one.is_error, "{}", one.text);
+    assert!(!two.is_error, "{}", two.text);
+    let row = h.inner.row("notes", &plain).await.unwrap();
+    let body = row["body"].as_str().unwrap();
+    let mut lines: Vec<&str> = body.lines().collect();
+    assert_eq!(lines.remove(0), "Launch on Tuesday.");
+    lines.sort_unstable();
+    assert_eq!(lines, ["- coffee", "- slides"]);
+    let copies: i64 = sqlx::query_scalar("SELECT count(*) FROM notes WHERE conflict_of = $1")
+        .bind(&plain)
+        .fetch_one(&h.inner.pool)
+        .await
+        .unwrap();
+    assert_eq!(copies, 0);
+
+    let empty = h
+        .call(
+            &token,
+            "append_to_note",
+            json!({"note_id": plain, "text": " \n"}),
+        )
+        .await;
+    assert!(empty.is_error);
+    let too_long = h
+        .call(
+            &token,
+            "append_to_note",
+            json!({"note_id": plain, "text": "x".repeat(200 * 1024)}),
+        )
+        .await;
+    assert!(too_long.is_error);
+    assert!(
+        too_long.text.contains("at most 200 KB"),
+        "{}",
+        too_long.text
+    );
+    assert_eq!(h.inner.row("notes", &plain).await.unwrap()["body"], body);
+
+    let sealed = h
+        .call(
+            &token,
+            "append_to_note",
+            json!({"note_id": vault, "text": "readable"}),
+        )
+        .await;
+    assert!(sealed.is_error);
+    assert!(
+        sealed.text.contains("only be changed in the app"),
+        "{}",
+        sealed.text
+    );
+    assert_eq!(
+        h.inner.row("notes", &vault).await.unwrap()["body"],
+        json!(envelope())
+    );
+
+    let stranger = h.token(&unique_user_id("mcp-note-append-b"));
+    let theirs = h
+        .call(
+            &stranger,
+            "append_to_note",
+            json!({"note_id": plain, "text": "hello"}),
+        )
+        .await;
+    assert!(theirs.is_error);
 }
