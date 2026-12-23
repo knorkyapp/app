@@ -359,8 +359,10 @@ The API applies each op in this order: validate, lock the caller's current row
    app deletes outright ("delete for good" in the task details). When a `DELETE`
    of a task applies, the API deletes that user's time entries, tag assignments
    and issue links of the task, also those another device sent before the
-   delete arrived, and moves its subtasks to the task's own parent. Each is a
-   `cascade` log row. A task with a running time entry is refused `409`, so a
+   delete arrived, and moves its subtasks to the task's own parent. What coding agents worked
+   on it (`agent_work`) stays as history, on the task's project instead of the
+   task: a row naming a task that is gone would fail every device's
+   foreign-key check. Each is a `cascade` log row. A task with a running time entry is refused `409`, so a
    timer running on another device does not lose its time.
 10. **A note's text is never overwritten unseen.** This is the exception to
     rule 2, and it runs before rules 3 to 6. `body_rev` names a version of a

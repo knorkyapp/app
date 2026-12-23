@@ -163,7 +163,8 @@ pub async fn after_inherited_delete(
 }
 
 /// What still names a task deleted outright, removed with it. Not
-/// `agent_work`: the owner's history of what agents did stays.
+/// `agent_work`: the owner's history of what agents did stays, and moves to
+/// the task's project ([`agent_work_to_project`]).
 const DELETED_TASK_CHILDREN: [&str; 4] = [
     "time_entries",
     "task_tags",
@@ -187,17 +188,20 @@ pub async fn has_running_entry(
     .await
 }
 
-/// After a task was deleted outright: deletes the rows that still name it
-/// and moves its subtasks to its own parent, each logged as a cascade under
-/// the delete. Without this, a row another device sent first would name a
+/// After a task was deleted outright: deletes the rows that still name it,
+/// moves its subtasks to its own parent and its agents' work to its project,
+/// each logged as a cascade under the delete. `task` is the row as it was. Without this, a row another device sent first would name a
 /// task that is gone, and every device's foreign keys would refuse the
 /// checkpoint holding it.
 pub async fn after_task_delete(
     conn: &mut PgConnection,
     ctx: &OpContext<'_>,
     trigger: &Trigger<'_>,
-    parent_id: Option<&str>,
+    task: Option<&CurrentRow>,
 ) -> Result<(), sqlx::Error> {
+    let of_task = |column: &str| task.and_then(|row| row.get(column)?.as_str());
+    let parent_id = of_task("parent_id");
+    agent_work_to_project(conn, ctx, trigger, of_task("project_id")).await?;
     for table in DELETED_TASK_CHILDREN {
         let sql = format!("DELETE FROM {table} WHERE user_id = $1 AND task_id = $2 RETURNING id");
         let ids: Vec<String> = sqlx::query_scalar(AssertSqlSafe(sql))
@@ -232,6 +236,38 @@ pub async fn after_task_delete(
         ctx,
         trigger.op_id,
         "tasks",
+        &moved,
+        "PATCH",
+        &changed,
+        Some(previous),
+    )
+    .await
+}
+
+/// Takes the deleted task's id off its agents' work and names the task's
+/// project instead, so the history stays without naming a task that is gone.
+async fn agent_work_to_project(
+    conn: &mut PgConnection,
+    ctx: &OpContext<'_>,
+    trigger: &Trigger<'_>,
+    project_id: Option<&str>,
+) -> Result<(), sqlx::Error> {
+    let moved: Vec<String> = sqlx::query_scalar(
+        "UPDATE agent_work SET task_id = NULL, project_id = $3, working_until = NULL, \
+         server_updated_at = now() WHERE user_id = $1 AND task_id = $2 RETURNING id",
+    )
+    .bind(ctx.user_id)
+    .bind(trigger.id)
+    .bind(project_id)
+    .fetch_all(&mut *conn)
+    .await?;
+    let changed = json!({ "task_id": null, "project_id": project_id, "working_until": null });
+    let previous = json!({ "task_id": trigger.id });
+    log_rows(
+        conn,
+        ctx,
+        trigger.op_id,
+        "agent_work",
         &moved,
         "PATCH",
         &changed,

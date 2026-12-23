@@ -1,5 +1,5 @@
-//! Agent work is the owner's history: deleting the task it names leaves the
-//! rows, and a row naming a task that does not exist is refused like any
+//! Agent work is the owner's history: deleting the task it names keeps the
+//! rows, on the task's project, and a row naming a task that does not exist is refused like any
 //! other foreign key.
 
 mod common;
@@ -63,4 +63,7 @@ async fn deleting_a_task_for_good_keeps_its_agent_work() {
     let row = h.row("agent_work", id).await.expect("the history stays");
     assert_eq!(row["deleted_at"], Value::Null);
     assert_eq!(row["work_ms"], 1000);
+    // a row naming a task that is gone would stop every device's sync
+    assert_eq!(row["task_id"], Value::Null);
+    assert_eq!(row["project_id"], json!(device.project));
 }
