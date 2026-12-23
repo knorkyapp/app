@@ -3,9 +3,14 @@ import { useSettingsStore } from '@/stores/settings'
 import { useSyncStore } from '@/stores/sync'
 import { useViewStore } from '@/stores/view'
 import { useWorkspacesStore } from '@/stores/workspaces'
+import type { Workspace } from '@/domain/types'
 import { createLogger } from '@/utils/log'
 
 const log = createLogger('sync')
+
+/** How often, and how far apart in ms, the launch looks for a workspace. */
+const READ_ATTEMPTS = 3
+const READ_RETRY_MS = 500
 
 /**
  * A device mid-first-sync — just signed in, or just rebuilt its database —
@@ -37,18 +42,29 @@ export function useFirstSyncGate() {
   // instead of checking, and `checkFirstSync` re-checks once it is free.
   let statusChangedWhileChecking = false
 
-  async function ensureDefaultWorkspace() {
-    let def
-    try {
-      def = await ws.ensureDefault()
-    } catch (e) {
-      // Not knowing the workspaces is not having none: try at the next status.
-      log.error('could not look for a workspace', e)
-      waitingForFirstSync.value = true
-      return
+  /**
+   * Not knowing the workspaces is not having none: a read that fails makes no
+   * workspace and is tried again, signed out too, where no sync status would
+   * ask for it. Null when it keeps failing: the rest of the launch goes on, and
+   * a later status asks once more.
+   */
+  async function findOrMakeWorkspace(): Promise<Workspace | null> {
+    for (let attempt = 1; attempt <= READ_ATTEMPTS; attempt++) {
+      try {
+        return await ws.ensureDefault()
+      } catch (e) {
+        log.error('could not look for a workspace', e)
+        if (attempt < READ_ATTEMPTS) await new Promise((r) => setTimeout(r, READ_RETRY_MS))
+      }
     }
+    waitingForFirstSync.value = true
+    return null
+  }
+
+  async function ensureDefaultWorkspace() {
+    const def = await findOrMakeWorkspace()
     await ws.load()
-    if (!view.selectedWorkspaceId) view.selectWorkspace(def.id)
+    if (def && !view.selectedWorkspaceId) view.selectWorkspace(def.id)
     // here, not at launch: a device mid-first-sync would hand the account its
     // own old switch before the account's arrives
     try {

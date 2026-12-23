@@ -599,9 +599,18 @@ async fn a_link_that_does_not_work_answers_404_whatever_the_reason() {
     .await;
     assert_eq!(g.page(&archived.token).await.0, StatusCode::OK);
 
-    // deleted: the link goes with the project
-    g.h.upload_ok(&g.device, json!([delete(3, "projects", &g.project)]))
-        .await;
+    // deleted, as the app does it: the link goes with the project
+    let gone = "2099-01-01T08:00:00.000Z";
+    g.h.upload_ok(
+        &g.device,
+        json!([patch(
+            3,
+            "projects",
+            &g.project,
+            json!({"deleted_at": gone, "updated_at": gone})
+        )]),
+    )
+    .await;
     assert_eq!(g.page(&archived.token).await.0, StatusCode::NOT_FOUND);
     let (_, list) = g.send(Method::GET, LINKS, &g.owner(), None).await;
     assert_eq!(list["links"], json!([]));

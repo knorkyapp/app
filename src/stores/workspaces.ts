@@ -116,9 +116,10 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
    * read, and its empty list then would look like an account without any.
    */
   async function ensureDefault(): Promise<Workspace> {
+    await loadAll()
+    // the last thing before making one, so what arrived until now counts
     forgetReadsUnderWay() // one begun before the first sync landed found nothing
     const all = await (await getRepository()).listAllWorkspaces()
-    await loadAll()
     const existing = all.find((w) => !w.archived) ?? all[0]
     if (existing) return existing
     // in the user's language; the seed check knows every translation of it
