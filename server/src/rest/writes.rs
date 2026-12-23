@@ -333,7 +333,7 @@ pub async fn keep_timers(
     let args: KeepTimers = parse(body)?;
     let (pool, columns, default) = (&state.pool, &state.columns, &state.default_capabilities);
     Ok(Json(
-        leases::keep(pool, columns, default, &user, CHANNEL, &args, clock::now()).await?,
+        leases::keep(pool, columns, default, &user, CHANNEL, &args, clock::now).await?,
     ))
 }
 

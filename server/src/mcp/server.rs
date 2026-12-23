@@ -709,7 +709,7 @@ impl Tools {
             &user,
             Channel::Assistant,
             &args,
-            clock::now(),
+            clock::now,
         )
         .await;
         respond(outcome)

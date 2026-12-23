@@ -28,7 +28,7 @@ async fn keep_at(h: &McpHarness, user: &str, task: &str, at: DateTime<Utc>) -> V
         user,
         Channel::Assistant,
         &args,
-        at,
+        || at,
     )
     .await
     .expect("keeping the timer")
@@ -90,6 +90,22 @@ async fn a_timer_kept_again_runs_on() {
     keep_at(&h, &user, &c.open, start).await;
     keep_at(&h, &user, &c.open, start + Duration::minutes(8)).await;
     beat_at(&h, &user, start + Duration::minutes(15)).await;
+    assert_eq!(entry(&h, &id).await["end_time"], Value::Null);
+}
+
+#[tokio::test]
+async fn a_timer_started_again_no_longer_waits_for_the_first_starter() {
+    let h = McpHarness::start().await;
+    let user = unique_user_id("lease-restart");
+    let c = seed_catalog(&h, &user).await;
+    let id = mcp_start(&h, &user, &c.open).await;
+    let start = fixed_now();
+    set_banked(&h, &id, 0, &iso(start)).await;
+    keep_at(&h, &user, &c.open, start).await;
+
+    // the first session is gone; "start it" finds the timer still running
+    assert_eq!(mcp_start(&h, &user, &c.open).await, id);
+    beat_at(&h, &user, start + Duration::minutes(30)).await;
     assert_eq!(entry(&h, &id).await["end_time"], Value::Null);
 }
 
