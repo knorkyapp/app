@@ -82,6 +82,7 @@ there. The parameter names and rules are those of the MCP tools.
 | `GET /reports/earnings`                           | money per client and month                                                                                                                   |
 | `PUT /working-days/{date}`                        | a working day or a day off (`working`), or a day's own time (`minutes`)                                                                      |
 | `POST /agent-work`                                | a coding agent's session totals on a task and day, from its add-on (see below)                                                               |
+| `POST /timers/keep`                               | say that the timers of `task_ids` are still in use; ten minutes after the last such call they end by themselves                              |
 
 The full description, with every parameter, is the OpenAPI document at
 `GET /api/v1/openapi.json` (no key needed). Import it into Postman,

@@ -290,6 +290,7 @@ async fn reads_are_read_only_and_only_additive_writes_are_not_destructive() {
         "create_note",
         "update_note",
         "append_to_note",
+        "keep_timers",
         "delete_note",
     ] {
         assert_eq!(hint(write, "readOnlyHint"), false, "{write}");

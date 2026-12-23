@@ -117,6 +117,7 @@ async fn rows_of(h: &Harness, user_id: &str) -> i64 {
         "share_links",
         "project_share_links",
         "task_number_counters",
+        "timer_leases",
     ]);
     let mut total = 0;
     for table in tables {

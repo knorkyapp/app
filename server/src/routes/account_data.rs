@@ -109,6 +109,10 @@ pub async fn delete_synced_data(
         .bind(user_id)
         .execute(&mut **tx)
         .await?;
+    sqlx::query("DELETE FROM timer_leases WHERE user_id = $1")
+        .bind(user_id)
+        .execute(&mut **tx)
+        .await?;
     // Server-only bookkeeping for the caller's task numbers.
     sqlx::query("DELETE FROM task_number_counters WHERE user_id = $1")
         .bind(user_id)

@@ -19,6 +19,7 @@ pub mod entries;
 pub mod error;
 pub mod goals;
 pub mod guest;
+pub mod leases;
 pub mod limits;
 pub mod lists;
 pub mod notes;
