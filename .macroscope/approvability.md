@@ -1,10 +1,14 @@
 ---
 neverApprove:
   - '**/migrations/**'
+  - 'src-tauri/src/migrations.rs'
+  - 'src/storage/schema.sql'
   - '.github/**'
   - '.railway/**'
   - 'deploy/**'
   - 'docker/**'
+  - 'docker-compose.yml'
+  - 'scripts/release*'
   - '**/Dockerfile'
   - '.macroscope/**'
 ---
