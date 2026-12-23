@@ -235,6 +235,16 @@ async fn run(
             if deletes_task {
                 cascade::after_task_delete(conn, ctx, &trigger, current.as_ref()).await?;
             }
+            // Last, after everything that goes with it is gone. A row left
+            // naming it would stop the sync of every device of the account.
+            if adjusted.kind == OpKind::Delete
+                && parents::still_named(conn, ctx.user_id, adjusted.table, &adjusted.id).await?
+            {
+                return Err(Failure::Rejected {
+                    code: 409,
+                    reason: parents::STILL_NAMED.to_string(),
+                });
+            }
             Ok(OpResult::Applied)
         }
         WriteOutcome::NoSuchRow => {

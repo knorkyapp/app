@@ -3,6 +3,7 @@ import { usePlanStore } from '@/stores/plan'
 import { onlyTidies } from '@/capabilities/tidyOnly'
 import { ref } from 'vue'
 import { getRepository } from '@/storage'
+import { forgetReadsUnderWay } from '@/storage/sql/sharedReads'
 import type { Workspace, NewWorkspace } from '@/domain/types'
 import { i18n } from '@/i18n'
 import { useNotesStore } from '@/stores/notes'
@@ -109,9 +110,17 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
     }
   }
 
+  /**
+   * The first workspace, made when there is none. Reads for itself and throws
+   * when it cannot: `loadAll` keeps an error to itself and gives way to a newer
+   * read, and its empty list then would look like an account without any.
+   */
   async function ensureDefault(): Promise<Workspace> {
     await loadAll()
-    const existing = allItems.value[0]
+    // the last thing before making one, so what arrived until now counts
+    forgetReadsUnderWay() // one begun before the first sync landed found nothing
+    const all = await (await getRepository()).listAllWorkspaces()
+    const existing = all.find((w) => !w.archived) ?? all[0]
     if (existing) return existing
     // in the user's language; the seed check knows every translation of it
     return await create({ name: i18n.global.t('workspace.defaultName'), color: '#3257e8' })

@@ -5,6 +5,10 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+- Deleting a task that a coding agent had worked on no longer stops the sync
+  on all your devices.
+- After signing in or a new version, an extra empty workspace no longer
+  appears beside your own.
 - While a coding agent such as Claude Code works on a task, a small
   diamond pulses on the task, next to the dot of your timer. It goes out when
   the agent is done. This needs the Claude Code plugin knorky-mod 0.6.0.

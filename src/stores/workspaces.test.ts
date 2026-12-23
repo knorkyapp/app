@@ -1,8 +1,8 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { setActivePinia, createPinia } from 'pinia'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
-import { __setRepository } from '@/storage'
+import { __setRepository, getRepository } from '@/storage'
 import { i18n } from '@/i18n'
 import { useWorkspacesStore } from './workspaces'
 import { useNotesStore } from './notes'
@@ -135,6 +135,36 @@ describe('workspacesStore', () => {
       const w = await store.ensureDefault()
       expect(w.id).toBe(created!.id)
       expect(store.allItems).toHaveLength(1)
+    })
+
+    it('makes none when the workspaces could not be read', async () => {
+      const repo = await getRepository()
+      vi.spyOn(repo, 'listAllWorkspaces').mockRejectedValue(new Error('the database is busy'))
+      const create = vi.spyOn(repo, 'createWorkspace')
+      await expect(useWorkspacesStore().ensureDefault()).rejects.toThrow('the database is busy')
+      expect(create).not.toHaveBeenCalled()
+    })
+
+    it("makes none while another read of the account's own is still on its way", async () => {
+      const repo = await getRepository()
+      const own = await repo.createWorkspace({ name: 'Own', color: '#00ff00' })
+      const create = vi.spyOn(repo, 'createWorkspace')
+      const store = useWorkspacesStore()
+      const list = repo.listAllWorkspaces.bind(repo)
+      let answer = () => {}
+      const held = new Promise<void>((resolve) => (answer = resolve))
+      let calls = 0
+      // the reload after a sync begins a newer read, and that one is slow
+      vi.spyOn(repo, 'listAllWorkspaces').mockImplementation(async () => {
+        if (++calls === 1) void store.loadAll()
+        else await held
+        return list()
+      })
+      const asked = store.ensureDefault()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      answer()
+      expect((await asked).id).toBe(own.id)
+      expect(create).not.toHaveBeenCalled()
     })
   })
 })

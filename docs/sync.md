@@ -351,6 +351,8 @@ The API applies each op in this order: validate, lock the caller's current row
    checks each foreign key the local schema declares. A row pointing at a
    parent this user does not have is rejected `409`. Without this, every device
    that downloaded the orphan would fail its own deferred foreign-key check.
+   A `DELETE` that would leave such an orphan, after what goes with the row is
+   gone, is rejected `409` too, whatever the table.
 8. **Deleting a parent cascades.** When `deleted_at` goes from null to set on a
    workspace, client or project, the API soft-deletes that user's live
    descendants, as the app's own delete does. This catches children created by
@@ -950,6 +952,10 @@ race the controller's start-up. It is true while triggers are installed and
 either no full checkpoint has been applied yet (`ps_sync_state`), or a failed
 rebuild left the device needing a resync. The default is created once the
 answer turns false.
+
+`ensureDefault()` reads the workspaces itself, anew. A read that fails or that
+began before the first sync landed must not count as "none": the default would
+appear beside the account's own.
 
 ## Leaving sync, resyncing and rebuilding
 

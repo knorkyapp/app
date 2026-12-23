@@ -67,3 +67,24 @@ async fn deleting_a_task_for_good_keeps_its_agent_work() {
     assert_eq!(row["task_id"], Value::Null);
     assert_eq!(row["project_id"], json!(device.project));
 }
+
+#[tokio::test]
+async fn a_delete_that_would_leave_a_dangling_row_is_refused() {
+    let h = Harness::start().await;
+    let device = h.device(&unique_user_id("aw-dangling"), "desktop");
+    h.seed_fixture_parents(&device).await;
+
+    // the task still belongs to the project: no device could store it alone
+    let results = h
+        .upload_ok(&device, json!([delete(1, "projects", &device.project)]))
+        .await;
+
+    assert_eq!(
+        results,
+        vec![
+            json!({ "status": "rejected", "code": 409, "reason": "other rows still belong to it" })
+        ]
+    );
+    assert!(h.row("projects", &device.project).await.is_some());
+    assert!(h.row("tasks", &device.task).await.is_some());
+}
