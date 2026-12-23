@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { __setRepository } from '@/storage'
 import type { AgentAtWork } from '@/domain/types'
+import { setClockOffset } from '@/utils/clock'
 import { useAgentActivityStore } from './agentActivity'
 import { reloadSynced } from './reloadSynced'
 
@@ -16,6 +17,7 @@ beforeEach(() => {
   __setRepository({ listAgentsAtWork: () => answer() } as never)
 })
 afterEach(() => {
+  setClockOffset(0)
   __setRepository(null)
   vi.useRealTimers()
 })
@@ -51,6 +53,18 @@ describe('agent activity', () => {
     expect(store.agentsOn('t2')).toBe('Claude Code')
     vi.advanceTimersByTime(5 * 60_000)
     expect(store.agentsOn('t2')).toBe('')
+  })
+
+  it('ends on time after the clock is corrected', async () => {
+    answer = async () => [{ taskId: 't1', agent: 'codex', workingUntil: at(10) }]
+    const store = useAgentActivityStore()
+    await store.load()
+
+    setClockOffset(5 * 60_000) // this device was five minutes behind
+    await vi.advanceTimersByTimeAsync(5 * 60_000 - 10)
+    expect(store.agentsOn('t1')).toBe('Codex')
+    await vi.advanceTimersByTimeAsync(20)
+    expect(store.agentsOn('t1')).toBe('')
   })
 
   it('keeps the newest answer when an older one comes late', async () => {

@@ -1,9 +1,9 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, onScopeDispose, ref } from 'vue'
 import { getRepository } from '@/storage'
 import type { AgentAtWork } from '@/domain/types'
 import { agentLabel } from '@/utils/agentWork'
-import { clockNow, clockNowIso } from '@/utils/clock'
+import { clockNow, clockNowIso, onClockOffsetChange } from '@/utils/clock'
 import { createLogger } from '@/utils/log'
 
 const log = createLogger('agent-work')
@@ -56,6 +56,14 @@ export const useAgentActivityStore = defineStore('agentActivity', () => {
       log.error('could not read which agents are at work', e)
     }
   }
+
+  // the clock was corrected: who counts as at work, and for how long, was
+  // worked out with the old time
+  onScopeDispose(
+    onClockOffsetChange(() => {
+      if (request > 0) void load()
+    }),
+  )
 
   return { agentsOn, load }
 })
