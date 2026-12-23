@@ -15,7 +15,7 @@ import { useTaskMarks } from '@/composables/useTaskMarks'
 import { useToday } from '@/composables/useToday'
 import { useSettingsStore } from '@/stores/settings'
 import TaskTotal from '@/components/task/TaskTotal.vue'
-import AgentWorkingDot from '@/components/task/AgentWorkingDot.vue'
+import AgentWorkingMark from '@/components/task/AgentWorkingMark.vue'
 import TaskDoneLane from '@/components/task/TaskDoneLane.vue'
 import TaskSwipeHint from '@/components/task/TaskSwipeHint.vue'
 import TaskTreeLines from '@/components/task/TaskTreeLines.vue'
@@ -283,7 +283,7 @@ function onF2(e: KeyboardEvent) {
           @grow="grow = $event"
         />
       </TaskTitleCell>
-      <AgentWorkingDot v-if="!stripCovers" :task-id="task.id" />
+      <AgentWorkingMark v-if="!stripCovers" :task-id="task.id" />
       <TaskTotal
         v-if="timed"
         v-show="!stripCovers"

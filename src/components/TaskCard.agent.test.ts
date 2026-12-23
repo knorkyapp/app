@@ -6,7 +6,7 @@ import { useAgentActivityStore } from '@/stores/agentActivity'
 import type { Task } from '@/domain/types'
 import TaskCard from './TaskCard.vue'
 
-// The pulsing dot of a coding agent at work, on the task card.
+// The pulsing mark of a coding agent at work, on the task card.
 
 const task = (over: Partial<Task>): Task => ({
   id: 't1',

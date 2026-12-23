@@ -9,7 +9,7 @@ import { createLogger } from '@/utils/log'
 const log = createLogger('agent-work')
 
 /**
- * Which tasks a coding agent is working on right now, for the pulsing dot on
+ * Which tasks a coding agent is working on right now, for the pulsing mark on
  * them. An agent's report says until when it counts as working; the one that
  * ends its turn takes that back, and arrives by sync (`reloadSynced`). For an
  * agent that stopped without a word, the time itself runs out here.
