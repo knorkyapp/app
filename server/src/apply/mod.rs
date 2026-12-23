@@ -233,11 +233,7 @@ async fn run(
                 crate::project_share_links::forget_deleted_projects(conn, ctx.user_id).await?;
             }
             if deletes_task {
-                let parent = current
-                    .as_ref()
-                    .and_then(|row| row.get("parent_id"))
-                    .and_then(Value::as_str);
-                cascade::after_task_delete(conn, ctx, &trigger, parent).await?;
+                cascade::after_task_delete(conn, ctx, &trigger, current.as_ref()).await?;
             }
             Ok(OpResult::Applied)
         }
