@@ -77,6 +77,39 @@ export function agentWorkContract(
       expect((await repo.listAgentWorkForTask(taskId)).map((r) => r.id)).toEqual(['a', 'b'])
     })
 
+    it('leaves a row with no time and no turn yet out of the lists', async () => {
+      const { repo, taskId } = await setup()
+      await repo.seedAgentWork([
+        work({ id: 'begun', taskId, workMs: 0, turns: 0 }),
+        work({ id: 'done', taskId }),
+      ])
+      expect((await repo.listAgentWork('2026-10-30', '2026-10-30')).map((r) => r.id)).toEqual([
+        'done',
+      ])
+      expect((await repo.listAgentWorkForTask(taskId)).map((r) => r.id)).toEqual(['done'])
+    })
+
+    it('names the agents at work on a task now, each once', async () => {
+      const { repo, taskId, otherId } = await setup()
+      const now = '2026-10-30T10:00:00.000Z'
+      const soon = '2026-10-30T10:04:00.000Z'
+      const later = '2026-10-30T10:09:00.000Z'
+      await repo.seedAgentWork([
+        // a first turn: nothing counted yet, and at work all the same
+        work({ id: 'a', taskId, workMs: 0, turns: 0, workingUntil: later }),
+        work({ id: 'b', taskId, workingUntil: soon }), // a second session
+        work({ id: 'c', taskId, agent: 'codex', workingUntil: soon }),
+        work({ id: 'over', taskId: otherId, workingUntil: now }),
+        work({ id: 'ended', taskId: otherId }),
+        work({ id: 'no-task', workingUntil: later }),
+        work({ id: 'gone', taskId: otherId, workingUntil: later, deletedAt: now }),
+      ])
+      expect(await repo.listAgentsAtWork(now)).toEqual([
+        { taskId, agent: 'claude-code', workingUntil: later },
+        { taskId, agent: 'codex', workingUntil: soon },
+      ])
+    })
+
     it('removes a task’s rows when the task is deleted for good', async () => {
       const { repo, taskId, otherId } = await setup()
       await repo.seedAgentWork([work({ id: 'a', taskId }), work({ id: 'c', taskId: otherId })])

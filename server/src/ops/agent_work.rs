@@ -10,8 +10,13 @@
 //! `last_at` the later. The row is read and written in one transaction
 //! under a lock on its id, through the shared `Writer`, so PowerSync and
 //! the change log see the write.
+//!
+//! A report sent while the agent still works says so (`working`): the row
+//! then holds until when it counts as working (`working_until`), which the
+//! apps show on the task. The report that ends the turn clears it, and the
+//! limit does for an agent that never sends one.
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Duration, Utc};
 use serde_json::{json, Map, Value};
 use sqlx::{PgConnection, PgPool};
 
@@ -31,6 +36,9 @@ const SESSION_MAX_CHARS: usize = 200;
 const MODEL_MAX_CHARS: usize = 200;
 /// The most working time one row can hold: a whole day.
 const WORK_MS_MAX: i64 = 24 * 60 * 60 * 1000;
+/// How long a report says the agent is working, in minutes. An add-on repeats
+/// it well within this; one long command can keep it from doing so.
+const WORKING_MINUTES: i64 = 10;
 
 /// One report: the totals so far of an agent's session on a task and day.
 #[derive(Debug, Clone, serde::Deserialize, schemars::JsonSchema)]
@@ -68,6 +76,11 @@ pub struct AgentWorkReport {
     pub cache_read_tokens: i64,
     /// Tokens written to the prompt cache so far, 0 or more.
     pub cache_write_tokens: i64,
+    /// True in a report sent while the agent is still working: the apps show
+    /// that on the task for ten minutes, or until a report without it. Repeat
+    /// it every few minutes, and leave it out when the turn ends.
+    #[serde(default)]
+    pub working: Option<bool>,
 }
 
 /// The counters a report carries, in the order the row stores them.
@@ -91,6 +104,7 @@ struct Valid {
     started_at: DateTime<Utc>,
     last_at: DateTime<Utc>,
     counters: [i64; 6],
+    working: bool,
 }
 
 /// Records `report`: creates its row, or raises the stored one to it.
@@ -117,16 +131,26 @@ pub async fn record(
     .fetch_one(&mut *tx)
     .await?;
     let stored = lock_stored(&mut tx, user, &id).await?;
-    let stamp = iso(clock::now());
+    let now = clock::now();
+    let stamp = iso(now);
+    // by this server's clock, which the apps' clocks follow
+    let working_until = valid
+        .working
+        .then(|| iso(now + Duration::minutes(WORKING_MINUTES)));
     let counters = match stored {
         None => {
             writer
-                .put(&mut tx, "agent_work", &id, new_row(&valid, &stamp))
+                .put(
+                    &mut tx,
+                    "agent_work",
+                    &id,
+                    new_row(&valid, &stamp, working_until),
+                )
                 .await?;
             valid.counters
         }
         Some(before) => {
-            let (changes, counters) = raised(&before, &valid);
+            let (changes, counters) = raised(&before, &valid, working_until);
             if !changes.is_empty() {
                 let mut data = changes;
                 data.insert("updated_at".to_string(), json!(stamp));
@@ -153,7 +177,7 @@ fn row_id(valid: &Valid) -> String {
 }
 
 /// The whole new row.
-fn new_row(valid: &Valid, stamp: &str) -> Value {
+fn new_row(valid: &Valid, stamp: &str, working_until: Option<String>) -> Value {
     let mut data = json!({
         "agent": valid.agent,
         "session_id": valid.session_id,
@@ -163,6 +187,7 @@ fn new_row(valid: &Valid, stamp: &str) -> Value {
         "model": valid.model,
         "started_at": iso(valid.started_at),
         "last_at": iso(valid.last_at),
+        "working_until": working_until,
         "created_at": stamp,
         "updated_at": stamp,
         "deleted_at": null,
@@ -178,6 +203,7 @@ struct Stored {
     model: String,
     started_at: String,
     last_at: String,
+    working_until: Option<String>,
     counters: [i64; 6],
 }
 
@@ -190,7 +216,8 @@ async fn lock_stored(
 ) -> Result<Option<Stored>, OpError> {
     let row = sqlx::query!(
         "SELECT model, started_at, last_at, work_ms, turns, input_tokens,
-                output_tokens, cache_read_tokens, cache_write_tokens
+                output_tokens, cache_read_tokens, cache_write_tokens,
+                working_until
          FROM agent_work WHERE id = $1 AND user_id = $2
          FOR UPDATE",
         id,
@@ -202,6 +229,7 @@ async fn lock_stored(
         model: row.model,
         started_at: row.started_at,
         last_at: row.last_at,
+        working_until: row.working_until,
         counters: [
             row.work_ms,
             row.turns,
@@ -215,8 +243,13 @@ async fn lock_stored(
 
 /// The fields of `stored` that `valid` changes — each counter and `last_at`
 /// the larger, `started_at` the earlier, `model` the sent one unless empty
-/// — and the counters as they are afterwards.
-fn raised(stored: &Stored, valid: &Valid) -> (Map<String, Value>, [i64; 6]) {
+/// — and the counters as they are afterwards. `working_until` is the sent
+/// report's, unless the row already holds a later report's word on it.
+fn raised(
+    stored: &Stored,
+    valid: &Valid,
+    working_until: Option<String>,
+) -> (Map<String, Value>, [i64; 6]) {
     let mut changes = Map::new();
     let mut counters = stored.counters;
     for (i, name) in COUNTERS.iter().enumerate() {
@@ -233,6 +266,10 @@ fn raised(stored: &Stored, valid: &Valid) -> (Map<String, Value>, [i64; 6]) {
     let later = clock::parse(&stored.last_at).is_none_or(|at| valid.last_at > at);
     if later {
         changes.insert("last_at".to_string(), json!(iso(valid.last_at)));
+    }
+    let outdated = clock::parse(&stored.last_at).is_some_and(|at| valid.last_at < at);
+    if !outdated && working_until != stored.working_until {
+        changes.insert("working_until".to_string(), json!(working_until));
     }
     if !valid.model.is_empty() && valid.model != stored.model {
         changes.insert("model".to_string(), json!(valid.model));
@@ -331,6 +368,7 @@ fn validate(report: AgentWorkReport) -> Result<Valid, OpError> {
         started_at,
         last_at,
         counters,
+        working: report.working.unwrap_or(false),
     })
 }
 

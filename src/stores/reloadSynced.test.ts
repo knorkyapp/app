@@ -82,7 +82,7 @@ describe('reloadSynced', () => {
   })
 
   /** Read by the screens themselves (`useSyncedChange`), or by the settings. */
-  const NO_STORE = ['agent_work', 'task_field_values', 'account_settings']
+  const NO_STORE = ['task_field_values', 'account_settings']
 
   it.each(SYNCED_TABLES.filter((t) => !NO_STORE.includes(t)))(
     'reloads something for %s',

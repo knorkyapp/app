@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT model, started_at, last_at, work_ms, turns, input_tokens,\n                output_tokens, cache_read_tokens, cache_write_tokens\n         FROM agent_work WHERE id = $1 AND user_id = $2\n         FOR UPDATE",
+  "query": "SELECT model, started_at, last_at, work_ms, turns, input_tokens,\n                output_tokens, cache_read_tokens, cache_write_tokens,\n                working_until\n         FROM agent_work WHERE id = $1 AND user_id = $2\n         FOR UPDATE",
   "describe": {
     "columns": [
       {
@@ -101,6 +101,17 @@
             "name": "cache_write_tokens"
           }
         }
+      },
+      {
+        "ordinal": 9,
+        "name": "working_until",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "agent_work",
+            "name": "working_until"
+          }
+        }
       }
     ],
     "parameters": {
@@ -118,8 +129,9 @@
       false,
       false,
       false,
-      false
+      false,
+      true
     ]
   },
-  "hash": "80660093b323772d1944f14af174a4d32b205f0ce237ff9789befe0c54fd2bd2"
+  "hash": "c022fa5815fac9b4f8331dbd6e4f02648e36fd6a9e84b516dfee19149721cf82"
 }

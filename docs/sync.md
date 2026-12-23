@@ -493,6 +493,16 @@ earning, invoice or export reads it. Its `task_id` and `project_id` are
 checked like any foreign key, but deleting a task on the server does not delete its agent
 work: the history stays.
 
+Since server migration 0035, desktop migration 23 and protocol 20, a row of
+`agent_work` also holds `working_until`: until when the agent counts as working
+on the task right now, or none. A report with `working: true`, sent during a
+turn, sets it to ten minutes ahead by the server's clock; the next one without
+it clears it, unless it is older than what the row holds. The apps show a
+pulsing dot on the task until that time. Such a report can create a row with
+no time and no turns yet; the apps leave it out of every list of agent work. On
+the desktop the column follows `_extra`. A build before protocol 20 parks it
+there and shows nothing, so `MIN_PROTOCOL` stays 13.
+
 Since server migration 0032, desktop migration 20 and protocol 18 (which no
 release has shipped), `notes` holds the notes of a client or a project: its
 `title`, its `body`, `type` (`normal` or `encrypted`, fixed when the note is

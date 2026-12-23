@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { useTimerStore } from '@/stores/timer'
 import { useBreaksStore } from '@/stores/breaks'
 import { useWorkingDaysStore } from '@/stores/workingDays'
+import { useAgentActivityStore } from '@/stores/agentActivity'
 import { useDeviceStore } from '@/stores/device'
 import { useSettingsStore } from '@/stores/settings'
 import { useClientsStore } from '@/stores/clients'
@@ -72,6 +73,7 @@ const ui = useUiStore()
 const timer = useTimerStore()
 const breaks = useBreaksStore()
 const workingDays = useWorkingDaysStore()
+const agentActivity = useAgentActivityStore()
 const device = useDeviceStore()
 const settings = useSettingsStore()
 const aiChatSettings = useAiChatSettings()
@@ -184,6 +186,7 @@ onMounted(async () => {
   await timer.init()
   await breaks.load()
   await workingDays.load()
+  await agentActivity.load()
   await device.load()
   timePrompt.checkClosedGap({ afterUpdate: await tookFreshUpdateMarker() })
   await taskbar.listenForToggle()

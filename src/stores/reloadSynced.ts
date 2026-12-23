@@ -13,6 +13,7 @@ import { useWorkingDaysStore } from './workingDays'
 import { useTaskFieldsStore } from './taskFields'
 import { useDashboardStore } from './dashboard'
 import { useNotesStore } from './notes'
+import { useAgentActivityStore } from './agentActivity'
 import type { DataFingerprint } from '@/storage/Repository'
 import type { SyncedTable } from '@/sync/tables'
 import { forgetReadsUnderWay } from '@/storage/sql/sharedReads'
@@ -58,6 +59,8 @@ export async function reloadSynced(changed: ReadonlySet<SyncedTable> | null = nu
     // a widget the chat built on another device
     [['dashboard_widgets'], () => useDashboardStore().load()],
     [['notes'], () => useNotesStore().reload()],
+    // an agent began or ended a turn on a task
+    [['agent_work'], () => useAgentActivityStore().load()],
   ]
   await Promise.all(
     loads

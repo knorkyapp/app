@@ -2,11 +2,13 @@
 // sync brings them here; the app only reads them, and never counts them as the
 // person's working time.
 
-import type { AgentWork } from '@/domain/types'
+import type { AgentAtWork, AgentWork } from '@/domain/types'
 import type { SqlRow } from './executor'
 import { num, optStr, str, type SqlContext } from './common'
 
 const ORDER = 'ORDER BY day, agent, id'
+/** Not a first turn still under way: its row has nothing to count yet. */
+const COUNTED = 'deleted_at IS NULL AND (work_ms > 0 OR turns > 0)'
 
 function mapAgentWork(row: SqlRow): AgentWork {
   return {
@@ -34,7 +36,7 @@ export async function listAgentWork(
   toDay: string,
 ): Promise<AgentWork[]> {
   const rows = await ctx.db.all(
-    `SELECT * FROM agent_work WHERE deleted_at IS NULL AND day BETWEEN ? AND ? ${ORDER}`,
+    `SELECT * FROM agent_work WHERE ${COUNTED} AND day BETWEEN ? AND ? ${ORDER}`,
     [fromDay, toDay],
   )
   return rows.map(mapAgentWork)
@@ -42,8 +44,23 @@ export async function listAgentWork(
 
 export async function listAgentWorkForTask(ctx: SqlContext, taskId: string): Promise<AgentWork[]> {
   const rows = await ctx.db.all(
-    `SELECT * FROM agent_work WHERE deleted_at IS NULL AND task_id = ? ${ORDER}`,
+    `SELECT * FROM agent_work WHERE ${COUNTED} AND task_id = ? ${ORDER}`,
     [taskId],
   )
   return rows.map(mapAgentWork)
+}
+
+export async function listAgentsAtWork(ctx: SqlContext, now: string): Promise<AgentAtWork[]> {
+  // both are UTC with milliseconds, so they compare as text
+  const rows = await ctx.db.all(
+    `SELECT task_id, agent, max(working_until) AS working_until FROM agent_work
+     WHERE deleted_at IS NULL AND task_id IS NOT NULL AND working_until > ?
+     GROUP BY task_id, agent ORDER BY task_id, agent`,
+    [now],
+  )
+  return rows.map((row) => ({
+    taskId: str(row, 'task_id'),
+    agent: str(row, 'agent'),
+    workingUntil: str(row, 'working_until'),
+  }))
 }

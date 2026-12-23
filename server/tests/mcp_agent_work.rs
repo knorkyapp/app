@@ -142,6 +142,41 @@ async fn a_repeated_or_older_report_never_lowers_or_doubles_a_total() {
 }
 
 #[tokio::test]
+async fn a_working_report_marks_the_row_until_the_turns_last_one() {
+    let (h, user, c) = setup("aw-working").await;
+    let session = new_id("session");
+    let id = row_id("claude-code", DAY, Some(&c.open), &session);
+
+    // the turn runs: nothing counted yet
+    let mut beat = report(&session, DAY, Some(&c.open));
+    beat["work_ms"] = json!(0);
+    beat["turns"] = json!(0);
+    beat["last_at"] = json!("2026-10-30T09:10:00.000Z");
+    beat["working"] = json!(true);
+    record(&h, &user, beat.clone()).await;
+    let until = row(&h, &id).await.expect("the row")["working_until"].clone();
+    let until = chrono::DateTime::parse_from_rfc3339(until.as_str().expect("a time")).unwrap();
+    let ahead = until.signed_duration_since(chrono::Utc::now());
+    assert!(
+        (8..=10).contains(&ahead.num_minutes()),
+        "about ten minutes ahead of the server's clock, not of the report's: {ahead}"
+    );
+
+    // its end clears the mark
+    record(&h, &user, report(&session, DAY, Some(&c.open))).await;
+    let ended = row(&h, &id).await.expect("the row");
+    assert_eq!(ended["working_until"], Value::Null);
+    assert_eq!(ended["turns"], 4);
+
+    // a report of the running turn that arrives after its end changes nothing
+    record(&h, &user, beat).await;
+    assert_eq!(
+        row(&h, &id).await.expect("the row")["working_until"],
+        Value::Null
+    );
+}
+
+#[tokio::test]
 async fn two_days_or_two_tasks_of_one_session_are_two_rows() {
     let (h, user, c) = setup("aw-rows").await;
     let session = new_id("session");

@@ -25,6 +25,9 @@
   --on-danger: #ffffff; /* text on a --danger background */
   --success: #197e46;
   --on-success: #ffffff; /* text or an icon on a --success background */
+  /* a coding agent at work on a task: never the accent, which is your timer's.
+     3:1 or more on every surface, light and dark */
+  --agent-working: #c96a1c;
   /* the keyboard focus ring: the accent pulled toward the text colour, so it
      keeps 3:1 or more against --bg and --surface in every base, scheme and accent */
   --focus-ring: color-mix(in srgb, var(--primary) 50%, var(--text));

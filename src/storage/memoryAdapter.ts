@@ -1,6 +1,7 @@
 import type {
   AccountSettingName,
   AccountSettings,
+  AgentAtWork,
   AgentWork,
   Break,
   WorkingDay,
@@ -209,14 +210,18 @@ export type MemoryRepository = Repository & {
   seedAgentWork(rows: SeedAgentWork[]): Promise<void>
 }
 
-type StoredAgentWork = AgentWork & { deletedAt: string | null }
+type StoredAgentWork = AgentWork & { deletedAt: string | null; workingUntil: string | null }
 
 /** A stored row without its bookkeeping. */
 function toAgentWork(row: StoredAgentWork): AgentWork {
-  const { deletedAt, ...work } = row
+  const { deletedAt, workingUntil, ...work } = row
   void deletedAt
+  void workingUntil
   return work
 }
+
+/** Not a first turn still under way: its row has nothing to count yet. */
+const counted = (row: StoredAgentWork) => row.workMs > 0 || row.turns > 0
 
 export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
   const clock = deps.clock ?? systemClock
@@ -459,18 +464,38 @@ export function createMemoryAdapter(deps: MemoryDeps = {}): MemoryRepository {
     // ---- agent work (read only) ----
     async listAgentWork(fromDay: string, toDay: string) {
       return live(agentWork.values())
-        .filter((w) => w.day >= fromDay && w.day <= toDay)
+        .filter((w) => counted(w) && w.day >= fromDay && w.day <= toDay)
         .sort((a, b) => a.day.localeCompare(b.day) || a.agent.localeCompare(b.agent))
         .map(toAgentWork)
     },
     async listAgentWorkForTask(taskId: string) {
       return live(agentWork.values())
-        .filter((w) => w.taskId === taskId)
+        .filter((w) => counted(w) && w.taskId === taskId)
         .sort((a, b) => a.day.localeCompare(b.day) || a.agent.localeCompare(b.agent))
         .map(toAgentWork)
     },
+    async listAgentsAtWork(now: string) {
+      const found = new Map<string, AgentAtWork>()
+      for (const { taskId, agent, workingUntil } of live(agentWork.values())) {
+        if (!taskId || !workingUntil || workingUntil <= now) continue
+        const key = `${taskId} ${agent}`
+        const before = found.get(key)
+        if (!before || before.workingUntil < workingUntil) {
+          found.set(key, { taskId, agent, workingUntil })
+        }
+      }
+      return [...found.values()].sort(
+        (a, b) => a.taskId.localeCompare(b.taskId) || a.agent.localeCompare(b.agent),
+      )
+    },
     async seedAgentWork(rows: SeedAgentWork[]) {
-      for (const r of rows) agentWork.set(r.id, { ...r, deletedAt: r.deletedAt ?? null })
+      for (const r of rows) {
+        agentWork.set(r.id, {
+          ...r,
+          deletedAt: r.deletedAt ?? null,
+          workingUntil: r.workingUntil ?? null,
+        })
+      }
     },
 
     // ---- workspaces ----

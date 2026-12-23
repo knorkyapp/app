@@ -5,6 +5,9 @@ use it. Each release's notes are also its text on the releases page.
 
 ## Unreleased
 
+- While a coding agent such as Claude Code works on a task, a dot pulses on
+  the task, in its own colour next to the one of your timer. It goes out when
+  the agent is done. This needs the Claude Code plugin knorky-mod 0.6.0.
 - The menu at the top left is gone: it only held Settings, which has its own
   icon at the top right, and Quit. Quit is now at the bottom of the settings.
 - A new switch in Settings → General decides what the window's X does. On, as

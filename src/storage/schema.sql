@@ -330,7 +330,10 @@ CREATE TABLE IF NOT EXISTS agent_work (
   created_at         TEXT NOT NULL,
   updated_at         TEXT NOT NULL,
   deleted_at         TEXT,
-  _extra             TEXT
+  _extra             TEXT,
+  -- until when the agent counts as working on it right now, or none; set by the
+  -- server. Migration 23 adds it after `_extra`
+  working_until      TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_agent_work_day ON agent_work(day);
 CREATE INDEX IF NOT EXISTS idx_agent_work_task ON agent_work(task_id);

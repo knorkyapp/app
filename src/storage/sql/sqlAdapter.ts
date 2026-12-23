@@ -78,6 +78,7 @@ export function createSqlAdapter(
     deleteTaskField: (id) => taskFields.deleteTaskField(ctx, id),
     listAgentWork: (from, to) => agentWork.listAgentWork(ctx, from, to),
     listAgentWorkForTask: (taskId) => agentWork.listAgentWorkForTask(ctx, taskId),
+    listAgentsAtWork: (now) => agentWork.listAgentsAtWork(ctx, now),
     listTaskFieldValues: (taskId) => taskFields.listTaskFieldValues(ctx, taskId),
     setTaskFieldValue: (taskId, fieldId, value) =>
       taskFields.setTaskFieldValue(ctx, taskId, fieldId, value),
