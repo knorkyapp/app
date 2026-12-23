@@ -63,7 +63,7 @@ async fn a_protocol_outside_the_range_is_426_with_the_range() {
         ("12", "unsupported sync protocol; update the app"),
         ("four", "unsupported sync protocol; update the app"),
         (
-            "20",
+            "21",
             "the sync server is older than the app; update the server",
         ),
     ] {
@@ -72,7 +72,7 @@ async fn a_protocol_outside_the_range_is_426_with_the_range() {
         let body: Value = response.json().await.expect("a JSON body");
         assert_eq!(
             body,
-            json!({ "error": error, "minProtocol": 13, "protocol": 19 }),
+            json!({ "error": error, "minProtocol": 13, "protocol": 20 }),
             "{version}"
         );
     }
@@ -86,9 +86,10 @@ async fn a_protocol_outside_the_range_is_426_with_the_range() {
 /// My Day, which an older build neither sends nor clears; 17 only a task's
 /// number, which no build sends; 18 only the notes table, which an older
 /// build never writes; 19 only a note's pin and colour, which an older build
-/// neither sends nor clears.
+/// neither sends nor clears; 20 only until when an agent counts as working,
+/// which no build sends.
 #[tokio::test]
-async fn protocols_13_to_19_are_accepted() {
+async fn protocols_13_to_20_are_accepted() {
     assert_eq!(upload_with("13").await.status(), StatusCode::OK);
     assert_eq!(upload_with("14").await.status(), StatusCode::OK);
     assert_eq!(upload_with("15").await.status(), StatusCode::OK);
@@ -96,6 +97,7 @@ async fn protocols_13_to_19_are_accepted() {
     assert_eq!(upload_with("17").await.status(), StatusCode::OK);
     assert_eq!(upload_with("18").await.status(), StatusCode::OK);
     assert_eq!(upload_with("19").await.status(), StatusCode::OK);
+    assert_eq!(upload_with("20").await.status(), StatusCode::OK);
 }
 
 /// A build before protocol 12 does not know the account's plan: it would show

@@ -14,6 +14,7 @@ import type {
   SavedView,
   SearchResult,
   Tag,
+  AgentAtWork,
   AgentWork,
   TaskField,
   TaskFieldValue,
@@ -249,8 +250,11 @@ export interface Repository {
   deleteTaskField(id: string): Promise<void>
   // a task's values; one this version cannot read is left out
   // Agent work is written by the server and only read here: no create or update.
+  // The lists leave out a row with no time and no turn yet: a first turn under way.
   listAgentWork(fromDay: string, toDay: string): Promise<AgentWork[]> // not deleted; days inclusive; by day, then agent
   listAgentWorkForTask(taskId: string): Promise<AgentWork[]> // not deleted; any day
+  // agents working on a task at `now` (ISO), one per task and agent, the longest-lasting report's
+  listAgentsAtWork(now: string): Promise<AgentAtWork[]>
   listTaskFieldValues(taskId: string): Promise<TaskFieldValue[]>
   // `null` or blank text clears the value; setting again revives the same row
   setTaskFieldValue(taskId: string, fieldId: string, value: string | null): Promise<void>
@@ -453,4 +457,7 @@ export interface Repository {
 
 /** A row for the `seedAgentWork` test seam (memory adapter and the SQL test
  *  repository): the only writer of agent work in this app. */
-export type SeedAgentWork = AgentWork & { deletedAt?: string | null }
+export type SeedAgentWork = AgentWork & {
+  deletedAt?: string | null
+  workingUntil?: string | null
+}

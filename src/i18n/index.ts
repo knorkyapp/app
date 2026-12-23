@@ -546,6 +546,7 @@ const en = {
   },
   agentWork: {
     title: 'Coding agents',
+    workingNow: 'Working on this task now: {agents}',
     today: 'Today',
     week: 'This week',
     month: 'This month',
@@ -2861,6 +2862,7 @@ const de: typeof en = {
   },
   agentWork: {
     title: 'Coding-Agenten',
+    workingNow: 'Arbeitet gerade an dieser Aufgabe: {agents}',
     today: 'Heute',
     week: 'Diese Woche',
     month: 'Diesen Monat',

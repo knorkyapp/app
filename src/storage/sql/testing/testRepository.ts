@@ -58,8 +58,9 @@ export function createTestSqlRepository(
       const insert = node.db.prepare(
         `INSERT INTO agent_work (id, agent, session_id, day, task_id, project_id, model,
            started_at, last_at, work_ms, turns, input_tokens, output_tokens,
-           cache_read_tokens, cache_write_tokens, created_at, updated_at, deleted_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           cache_read_tokens, cache_write_tokens, created_at, updated_at, deleted_at,
+           working_until)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       for (const r of rows) {
         insert.run(
@@ -81,6 +82,7 @@ export function createTestSqlRepository(
           r.startedAt,
           r.lastAt,
           r.deletedAt ?? null,
+          r.workingUntil ?? null,
         )
       }
     },

@@ -286,6 +286,16 @@ pub static MIGRATIONS: &[Migration] = &[
             "../migrations/0022_note_pin_color.sql"
         ))],
     },
+    Migration {
+        version: 23,
+        name: "agent_working_until",
+        // A column added, nullable. An older build fills it into `_extra`
+        // from sync, and `sync::extra_columns` moves it back.
+        older_builds: OlderBuilds::CanOpen,
+        steps: &[Step::Sql(include_str!(
+            "../migrations/0023_agent_working_until.sql"
+        ))],
+    },
 ];
 
 /// The highest version in a list. Written once and shared with `run`, so the
@@ -815,7 +825,7 @@ mod tests {
             .filter(|m| m.older_builds == OlderBuilds::CanOpen)
             .map(|m| m.version)
             .collect();
-        assert_eq!(can_open, vec![19, 20, 21, 22]);
+        assert_eq!(can_open, vec![19, 20, 21, 22, 23]);
     }
 
     #[test]
@@ -1367,6 +1377,38 @@ mod tests {
         assert_eq!(task("t2"), (Some(7), None));
         assert_eq!(task("t3"), (Some(8), Some("{\"x\":1}".into())));
         assert_eq!(task("t4"), (None, Some("{\"x\":1}".into())));
+    }
+
+    #[test]
+    fn migration_23_moves_working_until_out_of_extra() {
+        // A file at migration 22: a plain row, and rows whose `working_until`
+        // arrived from sync before this build knew the column.
+        let c = Connection::open_in_memory().unwrap();
+        run(&c, &MIGRATIONS[..22]).unwrap();
+        c.execute_batch(
+            "INSERT INTO agent_work (id, agent, session_id, day, started_at, last_at,
+                                     created_at, updated_at, _extra)
+               VALUES ('a1', 'codex', 's', '2026-12-23', 't', 't', 't', 't', NULL),
+                      ('a2', 'codex', 's', '2026-12-23', 't', 't', 't', 't',
+                       '{\"working_until\":\"u\"}'),
+                      ('a3', 'codex', 's', '2026-12-23', 't', 't', 't', 't',
+                       '{\"working_until\":\"u\",\"x\":1}');",
+        )
+        .unwrap();
+
+        assert_eq!(run(&c, &MIGRATIONS[..23]).unwrap(), 23);
+
+        let row = |id: &str| -> (Option<String>, Option<String>) {
+            c.query_row(
+                "SELECT working_until, _extra FROM agent_work WHERE id = ?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap()
+        };
+        assert_eq!(row("a1"), (None, None));
+        assert_eq!(row("a2"), (Some("u".into()), None));
+        assert_eq!(row("a3"), (Some("u".into()), Some("{\"x\":1}".into())));
     }
 
     #[test]

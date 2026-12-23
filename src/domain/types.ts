@@ -182,6 +182,14 @@ export interface AgentWork {
   cacheWriteTokens: number
 }
 
+/** A coding agent at work on a task right now, as its last report said. */
+export interface AgentAtWork {
+  taskId: string
+  agent: string
+  /** Until when that counts, unless a later report says otherwise. */
+  workingUntil: string
+}
+
 /**
  * A break: time the person tracked as not working. Its own table, never a
  * time entry, so no sum of work time can include it. No task, no workspace:

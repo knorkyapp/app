@@ -238,6 +238,7 @@ mod tests {
         ),
         ("task_fields", &["client_id", "project_id"]),
         ("notes", &["pinned", "color"]),
+        ("agent_work", &["working_until"]),
     ];
 
     #[test]

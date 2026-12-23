@@ -12,6 +12,7 @@ import { useTaskTotal } from '@/composables/useTaskTotal'
 import { useTimerControls } from '@/composables/useTimerControls'
 import { useFormat } from '@/composables/useFormat'
 import ElsewhereMark from '@/components/player/ElsewhereMark.vue'
+import AgentWorkingMark from '@/components/task/AgentWorkingMark.vue'
 import LiveClock from '@/components/LiveClock.vue'
 import TaskTodoLane from '@/components/task/TaskTodoLane.vue'
 import TaskTransportLane from '@/components/task/TaskTransportLane.vue'
@@ -144,6 +145,7 @@ async function onAlongside(): Promise<void> {
           <Plus :size="16" />
         </BaseButton>
       </AppTooltip>
+      <AgentWorkingMark :task-id="task.id" />
       <ElsewhereMark v-if="elsewhere && entry" :entry="entry" />
       <!-- only while there is a session to show: a stopped task's 0 says nothing
            the Σ total beside it does not -->
