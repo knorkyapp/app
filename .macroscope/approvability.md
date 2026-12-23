@@ -8,7 +8,8 @@ neverApprove:
   - 'deploy/**'
   - 'docker/**'
   - 'docker-compose.yml'
-  - 'scripts/release*'
+  - 'scripts/release.mjs'
+  - 'scripts/release/**'
   - '**/Dockerfile'
   - '.macroscope/**'
 ---
