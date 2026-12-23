@@ -13,12 +13,14 @@ use super::error::RestError;
 use super::extract::{merged, only_known, parse, Body, Query};
 use crate::ops::args::{
     AddEntryArgs, AgentWorkReport, AppendNote, CreateClient, CreateNote, CreateProject, CreateTag,
-    CreateTask, DeleteEntryArgs, DeleteNote, DeleteTask, EndBreak, SetWorkingDay, StartBreak,
-    StartTimer, StopTimer, TaskTag, UpdateClient, UpdateEntryArgs, UpdateNote, UpdateProject,
+    CreateTask, DeleteEntryArgs, DeleteNote, DeleteTask, EndBreak, KeepTimers, SetWorkingDay,
+    StartBreak, StartTimer, StopTimer, TaskTag, UpdateClient, UpdateEntryArgs, UpdateNote,
+    UpdateProject,
 };
 use crate::ops::channel::Channel;
 use crate::ops::{
-    agent_work, breaks, clients, clock, entries, notes, projects, tags, tasks, timers, workdays,
+    agent_work, breaks, clients, clock, entries, leases, notes, projects, tags, tasks, timers,
+    workdays,
 };
 use crate::AppState;
 
@@ -320,6 +322,19 @@ pub async fn record_agent_work(
     )
     .await?;
     Ok(Json(answer))
+}
+
+/// `keep_timers`.
+pub async fn keep_timers(
+    State(state): State<AppState>,
+    Extension(RestUser(user)): Extension<RestUser>,
+    Body(body): Body,
+) -> Answer {
+    let args: KeepTimers = parse(body)?;
+    let (pool, columns, default) = (&state.pool, &state.columns, &state.default_capabilities);
+    Ok(Json(
+        leases::keep(pool, columns, default, &user, CHANNEL, &args, clock::now()).await?,
+    ))
 }
 
 /// `create_tag`.

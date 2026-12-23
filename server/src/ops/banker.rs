@@ -14,6 +14,7 @@ use sqlx::PgPool;
 
 use super::channel::Channel;
 use super::error::OpError;
+use super::leases;
 use super::timers::{bank_own, lock_running};
 use super::writes::Writer;
 use crate::capabilities::Capabilities;
@@ -108,8 +109,12 @@ pub async fn bank_user(
     Ok(())
 }
 
-/// Runs [`beat`] every [`BEAT`] for as long as the server runs. A slow
-/// beat delays the next one rather than bunching the missed ones up.
+/// Runs [`beat`] every [`BEAT`] for as long as the server runs, and ends the
+/// timers whose starter fell silent ([`leases`]). A slow beat delays the next
+/// one rather than bunching the missed ones up.
+///
+/// While the server was away nobody could say that a timer is still in use, so
+/// the first minutes after a start end none.
 pub async fn run(
     pool: PgPool,
     columns: std::sync::Arc<Columns>,
@@ -117,10 +122,18 @@ pub async fn run(
 ) {
     let mut tick = tokio::time::interval(BEAT);
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    let heard_everyone = super::clock::now() + chrono::Duration::minutes(leases::SILENCE_MINUTES);
     loop {
         tick.tick().await;
-        if let Err(err) = beat(&pool, &columns, &default, super::clock::now()).await {
+        let now = super::clock::now();
+        if let Err(err) = beat(&pool, &columns, &default, now).await {
             tracing::warn!(error = %err, "banker: could not find the users to bank");
+        }
+        if now < heard_everyone {
+            continue;
+        }
+        if let Err(err) = leases::end_silent(&pool, &columns, &default, now).await {
+            tracing::warn!(error = %err, "leases: could not find the silent timers");
         }
     }
 }

@@ -718,6 +718,15 @@ is one more device, with the device id `ai-assistant`
   along with every other running timer, credited by the rule above from the
   server's last beat (`stopAll` in `src/stores/timer.ts`). Idle detection and the "app was
   closed" prompt never touch it: it runs until someone stops it.
+- **Ends with its session.** An add-on of a coding agent cannot reach the
+  server once its session closes. So it says every few minutes that its timers
+  are still in use (`keep_timers`), and the server notes when, and the time
+  credited until then (`timer_leases`, server-only). After ten minutes of
+  silence the banker's loop ends the timer at that noted moment, with that
+  time. For the first ten minutes after the server starts it ends none: nobody
+  could reach it before. A timer that was never kept this way runs until
+  someone stops it. While the silent timer still ran, others ran beside it at
+  their smaller share; that is not corrected.
 - **A stop beats a late beat.** The rule that ignores `heartbeat_at` and
   `owner_device_id` on a stopped entry covers the banker too.
 - **Handover.** If the api is down for more than 120 s, or MCP is switched off

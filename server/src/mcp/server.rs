@@ -24,7 +24,7 @@ use crate::ops::entries;
 use crate::ops::error::OpError;
 use crate::ops::goals;
 use crate::ops::totals;
-use crate::ops::{access, agent_work, breaks, clock, lists, tasks, timers, workdays};
+use crate::ops::{access, agent_work, breaks, clock, leases, lists, tasks, timers, workdays};
 use crate::schema::Columns;
 
 #[derive(Clone)]
@@ -679,6 +679,37 @@ impl Tools {
             &user,
             Channel::Assistant,
             args,
+        )
+        .await;
+        respond(outcome)
+    }
+
+    #[tool(
+        description = "For a coding agent's add-on only: says that the running timers of these tasks are still in use. Once it has, a timer it stops naming for ten minutes ends by itself, at the last moment it was named. Never call it because the user asks; a timer you started needs no such call.",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn keep_timers(
+        &self,
+        Parameters(args): Parameters<KeepTimers>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        let user = match self.caller(&ctx).await {
+            Ok(user) => user,
+            Err(answer) => return answer,
+        };
+        let outcome = leases::keep(
+            &self.pool,
+            &self.columns,
+            &self.default_capabilities,
+            &user,
+            Channel::Assistant,
+            &args,
+            clock::now(),
         )
         .await;
         respond(outcome)

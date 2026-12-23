@@ -448,5 +448,15 @@ pub fn routes() -> Vec<Route> {
             example: || json!({"id": "aw:claude-code:2026-10-30:t1:5f0c", "work_ms": 600000, "turns": 4}),
             handler: || post(writes::record_agent_work),
         },
+        Route {
+            method: "POST",
+            path: "/timers/keep",
+            tools: &["keep_timers"],
+            summary: "For a program that starts timers: say that the running timers of these tasks are still in use. Once it has, a timer it stops naming for ten minutes ends by itself, at the last moment it was named.",
+            answer: "The tasks whose timers were kept: those running, and started through the API.",
+            input: Input::Body(schema::<KeepTimers>),
+            example: || json!({"kept": ["t1"]}),
+            handler: || post(writes::keep_timers),
+        },
     ]
 }

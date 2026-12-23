@@ -40,7 +40,7 @@ pub struct RunningEntry {
 
 impl RunningEntry {
     /// The time credited as of `now` while `n` timers run.
-    fn credited(&self, now: DateTime<Utc>, n: usize) -> i64 {
+    pub(super) fn credited(&self, now: DateTime<Utc>, n: usize) -> i64 {
         credited_ms(
             self.duration_ms,
             self.heartbeat_at.as_deref(),
@@ -50,7 +50,7 @@ impl RunningEntry {
         )
     }
 
-    fn is_owned_by(&self, channel: Channel) -> bool {
+    pub(super) fn is_owned_by(&self, channel: Channel) -> bool {
         self.owner_device_id.as_deref() == Some(channel.device_id())
     }
 }

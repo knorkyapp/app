@@ -8,6 +8,7 @@ pub use super::daylog::DayLogArgs;
 pub use super::earnings::EarningsArgs;
 pub use super::entries::{AddEntryArgs, DeleteEntryArgs, UpdateEntryArgs};
 pub use super::goals::GoalProgressArgs;
+pub use super::leases::KeepTimers;
 pub use super::totals::TotalsArgs;
 
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]

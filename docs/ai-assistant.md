@@ -106,7 +106,9 @@ with `claude mcp add` as above and the plugin uses it. Install it at the prompt 
 
 What it does, and its commands: [its README](https://github.com/knorkyapp/knorky/blob/main/knorky-mod/README.md).
 
-One tool is not for you to ask for: `record_agent_work`. It is for a coding
+Two tools are not for you to ask for. `keep_timers` lets an add-on say that
+its session is still open; a timer it kept ends by itself ten minutes after it
+falls silent, at the last sign. `record_agent_work` is for a coding
 agent's add-on, such as the plugin, which reports with it what the agent did
 in a session on a task and day: its working time, turns and tokens, and
 whether it is working right now, which the app shows on the task. That is
