@@ -38,7 +38,15 @@ export function useFirstSyncGate() {
   let statusChangedWhileChecking = false
 
   async function ensureDefaultWorkspace() {
-    const def = await ws.ensureDefault()
+    let def
+    try {
+      def = await ws.ensureDefault()
+    } catch (e) {
+      // Not knowing the workspaces is not having none: try at the next status.
+      log.error('could not look for a workspace', e)
+      waitingForFirstSync.value = true
+      return
+    }
     await ws.load()
     if (!view.selectedWorkspaceId) view.selectWorkspace(def.id)
     // here, not at launch: a device mid-first-sync would hand the account its
