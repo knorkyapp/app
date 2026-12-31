@@ -78,7 +78,8 @@ pub fn even_week(
     let done = working.iter().filter(|d| ***d <= today).count();
     WeekTarget {
         target_ms,
-        by_today_ms: (!working.is_empty()).then(|| target_ms * done as f64 / working.len() as f64),
+        by_today_ms: (!working.is_empty())
+            .then_some(target_ms * done as f64 / working.len() as f64),
     }
 }
 

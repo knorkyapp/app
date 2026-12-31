@@ -65,6 +65,11 @@ Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md)
 for the development setup and the checks to run before you open a pull
 request. To report a security problem, see [SECURITY.md](SECURITY.md).
 
+## Author
+
+Knorky is developed and maintained by **Daniil Tomilow**
+([@dantio](https://github.com/dantio)).
+
 ## License
 
 [AGPL-3.0-or-later](LICENSE).
