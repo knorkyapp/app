@@ -24,8 +24,8 @@ importers:
         specifier: 4.0.134
         version: 4.0.134(zod@4.6.7)
       '@fontsource/fira-code':
-        specifier: ^5.3.1
-        version: 5.3.1
+        specifier: ^6.0.0
+        version: 6.0.0
       '@fontsource/iosevka':
         specifier: ^5.3.1
         version: 5.3.1
@@ -599,8 +599,8 @@ packages:
     peerDependencies:
       vue: '>=3.3.0'
 
-  '@fontsource/fira-code@5.3.1':
-    resolution: {integrity: sha512-8wNl/W7XnXCLCK7NP53+Va3MMfiyrynTX9Zqx08U3GRYmVpZgXM5lCFdFM/9cfsHJ/b8tIpSVzKnch502O7cBQ==}
+  '@fontsource/fira-code@6.0.0':
+    resolution: {integrity: sha512-M+pzb7bq4KASXRbFUkd5wDbDZmgiHwfGIh/+A8GYO+eh36FQ+SYM5rf2pd4m4rvkPYrwZ2jF0wo9TfdG34Kbig==}
 
   '@fontsource/iosevka@5.3.1':
     resolution: {integrity: sha512-pIHbaABqzTDmBCV/+QfAFZuzLphcJwW1uBlmsMvUJwBbl/L3DDOYsn+b62gRqRSJqsbiipEDSQvGMr2tvRewZQ==}
@@ -3234,7 +3234,7 @@ snapshots:
       '@floating-ui/utils': 0.2.12
       vue: 3.5.47(typescript@5.9.3)
 
-  '@fontsource/fira-code@5.3.1': {}
+  '@fontsource/fira-code@6.0.0': {}
 
   '@fontsource/iosevka@5.3.1': {}
 
