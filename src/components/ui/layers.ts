@@ -15,7 +15,7 @@ export const PICKER_LAYER = 80
  *  its items open. While it is open, a click outside only closes it. */
 export const MENU_LAYER = 91
 
-/** A popup (AppPopoverContent) and the list of a combobox (ProjectSelect):
+/** A popup (AppPopoverContent), such as the list of a select box:
  *  with the menus, for the same reasons — it opens from inside dialogs,
  *  drawers and sheets too (the tags of a task in its drawer, the client of a
  *  new task). */
