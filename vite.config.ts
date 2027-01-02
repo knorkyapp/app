@@ -6,7 +6,7 @@ import { fileURLToPath, URL } from 'node:url'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import type { Plugin } from 'vite'
-import { precacheList, PWA_ICONS, serviceWorkerSource, webManifest } from './src/pwa/buildFiles'
+import { precacheList, PWA_ICONS, serviceWorkerSource, themeManifests } from './src/pwa/buildFiles'
 
 // Read, not imported: the Vite config is its own TypeScript project, and
 // src/config/app.ts imports this same file for the app itself.
@@ -104,7 +104,8 @@ function pwa(): Plugin {
       // not the share page: a client's guest installs nothing
       if (path !== '/index.html') return html
       const attrs = { rel: 'manifest', href: '/manifest.json' }
-      return [{ tag: 'link', attrs, injectTo: 'head' }]
+      // first, so that boot-theme.js can point it at the theme's own
+      return [{ tag: 'link', attrs, injectTo: 'head-prepend' }]
     },
     generateBundle: {
       order: 'post', // the service worker lists every other file
@@ -115,11 +116,10 @@ function pwa(): Plugin {
           fileName: 'sw.js',
           source: serviceWorkerSource(sw, precacheList(Object.keys(bundle))),
         })
-        this.emitFile({
-          type: 'asset',
-          fileName: 'manifest.json',
-          source: JSON.stringify(webManifest(APP_NAME)),
-        })
+        const tokens = readFileSync(new URL('./src/styles/tokens.css', import.meta.url), 'utf8')
+        for (const [fileName, manifest] of Object.entries(themeManifests(APP_NAME, tokens))) {
+          this.emitFile({ type: 'asset', fileName, source: JSON.stringify(manifest) })
+        }
         for (const icon of PWA_ICONS) {
           const source = readFileSync(new URL(`./src/assets/pwa/${icon}`, import.meta.url))
           this.emitFile({ type: 'asset', fileName: `icons/${icon}`, source })

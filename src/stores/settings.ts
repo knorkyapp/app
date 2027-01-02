@@ -15,6 +15,7 @@ import { settingsPersistence } from '@/utils/settingsPersistence'
 import { i18n, detectLocale, type Locale } from '@/i18n'
 import { isAccent, isBaseMode, isTheme, type Accent, type Theme } from '@/styles/themes'
 import { saveBootTheme } from '@/styles/bootTheme'
+import { colorBrowserBars } from '@/styles/browserBars'
 import { isFont, fontStack, DEFAULT_FONT, type FontChoice } from '@/styles/fonts'
 import { isDownloadable, loadFont } from '@/styles/fontLoader'
 import { createLogger } from '@/utils/log'
@@ -221,6 +222,7 @@ export const useSettingsStore = defineStore('settings', () => {
       delete el.dataset.accent
       el.style.removeProperty('--primary')
     }
+    colorBrowserBars(el.dataset.theme)
     // the next start draws this theme at once (boot-theme.js); not before the
     // stored settings are read, or the defaults would replace the copy
     if (isLoaded.value) {
