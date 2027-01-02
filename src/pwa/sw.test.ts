@@ -42,7 +42,9 @@ const page = (body: string, status = 200) => answer(body, 'text/html; charset=ut
 
 function setup() {
   const cache = makeCache()
-  const server = vi.fn(async (request: string | { url: string }, _init?: RequestInit) => {
+  const server = vi.fn<
+    (request: string | { url: string }, init?: RequestInit) => Promise<Response>
+  >(async (request) => {
     const path = pathOf(request)
     if (path === '/index.html') return page(PAGE_B)
     return LISTED.includes(path) ? answer(path) : answer('', 'text/plain', 404)

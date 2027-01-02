@@ -130,6 +130,9 @@ A change under `server/` also needs `cargo test --manifest-path
 server/Cargo.toml`, which runs against the compose Postgres; see
 [server/README.md](../server/README.md).
 
+After a change to the web app's service worker, its build or the browser
+database, also run `pnpm check:offline`: see [web-app.md](web-app.md).
+
 ## Renaming the app
 
 The name lives in one file, `src/config/app-identity.json` (`name` for what
