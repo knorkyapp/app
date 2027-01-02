@@ -42,7 +42,15 @@ const session = useNoteSession(note)
 const text = session.text
 const encrypted = computed(() => note.value?.type === 'encrypted')
 
-onMounted(() => Promise.all([notes.load(), clients.load(), projects.load(), workspaces.load()]))
+onMounted(() =>
+  Promise.all([
+    notes.load(),
+    clients.load(),
+    projects.load(),
+    workspaces.load(),
+    workspaces.loadAll(),
+  ]),
+)
 
 useBreadcrumbs(() => [
   { label: t('notes.title'), to: '/notes' },
@@ -54,6 +62,11 @@ const clientOptions = computed(() => {
   const project = projects.items.find((p) => p.id === note.value?.projectId)
   const chosen = project ? project.clientId : note.value?.clientId
   return clients.items.filter((c) => !c.archived || c.id === chosen)
+})
+const workspaceOptions = computed(() => {
+  const own = workspaces.lookup.get(note.value?.workspaceId ?? '')
+  const listed = !own || workspaces.items.some((ws) => ws.id === own.id)
+  return listed ? workspaces.items : [...workspaces.items, own]
 })
 const projectOptions = computed(() =>
   projects.items.filter(
@@ -159,7 +172,7 @@ async function remove(): Promise<void> {
           :note="note"
           :clients="clientOptions"
           :projects="projectOptions"
-          :workspaces="workspaces.items"
+          :workspaces="workspaceOptions"
         />
         <p v-if="failed" class="error" role="alert" data-test="note-delete-error">
           {{ $t('notes.actionFailed') }}

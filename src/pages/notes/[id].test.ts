@@ -279,6 +279,14 @@ describe('the note page', () => {
       })
     })
 
+    it('names the note’s workspace also once that is archived', async () => {
+      const repo = await getRepository()
+      const home = (await repo.listWorkspaces()).find((ws) => ws.id === w.vault.workspaceId)!
+      await repo.updateWorkspace({ ...home, archived: true }, home)
+      await openPage(w.vault.id)
+      expect(get('note-workspace').textContent).toContain('Home')
+    })
+
     it('shows the stored place again when a change of it is refused', async () => {
       await openPage(w.vault.id)
       const repo = await getRepository()

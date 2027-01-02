@@ -1132,6 +1132,23 @@ describe('IssuesView', () => {
     expect(task.projectId).toBe(defaultProjectId(acme.id))
   })
 
+  it('turns Add off in a workspace with nothing to put the task in', async () => {
+    const repo = await getRepository()
+    await repo.createWorkspace({ name: 'Empty', color: '#0000ff' })
+    const wrapper = await mountPage(provider(), pinia)
+    await wrapper.find('[data-test="issue-search"]').setValue('login')
+    await vi.advanceTimersByTimeAsync(300)
+    await flushPromises()
+    expect(wrapper.get('[data-test="issue-add"]').attributes('disabled')).toBeUndefined()
+
+    await wrapper.get('[data-test="issue-workspace"]').trigger('click')
+    await flushPromises()
+    const option = [...document.querySelectorAll<HTMLElement>('[data-test="issue-workspace-opt"]')]
+    option.find((o) => o.textContent?.includes('Empty'))!.click()
+    await flushPromises()
+    expect(wrapper.get('[data-test="issue-add"]').attributes('disabled')).toBeDefined()
+  })
+
   it('restores the last-used project from settings', async () => {
     const repo = await getRepository()
     const second = await repo.createProject({ name: 'API', color: '#0000ff', workspaceId: 'w1' })

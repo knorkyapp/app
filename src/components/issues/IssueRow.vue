@@ -15,6 +15,8 @@ const props = defineProps<{
   linkedTaskId: string | null
   /** This row's Add is in flight. */
   adding: boolean
+  /** Nowhere is chosen to put the task. */
+  noPlace?: boolean
 }>()
 
 const emit = defineEmits<{ add: []; open: [taskId: string] }>()
@@ -73,9 +75,9 @@ function show(): void {
       variant="plain"
       class="row-btn"
       data-test="issue-add"
-      :title="$t('issues.add')"
+      :title="noPlace ? $t('issues.noProjects') : $t('issues.add')"
       :aria-label="$t('issues.add')"
-      :disabled="adding"
+      :disabled="adding || noPlace"
       @click="emit('add')"
     >
       <Plus :size="15" />

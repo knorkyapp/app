@@ -306,6 +306,7 @@ const visibleSuggestions = computed(() =>
               :issue="issue"
               :linked-task-id="linkedTask(issue)"
               :adding="addingId === issue.externalId"
+              :no-place="projectId === ''"
               @add="add(issue, projectId)"
               @open="openTask(issue)"
             />
@@ -332,6 +333,7 @@ const visibleSuggestions = computed(() =>
               :issue="issue"
               :linked-task-id="linkedTask(issue)"
               :adding="addingId === issue.externalId"
+              :no-place="projectId === ''"
               @add="add(issue, projectId)"
               @open="openTask(issue)"
             />

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useTemplateRef } from 'vue'
+import { nextTick, onMounted, useTemplateRef } from 'vue'
 
 // The name of a client or project being made, in the place of its box
 // (PlacePicker). Enter makes it, Escape or leaving it empty gives up.
@@ -8,7 +8,18 @@ const text = defineModel<string>({ required: true })
 const emit = defineEmits<{ confirm: []; cancel: [] }>()
 
 const input = useTemplateRef<HTMLInputElement>('input')
-defineExpose({ focus: () => input.value?.focus() })
+// whenever it appears: a place stored late brings the field late
+onMounted(async () => {
+  await nextTick()
+  input.value?.focus()
+})
+
+// the Enter that accepts a word of an input method is not the one that makes it
+function onEnter(event: KeyboardEvent) {
+  if (event.isComposing) return
+  event.preventDefault()
+  emit('confirm')
+}
 </script>
 
 <template>
@@ -21,7 +32,7 @@ defineExpose({ focus: () => input.value?.focus() })
     :data-test="`${name}-new-name`"
     :placeholder="$t('task.newNamePlaceholder')"
     :aria-label="label"
-    @keydown.enter.prevent="emit('confirm')"
+    @keydown.enter="onEnter"
     @keydown.escape.stop.prevent="emit('cancel')"
     @blur="text.trim() === '' && emit('cancel')"
   />

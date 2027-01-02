@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { useTemplateRef } from 'vue'
 import type { Place } from '@/domain/place'
 import {
   NEW_CLIENT,
@@ -33,11 +32,9 @@ const {
   onProject,
 } = usePlaceOptions(props)
 
-const field = useTemplateRef<InstanceType<typeof PlaceNameField>>('field')
 const pick = (next: Place) => emit('update:modelValue', next)
 const { draft, newName, start, cancel, confirm } = usePlaceDraft(props, () => place.value, {
   pick,
-  focusField: () => field.value?.focus(),
   projectMade: () => emit('projectMade'),
 })
 
@@ -70,7 +67,6 @@ function pickProject(id: string): void {
     />
     <PlaceNameField
       v-if="draft === 'client' || draft === 'loose'"
-      ref="field"
       v-model="newName"
       :name="name"
       :label="draft === 'client' ? $t('nav.newClient') : $t('nav.newProject')"
@@ -89,7 +85,6 @@ function pickProject(id: string): void {
     <template v-if="place.clientId">
       <PlaceNameField
         v-if="draft === 'project'"
-        ref="field"
         v-model="newName"
         :name="name"
         :label="$t('nav.newProject')"

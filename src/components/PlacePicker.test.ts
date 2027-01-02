@@ -1,12 +1,13 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref, type Ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { __setRepository } from '@/storage'
+import { __setRepository, getRepository } from '@/storage'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import type { Place } from '@/domain/place'
 import { useClientsStore } from '@/stores/clients'
 import { useProjectsStore } from '@/stores/projects'
+import { useToastsStore } from '@/stores/toasts'
 import { useWorkspacesStore } from '@/stores/workspaces'
 import { axeViolations } from '@/a11y/axeTesting'
 import { cleanUpAfterEach, mountAttached } from './ui/dialogTesting'
@@ -175,5 +176,106 @@ describe('the place picker', () => {
     await m.wrapper.get('[data-test="x-new-name"]').setValue('Half')
     await m.pick('workspace', 'Home')
     expect(m.wrapper.find('[data-test="x-new-name"]').exists()).toBe(false)
+  })
+
+  // a create that answers only when told to
+  async function slowProjects() {
+    const repo = await getRepository()
+    const real = repo.createProject.bind(repo)
+    let go = () => {}
+    const gate = new Promise<void>((resolve) => (go = resolve))
+    const create = vi.spyOn(repo, 'createProject').mockImplementation(async (input) => {
+      await gate
+      return real(input)
+    })
+    return { create, go: () => go() }
+  }
+  async function typeName(m: ReturnType<typeof mountPicker>, text: string) {
+    const field = m.wrapper.get('[data-test="x-new-name"]')
+    await field.setValue(text)
+    await field.trigger('keydown', { key: 'Enter' })
+    return field
+  }
+
+  it('makes one project when Enter is pressed twice', async () => {
+    const { create, go } = await slowProjects()
+    const m = mountPicker(at(w.work.id, w.acme.id, null))
+    await m.pick('project', '＋ New project')
+    const field = await typeName(m, 'Shop')
+    await field.trigger('keydown', { key: 'Enter' })
+    go()
+    await flushPromises()
+    expect(create).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps a workspace chosen while a project was still being made', async () => {
+    const { go } = await slowProjects()
+    const m = mountPicker(at(w.work.id, w.acme.id, null))
+    await m.pick('project', '＋ New project')
+    await typeName(m, 'Shop')
+    await m.pick('workspace', 'Home')
+    go()
+    await flushPromises()
+    expect(m.place.value).toEqual(at(w.home.id, null, null))
+  })
+
+  it('says so when it could not be made, and keeps the name', async () => {
+    vi.spyOn(await getRepository(), 'createProject').mockRejectedValue(new Error('disk full'))
+    const m = mountPicker(at(w.work.id, w.acme.id, null))
+    await m.pick('project', '＋ New project')
+    await typeName(m, 'Shop')
+    await flushPromises()
+    expect(
+      useToastsStore()
+        .items.map((toast) => toast.message)
+        .join(),
+    ).toContain('disk full')
+    const field = m.wrapper.get<HTMLInputElement>('[data-test="x-new-name"]')
+    expect(field.element.value).toBe('Shop')
+  })
+
+  it('does not take the Enter that accepts a word of an input method', async () => {
+    const m = mountPicker(at(w.work.id, w.acme.id, null))
+    await m.pick('project', '＋ New project')
+    const field = m.wrapper.get('[data-test="x-new-name"]')
+    await field.setValue('日')
+    await field.trigger('keydown', { key: 'Enter', isComposing: true })
+    await flushPromises()
+    expect(m.wrapper.find('[data-test="x-new-name"]').exists()).toBe(true)
+  })
+
+  it('puts the cursor in the first project’s name, also when the client is stored late', async () => {
+    const place = ref(at(w.work.id, null, null)) as Ref<Place>
+    const wrapper = mountAttached(
+      defineComponent({
+        setup: () => () =>
+          h(PlacePicker, {
+            name: 'x',
+            optional: true,
+            modelValue: place.value,
+            'onUpdate:modelValue': (next: Place) => setTimeout(() => (place.value = next), 20),
+            workspaces: useWorkspacesStore().items,
+            clients: useClientsStore().items,
+            projects: useProjectsStore().items,
+          }),
+      }),
+    )
+    await wrapper.get('[data-test="x-client"]').trigger('click')
+    const option = page().findAll('[data-test="x-client-opt"]')
+    await option.find((o) => o.text() === '＋ New client')!.trigger('click')
+    const field = wrapper.get('[data-test="x-new-name"]')
+    await field.setValue('Nova')
+    await field.trigger('keydown', { key: 'Enter' })
+    await vi.waitFor(() => {
+      const next = wrapper.get('[data-test="x-new-name"]').element
+      expect(next.getAttribute('aria-label')).toBe('New project')
+      expect(document.activeElement).toBe(next)
+    })
+  })
+
+  it('offers every workspace’s clients still, after a pick in a filter without a workspace box', async () => {
+    const m = mountPicker(at('', null, w.site.id), { filter: true, hideWorkspace: true })
+    expect(m.box('client').text()).toBe('Acme')
+    expect(await m.open('client')).toContain('Zoo')
   })
 })

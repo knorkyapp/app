@@ -728,7 +728,7 @@ describe('TaskModal inline create', () => {
     expect(useClientsStore().items.some((c) => c.name === 'Draft client')).toBe(false)
   })
 
-  it('exits inline-create on a store error without adding a client or emitting create', async () => {
+  it('keeps the typed name on a store error, without adding a client or emitting create', async () => {
     const ws = await useWorkspacesStore().create({ name: 'WS', color: '#3257e8' })
     const { wrapper, created } = mountWithStores({ presetWorkspaceId: ws.id })
     vi.spyOn(useClientsStore(), 'create').mockRejectedValueOnce(new Error('boom'))
@@ -742,7 +742,8 @@ describe('TaskModal inline create', () => {
     await input.trigger('keydown.enter')
     await flushPromises()
 
-    expect(wrapper.find('[data-test="task-new-name"]').exists()).toBe(false)
+    const field = wrapper.get<HTMLInputElement>('[data-test="task-new-name"]')
+    expect(field.element.value).toBe('Boom Co')
     expect(useClientsStore().items.some((c) => c.name === 'Boom Co')).toBe(false)
     expect(created).toHaveLength(0)
   })

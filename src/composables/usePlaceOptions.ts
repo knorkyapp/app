@@ -41,7 +41,9 @@ export function usePlaceOptions(props: PlacePickerProps) {
     const { modelValue: value } = props
     const project = props.projects.find((p) => p.id === value.projectId)
     if (!project) return value
-    return { workspaceId: project.workspaceId, clientId: project.clientId, projectId: project.id }
+    // a workspace chosen elsewhere may be all of them, and stays so
+    const workspaceId = props.hideWorkspace ? value.workspaceId : project.workspaceId
+    return { workspaceId, clientId: project.clientId, projectId: project.id }
   })
   /** What the second box holds: the client, or the project without one. */
   const ownerId = computed(() => place.value.clientId ?? place.value.projectId ?? NONE)

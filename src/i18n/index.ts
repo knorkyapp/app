@@ -1053,6 +1053,7 @@ const en = {
     projects: 'Projects',
     none: 'No client or project',
     all: 'All clients and projects',
+    createFailed: '“{name}” could not be created: {error}',
   },
   task: {
     new: 'New task',
@@ -3367,6 +3368,7 @@ const de: typeof en = {
     projects: 'Projekte',
     none: 'Kein Kunde oder Projekt',
     all: 'Alle Kunden und Projekte',
+    createFailed: '„{name}“ konnte nicht erstellt werden: {error}',
   },
   task: {
     new: 'Neue Aufgabe',
