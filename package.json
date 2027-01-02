@@ -87,7 +87,7 @@
     "playwright-core": "^1.66.0",
     "prettier": "^3.10.3",
     "railway": "^3.23.1",
-    "typescript": "^5.9.3",
+    "typescript": "^6.0.3",
     "unplugin-vue-router": "^0.19.2",
     "vite": "^8.4.4",
     "vite-plugin-vue-devtools": "^8.2.1",
