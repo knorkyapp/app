@@ -7,6 +7,7 @@ already and carries its own files.
 | What                | Where                                                              |
 | ------------------- | ------------------------------------------------------------------ |
 | Manifest, icons     | `src/pwa/buildFiles.ts`, `src/assets/pwa/` (drawn by `pnpm icons`) |
+| Phone bar colours   | `src/styles/browserBars.ts`: one manifest per theme                |
 | Service worker      | `src/pwa/sw.js`, written to `/sw.js`                               |
 | Added to the build  | the `pwa` plugin in `vite.config.ts`, web build only               |
 | Registered, removed | `src/platform/serviceWorker.ts`                                    |

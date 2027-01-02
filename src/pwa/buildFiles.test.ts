@@ -1,6 +1,13 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest'
-import { precacheList, PWA_ICONS, serviceWorkerSource, webManifest } from './buildFiles'
+import { BASE_MODES, NAMED_THEMES } from '@/styles/themes'
+import {
+  precacheList,
+  PWA_ICONS,
+  serviceWorkerSource,
+  themeManifests,
+  webManifest,
+} from './buildFiles'
 
 // Through `process.getBuiltinModule`: src/ is typed for the browser, without Node.
 const { readFileSync } = (
@@ -10,10 +17,11 @@ const { readFileSync } = (
 ).process.getBuiltinModule('node:fs')
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url))
+const tokens = new TextDecoder().decode(read('../styles/tokens.css'))
 
 describe('the web app manifest', () => {
   it('describes an app of its own, opened at the start page', () => {
-    expect(webManifest('Name')).toMatchObject({
+    expect(webManifest('Name', '#ffffff')).toMatchObject({
       id: '/',
       name: 'Name',
       short_name: 'Name',
@@ -33,12 +41,26 @@ describe('the web app manifest', () => {
     })
   })
 
-  it('opens in the colour of the light theme', () => {
-    const bg = /--bg: (#[0-9a-f]{6});/.exec(
-      new TextDecoder().decode(read('../styles/tokens.css')),
-    )?.[1]
-    expect(bg).toBe('#f7f8fa')
-    expect(webManifest('Name')).toMatchObject({ background_color: bg, theme_color: bg })
+  it('comes once per theme, each in the colour of that theme at the screen edge', () => {
+    const files = themeManifests('Name', tokens)
+    const themes = [...BASE_MODES.filter((mode) => mode !== 'system'), ...NAMED_THEMES]
+    expect(Object.keys(files).sort()).toEqual(
+      ['manifest.json', ...themes.map((theme) => `manifest-${theme}.json`)].sort(),
+    )
+    const colors = (file: string) => [files[file].theme_color, files[file].background_color]
+    expect(colors('manifest.json')).toEqual(['#ffffff', '#ffffff'])
+    expect(colors('manifest-light.json')).toEqual(['#ffffff', '#ffffff'])
+    expect(colors('manifest-dark.json')).toEqual(['#1e2228', '#1e2228'])
+    expect(colors('manifest-dracula.json')).toEqual(['#343746', '#343746'])
+  })
+
+  it('is the same app in every theme, or an installed one would not take the new colour', () => {
+    const ids = Object.values(themeManifests('Name', tokens)).map((manifest) => manifest.id)
+    expect(new Set(ids)).toEqual(new Set(['/']))
+  })
+
+  it('is not built for a theme without a colour', () => {
+    expect(() => themeManifests('Name', ':root { --bg: #fff; }')).toThrow('--surface')
   })
 
   it('states the size each icon really has', () => {
@@ -47,7 +69,7 @@ describe('the web app manifest', () => {
       const png = new DataView(Uint8Array.from(read(`../assets/pwa/${name}`)).buffer)
       return `${png.getUint32(16)}x${png.getUint32(20)}`
     })
-    expect(sizes).toEqual(webManifest('Name').icons.map((icon) => icon.sizes))
+    expect(sizes).toEqual(webManifest('Name', '#ffffff').icons.map((icon) => icon.sizes))
   })
 })
 

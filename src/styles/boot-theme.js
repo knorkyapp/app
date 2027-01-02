@@ -10,6 +10,9 @@
     var el = document.documentElement
     var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
     el.dataset.theme = saved.theme === 'system' ? (dark ? 'dark' : 'light') : saved.theme
+    // the web app's manifest holds the colour of Android's buttons: browserBars.ts
+    var manifest = document.querySelector('link[rel="manifest"]')
+    if (manifest) manifest.setAttribute('href', '/manifest-' + el.dataset.theme + '.json')
     if (typeof saved.accent === 'string') el.dataset.accent = saved.accent
     if (typeof saved.primary === 'string') el.style.setProperty('--primary', saved.primary)
   } catch (e) {
