@@ -46,7 +46,7 @@ function setup() {
     (request: string | { url: string }, init?: RequestInit) => Promise<Response>
   >(async (request) => {
     const path = pathOf(request)
-    if (path === '/index.html') return page(PAGE_B)
+    if (path === '/') return page(PAGE_B)
     return LISTED.includes(path) ? answer(path) : answer('', 'text/plain', 404)
   })
   const listeners = new Map<string, (event: unknown) => void>()
@@ -110,9 +110,10 @@ describe('installing', () => {
     ])
     expect(server.mock.calls.map(([request]) => pathOf(request))).toEqual([
       '/assets/main-B.js',
-      '/index.html',
+      '/',
     ])
-    expect(server).toHaveBeenLastCalledWith('/index.html', { cache: 'reload' })
+    // not /index.html: some servers redirect that to /
+    expect(server).toHaveBeenLastCalledWith('/', { cache: 'reload' })
     expect(self.skipWaiting).toHaveBeenCalled()
   })
 
@@ -120,7 +121,7 @@ describe('installing', () => {
     const { cache, server, fire, self } = setup()
     keep(cache, '/index.html', 'page A')
     server.mockImplementation(async (request) =>
-      pathOf(request) === '/index.html' ? page(PAGE_B) : answer('', 'text/plain', 404),
+      pathOf(request) === '/' ? page(PAGE_B) : answer('', 'text/plain', 404),
     )
 
     await expect(fire('install')).rejects.toThrow('404')
@@ -128,12 +129,31 @@ describe('installing', () => {
     expect(self.skipWaiting).not.toHaveBeenCalled()
   })
 
+  it('fails when a server without the file answers with the page instead', async () => {
+    const { cache, server, fire } = setup()
+    server.mockImplementation(async () => page(PAGE_B))
+
+    await expect(fire('install')).rejects.toThrow('/assets/main-B')
+    expect(cache.entries.size).toBe(0)
+  })
+
+  it('fails when the page is redirected: a browser refuses to open such a one', async () => {
+    const { server, fire } = setup()
+    const files = server.getMockImplementation()!
+    server.mockImplementation(async (request) =>
+      pathOf(request) === '/'
+        ? Object.defineProperty(page(PAGE_B), 'redirected', { value: true })
+        : files(request),
+    )
+    await expect(fire('install')).rejects.toThrow('/')
+  })
+
   it('fails when the page is of another build than the files', async () => {
     const { cache, server, fire } = setup()
     keep(cache, '/index.html', 'page A')
     const files = server.getMockImplementation()!
     server.mockImplementation(async (request) =>
-      pathOf(request) === '/index.html' ? page(PAGE_B.replace('B', 'C')) : files(request),
+      pathOf(request) === '/' ? page(PAGE_B.replace('B', 'C')) : files(request),
     )
 
     await expect(fire('install')).rejects.toThrow('/assets/main-C.js')

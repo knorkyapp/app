@@ -5,17 +5,35 @@ import { checkSchema, stampSchema } from '../schemaStamp'
 
 let fake: FakePowerSync
 
+const last = new Map<string, Promise<unknown>>()
+
+/** Runs `work` once all earlier work of this name has ended. */
+function inTurn<T>(name: string, work: () => Promise<T>): Promise<T> {
+  const mine = (last.get(name) ?? Promise.resolve()).then(work)
+  last.set(
+    name,
+    mine.catch(() => undefined),
+  )
+  return mine
+}
+
 // The browser SDK needs a browser: its database is the fake on Node's SQLite.
 vi.mock('@powersync/web', () => ({
   PowerSyncDatabase: function () {
-    return Object.assign(fake.db, {
+    return Object.assign(Object.create(fake.db), {
       init: async () => undefined,
       updateSchema: async () => undefined,
+      // tabs take turns writing to the one file
+      writeTransaction: (fn: Parameters<typeof fake.db.writeTransaction>[0]) =>
+        inTurn('write', () => fake.db.writeTransaction(fn)),
     })
   },
   Schema: class {},
   WASQLiteVFS: {},
 }))
+
+// The browser's locks, which Node has only since 24.5.
+vi.stubGlobal('navigator', { locks: { request: inTurn } })
 
 const { openWebDatabase } = await import('./webDatabase')
 
@@ -50,6 +68,22 @@ describe('opening a database of another schema', () => {
     expect(beforeRebuild).toHaveBeenCalledTimes(1)
     expect(workspaces()).toHaveLength(0)
     expect(await checkSchema(fake.sql)).toBe('current')
+  })
+
+  /** Two tabs start together: the second must not drop what the first is downloading. */
+  it('is done by one tab only', async () => {
+    const beforeRebuild = vi.fn(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    const options = { confirmRebuild: async () => undefined, beforeRebuild }
+    const first = openWebDatabase(options).then(() => {
+      fake.raw.exec(`INSERT INTO workspaces (id, name, color, created_at, updated_at)
+        VALUES ('downloaded', 'W', '#000000', 'x', 'x')`)
+    })
+    await Promise.all([first, openWebDatabase(options)])
+
+    expect(beforeRebuild).toHaveBeenCalledTimes(1)
+    expect(workspaces()).toEqual([{ id: 'downloaded' }])
   })
 
   it('asks also when no change is waiting: the rows would be gone all the same', async () => {

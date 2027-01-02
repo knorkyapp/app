@@ -10,11 +10,14 @@
 // - Nothing of the person's is kept here: only files that are the same for all.
 
 const CACHE = 'app-files'
+/** The name the page is kept under. */
 const PAGE = '/index.html'
 /** The files the app needs without a connection, by path. */
 const FILES = __PRECACHE__
 /** How long the server may take for a page before the kept one is shown. */
 const PAGE_WITHIN_MS = 4000
+
+const isPage = (response) => response.headers.get('content-type')?.startsWith('text/html')
 
 /** `path` from the server; anything but the file itself fails the install. */
 async function download(path, init) {
@@ -22,6 +25,8 @@ async function download(path, init) {
   if (response.status !== 200 || response.redirected) {
     throw new Error(`${path}: answered ${response.status}`)
   }
+  // a server without the file may answer with the app's page
+  if (path !== '/' && isPage(response)) throw new Error(`${path}: answered with a page`)
   return response
 }
 
@@ -33,7 +38,7 @@ async function install() {
       if (!(await cache.match(path))) await cache.put(path, await download(path))
     }),
   )
-  const page = await download(PAGE, { cache: 'reload' })
+  const page = await download('/', { cache: 'reload' }) // some servers redirect /index.html to it
   const html = await page.clone().text()
   for (const [, path] of html.matchAll(/["'](\/assets\/[^"']+)["']/g)) {
     // the server went on to another build meanwhile: its own worker comes next
@@ -75,8 +80,7 @@ async function openFont(event) {
   const cache = await caches.open(CACHE)
   try {
     const response = await fetch(event.request)
-    const isPage = response.headers.get('content-type')?.startsWith('text/html')
-    if (response.status === 200 && !isPage) {
+    if (response.status === 200 && !isPage(response)) {
       event.waitUntil(cache.put(event.request, response.clone()))
     }
     return response

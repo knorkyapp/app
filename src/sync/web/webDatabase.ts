@@ -30,6 +30,27 @@ export interface OpenOptions {
   beforeRebuild?: (db: PowerSyncDatabase, columns: TableColumns, pending: number) => Promise<void>
 }
 
+/** One tab at a time; the others wait. Where there are no locks, at once. */
+async function onePerBrowser(work: () => Promise<void>): Promise<void> {
+  if (!navigator.locks) return work()
+  await navigator.locks.request('rebuild-database', work)
+}
+
+/**
+ * Builds the tables afresh, before the triggers exist and before sync
+ * connects: nothing may queue or arrive meanwhile. Unless another tab, started
+ * at the same time, has done it while this one waited: its tables are in use.
+ */
+async function rebuild(db: PowerSyncDatabase, options: OpenOptions): Promise<void> {
+  if ((await checkSchema(db)) !== 'outdated') return
+  const { pending } = await counts(db)
+  if (pending > 0 && options.beforeRebuild) {
+    await options.beforeRebuild(db, await readExistingColumns(db), pending)
+  }
+  const kept = await rebuildForSchema(db)
+  log.info(`rebuilt the database for a new schema; ${kept} change(s) kept as not saved`)
+}
+
 /**
  * The browser's local database: SQLite in the origin's private file system,
  * under PowerSync. Only a signed-in user has one — signed out, the web app
@@ -55,14 +76,7 @@ export async function openWebDatabase(options: OpenOptions = {}): Promise<WebDat
   await db.init()
   if ((await checkSchema(db)) === 'outdated') {
     await options.confirmRebuild?.()
-    // Before the triggers exist and before sync connects: nothing may queue
-    // or arrive while the tables are rebuilt.
-    const { pending } = await counts(db)
-    if (pending > 0 && options.beforeRebuild) {
-      await options.beforeRebuild(db, await readExistingColumns(db), pending)
-    }
-    const kept = await rebuildForSchema(db)
-    log.info(`rebuilt the database for a new schema; ${kept} change(s) kept as not saved`)
+    await onePerBrowser(() => rebuild(db, options))
   } else {
     await db.writeTransaction(async (tx) => {
       // Every foreign key in schema.sql is deferred: downloaded rows arrive in

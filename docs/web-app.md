@@ -15,8 +15,9 @@ already and carries its own files.
 
 After the app is drawn, a signed-in browser downloads every file of the build
 (about 11 MB, less on the wire) into one cache, `app-files`. Signing out
-deletes it. The signed-out demo keeps nothing, and so has no service worker;
-it can be installed all the same.
+deletes it; a sign-in that only ran out leaves it, as the files are the same for
+everyone. The signed-out demo never downloads them. It can be installed all the
+same.
 
 Only files that are the same for everyone are kept there. The person's data is
 in the browser database, as before (`docs/sync.md`), and the address the
@@ -24,7 +25,7 @@ sign-in page returns to is never stored.
 
 Not kept, so missing without a connection: the sounds (browsers ask for them in
 parts, which a kept file does not answer), the fonts to choose from until they
-have been used once, and the page behind a share link.
+have been used once after the first visit, and the page behind a share link.
 
 ## From one build to the next
 
@@ -41,13 +42,16 @@ have been used once, and the page behind a share link.
   another `schema.sql` drops the tables and downloads everything again. The
   service worker can start a build that is not the current one, so the launch
   first asks `/version.json` whether this build is (`src/sync/web/currentBuild.ts`).
-  Without an answer it waits and says so. Nothing is lost meanwhile.
+  Without an answer it waits and says so. Nothing is lost meanwhile. So after an
+  update that changes the schema, the app may need a connection once before it
+  opens without one again. Of several tabs, one rebuilds and the others wait.
 
 ## On your own server
 
-Serve `/sw.js`, `/version.json` and the pages with `Cache-Control: no-cache`, answer a
-missing file under `/assets/` with 404, and use HTTPS: without it browsers
-offer no service worker. `deploy/railway/web/Caddyfile` does the first two.
+Serve `/sw.js`, `/version.json` and the pages with `Cache-Control: no-cache`, answer `/`
+with 200 and not a redirect, a missing file under `/assets/` with 404, and use HTTPS: without it browsers
+offer no service worker. `deploy/railway/web/Caddyfile` does all but
+the HTTPS.
 
 A browser may clear what a site stores when space runs out, and Safari does so
 when a site has not been visited for some time. The installed app asks the
