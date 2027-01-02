@@ -69,6 +69,8 @@ describe('ReportToolbar', () => {
   it('emits once a corrected custom range clears the field again', async () => {
     const wrapper = mountToolbar()
     await wrapper.find('[data-test="range-preset"]').setValue('custom')
+    // set, not left at its default: that is in the current month
+    await wrapper.find('[data-test="range-from"]').setValue('2026-06-01')
 
     await wrapper.find('[data-test="range-to"]').setValue('2026-01-01')
     expect(wrapper.find('[data-test="range-invalid"]').exists()).toBe(true)
