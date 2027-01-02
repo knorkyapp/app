@@ -27,8 +27,8 @@ importers:
         specifier: ^5.3.1
         version: 5.3.1
       '@fontsource/iosevka':
-        specifier: ^5.3.1
-        version: 5.3.1
+        specifier: ^6.0.1
+        version: 6.0.1
       '@json-render/core':
         specifier: 0.24.0
         version: 0.24.0(zod@4.6.7)
@@ -602,8 +602,8 @@ packages:
   '@fontsource/fira-code@5.3.1':
     resolution: {integrity: sha512-8wNl/W7XnXCLCK7NP53+Va3MMfiyrynTX9Zqx08U3GRYmVpZgXM5lCFdFM/9cfsHJ/b8tIpSVzKnch502O7cBQ==}
 
-  '@fontsource/iosevka@5.3.1':
-    resolution: {integrity: sha512-pIHbaABqzTDmBCV/+QfAFZuzLphcJwW1uBlmsMvUJwBbl/L3DDOYsn+b62gRqRSJqsbiipEDSQvGMr2tvRewZQ==}
+  '@fontsource/iosevka@6.0.1':
+    resolution: {integrity: sha512-Omtj5PK1kmqnkmu7I1q5KLBL8iyleE8fHaqbuwkXY9pqLcAXm0aKdlWuqag7djBcpi7SdZzVuaNA1W1mD76ePg==}
 
   '@graphql-typed-document-node/core@3.2.0':
     resolution: {integrity: sha512-mB9oAsNCm9aM3/SOv4YtBMqZbYj10R7dkq8byBqxGY/ncFwhf2oQzMV+LCRlWoDSEBJ3COiR1yeDvMtsoOsuFQ==}
@@ -3236,7 +3236,7 @@ snapshots:
 
   '@fontsource/fira-code@5.3.1': {}
 
-  '@fontsource/iosevka@5.3.1': {}
+  '@fontsource/iosevka@6.0.1': {}
 
   '@graphql-typed-document-node/core@3.2.0(graphql@16.15.0)':
     dependencies:
