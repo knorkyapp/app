@@ -46,9 +46,12 @@ async function build(): Promise<WebRuntime | null> {
   // PowerSync's SDK, its workers or its WASM.
   const { openWebDatabase } = await import('./webDatabase')
   const { uploadBeforeSchemaRebuild } = await import('./schemaUpgrade')
+  const { untilCurrentBuild } = await import('./currentBuild')
   const markers = browserSyncMarkers()
   const owner = markers.enabledFor()
   const { db, columns } = await openWebDatabase({
+    // The dev server has no build id to confirm.
+    confirmRebuild: import.meta.env.PROD ? () => untilCurrentBuild() : undefined,
     // A new schema rebuilds the tables; what still waits to upload goes up
     // first — only when the queue is this account's. Another account's queue
     // (its session refused in the background, never signed out) must not go

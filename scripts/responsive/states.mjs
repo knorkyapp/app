@@ -889,6 +889,12 @@ export const STATES = [
     reset: [{ ...UPGRADE_HOLD, value: null }],
   },
   {
+    name: 'schema upgrade: needs a connection',
+    route: '/',
+    set: [{ target: 'store:schemaUpgrade', key: 'needsConnection', value: true }],
+    reset: [{ target: 'store:schemaUpgrade', key: 'needsConnection', value: false }],
+  },
+  {
     name: 'sync stuck: sync page',
     route: '/settings/sync',
     signsIn: true,

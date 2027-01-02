@@ -12,7 +12,8 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 // click while it uploads. A failed upload asks: try again, or keep what is
 // left in the not-saved list and rebuild now. It blocks the launch: neither
 // Escape nor a click outside closes it (no `close` is wired), while Tab stays
-// inside.
+// inside. Before all that the rebuild needs the server's word that this build
+// is the current one; without a connection the same box says so.
 const upgrade = useSchemaUpgradeStore()
 const { t } = useI18n()
 const hold = computed(() => upgrade.hold)
@@ -21,7 +22,22 @@ const keep = computed(() => t('sync.upgrade.keep'))
 
 <template>
   <AppDialog
-    v-if="hold"
+    v-if="upgrade.needsConnection"
+    max-width="440px"
+    :z-index="ALERT_LAYER"
+    overlay-test="upgrade-overlay"
+    data-test="upgrade-dialog"
+  >
+    <DialogTitle as="h2">{{ $t('sync.upgrade.connectTitle') }}</DialogTitle>
+    <p>{{ $t('sync.upgrade.connectIntro') }}</p>
+    <div class="actions">
+      <BaseButton variant="primary" data-test="upgrade-connect" @click="upgrade.retryConnection()">
+        {{ $t('sync.upgrade.retry') }}
+      </BaseButton>
+    </div>
+  </AppDialog>
+  <AppDialog
+    v-else-if="hold"
     max-width="440px"
     :z-index="ALERT_LAYER"
     overlay-test="upgrade-overlay"

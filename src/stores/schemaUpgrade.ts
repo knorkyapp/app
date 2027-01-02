@@ -31,6 +31,31 @@ export const useSchemaUpgradeStore = defineStore('schemaUpgrade', () => {
   const hold = ref<UpgradeHold | null>(null)
   let answered: ((answer: UpgradeAnswer) => void) | null = null
 
+  /**
+   * The rebuild waits for the server, which cannot be reached
+   * (`src/sync/web/currentBuild.ts`): the dialog says so.
+   */
+  const needsConnection = ref(false)
+  let askAgain: (() => void) | null = null
+
+  /** Asks the server again now; with nothing waiting, ignored. */
+  function retryConnection(): void {
+    askAgain?.()
+  }
+
+  /** Shows the dialog until `retryConnection()` is called, or `ms` have passed. */
+  async function waitForConnection(ms: number): Promise<void> {
+    needsConnection.value = true
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, ms)
+      askAgain = () => {
+        clearTimeout(timer)
+        resolve()
+      }
+    })
+    askAgain = null
+  }
+
   /** The user's answer to a failed upload; with no question open, ignored. */
   function answer(choice: UpgradeAnswer): void {
     const resolve = answered
@@ -71,5 +96,12 @@ export const useSchemaUpgradeStore = defineStore('schemaUpgrade', () => {
     }
   }
 
-  return { hold, answer, uploadBeforeRebuild }
+  return {
+    hold,
+    answer,
+    uploadBeforeRebuild,
+    needsConnection,
+    retryConnection,
+    waitForConnection,
+  }
 })

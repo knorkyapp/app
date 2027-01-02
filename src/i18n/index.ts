@@ -2042,6 +2042,9 @@ const en = {
         '“{keep}” rebuilds the database now and keeps them in the list of changes that were not saved, where each can be restored later.',
       retry: 'Try again',
       keep: 'Keep them here',
+      connectTitle: 'Connect to the internet once',
+      connectIntro:
+        'The app was updated and needs to download your data again. Your unsent changes are kept.',
     },
     rejections: {
       title: 'Changes the server did not save',
@@ -4379,6 +4382,9 @@ const de: typeof en = {
         '„{keep}“ baut die Datenbank jetzt neu auf und bewahrt sie in der Liste der nicht gespeicherten Änderungen auf, aus der sich jede später wiederherstellen lässt.',
       retry: 'Erneut versuchen',
       keep: 'Hier aufbewahren',
+      connectTitle: 'Einmal mit dem Internet verbinden',
+      connectIntro:
+        'Die App wurde aktualisiert und muss deine Daten neu laden. Nicht gesendete Änderungen bleiben erhalten.',
     },
     rejections: {
       title: 'Änderungen, die der Server nicht gespeichert hat',

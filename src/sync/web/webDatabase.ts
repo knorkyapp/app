@@ -17,6 +17,11 @@ export interface WebDatabase {
 
 export interface OpenOptions {
   /**
+   * Called before anything of a database with another schema is touched;
+   * the rebuild starts once it resolves. Without it, at once.
+   */
+  confirmRebuild?: () => Promise<void>
+  /**
    * Called before the tables are rebuilt for a new schema while changes
    * still wait to upload: uploads them, or settles with the user what
    * becomes of them. Whatever still waits when it resolves is kept in the
@@ -49,6 +54,7 @@ export async function openWebDatabase(options: OpenOptions = {}): Promise<WebDat
   })
   await db.init()
   if ((await checkSchema(db)) === 'outdated') {
+    await options.confirmRebuild?.()
     // Before the triggers exist and before sync connects: nothing may queue
     // or arrive while the tables are rebuilt.
     const { pending } = await counts(db)
