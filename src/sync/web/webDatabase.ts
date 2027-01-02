@@ -17,12 +17,38 @@ export interface WebDatabase {
 
 export interface OpenOptions {
   /**
+   * Called before anything of a database with another schema is touched;
+   * the rebuild starts once it resolves. Without it, at once.
+   */
+  confirmRebuild?: () => Promise<void>
+  /**
    * Called before the tables are rebuilt for a new schema while changes
    * still wait to upload: uploads them, or settles with the user what
    * becomes of them. Whatever still waits when it resolves is kept in the
    * not-saved list. `columns` are the old tables', as the queue was written.
    */
   beforeRebuild?: (db: PowerSyncDatabase, columns: TableColumns, pending: number) => Promise<void>
+}
+
+/** One tab at a time; the others wait. Where there are no locks, at once. */
+async function onePerBrowser(work: () => Promise<void>): Promise<void> {
+  if (!navigator.locks) return work()
+  await navigator.locks.request('rebuild-database', work)
+}
+
+/**
+ * Builds the tables afresh, before the triggers exist and before sync
+ * connects: nothing may queue or arrive meanwhile. Unless another tab, started
+ * at the same time, has done it while this one waited: its tables are in use.
+ */
+async function rebuild(db: PowerSyncDatabase, options: OpenOptions): Promise<void> {
+  if ((await checkSchema(db)) !== 'outdated') return
+  const { pending } = await counts(db)
+  if (pending > 0 && options.beforeRebuild) {
+    await options.beforeRebuild(db, await readExistingColumns(db), pending)
+  }
+  const kept = await rebuildForSchema(db)
+  log.info(`rebuilt the database for a new schema; ${kept} change(s) kept as not saved`)
 }
 
 /**
@@ -49,14 +75,8 @@ export async function openWebDatabase(options: OpenOptions = {}): Promise<WebDat
   })
   await db.init()
   if ((await checkSchema(db)) === 'outdated') {
-    // Before the triggers exist and before sync connects: nothing may queue
-    // or arrive while the tables are rebuilt.
-    const { pending } = await counts(db)
-    if (pending > 0 && options.beforeRebuild) {
-      await options.beforeRebuild(db, await readExistingColumns(db), pending)
-    }
-    const kept = await rebuildForSchema(db)
-    log.info(`rebuilt the database for a new schema; ${kept} change(s) kept as not saved`)
+    await options.confirmRebuild?.()
+    await onePerBrowser(() => rebuild(db, options))
   } else {
     await db.writeTransaction(async (tx) => {
       // Every foreign key in schema.sql is deferred: downloaded rows arrive in

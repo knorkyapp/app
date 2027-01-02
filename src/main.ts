@@ -72,6 +72,12 @@ async function start(): Promise<void> {
   }
   reportVueErrors(app)
   app.mount('#app')
+  // Signed in on the web, the app's files are kept, so that it opens without a
+  // connection too. After the app is drawn: it downloads all of them.
+  if (import.meta.env.PROD && !isTauri() && hasStoredSession()) {
+    const { registerServiceWorker } = await import('./platform/serviceWorker')
+    void registerServiceWorker()
+  }
   // Dev server only: `__seedDemo()` in the console, or `?seed` in the address,
   // fills the app with sample data.
   if (import.meta.env.DEV) {

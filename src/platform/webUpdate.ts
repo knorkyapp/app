@@ -24,6 +24,8 @@ export const BUILD_ID: string = typeof __BUILD_ID__ === 'string' ? __BUILD_ID__ 
 
 const VERSION_URL = '/version.json'
 const CHECK_EVERY_MS = 10 * 60 * 1000
+/** A connection that never answers counts as none. */
+const ANSWER_WITHIN_MS = 10_000
 /** A reload for a missing file within this time of the last one would loop. */
 const RELOAD_GUARD_MS = 10_000
 const RELOADED_AT_KEY = settingKey('staleReloadAt')
@@ -48,10 +50,13 @@ export interface UpdateEnv {
   now: () => number
 }
 
-const browserEnv: UpdateEnv = {
+export const browserEnv: UpdateEnv = {
   async fetchBuildId() {
     try {
-      const res = await fetch(VERSION_URL, { cache: 'no-store' })
+      const res = await fetch(VERSION_URL, {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(ANSWER_WITHIN_MS),
+      })
       if (!res.ok) return null
       const body: unknown = await res.json()
       const id = (body as { id?: unknown } | null)?.id

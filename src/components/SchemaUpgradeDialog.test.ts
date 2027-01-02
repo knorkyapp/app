@@ -53,6 +53,23 @@ describe('SchemaUpgradeDialog', () => {
   })
 })
 
+describe('SchemaUpgradeDialog, without a connection', () => {
+  it('says that it needs one, and asks again on request', async () => {
+    setActivePinia(createPinia())
+    const store = useSchemaUpgradeStore()
+    store.needsConnection = true
+    const retry = vi.fn()
+    store.retryConnection = retry
+    const wrapper = mountAttached(SchemaUpgradeDialog)
+
+    const dialog = wrapper.get('[data-test="upgrade-dialog"]')
+    expect(dialog.text()).toContain('Connect to the internet once')
+    expect(dialog.text()).toContain('Your unsent changes are kept.')
+    await wrapper.get('[data-test="upgrade-connect"]').trigger('click')
+    expect(retry).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('SchemaUpgradeDialog, keyboard', () => {
   const failed = { pending: 319, remaining: 200, uploading: false, error: 'Failed to fetch' }
 
