@@ -1,39 +1,16 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { NoteType } from '@/domain/notes'
-import { clientOfDefaultProject, isDefaultProjectId } from '@/domain/defaultProject'
+import type { Place } from '@/domain/place'
 import { useNotesStore } from '@/stores/notes'
 import { createNoteKey, encryptNote, encryptionAvailable } from '@/notes/crypto/noteCipher'
 import { handOverNoteKey } from '@/notes/pendingBodies'
 import { passwordLongEnough, passwordsMatch } from '@/notes/password'
-import { NO_CLIENT_ID } from '@/composables/useTaskScopePicker'
 import { announce } from '@/a11y/announcer'
 import { localDay } from '@/utils/dueDate'
 import { createLogger } from '@/utils/log'
 
 const log = createLogger('notes')
-
-/** Where a new note goes: a client or a project (never both), else only its workspace. */
-export interface NoteTarget {
-  workspaceId: string
-  clientId: string | null
-  projectId: string | null
-}
-
-/**
- * The place the workspace › client › project pills (useTaskScopePicker) name,
- * as a note's: a client's "No project" is the client itself, a project is the
- * project alone (its client follows from it), and "No client" with no project
- * is the workspace.
- */
-export function noteTargetOf(workspaceId: string, bucketId: string, projectId: string): NoteTarget {
-  if (projectId !== '' && isDefaultProjectId(projectId)) {
-    return { workspaceId, clientId: clientOfDefaultProject(projectId), projectId: null }
-  }
-  if (projectId !== '') return { workspaceId, clientId: null, projectId }
-  const clientId = bucketId !== '' && bucketId !== NO_CLIENT_ID ? bucketId : null
-  return { workspaceId, clientId, projectId: null }
-}
 
 /**
  * The new-note dialog's state and its create: type, title, text and, for an
@@ -42,7 +19,7 @@ export function noteTargetOf(workspaceId: string, bucketId: string, projectId: s
  * dialog goes, and never reach a store, a log, the route or a message. The
  * note's day is the day it is made; its page can change it.
  */
-export function useNewNoteForm(target: () => NoteTarget, onCreated: (id: string) => void) {
+export function useNewNoteForm(target: () => Place, onCreated: (id: string) => void) {
   const { t } = useI18n()
   const notes = useNotesStore()
 

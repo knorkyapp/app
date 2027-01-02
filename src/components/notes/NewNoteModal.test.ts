@@ -12,8 +12,6 @@ import { dropPendingBodies, takeNoteKey } from '@/notes/pendingBodies'
 import { control, holdCipher, unseal } from '@/notes/testing/fakeNoteCipher'
 import { cleanUpAfterEach, mountAttached, settle } from '@/components/ui/dialogTesting'
 import { defaultProjectId } from '@/domain/defaultProject'
-import { noteTargetOf } from '@/composables/useNewNoteForm'
-import { NO_CLIENT_ID } from '@/composables/useTaskScopePicker'
 import NewNoteModal from './NewNoteModal.vue'
 
 vi.mock('@/a11y/announcer', () => ({ announce: vi.fn() }))
@@ -168,36 +166,6 @@ describe('NewNoteModal: the fields', () => {
     expect(useNotesStore().items[0]).toMatchObject({
       workspaceId: w0.work.id,
       clientId: w0.acme.id,
-      projectId: null,
-    })
-  })
-})
-
-describe('noteTargetOf', () => {
-  it('reads the pills as a note’s place: client, project or the workspace alone', () => {
-    expect(noteTargetOf('w1', 'c1', defaultProjectId('c1'))).toEqual({
-      workspaceId: 'w1',
-      clientId: 'c1',
-      projectId: null,
-    })
-    expect(noteTargetOf('w1', 'c1', 'p1')).toEqual({
-      workspaceId: 'w1',
-      clientId: null,
-      projectId: 'p1',
-    })
-    expect(noteTargetOf('w1', NO_CLIENT_ID, 'p2')).toEqual({
-      workspaceId: 'w1',
-      clientId: null,
-      projectId: 'p2',
-    })
-    expect(noteTargetOf('w1', NO_CLIENT_ID, '')).toEqual({
-      workspaceId: 'w1',
-      clientId: null,
-      projectId: null,
-    })
-    expect(noteTargetOf('w1', 'c1', '')).toEqual({
-      workspaceId: 'w1',
-      clientId: 'c1',
       projectId: null,
     })
   })

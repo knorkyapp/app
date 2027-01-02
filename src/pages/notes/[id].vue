@@ -6,6 +6,7 @@ import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
 import { useNotesStore } from '@/stores/notes'
 import { useClientsStore } from '@/stores/clients'
 import { useProjectsStore } from '@/stores/projects'
+import { useWorkspacesStore } from '@/stores/workspaces'
 import { isDefaultProject } from '@/domain/defaultProject'
 import { useNoteCopy } from '@/composables/useNoteCopy'
 import { useNoteSession } from '@/notes/useNoteSession'
@@ -34,22 +35,26 @@ const log = createLogger('notes')
 const notes = useNotesStore()
 const clients = useClientsStore()
 const projects = useProjectsStore()
+const workspaces = useWorkspacesStore()
 
 const note = computed(() => notes.items.find((n) => n.id === route.params.id) ?? null)
 const session = useNoteSession(note)
 const text = session.text
 const encrypted = computed(() => note.value?.type === 'encrypted')
 
-onMounted(() => Promise.all([notes.load(), clients.load(), projects.load()]))
+onMounted(() => Promise.all([notes.load(), clients.load(), projects.load(), workspaces.load()]))
 
 useBreadcrumbs(() => [
   { label: t('notes.title'), to: '/notes' },
   { label: note.value ? note.value.title || t('notes.untitled') : t('notes.title') },
 ])
 
-const clientOptions = computed(() =>
-  clients.items.filter((c) => !c.archived || c.id === note.value?.clientId),
-)
+// what the note hangs on stays on offer after it was archived
+const clientOptions = computed(() => {
+  const project = projects.items.find((p) => p.id === note.value?.projectId)
+  const chosen = project ? project.clientId : note.value?.clientId
+  return clients.items.filter((c) => !c.archived || c.id === chosen)
+})
 const projectOptions = computed(() =>
   projects.items.filter(
     (p) => (!p.archived && !isDefaultProject(p)) || p.id === note.value?.projectId,
@@ -154,6 +159,7 @@ async function remove(): Promise<void> {
           :note="note"
           :clients="clientOptions"
           :projects="projectOptions"
+          :workspaces="workspaces.items"
         />
         <p v-if="failed" class="error" role="alert" data-test="note-delete-error">
           {{ $t('notes.actionFailed') }}

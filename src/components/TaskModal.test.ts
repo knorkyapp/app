@@ -112,7 +112,7 @@ describe('TaskModal', () => {
     const wrapper = mountAttached(TaskModal, {
       props: { clients, projects, workspaces, presetClientId: 'c1', presetProjectId: 'p2' },
     })
-    const meta = wrapper.find('.meta')
+    const meta = wrapper.find('.place-picker')
     for (const id of ['task-workspace', 'task-client', 'task-project']) {
       expect(meta.find(`[data-test="${id}"]`).exists()).toBe(true)
     }
@@ -463,7 +463,7 @@ describe('TaskModal', () => {
     expect(wrapper.emitted('close')).toHaveLength(1)
   })
 
-  it('hides the client pill in a project without a client, and creates there', async () => {
+  it('shows a project without a client in the second box, and creates there', async () => {
     const loose = project('p4', 'Freelance', null)
     const wrapper = mountAttached(TaskModal, {
       props: {
@@ -474,10 +474,8 @@ describe('TaskModal', () => {
         presetProjectId: 'p4',
       },
     })
-    // "No client" with "＋ New client" has nothing to offer a task that stays
-    // among the projects without one
-    expect(wrapper.find('[data-test="task-client"]').exists()).toBe(false)
-    expect(wrapper.find('[data-test="task-project"]').text()).toContain('Freelance')
+    expect(wrapper.find('[data-test="task-client"]').text()).toContain('Freelance')
+    expect(wrapper.find('[data-test="task-project"]').exists()).toBe(false)
 
     await wrapper.find('[data-test="task-title-input"]').setValue('Loose task')
     await wrapper.find('[data-test="task-create"]').trigger('click')
@@ -489,29 +487,27 @@ describe('TaskModal', () => {
     })
   })
 
-  it('always lists a "no client" bucket in the client picker (with or without loose projects)', async () => {
-    const noneWrapper = mountAttached(TaskModal, {
-      props: { clients, projects, workspaces, presetWorkspaceId: 'w1' },
+  it('offers the clients of another workspace after starting in a project without one', async () => {
+    const wrapper = mountAttached(TaskModal, {
+      props: {
+        clients: [...clients, client('c3', 'Zeta', 'w2')],
+        projects: [
+          ...projects,
+          project('p4', 'Freelance', null),
+          project('p5', 'Delta', 'c3', 'w2'),
+        ],
+        workspaces: [workspace('w1', 'WS1'), workspace('w2', 'WS2')],
+        presetProjectId: 'p4',
+      },
     })
-    await noneWrapper.find('[data-test="task-client"]').trigger('click')
-    expect(
-      page()
-        .findAll('[data-test="task-client-opt"]')
-        .some((o) => o.text().includes('No client')),
-    ).toBe(true)
-    noneWrapper.unmount() // its list would be on the page beside the next one's
-
-    const loose = project('p4', 'Freelance', null)
-    const withLoose = mountAttached(TaskModal, {
-      props: { clients, projects: [...projects, loose], workspaces, presetWorkspaceId: 'w1' },
-    })
-    await withLoose.find('[data-test="task-client"]').trigger('click')
-    const opts = page().findAll('[data-test="task-client-opt"]')
-    expect(opts.some((o) => o.text().includes('No client'))).toBe(true)
-
-    await opts.find((o) => o.text().includes('No client'))!.trigger('click')
+    await wrapper.find('[data-test="task-workspace"]').trigger('click')
+    await page()
+      .findAll('[data-test="task-workspace-opt"]')
+      .find((o) => o.text() === 'WS2')!
+      .trigger('click')
     await flushPromises()
-    expect(withLoose.find('[data-test="task-project"]').text()).toContain('Freelance')
+    expect(wrapper.find('[data-test="task-client"]').text()).toContain('Zeta')
+    expect(wrapper.find('[data-test="task-project"]').text()).toContain('Delta')
   })
 
   it('scopes the client pill to the selected workspace', async () => {
@@ -671,19 +667,13 @@ describe('TaskModal inline create', () => {
     expect(created[0].projectId).not.toBe('__new_project__')
   })
 
-  it('creates a loose project under "No client" (clientId: null)', async () => {
+  it('creates a project without a client from the second box', async () => {
     const ws = await useWorkspacesStore().create({ name: 'WS', color: '#3257e8' })
     const { wrapper } = mountWithStores({ presetWorkspaceId: ws.id })
 
     await wrapper.find('[data-test="task-client"]').trigger('click')
-    const clientOpts = page().findAll('[data-test="task-client-opt"]')
-    await clientOpts.find((o) => o.text().includes('No client'))!.trigger('click')
-    await flushPromises()
-    expect(wrapper.find('[data-test="task-client"]').text()).toContain('No client')
-
-    await wrapper.find('[data-test="task-project"]').trigger('click')
-    const projectOpts = page().findAll('[data-test="task-project-opt"]')
-    await projectOpts.find((o) => o.text().includes('New project'))!.trigger('click')
+    const opts = page().findAll('[data-test="task-client-opt"]')
+    await opts.find((o) => o.text().includes('New project'))!.trigger('click')
 
     const input = wrapper.find('[data-test="task-new-name"]')
     await input.setValue('Loose')
@@ -694,7 +684,7 @@ describe('TaskModal inline create', () => {
     expect(stored).toBeTruthy()
     expect(stored?.clientId).toBeNull()
     expect(stored?.workspaceId).toBe(ws.id)
-    expect(wrapper.find('[data-test="task-project"]').text()).toContain('Loose')
+    expect(wrapper.find('[data-test="task-client"]').text()).toContain('Loose')
   })
 
   it('never leaks a sentinel id as the emitted projectId, even mid-create', async () => {
@@ -704,13 +694,8 @@ describe('TaskModal inline create', () => {
     // pick "new project" but abandon it empty — Create must stay disabled and
     // no sentinel should ever reach the emitted payload.
     await wrapper.find('[data-test="task-client"]').trigger('click')
-    const clientOpts = page().findAll('[data-test="task-client-opt"]')
-    await clientOpts.find((o) => o.text().includes('No client'))!.trigger('click')
-    await flushPromises()
-
-    await wrapper.find('[data-test="task-project"]').trigger('click')
-    const projectOpts = page().findAll('[data-test="task-project-opt"]')
-    await projectOpts.find((o) => o.text().includes('New project'))!.trigger('click')
+    const opts = page().findAll('[data-test="task-client-opt"]')
+    await opts.find((o) => o.text().includes('New project'))!.trigger('click')
     await wrapper.find('[data-test="task-new-name"]').trigger('keydown.escape')
 
     await wrapper.find('[data-test="task-title-input"]').setValue('Whatever')
@@ -720,6 +705,7 @@ describe('TaskModal inline create', () => {
 
   it('inline creates are mutually exclusive — opening project-create abandons an open client draft', async () => {
     const ws = await useWorkspacesStore().create({ name: 'WS', color: '#3257e8' })
+    await useClientsStore().create({ name: 'Acme', color: '#3257e8', workspaceId: ws.id })
     const { wrapper } = mountWithStores({ presetWorkspaceId: ws.id })
 
     await wrapper.find('[data-test="task-client"]').trigger('click')

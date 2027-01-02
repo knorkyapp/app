@@ -1,7 +1,7 @@
 import { onScopeDispose, ref, watch, type Ref } from 'vue'
 import type { Note, NotePatch } from '@/domain/notes'
 import { NOTE_TITLE_MAX } from '@/domain/notes'
-import type { Client, Project } from '@/domain/types'
+import { notePlaceOf, type Place } from '@/domain/place'
 import { useNotesStore } from '@/stores/notes'
 import { registerOpenNote } from '@/notes/pendingBodies'
 import { usePageHidden } from '@/notes/useAutoLock'
@@ -25,10 +25,7 @@ function cutTitle(title: string): string {
  * place. None of it is encrypted. Each change is one update; a refused one is
  * shown and the field goes back to what is stored.
  */
-export function useNoteMeta(
-  note: Ref<Note>,
-  places: { clients: Ref<Client[]>; projects: Ref<Project[]> },
-) {
+export function useNoteMeta(note: Ref<Note>) {
   const notes = useNotesStore()
   const title = ref(note.value.title)
   const failed = ref(false)
@@ -85,15 +82,13 @@ export function useNoteMeta(
     if (isDueDate(day) && day !== note.value.noteDate) await change({ noteDate: day })
   }
 
-  /** A client or a project, never both; its workspace comes with it. */
-  async function savePlace(place: { clientId: string; projectId: string }): Promise<void> {
-    const client = places.clients.value.find((c) => c.id === place.clientId)
-    const project = places.projects.value.find((p) => p.id === place.projectId)
-    const workspaceId = project?.workspaceId ?? client?.workspaceId ?? note.value.workspaceId
-    const clientId = project ? null : (client?.id ?? null)
-    const projectId = project?.id ?? null
-    if (clientId === note.value.clientId && projectId === note.value.projectId) return
-    await change({ clientId, projectId, workspaceId })
+  /** A client or a project, never both, and its workspace with it. */
+  async function savePlace(place: Place): Promise<void> {
+    const { workspaceId, clientId, projectId } = notePlaceOf(place)
+    const now = note.value
+    const same =
+      workspaceId === now.workspaceId && clientId === now.clientId && projectId === now.projectId
+    if (!same) await change({ clientId, projectId, workspaceId })
   }
 
   return { title, failed, refused, focusTitle, saveTitle, saveDate, savePlace }

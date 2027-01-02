@@ -1,9 +1,8 @@
 import { useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useEnsureProject } from './useEnsureProject'
 import { useLinkRefusal } from './useLinkRefusal'
 import { useTasksStore } from '@/stores/tasks'
-import { useProjectsStore } from '@/stores/projects'
-import { clientOfDefaultProject, isDefaultProjectId } from '@/domain/defaultProject'
 import { useTaskLinksStore } from '@/stores/taskLinks'
 import { useToastsStore } from '@/stores/toasts'
 import type { TaskType } from '@/domain/taskTypes'
@@ -35,17 +34,7 @@ export function useCreateTask(leave: () => void = () => {}) {
   const toasts = useToastsStore()
   const { t } = useI18n()
   const refusal = useLinkRefusal()
-  const projects = useProjectsStore()
-
-  /** A task "without a project" goes to its client's no-project project,
-   *  which the first such task makes (domain/defaultProject.ts). */
-  async function ensureProject(projectId: string): Promise<void> {
-    if (!isDefaultProjectId(projectId) || projects.items.some((p) => p.id === projectId)) return
-    await projects.ensureDefault({
-      clientId: clientOfDefaultProject(projectId),
-      name: t('task.noProject'),
-    })
-  }
+  const ensureProject = useEnsureProject()
 
   /** The new task's id, or null when it could not be created. */
   async function createTask(payload: NewTaskPayload): Promise<string | null> {

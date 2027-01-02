@@ -90,7 +90,7 @@ describe('Reports page', () => {
     expect(w.find('h1').text()).toBe('Reports')
     expect(shown(w, 'workspace')).toContain('All workspaces')
     expect(shown(w, 'client')).toContain('All clients')
-    expect(shown(w, 'project')).toContain('All projects')
+    expect(w.find('[data-test="report-project"]').exists()).toBe(false)
   })
 
   it('shows the choice the address names, and the app follows it', async () => {

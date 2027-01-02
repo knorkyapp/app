@@ -1,13 +1,11 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { defineComponent } from 'vue'
-import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryAdapter } from '@/storage/memoryAdapter'
 import { __setRepository, getRepository } from '@/storage'
 import { useClientsStore } from '@/stores/clients'
 import { useProjectsStore } from '@/stores/projects'
 import { useWorkspacesStore } from '@/stores/workspaces'
-import { ALL_ID, ALL_SCOPE, type ReportScope } from '@/utils/reportScope'
+import { ALL_SCOPE } from '@/utils/reportScope'
 import { useReportScopeOptions } from './useReportScopeOptions'
 
 const ids = (options: { id: string }[]) => options.map((o) => o.id)
@@ -48,66 +46,23 @@ async function seed() {
   return { w1, w2, c1, c2, gone, p1, loose1, loose2 }
 }
 
-// the composable needs a component around it, for its translations
-function optionsFor(scope: ReportScope) {
-  let options!: ReturnType<typeof useReportScopeOptions>
-  mount(
-    defineComponent({
-      setup() {
-        options = useReportScopeOptions(() => scope)
-        return () => null
-      },
-    }),
-  )
-  return { options }
-}
-
 describe('useReportScopeOptions', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     __setRepository(createMemoryAdapter())
   })
 
-  it('offers "All" first in every box', async () => {
-    await seed()
-    const { options } = optionsFor(ALL_SCOPE)
-    expect(options.workspaceOptions.value[0]).toEqual({ id: ALL_ID, label: 'All workspaces' })
-    expect(options.clientOptions.value[0]).toEqual({ id: ALL_ID, label: 'All clients' })
-    expect(options.projectOptions.value[0]).toEqual({ id: ALL_ID, label: 'All projects' })
+  it('offers what is active', async () => {
+    const { w1, w2, c1, c2, p1, loose1, loose2 } = await seed()
+    const options = useReportScopeOptions(() => ALL_SCOPE)
+    expect(ids(options.workspaces.value)).toEqual([w1.id, w2.id])
+    expect(ids(options.clients.value)).toEqual([c1.id, c2.id])
+    expect(ids(options.projects.value).sort()).toEqual([p1.id, loose1.id, loose2.id].sort())
   })
 
-  it("offers only the chosen workspace's active clients", async () => {
-    const { w1, c1, c2 } = await seed()
-    expect(ids(optionsFor(ALL_SCOPE).options.clientOptions.value)).toEqual([ALL_ID, c1.id, c2.id])
-    const { options } = optionsFor({ ...ALL_SCOPE, workspaceId: w1.id })
-    expect(ids(options.clientOptions.value)).toEqual([ALL_ID, c1.id])
-  })
-
-  it("offers a client's projects, or projects without a client when none is chosen", async () => {
-    const { w2, c1, p1, loose1, loose2 } = await seed()
-    expect(ids(optionsFor({ ...ALL_SCOPE, clientId: c1.id }).options.projectOptions.value)).toEqual(
-      [ALL_ID, p1.id],
-    )
-    expect(ids(optionsFor(ALL_SCOPE).options.projectOptions.value)).toEqual([
-      ALL_ID,
-      loose1.id,
-      loose2.id,
-    ])
-    expect(
-      ids(optionsFor({ ...ALL_SCOPE, workspaceId: w2.id }).options.projectOptions.value),
-    ).toEqual([ALL_ID, loose2.id])
-  })
-
-  it('still names an archived client the address chose', async () => {
+  it('keeps an archived client the address chose', async () => {
     const { gone } = await seed()
-    const { options } = optionsFor({ ...ALL_SCOPE, clientId: gone.id })
-    expect(options.clientOptions.value.map((o) => o.label)).toContain('Old')
-  })
-
-  it('hides the workspace box with a single workspace', async () => {
-    const repo = await getRepository()
-    await repo.createWorkspace({ name: 'Only', color: '#111111' })
-    await useWorkspacesStore().load()
-    expect(optionsFor(ALL_SCOPE).options.showWorkspace.value).toBe(false)
+    const options = useReportScopeOptions(() => ({ ...ALL_SCOPE, clientId: gone.id }))
+    expect(ids(options.clients.value)).toContain(gone.id)
   })
 })

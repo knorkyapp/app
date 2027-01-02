@@ -259,7 +259,16 @@ describe('the note page', () => {
       const update = vi.spyOn(await getRepository(), 'updateNote')
       type(get<HTMLInputElement>('note-date'), '2026-12-01')
       await vi.waitFor(async () => expect((await stored(w.vault.id)).noteDate).toBe('2026-12-01'))
+      await pick('note-workspace', 'Work')
+      await vi.waitFor(async () => expect((await stored(w.vault.id)).workspaceId).toBe(w.work.id))
+      await settle()
       update.mockClear()
+      await pick('note-client', 'ACME')
+      await vi.waitFor(async () => expect((await stored(w.vault.id)).clientId).toBe(w.acme.id))
+      expect(await stored(w.vault.id)).toMatchObject({ projectId: null, workspaceId: w.work.id })
+      expect(update).toHaveBeenCalledTimes(1)
+      update.mockClear()
+      await settle()
       await pick('note-project', 'Website')
       await vi.waitFor(async () => expect((await stored(w.vault.id)).projectId).toBe(w.site.id))
       expect(update).toHaveBeenCalledTimes(1)
@@ -268,11 +277,6 @@ describe('the note page', () => {
         projectId: w.site.id,
         clientId: null,
       })
-      update.mockClear()
-      await pick('note-client', 'ACME')
-      await vi.waitFor(async () => expect((await stored(w.vault.id)).clientId).toBe(w.acme.id))
-      expect(await stored(w.vault.id)).toMatchObject({ projectId: null, workspaceId: w.work.id })
-      expect(update).toHaveBeenCalledTimes(1)
     })
 
     it('shows the stored place again when a change of it is refused', async () => {
@@ -280,12 +284,12 @@ describe('the note page', () => {
       const repo = await getRepository()
       vi.spyOn(repo, 'updateNote').mockRejectedValue(new Error('refused'))
       vi.spyOn(console, 'error').mockImplementation(() => {})
-      get('note-project').focus()
-      await pick('note-project', 'Website')
+      get('note-workspace').focus()
+      await pick('note-workspace', 'Work')
       await vi.waitFor(() => expect(find('note-meta-error')).not.toBeNull())
       await settle()
-      expect(get('note-project').textContent).toContain('No project')
-      expect(document.activeElement).toBe(get('note-project'))
+      expect(get('note-workspace').textContent).toContain('Home')
+      expect(document.activeElement).toBe(get('note-workspace'))
     })
 
     it('has nothing axe finds wrong', async () => {

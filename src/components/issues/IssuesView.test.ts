@@ -11,6 +11,7 @@ import { __setRepository, getRepository } from '@/storage'
 import { settingsPersistence } from '@/utils/settingsPersistence'
 import { integrationsChanged } from '@/integrations/revision'
 import { openExternal } from '@/utils/openExternal'
+import { defaultProjectId } from '@/domain/defaultProject'
 import { useTasksStore } from '@/stores/tasks'
 import {
   issueProvidersKey,
@@ -819,7 +820,7 @@ describe('IssuesView', () => {
       const wrapper = await mountPage(provider(), pinia, { issue: 'uuid-2' })
       await flushPromises()
 
-      const wanted = ['issue-project', 'detail-add', 'detail-identifier', 'detail-open-source']
+      const wanted = ['issue-place', 'detail-add', 'detail-identifier', 'detail-open-source']
       const order = [...wrapper.element.querySelectorAll('[data-test]')]
         .map((el) => el.getAttribute('data-test'))
         .filter((name) => wanted.includes(name ?? ''))
@@ -842,7 +843,7 @@ describe('IssuesView', () => {
       const wrapper = await mountPage(provider(), pinia, { issue: 'uuid-2' })
       const row = wrapper.find('.detail-actions')
 
-      expect(row.find('[data-test="issue-project"]').exists()).toBe(true)
+      expect(row.find('[data-test="issue-place"]').exists()).toBe(true)
       expect(row.find('[data-test="detail-add"]').exists()).toBe(true)
     })
 
@@ -942,7 +943,7 @@ describe('IssuesView', () => {
       )
       expect(wrapper.find('[data-test="detail-add"]').exists()).toBe(false)
       // and the project picker goes with it — there is nowhere to add a second copy
-      expect(wrapper.find('[data-test="issue-project"]').exists()).toBe(false)
+      expect(wrapper.find('[data-test="issue-place"]').exists()).toBe(false)
     })
 
     it('shows the hint immediately for an issue that was already tracked', async () => {
@@ -1114,6 +1115,23 @@ describe('IssuesView', () => {
     expect(router.currentRoute.value.path).toBe(`/task/${holder.id}/edit`)
   })
 
+  it('adds to a client without a project, making its no-project project', async () => {
+    const repo = await getRepository()
+    const acme = await repo.createClient({ name: 'Acme', color: '#0000ff', workspaceId: 'w1' })
+    await settingsPersistence.set(LAST_PROJECT_KEY, defaultProjectId(acme.id))
+    const wrapper = await mountPage(provider(), pinia)
+    expect(wrapper.get('[data-test="issue-client"]').text()).toBe('Acme')
+    expect(wrapper.get('[data-test="issue-project"]').text()).toBe('No project')
+
+    await wrapper.find('[data-test="issue-search"]').setValue('login')
+    await vi.advanceTimersByTimeAsync(300)
+    await flushPromises()
+    await wrapper.find('[data-test="issue-add"]').trigger('click')
+    await flushPromises()
+    const [task] = await repo.listTasks({ includeDone: true })
+    expect(task.projectId).toBe(defaultProjectId(acme.id))
+  })
+
   it('restores the last-used project from settings', async () => {
     const repo = await getRepository()
     const second = await repo.createProject({ name: 'API', color: '#0000ff', workspaceId: 'w1' })
@@ -1121,9 +1139,8 @@ describe('IssuesView', () => {
 
     const wrapper = await mountPage(provider(), pinia)
 
-    // the field shows the chosen project by name
-    const field = wrapper.find<HTMLInputElement>('[data-test="issue-project"]')
-    expect(field.element.value).toBe(second.name)
+    // a project without a client stands in the second box
+    expect(wrapper.get('[data-test="issue-client"]').text()).toBe(second.name)
   })
 
   it('renders an error state instead of throwing when setup fails', async () => {
@@ -1143,7 +1160,6 @@ describe('IssuesView', () => {
 
     const wrapper = await mountPage(provider(), pinia)
 
-    const field = wrapper.find<HTMLInputElement>('[data-test="issue-project"]')
-    expect(field.element.value).toBe(web.name)
+    expect(wrapper.get('[data-test="issue-client"]').text()).toBe(web.name)
   })
 })

@@ -1,21 +1,21 @@
 <script setup lang="ts">
-import { useId, useTemplateRef } from 'vue'
+import { ref, useId, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { X } from '@lucide/vue'
 import type { Client, Project, Workspace } from '@/domain/types'
 import { NOTE_TITLE_MAX } from '@/domain/notes'
-import { useTaskScopePicker } from '@/composables/useTaskScopePicker'
-import { noteTargetOf, useNewNoteForm } from '@/composables/useNewNoteForm'
+import { notePlaceOf, startPlace } from '@/domain/place'
+import { useNewNoteForm } from '@/composables/useNewNoteForm'
 import { formatBindingText } from '@/keymap/format'
 import { isMacPlatform } from '@/keymap/stroke'
 import AppDialog from '@/components/ui/AppDialog.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
-import SelectPill from '@/components/SelectPill.vue'
+import PlacePicker from '@/components/PlacePicker.vue'
 import NoteTypeControl from './NoteTypeControl.vue'
 import NotePasswordFields from './NotePasswordFields.vue'
 
-// The new-note dialog, built as the new-task one: the workspace › client ›
-// project pills on top, then the title and the text, and at the bottom the
+// The new-note dialog, built as the new-task one: the place
+// picker on top, then the title and the text, and at the bottom the
 // type (normal or encrypted, fixed once made) beside Create. An encrypted note
 // asks for its password twice above the footer. It makes the note and says its id.
 // On a phone it fills the screen: the text takes all the room the rest leaves.
@@ -35,31 +35,7 @@ const noWorkspaceId = useId()
 const titleEl = useTemplateRef<HTMLInputElement>('titleEl')
 const textEl = useTemplateRef<HTMLTextAreaElement>('textEl')
 
-const {
-  clientHidden,
-  workspaceId,
-  workspaceOptions,
-  clientId,
-  clientOptions,
-  projectId,
-  projectOptions,
-  creating,
-  newName,
-  onClientPick,
-  onProjectPick,
-  cancelCreating,
-  confirmCreateClient,
-  confirmCreateProject,
-} = useTaskScopePicker(props, () => titleEl.value?.focus())
-
-// One name field serves both drafts: only one is open at a time.
-function confirmNewName() {
-  if (creating.value === 'client') void confirmCreateClient()
-  else void confirmCreateProject()
-}
-function cancelNewName() {
-  if (creating.value) cancelCreating(creating.value)
-}
+const place = ref(startPlace(props, props))
 
 // The fields are the form's own refs, so the template (and the phone audit)
 // reach them by name.
@@ -76,7 +52,7 @@ const {
   canCreate,
   submit,
 } = useNewNoteForm(
-  () => noteTargetOf(workspaceId.value, clientId.value, projectId.value),
+  () => notePlaceOf(place.value),
   (id) => emit('created', id),
 )
 
@@ -108,43 +84,16 @@ function onKeydown(e: KeyboardEvent, inTitle: boolean) {
   >
     <form class="dialog" @submit.prevent="submit()">
       <div class="head">
-        <div class="meta">
-          <SelectPill
-            v-model="workspaceId"
-            :options="workspaceOptions"
-            :placeholder="$t('task.workspace')"
-            testid="note-workspace"
-          />
-          <SelectPill
-            v-if="!clientHidden && creating !== 'client'"
-            :model-value="clientId"
-            :options="clientOptions"
-            :placeholder="$t('task.client')"
-            testid="note-client"
-            @update:model-value="onClientPick"
-          />
-          <input
-            v-if="creating"
-            ref="newNameEl"
-            v-model="newName"
-            class="new-name-input"
-            name="note-new-place"
-            autocomplete="off"
-            data-test="note-new-name"
-            :placeholder="$t('task.newNamePlaceholder')"
-            @keydown.enter.prevent="confirmNewName"
-            @keydown.escape.stop.prevent="cancelNewName"
-            @blur="newName.trim() === '' && cancelNewName()"
-          />
-          <SelectPill
-            v-if="creating !== 'project'"
-            :model-value="projectId"
-            :options="projectOptions"
-            :placeholder="$t('task.project')"
-            testid="note-project"
-            @update:model-value="onProjectPick"
-          />
-        </div>
+        <PlacePicker
+          v-model="place"
+          :clients="clients"
+          :projects="projects"
+          :workspaces="workspaces"
+          name="note"
+          optional
+          suggest
+          @project-made="titleEl?.focus()"
+        />
         <BaseButton
           variant="ghost"
           size="sm"
@@ -242,32 +191,6 @@ function onKeydown(e: KeyboardEvent, inTitle: boolean) {
   justify-content: space-between;
   gap: var(--space-3);
 }
-/* the pills stay on one line and truncate, as in the new-task dialog */
-.meta {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: var(--space-2);
-  flex: 1 1 auto;
-  min-width: 0;
-}
-.meta > * {
-  flex: 0 1 auto;
-  min-width: 4.5rem;
-}
-.new-name-input {
-  width: 120px;
-  max-width: 100%;
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--primary);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: 0.78rem;
-  outline: none;
-  box-shadow: 0 0 0 3px var(--primary-soft);
-}
 .title,
 .text {
   width: 100%;
@@ -329,13 +252,6 @@ function onKeydown(e: KeyboardEvent, inTitle: boolean) {
   .head {
     align-items: flex-start;
   }
-  .meta {
-    flex-wrap: wrap;
-  }
-  .meta > * {
-    max-width: 100%;
-  }
-  .new-name-input,
   .title,
   .text {
     font-size: 16px; /* under 16px, iOS zooms the page into the field */

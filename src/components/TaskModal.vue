@@ -3,7 +3,7 @@ import { computed, inject, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { X } from '@lucide/vue'
 import type { Client, Project, Workspace } from '@/domain/types'
 import { useSettingsStore } from '@/stores/settings'
-import { useTaskScopePicker } from '@/composables/useTaskScopePicker'
+import { startPlace, taskProjectOf } from '@/domain/place'
 import { useNewTaskType } from '@/composables/useNewTaskType'
 import { isCommitEnter } from '@/utils/textarea'
 import { stripIssueReference } from '@/integrations/issues/issueReference'
@@ -19,7 +19,7 @@ import type { TaskType } from '@/domain/taskTypes'
 import TaskIssueLookup from './task/TaskIssueLookup.vue'
 import TaskTitleInput from './task/TaskTitleInput.vue'
 import TaskTypeControl from './task/TaskTypeControl.vue'
-import SelectPill from './SelectPill.vue'
+import PlacePicker from './PlacePicker.vue'
 import AppDialog from './ui/AppDialog.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseSwitch from '@/components/ui/BaseSwitch.vue'
@@ -45,22 +45,8 @@ const emit = defineEmits<{ create: [NewTaskPayload, { more: boolean }]; close: [
 const settings = useSettingsStore()
 const ui = useUiStore()
 
-const {
-  clientHidden,
-  workspaceId,
-  workspaceOptions,
-  clientId,
-  clientOptions,
-  projectId,
-  projectOptions,
-  creating,
-  newName,
-  onClientPick,
-  onProjectPick,
-  cancelCreating,
-  confirmCreateClient,
-  confirmCreateProject,
-} = useTaskScopePicker(props, () => titleField.value?.focus())
+const place = ref(startPlace(props, props))
+const projectId = computed(() => taskProjectOf(place.value))
 
 const taskType = useNewTaskType(projectId, () => props.projects, props.presetType)
 const title = ref(props.presetTitle ?? '')
@@ -183,53 +169,15 @@ defineExpose({ startNext })
   >
     <div class="dialog">
       <div class="head">
-        <div class="meta">
-          <SelectPill
-            v-model="workspaceId"
-            :options="workspaceOptions"
-            :placeholder="$t('task.workspace')"
-            testid="task-workspace"
-          />
-          <!-- hidden in a project without a client: see useTaskScopePicker -->
-          <SelectPill
-            v-if="!clientHidden && creating !== 'client'"
-            :model-value="clientId"
-            :options="clientOptions"
-            :placeholder="$t('task.client')"
-            testid="task-client"
-            @update:model-value="onClientPick"
-          />
-          <input
-            v-if="creating === 'client'"
-            ref="newNameEl"
-            v-model="newName"
-            class="new-name-input"
-            data-test="task-new-name"
-            :placeholder="$t('task.newNamePlaceholder')"
-            @keydown.enter.prevent="confirmCreateClient"
-            @keydown.escape.stop.prevent="cancelCreating('client')"
-            @blur="newName.trim() === '' && cancelCreating('client')"
-          />
-          <SelectPill
-            v-if="creating !== 'project'"
-            :model-value="projectId"
-            :options="projectOptions"
-            :placeholder="$t('task.project')"
-            testid="task-project"
-            @update:model-value="onProjectPick"
-          />
-          <input
-            v-if="creating === 'project'"
-            ref="newNameEl"
-            v-model="newName"
-            class="new-name-input"
-            data-test="task-new-name"
-            :placeholder="$t('task.newNamePlaceholder')"
-            @keydown.enter.prevent="confirmCreateProject"
-            @keydown.escape.stop.prevent="cancelCreating('project')"
-            @blur="newName.trim() === '' && cancelCreating('project')"
-          />
-        </div>
+        <PlacePicker
+          v-model="place"
+          :clients="clients"
+          :projects="projects"
+          :workspaces="workspaces"
+          name="task"
+          suggest
+          @project-made="titleField?.focus()"
+        />
         <BaseButton
           variant="ghost"
           size="sm"
@@ -301,50 +249,10 @@ defineExpose({ startNext })
   justify-content: space-between;
   gap: var(--space-3);
 }
-/* Workspace › client › project is one cascading choice, so the three stay on a
-   single line whatever their names are: no wrapping, every pill free to shrink
-   and truncate (the full name is on its tooltip), with a floor that keeps each
-   one legible instead of letting a long name crush its neighbours to nothing. */
-.meta {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: var(--space-2);
-  flex: 1 1 auto;
-  min-width: 0;
-}
-.meta > * {
-  flex: 0 1 auto;
-  min-width: 4.5rem;
-}
-/* Phone (PHONE_MAX_WIDTH): three pills on one line shrank to "Mein …",
-   "Mülle…", "Web…". There they may wrap, each as wide as its name. */
 @media (max-width: 640px) {
   .head {
     align-items: flex-start;
   }
-  .meta {
-    flex-wrap: wrap;
-  }
-  .meta > * {
-    max-width: 100%;
-  }
-  .new-name-input {
-    font-size: 16px; /* under 16px, iOS zooms the page into the field */
-  }
-}
-.new-name-input {
-  width: 120px;
-  max-width: 100%;
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--primary);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: 0.78rem;
-  outline: none;
-  box-shadow: 0 0 0 3px var(--primary-soft);
 }
 
 .footer {

@@ -31,7 +31,7 @@ describe('a note’s title', () => {
   const note = ref(makeNote('Old'))
 
   function start() {
-    return scope.run(() => useNoteMeta(note, { clients: ref([]), projects: ref([]) }))!
+    return scope.run(() => useNoteMeta(note))!
   }
 
   beforeEach(() => {
