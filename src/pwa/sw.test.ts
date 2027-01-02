@@ -272,6 +272,13 @@ describe('the fonts to choose from', () => {
     expect(await (await ask('/fonts/x.woff2'))!.text()).toBe('font 2')
   })
 
+  it('come from the cache while the server is failing', async () => {
+    const { cache, server, ask } = setup()
+    keep(cache, '/fonts/x.woff2', 'font 1')
+    server.mockResolvedValue(page('Bad gateway', 502))
+    expect(await (await ask('/fonts/x.woff2'))!.text()).toBe('font 1')
+  })
+
   it('are not kept when the server answers with a page', async () => {
     const { cache, server, ask } = setup()
     server.mockResolvedValue(page(PAGE_B))

@@ -78,17 +78,15 @@ async function openFile(request) {
 /** A font keeps its name when it changes, so the server's comes first. */
 async function openFont(event) {
   const cache = await caches.open(CACHE)
-  try {
-    const response = await fetch(event.request)
-    if (response.status === 200 && !isPage(response)) {
-      event.waitUntil(cache.put(event.request, response.clone()))
-    }
-    return response
-  } catch (err) {
-    const kept = await cache.match(event.request, { ignoreVary: true })
-    if (kept) return kept
-    throw err
+  const answer = fetch(event.request)
+  const response = await answer.catch(() => undefined)
+  if (!response || response.status >= 500) {
+    return (await cache.match(event.request, { ignoreVary: true })) ?? answer
   }
+  if (response.status === 200 && !isPage(response)) {
+    event.waitUntil(cache.put(event.request, response.clone()))
+  }
+  return response
 }
 
 self.addEventListener('install', (event) => event.waitUntil(install()))

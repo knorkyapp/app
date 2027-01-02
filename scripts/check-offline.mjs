@@ -174,8 +174,9 @@ async function main() {
   const second = await makeBuild('second')
   const third = await makeBuild('third', [otherSchema])
   const context = await openBrowser()
-  let stop = await serve(first)
+  let stop = async () => undefined
   try {
+    stop = await serve(first)
     console.log('the first visit, online')
     await visit(context, '/', async (page) => {
       await page.waitForSelector('[data-test="app-shell"]', { timeout: 60_000 })
