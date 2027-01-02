@@ -1,22 +1,23 @@
 <script setup lang="ts">
-import { computed, nextTick, toRef, useTemplateRef, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { nextTick, toRef, useTemplateRef, watch } from 'vue'
 import { CalendarDays, Lock } from '@lucide/vue'
 import { NOTE_TITLE_MAX, type Note } from '@/domain/notes'
-import type { Client, Project } from '@/domain/types'
+import type { Client, Project, Workspace } from '@/domain/types'
 import { useNoteMeta } from '@/composables/useNoteMeta'
-import SelectPill, { type PillOption } from '@/components/SelectPill.vue'
+import PlacePicker from '@/components/PlacePicker.vue'
 import { openedNote } from '@/router/viewTransition'
 
 // A note's title, as the page's heading, and under it its day and place as
-// small pills: the place with the select boxes of the new-task dialog. They
+// small pills: the place with the new-task dialog's picker. They
 // are not encrypted, so they can be changed here also while the note is
 // locked. The title saves on blur and on Enter, the others when chosen.
-const props = defineProps<{ note: Note; clients: Client[]; projects: Project[] }>()
-const meta = useNoteMeta(toRef(props, 'note'), {
-  clients: toRef(props, 'clients'),
-  projects: toRef(props, 'projects'),
-})
+const props = defineProps<{
+  note: Note
+  clients: Client[]
+  projects: Project[]
+  workspaces: Workspace[]
+}>()
+const meta = useNoteMeta(toRef(props, 'note'))
 
 // The title moves between this heading and the note's card (src/router/
 // viewTransition.ts): going back, the card of this note is the one it lands in.
@@ -49,24 +50,6 @@ function forgetFocus(event: FocusEvent): void {
 
 function inputValue(event: Event): string {
   return (event.target as HTMLInputElement).value
-}
-
-const { t } = useI18n()
-const clientOptions = computed<PillOption[]>(() => [
-  { id: '', label: t('notes.noClient') },
-  ...props.clients.map((c) => ({ id: c.id, label: c.name, color: c.color })),
-])
-const projectOptions = computed<PillOption[]>(() => [
-  { id: '', label: t('notes.noProject') },
-  ...props.projects.map((p) => ({ id: p.id, label: p.name, color: p.color })),
-])
-
-// One place at a time: picking a client clears the project, and the other way.
-function pickClient(id: string): void {
-  meta.savePlace({ clientId: id, projectId: id ? '' : (props.note.projectId ?? '') })
-}
-function pickProject(id: string): void {
-  meta.savePlace({ projectId: id, clientId: id ? '' : (props.note.clientId ?? '') })
 }
 </script>
 
@@ -104,21 +87,16 @@ function pickProject(id: string): void {
           @change="meta.saveDate(inputValue($event))"
         />
       </label>
-      <SelectPill
-        :key="`client-${meta.refused.value}`"
-        :model-value="note.clientId ?? ''"
-        :options="clientOptions"
-        :label="$t('notes.client')"
-        testid="note-client"
-        @update:model-value="pickClient"
-      />
-      <SelectPill
-        :key="`project-${meta.refused.value}`"
-        :model-value="note.projectId ?? ''"
-        :options="projectOptions"
-        :label="$t('notes.project')"
-        testid="note-project"
-        @update:model-value="pickProject"
+      <PlacePicker
+        :key="`place-${meta.refused.value}`"
+        class="place"
+        :model-value="note"
+        :clients="clients"
+        :projects="projects"
+        :workspaces="workspaces"
+        name="note"
+        optional
+        @update:model-value="meta.savePlace"
       />
       <span v-if="note.type === 'encrypted'" class="badge" data-test="note-encrypted-badge">
         <Lock :size="12" aria-hidden="true" />
@@ -175,6 +153,9 @@ function pickProject(id: string): void {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+}
+.chips .place {
+  flex-wrap: wrap;
 }
 /* the day looks like the pills beside it */
 .date {

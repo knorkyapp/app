@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useI18n } from 'vue-i18n'
 import { Plus, Search } from '@lucide/vue'
 import { useNotesPage } from '@/composables/useNotesPage'
 import { noteRoute } from '@/notes/noteRoute'
@@ -12,7 +11,8 @@ import { useProjectsStore } from '@/stores/projects'
 import { useWorkspacesStore } from '@/stores/workspaces'
 import { useViewStore } from '@/stores/view'
 import BaseButton from '@/components/ui/BaseButton.vue'
-import SelectPill, { type PillOption } from '@/components/SelectPill.vue'
+import PlacePicker from '@/components/PlacePicker.vue'
+import { notePlaceOf, type Place } from '@/domain/place'
 import NoteGrid from '@/components/notes/NoteGrid.vue'
 import NewNoteModal from '@/components/notes/NewNoteModal.vue'
 
@@ -26,7 +26,6 @@ const props = defineProps<{
   panel?: boolean
 }>()
 
-const { t } = useI18n()
 const router = useRouter()
 const route = useRoute()
 const view = useViewStore()
@@ -68,16 +67,16 @@ watch(
   { immediate: true },
 )
 
-// The filters pick as the new-task dialog does: "All" first, then each one
-// in its colour.
-const clientFilter = computed<PillOption[]>(() => [
-  { id: '', label: t('notes.allClients') },
-  ...page.clientOptions.value.map((c) => ({ id: c.id, label: c.name, color: c.color })),
-])
-const projectFilter = computed<PillOption[]>(() => [
-  { id: '', label: t('notes.allProjects') },
-  ...page.projectOptions.value.map((p) => ({ id: p.id, label: p.name, color: p.color })),
-])
+// A note hangs on a client or a project, and so does the filter: of a
+// project only the project is kept.
+const place = computed<Place>({
+  get: () => ({
+    workspaceId: view.selectedWorkspaceId ?? '',
+    clientId: page.clientId.value || null,
+    projectId: page.projectId.value || null,
+  }),
+  set: (next) => page.pickPlace(notePlaceOf(next)),
+})
 
 // The page's dialog follows the store, which the "New note" command opens.
 const panelNewOpen = ref(false)
@@ -121,20 +120,18 @@ onBeforeUnmount(() => {
       <p v-if="fixedPlace" class="place" data-test="notes-place">
         {{ $t('notes.shownFor', { place: fixedPlace.name }) }}
       </p>
-      <template v-else>
-        <SelectPill
-          v-model="page.clientId.value"
-          :options="clientFilter"
-          :label="$t('notes.filterClient')"
-          testid="notes-filter-client"
-        />
-        <SelectPill
-          v-model="page.projectId.value"
-          :options="projectFilter"
-          :label="$t('notes.filterProject')"
-          testid="notes-filter-project"
-        />
-      </template>
+      <PlacePicker
+        v-else
+        v-model="place"
+        :clients="page.clientOptions.value"
+        :projects="page.projectOptions.value"
+        :workspaces="workspaces.items"
+        name="notes-filter"
+        role="group"
+        :aria-label="$t('notes.filterPlace')"
+        filter
+        hide-workspace
+      />
       <BaseButton variant="primary" size="sm" class="new" data-test="notes-new" @click="openNew">
         <Plus :size="14" aria-hidden="true" />
         {{ $t('notes.new') }}

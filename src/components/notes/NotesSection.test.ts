@@ -199,7 +199,7 @@ describe('the notes section of the tasks page', () => {
     const { wrapper, w } = await mountSection((w, view) => view.selectLooseProject(w.loose.id))
     await wrapper.find('[data-test="notes-section-new"]').trigger('click')
     await settle()
-    expect(document.querySelector('[data-test="note-project"]')!.textContent).toContain('Errands')
+    expect(document.querySelector('[data-test="note-client"]')!.textContent).toContain('Errands')
     document.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }))
     await vi.waitFor(async () => expect((await w.repo.listNotes()).length).toBe(2))
     expect((await w.repo.listNotes()).find((n) => n.projectId === w.loose.id)).toBeTruthy()

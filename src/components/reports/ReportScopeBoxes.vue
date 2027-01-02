@@ -1,52 +1,47 @@
 <script setup lang="ts">
-import SelectPill from '@/components/SelectPill.vue'
+import { computed } from 'vue'
+import PlacePicker from '@/components/PlacePicker.vue'
+import type { Place } from '@/domain/place'
 import { useReportScopeOptions } from '@/composables/useReportScopeOptions'
 import { ALL_ID, type ReportScope, type ScopeBox } from '@/utils/reportScope'
 
-// What the Reports page adds up: workspace → client → project, each with
-// "All". The page owns the choice (it lives in the address); this only shows
-// it and reports a pick.
+// What the Reports page adds up, chosen in the place picker as a filter. The
+// page owns the choice (it lives in the address); this only shows it and
+// reports a pick.
 const props = defineProps<{ scope: ReportScope }>()
 const emit = defineEmits<{ pick: [box: ScopeBox, id: string] }>()
 
-const { workspaceOptions, clientOptions, projectOptions, showWorkspace } = useReportScopeOptions(
-  () => props.scope,
-)
+const { workspaces, clients, projects } = useReportScopeOptions(() => props.scope)
+const place = computed<Place>(() => ({
+  ...props.scope,
+  workspaceId: props.scope.workspaceId ?? '',
+}))
+
+/** The lowest thing that was picked: what is above it follows from it (pickScope). */
+function onPick(next: Place): void {
+  const now = place.value
+  if (next.projectId && next.projectId !== now.projectId) emit('pick', 'project', next.projectId)
+  else if (next.clientId && next.clientId !== now.clientId) emit('pick', 'client', next.clientId)
+  else if (next.workspaceId !== now.workspaceId) {
+    emit('pick', 'workspace', next.workspaceId || ALL_ID)
+  } else if (next.clientId !== now.clientId) emit('pick', 'client', ALL_ID)
+  else if (next.projectId !== now.projectId) emit('pick', 'project', ALL_ID)
+}
 </script>
 
 <template>
-  <div class="scope-boxes" role="group" :aria-label="$t('reports.scope')">
-    <SelectPill
-      v-if="showWorkspace"
-      :model-value="scope.workspaceId ?? ALL_ID"
-      :options="workspaceOptions"
-      :label="$t('task.workspace')"
-      testid="report-workspace"
-      @update:model-value="emit('pick', 'workspace', $event)"
-    />
-    <SelectPill
-      :model-value="scope.clientId ?? ALL_ID"
-      :options="clientOptions"
-      :label="$t('task.client')"
-      testid="report-client"
-      @update:model-value="emit('pick', 'client', $event)"
-    />
-    <SelectPill
-      :model-value="scope.projectId ?? ALL_ID"
-      :options="projectOptions"
-      :label="$t('task.project')"
-      testid="report-project"
-      @update:model-value="emit('pick', 'project', $event)"
-    />
-  </div>
+  <!-- one workspace has nothing to choose between -->
+  <PlacePicker
+    class="scope-boxes"
+    role="group"
+    :aria-label="$t('reports.scope')"
+    :model-value="place"
+    :workspaces="workspaces"
+    :clients="clients"
+    :projects="projects"
+    :hide-workspace="workspaces.length < 2"
+    name="report"
+    filter
+    @update:model-value="onPick"
+  />
 </template>
-
-<style scoped>
-/* wraps on a narrow screen: each box keeps its own width instead of being cut */
-.scope-boxes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  min-width: 0;
-}
-</style>

@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { Check, Plus } from '@lucide/vue'
-import type { Project } from '@/domain/types'
 import type { IssueDetail } from '@/integrations/issues/types'
 import type { LinkRefusal } from '@/composables/useLinkRefusal'
 import IssueDetailView from './IssueDetail.vue'
 import LinkRefusalNote from './LinkRefusalNote.vue'
-import ProjectSelect from './ProjectSelect.vue'
+import IssuePlace from './IssuePlace.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 
 /** One issue in the Issues panel: what can be done with it, then the issue. */
@@ -15,7 +14,6 @@ defineProps<{
   errorMessage: string | null
   loading: boolean
   missing: boolean
-  projects: Project[]
   /** the task already holding this issue */
   linkedTaskId: string | null
   adding: boolean
@@ -45,7 +43,7 @@ const emit = defineEmits<{ retry: []; add: []; open: [] }>()
       <!-- only when an Add is actually on offer: an already-tracked issue
            has nowhere to put a second copy -->
       <template v-if="!linkedTaskId">
-        <ProjectSelect v-model="projectId" :projects="projects" />
+        <IssuePlace v-model="projectId" />
         <BaseButton
           variant="primary"
           size="sm"

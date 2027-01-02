@@ -24,7 +24,7 @@ export function useNotesPage(options: { inAddress?: boolean } = {}) {
   const workspaces = useWorkspacesStore()
   const view = useViewStore()
 
-  const { query, clientId, projectId, clearPlace } = options.inAddress
+  const { query, clientId, projectId, pickPlace, clearPlace } = options.inAddress
     ? filtersInAddress()
     : filtersInMemory()
   // a client or project of another workspace is no longer on offer
@@ -77,6 +77,7 @@ export function useNotesPage(options: { inAddress?: boolean } = {}) {
     query,
     clientId,
     projectId,
+    pickPlace,
     clientOptions,
     projectOptions,
     defaultWorkspaceId,
@@ -90,6 +91,8 @@ interface NotesFilters {
   query: Ref<string>
   clientId: Ref<string>
   projectId: Ref<string>
+  /** A client or a project, or neither, in one step. */
+  pickPlace: (place: { clientId: string | null; projectId: string | null }) => void
   clearPlace: () => void
 }
 
@@ -101,11 +104,12 @@ function filtersInMemory(): NotesFilters {
   // one place at a time, the one chosen last
   watch(clientId, (id) => id !== '' && (projectId.value = ''))
   watch(projectId, (id) => id !== '' && (clientId.value = ''))
-  const clearPlace = () => {
-    clientId.value = ''
-    projectId.value = ''
+  const pickPlace: NotesFilters['pickPlace'] = (place) => {
+    clientId.value = place.clientId ?? ''
+    projectId.value = place.projectId ?? ''
   }
-  return { query, clientId, projectId, clearPlace }
+  const clearPlace = () => pickPlace({ clientId: null, projectId: null })
+  return { query, clientId, projectId, pickPlace, clearPlace }
 }
 
 /**
@@ -139,6 +143,8 @@ function filtersInAddress(): NotesFilters {
   // router a moment later would overwrite letters typed meanwhile
   const query = ref(read('q'))
   watch(query, (text) => write({ q: text }, 'replace'))
+  const pickPlace: NotesFilters['pickPlace'] = (place) =>
+    write({ client: place.clientId ?? '', project: place.projectId ?? '' }, 'push')
   const clearPlace = () => write({ client: '', project: '' }, 'replace')
-  return { query, clientId, projectId, clearPlace }
+  return { query, clientId, projectId, pickPlace, clearPlace }
 }

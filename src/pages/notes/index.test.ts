@@ -181,10 +181,10 @@ describe('Notes page', () => {
     wrapper = m.wrapper
     await pick(m.wrapper, 'notes-filter-client', 'ACME')
     expect(titles(m.wrapper).sort()).toEqual(['Client wishes', 'Site map'])
-    await pick(m.wrapper, 'notes-filter-project', 'Errands')
+    await pick(m.wrapper, 'notes-filter-client', 'Errands')
     expect(titles(m.wrapper)).toEqual(['Shopping'])
-    expect(m.wrapper.get('[data-test="notes-filter-client"]').text()).toBe('All clients')
-    await pick(m.wrapper, 'notes-filter-project', 'All projects')
+    expect(m.wrapper.find('[data-test="notes-filter-project"]').exists()).toBe(false)
+    await pick(m.wrapper, 'notes-filter-client', 'All clients and projects')
     expect(titles(m.wrapper)).toHaveLength(5)
   })
 
@@ -193,7 +193,7 @@ describe('Notes page', () => {
     wrapper = m.wrapper
     await pick(m.wrapper, 'notes-filter-client', 'ACME')
     expect(m.router.currentRoute.value.query).toEqual({ client: m.w.acme.id })
-    await pick(m.wrapper, 'notes-filter-project', 'Errands')
+    await pick(m.wrapper, 'notes-filter-client', 'Errands')
     expect(m.router.currentRoute.value.query).toEqual({ project: m.w.loose.id })
     m.router.back()
     await flushPromises()
@@ -222,7 +222,10 @@ describe('Notes page', () => {
     const m = await mountPage()
     wrapper = m.wrapper
     expect(m.wrapper.find('select').exists()).toBe(false)
-    expect(m.wrapper.get('[data-test="notes-filter-client"]').text()).toBe('All clients')
+    expect(m.wrapper.get('[data-test="notes-filter-client"]').text()).toBe(
+      'All clients and projects',
+    )
+    await pick(m.wrapper, 'notes-filter-client', 'ACME')
     expect(m.wrapper.get('[data-test="notes-filter-project"]').text()).toBe('All projects')
   })
 

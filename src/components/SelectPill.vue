@@ -9,6 +9,8 @@ export interface PillOption {
   id: string
   label: string
   color?: string
+  /** Options in a row with the same group stand under it as a heading. */
+  group?: string
 }
 
 const props = defineProps<{
@@ -25,6 +27,16 @@ const emit = defineEmits<{ 'update:modelValue': [string] }>()
 // it, the focus goes back to the pill, and opened in a dialog it closes alone.
 const open = ref(false)
 const list = ref<HTMLElement | null>(null)
+
+const sections = computed(() => {
+  const out: { group?: string; options: PillOption[] }[] = []
+  for (const option of props.options) {
+    const last = out.at(-1)
+    if (last && last.group === option.group) last.options.push(option)
+    else out.push({ group: option.group, options: [option] })
+  }
+  return out
+})
 
 const selected = computed(() => props.options.find((o) => o.id === props.modelValue) ?? null)
 
@@ -99,23 +111,32 @@ function onListKey(event: KeyboardEvent) {
           :aria-label="label ?? placeholder"
           @keydown="onListKey"
         >
-          <BaseButton
-            v-for="o in options"
-            :key="o.id"
-            variant="plain"
-            class="item"
-            :class="{ sel: o.id === modelValue }"
-            role="option"
-            :aria-selected="o.id === modelValue"
-            :tabindex="o.id === tabStop ? 0 : -1"
-            :data-test="testid ? `${testid}-opt` : undefined"
-            @focus="focusedId = o.id"
-            @click="pick(o.id)"
+          <div
+            v-for="(section, at) in sections"
+            :key="at"
+            class="section"
+            :role="section.group ? 'group' : 'presentation'"
+            :aria-label="section.group"
           >
-            <span v-if="o.color" class="dot" :style="{ background: o.color }" />
-            <span class="item-label">{{ o.label }}</span>
-            <Check v-if="o.id === modelValue" class="tick" :size="15" />
-          </BaseButton>
+            <span v-if="section.group" class="heading" aria-hidden="true">{{ section.group }}</span>
+            <BaseButton
+              v-for="o in section.options"
+              :key="o.id"
+              variant="plain"
+              class="item"
+              :class="{ sel: o.id === modelValue }"
+              role="option"
+              :aria-selected="o.id === modelValue"
+              :tabindex="o.id === tabStop ? 0 : -1"
+              :data-test="testid ? `${testid}-opt` : undefined"
+              @focus="focusedId = o.id"
+              @click="pick(o.id)"
+            >
+              <span v-if="o.color" class="dot" :style="{ background: o.color }" />
+              <span class="item-label">{{ o.label }}</span>
+              <Check v-if="o.id === modelValue" class="tick" :size="15" />
+            </BaseButton>
+          </div>
         </div>
       </AppPopoverContent>
     </PopoverRoot>
@@ -183,6 +204,15 @@ function onListKey(event: KeyboardEvent) {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: 0 12px 30px rgba(15, 20, 35, 0.24);
+}
+.section {
+  display: flex;
+  flex-direction: column;
+}
+.heading {
+  padding: var(--space-2) var(--space-2) var(--space-1);
+  font-size: 0.72rem;
+  color: var(--text-muted);
 }
 .item {
   display: flex;

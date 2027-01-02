@@ -143,7 +143,7 @@ describe('TitleBar', () => {
     expect(wrapper.find('[data-test="task-project"]').text()).not.toContain('No project')
   })
 
-  it('opens Add Task in the selected project without a client, with no client pill', async () => {
+  it('opens Add Task in the selected project without a client, shown in the second box', async () => {
     const loose = await (
       await getRepository()
     ).createProject({ name: 'Garden', color: '#00ff00', clientId: null, workspaceId: 'w1' })
@@ -153,8 +153,8 @@ describe('TitleBar', () => {
     await flushPromises()
 
     await wrapper.find('[data-test="open-add-task"]').trigger('click')
-    expect(wrapper.find('[data-test="task-project"]').text()).toContain('Garden')
-    expect(wrapper.find('[data-test="task-client"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="task-client"]').text()).toContain('Garden')
+    expect(wrapper.find('[data-test="task-project"]').exists()).toBe(false)
     await wrapper.find('[data-test="task-title-input"]').setValue('Weed')
     await wrapper.find('[data-test="task-create"]').trigger('click')
     await flushPromises()

@@ -60,6 +60,11 @@ use it. Each release's notes are also its text on the releases page.
   description that changed on another device now shows while the task is open.
 - While the window is maximized, the maximize button shows the restore icon (two squares) and is
   called "Restore".
+- Choosing where a task or note goes works the same everywhere: first the
+  workspace, then a client or a project without a client, then the client's
+  project. Switching the workspace in a new task now always offers its
+  clients. The Issues panel, the notes and the reports use the same boxes,
+  and a note can be moved to another workspace.
 
 ## 0.12.0 — 2026-12-18
 

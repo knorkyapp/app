@@ -12,7 +12,7 @@ import { DEFAULT_TASK_TYPE, isTaskType, type TaskType } from '@/domain/taskTypes
  * chosen: it was decided before the dialog opened.
  */
 export function useNewTaskType(
-  projectId: Ref<string>,
+  projectId: Readonly<Ref<string>>,
   projects: () => Project[],
   preset?: TaskType,
 ) {

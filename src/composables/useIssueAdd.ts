@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import { useTaskLinksStore } from '@/stores/taskLinks'
 import { toTaskLink, type ExternalIssue } from '@/integrations/issues/types'
+import { useEnsureProject } from './useEnsureProject'
 import { useLinkRefusal, type LinkRefusal } from './useLinkRefusal'
 import { isPlanLimitError } from '@/capabilities/planLimitError'
 
@@ -8,6 +9,7 @@ import { isPlanLimitError } from '@/capabilities/planLimitError'
 export function useIssueAdd() {
   const links = useTaskLinksStore()
   const refusal = useLinkRefusal()
+  const ensureProject = useEnsureProject()
 
   const linkedTask = (issue: ExternalIssue) => links.taskForIssue(issue.source, issue.externalId)
 
@@ -25,6 +27,7 @@ export function useIssueAdd() {
     addingId.value = issue.externalId
     addNote.value = null
     try {
+      await ensureProject(projectId)
       const task = await links.createFromIssue({ projectId, title: issue.title }, toTaskLink(issue))
       addNote.value = await refusal.sharedWarning(
         task.id,

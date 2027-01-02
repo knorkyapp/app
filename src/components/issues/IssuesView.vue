@@ -2,7 +2,6 @@
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { usePanelBackWhile } from '@/panels/panelBack'
-import { useProjectsStore } from '@/stores/projects'
 import { useTaskLinksStore } from '@/stores/taskLinks'
 import { integrationsRevision } from '@/integrations/revision'
 import { issueErrorMessage } from '@/integrations/issues/errorMessage'
@@ -28,12 +27,11 @@ import {
 import IssueRow from './IssueRow.vue'
 import IssueDetailPane from './IssueDetailPane.vue'
 import LinkRefusalNote from './LinkRefusalNote.vue'
-import ProjectSelect from './ProjectSelect.vue'
+import IssuePlace from './IssuePlace.vue'
 import SourceSwitch from './SourceSwitch.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 
 const { t } = useI18n()
-const projects = useProjectsStore()
 const links = useTaskLinksStore()
 
 // injected so tests can supply fakes; falls back to the real providers in the app
@@ -89,10 +87,9 @@ let ready = false
 
 onMounted(async () => {
   try {
-    // projects.load() fills `items` (the picker); loadAll() only fills `lookup`
-    await Promise.all([projects.load(), links.loadAll()])
+    await links.loadAll()
     await refreshConfigured()
-    await settings.restore(configured.value, projects.items)
+    await settings.restore(configured.value)
   } catch (err) {
     loadError.value = t('issues.loadFailed', { message: (err as Error).message })
     return
@@ -192,8 +189,6 @@ usePanelBackWhile(() =>
   openIssueId.value ? { label: t('issues.backToList'), go: closeDetail } : null,
 )
 
-const hasProjects = computed(() => projects.items.length > 0)
-
 // Shared by the search and suggestion lists so both report a rejected token or
 // a rate limit in the same words — `name` is the provider that said it, since
 // "rejected the token" is useless when two of them could have. The mapping
@@ -234,7 +229,6 @@ const visibleSuggestions = computed(() =>
         :error-message="detailMessage"
         :loading="detailLoading"
         :missing="detailMissing"
-        :projects="projects.items"
         :linked-task-id="detail ? linkedTask(detail) : null"
         :adding="addingId === detail?.externalId"
         :add-note="addNote"
@@ -252,12 +246,12 @@ const visibleSuggestions = computed(() =>
         <RouterLink to="/settings/integrations">{{ $t('issues.configure') }}</RouterLink>
       </p>
 
-      <p v-else-if="!hasProjects" class="muted" data-test="issues-no-projects">
+      <p v-else-if="!settings.hasPlace.value" class="muted" data-test="issues-no-projects">
         {{ $t('issues.noProjects') }}
       </p>
 
       <template v-else>
-        <ProjectSelect v-model="projectId" :projects="projects.items" />
+        <IssuePlace v-model="projectId" />
 
         <input
           v-model="query"
@@ -312,6 +306,7 @@ const visibleSuggestions = computed(() =>
               :issue="issue"
               :linked-task-id="linkedTask(issue)"
               :adding="addingId === issue.externalId"
+              :no-place="projectId === ''"
               @add="add(issue, projectId)"
               @open="openTask(issue)"
             />
@@ -338,6 +333,7 @@ const visibleSuggestions = computed(() =>
               :issue="issue"
               :linked-task-id="linkedTask(issue)"
               :adding="addingId === issue.externalId"
+              :no-place="projectId === ''"
               @add="add(issue, projectId)"
               @open="openTask(issue)"
             />
