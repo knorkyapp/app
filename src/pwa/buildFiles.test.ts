@@ -43,7 +43,8 @@ describe('the web app manifest', () => {
 
   it('states the size each icon really has', () => {
     const sizes = PWA_ICONS.map((name) => {
-      const png = new DataView(read(`../assets/pwa/${name}`).slice().buffer)
+      // a copy: Node may hand out a small file as a part of a larger buffer
+      const png = new DataView(Uint8Array.from(read(`../assets/pwa/${name}`)).buffer)
       return `${png.getUint32(16)}x${png.getUint32(20)}`
     })
     expect(sizes).toEqual(webManifest('Name').icons.map((icon) => icon.sizes))
