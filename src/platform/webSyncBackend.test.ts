@@ -20,6 +20,9 @@ vi.mock('@/sync/web/webRuntime', () => ({
     },
   }),
 }))
+vi.mock('./serviceWorker', () => ({
+  removeServiceWorker: async () => void order.push('files removed'),
+}))
 
 import { createWebSyncBackend } from './webSyncBackend'
 
@@ -31,9 +34,9 @@ beforeEach(() => {
 
 const config = { endpoint: '', clientId: '', resource: '', apiUrl: '' }
 
-it('signing out drops waiting bodies', async () => {
+it('signing out drops waiting bodies, and the files kept for use offline', async () => {
   await createWebSyncBackend().signOut(config)
-  expect(order).toEqual(['signed out', 'wiped', 'dropped', 'cleared', 'reloaded'])
+  expect(order).toEqual(['signed out', 'wiped', 'dropped', 'cleared', 'files removed', 'reloaded'])
 })
 
 it('keeps them when the data could not be wiped', async () => {

@@ -6,7 +6,7 @@ import { fileURLToPath, URL } from 'node:url'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import type { Plugin } from 'vite'
-import { PWA_ICONS, webManifest } from './src/pwa/buildFiles'
+import { precacheList, PWA_ICONS, serviceWorkerSource, webManifest } from './src/pwa/buildFiles'
 
 // Read, not imported: the Vite config is its own TypeScript project, and
 // src/config/app.ts imports this same file for the app itself.
@@ -92,8 +92,9 @@ function downloadableFonts(): Plugin {
 }
 
 /**
- * What makes the web app installable: its manifest and icons. Web build only;
- * the dev server serves none of it.
+ * What makes the web app installable, and lets it open without a connection:
+ * its manifest, icons and service worker. Web build only; the dev server
+ * serves none of it.
  */
 function pwa(): Plugin {
   return {
@@ -105,16 +106,25 @@ function pwa(): Plugin {
       const attrs = { rel: 'manifest', href: '/manifest.json' }
       return [{ tag: 'link', attrs, injectTo: 'head' }]
     },
-    generateBundle() {
-      this.emitFile({
-        type: 'asset',
-        fileName: 'manifest.json',
-        source: JSON.stringify(webManifest(APP_NAME)),
-      })
-      for (const icon of PWA_ICONS) {
-        const source = readFileSync(new URL(`./src/assets/pwa/${icon}`, import.meta.url))
-        this.emitFile({ type: 'asset', fileName: `icons/${icon}`, source })
-      }
+    generateBundle: {
+      order: 'post', // the service worker lists every other file
+      handler(_options, bundle) {
+        const sw = readFileSync(new URL('./src/pwa/sw.js', import.meta.url), 'utf8')
+        this.emitFile({
+          type: 'asset',
+          fileName: 'sw.js',
+          source: serviceWorkerSource(sw, precacheList(Object.keys(bundle))),
+        })
+        this.emitFile({
+          type: 'asset',
+          fileName: 'manifest.json',
+          source: JSON.stringify(webManifest(APP_NAME)),
+        })
+        for (const icon of PWA_ICONS) {
+          const source = readFileSync(new URL(`./src/assets/pwa/${icon}`, import.meta.url))
+          this.emitFile({ type: 'asset', fileName: `icons/${icon}`, source })
+        }
+      },
     },
   }
 }

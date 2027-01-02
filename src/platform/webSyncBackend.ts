@@ -13,6 +13,7 @@ import {
   type WebRuntime,
 } from '@/sync/web/webRuntime'
 import { browserSessionStore, pendingSignIn } from '@/sync/web/webStorage'
+import { removeServiceWorker } from './serviceWorker'
 import type { SyncBackend } from './syncBackend'
 
 /** Where the sign-in server sends the browser back to. Registered in Logto. */
@@ -104,6 +105,7 @@ export function createWebSyncBackend(): SyncBackend {
         dropPendingBodies()
         await rt.db.disconnectAndClear()
       }
+      await removeServiceWorker()
       // Back to the signed-out app, which runs in memory.
       window.location.reload()
     },

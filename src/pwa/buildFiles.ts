@@ -44,3 +44,30 @@ export function webManifest(name: string): WebManifest {
     }),
   }
 }
+
+/**
+ * The paths the service worker keeps, out of every file the build wrote: all
+ * code, styles and the built-in font, and the one SQLite the browser database
+ * runs on (`OPFSCoopSyncVFS` in src/sync/web/webDatabase.ts). Left out: the
+ * three SQLites it does not use, and the sounds, which browsers ask for in
+ * parts that a kept file does not answer.
+ */
+export function precacheList(fileNames: string[]): string[] {
+  return fileNames
+    .filter((name) => /^assets\/.+\.(js|css|woff2|wasm)$/.test(name))
+    .filter((name) => !name.endsWith('.wasm') || /^assets\/wa-sqlite-(?!async-)/.test(name))
+    .map((name) => `/${name}`)
+    .sort()
+}
+
+const PLACEHOLDER = '__PRECACHE__'
+
+/** `src/pwa/sw.js` with its list of files filled in. Throws rather than build one that fails. */
+export function serviceWorkerSource(source: string, files: string[]): string {
+  if (!source.includes(PLACEHOLDER)) throw new Error(`sw.js has no ${PLACEHOLDER}`)
+  const wasm = files.filter((file) => file.endsWith('.wasm'))
+  if (wasm.length !== 1) {
+    throw new Error(`the service worker needs exactly one .wasm, not ${wasm.length}: ${wasm}`)
+  }
+  return source.replace(PLACEHOLDER, () => JSON.stringify(files))
+}
