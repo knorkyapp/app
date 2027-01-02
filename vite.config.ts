@@ -6,6 +6,7 @@ import { fileURLToPath, URL } from 'node:url'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import type { Plugin } from 'vite'
+import { PWA_ICONS, webManifest } from './src/pwa/buildFiles'
 
 // Read, not imported: the Vite config is its own TypeScript project, and
 // src/config/app.ts imports this same file for the app itself.
@@ -90,6 +91,34 @@ function downloadableFonts(): Plugin {
   }
 }
 
+/**
+ * What makes the web app installable: its manifest and icons. Web build only;
+ * the dev server serves none of it.
+ */
+function pwa(): Plugin {
+  return {
+    name: 'pwa',
+    apply: 'build',
+    transformIndexHtml(html, { path }) {
+      // not the share page: a client's guest installs nothing
+      if (path !== '/index.html') return html
+      const attrs = { rel: 'manifest', href: '/manifest.json' }
+      return [{ tag: 'link', attrs, injectTo: 'head' }]
+    },
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: 'manifest.json',
+        source: JSON.stringify(webManifest(APP_NAME)),
+      })
+      for (const icon of PWA_ICONS) {
+        const source = readFileSync(new URL(`./src/assets/pwa/${icon}`, import.meta.url))
+        this.emitFile({ type: 'asset', fileName: `icons/${icon}`, source })
+      }
+    },
+  }
+}
+
 export default defineConfig({
   plugins: [
     // VueRouter must be registered BEFORE the vue plugin.
@@ -107,6 +136,7 @@ export default defineConfig({
         html.replaceAll('%APP_NAME%', APP_NAME).replace('%BOOT_THEME%', () => BOOT_THEME),
     },
     downloadableFonts(),
+    isDesktopBuild ? undefined : pwa(),
     // A client's page has its address without `.html`, as Caddy serves it.
     {
       name: 'share-page',

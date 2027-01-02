@@ -2,8 +2,9 @@
 // plain enough to read at 16 px)
 // into
 //   public/favicon.svg, favicon.ico, apple-touch-icon.png   (the web app)
+//   src/assets/pwa/*.png                                  (the installed web app)
 //   src-tauri/icons/*                                       (the desktop app)
-// Run `pnpm icons` after changing it, and commit what it writes. The Claude
+// Run `pnpm icons` after changing it (`--web`: without the desktop set), and commit what it writes. The Claude
 // Code plugin, in its own repository, uses src-tauri/icons/icon.png.
 //
 // PNGs are drawn by the local Chrome through playwright-core; the desktop set
@@ -75,6 +76,22 @@ writeFileSync(
   at('public/apple-touch-icon.png'),
   await png(180, { inset: 8, background: '#ffffff' }),
 )
+
+// The installed web app's icons (src/pwa/buildFiles.ts). A phone cuts the
+// maskable one into its own shape, down to a circle of 80 % of its width: the
+// logo's circle fills just that, on its own colour.
+mkdirSync(at('src/assets/pwa'), { recursive: true })
+writeFileSync(at('src/assets/pwa/icon-192.png'), await png(192))
+writeFileSync(at('src/assets/pwa/icon-512.png'), await png(512))
+writeFileSync(
+  at('src/assets/pwa/icon-maskable-512.png'),
+  await png(512, { inset: 51, background: '#3fe6c0' }),
+)
+
+if (process.argv.includes('--web')) {
+  await browser.close()
+  process.exit()
+}
 
 // The desktop set, written over src-tauri/icons. `tauri icon` also writes
 // Android and iOS sets; the app has no mobile build, so they are dropped.
